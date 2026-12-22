@@ -1,1 +1,0 @@
-- The machine file's path rule and read move into the roster reader, which skein does not call yet: a person running skein notices nothing.

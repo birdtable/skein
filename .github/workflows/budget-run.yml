@@ -1,0 +1,78 @@
+# The Engine's budget run on a hosted runner, at the PR's head or any ref, beside the same run on main
+# (or the ref `compare-ref` names): the acceptance case that runs a real skein-engine and its worker
+# on a made-up fleet (internal/tooling/acceptance, SKEIN_BENCH=1) at the small sizes or the epic's
+# (SKEIN_BUDGET_SCALE=1, "full": three weeks past 200 MB against three days, which the operator's
+# machine cannot hold). By hand: workflow_dispatch, on the ref to measure. By label: `ci:budget` on a
+# pull request runs it at the head. birdtable/ci's ref-against-base runs both sides, keeps the fleet's
+# databases in actions/cache and writes the tables to the job summary; sticky-comment posts them to
+# the pull request. What each does and every setting: birdtable/ci docs/ref-against-base.md and
+# docs/sticky-comment.md. The workflow holds no secret; the one job that may write a pull request
+# runs none of the ref's code.
+name: budget-run
+
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: the sizes, small or the epic's full
+        type: choice
+        options: [small, full]
+        default: small
+      compare-ref:
+        description: the ref to compare it with
+        type: string
+        default: main
+  pull_request:
+    types: [labeled]
+
+# birdtable/ci's standard concurrency block: a superseded run of a drain or a ci:full pull request is
+# cancelled, and no other run ever is, a ci:budget label's included. What it reads: birdtable/ci
+# docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('budget-run-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('budget-run-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('budget-run-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('budget-run-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('budget-run-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('budget-run-ci-full-{0}', github.ref)
+    || format('budget-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
+permissions:
+  contents: read
+
+jobs:
+  table:
+    if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'ci:budget') }}
+    uses: birdtable/ci/.github/workflows/ref-against-base.yml@efd5139522dc7e9e458aa7936a994758f6516d3e # main
+    permissions:
+      contents: read
+    with:
+      # the tables are the case's t.Log lines after its first marker line, up to the test's own end
+      command: >-
+        SKEIN_TEST=all SKEIN_ACCEPT_TIMEOUT=120m SKEIN_BENCH=1
+        SKEIN_BUDGET_SCALE=${{ inputs.scale == 'full' && '1' || '0' }}
+        SKEIN_BUDGET_FIXTURES="$FIXTURES" GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod
+        go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$'
+        -count=1 -v -timeout 130m 2>&1
+      marker: 'budgetrun_test\.go:[0-9]+: *$'
+      end: '^(---|===|FAIL|PASS|ok)'
+      base: ${{ inputs.compare-ref }}
+      title: Budget run, ${{ inputs.scale || 'small' }} sizes, ref against base
+      name: budget-run
+      fixtures-key: budget-fixtures-${{ inputs.scale || 'small' }}
+      fixtures-hash: internal/tooling/perf/**
+      go-version-file: go.mod
+      timeout-minutes: 150
+
+  # The one job that may write a pull request: it posts the table as one comment kept up to date.
+  comment:
+    if: ${{ !github.event.repository.private && always() && github.event_name == 'pull_request' && needs.table.outputs.comment-artifact != '' }}
+    needs: table
+    uses: birdtable/ci/.github/workflows/sticky-comment.yml@efd5139522dc7e9e458aa7936a994758f6516d3e # main
+    permissions:
+      pull-requests: write
+    with:
+      header: budget-run
+      body-artifact: ${{ needs.table.outputs.comment-artifact }}

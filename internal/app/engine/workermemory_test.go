@@ -7,24 +7,8 @@ import (
 	"testing"
 )
 
-// A worker starts under WorkerMemory, unless GOMEMLIMIT already set a
-// limit, which it keeps.
-//
-// What it costs when this fails: a worker keeps the peak of its first read,
-// hundreds of MB, until its first reading of its live heap, or overrides a
-// person's own GOMEMLIMIT.
-func TestAWorkerHoldsItsMemoryToALimitUnlessOneIsSet(t *testing.T) {
-	t.Parallel()
-	if got := memoryLimit(math.MaxInt64); got != WorkerMemory {
-		t.Errorf("with no limit set a worker takes %d, want %d", got, WorkerMemory)
-	}
-	if got := memoryLimit(1 << 30); got != 1<<30 {
-		t.Errorf("with GOMEMLIMIT at 1 GiB a worker takes %d, want it kept", got)
-	}
-}
-
 // A worker's soft limit follows its live heap, at least twice above it and
-// never below WorkerMemory; [engine] worker_memory's size holds it there
+// never below WorkerMemoryFloor; [engine] worker_memory's size holds it there
 // whatever the heap, and off sets none.
 //
 // What it costs when this fails: a large fleet's worker, its live heap 70
@@ -33,14 +17,17 @@ func TestAWorkerHoldsItsMemoryToALimitUnlessOneIsSet(t *testing.T) {
 // worker never hands back its first read.
 func TestAWorkersLimitSitsWellAboveItsLiveHeap(t *testing.T) {
 	t.Parallel()
-	for _, live := range []int64{0, 25 << 20, 70 << 20, 100 << 20, 163 << 20, 203 << 20, 2 << 30} {
+	for _, live := range []int64{25 << 20, 70 << 20, 100 << 20, 163 << 20, 203 << 20, 2 << 30} {
 		got := workerLimit(MemoryHold{}, live)
-		if got < 2*live || got < WorkerMemory {
-			t.Errorf("a live heap of %d MiB is held to %d MiB, want at least %d MiB", live>>20, got>>20, max(2*live, WorkerMemory)>>20)
+		if got < 2*live || got < WorkerMemoryFloor {
+			t.Errorf("a live heap of %d MiB is held to %d MiB, want at least %d MiB", live>>20, got>>20, max(2*live, WorkerMemoryFloor)>>20)
 		}
 	}
-	if got := workerLimit(MemoryHold{}, 10<<20); got != WorkerMemory {
-		t.Errorf("a small fleet's worker, 10 MiB live, is held to %d MiB, want %d", got>>20, WorkerMemory>>20)
+	if got := workerLimit(MemoryHold{}, 10<<20); got != WorkerMemoryFloor {
+		t.Errorf("a small fleet's worker, 10 MiB live, is held to %d MiB, want %d", got>>20, WorkerMemoryFloor>>20)
+	}
+	if got := workerLimit(MemoryHold{}, 0); got != math.MaxInt64 {
+		t.Errorf("a worker that has not collected yet is held to %d, want no limit", got)
 	}
 	if got := workerLimit(MemoryHold{}, math.MaxInt64/2); got != math.MaxInt64 {
 		t.Errorf("a live heap past what four times holds is held to %d, want no limit", got)
@@ -89,7 +76,7 @@ func TestAWorkerHoldsWhatMachineTomlSaysUnlessTheEnvironmentSetsIt(t *testing.T)
 	}
 
 	FollowWorkerMemory(ctx, MemoryHold{})
-	if got := debug.SetMemoryLimit(-1); got < WorkerMemory || got < WorkerMemoryTimes*liveHeap()/2 {
+	if got := debug.SetMemoryLimit(-1); got < WorkerMemoryFloor || got < WorkerMemoryTimes*liveHeap()/2 {
 		t.Errorf("following the live heap (%d) set %d", liveHeap(), got)
 	}
 }

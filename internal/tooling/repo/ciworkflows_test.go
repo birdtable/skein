@@ -13,9 +13,9 @@ import (
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
 // runs, the org's public-text check, the released tag fetched and installed as a stranger meets it (#3575, #3576),
-// and the flake hunt.
+// the flake hunt, and the budget run.
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
@@ -202,6 +202,10 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 		nightly := name == "long-runs.yml" && (job == "report" && (w == "issues: write" || w == "actions: write"))
 		// go-release's publish asks for contents: write, and a called workflow may not hold more than its caller
 		if name == "long-runs.yml" && job == "release-dry-run" && w == "contents: write" && ciKey(lines, "uses") != "" && !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "steps:" }) {
+			nightly = true
+		}
+		// the budget run's comment job writes a pull request and runs nothing of the ref it measures
+		if name == "budget-run.yml" && job == "comment" && w == "pull-requests: write" && !slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, "actions/checkout@") }) {
 			nightly = true
 		}
 		if !nightly {

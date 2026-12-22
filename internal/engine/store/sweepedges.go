@@ -143,6 +143,7 @@ func (w *Writer) TrimEdges(ctx context.Context, before time.Time) (spec.Swept, e
 // A database with no checkpoints, the machine's, drops none.
 func (w *Writer) sweepCheckpoints(ctx context.Context, cutoff time.Time) (spec.Swept, error) {
 	s := spec.Swept{Table: "checkpoints", Cutoff: cutoff}
+	var deleted int64
 	err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		held, err := tables(ctx, tx)
 		if err != nil || !held["checkpoints"] || !held["sources"] {
@@ -153,10 +154,14 @@ func (w *Writer) sweepCheckpoints(ctx context.Context, cutoff time.Time) (spec.S
 		if err != nil {
 			return err
 		}
-		s.Deleted, err = res.RowsAffected()
+		deleted, err = res.RowsAffected()
 		return err
 	})
-	return s, err
+	if err != nil {
+		return s, err
+	}
+	s.Deleted = deleted
+	return s, nil
 }
 
 // sweepEdgeClass rolls up and deletes c's edge rows before cutoff.

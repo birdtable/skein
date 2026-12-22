@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -67,6 +68,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var rd *engine.Round
 	// the rounds that fail one after another, said once and told once
 	var failing failedRounds
+	// what the last round that could not read contexts said of it
+	var contexts string
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
 			onMemory.Store(p.OnMemory())
@@ -77,7 +80,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.End()
 		},
-		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds()), Round: func(ctx context.Context, why string) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			rd = cost.Start(why)
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
@@ -137,6 +140,11 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			markDrift(ctx, fl.Roster, &st)
 			_, due, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), stuckRosterFindings))
 			untold.Say(err, ui.Warn, con.Info)
+			if said := contextsUnread(st.Unread); said != contexts {
+				if contexts = said; said != "" {
+					ui.Warn("%s", said)
+				}
+			}
 			if !due.At.IsZero() {
 				p.AddDue(due) // a finding comes due on its own: the next round waits for it, not for the safety round
 			}
@@ -144,6 +152,18 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
 	return ui.End(ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))
+}
+
+// contextsUnread is what of unread says the agents' contexts were not read,
+// which the watch says once: a round that reads none finds no warning.
+func contextsUnread(unread []string) string {
+	var said []string
+	for _, u := range unread {
+		if strings.HasPrefix(u, "the agents' contexts:") {
+			said = append(said, u)
+		}
+	}
+	return strings.Join(said, "; ")
 }
 
 // printQueued is the line for a queued or waiting agent, "held" for one a

@@ -25,6 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -33,7 +34,6 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 const twoAgents = `project = "acme"
@@ -284,12 +284,12 @@ const settleWait = 30 * time.Second
 // a new one, which the hook tells the session of while the stop waits
 // (B-110). It looks for as long as the stop waits.
 func tellNextRequest(project, agent string) {
-	d, _ := testDirs()                          // folders not read find no request, and the stop times out naming it
-	old, _ := standdown.Read(d, project, agent) // none is a request with no nonce
+	d, _ := testDirs()                      // folders not read find no request, and the stop times out naming it
+	old, _ := marks.Read(d, project, agent) // none is a request with no nonce
 	go func() {
 		for end := time.Now().Add(settleWait); time.Now().Before(end); {
-			if r, err := standdown.Read(d, project, agent); err == nil && r.Nonce != old.Nonce {
-				standdown.Deliver(d, project, agent, r.Session, false)
+			if r, err := marks.Read(d, project, agent); err == nil && r.Nonce != old.Nonce {
+				marks.Deliver(d, project, agent, r.Session, false)
 				return
 			}
 			time.Sleep(5 * time.Millisecond)
@@ -332,7 +332,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if code != 0 || !strings.Contains(out, "would ask") || !strings.Contains(out, "1 changed path not committed") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
-	if _, err := standdown.Read(envDirs(t), "acme", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Fatal("a dry run asked")
 	}
 	con.SetDryRun(false)
@@ -341,13 +341,13 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Fatalf("undelivered: exit %d\n%s", code, out)
 	}
 	holdSaid(t, out, "builder", false)
-	r, err := standdown.Read(envDirs(t), "acme", "builder")
+	r, err := marks.Read(envDirs(t), "acme", "builder")
 	if err != nil || r.Session != "11111111-1111-4111-8111-111111111110" {
 		t.Fatalf("%+v %v", r, err)
 	}
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
-	req, _ := standdown.Path(envDirs(t), "acme", "builder")
+	req, _ := marks.Path(envDirs(t), "acme", "builder")
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": "`+req+`"}`))
 	var errb strings.Builder
 	swap[io.Writer](t, &hookErr, &errb)
@@ -379,7 +379,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	holdSaid(t, out, "builder", true)
 	wantAccountBy(t, bound.AccountByRoster)
-	if _, err := standdown.Read(envDirs(t), "acme", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Error("the request outlived the close")
 	}
 	got := strings.Join(lines(t), "\n")
@@ -433,10 +433,10 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 			continue
 		}
 		// Asked before, and told: stop's own Ask keeps this request (D7).
-		if _, err := standdown.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
+		if _, err := marks.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
 			t.Fatal(err)
 		}
-		if d, _ := standdown.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != standdown.Tell {
+		if d, _ := marks.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != marks.Tell {
 			t.Fatal("hub was not told")
 		}
 	}
@@ -782,8 +782,8 @@ builder = { kind = "builder", repo = "me/acme" }
 	})
 	go func() {
 		for range 400 {
-			if r, err := standdown.Read(envDirs(t), "acme", "builder"); err == nil {
-				standdown.Deliver(envDirs(t), "acme", "builder", r.Session, false)
+			if r, err := marks.Read(envDirs(t), "acme", "builder"); err == nil {
+				marks.Deliver(envDirs(t), "acme", "builder", r.Session, false)
 				return
 			}
 			time.Sleep(5 * time.Millisecond)
@@ -806,7 +806,7 @@ builder = { kind = "builder", repo = "me/acme" }
 // What it costs when this fails: a busy session is released before its stand-down, or held in a loop by its own stop hook.
 func TestTheStopHookBlocksOnce(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	r, _ := standdown.Ask(envDirs(t), "acme", "builder", "s-1", "operator", time.Now())
+	r, _ := marks.Ask(envDirs(t), "acme", "builder", "s-1", "operator", time.Now())
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	var b strings.Builder
@@ -817,7 +817,7 @@ func TestTheStopHookBlocksOnce(t *testing.T) {
 			t.Errorf("exit %d", code)
 		}
 	}
-	if strings.Count(b.String(), `"decision":"block"`) != 1 || !standdown.Delivered(envDirs(t), "acme", "builder", r) {
+	if strings.Count(b.String(), `"decision":"block"`) != 1 || !marks.Delivered(envDirs(t), "acme", "builder", r) {
 		t.Errorf("%s", b.String())
 	}
 }
@@ -1381,10 +1381,10 @@ func TestStopTakesSeveralNamesAndChecksEachOnItsOwn(t *testing.T) {
 	_ = json.Unmarshal(b, &list)
 	for _, s := range list {
 		if s.Name == "hub" {
-			if _, err := standdown.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
+			if _, err := marks.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
 				t.Fatal(err)
 			}
-			if d, _ := standdown.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != standdown.Tell {
+			if d, _ := marks.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != marks.Tell {
 				t.Fatal("hub was not told")
 			}
 		}
@@ -1505,7 +1505,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if code != 0 || strings.Contains(out, "failed") || !strings.Contains(out, "builder") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	if _, err := standdown.Read(envDirs(t), "acme", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Error("the request outlived the close")
 	}
 }

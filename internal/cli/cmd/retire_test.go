@@ -8,8 +8,8 @@ import (
 	"time"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 // retiring is the fake launcher with something to retire, as Superset's
@@ -82,13 +82,13 @@ func TestOnlyACleanStandDownRetiresWhatTheLauncherMade(t *testing.T) {
 // endOnRequest ends name's session, undelivered, once the next stand-down
 // request is written: a crash during the stop's wait.
 func endOnRequest(p *project, project, name string) <-chan struct{} {
-	d, _ := testDirs()                         // folders not read find no request, and the stop times out naming it
-	old, _ := standdown.Read(d, project, name) // none is a request with no nonce
+	d, _ := testDirs()                     // folders not read find no request, and the stop times out naming it
+	old, _ := marks.Read(d, project, name) // none is a request with no nonce
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for end := time.Now().Add(settleWait); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-			if r, err := standdown.Read(d, project, name); err == nil && r.Nonce != old.Nonce {
+			if r, err := marks.Read(d, project, name); err == nil && r.Nonce != old.Nonce {
 				p.fake.Exit(project, name, 1)
 				return
 			}

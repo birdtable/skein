@@ -6,6 +6,7 @@ package cmd
 
 import (
 	"context"
+	"slices"
 
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -34,7 +35,11 @@ func roomAfter(ctx context.Context) func(c *crew, p plan.Plan) {
 		if EngineRoom == nil || Engine.Room == nil {
 			return
 		}
-		seen := loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher)
+		// what the round read of an agent it started is from before its
+		// launch: its claim on the machine's room is kept, not let go
+		seen := slices.DeleteFunc(loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher), func(s spec.AgentSight) bool {
+			return slices.ContainsFunc(p.Actions, func(a plan.Action) bool { return a.Agent == s.Agent && a.Starts() })
+		})
 		r := loop.RoomRoundOf(c.Roster.Project, c.Agents, seen, machineOf(c.Tree.Machine).Memory.Limits(), loop.QueueOf(p).Whole)
 		r.Machine, r.At = c.Rows.SentAs(), c.Now()
 		told.Tell(con.Info, Engine.Room(ctx, EngineRoom(c.Dirs.State), r),

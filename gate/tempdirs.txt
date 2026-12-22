@@ -204,8 +204,6 @@
 1 internal/plan/stopped_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
-2 internal/standdown/askin_test.go
-2 internal/standdown/standdown_test.go
 5 internal/surfaces/cli/root/ask_test.go
 2 internal/surfaces/cli/root/job_test.go
 1 internal/surfaces/cli/root/main_test.go
@@ -234,7 +232,7 @@
 1 internal/tooling/acceptance/flags_setup_test.go
 9 internal/tooling/acceptance/fleet_test.go
 3 internal/tooling/acceptance/gitconfigenv_test.go
-9 internal/tooling/acceptance/grow_test.go
+8 internal/tooling/acceptance/grow_test.go
 2 internal/tooling/acceptance/heldnote_test.go
 2 internal/tooling/acceptance/hookstate_test.go
 1 internal/tooling/acceptance/inbound_test.go

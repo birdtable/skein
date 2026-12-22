@@ -36,7 +36,9 @@ const maxBatch = 256
 //
 // A Writer is a spec.Store, so whatever is handed the Store port writes
 // through it. A caller that stops waiting does not take its write back: one
-// already queued is committed with the rest.
+// already queued is committed with the rest. So a caller reads what its
+// write set only once the queue answered nil: on any error the writer may
+// still be setting it.
 type Writer struct {
 	s   *Store
 	ctx context.Context // the transactions' context: no caller's, so one caller's end ends no one else's write
@@ -305,7 +307,9 @@ func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string,
 
 // alone hands do to the writer's queue of requests, to run alone and in no
 // transaction once the writes before it have committed, and waits for its
-// end; what names it in the Engine's account of the writer's jobs.
+// end; what names it in the Engine's account of the writer's jobs. Once
+// queued it is waited for even after ctx ends: a job run alone holds what
+// its caller then lets go (compact.go), and ends itself on ctx.
 func (w *Writer) alone(ctx context.Context, what string, do func(ctx context.Context) error) error {
 	return w.send(ctx, w.in, w.requests, job{do: do, what: what, err: make(chan error, 1)})
 }
@@ -331,6 +335,9 @@ func (w *Writer) send(ctx context.Context, q chan job, l *lane, j job) error {
 		return ctx.Err()
 	}
 	w.mu.RUnlock()
+	if j.do != nil {
+		return <-j.err
+	}
 	select {
 	case err := <-j.err:
 		return err
@@ -382,8 +389,10 @@ func (w *Writer) Head(ctx context.Context, machine string) (spec.Head, error) {
 // and its row written in one of the writer's transactions.
 func (w *Writer) Append(ctx context.Context, line []byte) (spec.Head, error) {
 	var h spec.Head
-	err := w.queue(ctx, appendWrite(line, &h))
-	return h, err
+	if err := w.queue(ctx, appendWrite(line, &h)); err != nil {
+		return spec.Head{}, err
+	}
+	return h, nil
 }
 
 // LedgerAfter reads the database directly, as Store's does.
@@ -410,6 +419,8 @@ func (w *Writer) Replicate(ctx context.Context, from, cursor string) (string, er
 // its row and its ledger line in one of the writer's transactions.
 func (w *Writer) Tombstone(ctx context.Context, line []byte) (spec.Head, error) {
 	var h spec.Head
-	err := w.queue(ctx, tombstoneWrite(line, &h))
-	return h, err
+	if err := w.queue(ctx, tombstoneWrite(line, &h)); err != nil {
+		return spec.Head{}, err
+	}
+	return h, nil
 }

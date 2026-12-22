@@ -9,9 +9,9 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -20,14 +20,7 @@ import (
 // declaredIn is whether t declares an agent of that name: one of its agents,
 // or an instance of one of its kinds.
 func declaredIn(t *config.Tree) func(string) bool {
-	agents, kinds := t.Agents(), t.Kinds()
-	return func(name string) bool {
-		if slices.Contains(agents, name) {
-			return true
-		}
-		m := instanceName.FindStringSubmatch(name)
-		return m != nil && slices.Contains(kinds, m[1])
-	}
+	return observe.Declared(t.Agents(), t.Kinds())
 }
 
 // orphansOf are what t's launchers made for agents declared says are gone,
@@ -37,7 +30,7 @@ func orphansOf(ctx context.Context, d paths.Dirs, t *config.Tree, declared func(
 	if err != nil {
 		return nil, nil, err
 	}
-	found, err := lifecycle.Orphans(ctx, l, t.Formation.Project, declared)
+	found, err := observe.Orphans(ctx, l, t.Formation.Project, declared)
 	return found, l, err
 }
 
@@ -84,7 +77,7 @@ func movesOf(ctx context.Context, d paths.Dirs, t *config.Tree) ([]spec.Move, sp
 	if err != nil {
 		return nil, nil, err
 	}
-	found, err := lifecycle.Moves(ctx, l, t.Formation.Project, t.Agents())
+	found, err := observe.Moves(ctx, l, t.Formation.Project, t.Agents())
 	return found, l, err
 }
 
@@ -117,7 +110,7 @@ func applyMoves(ctx context.Context, l spec.Launcher, project string, found []sp
 // moves prints fl's moves, before its plan, and returns them; one that
 // can't be read is said, and none is moved.
 func (fl *crew) moves(ctx context.Context) []spec.Move {
-	found, err := lifecycle.Moves(ctx, fl.Launcher, fl.Roster.Project, fl.Tree.Agents())
+	found, err := observe.Moves(ctx, fl.Launcher, fl.Roster.Project, fl.Tree.Agents())
 	if err != nil {
 		con.Info("%s", con.Attn("which agents change layout could not be read, so none is moved: "+err.Error()))
 		return nil

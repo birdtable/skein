@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -20,7 +21,19 @@ func (fl *crew) read(ctx context.Context) {
 
 func (fl *crew) readKept(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
+	fl.AgentRows = fl.sendsRows()
 	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading()))
+}
+
+// sendsRows is the Engine's agent rows for a send's own process, which
+// vouch for an older kept world (loop.Crew.ReadKept): nil for any other
+// command and for the Engine's worker's run of a send, which read as
+// before, and where no reader is wired.
+func (fl *crew) sendsRows() func(context.Context) ([]spec.AgentState, error) {
+	if fl.SweepOnly == "" || act.Load() != nil {
+		return nil
+	}
+	return statusread.AgentStatesOf(EngineReads, fl.Dirs.State, fl.Roster.Project)
 }
 
 // reading is the Host's side of a fleet's read.

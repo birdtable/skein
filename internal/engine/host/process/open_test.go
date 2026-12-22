@@ -246,3 +246,40 @@ func TestKeepingSaysWhoLastUsedAFleetAndWhen(t *testing.T) {
 		t.Errorf("the use was forgotten with the close: %+v", got)
 	}
 }
+
+// Test: a fleet let go while its database closes is off the list already,
+// so a reading of the list made during the close does not own it again.
+//
+// What it costs when this fails: a stop that follows a let-go is refused,
+// the fleet owned by an engine that was just told to let it go.
+func TestAReadingDuringALetGosCloseDoesNotOwnTheFleetAgain(t *testing.T) {
+	t.Parallel()
+	hold, began := make(chan struct{}), make(chan struct{}, 1)
+	f, _ := wiredFleets(t, &opened{}, hold, began)
+	list := &heldList{}
+	f.keep = func(fl spec.Fleet) error { _, err := list.Hand(t.Context(), fl); return err }
+	f.drop = func(name string) error { _, err := list.Take(t.Context(), name); return err }
+	if _, err := f.Own(spec.Fleet{Name: "acme", File: roster(t, "skein.toml")}); err != nil {
+		t.Fatal(err)
+	}
+	let := make(chan error, 1)
+	go func() { _, err := f.LetGo("acme"); let <- err }()
+	<-began
+	read, followed := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(followed)
+		f.follow(func() ([]spec.Fleet, error) {
+			defer close(read)
+			return list.Read(t.Context())
+		}, func(string, ...any) {})
+	}()
+	<-read
+	close(hold)
+	if err := <-let; err != nil {
+		t.Fatal(err)
+	}
+	<-followed
+	if o := f.Owned(); len(o) != 0 {
+		t.Errorf("owned once let go: %v", o)
+	}
+}

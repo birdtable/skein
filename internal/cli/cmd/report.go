@@ -94,7 +94,7 @@ type roundStatus struct {
 func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, plan.Due, error) {
 	st := rs.report
 	g := watchGather(ctx, f, st, rs.ok, now)
-	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
+	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread}, now)
 	return sent, g.due, err
 }
 
@@ -105,7 +105,7 @@ func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n s
 // cost a fetch, a listing and a show of each day's file, a share of a round
 // that grew with the fleet's history.
 func watchGather(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, now time.Time) fleet {
-	split, err := statusread.WiredSplit(st.dirs, f.Project, now.Add(-24*time.Hour), now) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
+	split, err := statusread.WiredSplit(st.dirs, f.Project, now.Add(-24*time.Hour), now, watch.Pare) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
 	return gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err}, now)
 }
 
@@ -142,6 +142,9 @@ type fleet struct {
 	// its wait on a person or its held notes, zero where none waits on a
 	// time (watch.Due)
 	due plan.Due
+	// contextUnread is the agents whose context was not read, which is not
+	// one read and low
+	contextUnread map[string]bool
 }
 
 // gatherFleet is what the report and the watch read of f, with st its
@@ -222,7 +225,14 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agen
 		session = b.SessionID
 	}
 	g.agents = append(g.agents, ra)
+	if s.Context == nil {
+		if g.contextUnread == nil {
+			g.contextUnread = map[string]bool{}
+		}
+		g.contextUnread[a.Name] = true
+	}
 	wa := watch.Agent{EventsUnread: r.eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+	wa.ContextLeft, wa.LeftRead = read.ContextLeft(s.Context, s.ContextLimit, s.ContextRise)
 	w, werr := inbox.WaitingFor(r.dirs, r.f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
 	wa.Inbox = &w.N
 	wa.Jobs, wa.JobsUnread, wa.DiskWait = r.held[a.Name], len(r.jobsUnread) > 0, r.onDisk[a.Name]

@@ -9,13 +9,16 @@ import (
 )
 
 // Timeouts, in seconds, each the hook's own (hooks, timeout). Recording is
-// D1's 2 seconds; SessionStart reads git for the brief; a gate may fetch
+// D1's 2 seconds; a plain tool call's entry keeps that window for its first
+// ask and holds 12, room to wait out an Engine's restart (askengine.go,
+// restartWait) before it refuses; SessionStart reads git for the brief; a gate may fetch
 // the phase within a fetch's limit, tried twice (D6, B-496), and then read
 // what a push carries;
 // SessionEnd shares the runtime's 1.5 second budget; the stop's wait lasts a
 // day, past which a session at its prompt waits for FileChanged alone.
 const (
 	timeoutRecord = 2
+	timeoutTool   = 12
 	timeoutBrief  = 10
 	timeoutGuard  = 40
 	timeoutEnd    = 1
@@ -35,6 +38,8 @@ func budgetOf(event, guard string) int {
 	switch {
 	case event == EvPreToolUse && guard != "":
 		return timeoutGuard
+	case event == EvPreToolUse:
+		return timeoutTool
 	case event == EvSessionStart && guard == WakeAtBind:
 		return timeoutWake
 	case event == EvStop && guard == WaitAtStop:

@@ -77,6 +77,10 @@ type Crew struct {
 	// Rows sends the agents' state to skein-engine each round, the Engine's
 	// worker's crew's; nil sends none.
 	Rows RowSender
+	// AgentRows are the fleet's agent rows as the Engine keeps them, a
+	// send's crew's: a kept world they vouch for is taken older (keptReach).
+	// nil asks none.
+	AgentRows func(ctx context.Context) ([]spec.AgentState, error)
 	// Mark is where the ledger stood before a watch's round read the world:
 	// the round keeps what it read for the commands between rounds, keyed
 	// to it (snapshot.go).

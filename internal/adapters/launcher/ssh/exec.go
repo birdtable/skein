@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,6 +100,7 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
 	runcost.Started("ssh") // the host it reaches is the roster's, not the count's
+	defer runcost.Trace("ssh " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 	err = c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
