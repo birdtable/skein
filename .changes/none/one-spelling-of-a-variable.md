@@ -1,1 +1,0 @@
-- On Windows, gh is handed the proxy's variable in the spelling it is set under, not both. The change that handed on both is in no release yet, and gh read either: a person running skein notices nothing.

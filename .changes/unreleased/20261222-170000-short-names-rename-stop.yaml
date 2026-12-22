@@ -1,2 +1,0 @@
-body: '- A session in an agent''s folder is known by the short name Windows keeps for it too (`BUILDE~1` for `builder-2`), to `skein start`, `status`, `prune` and `remove`. `skein rename` no longer moves a worktree another session works in or below: it refuses and names the session. A clean `skein stop` deletes none of its agent''s old scratch while another session works in the agent''s folder.'
-time: 2026-12-22T17:00:00.000000+01:00

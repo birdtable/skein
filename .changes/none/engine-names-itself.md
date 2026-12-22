@@ -1,1 +1,0 @@
-The Engine tells its own client its name, so a fleet's loop inside it is never taken for a caller. The loops inside are off unless a person sets SKEIN_ENGINE_LOOPS, and an installed Engine's file already has that name.

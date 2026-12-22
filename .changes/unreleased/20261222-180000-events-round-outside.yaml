@@ -1,3 +1,0 @@
-kind: Fixed
-body: '- A round set off by one agent''s event no longer reads the whole fleet as running outside skein''s launcher, which left every agent alone until a later round.'
-time: 2026-12-22T18:00:00.000000+00:00

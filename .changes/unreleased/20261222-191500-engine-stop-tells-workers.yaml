@@ -1,2 +1,0 @@
-body: '- `skein engine stop` no longer spends 5 seconds waiting on its own fleets'' workers before it tells them to end. On a busy machine that wait could make the stop fail with `process <pid> still holds the Engine''s lock` though the Engine was stopping.'
-time: 2026-12-22T19:15:00.000000+01:00

@@ -1,2 +1,0 @@
-body: '- A watch no longer takes a folder skein makes for itself for a change of the config. On Windows `State`, `Cache` and `plugins` are in the folder machine.toml is in, so a first watch ran a round that said `changed: ` and that folder, with nothing in the config changed. It now watches `machine.toml` and `machine.md` there by name.'
-time: 2026-12-22T15:15:00.000000+01:00
