@@ -13,10 +13,12 @@ import (
 	"time"
 
 	goproc "github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // lstart is ps's lstart, the layout of a record's start text on macOS.
-const lstart = "Mon Jan _2 15:04:05 2006"
+const lstart = spec.ProcStartLayout
 
 // FormatStart is b as a record writes its start: the clock ticks where the
 // system counts them (Linux), else the time as lstart in UTC; "" for the zero

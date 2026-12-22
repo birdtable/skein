@@ -1,0 +1,2 @@
+body: '- The warning that an agent is near its context limit goes out only for a running session. An agent you stopped, parked, or that has exited no longer has its lead woken for a count that will not move.'
+time: 2026-12-22T07:30:00.000000+01:00

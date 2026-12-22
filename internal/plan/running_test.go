@@ -77,3 +77,31 @@ func TestAStartLaunchesNothingWhileTheAgentRuns(t *testing.T) {
 		t.Errorf("none running: calls %v, lines %+v", x.l.Calls, x.lines)
 	}
 }
+
+// A restart is made on the round's reading that the agent's process has
+// ended, and that reading may be wrong by the time it acts: the agent was
+// resumed in its pane since, or by hand. Its pane is closed only after the
+// launch's read finds no session of the agent's running: while one
+// runs, nothing is closed and nothing launched, and the restart is held.
+//
+// What it costs when this fails: the restart closes the pane of a session
+// that runs, killing it mid turn (R3).
+func TestARestartClosesNoPaneWhileTheAgentRuns(t *testing.T) {
+	t.Parallel()
+	agents := []Agent{agent("hub", "lead", "", "", 0, 0)}
+	obs := map[string]Observed{"hub": {Dead: true, Handle: spec.Handle{Agent: "hub", Launcher: "fake", Key: "hub-1", Version: spec.HandleVersion}}}
+	p := Plan{Project: "acme", Actions: []Action{{Do: Restart, Agent: "hub", Reason: "its process exited"}}}
+	run := func(held string) []string {
+		x := &applied{l: fakelauncher.New()}
+		d := x.deps()
+		d.Running = func(context.Context, spec.Runtime, string, string, string) (string, error) { return held, nil }
+		Apply(t.Context(), p, agents, obs, d)
+		return x.l.Calls
+	}
+	if calls := run("pid 79564"); len(calls) != 0 {
+		t.Errorf("believed dead, read running: %v", calls)
+	}
+	if calls := strings.Join(run(""), "; "); calls != "close hub; start hub" {
+		t.Errorf("read dead again: %v", calls)
+	}
+}
