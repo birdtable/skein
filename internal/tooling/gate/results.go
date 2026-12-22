@@ -119,6 +119,34 @@ type push struct {
 // push gate applies; a branch run by hand is "branch".
 const hookPush = "push"
 
+// skipFailed is skip's exit where it could not say: go-task runs a member
+// whose status fails, so on a hook's branch push the status then asks left.
+const skipFailed = 2
+
+// left is 0, the member left out, when a failed gate skip on a hook's branch
+// push is for a member marked compiles; where the members file can't be read
+// it is for the members that run tests alone, so the scans and the names
+// check still run. Else 1, and the member runs.
+func left(c cfg, id, kind string, o, e *lines) int {
+	if kind != hookPush {
+		return 1
+	}
+	why := hostedCI + ": gate skip failed"
+	ms, err := gatefile.Members(c.members)
+	leave := id == "new-tests" || id == "repo-checks" // the members that run tests
+	if err == nil {
+		leave = slices.ContainsFunc(ms, func(m gatefile.Member) bool { return m.ID == id && m.Compiles })
+	}
+	if !leave {
+		return 1
+	}
+	if err := writeIn(c.out, id+".skipped", why+"\n"); err != nil {
+		e.f("gate left: %v\n", err)
+	}
+	o.f("SKIPPED %s: %s\n", id, why)
+	return 0
+}
+
 // skip is 0 when member id does not run on goos, on a branch push for a
 // member marked full, on a branch push the hook runs for a member this
 // machine's light push leaves to the hosted run (weight.go), or on any full
@@ -129,12 +157,12 @@ func skip(c cfg, id, goos string, at push, o, e *lines) int {
 	ms, err := gatefile.Members(c.members)
 	if err != nil {
 		e.f("gate skip: %v\n", err)
-		return 1
+		return skipFailed
 	}
 	i := slices.IndexFunc(ms, func(m gatefile.Member) bool { return m.ID == id })
 	if i < 0 {
 		e.f("gate skip: %s is not a member of %s\n", id, c.members)
-		return 1
+		return skipFailed
 	}
 	var why string
 	switch m := ms[i]; {
@@ -146,16 +174,14 @@ func skip(c cfg, id, goos string, at push, o, e *lines) int {
 		why = "a branch push; the push to main runs it"
 	case at.kind == hookPush && m.Compiles:
 		w := hereWeight(ms)
-		if w.unread != "" {
-			if err := writeIn(c.out, unreadGate, w.unread+"\n"); err != nil {
-				e.f("gate skip: %v\n", err)
-			}
+		switch {
+		case w.unread != "":
+			why = hostedCI + ": the push gate is unread (" + w.unread + ")"
+		case w.light(id):
+			why = hostedCI + ": this machine's push is light (" + w.from + ")"
+		default:
 			return 1
 		}
-		if !w.light(id) {
-			return 1
-		}
-		why = hostedCI + ": this machine's push is light (" + w.from + ")"
 	case m.GoProof && at.kind == "goproven":
 		why = "the Linux box proved this tree's Go tiers (go, race, accept, lint, fuzz)"
 	default:
@@ -249,8 +275,8 @@ func summary(c cfg, tier string, o, e *lines) int {
 	if len(hosted) > 0 {
 		o.f("%s: %s; %s\n", hostedCI, strings.Join(hosted, ", "), why)
 	}
-	if why, ok := readIn(c.out, unreadGate); ok {
-		o.f("push gate unread, so every branch member ran: %s", why)
+	if said, ok := readIn(c.out, newTestsLeft); ok {
+		o.f("%s", said)
 	}
 	named := ""
 	if len(red) > 0 {
@@ -266,10 +292,6 @@ func summary(c cfg, tier string, o, e *lines) int {
 	}
 	return 0
 }
-
-// unreadGate is the file a push's skip writes where this machine's push
-// gate could not be read, which the summary says.
-const unreadGate = "push-gate.unread"
 
 // failing is what a member's output says of what failed: go test's FAIL,
 // a linter's or compiler's error, a refusal, a check's red.

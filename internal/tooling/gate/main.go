@@ -7,7 +7,8 @@
 //	gate [-out <dir>] [-members <file>] <command> ...
 //
 //	reset                         empty the results folder for a run
-//	skip <id> <goos> full|branch|push|proven|goproven  exit 0 (skip, and say why) or 1 (run)
+//	skip <id> <goos> full|branch|push|proven|goproven  exit 0 (skip, and say why), 1 (run) or 2 (it could not say)
+//	left <id> <kind>                     after a skip that failed: 0 (leave it out, and say so) or 1 (run)
 //	judge <id>...                 each member's result; exit 1 on a red one, for a run of members alone
 //	summary <tier> [<budgets>]    every member of the tier's result; exit 1 on a red; with budgets, say a tier over its row
 //	slow <id>                     exit 0 when <id> is red or over its limit
@@ -133,6 +134,7 @@ func commands() map[string]command {
 		"skip": {skipShape, func(c cfg, r []string, o, e *lines) int {
 			return skip(c, r[0], r[1], push{kind: r[2]}, o, e)
 		}},
+		"left":  {n(2), func(c cfg, r []string, o, e *lines) int { return left(c, r[0], r[1], o, e) }},
 		"tell":  {n(1), func(c cfg, r []string, _, e *lines) int { return tell(c, r[0], e) }},
 		"judge": {atLeast(1), func(c cfg, r []string, o, e *lines) int { return judge(c, r, o, e) }},
 		"summary": {func(r []string) bool { return len(r) == 1 || len(r) == 2 }, func(c cfg, r []string, o, e *lines) int {
@@ -210,7 +212,7 @@ func more(c cfg, args []string, o, e *lines) int {
 		return goTest(ctx, args[1:], o, e)
 	}
 	if len(args) > 0 && args[0] == "new-tests" {
-		return newTests(ctx, c.out, args[1:], goTestStream, o, e)
+		return newTests(ctx, c.out, args[1:], testDoors{goTestStream, hereLive}, o, e)
 	}
 	if len(args) == 4 && args[0] == "baseline" && args[2] == "--results" {
 		return baseline(args[1], args[3], o, e)
