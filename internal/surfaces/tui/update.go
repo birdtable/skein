@@ -74,6 +74,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			return tea.Batch(m.read(true), m.readRoster())
 		}
 		return m.read(true)
+	case engineMsg:
+		return m.startedEngine(msg)
 	case rosterMsg:
 		m.seeRoster(msg.roster)
 	case macMsg:
@@ -173,6 +175,9 @@ func (m *Model) open() tea.Cmd {
 			return m.openMac()
 		}
 	case ScreenFleet:
+		if m.canStartEngine() {
+			return m.startEngine()
+		}
 		if to, ok := m.opens(); ok && to == ScreenStart {
 			return m.openStart(m.fleet)
 		}

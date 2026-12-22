@@ -19,6 +19,7 @@ type recordingHand struct {
 	hold Hold
 	dids []Did
 	ran  []string
+	up   bool // the Engine is up once it ran its commands
 }
 
 func (h *recordingHand) Hold(_ context.Context, _, agent string) Hold {

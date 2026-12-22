@@ -1,0 +1,3 @@
+body: |-
+  - With the Engine down, a fleet's overview says what that stops, and its first row starts it, with the exact command shown. The app then says how long it took and how many fleets it resumed, or why it did not start. With no agent open anywhere it says the Engine is at rest, which is no fault.
+time: 2026-12-22T17:48:00.000000Z

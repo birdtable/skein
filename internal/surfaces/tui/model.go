@@ -69,6 +69,7 @@ type Model struct {
 	nf            newFleet    // the new-fleet steps, while they are on show
 	made          []madeFleet // the fleets written since the app opened
 	hand          Hand        // starts and pauses agents; nil, the app shows the line and runs nothing
+	engine        engineStart // the Engine's start, asked for from an overview
 	run           starting    // the start asked for, from ↵ to its end
 }
 
@@ -119,9 +120,9 @@ func (m *Model) see(w World) {
 	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
 	needs := w.needsOf(m.fleet)
 	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); at >= 0 {
-		m.act = at
+		m.act = m.engineRow() + at
 	} else if action >= 0 {
-		m.act = len(needs) + action
+		m.act = m.engineRow() + len(needs) + action
 	}
 	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
 	if m.openHere {
@@ -185,9 +186,11 @@ func (m *Model) tab(by int) {
 	m.openFleet(tabs[at].Name)
 }
 
-// openFleet is name's overview, on its first row: its oldest need, else its
-// first action.
-func (m *Model) openFleet(name string) { m.screen, m.fleet, m.act = ScreenFleet, name, 0 }
+// openFleet is name's overview, on its first row: the Engine's
+// start while it is down, else its oldest need, else its first action.
+func (m *Model) openFleet(name string) {
+	m.screen, m.fleet, m.act, m.engine.told = ScreenFleet, name, 0, ""
+}
 
 // back is Fleets, the selection on the fleet that was on show.
 func (m *Model) back() {
@@ -220,7 +223,7 @@ func (m *Model) screenScopes() []keys.Scope {
 	}
 	if m.screen == ScreenFleet {
 		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
-		if _, ok := m.opens(); ok {
+		if _, ok := m.opens(); ok || m.canStartEngine() {
 			out = append(out, keys.Move)
 		}
 		if m.acts() > 1 {

@@ -151,8 +151,8 @@ func (m *Model) wrap(text string, dim bool) []widgets.PanelRow {
 
 // fleetOverview is a fleet's own screen: who in it needs you and why, oldest
 // first, what the count on its edge does not say, and its folder, then its
-// warnings and its actions. The needs, then the actions, are its rows that
-// select.
+// warnings and its actions; above them all, the Engine while it is down. The
+// Engine's start, the needs and the actions are its rows that select.
 func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	var needs, about []widgets.PanelRow
 	lines := m.world.needLines(m.world.needsOf(f.Name), true)
@@ -160,7 +160,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		needs = append(needs, widgets.PanelRow{Text: needsHead, Head: true})
 	}
 	for i, l := range lines {
-		needs = append(needs, widgets.PanelRow{Text: l, Sel: i == m.act})
+		needs = append(needs, widgets.PanelRow{Text: l, Sel: m.engineRow()+i == m.act})
 	}
 	if says := m.world.overview(f); says != "" {
 		about = append(about, m.wrap(says, false)...)
@@ -169,7 +169,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
 	var rows []widgets.PanelRow
-	for _, part := range [][]widgets.PanelRow{needs, about, m.warnRows(f), actionRows(f, m.act-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{m.engineRows(), needs, about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}
@@ -219,6 +219,8 @@ func (m *Model) typed() string {
 			return "skein start " + m.picked()
 		}
 		return "skein start " + m.picked() + " --project " + m.fleet
+	case m.onEngine():
+		return asTyped(engineLine())
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
 		return "skein status --project " + m.fleet
 	case ok:
@@ -267,7 +269,9 @@ func (m *Model) barKeys() []widgets.Key {
 		if m.acts() > 1 {
 			out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
 		}
-		if _, ok := m.opens(); ok {
+		if m.canStartEngine() {
+			out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+		} else if _, ok := m.opens(); ok {
 			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 		}
 		out = append(out, find)
