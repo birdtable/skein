@@ -5,7 +5,8 @@
 # push to main, and compiles: true for a branch member that starts a compiler or a test, which a
 # light push (machine.toml's [push] gate = "light", or SKEIN_PUSH_GATE=light) leaves to the
 # hosted run. after names a member it waits
-# for. Each member's time limit is its row in gate/budgets.yaml, which hatch budget judges.
+# for. required: true is a member no system skips. Each member's time limit is its row in
+# gate/budgets.yaml, which hatch budget judges.
 #
 # go tool -modfile=tools/task.mod task <tier> runs a tier: its own members and every tier's
 # before it, all of them past the first red, then gate summary. The hooks run the tiers through
@@ -23,7 +24,7 @@ members:
   # A light push runs the members that start no compiler alone, and names the others in its summary
   # as left to hosted CI.
   - {id: armed, tier: pre-push, kind: other, run: armed, cost: 1, os: [darwin, linux, windows], net: false}
-  - {id: names, tier: pre-push, kind: scan, run: names, cost: 5, os: [darwin, linux], net: false}
+  - {id: names, tier: pre-push, kind: scan, run: names, cost: 5, os: [darwin, linux, windows], net: false, required: true}
   - {id: merge-subjects, tier: pre-push, kind: scan, run: merge-subjects, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: register-placeholder, tier: pre-push, kind: other, run: register-placeholder, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: golden-ticket, tier: pre-push, kind: other, run: golden-ticket, cost: 1, os: [darwin, linux, windows], net: false}

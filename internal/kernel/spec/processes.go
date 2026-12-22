@@ -136,6 +136,10 @@ func WiredProcesses() (Processes, error) {
 	return procs, nil
 }
 
+// ProcStartLayout is a start text where a record writes a time and no clock
+// ticks: macOS's lstart, in UTC.
+const ProcStartLayout = "Mon Jan _2 15:04:05 2006"
+
 // SameProcStart is whether a and b, two start texts as a session record
 // writes them (Proc.Start), name one start: the same words, however spaced,
 // as lstart pads a day under 10. An empty text names no start.

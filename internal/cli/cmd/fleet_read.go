@@ -58,7 +58,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	named := rep.Agents
 	if len(r.of) > 0 {
 		rep = r.merged(rep)
-		readContexts(ctx, r.fl.Roster, &rep, r.fl.Homes, fleetNow(), contextLimits(r.fl.Dirs, r.fl.Roster), r.of...)
+		readContexts(ctx, r.fl.Roster, &rep, r.fl.Homes, fleetNow(), contextLimits(r.fl.Dirs, r.fl.Roster))
 	} else {
 		readFleetUse(ctx, r.fl, &rep)
 	}

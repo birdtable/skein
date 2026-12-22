@@ -26,16 +26,21 @@ func (b *inbox) post(_ paths.Dirs, _, agent string, n spec.InboxNote) error {
 }
 
 // climbRound is one round, at now, over builder-2 whose warning began at
-// past (zero: its context was read and is under it), or whose context the
-// round did not read.
-func climbRound(t *testing.T, d Deps, now, past time.Time, unread bool) error {
+// past (zero: its context was read and is under it), or whose context, or
+// whose rise alone, the round did not read.
+func climbRound(t *testing.T, d Deps, now, past time.Time, unread string) error {
 	t.Helper()
 	a := Agent{Name: "builder-2", State: contract.Working}
-	if !unread {
+	switch unread {
+	case "context":
+		a.ContextUnread = true
+	case "rise":
+		a.RiseUnread = true
+	default:
 		a.ContextPast, a.WarnShare, a.PastShare, a.ContextWords = past, 80, true, "context 270,000 of 300,000"
 	}
 	d.Now = func() time.Time { return now }
-	d.ContextUnread = map[string]bool{"builder-2": unread}
+	d.ContextUnread = map[string]bool{"builder-2": a.ClimbUnread()}
 	_, err := Round(context.Background(), "acme", Assess(a, nil, now, Defaults), d)
 	return err
 }
@@ -51,22 +56,22 @@ func TestAContextARoundDidNotReadEndsNoClimb(t *testing.T) {
 	t.Parallel()
 	b := &inbox{}
 	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Post: b.post}
-	for i, unread := range []bool{false, true, false} {
-		if err := climbRound(t, d, t0.Add(time.Duration(i)*time.Minute), t0, unread); err != nil {
+	for i, unread := range []string{"", "context", "", "rise", ""} {
+		if err := climbRound(t, d, t0.Add(time.Duration(i)*time.Second), t0, unread); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if len(b.notes) != 1 {
-		t.Fatalf("one climb, its middle round's context unread, posted %d notes, want 1: %+v", len(b.notes), b.notes)
+		t.Fatalf("one climb, with rounds that did not read its context or its rise, posted %d notes, want 1: %+v", len(b.notes), b.notes)
 	}
 	// read and under its warning: the climb has ended, so its row closes
-	if err := climbRound(t, d, t0.Add(3*time.Minute), time.Time{}, false); err != nil {
+	if err := climbRound(t, d, t0.Add(3*time.Minute), time.Time{}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if open, err := d.Notices.OpenNotices(context.Background(), "acme"); err != nil || len(open) != 0 {
 		t.Errorf("after a compaction the climb's rows are still open: %+v %v", open, err)
 	}
-	if err := climbRound(t, d, t0.Add(10*time.Minute), t0.Add(9*time.Minute), false); err != nil {
+	if err := climbRound(t, d, t0.Add(10*time.Minute), t0.Add(9*time.Minute), ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(b.notes) != 2 {
@@ -96,14 +101,35 @@ func TestANoteWhoseRowWasNotWrittenIsHeldOnce(t *testing.T) {
 	b := &inbox{}
 	store := &losesSent{Notices: rows()}
 	d := Deps{Notices: store, Dirs: paths.Dirs{State: isolate.TempDir(t)}, Post: b.post}
-	if err := climbRound(t, d, t0, t0, false); err == nil || !store.lost {
+	if err := climbRound(t, d, t0, t0, ""); err == nil || !store.lost {
 		t.Fatalf("the first round's row was written: %v", err)
 	}
 	// later than a stored time's precision, so the round's clock is not the row's
-	if err := climbRound(t, d, t0.Add(time.Minute), t0, false); err != nil {
+	if err := climbRound(t, d, t0.Add(time.Minute), t0, ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(b.notes) != 1 {
 		t.Errorf("posted again after a lost write: the inbox holds %d notes, want 1: %+v", len(b.notes), b.notes)
+	}
+}
+
+// Only a running session has a context that grows: one held, parked, exited or
+// never started has nothing to write before a compaction, and its lead is not
+// woken for a count that never moves.
+//
+// What it costs when this fails: a lead is woken for an agent stopped days ago.
+func TestOnlyARunningSessionIsWarnedOfItsContext(t *testing.T) {
+	t.Parallel()
+	for _, s := range append(contract.All(), contract.Unknown) {
+		a := Agent{Name: "builder-2", Parent: "hub", State: s, ContextPast: t0, WarnShare: 80, PastShare: true, ContextWords: "context 270,000 of 300,000"}
+		got := 0
+		for _, f := range Assess(a, nil, t0, Defaults) {
+			if f.Kind == ContextNear {
+				got++
+			}
+		}
+		if want := map[bool]int{true: 1}[s.Running()]; got != want {
+			t.Errorf("%s with a high count: %d context warnings, want %d", s, got, want)
+		}
 	}
 }

@@ -142,11 +142,11 @@ func fetchOnce(ctx context.Context, limit time.Duration, clone string) error {
 // on the clone's git files (gitFiles), as ArmReads.Default is, so a fetch
 // whose clone's refs stand starts no git to name its branch.
 func defaultBranchName(ctx context.Context, limit time.Duration, clone string) (string, bool) {
-	d, err := keptIn(&defaults, clone, clone, nil, func() (defaultRead, error) {
+	d, err := keptIn(&defaults, "default", clone, clone, nil, func() (defaultRead, error) {
 		name, at, err := defaultRef(ctx, limit, clone)
 		return defaultRead{name, at}, err
 	})
-	name := d.name
+	name := d.Name
 	if err != nil {
 		return "", false
 	}

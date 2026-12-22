@@ -60,6 +60,9 @@ type crew struct {
 	turn *heldTurn
 	// of is the agents the round read, none where it read the whole fleet.
 	of []string
+	// phaseAhead is plan's and up's fresh phase read, begun before the
+	// fleet's read (aheadPhase); nil until then.
+	phaseAhead *lifecycle.PhaseAhead
 }
 
 // openFleet reads the project at file: its config, kept while its files
