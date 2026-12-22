@@ -5,9 +5,10 @@
 # tests and lint, the push hook); a drain's tree here, whole; and main's tree is the drain's, so it
 # is not run again.
 #
-# - A builder's pull request, a draft or not: nothing here, unless it carries the label ci:full (a
-#   person's or the hub's choice for a change to .github/, packaging or OS-only code, given once;
-#   each later push runs it again). Its public text is public-text.yml's, on every pull request.
+# - A builder's pull request: nothing here, unless it carries the label ci:full (a person's or the
+#   hub's choice for a change to .github/, packaging or OS-only code, given once; each later push
+#   runs it again). go-lib skips every test job on a draft, ci:full or not, so a parked draft takes
+#   no test runner, and verdict is red there (draft: no test ran): mark it ready for its proof. Its public text is public-text.yml's, on every pull request.
 # - A drain's pull request (a drain-* branch of this repo, go-lib's batch-branch), the merge queue
 #   and a pull request labelled ci:full: the ci job calls go-lib, which reads the change (skein's
 #   own selection, task select, from the head; gate/domains.txt; the files every package is built
@@ -26,7 +27,7 @@
 #   race on every package and the long runs are long-runs.yml's, every night.
 #
 # A pull request's run starts when it is labelled, marked ready or pushed to. Opening and reopening
-# one start nothing. A push runs the call only on a pull request labelled ci:full, a draft or not:
+# one start nothing. A push runs the call only on a pull request labelled ci:full: once it is ready,
 # that head's proof runs again with no new label. A push to any other pull request, a drain's
 # included, starts a run that skips the call. A drain being put together runs nothing until it is
 # marked ready. The cost: after a push to a ready drain without ci:full, verdict is red (a skipped
@@ -237,7 +238,8 @@ jobs:
         {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}, {"task": "ci-os-files"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
-  # push to a ready drain without ci:full, whose call is skipped and would pass as green. On a drain
+  # push to a ready drain without ci:full, whose call is skipped and would pass as green, and on a
+  # draft labelled ci:full, where go-lib's call runs no test. On a drain
   # or the merge queue whose whole tree is green it uploads proved-tree-<tree>, which the release and the
   # landing read.
   verdict:
@@ -250,7 +252,11 @@ jobs:
     steps:
       - uses: birdtable/ci/actions/verdict@efd5139522dc7e9e458aa7936a994758f6516d3e # main
         with:
-          needs: ${{ toJSON(needs) }}
+          # On a draft labelled ci:full the call ends green having run no test, so verdict reads one
+          # failed need named for why in its place.
+          needs: >-
+            ${{ github.event.pull_request.draft == true && contains(github.event.pull_request.labels.*.name, 'ci:full')
+            && '{"draft: no test ran":{"result":"failure","outputs":{}}}' || toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
           drain-needs-label: ci:full
           proof: true

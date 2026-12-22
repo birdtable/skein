@@ -47,7 +47,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	if f == nil {
 		return code
 	}
-	if code := wakeForPast(context.Background(), d, "to read the report", o.JSON); code != 0 { //nolint:forbidigo // the command has no context of its own, as ReadStatus below
+	if code := wakeForPart(context.Background(), d, "to read the report", o.JSON); code != 0 { //nolint:forbidigo // the command has no context of its own, as ReadStatus below
 		return code
 	}
 	st, code := ReadStatus(context.Background(), d, f.Path())             //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
@@ -228,15 +228,16 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agen
 		session = b.SessionID
 	}
 	g.agents = append(g.agents, ra)
+	wa := watch.Agent{EventsUnread: r.eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+	wa.ContextUnread, wa.RiseUnread = s.Context == nil, s.ContextRise != nil && s.ContextRise.Unread
 	// an agent known to be down has no climb to keep open; one whose state
 	// was not read may be running
-	if ra.State == contract.Unknown || ra.State.Running() && s.Context == nil {
+	if wa.ClimbUnread() {
 		if g.contextUnread == nil {
 			g.contextUnread = map[string]bool{}
 		}
 		g.contextUnread[a.Name] = true
 	}
-	wa := watch.Agent{EventsUnread: r.eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
 	wa.ContextLeft, wa.LeftRead = read.ContextLeft(s.Context, s.ContextLimit, s.ContextRise)
 	w, werr := inbox.WaitingFor(r.dirs, r.f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
 	wa.Inbox = &w.N

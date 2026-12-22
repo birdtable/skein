@@ -3,7 +3,11 @@
 package acceptance
 
 import (
+	"errors"
+	"io/fs"
 	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -26,11 +30,27 @@ import (
 func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	t.Cleanup(func() { run("engine", "stop", "--apply") }) // a read of the past names no pid to end
-	for _, line := range [][]string{{"help"}, {"status"}, {"status", "--json"}} {
-		r := run(line...)
-		if out := r.Out(); r.Code != 0 || strings.Contains(out, "Engine") || strings.Contains(out, "skein-engine") || strings.Contains(out, "unread") && line[0] == "status" {
-			t.Errorf("%s with the Engine stopped: exit %d, want 0 and no word of it:\n%s", strings.Join(line, " "), r.Code, out)
+	t.Cleanup(func() { run("engine", "stop", "--apply") })                      // a read of the past names no pid to end
+	socket := filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "socket") // an Engine that started records it
+	for _, c := range []struct {
+		line []string
+		not  []string
+	}{
+		{[]string{"help"}, []string{"Engine started", "isn't running", "does not answer", "unread"}}, // help lists skein engine, so it may name it
+		{[]string{"status"}, []string{"Engine", "skein-engine", "unread"}},
+		{[]string{"status", "--json"}, []string{"Engine", "skein-engine", "unread"}},
+	} {
+		r, name := run(c.line...), strings.Join(c.line, " ")
+		if r.Code != 0 {
+			t.Errorf("%s with the Engine stopped: exit %d, want 0:\n%s", name, r.Code, r.Out())
+		}
+		for _, w := range c.not {
+			if strings.Contains(r.Out(), w) {
+				t.Errorf("%s with the Engine stopped says %q:\n%s", name, w, r.Out())
+			}
+		}
+		if _, err := os.Stat(socket); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("%s started the Engine: its socket's record %s: %v", name, socket, err)
 		}
 	}
 	agents := maps.Clone(env)

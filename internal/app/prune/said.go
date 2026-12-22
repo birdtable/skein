@@ -17,6 +17,9 @@ import (
 // so a huge scratch costs a bounded read and says "at least".
 const diskEntries = 100_000
 
+// NotWeighed is Said's line for folders the Engine has yet to weigh.
+const NotWeighed = "scratch and tmp: not read: the Engine has not weighed the agents' folders yet"
+
 // Agents is where Said reads project's agents' folders: walked under Dirs'
 // state folder, or, when Kept, as the Engine last weighed them (Weigh),
 // said with how long before Now.
@@ -44,7 +47,7 @@ func Said(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, a Agents
 	m, err := Kept(a.Dirs, a.Project)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return append(out, "scratch and tmp: not read: the Engine has not weighed the agents' folders yet")
+		return append(out, NotWeighed)
 	case err != nil:
 		return append(out, "scratch and tmp: not read: "+err.Error())
 	case m.Unread != "":

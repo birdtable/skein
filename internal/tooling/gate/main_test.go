@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -62,12 +63,18 @@ type pinnedCopy struct {
 func gateHelper(t *testing.T) string {
 	t.Helper()
 	pinned.helper.once.Do(func() {
-		p := filepath.Join(pinned.dir, "gate-helper")
-		if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", p, "./internal/tooling/gate"); code != 0 {
+		// built into a folder, so go names the program as its system runs one
+		dir := filepath.Join(pinned.dir, "gate-helper") + string(filepath.Separator)
+		if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", dir, "./internal/tooling/gate"); code != 0 {
 			pinned.helperErr = "go build the gate helper: exit " + strconv.Itoa(code) + "\n" + out
 			return
 		}
-		pinned.helper.path = p
+		built, err := os.ReadDir(dir)
+		if err != nil || len(built) != 1 {
+			pinned.helperErr = fmt.Sprintf("go build the gate helper: %d programs in %s (%v)", len(built), dir, err)
+			return
+		}
+		pinned.helper.path = filepath.Join(dir, built[0].Name())
 	})
 	if pinned.helper.path == "" {
 		t.Fatal(pinned.helperErr)
@@ -206,11 +213,11 @@ func (p plant) result(name string) string {
 func (p plant) run(t *testing.T, env []string, task0 string, vars ...string) (string, int) {
 	t.Helper()
 	args := append([]string{task0,
-		"ROOT=" + root(t),
-		"OUT=" + filepath.Join(p.dir, "out"),
-		"MEMBERS=" + filepath.Join(p.dir, "members.yaml"),
-		"BUDGETS=" + filepath.Join(p.dir, "budgets.yaml"),
-		"GATE=" + p.gate,
+		"ROOT=" + filepath.ToSlash(root(t)),
+		"OUT=" + filepath.ToSlash(filepath.Join(p.dir, "out")),
+		"MEMBERS=" + filepath.ToSlash(filepath.Join(p.dir, "members.yaml")),
+		"BUDGETS=" + filepath.ToSlash(filepath.Join(p.dir, "budgets.yaml")),
+		"GATE=" + filepath.ToSlash(p.gate),
 		"PREBUILT=1",
 	}, vars...)
 	return task(t, p.dir, env, args...)

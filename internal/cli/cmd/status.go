@@ -113,6 +113,10 @@ type AgentStatus struct {
 	// noSession is no session record matching it, with every record read
 	// (statusread.Agent.NoSession).
 	noSession bool
+	// ledgerDown is its state unread for the Engine being down alone
+	// (statusread.Agent.LedgerDown), and rests that settleEngineless gave it
+	// a state: it runs nothing, so it has no context to read.
+	ledgerDown, rests bool
 	// idleSince is when an idle session went idle, from its record: zero
 	// when it is not idle or the record does not say.
 	idleSince time.Time
@@ -156,7 +160,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		return code
 	}
 	r.settleEngineless(r.everRan(d))
-	r.quietEngine()
+	resting := r.quietEngine()
 	if o.JSON {
 		if code := printJSON(r); code != 0 || r.NoList == "" {
 			return code
@@ -170,7 +174,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		for _, a := range r.Agents {
 			printAgent("", a)
 		}
-		printMachine(d, r.Project) // status_forge.go
+		printMachine(d, r.Project, resting) // status_forge.go
 	}
 	printWarnings(r) // status_budgets.go
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))

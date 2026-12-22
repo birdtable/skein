@@ -141,8 +141,11 @@ func (s *routeStats) snapshot() []spec.EngineRoute {
 	since := s.now().Add(-window).Unix()
 	out := make([]spec.EngineRoute, 0, len(s.by))
 	for k, st := range s.by {
+		latest := slices.Clone(st.took[:min(st.calls, sampleKept)])
+		slices.Sort(latest)
 		r := spec.EngineRoute{Route: k[0], Asker: k[1], Calls: st.calls,
-			MeanMS: ms(st.total) / float64(st.calls), MaxMS: ms(st.max)}
+			MeanMS: ms(st.total) / float64(st.calls), MaxMS: ms(st.max),
+			P50MS: ms(quantile(latest, 50)), P99MS: ms(quantile(latest, 99))}
 		for i, at := range st.recentAt {
 			if at > since {
 				r.CallsMinute += st.recent[i]
@@ -229,5 +232,14 @@ func (s *routeStats) p99(path string) (int, bool) {
 		return 0, false
 	}
 	slices.Sort(took)
-	return int(took[(len(took)*99+99)/100-1].Milliseconds()), true
+	return int(quantile(took, 99).Milliseconds()), true
+}
+
+// quantile is the pct-th percentile of sorted, by rank (the smallest time
+// at least pct percent of the calls took no longer than), 0 for none.
+func quantile(sorted []time.Duration, pct int) time.Duration {
+	if len(sorted) == 0 {
+		return 0
+	}
+	return sorted[(len(sorted)*pct+99)/100-1]
 }
