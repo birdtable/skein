@@ -2,7 +2,6 @@ package proc
 
 import (
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,12 +41,7 @@ func TestABindingMatchesItsProcessAndNotAReusedPid(t *testing.T) {
 // A child handed a secret argument: nothing the table records holds it.
 func TestTheTableRecordsNoArgument(t *testing.T) {
 	t.Parallel()
-	const marker = "zz-argument-marker-3544"
-	c := exec.CommandContext(t.Context(), "sleep", "30", marker)
-	if err := c.Start(); err != nil {
-		t.Skip("no sleep to start:", err)
-	}
-	defer func() { _ = c.Process.Kill(); _ = c.Wait() }()
+	c, _ := child(t) // it runs, with waits among its arguments
 	tb, err := ReadTable()
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +51,7 @@ func TestTheTableRecordsNoArgument(t *testing.T) {
 		t.Fatalf("the child %d is not in the table", c.Process.Pid)
 	}
 	for _, f := range []string{p.Name, p.Start} {
-		if strings.Contains(f, marker) {
+		if strings.Contains(f, waits) {
 			t.Errorf("the table recorded the argument: %+v", p)
 		}
 	}

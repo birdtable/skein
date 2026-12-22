@@ -1,6 +1,7 @@
 package proc
 
 import (
+	"bufio"
 	"context"
 	"io"
 	"os"
@@ -22,7 +23,8 @@ const waits = "wait-for-the-end"
 // TestAChildThatWaits is no test: it is the process the tests here watch.
 func TestAChildThatWaits(*testing.T) {
 	if slices.Contains(os.Args, waits) {
-		_, _ = io.Copy(io.Discard, os.Stdin) // it ends with its input
+		_, _ = io.WriteString(os.Stdout, waits+"\n") //nolint:forbidigo // its own stdout, which child reads
+		_, _ = io.Copy(io.Discard, os.Stdin)         // it ends with its input
 	}
 }
 
@@ -35,10 +37,17 @@ func child(t *testing.T) (c *exec.Cmd, start string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	out, err := c.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = in.Close(); _ = c.Process.Kill(); _ = c.Wait() })
+	if line, err := bufio.NewReader(out).ReadString('\n'); line != waits+"\n" {
+		t.Fatalf("the child is not waiting: %q, %v", line, err)
+	}
 	if start, err = Start(c.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
