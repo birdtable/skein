@@ -59,7 +59,27 @@ const (
 	LedgerDecision = "decision"
 )
 
-// LedgerNotes is whether action is a line a posted note leaves: the note, or
-// the count of one from outside the agent's chain and lanes. It moves the
-// agent's inbox alone, and says nothing of its run.
-func LedgerNotes(action string) bool { return action == LedgerSent || action == LedgerOutOfChain }
+// The other lines about an agent's notes and the operator's focus on it.
+const (
+	// LedgerWithYou is a park, stop or note held because the operator
+	// focused on the agent, or a held note's release: facts/ledger's WithYou.
+	LedgerWithYou = "with-you"
+	// LedgerNoteLeft is a note posted to an agent skein did not wake:
+	// facts/ledger's NoteLeft.
+	LedgerNoteLeft = "note left held"
+	// LedgerDropped is a held note taken out of an agent's inbox unread:
+	// facts/ledger's Dropped.
+	LedgerDropped = "dropped"
+)
+
+// LedgerNotes is whether action is a line about an agent's notes: one
+// posted, counted from outside the agent's chain and lanes, left held,
+// dropped, or held with a park or a stop while the operator is focused on
+// the agent. It names the agent and says nothing of its run.
+func LedgerNotes(action string) bool {
+	switch action {
+	case LedgerSent, LedgerOutOfChain, LedgerNoteLeft, LedgerDropped, LedgerWithYou:
+		return true
+	}
+	return false
+}

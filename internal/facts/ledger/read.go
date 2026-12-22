@@ -123,7 +123,7 @@ func HeldSince(lines []Line, agent string) (time.Time, bool) {
 }
 
 // aside is whether a line of action says nothing of what became of its
-// agent's run: a guard's answer to it, or a note posted to it.
+// agent's run: a guard's answer to it, or a line about its notes.
 func aside(action string) bool { return action == spec.LedgerDecision || spec.LedgerNotes(action) }
 
 // ClosedSince is whether agent's last line in the log is a close: its pane
