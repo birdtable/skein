@@ -583,7 +583,7 @@ The Engine's worker runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
-  but not the watch's own line or a guard's answer);
+  but not the watch's own line, a guard's answer or a job's slot let go);
 - a session's start, end, turn's end or wait;
 - a file the roster was read from changing: skein.toml, machine.toml, a
   kind's or an agent's file, or one of the instruction files;

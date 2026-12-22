@@ -25,8 +25,9 @@ type Follow func(ctx context.Context, after spec.StreamCursor) (<-chan spec.Move
 
 // quietLines are the ledger actions no reader of the plan reads, so a line
 // of one starts no round: the watch's own line, a guard's answer to a hook
-// (passed over by every fold in facts/ledger's index), and the Engine's
-// keeping of the database. Every other action starts one, the Engine's gap
+// (passed over by every fold in facts/ledger's index), a job's slot let go
+// (it names no agent, and the jobs that wait watch the slots), and the
+// Engine's keeping of the database. Every other action starts one, the Engine's gap
 // among them: facts/ledger's folds read each
 // line of an agent, whatever its action, for ClosedSince and LastRan, so an
 // action the plan seems not to read is read there.
@@ -35,6 +36,7 @@ var quietLines = map[string]bool{ //nolint:gochecknoglobals // a fixed list, rea
 	spec.LedgerDecision:  true,
 	spec.LedgerSwept:     true,
 	spec.LedgerCompacted: true,
+	spec.LedgerJobTaken:  true,
 }
 
 // sessionEvents are the event kinds that move what a round reads of an

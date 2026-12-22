@@ -41,14 +41,23 @@ type QuietReads struct {
 // (State idle, since IdleSince) for After or longer that hold live work: a
 // folder with changes no commit has or commits no remote has. Each is told to
 // the agent's lead, the operator where that is its lead, and dated by when it
-// went idle. A folder git can't read is no live work (R5).
-func Quiet(ctx context.Context, f *formation.Formation, agents map[string]Agent, r QuietReads, found []Finding) []Finding {
+// went idle. A folder git can't read is no live work (R5). unread is the
+// agents among them whose folder is not this round's to read (Of) and no
+// round has read in this idle spell: neither with live work nor without.
+func Quiet(ctx context.Context, f *formation.Formation, agents map[string]Agent, r QuietReads, found []Finding) (all []Finding, unread map[string]bool) {
 	for _, a := range f.Agents {
 		w, ok := agents[a.Name]
 		if !ok || w.State != contract.Idle || w.IdleSince.IsZero() || r.Now.Sub(w.IdleSince) < r.After {
 			continue
 		}
-		live := r.liveKept(ctx, f, a, w.IdleSince)
+		live, asked := r.liveKept(ctx, f, a, w.IdleSince)
+		if !asked {
+			if unread == nil {
+				unread = map[string]bool{}
+			}
+			unread[a.Name] = true
+			continue
+		}
 		if live == "" {
 			continue
 		}
@@ -59,7 +68,7 @@ func Quiet(ctx context.Context, f *formation.Formation, agents map[string]Agent,
 		found = append(found, Finding{Agent: a.Name, Kind: QuietOnLive, Since: w.IdleSince, Lead: lead, Operator: lead == "",
 			Detail: live + ", and nothing has moved it; it waits at its prompt"})
 	}
-	return found
+	return found, unread
 }
 
 // quietLive is each agent folder's live work as read in its idle period,
@@ -81,23 +90,24 @@ type quietRead struct {
 
 // liveKept is live, read once for the idle period that began at since. A
 // person who commits in an idle agent's folder is read at its next idle.
-func (r QuietReads) liveKept(ctx context.Context, f *formation.Formation, a formation.Agent, since time.Time) string {
+// asked is false where it was not read and is not this round's to read.
+func (r QuietReads) liveKept(ctx context.Context, f *formation.Formation, a formation.Agent, since time.Time) (live string, asked bool) {
 	key, err := f.AgentDir(r.Dirs, a)
 	if err != nil {
-		return ""
+		return "", true
 	}
 	quietLive.Lock()
 	was, ok := quietLive.by[key]
 	quietLive.Unlock()
 	if ok && was.since.Equal(since) {
-		return was.live
+		return was.live, true
 	}
 	if len(r.Of) > 0 && !slices.Contains(r.Of, a.Name) {
-		return ""
+		return "", false
 	}
 	live, read := r.live(ctx, f, a)
 	if !read {
-		return live
+		return live, true
 	}
 	quietLive.Lock()
 	defer quietLive.Unlock()
@@ -105,7 +115,7 @@ func (r QuietReads) liveKept(ctx context.Context, f *formation.Formation, a form
 		quietLive.by = map[string]quietRead{}
 	}
 	quietLive.by[key] = quietRead{since: since, live: live}
-	return live
+	return live, true
 }
 
 // live is what live work a holds, "" for none, and whether its folder
