@@ -51,6 +51,9 @@ func (c *Crew) UnreadFor(a plan.Agent) (time.Duration, bool) {
 // then the close, in the round that planned it. A failed close lets the hold
 // go, and it runs on.
 func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
+	if why := c.stillIdle(ctx, a, o, "was parked"); why != "" {
+		return LeftAsItWas + why, nil
+	}
 	holds := c.Stand.Holds()
 	if err := holds.HoldParked(a.Name, plan.BySkein, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
 		return "", fmt.Errorf("holding it parked: %w", err)

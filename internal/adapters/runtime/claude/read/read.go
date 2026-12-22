@@ -13,7 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/birdtable/go-files/nowait"
 
@@ -97,10 +99,26 @@ func Parse(b []byte) spec.SessionRead {
 	// The list's keys are never a record's: a file that holds them is read
 	// for the keys a record has.
 	r.Kind, r.WaitingFor, r.ShortID, r.BgState = "", "", "", ""
+	r.ProcStart = startText(r.ProcStart)
 	if r.PID <= 0 || r.Cwd == "" {
 		return spec.SessionRead{Record: spec.Session(r), Err: errors.New("the record names no pid or folder"), Source: spec.SourceRecord}
 	}
 	return spec.SessionRead{Record: spec.Session(r), Source: spec.SourceRecord, Torn: torn}
+}
+
+// filetimeEpoch is 1970 as a FILETIME, 100 ns intervals since 1601.
+const filetimeEpoch = 116444736000000000
+
+// startText is a record's procStart as skein writes a process's start
+// (spec.Proc.Start). Claude writes a FILETIME on Windows, which is that time
+// to the second here. A number below 1970's is Linux's clock ticks, which no
+// uptime takes that far, and is kept, as is a text.
+func startText(wrote string) string {
+	n, err := strconv.ParseInt(wrote, 10, 64)
+	if err != nil || n < filetimeEpoch {
+		return wrote
+	}
+	return time.Unix((n-filetimeEpoch)/10_000_000, 0).UTC().Format(spec.ProcStartLayout)
 }
 
 // readCapped is path's bytes, refused when the file holds more than limit.
