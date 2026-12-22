@@ -22,6 +22,9 @@ const (
 	// sourceConfig is a permissionDecision made by a rule in the settings,
 	// as against a hook's.
 	sourceConfig = "config"
+	// protectedPath ends the words of the runtime's own refusal to remove a
+	// system path, whose line has no permissionDecision.
+	protectedPath = `This path is protected from removal."`
 )
 
 // classified is the classifier's refusal naming its rule. The name is the
@@ -156,6 +159,8 @@ func refusedBy(l refusalLine, bl refusalBlock) (string, bool) {
 		return "", true
 	case l.DenialKind == deniedByRule && l.Decision.Source == sourceConfig:
 		return cut(cmp.Or(l.Decision.Breaker, l.Decision.Code), maxID), true
+	case l.DenialKind == deniedByRule && l.Decision.Source == "" && bytes.HasSuffix(bl.Content, []byte(protectedPath)):
+		return "protected path", true
 	}
 	return "", false
 }

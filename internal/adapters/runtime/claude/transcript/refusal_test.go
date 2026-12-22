@@ -29,9 +29,20 @@ func TestLastRefusal(t *testing.T) {
 	}
 	auto := `"toolDenialKind":"automode-blocked",`
 	config := `"toolDenialKind":"permission-rule","permissionDecision":{"source":"config","circuitBreaker":"dangerousRemoval"},`
-	// a settings rule's line as the runtime writes it, which names no breaker
-	rule := `"toolDenialKind":"permission-rule","permissionDecision":{"decision":"reject","source":"config",` +
-		`"reasonType":"rule","ruleSource":"projectSettings","reasonCode":"rule:projectSettings"},`
+	// Two lines with the fields the runtime (2.1.2xx) wrote for them, every
+	// value of a session, path and command made up: a settings rule on a part
+	// of a shell line, which names no breaker, and its refusal to remove a
+	// system path, which has no permissionDecision.
+	written := func(decision, said string) string {
+		return `{"parentUuid":"u0","isSidechain":false,"promptId":"p1","type":"user","message":{"role":"user","content":[` +
+			`{"type":"tool_result","content":"` + said + `","is_error":true,"tool_use_id":"a"}]},"uuid":"u1",` +
+			`"timestamp":"2026-11-03T09:00:00.000Z",` + decision + `"toolDenialKind":"permission-rule","toolUseResult":"Error: ` + said + `",` +
+			`"sourceToolAssistantUUID":"u0","userType":"external","entrypoint":"cli","cwd":"/w/acme","sessionId":"s1","version":"2.1.286","gitBranch":"main"}`
+	}
+	rule := written(`"permissionDecision":{"decision":"reject","source":"config","reasonType":"subcommandResults",`+
+		`"ruleSource":"projectSettings","reasonCode":"rule:projectSettings"},`, "Permission to use Bash with command post acme-planted-word has been denied.")
+	protected := written("", "Remove-Item on system path '/acme' is blocked. This path is protected from removal.")
+	other := written("", "PreToolUse:Bash hook error: acme says no")
 	prompt := `{"type":"user","message":{"role":"user","content":"go on"}}`
 	meta := `{"type":"user","isMeta":true,"message":{"role":"user","content":"a hook's words"}}`
 	words := "Denied by the auto mode classifier. Reason: [Unauthorized Persistence]. post acme-planted-word"
@@ -47,7 +58,9 @@ func TestLastRefusal(t *testing.T) {
 	}{
 		{"the classifier", refused, spec.RefusedCall{Tool: "Bash", Rule: "Unauthorized Persistence", At: at}, true},
 		{"a settings rule", []string{call("a", "false"), result("a", config, "no")}, spec.RefusedCall{Tool: "Bash", Rule: "dangerousRemoval", At: at}, true},
-		{"a settings rule with no breaker", []string{call("a", "false"), result("a", rule, "no")}, spec.RefusedCall{Tool: "Bash", Rule: "rule:projectSettings", At: at}, true},
+		{"a settings rule with no breaker", []string{call("a", "false"), rule}, spec.RefusedCall{Tool: "Bash", Rule: "rule:projectSettings", At: at}, true},
+		{"a protected path", []string{call("a", "false"), protected}, spec.RefusedCall{Tool: "Bash", Rule: "protected path", At: at}, true},
+		{"another line with no decision", []string{call("a", "false"), other}, spec.RefusedCall{}, false},
 		{"a prompt after it", append(append([]string{}, refused...), prompt), spec.RefusedCall{}, false},
 		{"the runtime's own line after it", append(append([]string{}, refused...), meta), spec.RefusedCall{Tool: "Bash", Rule: "Unauthorized Persistence", At: at}, true},
 		{"a subagent's call after it", append(append([]string{}, refused...), side...), spec.RefusedCall{Tool: "Bash", Rule: "Unauthorized Persistence", At: at}, true},
