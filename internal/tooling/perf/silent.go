@@ -52,7 +52,7 @@ func unitOf(figure string) (string, bool) {
 	return "", false
 }
 
-// A Figure is one silent figure of one process, Of: "engine", "worker", or
+// A Figure is one silent figure of one process, Of: "engine", or
 // the fleet's own where it is not one process's. Value is what was measured
 // where Read; a figure not read says why in Unread, and is never 0 (R5).
 type Figure struct {

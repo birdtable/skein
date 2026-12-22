@@ -100,7 +100,7 @@ in the job summary and fails on a figure over its limit. A figure with no limit 
 held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
 Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
 
-The same run then builds a regression into skein-engine and the worker
+The same run then builds a regression into skein-engine
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
 a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
 the room between a figure and its limit passes: one more wake-up a second does, on an Engine that
