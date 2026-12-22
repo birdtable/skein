@@ -286,6 +286,9 @@ func (s *Store) LedgerAfter(ctx context.Context, machine string, after uint64, w
 // cost more a line than the join from some hundreds of lines.
 const fewLines = 64
 
+// joinedBatch is the most lines one joined query reads.
+const joinedBatch = 1000
+
 // ledgerRows is up to limit of the ledger's rows past seq after, machine's
 // or every machine's, in machine and seq order, without their payloads.
 func (s *Store) ledgerRows(ctx context.Context, machine string, after uint64, limit int) (_ []ledgerRow, err error) {
@@ -311,17 +314,61 @@ func (s *Store) ledgerRows(ctx context.Context, machine string, after uint64, li
 	return rows, rs.Err()
 }
 
-// joinedAfter is LedgerAfter's lines with their payloads joined to them in
-// one query, written as they come. The join is to the content its lines
-// name alone: content holds every event's payload too, and a join to all
-// of it built its hash table of every payload, the database's size in
-// memory, which a bound below it refused.
-func (s *Store) joinedAfter(ctx context.Context, machine string, after uint64, w io.Writer) (err error) {
-	q := `WITH l AS (SELECT * FROM ledger WHERE (? = '' OR machine = ?) AND seq > ?)` + //nolint:gosec // column names from this file; the machine bound
+// joinedAfter is LedgerAfter's lines with their payloads joined to them,
+// written as they come, machine by machine in seq ranges of joinedBatch: one
+// query over a whole ledger sorted every payload at once, which the memory
+// bound refused. The last seq of each machine is taken first, so lines
+// written meanwhile are not in the answer.
+func (s *Store) joinedAfter(ctx context.Context, machine string, after uint64, w io.Writer) error {
+	ends, err := s.ledgerEnds(ctx, machine, after)
+	if err != nil {
+		return err
+	}
+	for _, e := range ends {
+		for lo := after; lo < e.seq; lo += joinedBatch {
+			if err := s.joinedRange(ctx, e.machine, lo, min(lo+joinedBatch, e.seq), w); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// A ledgerEnd is a machine's last seq in the ledger.
+type ledgerEnd struct {
+	machine string
+	seq     uint64
+}
+
+// ledgerEnds is the last seq of each machine with a row past seq after,
+// machine's alone where it names one, in machine order.
+func (s *Store) ledgerEnds(ctx context.Context, machine string, after uint64) (_ []ledgerEnd, err error) {
+	rs, err := s.db.QueryContext(ctx, `SELECT machine, max(seq) FROM ledger WHERE (? = '' OR machine = ?) AND seq > ? GROUP BY machine ORDER BY machine`, machine, machine, after)
+	if err != nil {
+		return nil, fmt.Errorf("read %s's ledger: %w", machine, err)
+	}
+	defer func() { err = errors.Join(err, rs.Close()) }()
+	var ends []ledgerEnd
+	for rs.Next() {
+		var e ledgerEnd
+		if err := rs.Scan(&e.machine, &e.seq); err != nil {
+			return nil, fmt.Errorf("read the end of %s's ledger: %w", machine, err)
+		}
+		ends = append(ends, e)
+	}
+	return ends, rs.Err()
+}
+
+// joinedRange writes machine's lines past seq lo up to hi. The join is to the
+// content its lines name alone: content holds every event's payload too, and
+// a join to all of it built its hash table of every payload, the database's
+// size in memory, which a bound below it refused.
+func (s *Store) joinedRange(ctx context.Context, machine string, lo, hi uint64, w io.Writer) (err error) {
+	q := `WITH l AS (SELECT * FROM ledger WHERE machine = ? AND seq > ? AND seq <= ?)` + //nolint:gosec // column names from this file; the values bound
 		` SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(textColumnsOf("l."), ", ") +
 		` FROM l LEFT JOIN (SELECT digest, bytes FROM content WHERE digest IN (SELECT lower(hex(payload_digest)) FROM l)) c` +
-		` ON c.digest = lower(hex(l.payload_digest)) ORDER BY l.machine, l.seq`
-	rs, err := s.db.QueryContext(ctx, q, machine, machine, after)
+		` ON c.digest = lower(hex(l.payload_digest)) ORDER BY l.seq`
+	rs, err := s.db.QueryContext(ctx, q, machine, lo, hi)
 	if err != nil {
 		return fmt.Errorf("read %s's ledger: %w", machine, err)
 	}
