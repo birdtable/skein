@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -183,6 +184,11 @@ func (d *Door) Serve(ctx context.Context) error {
 // again when the stop's answer was read and when the wait for that ran out.
 // Call it before Serve.
 func (d *Door) Taken(do func()) { d.taken = do }
+
+// Own has own say which calls, by their headers, are this Engine's own, made
+// by its own process: they are no caller's, whatever they name themselves.
+// Call it before Serve.
+func (d *Door) Own(own func(http.Header) bool) { d.calls.own = own }
 
 // Asked is one caller with a call open now, by the name it gives itself, ""
 // for none, and when the last call that ended did. The Engine's own calls

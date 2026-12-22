@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"sync"
 	"time"
@@ -183,8 +184,12 @@ type Config struct {
 	// LastRound, when not nil, is the last round of a fleet whose worker
 	// runs in this process, which tells its rounds here and not at the door.
 	LastRound func(fleet string) (spec.EngineRound, bool)
-	Alive     spec.Liveness
-	Jobs      func() (string, error)
+
+	// OwnCall is whether a call at the door, by its headers, is this
+	// process's own, which keeps no engine up; nil is for none.
+	OwnCall func(http.Header) bool
+	Alive   spec.Liveness
+	Jobs    func() (string, error)
 	// CloseLimit is how long the stop gives the databases' closes together,
 	// closeLimit when zero, and Abandon, when not nil, ends the process
 	// where they have not returned by then (endlimit.go).
@@ -303,6 +308,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	// a person's stop ends the run as a signal does, its workers with it: the
 	// door would wait out each worker's open call before they were told
 	d.Taken(func() { end(errStopTaken) })
+	d.Own(c.OwnCall)
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
