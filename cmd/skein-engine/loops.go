@@ -1,10 +1,11 @@
 package main
 
-// The fleets' loops inside this process, where SKEIN_ENGINE_LOOPS says so:
-// a loop reaches its adapters as skein's own commands do, through the wiring
+// The fleets' loops inside this process, unless SKEIN_ENGINE_LOOPS says
+// worker: a loop reaches its adapters as skein's own commands do, through the wiring
 // the two programs share (cmd/internal/wire), and its fleet's rows with no
-// call to this engine's own door (inprocess.go). Unset, nothing here runs and
-// each fleet has a worker process of its own (workers.go).
+// call to this engine's own door (inprocess.go). At worker, nothing here runs
+// and each fleet has a worker process of its own (workers.go), which is there
+// to measure the one against the other.
 
 import (
 	"context"
@@ -22,21 +23,23 @@ import (
 
 const (
 	// loopsEnv has the Engine run each fleet's loop in its own process,
-	// where it is loopsInside.
+	// loopsInside and what it does unset, or in a worker process a fleet,
+	// loopsWorker.
 	loopsEnv    = "SKEIN_ENGINE_LOOPS"
 	loopsInside = "inside"
+	loopsWorker = "worker"
 )
 
-// runsLoops is whether the Engine runs the loops itself, off unless getenv
-// says inside, and an error naming a value that is neither.
+// runsLoops is whether the Engine runs the loops itself, on unless getenv
+// says worker, and an error naming a value that is neither, which is on.
 func runsLoops(getenv func(string) string) (bool, error) {
 	switch v := getenv(loopsEnv); v {
-	case "":
-		return false, nil
-	case loopsInside:
+	case "", loopsInside:
 		return true, nil
+	case loopsWorker:
+		return false, nil
 	default:
-		return false, fmt.Errorf("%s is %q, which is not %q: each fleet has a worker process", loopsEnv, v, loopsInside)
+		return true, fmt.Errorf("%s is %q, which is neither %q nor %q: the fleets' loops run in this process", loopsEnv, v, loopsInside, loopsWorker)
 	}
 }
 

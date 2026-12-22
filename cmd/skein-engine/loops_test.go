@@ -35,14 +35,15 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// The loops run in the Engine only where the switch says inside; a value
-// that is neither is said, and runs none.
+// The loops run in the Engine unless the switch says worker; a value that is
+// neither is said, and they run in it too.
 //
-// What it costs when this fails: a machine that never asked for it runs
-// every project's loop in the one process that answers its tool calls.
-func TestTheLoopsRunInTheEngineOnlyWhereTheSwitchSaysInside(t *testing.T) {
+// What it costs when this fails: a machine holds a process, with its own
+// heap and wake-ups, for every fleet on it, or the switch that brings the
+// processes back for a comparison does nothing.
+func TestTheLoopsRunInTheEngineUnlessTheSwitchSaysWorker(t *testing.T) {
 	t.Parallel()
-	for v, want := range map[string]struct{ on, refused bool }{"": {}, "inside": {on: true}, "1": {refused: true}, "outside": {refused: true}} {
+	for v, want := range map[string]struct{ on, refused bool }{"": {on: true}, "inside": {on: true}, "worker": {}, "1": {on: true, refused: true}, "outside": {on: true, refused: true}} {
 		on, err := runsLoops(func(k string) string { return map[string]string{loopsEnv: v}[k] })
 		if on != want.on || (err != nil) != want.refused {
 			t.Errorf("%s=%q: on %t, %v; want on %t, refused %t", loopsEnv, v, on, err, want.on, want.refused)
@@ -304,13 +305,12 @@ func TestTheLedgerAndEventsAreReachedInThisProcess(t *testing.T) {
 	}
 }
 
-// The program with the switch on works for a fleet it owns in its own
+// The program with no switch set works for a fleet it owns in its own
 // process: the loop's first round is in the fleet's watch log and its line in
 // the fleet's ledger, and no worker's program is there to have done it. It
-// answers meanwhile, and stops on a signal with code 0, as it does without.
+// answers meanwhile, and stops on a signal with code 0.
 //
-// What it costs when this fails: the switch ends every Engine it is set for
-// as it starts, and every tool call on the machine is refused, or its fleets
+// What it costs when this fails: every Engine ends as it starts, and every tool call on the machine is refused, or its fleets
 // are owned and nobody works for them.
 func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	t.Parallel()
@@ -326,10 +326,7 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cancel(); p.Wait() })
-	addr, before := listened(t, p, bufio.NewScanner(p.Stderr()))
-	if want := "skein-engine: " + loopsEnv + "=" + loopsInside + ": the fleets' loops run in this process"; !slices.Contains(before, want) {
-		t.Errorf("before it listened it said %q, want %q among it", before, want)
-	}
+	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
 	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
@@ -362,11 +359,11 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	}
 }
 
-// loopsInsideEnv is the switch on, with a stand-in under home for each
-// program a round reads, never the machine's own.
+// loopsInsideEnv is no switch, so the loops inside, with a stand-in under home
+// for each program a round reads, never the machine's own.
 func loopsInsideEnv(t *testing.T, home string) []string {
 	t.Helper()
-	env := []string{loopsEnv + "=" + loopsInside}
+	env := []string{loopsEnv + "="}
 	for _, program := range []string{"claude", "superset", "tmux"} {
 		env = append(env, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
 	}

@@ -27,16 +27,20 @@ func homeHere(home string) map[string]string {
 
 // placed is env, a case's variables with its HOME among them, with homeHere
 // of that HOME added: the one environment places the case's folders under
-// its home on every system.
+// its home on every system. A fleet it owns has a worker process, which is
+// not there: a loop in this process would wire the commands for every case
+// beside it, and read the machine's own claude and tmux.
 func placed(env map[string]string) map[string]string {
 	maps.Copy(env, homeHere(env["HOME"]))
+	env[loopsEnv] = loopsWorker
 	return env
 }
 
 // placedPairs is homeHere of home as NAME=value pairs, for a built program's
-// environment.
+// environment, and the worker process placed gives a fleet; a case of the
+// loops inside sets its own (loopsInsideEnv).
 func placedPairs(home string) []string {
-	var out []string
+	out := []string{loopsEnv + "=" + loopsWorker}
 	for k, v := range homeHere(home) {
 		out = append(out, k+"="+v)
 	}

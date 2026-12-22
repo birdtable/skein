@@ -45,9 +45,10 @@ tree is clean and pushed, and says its lines are not recorded.
 `skein-engine` is one program per user, run by the login service: launchd on macOS
 (`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). `skein up --apply
 --watch` writes its unit, loads it and puts the fleet on its list. The Engine runs each listed
-fleet's rounds in a worker process of its own, with the PATH, HOME and config home of the
-shell that ran `up`, so a fault in one fleet's worker ends no other's. A worker that ends runs
-again while its fleet is listed. `skein down --apply` takes the fleet off the list.
+fleet's rounds in its own process, a loop a fleet, with the PATH, HOME and config home of the
+shell that ran `up`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
+again while its fleet is listed. `SKEIN_ENGINE_LOOPS=worker` in the Engine's environment runs each
+fleet's rounds in a worker process instead, to measure the one against the other. `skein down --apply` takes the fleet off the list.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein setup` and `skein up --apply --watch` say so by name.
@@ -247,7 +248,8 @@ spell, closing no other notice. `routes` is the door's calls by route and by ask
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
-**A worker's Go memory.** A fleet's worker holds its Go heap to a soft limit, so the collector hands
+**A worker's Go memory.** This is a worker process's alone (`SKEIN_ENGINE_LOOPS=worker`): a loop in the
+Engine shares the Engine's heap, and sets no limit on it. A fleet's worker holds its Go heap to a soft limit, so the collector hands
 back what a first read of every transcript took. The limit follows the worker's live heap: four times
 what the last collection kept, read again every 15 seconds, and never below 64 MiB; before its first collection it holds none. A limit near the
 live heap saves nothing and costs CPU, because the collector runs without end against it while a
