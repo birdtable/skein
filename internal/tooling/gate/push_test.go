@@ -253,7 +253,7 @@ func TestTheNamesCheckIsSkippedOnNoSystem(t *testing.T) {
 	t.Parallel()
 	for _, goos := range []string{"darwin", "linux", "windows", "freebsd"} {
 		var out, errs strings.Builder
-		c := cfg{members: filepath.Join(root(t), "gate", "members.yaml"), out: t.TempDir()}
+		c := cfg{members: filepath.Join(root(t), "gate", "members.yaml"), out: isolate.TempDir(t)}
 		if code := skip(c, "names", goos, push{kind: "branch"}, &lines{w: &out}, &lines{w: &errs}); code != 1 {
 			t.Errorf("on %s the names check is skipped (exit %d): %s%s", goos, code, out.String(), errs.String())
 		}
@@ -268,8 +268,8 @@ func TestANamesCheckThatCannotRunRefusesAndSaysSo(t *testing.T) {
 	commitAll(t, p.dir, "the base")
 	commitAll(t, p.dir, "a clean message")
 	for name, vars := range map[string][]string{
-		"no list":          {"BASE=HEAD~1", "R7LIST=" + filepath.ToSlash(filepath.Join(t.TempDir(), "none.list"))},
-		"a base not there": {"BASE=no-such-rev", "R7LIST=" + filepath.ToSlash(write(t, t.TempDir(), "r7.list", ""))},
+		"no list":          {"BASE=HEAD~1", "R7LIST=" + filepath.ToSlash(filepath.Join(isolate.TempDir(t), "none.list"))},
+		"a base not there": {"BASE=no-such-rev", "R7LIST=" + filepath.ToSlash(write(t, isolate.TempDir(t), "r7.list", ""))},
 	} {
 		out, _ := p.run(t, nil, "names", vars...)
 		rc := strings.TrimSpace(p.result("names.rc"))
