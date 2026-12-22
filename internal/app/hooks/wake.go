@@ -21,9 +21,9 @@ import (
 
 	box "github.com/birdtable/skein/internal/facts/inbox" // the tests name a fake watcher inbox
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/talk"
 )
 
@@ -145,7 +145,7 @@ func (StandDown) Name() string { return "standdown" }
 
 // Path is the agent's request file.
 func (s StandDown) Path(project, agent string) (string, error) {
-	return standdown.Path(s.Dirs, project, agent)
+	return marks.Path(s.Dirs, project, agent)
 }
 
 // Wake tells the session to stand down, once per request: it reads the
@@ -171,12 +171,12 @@ func (s StandDown) Wake(e Env, in spec.Event) (string, error) {
 // A request asked again between the wake and Ack is a new nonce the session
 // was not told of, and stays to be told.
 func (s StandDown) Ack(e Env) error {
-	r, err := standdown.Read(s.Dirs, e.Project, e.Agent)
+	r, err := marks.Read(s.Dirs, e.Project, e.Agent)
 	if err != nil {
 		return err
 	}
 	if _, ok := tellable(s.Dirs, e, r.Session); ok {
-		standdown.Deliver(s.Dirs, e.Project, e.Agent, r.Session, false)
+		marks.Deliver(s.Dirs, e.Project, e.Agent, r.Session, false)
 	}
 	return nil
 }
@@ -184,22 +184,22 @@ func (s StandDown) Ack(e Env) error {
 // TellAtStop is whether a busy session's Stop is to be blocked with its
 // request now, and the request, marked told: once per request, and never for
 // one a wake already told.
-func TellAtStop(d paths.Dirs, e Env, session string) (standdown.Request, bool) {
+func TellAtStop(d paths.Dirs, e Env, session string) (marks.Request, bool) {
 	if r, ok := tellable(d, e, session); !ok {
 		return r, false
 	}
-	t, r := standdown.Deliver(d, e.Project, e.Agent, session, true)
-	return r, t == standdown.Tell
+	t, r := marks.Deliver(d, e.Project, e.Agent, session, true)
+	return r, t == marks.Tell
 }
 
 // tellable is the agent's request and whether session may be told of it:
 // its own, not told yet, by the wake or the stop, and not refused by a stop,
 // which answered it, so its session, left running, is never told again by it.
 // Anything unread tells nothing.
-func tellable(d paths.Dirs, e Env, session string) (standdown.Request, bool) {
-	r, err := standdown.Read(d, e.Project, e.Agent)
-	if err != nil || session == "" || r.Session != session || standdown.Delivered(d, e.Project, e.Agent, r) ||
-		!standdown.RefusedAt(d, e.Project, e.Agent, r).IsZero() {
+func tellable(d paths.Dirs, e Env, session string) (marks.Request, bool) {
+	r, err := marks.Read(d, e.Project, e.Agent)
+	if err != nil || session == "" || r.Session != session || marks.Delivered(d, e.Project, e.Agent, r) ||
+		!marks.RefusedAt(d, e.Project, e.Agent, r).IsZero() {
 		return r, false
 	}
 	return r, true
@@ -207,13 +207,13 @@ func tellable(d paths.Dirs, e Env, session string) (standdown.Request, bool) {
 
 // AskedBy is the line that names who asked for r and when, so a session can
 // check it against skein status.
-func AskedBy(r standdown.Request) string {
+func AskedBy(r marks.Request) string {
 	return fmt.Sprintf("skein: asked by %s at %s (request %s).", r.By, r.Asked.UTC().Format("2006-01-02 15:04Z"), r.Nonce)
 }
 
 // ToldData is the guard.decision line of a telling of r, via the wake or
 // the stop: its cause, the request, so a false one can be traced.
-func ToldData(r standdown.Request, via string) map[string]any {
+func ToldData(r marks.Request, via string) map[string]any {
 	return map[string]any{keyGuard: "standdown", keyDecision: "told", keyReason: "stand-down " + strings.TrimPrefix(AskedBy(r), "skein: "),
 		"via": via, "by": r.By, "asked": r.Asked.UTC().Format(time.RFC3339), "nonce": r.Nonce}
 }

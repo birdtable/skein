@@ -176,6 +176,7 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 		c.Stdin = bytes.NewReader(stdin)
 	}
 	runcost.Started(runcost.Name("gh", args...))
+	defer runcost.Trace("gh " + verb + " " + what)()
 	r, err := proc.Run(ctx, c)
 	var ended proc.Ended
 	switch {

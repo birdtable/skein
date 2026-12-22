@@ -15,9 +15,9 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 const (
@@ -108,7 +108,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 		!strings.Contains(out, "session bbbbbbbb (pid 1)") || !strings.Contains(out, "not delivered") {
 		t.Fatalf("a stop before B read it: exit %d\n%s", code, out)
 	}
-	req, err := standdown.Read(envDirs(t), "acme", "builder")
+	req, err := marks.Read(envDirs(t), "acme", "builder")
 	if err != nil || req.Session != liveB {
 		t.Fatalf("the request: %+v %v, want session %s", req, err, liveB)
 	}
@@ -119,7 +119,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 	// B's own hook reads the request (its FileChanged), and B is idle
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
-	path, _ := standdown.Path(envDirs(t), "acme", "builder")
+	path, _ := marks.Path(envDirs(t), "acme", "builder")
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+liveB+`", "file_path": "`+path+`"}`))
 	var errb strings.Builder
 	swap[io.Writer](t, &hookErr, &errb)
@@ -198,11 +198,11 @@ func TestAStopNeverAsksASessionTiedToTheAgentByItsFolderAlone(t *testing.T) {
 		!strings.Contains(out, "session aaaaaaaa (its process is not read) is not running in any process the runtime's list holds") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	req, err := standdown.Read(envDirs(t), "acme", "builder")
+	req, err := marks.Read(envDirs(t), "acme", "builder")
 	if err != nil || req.Session != recordedA {
 		t.Fatalf("the request: %+v %v, want the recorded %s", req, err, recordedA)
 	}
-	if d, _ := standdown.Deliver(envDirs(t), "acme", "builder", personsP, false); d == standdown.Tell {
+	if d, _ := marks.Deliver(envDirs(t), "acme", "builder", personsP, false); d == marks.Tell {
 		t.Error("the person's session was told to stand down")
 	}
 	if p.closes() != 0 {

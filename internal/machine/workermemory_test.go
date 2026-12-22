@@ -49,3 +49,26 @@ func TestAWorkersMemoryAndCollectorAreReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// [engine] worker_profile names the folder a worker writes its allocation
+// profile into; the variable in the Engine's environment, where set, wins.
+//
+// What it costs when this fails: the profile a person asked for is written
+// nowhere, or an environment variable set to take a profile once is
+// ignored beside a file's setting.
+func TestAWorkersProfileFolderIsTheEnvironmentsThenTheFiles(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig("machine.toml", []byte("[engine]\nworker_profile = \"/var/prof\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Engine.WorkerProfileDir(""); got != "/var/prof" {
+		t.Errorf("with no variable the folder is %q, want the file's", got)
+	}
+	if got := c.Engine.WorkerProfileDir("/tmp/once"); got != "/tmp/once" {
+		t.Errorf("with the variable set the folder is %q, want the variable's", got)
+	}
+	if got := (Engine{}).WorkerProfileDir(""); got != "" {
+		t.Errorf("with neither set the folder is %q, want none", got)
+	}
+}

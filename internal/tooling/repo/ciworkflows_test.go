@@ -13,9 +13,9 @@ import (
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
 // runs, the org's public-text check, the released tag fetched and installed as a stranger meets it (#3575, #3576),
-// and the flake hunt.
+// the flake hunt, and the budget run.
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
@@ -204,6 +204,10 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 		if name == "long-runs.yml" && job == "release-dry-run" && w == "contents: write" && ciKey(lines, "uses") != "" && !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "steps:" }) {
 			nightly = true
 		}
+		// the budget run's comment job writes a pull request and runs nothing of the ref it measures
+		if name == "budget-run.yml" && job == "comment" && w == "pull-requests: write" && !slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, "actions/checkout@") }) {
+			nightly = true
+		}
 		if !nightly {
 			t.Errorf("%s: job %s holds %s", name, job, w)
 		}
@@ -310,7 +314,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-os-files", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}

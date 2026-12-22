@@ -68,7 +68,7 @@ func TestALandingWithNoVerdictIsHeldWhenTheRosterAsksAndRecordedWhenNot(t *testi
 	}
 	lax := landFixture(t, false, landRuns)
 	lax.run("PreToolUse", GuardGate, bash("git push origin main"))
-	if denied(t, lax) != "" || len(lax.events) != 1 || !strings.Contains(lax.events[0].Str("reason"), "no E2E proof") || lax.events[0].Str("decision") != "allow" {
+	if denied(t, lax) != "" || len(lax.events) != 2 || !strings.Contains(lax.events[1].Str("reason"), "no E2E proof") || lax.events[1].Str("decision") != "allow" {
 		t.Errorf("a landing with no verdict, roster not asking: denied=%q events=%v", denied(t, lax), lax.events)
 	}
 	other := landFixture(t, true, landRuns)

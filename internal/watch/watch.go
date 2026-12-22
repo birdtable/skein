@@ -132,6 +132,11 @@ type Agent struct {
 	PastShare    bool
 	ContextWords string
 	WarnShare    int
+	// ContextLeft is the time left of its limit at the rate it rises now,
+	// and LeftRead whether the rate and the use are read: the minutes the
+	// warning names are only the agent's while ContextLeft is within them.
+	ContextLeft time.Duration
+	LeftRead    bool
 	// IdleSince is when an idle session went idle, from its record: zero
 	// where it is not idle or that was not read.
 	IdleSince time.Time
@@ -250,7 +255,12 @@ func contextFinding(a Agent) []Finding {
 	}
 	warning := fmt.Sprintf("past its %d%% warning", a.WarnShare)
 	if !a.PastShare {
-		warning = "within its " + Minutes(spec.ContextWarnLead) + " warning at this rate"
+		// The climb was dated when it came within the lead, and the rate
+		// since may have fallen: the minutes are said only while they hold.
+		warning = "came within " + Minutes(spec.ContextWarnLead) + " of its limit at an earlier rate"
+		if a.LeftRead && a.ContextLeft <= spec.ContextWarnLead {
+			warning = "within its " + Minutes(spec.ContextWarnLead) + " warning at this rate"
+		}
 	}
 	return []Finding{{Agent: a.Name, Kind: ContextNear, Since: a.ContextPast, Lead: lead, Senders: []string{a.Name},
 		Detail: fmt.Sprintf("%s, %s: write the queue state to the run log now, before compaction", a.ContextWords, warning)}}

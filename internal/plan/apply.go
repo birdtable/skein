@@ -84,6 +84,21 @@ type Deps struct {
 	// reading that failed, and the launch is refused (R4, R9). nil checks
 	// nothing.
 	Running func(ctx context.Context, rt spec.Runtime, name, dir, session string) (string, error)
+	// Seats is the project's room read again from the launcher as a start
+	// launches: the sessions it holds, counted by team and kind without a,
+	// against the cap, the share and a kind's max. The plan's counts may be
+	// a kept world's, which only shapes what a command says; this read
+	// decides the launch (R4). A start that no longer fits is a
+	// *RoomRefusal, and any other error a reading that failed, which
+	// refuses the launch. nil checks nothing.
+	Seats func(ctx context.Context, a Agent, act Action) error
+	// Room, when set, is the machine's turn on what its fleets share, taken
+	// just before a start launches and let go before the launch: it reads
+	// the machine's sessions and memory again under the turn and claims the
+	// start's place, or answers a *RoomRefusal where the start no longer
+	// fits. done is told whether the launch was made, and lets the claim of
+	// one not made go.
+	Room func(ctx context.Context, a Agent, act Action) (done func(launched bool), err error)
 	// Host, when set, takes each start, sleep and park as Apply comes to
 	// it, and carry does it: the machine that hosts the agent says whether
 	// it is already so. nil calls carry.
@@ -118,6 +133,14 @@ type runningError struct{ agent, held string }
 func (e *runningError) Error() string {
 	return fmt.Sprintf("already running: %s's session is live in %s, read again as the start launched, so no second %s was launched", e.agent, e.held, e.agent)
 }
+
+// A RoomRefusal is a launch not made because a room, read again as the
+// start launched, no longer fits it: the project's (Deps.Seats: the cap,
+// the team's share or a kind's max) or the machine's (Deps.Room, under its
+// turn: the machine cap or memory). Guard is the guard that refused.
+type RoomRefusal struct{ Guard, Reason string }
+
+func (e *RoomRefusal) Error() string { return e.Reason }
 
 // A Result is what Apply did with one action.
 type Result struct {
@@ -228,7 +251,15 @@ func (d Deps) started(ctx context.Context, project string, a Agent, act Action, 
 	})
 	r := Result{Agent: a.Name, Did: did}
 	var run *runningError
+	var room *RoomRefusal
 	switch {
+	case errors.As(err, &room):
+		// queued on the room it no longer fits, the project's or the
+		// machine's, as the plan queues it: its queued line runs the
+		// fleet's next round
+		r.Err = err.Error()
+		d.held(project, Action{Do: Queued, Agent: a.Name, Guard: room.Guard, Reason: room.Reason})
+		return r
 	case errors.As(err, &run):
 		// held, as the holder guard holds it: logged once while it
 		// holds, and the next round reads again
@@ -624,7 +655,22 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			return "", &runningError{agent: a.Name, held: held}
 		}
 	}
+	if d.Seats != nil {
+		if err := d.Seats(ctx, a, act); err != nil {
+			if full, ok := errors.AsType[*RoomRefusal](err); ok {
+				return "", full
+			}
+			return "", fmt.Errorf("could not read the project's room as %s launched, so it was not launched: %w", a.Name, err)
+		}
+	}
+	launched := func(bool) {}
+	if d.Room != nil {
+		if launched, err = d.Room(ctx, a, act); err != nil {
+			return "", err
+		}
+	}
 	h, err := d.Launcher.Start(ctx, project, a.Name, c)
+	launched(err == nil)
 	if err != nil {
 		return "", err
 	}

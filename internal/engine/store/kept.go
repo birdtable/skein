@@ -19,16 +19,17 @@ func (w *Writer) CountSend(ctx context.Context, c spec.SendCount) (n int, err er
 		return 0, fmt.Errorf("a send names a project, an agent, a receiver, a time and a window: %+v", c)
 	}
 	at := c.At.UTC()
+	var sent int
 	err = w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sends WHERE project = ? AND agent = ? AND (sent_at <= ? OR sent_at > ?)`,
 			c.Project, c.Agent, at.Add(-c.Window), at); err != nil {
 			return fmt.Errorf("drop %s's old sends: %w", c.Agent, err)
 		}
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM sends WHERE project = ? AND agent = ? AND receiver = ?`,
-			c.Project, c.Agent, c.To).Scan(&n); err != nil {
+			c.Project, c.Agent, c.To).Scan(&sent); err != nil {
 			return fmt.Errorf("count %s's sends: %w", c.Agent, err)
 		}
-		if n >= c.Limit {
+		if sent >= c.Limit {
 			return nil
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO sends (project, agent, receiver, sent_at) VALUES (?, ?, ?, ?)
@@ -40,7 +41,7 @@ func (w *Writer) CountSend(ctx context.Context, c spec.SendCount) (n int, err er
 	if err != nil {
 		return 0, err
 	}
-	return n, nil
+	return sent, nil
 }
 
 // PutWait is spec.WaitRecord's, on ci_waits.

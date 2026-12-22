@@ -1,2 +1,0 @@
-body: '- An agent''s folder given as a relative path in skein.toml no longer matches a session by the folder of whichever process read it (the Engine''s or the command''s). Such a folder now matches no session by path, and a stop or status takes a session there as inside the project: a stop names it and never closes it, and status lists it. Write an agent''s `dir` as an absolute path or from `~/`; a session skein started is still matched by its binding or the session id skein gave it.'
-time: 2026-12-16T04:51:28.000000+00:00

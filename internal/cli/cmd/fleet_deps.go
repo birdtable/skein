@@ -9,13 +9,13 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/lifecycle/hooknotice"
+	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 // runtime is the fleet's runtime, as Apply's deps carry it: what a caller
@@ -33,7 +33,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		last = ledger.LastQueued(lines)
 	}
 	return plan.Deps{Launcher: fl.Launcher, Runtime: fl.runtime(), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
-		Provide: fl.Provide, Running: fl.launchCheck, Pause: pause,
+		Provide: fl.Provide, Running: fl.launchCheck, Seats: fl.seats(), Room: fl.roomTurn(), Pause: pause,
 		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },
 		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.Roster.Path()).Record, Dirs: fl.Dirs,
@@ -69,7 +69,7 @@ func (fl *crew) outside() func(context.Context, func(context.Context)) {
 
 // Asked reads the stand-down written for agent (loop.Requests).
 func (m standing) Asked(agent string) (loop.Request, error) {
-	r, err := standdown.Read(m.fl.Dirs, m.fl.Roster.Project, agent)
+	r, err := standdowns.Read(m.fl.Dirs, m.fl.Roster.Project, agent)
 	return asLoop(r), err
 }
 

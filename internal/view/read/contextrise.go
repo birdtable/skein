@@ -5,6 +5,7 @@ package read
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -24,6 +25,16 @@ func ContextText(used *int, limit int, r *spec.ContextRise) string {
 	return ctx + riseText(r, used, limit)
 }
 
+// ContextLeft is the minutes left of limit at the rate r rises, whole
+// minutes as the line says them, and false where the rate or the use is
+// unread, nothing rises or the limit is already reached.
+func ContextLeft(used *int, limit int, r *spec.ContextRise) (time.Duration, bool) {
+	if r == nil || !r.Read || r.PerMinute <= 0 || used == nil || limit <= *used {
+		return 0, false
+	}
+	return time.Duration((limit-*used)/r.PerMinute) * time.Minute, true
+}
+
 // riseText is the rise ContextText says: ", rising 2,900 a minute, about
 // 20m left", and "" where the rise is unread or nothing rises.
 func riseText(r *spec.ContextRise, used *int, limit int) string {
@@ -31,8 +42,8 @@ func riseText(r *spec.ContextRise, used *int, limit int) string {
 		return ""
 	}
 	s := ", rising " + config.Thousands(r.PerMinute) + " a minute"
-	if used != nil && limit > *used {
-		m := (limit - *used) / r.PerMinute
+	if left, ok := ContextLeft(used, limit, r); ok {
+		m := int(left / time.Minute)
 		left := fmt.Sprintf("%dm", m)
 		if m >= 60 {
 			left = fmt.Sprintf("%dh%02dm", m/60, m%60)

@@ -103,6 +103,8 @@ type Config struct {
 	Store Store `toml:"store"`
 	// Inbox is [inbox]: how long a long note's file is kept once delivered.
 	Inbox Inbox `toml:"inbox"`
+	// Push is [push]: how much a repo's push hook runs here (push.go).
+	Push Push `toml:"push"`
 }
 
 // Forge is [forge]. Share is how many calls of the forge's program
@@ -278,7 +280,7 @@ func (n *Notify) QuietDuration() time.Duration {
 type Memory struct {
 	Pressure  string `toml:"pressure"`  // refuse at this or worse: normal, warn, critical
 	SwapUsed  string `toml:"swap_used"` // refuse while swap in use is above this
-	Available string `toml:"available"` // the floor what is available must stay above
+	Available string `toml:"available"` // the floor what is available must stay above; on macOS, under normal pressure, the inactive pages beside it let a start past it
 	PerStart  string `toml:"per_start"` // what one new session is taken to need
 
 	// The rule a cap and a floor are derived by where machine.toml names
@@ -871,6 +873,7 @@ func (c Config) check() error {
 	errs = append(errs, c.Disk.check()...)
 	errs = append(errs, c.Forge.check()...)
 	errs = append(errs, c.Engine.check()...)
+	errs = append(errs, c.Push.check()...)
 	errs = append(errs, c.Backup.check()...)
 	errs = append(errs, c.checkStore()...)
 	if n := c.Notify; n != nil {

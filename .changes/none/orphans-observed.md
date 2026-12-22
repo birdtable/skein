@@ -1,0 +1,1 @@
+- The orphans and moves read is observe's (observe.Orphans, observe.Moves, observe.Declared), and an orphan a launcher names for a declared agent is dropped there: setup, remove and doctor list and archive what they did, and a person running skein notices nothing.
