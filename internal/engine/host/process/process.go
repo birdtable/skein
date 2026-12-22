@@ -84,6 +84,11 @@ type Config struct {
 	// read at each run written, so a change takes no restart; nil keeps
 	// every run.
 	JobHistoryKeep func() time.Duration
+	// HookPort, when not nil, serves the http hook's port, its questions
+	// answered by d, until ctx ends, and returns once it is closed. It says
+	// what went wrong itself: a port that can't be opened stops no Engine,
+	// and the sessions that ask at it are refused (R9).
+	HookPort func(ctx context.Context, d door.Decider)
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -113,6 +118,11 @@ type Config struct {
 	// where it happened, with the content its row names, and forgets the
 	// ones put takes (unsent.go).
 	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// UnsentMoved, when not nil, has the folders unsent events are kept in
+	// watched, each of fleets' made where it is not there, and is told once
+	// one of them moved. It is called again before each look, so a folder
+	// new since is watched too; nil from it is no notice (unsent.go).
+	UnsentMoved func(fleets []string) <-chan struct{}
 	// Waiting, when not nil, says how many unsent events wait and when the
 	// oldest was kept, for the line that says a delay is a delay
 	// (unsent.go).
@@ -202,7 +212,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
+	ported := make(chan struct{})
+	go func() {
+		defer close(ported)
+		if c.HookPort != nil {
+			c.HookPort(wctx, fl)
+		}
+	}()
+	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
@@ -212,6 +229,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-weighed
 	<-idled
 	<-taken
+	<-ported
 	return errors.Join(err, <-ended)
 }
 

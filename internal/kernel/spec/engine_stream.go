@@ -27,10 +27,11 @@ type StreamCursor struct {
 // Agent and What name what moved where the write knows it, so a reader can
 // tell a move that concerns it from one that does not without reading a
 // row: a ledger line's agent and action (Table "ledger"), an event's agent
-// and kind (Table "events"). Both are "" where the write names neither, and
-// Agent is "" for a fleet's own line or event. At is an event's own time,
-// which one taken in late is well behind, and Source a session's start's, as
-// the runtime says it (SourceCompact); both are absent from any other move.
+// and kind (Table "events"), the agent a note is held for (Table "inbox").
+// Both are "" where the write names neither, and Agent is "" for a fleet's
+// own line or event. At is an event's own time, which one taken in late is
+// well behind, and Source a session's start's, as the runtime says it
+// (SourceCompact); both are absent from any other move.
 type Moved struct {
 	Project string       `json:"project"`
 	Table   string       `json:"table"`
@@ -53,7 +54,7 @@ const (
 
 // The tables a Moved names that the engine's own waits sleep on.
 const (
-	MovedInbox      = "inbox"       // a note held, handed out or let go
+	MovedInbox      = "inbox"       // a note held, its Agent named, or one handed out or let go
 	MovedHostTimers = "host_timers" // a Host's timer set or dropped
 )
 

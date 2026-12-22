@@ -44,8 +44,13 @@ func (w *Writer) HoldNote(ctx context.Context, n spec.HeldNote) error {
 		if err != nil {
 			return fmt.Errorf("hold %s for %s: %w", n.ID, n.Agent, refusedRow(err))
 		}
-		if held, err := res.RowsAffected(); err != nil || held == 0 || n.Decides == "" {
+		held, err := res.RowsAffected()
+		if err != nil || held == 0 {
 			return err
+		}
+		mark(ctx, spec.Moved{Table: inboxTable, Agent: n.Agent})
+		if n.Decides == "" {
+			return nil
 		}
 		return putAnswer(ctx, tx, n)
 	})

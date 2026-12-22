@@ -314,6 +314,7 @@ type Observed struct {
 	// they could not be read.
 	Holding       []statecontract.Holder
 	OwnPID        int
+	OwnStart      string // when OwnPID started, as its binding records it
 	HoldersUnread string
 }
 

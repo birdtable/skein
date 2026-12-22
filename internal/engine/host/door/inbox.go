@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -38,14 +39,20 @@ var errNoInbox = errors.New("this fleet's database keeps no inbox")
 func inboxRoutes(mux *http.ServeMux, k Keeper) {
 	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	byName := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, false) }
-	var wake inboxWake
+	nudged := inboxNudges{by: map[string]*inboxWake{}}
 	writeInto(mux, into, InboxHoldPath, maxBody, noteHead, holdNote)
 	mux.HandleFunc("POST "+InboxHeldPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineInboxAsk
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		got, err := heldNotesWithin(r.Context(), k, &m, &wake, waitOf(r))
+		var got spec.EngineInbox
+		var err error
+		if r.URL.Query().Get("until") == "note" {
+			got, err = noteWithin(r.Context(), k, &m, nudged.of(&m), waitUpTo(r, spec.EngineNoteWaitMost))
+		} else {
+			got, err = heldNotesWithin(r.Context(), k, &m, waitOf(r))
+		}
 		if err == nil {
 			got, err = inboxPage(got, m.After)
 		}
@@ -70,12 +77,12 @@ func inboxRoutes(mux *http.ServeMux, k Keeper) {
 		}
 		answer(w, http.StatusOK, got)
 	})
-	writeInto(mux, byName, InboxHandPath, maxBody, inboxHead, wake.after(handNotes))
-	writeInto(mux, byName, InboxDropPath, maxBody, inboxHead, wake.after(dropNotes))
+	writeInto(mux, byName, InboxHandPath, maxBody, inboxHead, nudged.after(handNotes))
+	writeInto(mux, byName, InboxDropPath, maxBody, inboxHead, dropNotes)
 }
 
-// inboxWake wakes the reads held open on an inbox when a note is handed out
-// or let go: a channel closed and replaced by each.
+// inboxWake wakes the reads held for a note of one agent when its inbox is
+// nudged: a channel closed and replaced by each nudge.
 type inboxWake struct {
 	mu sync.Mutex
 	ch chan struct{}
@@ -100,51 +107,130 @@ func (w *inboxWake) fire() {
 	}
 }
 
-// after is write, then a wake where it wrote.
-func (w *inboxWake) after(write func(context.Context, Rows, *spec.EngineInboxAsk) error) func(context.Context, Rows, *spec.EngineInboxAsk) error {
+// inboxNudges is each agent's reads held for a note, woken by a nudge of its
+// inbox alone: a hand-out that names no note.
+type inboxNudges struct {
+	mu sync.Mutex
+	by map[string]*inboxWake
+}
+
+// of is the wake of the agent m names.
+func (n *inboxNudges) of(m *spec.EngineInboxAsk) *inboxWake {
+	key := m.Project + "/" + m.Machine + "/" + m.Agent
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.by[key] == nil {
+		n.by[key] = &inboxWake{}
+	}
+	return n.by[key]
+}
+
+// after is hand, then the agent's wake where it named no note.
+func (n *inboxNudges) after(hand func(context.Context, Rows, *spec.EngineInboxAsk) error) func(context.Context, Rows, *spec.EngineInboxAsk) error {
 	return func(ctx context.Context, r Rows, m *spec.EngineInboxAsk) error {
-		err := write(ctx, r, m)
-		if err == nil {
-			w.fire()
+		err := hand(ctx, r, m)
+		if err == nil && len(m.IDs) == 0 {
+			n.of(m).fire()
 		}
 		return err
 	}
 }
 
-// inboxRecheck is how often a held read looks again with no write to wake
-// it, for a note let go by a path that does not come through the door.
-const inboxRecheck = time.Second
+// noteWithin is heldNotes, held up to wait until the agent has a note that
+// wakes it marked after m.After, or its inbox is nudged. It follows the
+// Engine's commits and reads the table again only where one held a note for
+// the agent, so a read held over a quiet inbox leaves the fleet's database
+// to its idle close. Where the commits can't be followed, or stop, as when
+// the Engine does, it answers what it read.
+func noteWithin(ctx context.Context, k Keeper, m *spec.EngineInboxAsk, nudged *inboxWake, wait time.Duration) (spec.EngineInbox, error) {
+	held, cancel := context.WithTimeout(ctx, wait) // the wait's; a read is the call's, so a wait that is over still answers
+	defer cancel()
+	nudge := nudged.next()
+	var moved <-chan spec.Moved // followed before the read, so a note between the two is not missed
+	if s, ok := k.(spec.EngineStream); ok {
+		moved, _ = s.Follow(held, spec.StreamCursor{}) //nolint:errcheck // an Engine that is stopping: answered at once
+	}
+	for {
+		got, err := heldNotes(ctx, k, m)
+		if err != nil || moved == nil || wakesAfter(got, m.After) || !noteHeld(held, m, moved, nudge) {
+			return got, err
+		}
+	}
+}
 
-// waitOf is r's ?wait, at most spec.EngineWaitMost; none where it is not a
-// duration.
-func waitOf(r *http.Request) time.Duration {
+// noteHeld waits for a commit that held a note for the agent m names: false
+// where its inbox was nudged, ctx ended or the commits did, first.
+func noteHeld(ctx context.Context, m *spec.EngineInboxAsk, moved <-chan spec.Moved, nudge <-chan struct{}) bool {
+	for {
+		select {
+		case <-nudge:
+			return false
+		case <-ctx.Done():
+			return false
+		case c, ok := <-moved:
+			if !ok {
+				return false
+			}
+			if c.Project == m.Project && c.Table == spec.MovedInbox && c.Agent == m.Agent {
+				return true
+			}
+		}
+	}
+}
+
+// wakesAfter is whether got holds a note marked after after, any where nil,
+// that wakes its agent.
+func wakesAfter(got spec.EngineInbox, after *int64) bool {
+	return slices.ContainsFunc(got.Notes, func(n spec.EngineNote) bool { return !n.Quiet && (after == nil || n.Seq > *after) })
+}
+
+// waitOf is r's ?wait, at most spec.EngineWaitMost.
+func waitOf(r *http.Request) time.Duration { return waitUpTo(r, spec.EngineWaitMost) }
+
+// waitUpTo is r's ?wait, at most most; none where it is not a duration.
+func waitUpTo(r *http.Request, most time.Duration) time.Duration {
 	wait, err := time.ParseDuration(r.URL.Query().Get("wait"))
 	if err != nil || wait < 0 {
 		return 0
 	}
-	return min(wait, spec.EngineWaitMost)
+	return min(wait, most)
 }
 
-// heldNotesWithin is heldNotes, held up to wait while the agent has an undelivered note, which is a
-// note that is not quiet.
-func heldNotesWithin(ctx context.Context, k Keeper, m *spec.EngineInboxAsk, w *inboxWake, wait time.Duration) (spec.EngineInbox, error) {
-	end := time.Now().Add(wait)
+// heldNotesWithin is heldNotes, held up to wait while the agent has an
+// undelivered note, one that is not quiet. It sleeps on the engine's stream
+// of commits and reads again only when the fleet's inbox moved, whichever
+// path wrote it, and once more as the wait ends. A stream that ends, as when
+// the engine stops, ends the wait; with none to follow, the read at the
+// wait's end is the one that sees a note let go.
+func heldNotesWithin(ctx context.Context, k Keeper, m *spec.EngineInboxAsk, wait time.Duration) (spec.EngineInbox, error) {
+	if wait <= 0 {
+		return heldNotes(ctx, k, m)
+	}
+	fctx, end := context.WithCancel(ctx)
+	defer end()
+	var moved <-chan spec.Moved
+	if s, ok := k.(spec.EngineStream); ok {
+		moved, _ = s.Follow(fctx, spec.StreamCursor{}) //nolint:errcheck // not followed as the engine stops: the wait's end reads
+	}
+	over := time.After(wait)
 	for {
-		woken := w.next()
 		got, err := heldNotes(ctx, k, m)
-		left := time.Until(end)
-		if err != nil || left <= 0 || !undelivered(got) {
+		if err != nil || !undelivered(got) {
 			return got, err
 		}
-		t := time.NewTimer(min(left, inboxRecheck))
-		select {
-		case <-woken:
-		case <-t.C:
-		case <-ctx.Done():
-			t.Stop()
-			return got, nil
+		for woken := false; !woken; {
+			select {
+			case <-ctx.Done():
+				return got, nil
+			case <-over:
+				return heldNotes(ctx, k, m)
+			case mv, ok := <-moved:
+				if !ok {
+					return got, nil
+				}
+				woken = mv.Project == m.Project && (mv.Table == spec.MovedInbox || mv.Table == "")
+			}
 		}
-		t.Stop()
 	}
 }
 

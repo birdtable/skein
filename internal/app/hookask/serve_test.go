@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ func serve(t *testing.T, args []string, env map[string]string, payload string, e
 	p := Ports{
 		Getenv: func(k string) string { return env[k] }, In: strings.NewReader(payload), Out: &out, Err: &errw,
 		Elevated: elevated,
-		State:    func() (string, error) { return "/state/skein", nil },
+		State:    func() (string, error) { return filepath.Abs("/state/skein") },
 		Engine:   func(string) spec.EngineHook { return e },
 		HandOff: func(in io.Reader, h *Handed) int {
 			b, _ := io.ReadAll(in)
@@ -160,7 +161,7 @@ func TestAnUnansweredAskIsHandedOnWithWhy(t *testing.T) {
 	asked := &engine{}
 	code := Serve(t.Context(), []string{"hook", "claude", "PreToolUse"}, Ports{
 		Getenv: func(k string) string { return skeins[k] }, In: failing{}, Out: &out, Err: &out,
-		State:  func() (string, error) { return "/state/skein", nil },
+		State:  func() (string, error) { return filepath.Abs("/state/skein") },
 		Engine: func(string) spec.EngineHook { return asked },
 		HandOff: func(_ io.Reader, h *Handed) int {
 			got = h

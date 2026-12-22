@@ -585,6 +585,9 @@ round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
   but not the watch's own line, a guard's answer or a job's slot let go);
 - a session's start, end, turn's end or wait;
+- the end of an agent's process, by the system's own notice, so a crash or a
+  kill no hook tells of is seen at once (an agent whose session recorded no
+  process, or a system with no such notice, waits for the safety round);
 - a file the roster was read from changing: skein.toml, machine.toml, a
   kind's or an agent's file, or one of the instruction files;
 - memory freed while a start waits on it;
@@ -598,7 +601,7 @@ round starts on:
   continue, or the end of your focus on it;
 - a working agent unheard for `silence_read`.
 
-A round started by one agent's session, ledger line or time reads that agent
+A round started by one agent's session, process, ledger line or time reads that agent
 alone: its session in the launcher, its status and its folder. The rest of
 the plan is made from the last read of the whole fleet, and an agent the
 plan would start, stop or park that this round has not read is read first

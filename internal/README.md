@@ -147,9 +147,9 @@ same session.
 
 ## The rest
 
-    formation/   load.go (the file read), decode.go (its TOML, roster.Decoder), edit.go,
+    formation/   load.go (the file read), decode.go (its bytes, a Doc for roster.Build),
                  forward.go (domain/roster's names, as formation named them)
-    domain/roster/  roster.go (the file's shape, Read and Validate), starter.go (what init writes)
+    domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes)
     config/      load.go (every file, each key checked), effective.go (the merge), crowd.go
                  (check's warnings), suggest.go (the split), store.go (the hash and diff),
                  starters/ (the starter kinds, in the binary)
@@ -186,6 +186,9 @@ same session.
     adapters/daylog/   the watch's day log: --log's file through timberjack, its one
                  importer, a new file at midnight and seven kept, and Streams, which sends the
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
+    adapters/filenotice/   the system's notice that a file or a folder's entries moved, through
+                 fsnotify, its one importer; skein-engine waits on it for an unsent event and for
+                 its own program replaced, and looks on its own once a minute too
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
                  after a start, PutOrchestrator, PutAgentState, SeeAgent and AgentStates), each

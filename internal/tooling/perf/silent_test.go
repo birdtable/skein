@@ -299,6 +299,14 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	if !child {
 		return
 	}
+	if len(args) == 2 && (args[0] == exitSleeper || args[0] == exitParent) {
+		if args[0] == exitParent {
+			orphanStandIn(t, args[1])
+		} else {
+			exitStandIn(t, args[1])
+		}
+		return
+	}
 	if len(args) != 3 {
 		t.Fatalf("the stand-in's arguments: %q, want a plant, a pid file and a life", args)
 	}
