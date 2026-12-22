@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"time"
 
@@ -27,6 +28,15 @@ type Noted struct {
 var (
 	startOf = gp.StartOf //nolint:gochecknoglobals // test seam
 	endTree = gp.EndTree //nolint:gochecknoglobals // test seam
+	// handleOf takes a handle on pid, which on Windows and Linux stays that
+	// process's whatever becomes of the number.
+	handleOf = func(pid int) (func(os.Signal) error, error) { //nolint:gochecknoglobals // test seam
+		p, err := os.FindProcess(pid)
+		if err != nil {
+			return nil, err
+		}
+		return p.Signal, nil
+	}
 )
 
 // Note reads pid's start, to hold a later End to this process.
@@ -89,22 +99,47 @@ func under(table map[int]link, root int) []int {
 // or whose pid another now has, is nothing to end; one whose start could not
 // be read, then or now, is left alone with ErrStartUnread, naming its pid.
 func (n Noted) End(grace time.Duration) (gp.TreeEnd, error) {
+	if ok, err := n.running(); !ok {
+		return gp.TreeEnd{}, err
+	}
+	return endTree(n.PID, grace)
+}
+
+// Signal sends sig to the noted process alone, os.Kill to kill it, under
+// End's check. A process that is gone, or whose pid another now has, is
+// os.ErrProcessDone.
+func (n Noted) Signal(sig os.Signal) error {
+	// The handle is taken before the start is read, so the two are one process.
+	send, err := handleOf(n.PID)
+	if err != nil {
+		return fmt.Errorf("process %d: %w", n.PID, err)
+	}
+	ok, err := n.running()
+	switch {
+	case err != nil:
+		return err
+	case !ok:
+		return fmt.Errorf("process %d: %w", n.PID, os.ErrProcessDone)
+	}
+	return send(sig)
+}
+
+// running is whether the pid still has the start it was noted with.
+func (n Noted) running() (bool, error) {
 	if errors.Is(n.err, gp.ErrNoProcess) {
-		return gp.TreeEnd{}, nil
+		return false, nil
 	}
 	if n.err != nil {
-		return gp.TreeEnd{}, fmt.Errorf("process %d: %w: %w", n.PID, ErrStartUnread, n.err)
+		return false, fmt.Errorf("process %d: %w: %w", n.PID, ErrStartUnread, n.err)
 	}
 	now, err := startOf(n.PID)
 	switch {
 	case errors.Is(err, gp.ErrNoProcess):
-		return gp.TreeEnd{}, nil
+		return false, nil
 	case err != nil:
-		return gp.TreeEnd{}, fmt.Errorf("process %d: %w: %w", n.PID, ErrStartUnread, err)
-	case !now.Equal(n.born):
-		return gp.TreeEnd{}, nil
+		return false, fmt.Errorf("process %d: %w: %w", n.PID, ErrStartUnread, err)
 	}
-	return endTree(n.PID, grace)
+	return now.Equal(n.born), nil
 }
 
 // Gone is whether the noted process no longer runs, by reading alone: none
