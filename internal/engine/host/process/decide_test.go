@@ -287,3 +287,27 @@ func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *te
 		t.Errorf("Decide: %v, took in %v, want an answer after acme's events", err, took)
 	}
 }
+
+// A question to be answered alone opens no database and writes no row: the
+// database is what a slow Engine may be waiting on.
+//
+// What it costs when this fails: the answer given for a slow Engine waits on
+// the very thing that made it slow, and the call is refused.
+func TestAQuestionAskedAloneTouchesNoDatabase(t *testing.T) {
+	t.Parallel()
+	fl := NewFleets(time.Now)
+	fl.open = func(string) (FleetDatabase, error) {
+		t.Error("a database was opened")
+		return nil, errors.New("not opened")
+	}
+	fl.decide = func(_ context.Context, ask spec.HookAsk, _ spec.Fleet, _ PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
+		if ask.AloneAfter != time.Second || binds != nil {
+			t.Errorf("decided with %v, %v", ask.AloneAfter, binds)
+		}
+		return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow}, nil
+	}
+	a, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Caller: spec.HookCaller{Project: "acme"}, AloneAfter: time.Second})
+	if err != nil || a.Decision != spec.HookAllow {
+		t.Errorf("it answered %+v, %v", a, err)
+	}
+}

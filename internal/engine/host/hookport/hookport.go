@@ -49,7 +49,8 @@ type Decider interface {
 // event they ask here, how long each entry has, and each question's id. Any
 // other event is refused, so a token that got out can't say its agent
 // stopped, or was prompted. Encode writes a refusal as the runtime reads
-// one in an answer.
+// one in an answer. Plain is how long the plain entry waits for the
+// Decider before the answer is the one given alone.
 type Config struct {
 	Port    int
 	Key     []byte
@@ -59,6 +60,7 @@ type Config struct {
 	Budget  func(event, guard string) time.Duration
 	NewID   func(time.Time) string
 	Encode  func(event string, r spec.Reply, w io.Writer) error
+	Plain   time.Duration
 }
 
 // Listen is a listener on 127.0.0.1 at port, and on no other address.
@@ -129,8 +131,14 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the event did not read", http.StatusBadRequest)
 		return
 	}
-	a, err := c.Decider.Decide(ctx, spec.HookAsk{Contract: spec.DoorVersion, ID: c.NewID(started), Runtime: c.Runtime, Event: c.Event, Guard: guard,
-		Caller: caller, Payload: payload, Started: started, By: by})
+	q := spec.HookAsk{Contract: spec.DoorVersion, ID: c.NewID(started), Runtime: c.Runtime, Event: c.Event, Guard: guard,
+		Caller: caller, Payload: payload, Started: started, By: by}
+	var a spec.HookAnswer
+	if guard == "" {
+		a, err = c.plain(ctx, q)
+	} else {
+		a, err = c.Decider.Decide(ctx, q)
+	}
 	switch {
 	case err != nil:
 		http.Error(w, "skein-engine gave no answer: "+err.Error(), http.StatusServiceUnavailable)
@@ -143,6 +151,53 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 	default:
 		answer(w, a.Stdout)
 	}
+}
+
+// plain is the answer to the plain entry's question: the Decider's where it
+// comes within c.Plain, else the one given alone, as the hook program gives
+// it, since a slow Engine is not a down one. A guard of that entry fails
+// open, so one that can't be given in the entry's time either lets the call
+// through (R9). A fleet that is not set up stays refused.
+func (c Config) plain(ctx context.Context, q spec.HookAsk) (spec.HookAnswer, error) {
+	first := q
+	if by := q.Started.Add(c.Plain); by.Before(q.By) {
+		first.By = by
+	}
+	a, err := c.within(ctx, first)
+	if err == nil || errors.Is(err, spec.ErrFleetNotSetUp) {
+		return a, err
+	}
+	q.AloneAfter = time.Since(q.Started)
+	a, err = c.within(ctx, q)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return spec.HookAnswer{}, nil
+	}
+	return a, err
+}
+
+// within is the Decider's answer to q by q.By, context.DeadlineExceeded
+// where it is later, though the Decider may still be at it: an answer made
+// as its time ran out may be half of one.
+func (c Config) within(ctx context.Context, q spec.HookAsk) (spec.HookAnswer, error) {
+	ctx, cancel := context.WithDeadline(ctx, q.By)
+	defer cancel()
+	type decided struct {
+		a   spec.HookAnswer
+		err error
+	}
+	done := make(chan decided, 1)
+	go func() {
+		a, err := c.Decider.Decide(ctx, q)
+		done <- decided{a, err}
+	}()
+	select {
+	case d := <-done:
+		if ctx.Err() == nil {
+			return d.a, d.err
+		}
+	case <-ctx.Done():
+	}
+	return spec.HookAnswer{}, ctx.Err()
 }
 
 // refuse is what exit 2 does for a command hook, over http: a 2xx that says

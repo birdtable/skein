@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -236,4 +237,32 @@ func askPort(t *testing.T, d door.Decider, entry string) portAnswer {
 		t.Fatal(err, cerr)
 	}
 	return portAnswer{resp.StatusCode, string(body)}
+}
+
+// slowFirst holds its first question until that question is given up, as a
+// busy Engine does, and answers every later one.
+type slowFirst struct{ asks atomic.Int32 }
+
+func (s *slowFirst) Decide(ctx context.Context, _ spec.HookAsk) (spec.HookAnswer, error) {
+	if s.asks.Add(1) == 1 {
+		<-ctx.Done()
+		return spec.HookAnswer{}, ctx.Err()
+	}
+	return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow}, nil
+}
+
+// A slow Engine is not a down one over http either: the plain entry's call
+// is answered alone, not refused (R9).
+//
+// What it costs when this fails: a busy Engine blocks every tool call of
+// every session that asks over http.
+func TestASlowEngineDoesNotRefuseAPlainCallOverHTTP(t *testing.T) {
+	t.Parallel()
+	d := &slowFirst{}
+	if got := askPort(t, d, ""); got.code != http.StatusOK || got.body != "{}" {
+		t.Errorf("a plain call of a slow Engine answered %d %s, want 200 {}", got.code, got.body)
+	}
+	if n := d.asks.Load(); n != 2 {
+		t.Errorf("%d questions, want the one given up and the one answered alone", n)
+	}
 }

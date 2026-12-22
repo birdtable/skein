@@ -46,7 +46,7 @@ func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context, door
 		record(port)
 		defer record(0)
 		say("the http hook is on, at %s", hookport.Addr(port))
-		err = hookport.Serve(ctx, l, hookport.Config{Port: port, Key: key, Decider: decider, Runtime: hookask.Runtime, Event: hook.EvPreToolUse, NewID: unsent.NewID, Encode: claude.Encode,
+		err = hookport.Serve(ctx, l, hookport.Config{Port: port, Key: key, Decider: decider, Runtime: hookask.Runtime, Event: hook.EvPreToolUse, NewID: unsent.NewID, Encode: claude.Encode, Plain: hookask.Default().Plain,
 			Budget: func(event, guard string) time.Duration {
 				return time.Duration(hookask.Budget(event, guard))*time.Second - hookask.Margin
 			}})

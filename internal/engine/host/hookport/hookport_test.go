@@ -30,7 +30,7 @@ func (a *asked) Decide(_ context.Context, ask spec.HookAsk) (spec.HookAnswer, er
 }
 
 func config(d Decider) Config {
-	return Config{Port: 48417, Key: bytes.Repeat([]byte{1}, 32), Decider: d, Runtime: "claude", Event: "PreToolUse",
+	return Config{Port: 48417, Key: bytes.Repeat([]byte{1}, 32), Decider: d, Runtime: "claude", Event: "PreToolUse", Plain: time.Minute,
 		Budget: func(string, string) time.Duration { return time.Minute }, NewID: func(time.Time) string { return "id-1" },
 		Encode: func(_ string, r spec.Reply, w io.Writer) error {
 			return json.NewEncoder(w).Encode(map[string]string{"permissionDecision": "deny", "permissionDecisionReason": r.Deny})
