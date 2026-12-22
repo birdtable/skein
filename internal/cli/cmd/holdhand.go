@@ -34,7 +34,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	if len(held) == 0 {
 		return 0
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return releaseStopped(ctx, fl, agents)
 	}

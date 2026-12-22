@@ -47,7 +47,7 @@ func tell(ctx context.Context, outcome, action, reason string) {
 // starting no Engine (ownStop).
 func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int, bool) {
 	held := !a.Instance
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if con.DryRun() || door == nil || commandOf(ctx) != nil {
 		return holdOwn(ctx, fl, a.Name, held), false
 	}
@@ -156,7 +156,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 		<-fleetAfter(stopPoll)
 		fl.read(ctx)
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return stopNotAnswered(a.Name, nil)
 	}

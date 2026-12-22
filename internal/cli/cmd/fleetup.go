@@ -103,7 +103,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 // worker a plan it makes again; the worker applies only the plan it makes
 // (handAs). Any other up reads the fleet itself.
 func upPlan(ctx context.Context, fl *crew) (plan.Plan, int) {
-	if con.DryRun() || commandOf(ctx) != nil || commandDoor(fl) == nil {
+	if con.DryRun() || commandOf(ctx) != nil || commandDoor(ctx, fl) == nil {
 		return planFor(ctx, fl)
 	}
 	fl.aheadPhase(ctx)

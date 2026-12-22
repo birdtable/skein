@@ -7,11 +7,14 @@ package cmd
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -27,7 +30,7 @@ type EngineWorkerOptions struct{ Fleet, Log string }
 // so it runs with --apply, as the Engine starts it; without, it plans
 // nothing and says so (workerFleet).
 func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int {
-	fl, code := workerFleet(o) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := workerFleet(ctx, o)
 	if fl == nil {
 		return code
 	}
@@ -36,14 +39,36 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	return withCommands(ctx, fl, o.Fleet, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
 }
 
+// FleetLoop is f's worker inside the Engine's own process
+// (spec.Workers.Inside): EngineWorker's Commands and rounds, in the
+// environment ctx carries, until ctx ends. It writes no log of its own, its
+// rounds' lines being their fleet's session's (Lines), and neither holds nor
+// tells the process's Go memory, which is every fleet's. It returns nil once
+// ctx ended, and otherwise why the loop did not run on.
+func FleetLoop(ctx context.Context, f spec.Fleet) error {
+	fl, code := workerFleet(ctx, EngineWorkerOptions{Fleet: f.File})
+	if fl == nil {
+		return fmt.Errorf("the fleet at %s could not be opened: exit %d", f.File, code)
+	}
+	cost := workerRounds(fl)
+	if EngineRows != nil {
+		fl.Rows = agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
+	}
+	code = withCommands(ctx, fl, f.File, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
+	if ctx.Err() == nil {
+		return fmt.Errorf("its loop ended by itself: exit %d", code)
+	}
+	return nil
+}
+
 // workerFleet is the fleet o's worker runs, opened, or the code it ends on:
 // refused without --apply, or with a roster not by its full path.
-func workerFleet(o EngineWorkerOptions) (*crew, int) {
+func workerFleet(ctx context.Context, o EngineWorkerOptions) (*crew, int) {
 	if con.DryRun() {
 		return nil, ending.As(ending.Usage, ui.Die("the Engine's worker applies each round's plan, so it runs with --apply, as the Engine starts it; %s shows one round's plan", names.Expand(names.Tool+" {up}")))
 	}
 	if o.Fleet == "" || !filepath.IsAbs(o.Fleet) {
 		return nil, ending.As(ending.Usage, ui.Die("--fleet is the fleet's skein.toml by its full path, not %q", o.Fleet))
 	}
-	return startFleet(rootCtx(), o.Fleet)
+	return startFleet(ctx, o.Fleet)
 }
