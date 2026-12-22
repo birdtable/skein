@@ -47,10 +47,16 @@ const lifetime = 100 * 365 * 24 * time.Hour
 // is held here as well (proc.Cmd.Stream).
 const maxOutput = 8 << 20
 
-// stuckFor is how long the act of a worker inside this process is waited
+// stuckFor is the longest the act of a worker inside this process is waited
 // for, once the worker had its grace: its fleet has no worker until the act
 // has ended, and the other fleets' and the Engine's stop wait no more.
 const stuckFor = 5 * time.Second
+
+// stuckWait is how long that act is waited for where a worker's grace is
+// grace: as long again, at most stuckFor, and never 0, which is no bound.
+func stuckWait(grace time.Duration) time.Duration {
+	return min(stuckFor, max(grace, time.Millisecond))
+}
 
 // running is one fleet's worker: its fleet, how to end it, its end,
 // whether it is held, so not run again (keep), and, set as it ends, what is
@@ -185,7 +191,7 @@ func (c pool) quiets(ctx context.Context, f spec.Fleet, ends int, quiet <-chan s
 	c.say("%s has no worker until what its last one had begun has ended, or the Engine starts again", f.Name)
 	select {
 	case <-ctx.Done():
-		c.gone(f)
+		c.gone(f, quiet)
 		return false
 	case <-quiet:
 		return true
@@ -193,9 +199,14 @@ func (c pool) quiets(ctx context.Context, f spec.Fleet, ends int, quiet <-chan s
 }
 
 // gone says f's worker is ended, for good, its fleet let go or the Engine
-// stopping.
-func (c pool) gone(f spec.Fleet) {
+// stopping, and that acts of it are in flight where quiet is not nil: a stop
+// waits for them no more, and closes the databases under them.
+func (c pool) gone(f spec.Fleet, quiet <-chan struct{}) {
 	c.forget(f.Name) // before the line, so whoever waits on the line reads it gone
+	if quiet != nil {
+		c.say("%s's worker is ended, and something it had begun has not", f.Name)
+		return
+	}
 	c.say("%s's worker is ended", f.Name)
 }
 
@@ -219,7 +230,7 @@ func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool, after <
 			c.Ended(f, why) // its Commands in hand answered before a worker of f runs again
 		}
 		if ctx.Err() != nil {
-			c.gone(f)
+			c.gone(f, quiet)
 			return quiet
 		}
 		ends = c.recent(append(ends, time.Now()))
@@ -345,8 +356,8 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, quiet <-chan 
 // inside runs f's worker in this process to its end and is how it ended. A
 // panic's stack goes to out, the worker's crash log, where it has one. One
 // that has not returned Grace after its end is left behind, able to act no
-// more (step.Run); an act of it still in flight is waited for stuckFor more,
-// and past that quiet is closed once it has ended.
+// more (step.Run); an act of it still in flight is waited for stuckWait
+// more, and past that quiet is closed once it has ended.
 func (c pool) inside(ctx context.Context, f spec.Fleet, out io.Writer) (why string, quiet <-chan struct{}) {
 	trace := func(p *step.Panic) {
 		if out != nil {
@@ -354,7 +365,7 @@ func (c pool) inside(ctx context.Context, f spec.Fleet, out io.Writer) (why stri
 		}
 	}
 	err := step.Run(environ.With(ctx, filepath.Dir(f.File), c.Env(f)), step.Limits{
-		Grace: c.Grace, Stuck: min(stuckFor, max(c.Grace, time.Millisecond)),
+		Grace: c.Grace, Stuck: stuckWait(c.Grace),
 		After: func(p *step.Panic) {
 			c.say("%s's worker panicked again: %v", f.Name, p)
 			trace(p)
