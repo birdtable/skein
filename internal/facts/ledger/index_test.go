@@ -15,7 +15,7 @@ import (
 func chainOf(n int, seed uint64, chain string) []Line {
 	r := rand.New(rand.NewPCG(seed, seed)) //nolint:gosec // a test's lines, not a secret
 	agents := []string{"hub", "builder-1", "builder-2", "fixer", ""}
-	actions := []string{Started, Resumed, Adopted, Queued, Refused, Blocked, Closed, Parked, Requested, Expired, Relinked, spec.LedgerDecision, Watch, Sent, spec.LedgerOutOfChain, NoteLeft, Dropped, WithYou,
+	actions := []string{Started, Resumed, Adopted, Queued, Refused, Blocked, Closed, Parked, Requested, Expired, Relinked, Unlinked, spec.LedgerDecision, Watch, Sent, spec.LedgerOutOfChain, NoteLeft, Dropped, WithYou,
 		spec.LedgerBudgetWarned, spec.LedgerProbeFailed, spec.LedgerProbeUnread, Missed}
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	out := make([]Line, n)
@@ -32,7 +32,7 @@ func chainOf(n int, seed uint64, chain string) []Line {
 			if c := r.IntN(3); c < 2 {
 				l.Exit = &c
 			}
-		case Relinked:
+		case Relinked, Unlinked, Started, Resumed:
 			l.Account = fmt.Sprintf("acct-%d", r.IntN(3))
 		}
 		out[i] = l

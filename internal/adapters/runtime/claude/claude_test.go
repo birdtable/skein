@@ -73,8 +73,8 @@ func TestTheRelinkCarriesTheNameTheStartPassed(t *testing.T) {
 			name = v
 		}
 	}
-	if name == "" || spec.RemoteControlCommand("acme", "builder-2") != "/remote-control "+name {
-		t.Errorf("start passed %q, the relink types %q", name, spec.RemoteControlCommand("acme", "builder-2"))
+	if name == "" || spec.RemoteControlCommand("acme", "builder-2", "2.1.346") != "/remote-control "+name {
+		t.Errorf("start passed %q, the relink types %q", name, spec.RemoteControlCommand("acme", "builder-2", "2.1.346"))
 	}
 }
 

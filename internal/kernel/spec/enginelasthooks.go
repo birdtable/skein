@@ -29,8 +29,8 @@ type LastHooksAsk struct {
 
 // A LastHook is a session's last hook event: Why is an attention's, and Call
 // what a permission prompt asks for, where its line kept it. Turn is the
-// kind of the session's last event of the ask's Turns, TurnAt when it came
-// and Background the background tasks it said still run, the runtime's own
+// kind of the session's last event of the ask's Turns, TurnAt when it came,
+// TurnWhy why it failed where it did, and Background the background tasks it said still run, the runtime's own
 // count, 0 where it said none. Tool is when its last tool event came, zero
 // for none; a row with only that has no Kind and no At.
 type LastHook struct {
@@ -44,6 +44,7 @@ type LastHook struct {
 	Tool       time.Time `json:"tool,omitzero"`
 	Turn       string    `json:"turn,omitempty"`
 	TurnAt     time.Time `json:"turn_at,omitzero"`
+	TurnWhy    string    `json:"turn_why,omitempty"`
 	Background int       `json:"background,omitempty"`
 }
 

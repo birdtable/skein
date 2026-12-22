@@ -66,11 +66,28 @@ no dialog follows. It is the dialog's "Continue, and don't ask again" given in a
 shares a conversation's history with the other account, so it is off unless you set it and it
 belongs to the machine, not to a project. Off, the plan says the dialog may appear.
 
+A turn the switch cuts off ends on "This session belongs to another account, so nothing was
+sent", and the session asks which account to use at its next message. `status` shows such an
+agent as `waiting on you`, with what to do.
+
 A switch also drops Remote Control from every session that runs with it (`remote_control`).
-The round after one, each such agent that is idle at its prompt gets one `relink`: skein types
-`/remote-control <project · agent>` into it, the name its start gave, and logs a `relinked`
-line with the account it links on, so it is typed once a switch. A busy session waits for its
-prompt, and a launcher that cannot type logs the loss once, which its next start mends. `[accounts] relink = false` in machine.toml turns the relink off; unset is on.
+After one, skein links each such agent again once it is idle at its prompt, in two steps:
+
+1. The `relink`. skein types `/remote-control` into the session, reads its pane, and presses
+   Enter only on "Enable Remote Control" or on the linked panel's "Continue". It logs
+   `relinked` once the session's own record holds a link, and `unlinked` with why when none
+   comes. It tries three times for one account, then leaves the agent to you. Since Claude Code
+   2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its project.
+   Before that version skein types the full name after it.
+2. The full name, `<project> · <agent>`, which only a start gives. Once the agent has been idle
+   30 seconds, a round of the Engine's worker (or of `up --watch`) parks it and the next one
+   resumes its conversation. That shares the conversation with the new account, so skein does
+   it only with `approve_moves` on, or `account_dialog = "resume"` in the roster, and only when
+   the resume would pass every guard at that moment.
+
+`plan` and `status` name each agent that has no link or the short name, and say why. A launcher
+that cannot type leaves only the second step. `[accounts] relink = false` in machine.toml turns both
+off; unset is on.
 
 **Plans differ in their limits.** A plan has a five-hour window where it has one, a weekly window
 across every model always, and, on some plans, a weekly window of its own for one model. The

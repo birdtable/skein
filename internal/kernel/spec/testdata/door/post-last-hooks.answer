@@ -11,4 +11,5 @@ hooks[].after bool omitempty
 hooks[].tool time.Time omitzero
 hooks[].turn string omitempty
 hooks[].turn_at time.Time omitzero
+hooks[].turn_why string omitempty
 hooks[].background int omitempty

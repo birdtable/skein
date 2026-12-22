@@ -120,11 +120,12 @@ func listHome(ctx context.Context, run Runner, alive spec.Liveness, h Home) ([]s
 			rec, ok = byPID[l.Record.PID]
 		}
 		if ok && (rec.PID == rd.Record.PID || rd.Record.PID == 0) {
-			// The record fills the two keys the list lacks, and only those:
+			// The record fills the keys the list lacks, and only those:
 			// where the two disagree, the list is the newer word.
 			rd.Record.ProcStart = rec.ProcStart
 			rd.Record.StatusUpdatedAt = rec.StatusUpdatedAt
 			rd.Record.Version = rec.Version
+			rd.Record.RemoteLink = rec.RemoteLink
 		}
 		reads = append(reads, rd)
 	}

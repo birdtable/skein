@@ -13,5 +13,5 @@ import (
 // a session or a workspace the next round has read.
 func TestAWritePastTheEdgeIsRefusedForAStepThatWasLeft(t *testing.T) {
 	t.Parallel()
-	leftstep.Refused(t, &Launcher{}, "Retire", "Move", "ArchiveOrphan")
+	leftstep.Refused(t, &Launcher{}, "Retire", "Move", "ArchiveOrphan", "PressEnter")
 }

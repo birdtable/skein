@@ -3,6 +3,7 @@ package plan
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,26 +13,40 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// A Claude Code that takes the link's name after /remote-control, and one
+// that takes it as a message to Claude.
+const (
+	namedVersion = "2.1.346"
+	bareVersion  = "2.1.355"
+)
+
+func onAccount(label string, err error) func(string) (spec.Account, error) {
+	return func(string) (spec.Account, error) { return spec.Account{Home: "work", Label: label}, err }
+}
+
 // A running agent with Remote Control whose home's account moved since its
-// run was linked is relinked once: idle at its prompt, it gets a Relink
-// naming both accounts and the line it types, the start's own name; a run
-// relinked on the account a start picks now, a busy one, one with Remote
-// Control off, or one whose account either side is unread is left. A switch
+// run was linked gets a Relink, idle at its prompt, naming both accounts and
+// the line it types. A run linked on the account a start picks now, a busy
+// one, one with Remote Control off, or one whose account either side is
+// unread is left, and so is one MaxRelinks tries saw no link for. A switch
 // back to the first account drops the link again, and relinks again.
 //
-// What it costs when this fails: after a cswap switch every agent's phone
-// link is gone and nothing brings it back, or a relink is typed every round,
-// or into a session's dialog, where it answers the dialog.
-func TestARunWhoseAccountMovedIsRelinkedOnce(t *testing.T) {
+// What it costs when this fails: after a switch of account every agent's
+// phone link is gone and nothing brings it back, or a relink is typed every
+// round, or into a session's dialog, where it answers the dialog.
+func TestARunWhoseAccountMovedIsRelinked(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
-	pick := func(label string, err error) func(string) (spec.Account, error) {
-		return func(string) (spec.Account, error) { return spec.Account{Home: "work", Label: label}, err }
-	}
 	rc := agent("hub", "lead", "", "", 0, 0)
 	rc.Effective.RemoteControl = true
 	off := agent("hub", "lead", "", "", 0, 0)
-	idle := Observed{Held: true, State: statecontract.Idle, Account: "first"}
+	idle := func(change func(*Observed)) Observed {
+		o := Observed{Held: true, State: statecontract.Idle, Account: "first", Version: bareVersion}
+		if change != nil {
+			change(&o)
+		}
+		return o
+	}
 	for _, c := range []struct {
 		name   string
 		a      Agent
@@ -39,123 +54,207 @@ func TestARunWhoseAccountMovedIsRelinkedOnce(t *testing.T) {
 		picked func(string) (spec.Account, error)
 		want   string
 	}{
-		{"moved", rc, idle, pick("second", nil), Relink},
-		{"relinked on it already", rc, Observed{Held: true, State: statecontract.Idle, Account: "first", Relinked: "second"}, pick("second", nil), Leave},
-		{"moved back", rc, Observed{Held: true, State: statecontract.Idle, Account: "first", Relinked: "second"}, pick("first", nil), Relink},
-		{"not moved", rc, idle, pick("first", nil), Leave},
-		{"busy", rc, Observed{Held: true, State: statecontract.Working, Account: "first"}, pick("second", nil), Leave},
-		{"remote control off", off, idle, pick("second", nil), Leave},
-		{"the run's account unread", rc, Observed{Held: true, State: statecontract.Idle}, pick("second", nil), Leave},
-		{"the account now unread", rc, idle, pick("", nil), Leave},
-		{"no pick", rc, idle, pick("second", errors.New("cswap's list is unread")), Leave},
+		{"moved", rc, idle(nil), onAccount("second", nil), Relink},
+		{"started on it, its binding older", rc, idle(func(o *Observed) { o.RanOn = "second" }), onAccount("second", nil), Leave},
+		{"relinked on it already", rc, idle(func(o *Observed) { o.Relinked = "second" }), onAccount("second", nil), Leave},
+		{"moved back", rc, idle(func(o *Observed) { o.Relinked = "second" }), onAccount("first", nil), Relink},
+		{"tried, not yet given up", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "second", MaxRelinks-1 }), onAccount("second", nil), Relink},
+		{"given up", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "second", MaxRelinks }), onAccount("second", nil), Leave},
+		{"given up on another account", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "third", MaxRelinks }), onAccount("second", nil), Relink},
+		{"linked by a person since a try", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks, o.RemoteLink = "second", 1, "session_x" }), onAccount("second", nil), Leave},
+		{"not moved", rc, idle(nil), onAccount("first", nil), Leave},
+		{"busy", rc, idle(func(o *Observed) { o.State = statecontract.Working }), onAccount("second", nil), Leave},
+		{"waiting on a person", rc, idle(func(o *Observed) { o.State = statecontract.WaitingOnYou }), onAccount("second", nil), Leave},
+		{"remote control off", off, idle(nil), onAccount("second", nil), Leave},
+		{"the run's account unread", rc, idle(func(o *Observed) { o.Account = "" }), onAccount("second", nil), Leave},
+		{"the account now unread", rc, idle(nil), onAccount("", nil), Leave},
+		{"no pick", rc, idle(nil), onAccount("second", errors.New("cswap's list is unread")), Leave},
 	} {
-		w := World{Project: "acme", Pick: c.picked}
-		act, _, _ := classify(w, c.a, c.o, now)
+		act, _, _ := classify(World{Project: "acme", Pick: c.picked}, c.a, c.o, now)
 		if act.Do != c.want {
 			t.Errorf("%s: %s (%s), want %s", c.name, act.Do, act.Reason, c.want)
 		}
 	}
-	act, _, _ := classify(World{Project: "acme", Pick: pick("second", nil)}, rc, idle, now)
-	if want := "its home's account moved from first to second, which drops Remote Control: types /remote-control acme · hub once"; !strings.Contains(act.Reason, want) || act.Acct.Label != "second" {
-		t.Errorf("the relink says %q on %q, want %q on second", act.Reason, act.Acct.Label, want)
-	}
-	if !(Plan{Actions: []Action{act}}).Drift() {
-		t.Error("a plan with a relink is no drift, so nothing applies it")
+	for version, line := range map[string]string{namedVersion: "types /remote-control acme · hub", bareVersion: "types /remote-control", "": "types /remote-control"} {
+		act, _, _ := classify(World{Project: "acme", Pick: onAccount("second", nil)}, rc, idle(func(o *Observed) { o.Version = version }), now)
+		if want := "its home's account moved from first to second, which drops Remote Control: " + line; !strings.HasSuffix(act.Reason, want) || act.Acct.Label != "second" {
+			t.Errorf("version %q: the relink says %q on %q, want it to end %q on second", version, act.Reason, act.Acct.Label, want)
+		}
+		if !(Plan{Actions: []Action{act}}).Drift() {
+			t.Error("a plan with a relink is no drift, so nothing applies it")
+		}
 	}
 }
 
-// A Relink types the start's own Remote Control line into the session
-// through its launcher and logs a relinked line with the account it links
-// on, which the next round reads; a launcher that cannot type logs the same
-// line naming the loss, so it is said once and not tried every round; a
-// send that fails is logged as failed and tried again.
+// An agent linked under its own name alone, or not linked after skein's
+// tries, is parked for its full name only where a person allowed the move,
+// a round resumes it, and it has been idle ParkFloor; the plan says what
+// keeps every other one, naming the keys that allow it.
 //
-// What it costs when this fails: the relink is never typed, or typed every
-// round, or a tmux-less launcher's loss of Remote Control is never said.
-func TestARelinkTypesTheStartsNameAndLogsTheAccount(t *testing.T) {
+// What it costs when this fails: an agent's conversation is shared with
+// another account with no person asked, one is closed and stays down, or one
+// keeps the short name and nobody learns why.
+func TestAFullNameTakesARestartAPersonAllowed(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	agents := []Agent{agent("hub", "lead", "", "", 0, 0)}
-	act := Action{Do: Relink, Agent: "hub", Acct: spec.Account{Home: "work", Label: "second"}, Reason: "its home's account moved"}
-	run := func(l *fakelauncher.Launcher) (*applied, []Result) {
-		h, err := l.Start(ctx, "acme", "hub", spec.Command{Argv: []string{"claude"}})
+	now := time.Now()
+	rc := agent("hub", "lead", "", "", 0, 0)
+	rc.Effective.RemoteControl = true
+	short := Observed{Held: true, State: statecontract.Idle, Account: "first", Relinked: "second", Version: bareVersion,
+		Session: "11111111-1111-4111-8111-111111111111", IdleSince: now.Add(-2 * ParkFloor)}
+	fits := World{Project: "acme", Pick: onAccount("second", nil), Rounds: true, MovesApproved: true}
+	unlinked := short
+	unlinked.Relinked, unlinked.UnlinkedOn, unlinked.Unlinks, unlinked.UnlinkWhy = "", "second", MaxRelinks, "no link was seen"
+	for _, c := range []struct {
+		name string
+		w    func(*World)
+		a    func(*Agent)
+		o    Observed
+		idle time.Duration
+		do   string
+		says string
+	}{
+		{"allowed", nil, nil, short, 0, Park, `on Remote Control as "hub", not "acme · hub"`},
+		{"allowed, not linked", nil, nil, unlinked, 0, Park, "not on Remote Control since its account moved to second (no link was seen)"},
+		{"not allowed", func(w *World) { w.MovesApproved = false }, nil, short, 0, Leave, "approve_moves = true"},
+		{"no round follows", func(w *World) { w.Rounds = false }, nil, short, 0, Leave, "a round of the Engine's worker"},
+		{"adopted", nil, func(a *Agent) { a.Adopted = true }, short, 0, Leave, "only a new start gives it its full name"},
+		{"the operator is with it", nil, func(a *Agent) { a.WithYou = "with you since 10:52Z" }, short, 0, Leave, "with you since 10:52Z: its restart waits"},
+		{"idle a moment", nil, nil, short, time.Second, Leave, "restarted once it has been idle"},
+	} {
+		w, a, o := fits, rc, c.o
+		if c.w != nil {
+			c.w(&w)
+		}
+		if c.a != nil {
+			c.a(&a)
+		}
+		if c.idle > 0 {
+			o.IdleSince = now.Add(-c.idle)
+		}
+		act, _, _ := classify(w, a, o, now)
+		if act.Do != c.do || !strings.Contains(act.Reason, c.says) || act.Relinks != (c.do == Park) {
+			t.Errorf("%s: %s, relinks %v (%s), want %s saying %q", c.name, act.Do, act.Relinks, act.Reason, c.do, c.says)
+		}
+	}
+}
+
+// Status's note says which agent a switch left with no link, or with its own
+// name alone, and what brings it back, and nothing of one linked by its start
+// or by a line that took its name.
+//
+// What it costs when this fails: a person looks for an agent on their phone
+// that is not there, and status says nothing is wrong.
+func TestTheLinkNoteSaysWhatASwitchLeft(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name          string
+		r             Runs
+		version, link string
+		want          string
+	}{
+		{"linked by its start", Runs{RanOn: "first"}, bareVersion, "session_x", ""},
+		{"tried", Runs{UnlinkedOn: "second", Unlinks: 1, UnlinkWhy: "why"}, bareVersion, "", "not on Remote Control since its account moved to second (why); skein tries again while it is idle"},
+		{"given up", Runs{UnlinkedOn: "second", Unlinks: MaxRelinks, UnlinkWhy: "why"}, bareVersion, "", "not on Remote Control since its account moved to second (why): type /remote-control in its session"},
+		{"linked by a person since", Runs{UnlinkedOn: "second", Unlinks: MaxRelinks}, bareVersion, "session_x", `on Remote Control as "hub", not "acme · hub", since its account moved to second; a restart gives it its full name`},
+		{"the short name", Runs{Relinked: "second"}, bareVersion, "session_x", `on Remote Control as "hub", not "acme · hub", since its account moved to second; a restart gives it its full name`},
+		{"the line took its name", Runs{Relinked: "second"}, namedVersion, "session_x", ""},
+		{"dropped again", Runs{Relinked: "second"}, bareVersion, "", "not on Remote Control: the link skein made after its account moved to second is gone"},
+	} {
+		if got := LinkNote("acme", "hub", c.r, c.version, c.link); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+const (
+	enableDialog = "Remote Control\n❯ 1. Enable Remote Control\n  2. Never mind\n"
+	neverDialog  = "Remote Control\n  1. Enable Remote Control\n❯ 2. Never mind\n"
+	linkedPanel  = "Remote Control\n  Disconnect this session\n❯ Continue\n"
+	copyDialog   = "This session belongs to another account\n❯ 1. Copy to second and continue\n"
+)
+
+// A Relink types the line into the session, presses Enter only on "Enable
+// Remote Control" and on the linked panel's Continue, and logs relinked only
+// once the link is seen in the runtime's record. Anything else is logged
+// unlinked with why, and is the result's error: a launcher that cannot type,
+// a send that fails, a dialog on another choice or on another account, one
+// Enter does not close, and a line no link follows.
+//
+// What it costs when this fails: status says an agent is linked that nobody
+// can reach, or skein answers a question about a person's account.
+func TestARelinkIsLoggedOnlyOnceTheLinkIsSeen(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		set   func(*fakelauncher.Launcher)
+		why   string // "" for linked
+		typed bool
+		enter int
+	}{
+		{"linked at once", nil, "", true, 0},
+		{"the enable dialog", func(l *fakelauncher.Launcher) { l.Dialogs = []string{enableDialog} }, "", true, 1},
+		{"the dialog, then the panel", func(l *fakelauncher.Launcher) { l.Dialogs = []string{enableDialog, linkedPanel} }, "", true, 2},
+		{"the cursor on Never mind", func(l *fakelauncher.Launcher) { l.Dialogs = []string{neverDialog} }, "cursor on another choice", true, 0},
+		{"another account's dialog", func(l *fakelauncher.Launcher) { l.Dialogs = []string{copyDialog} }, "another account, which a person answers", true, 0},
+		{"a dialog that stays", func(l *fakelauncher.Launcher) { l.Dialogs, l.StuckDialog = []string{enableDialog}, true }, "stays open after Enter", true, linkPresses},
+		{"no link follows", func(l *fakelauncher.Launcher) { l.NoLink = true }, "no link was seen", true, 0},
+		{"it cannot type", func(l *fakelauncher.Launcher) { l.Caps.Send = false }, "its launcher cannot type", false, 0},
+		{"the send fails", func(l *fakelauncher.Launcher) { l.Fail["send"] = errors.New("the pane is gone") }, "the pane is gone", true, 0},
+		{"its pane is unread", func(l *fakelauncher.Launcher) { l.Fail["screen"] = errors.New("no server") }, "nothing was typed: no server", false, 0},
+	} {
+		l := fakelauncher.New()
+		h, err := l.Start(t.Context(), "acme", "hub", spec.Command{Argv: []string{"claude"}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		x := &applied{l: l}
-		return x, Apply(ctx, Plan{Project: "acme", Actions: []Action{act}}, agents, map[string]Observed{"hub": {Held: true, Handle: h}}, x.deps())
-	}
-	x, res := run(fakelauncher.New())
-	if !strings.Contains(strings.Join(x.l.Calls, "\n"), "send hub: /remote-control acme · hub") || res[0].Err != "" {
-		t.Errorf("typed %q, result %+v", x.l.Calls, res)
-	}
-	if len(x.lines) != 1 || x.lines[0].Action != spec.LedgerRelinked || x.lines[0].Account != "second" {
-		t.Fatalf("logged %+v, want one relinked line on second", x.lines)
-	}
-	mute := fakelauncher.New()
-	mute.Caps.Send = false
-	x, res = run(mute)
-	if len(x.lines) != 1 || x.lines[0].Action != spec.LedgerRelinked || !strings.HasPrefix(x.lines[0].Reason, "Remote Control lost: ") || res[0].Err != "" {
-		t.Errorf("a launcher that cannot type logged %+v, result %+v", x.lines, res)
-	}
-	broken := fakelauncher.New()
-	broken.Fail["send"] = errors.New("the pane is gone")
-	x, res = run(broken)
-	if len(x.lines) != 1 || x.lines[0].Action != spec.LedgerFailed || res[0].Err == "" {
-		t.Errorf("a failed send logged %+v, result %+v", x.lines, res)
-	}
-}
-
-// A relink on a session that shows Claude Code's Remote Control panel
-// presses Enter, which takes the default, Continue, reads the pane until the
-// panel is gone, and never moves to Disconnect; a panel Enter does not close
-// is said as a failure, once, and the relink is still logged so it is not
-// typed into the panel again.
-//
-// What it costs when this fails: a session stays stuck on the panel after
-// an account switch, taking every key, until a person presses Continue.
-func TestARelinkClosesTheRemotePanelWithContinue(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	agents := []Agent{agent("hub", "lead", "", "", 0, 0)}
-	act := Action{Do: Relink, Agent: "hub", Acct: spec.Account{Home: "work", Label: "second"}, Reason: "its home's account moved"}
-	run := func(l *fakelauncher.Launcher) (*applied, []Result) {
-		h, err := l.Start(ctx, "acme", "hub", spec.Command{Argv: []string{"claude"}})
-		if err != nil {
-			t.Fatal(err)
+		if c.set != nil {
+			c.set(l)
 		}
 		x := &applied{l: l}
-		return x, Apply(ctx, Plan{Project: "acme", Actions: []Action{act}}, agents, map[string]Observed{"hub": {Held: true, Handle: h}}, x.deps())
-	}
-	l := fakelauncher.New()
-	l.RemotePanel = true
-	x, res := run(l)
-	calls := strings.Join(x.l.Calls, "\n")
-	if res[0].Err != "" || strings.Count(calls, "enter hub") != 1 || strings.Contains(calls, "Disconnect") {
-		t.Errorf("calls %q, result %+v: want one Enter and no error", calls, res)
-	}
-	if scr, _ := l.Screen(ctx, mustHandle(t, l)); spec.RemotePanelOpen(scr) {
-		t.Error("the panel is still open after the relink")
-	}
-	if len(x.lines) != 1 || x.lines[0].Action != spec.LedgerRelinked {
-		t.Errorf("logged %+v, want one relinked line", x.lines)
-	}
-	stuck := fakelauncher.New()
-	stuck.RemotePanel, stuck.StuckPanel = true, true
-	x, res = run(stuck)
-	if res[0].Err == "" || len(x.lines) != 2 || x.lines[0].Action != spec.LedgerFailed || x.lines[1].Action != spec.LedgerRelinked {
-		t.Errorf("a panel that stays open: lines %+v, result %+v", x.lines, res)
-	}
-	if n := strings.Count(strings.Join(x.l.Calls, "\n"), "enter hub"); n != 1 {
-		t.Errorf("Enter pressed %d times in a stuck panel, want once", n)
+		d := x.deps()
+		d.Link = func(_ context.Context, _ string, o Observed) string { return l.Link(o.Handle) }
+		act := Action{Do: Relink, Agent: "hub", Acct: spec.Account{Home: "work", Label: "second"}, Reason: "its home's account moved"}
+		res := Apply(t.Context(), Plan{Project: "acme", Actions: []Action{act}}, []Agent{agent("hub", "lead", "", "", 0, 0)},
+			map[string]Observed{"hub": {Held: true, Handle: h, Version: bareVersion}}, d)
+		if len(x.lines) != 1 || len(res) != 1 || x.lines[0].Account != "second" {
+			t.Errorf("%s: logged %+v, result %+v, want one of each on second", c.name, x.lines, res)
+			continue
+		}
+		if c.why == "" && (x.lines[0].Action != spec.LedgerRelinked || res[0].Err != "") {
+			t.Errorf("%s: logged %+v, result %+v, want relinked", c.name, x.lines[0], res[0])
+		}
+		if c.why != "" && (x.lines[0].Action != spec.LedgerUnlinked || !strings.Contains(x.lines[0].Reason, c.why) || !strings.Contains(res[0].Err, c.why)) {
+			t.Errorf("%s: logged %+v, result %+v, want unlinked saying %q", c.name, x.lines[0], res[0], c.why)
+		}
+		enters := 0
+		for _, call := range l.Calls {
+			if call == "enter hub" {
+				enters++
+			}
+		}
+		if typed := slices.Contains(l.Calls, "send hub: /remote-control"); typed != c.typed || enters != c.enter {
+			t.Errorf("%s: calls %q, want typed %v and %d Enter", c.name, l.Calls, c.typed, c.enter)
+		}
 	}
 }
 
-func mustHandle(t *testing.T, l *fakelauncher.Launcher) spec.Handle {
-	t.Helper()
-	hs, err := l.List(context.Background(), "acme")
-	if err != nil || len(hs) != 1 {
-		t.Fatalf("list: %v %v", hs, err)
+// An agent parked for its full name is resumed by the next round, in its own
+// conversation and on the account a person approved the move to, though
+// every other parked agent waits for a note.
+//
+// What it costs when this fails: skein closes an agent for its link's name
+// and leaves it down.
+func TestAnAgentParkedForItsNameIsResumed(t *testing.T) {
+	t.Parallel()
+	a := agent("hub", "lead", "", "", 0, 0)
+	a.Parked, a.OnDemand = true, true
+	w := World{Project: "acme", Pick: onAccount("second", nil), Rounds: true, MovesApproved: true}
+	o := Observed{Account: "first", Session: "11111111-1111-4111-8111-111111111111"}
+	if act, _, _ := classify(w, a, o, time.Now()); act.Do == Resume || act.Do == Start {
+		t.Errorf("parked for anything else: %s (%s)", act.Do, act.Reason)
 	}
-	return hs[0]
+	a.Relinking = true
+	if act, _, _ := classify(w, a, o, time.Now()); act.Do != Resume {
+		t.Errorf("parked for its name: %s (%s), want %s", act.Do, act.Reason, Resume)
+	}
 }
