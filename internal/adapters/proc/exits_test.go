@@ -2,7 +2,6 @@ package proc
 
 import (
 	"context"
-	"flag"
 	"io"
 	"os"
 	"os/exec"
@@ -21,9 +20,9 @@ import (
 const waits = "wait-for-the-end"
 
 // TestAChildThatWaits is no test: it is the process the tests here watch.
-func TestAChildThatWaits(*testing.T) { //nolint:paralleltest // a process of its own
-	if slices.Contains(flag.Args(), waits) {
-		_, _ = io.Copy(io.Discard, os.Stdin) //nolint:errcheck // it ends with its input
+func TestAChildThatWaits(*testing.T) {
+	if slices.Contains(os.Args, waits) {
+		_, _ = io.Copy(io.Discard, os.Stdin) // it ends with its input
 	}
 }
 
@@ -112,7 +111,7 @@ func TestAProcessThatIsNoLongerTheOneMeantIsNotWatched(t *testing.T) {
 	if err := c.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	_ = c.Wait() //nolint:errcheck // killed
+	_ = c.Wait() // killed
 	if runs, err := w.Watch(c.Process.Pid, start); err != nil || runs {
 		t.Errorf("a process gone: runs %v, %v; want ended", runs, err)
 	}
@@ -150,7 +149,7 @@ func TestAPidGivenAgainIsToldAsEachProcess(t *testing.T) {
 	// a record's start is to the second on some systems, so the second
 	// process is one that started in another
 	var second goproc.Born
-	for end := time.Now().Add(10 * time.Second); FormatStart(second) == "" || FormatStart(second) == FormatStart(first); time.Sleep(50 * time.Millisecond) {
+	for end := time.Now().Add(10 * time.Second); FormatStart(second) == "" || FormatStart(second) == FormatStart(first); time.Sleep(50 * time.Millisecond) { //nolint:forbidigo // sleep-polls: waits on the clock's next second, for a real process started in it
 		if time.Now().After(end) {
 			t.Fatal("no process started in another second")
 		}
