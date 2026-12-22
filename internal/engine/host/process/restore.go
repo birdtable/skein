@@ -39,7 +39,7 @@ func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, erro
 		return "", errors.New("this engine restores no database")
 	}
 	var kept string
-	err := f.closeOne(name)
+	err := f.shut(name)                    // with f.mu free: a close that hangs keeps no other database open
 	if errors.Is(err, spec.ErrNotClosed) { // the file may still be held: not replaced, nor opened until the close returns
 		return "", fmt.Errorf("%s's database did not close, so nothing is restored: %w", name, err)
 	}

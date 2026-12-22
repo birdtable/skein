@@ -199,7 +199,7 @@ func OpenMachineOn(ctx context.Context, d paths.Dirs, share spec.DatabaseShare) 
 func (m *Machine) Path() string { return m.path }
 
 // Close closes the machine's database as Store's Close does.
-func (m *Machine) Close() error { return closeBounded(m.hot.path, m.db) }
+func (m *Machine) Close() error { return closeBounded(m.hot.path, m.hot.within(), m.db) }
 
 var _ spec.DatabaseSizes = (*Writer)(nil)
 

@@ -37,6 +37,9 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		t.Fatal(err)
 	}
 	fmt.Println("committed") //nolint:forbidigo // the child's own output, which the parent reads
+	if len(args) > 1 {
+		flushLog = func() { <-make(chan struct{}) } // a log whose pipe another process holds open
+	}
 	endNow()
 }
 
@@ -63,5 +66,21 @@ func TestAnEngineEndedWithADatabaseOpenLeavesEveryCommittedRow(t *testing.T) {
 	got, err := db.(*store.Writer).Query(t.Context(), spec.ViewFacts, nil, spec.Page{}) //nolint:forcetypeassert // as above
 	if err != nil || len(got.Rows) != 1 {
 		t.Errorf("the facts: %v (%v), want the one committed", got.Rows, err)
+	}
+}
+
+// A day log that never finishes writing does not hold the end: its stop waits
+// for the end of a pipe, which a child that inherited it can hold open.
+//
+// What it costs when this fails: the Engine that gives up on a close stays
+// all the same, waiting on its log.
+func TestAnEngineWhoseLogNeverFlushesStillEnds(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	code, out, err := testkit.Rerun(ctx, 1<<20, root, "stuck-log")
+	if ctx.Err() != nil || code == 0 || !strings.Contains(string(out), "committed") {
+		t.Fatalf("the child: code %d, %v, %q: want it killed after it committed", code, err, out)
 	}
 }

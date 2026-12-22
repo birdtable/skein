@@ -136,7 +136,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 // Close closes the database, once no read holds it (closeOnce), or says its
 // close has not returned (closeBounded).
-func (s *Store) Close() error { return closeBounded(s.hot.path, s.db) }
+func (s *Store) Close() error { return closeBounded(s.hot.path, s.hot.within(), s.db) }
 
 // closeOnce closes db and returns once no read holds it, or says one still
 // does after closeWait. The driver opens a path through DuckDB's cache of
