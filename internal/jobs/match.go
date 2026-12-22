@@ -179,7 +179,7 @@ func fewest(jobs map[string]machine.Job, names, words []string) (string, bool) {
 			continue
 		}
 		for _, p := range jobs[n].Commands {
-			if Rule(p, words) {
+			if Holds(p, words) {
 				got = n
 				break
 			}

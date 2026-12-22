@@ -195,6 +195,9 @@ func TestAPatternKillIsDeniedWithTheJobStopAlternative(t *testing.T) {
 	}{
 		{"builder-2", `pkill -f "go test ./internal/cli/cmd"`, "Bash(pkill -f*)"},
 		{"builder-2", "cd /tmp && killall node", "Bash(killall:*)"},
+		{"builder-2", `PKILL -f "go test"`, "Bash(pkill -f*)"},
+		{"builder-2", "Killall node", "Bash(killall:*)"},
+		{"builder-2", "PKILL node", ""},              // as pkill node
 		{"builder-2", "pkill node", ""},              // the roster denies pkill -f, not this
 		{"builder-2", "echo pkill -f is denied", ""}, // no kill runs
 		{"builder-2", "go test ./internal/jobs", ""}, // no kill named
