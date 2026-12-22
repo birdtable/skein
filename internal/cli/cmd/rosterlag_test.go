@@ -473,3 +473,34 @@ func TestAFolderThatCantBeResolvedIsNeitherTheSameNorAnother(t *testing.T) {
 		t.Errorf("one folder: same %v, err %v", same, err)
 	}
 }
+
+// One folder named in another case is one folder where the system says it is,
+// and the clone the roster's agents work in is refused by either name; where
+// the other case is no folder, or another, it is not the same.
+//
+// What it costs when this fails: a person types a clone's path in another
+// case in machine.toml, and the round moves the checkout the agents'
+// worktrees hang off.
+func TestAFolderNamedInAnotherCaseIsTheSameWhereTheSystemSaysSo(t *testing.T) {
+	t.Parallel()
+	roster, clone := staleRoster(t)
+	upper := filepath.Join(filepath.Dir(clone), strings.ToUpper(filepath.Base(clone)))
+	here, err := os.Stat(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	there, err := os.Stat(upper)
+	want := err == nil && os.SameFile(here, there)
+	if same, err := lifecycle.SameFolder(clone, upper); err != nil || same != want {
+		t.Errorf("%s and %s: same %v, err %v, the system says %v", clone, upper, same, err, want)
+	}
+	f := rosterOf(t, roster)
+	f.Clones = map[string]string{"me/tidy": upper}
+	if got := agentsClone(paths.Dirs{Data: t.TempDir()}, f, clone); got != want {
+		t.Errorf("the agents' clone named %s: refused %v, want %v", upper, got, want)
+	}
+	gitAs(t, clone, "fetch", "-q", "origin")
+	if line, unread := rosterBehind(t.Context(), paths.Dirs{}, nil, filepath.Join(upper, "skein.toml"), false); want && (line == "" || unread != "") {
+		t.Errorf("a roster named %s, its clone behind: %q %q", upper, line, unread)
+	}
+}
