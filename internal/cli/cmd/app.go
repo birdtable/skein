@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
-	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
@@ -41,7 +40,7 @@ func App(roster string) int {
 	// the fleets are read before the screen opens, so it opens on this
 	// folder's fleet and never on Fleets for a moment first
 	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).
-		Making(initfleet.Maker{Home: d.Home}).Acting(handFor(&src, agentEnv(), runSelf)))
+		Making(makerFor(d.Home)).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,

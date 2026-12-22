@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
@@ -28,6 +29,57 @@ func TestTheAppHasNoHandInAnAgentsSession(t *testing.T) {
 	}
 	if handFor(&appSource{}, "", nil) == nil {
 		t.Error("a person's app has no hand")
+	}
+}
+
+// skein --dry-run opens an app that changes nothing: it has no hand to run a
+// command with and makes no fleet, for a person too.
+//
+// What it costs when this fails: a person who asked for a dry run picks a
+// start or a stop in the app, and it is made (R1).
+func TestTheAppUnderADryRunChangesNothing(t *testing.T) { //nolint:paralleltest // ui.Run is the run's
+	was := ui.Run
+	t.Cleanup(func() { ui.Run = was })
+	ui.Run.DryRun = true
+	if h := handFor(&appSource{}, "", nil); h != nil {
+		t.Errorf("a dry run's app acts through %T", h)
+	}
+	if mk := makerFor("/home/me"); mk != nil {
+		t.Errorf("a dry run's app makes a fleet through %T", mk)
+	}
+	ui.Run.DryRun = false
+	if handFor(&appSource{}, "", nil) == nil || makerFor("/home/me") == nil {
+		t.Error("the app has no hand, or no maker, with no --dry-run")
+	}
+}
+
+// skein --quiet carries to each command the app runs, before any --, and
+// leaves the line it was handed alone.
+//
+// What it costs when this fails: the flag is taken and dropped, or is read as
+// a job's own argument.
+func TestTheAppRunsItsCommandsAsQuietAsItWasAsked(t *testing.T) { //nolint:paralleltest // ui.Run is the run's
+	was := ui.Run
+	t.Cleanup(func() { ui.Run = was })
+	var ran []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		ran = args
+		return "", "", 0, nil
+	}}
+	line := []string{"stop", "--apply", "--", "web"}
+	for _, c := range []struct {
+		quiet bool
+		want  []string
+	}{{true, []string{"stop", "--apply", "--quiet", "--", "web"}}, {false, line}} {
+		ui.Run.Quiet = c.quiet
+		h.Run(t.Context(), line)
+		if !slices.Equal(ran, c.want) || !slices.Equal(line, []string{"stop", "--apply", "--", "web"}) {
+			t.Errorf("--quiet=%v ran %q from %q, want %q", c.quiet, ran, line, c.want)
+		}
+	}
+	ui.Run.Quiet = true
+	if h.Run(t.Context(), line[:2]); !slices.Equal(ran, []string{"stop", "--apply", "--quiet"}) {
+		t.Errorf("--quiet with no -- ran %q", ran)
 	}
 }
 

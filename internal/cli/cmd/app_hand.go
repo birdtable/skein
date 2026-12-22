@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/initfleet"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -23,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
@@ -48,20 +50,42 @@ type appHand struct {
 	run ranSelf
 }
 
-// handFor is the app's hand, for a person alone: in an agent's session it is
-// none, and the app shows each command and runs nothing.
+// handFor is the app's hand, for a person alone: in an agent's session, and
+// under --dry-run, it is none, and the app shows each command and runs
+// nothing.
 func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
-	if agent != "" {
+	if agent != "" || ui.Run.DryRun {
 		return nil
 	}
 	return appHand{s: s, run: run}
+}
+
+// makerFor is what the app makes a new fleet with, for a person whose home is
+// home: none under --dry-run, since a new fleet is files written.
+func makerFor(home string) tui.FleetMaker {
+	if ui.Run.DryRun {
+		return nil
+	}
+	return initfleet.Maker{Home: home}
+}
+
+// asAsked is args with the --quiet the app itself was given, before any --.
+func asAsked(args []string) []string {
+	if !ui.Run.Quiet {
+		return args
+	}
+	at := slices.Index(args, "--")
+	if at < 0 {
+		at = len(args)
+	}
+	return slices.Insert(slices.Clone(args), at, "--quiet")
 }
 
 // Run runs skein with args and says how it ended. One that was cut off, or
 // failed with no word of why, may have done what it was asked first: unsure,
 // never a plain no.
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
-	out, errs, code, err := h.run(ctx, args, actWithin)
+	out, errs, code, err := h.run(ctx, asAsked(args), actWithin)
 	if code < 0 || err != nil && code == 0 {
 		why := "it was ended"
 		if err != nil {

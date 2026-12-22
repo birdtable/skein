@@ -131,7 +131,7 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` or `SKEI
 | Flag | What it does |
 |---|---|
 | `--file`, `--fleet`, `--project` | which roster, above |
-| `-n`, `--dry-run` | says what would happen and changes nothing, as a command without `--apply` does, and asks no "Apply?". A read that starts the Engine where it is down, such as `usage` or `report`, starts nothing and ends not ready. What skein keeps for itself is still written: what it last read of the phase, the tickets and the clones, a clone's fetched refs, and the run's own record. With `--apply` it is a usage error, and so it is on a job's command and on `hook`, which have no dry run |
+| `-n`, `--dry-run` | says what would happen and changes nothing, as a command without `--apply` does, and asks no "Apply?". A read that starts the Engine where it is down, such as `usage` or `report`, starts nothing and ends not ready. What skein keeps for itself is still written: what it last read of the phase, the tickets and the clones, a clone's fetched refs, and the run's own record. `skein --dry-run` opens the app with nothing to act through: it shows each command and runs none, and makes no fleet. With `--apply` it is a usage error, and so it is on a job's command and on `hook`, which have no dry run |
 | `-q`, `--quiet` | leaves out the lines on the way. An `--apply` that did it all says its closing words alone, and one that fell short says every line. The `reason:` line and the exit code stay |
 | `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
