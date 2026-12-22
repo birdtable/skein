@@ -1,4 +1,4 @@
-package acceptance
+package main
 
 import (
 	"encoding/hex"
@@ -13,15 +13,16 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // proofBench is a throwaway project repo with the real Taskfile in it,
 // and a run-log repo on the machine where the real skein proven reads it. Nothing in it is the
-// machine's own. The push tier is read as hatch hook hands it a push, through task --dry: the
-// pushed refs in HATCH_HOOK_REFS and whether main is among them in HATCH_HOOK_FULL.
+// machine's own. It is the gate's test, not the acceptance suite's: go test's limit for a changed test
+// counts its package's compile and TestMain, which there builds skein-engine. The push tier is read as
+// hatch hook hands it a push, through task --dry: the pushed refs in HATCH_HOOK_REFS and whether main
+// is among them in HATCH_HOOK_FULL.
 type proofBench struct {
 	t           *testing.T
 	repo, fleet string // the project's repo; the run logs' main clone
@@ -36,22 +37,25 @@ func newProofBench(t *testing.T) *proofBench {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh")
 	}
-	root := t.TempDir()
+	tmp := isolate.TempDir(t)
 	machine := map[string]string{
-		"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
-		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
+		"XDG_CONFIG_HOME": isolate.TempDir(t), "XDG_STATE_HOME": isolate.TempDir(t), "XDG_DATA_HOME": isolate.TempDir(t),
+		"CLAUDE_CONFIG_DIR": isolate.TempDir(t),
 	}
-	bin := filepath.Join(root, "bin")
-	clone, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
+	signedIn := filepath.Join(machine["CLAUDE_CONFIG_DIR"], ".claude.json")
+	if err := os.WriteFile(signedIn, []byte(`{"oauthAccount": {"emailAddress": "ops@example.com"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b := &proofBench{t: t, repo: filepath.Join(root, "repo"), seed: filepath.Join(root, "seed"), root: clone,
+	bin := filepath.Join(tmp, "bin")
+	b := &proofBench{t: t, repo: filepath.Join(tmp, "repo"), seed: filepath.Join(tmp, "seed"), root: root(t), task: taskBin(t),
 		fleet: filepath.Join(machine["XDG_DATA_HOME"], "skein", "tidy", "repos", "me", "fleet"), today: time.Now().UTC().Format("2006-01-02")}
 	if err := os.MkdirAll(bin, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	skeinBin := clitest.Binary(t)
+	skeinBin := testkit.Build("./cmd/skein").Path()
+	if skeinBin == "" {
+		t.Fatal("go build skein failed")
+	}
 	env := testkit.Clean(os.Environ())
 	for k, v := range machine {
 		env = append(env, k+"="+v)
@@ -62,9 +66,9 @@ func newProofBench(t *testing.T) *proofBench {
 		"GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
 
 	// the run logs: a bare origin, a seed that writes to it, the machine's clone of it
-	origin := filepath.Join(root, "fleet.git")
-	b.git(root, "init", "-q", "--bare", "-b", "main", origin)
-	b.git(root, "clone", "-q", origin, b.seed)
+	origin := filepath.Join(tmp, "fleet.git")
+	b.git(tmp, "init", "-q", "--bare", "-b", "main", origin)
+	b.git(tmp, "clone", "-q", origin, b.seed)
 	b.write(filepath.Join(b.seed, "docs", "runs", b.today+".md"), "NOW (e2e): nothing yet\n", 0o600)
 	b.git(b.seed, "add", "-A")
 	b.git(b.seed, "commit", "-q", "-m", "a run log")
@@ -72,33 +76,18 @@ func newProofBench(t *testing.T) *proofBench {
 	if err := os.MkdirAll(filepath.Dir(b.fleet), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	b.git(root, "clone", "-q", origin, b.fleet)
+	b.git(tmp, "clone", "-q", origin, b.fleet)
 
 	// the project: a roster that names the run logs and an e2e, and the real Taskfile
-	b.git(root, "init", "-q", "-b", "main", b.repo)
+	b.git(tmp, "init", "-q", "-b", "main", b.repo)
 	b.write(filepath.Join(b.repo, "skein.toml"), "project = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[runs]\nrepo = \"me/fleet\"\n\n[agents]\ne2e = { kind = \"e2e\", repo = \"me/tidy\" }\n", 0o600)
 	for _, f := range []string{"Taskfile.yml"} {
-		body, err := os.ReadFile(filepath.Join(clone, f))
+		body, err := os.ReadFile(filepath.Join(b.root, f))
 		if err != nil {
 			t.Fatal(err)
 		}
 		b.write(filepath.Join(b.repo, f), string(body), 0o755)
 	}
-	c := exec.CommandContext(t.Context(), "go", "-C", clone, "tool", "-n", "-modfile=tools/task.mod", "task") //nolint:gosec // go, asked for the go-task this clone pins
-	c.Env = b.env
-	out, err := c.Output()
-	if err != nil {
-		t.Fatalf("go tool -n task: %v", err)
-	}
-	// the bench runs its own copy: the one go tool -n names is in the shared build cache, which
-	// other checkouts' builds write, and an exec of it then fails "text file busy"
-	cached := strings.TrimSpace(string(out))
-	body, err := os.ReadFile(cached)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.task = filepath.Join(bin, filepath.Base(cached))
-	isolate.WriteProgram(t, b.task, body, 0o700)
 	return b
 }
 
@@ -163,7 +152,7 @@ func (b *proofBench) push(ref string) string {
 		full = "1"
 	}
 	sha := b.git(b.repo, "rev-parse", "HEAD")
-	c := exec.CommandContext(b.t.Context(), b.task, "--dry", "--verbose", "register-placeholder", "ROOT="+b.root, "OUT="+b.t.TempDir()) //nolint:gosec // the go-task this clone pins, as go tool -n named it
+	c := exec.CommandContext(b.t.Context(), b.task, "--dry", "--verbose", "register-placeholder", "ROOT="+b.root, "OUT="+isolate.TempDir(b.t)) //nolint:gosec // the go-task this clone pins, as go tool -n named it
 	c.Dir, c.Env = b.repo, append(slices.Clone(b.env), "HATCH_HOOK_FULL="+full,
 		"HATCH_HOOK_REFS="+sha+":0000000000000000000000000000000000000000:"+hex.EncodeToString([]byte(ref)))
 	o, err := c.CombinedOutput()
@@ -183,7 +172,7 @@ func (b *proofBench) push(ref string) string {
 // R9. A full push skips the full members for a tree a Go-tier proof names, through the real
 // skein proven reading a real run log, and a tree with no proof line, or a proof a later failed
 // line takes back, or a run log it cannot read, gets the full check. The release's own gate, the
-// release task's Linux proof of this very tree, is the gate's TestReleaseTakesTheLinuxProofOfTheGoTiers.
+// release task's Linux proof of this very tree, is TestReleaseTakesTheLinuxProofOfTheGoTiers.
 //
 // What it costs when this fails: a push to main or a release goes out on a tree nobody checked,
 // because a missing or failed proof was read as proven.
@@ -267,8 +256,10 @@ func TestATagPushReadsTheHostedProofAndNothingElseDoes(t *testing.T) {
 	if got := b.push("refs/heads/main"); got != "full" || asked() {
 		t.Errorf("a push to main with a hosted proof: %s, forge asked %v, want full and not asked", got, asked())
 	}
-	if got := b.push("refs/heads/topic"); got != "branch" || asked() {
-		t.Errorf("a branch push with a hosted proof: %s, forge asked %v, want branch and not asked", got, asked())
+	// a branch push the hook runs is push, where the machine's push weight applies; branch is a
+	// branch's run by hand
+	if got := b.push("refs/heads/topic"); got != "push" || asked() {
+		t.Errorf("a branch push with a hosted proof: %s, forge asked %v, want push and not asked", got, asked())
 	}
 	if got := b.push("refs/tags/v0.0.1"); got != "proven" || !asked() {
 		t.Errorf("a tag's push with a hosted proof: %s, forge asked %v, want proven and asked", got, asked())
