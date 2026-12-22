@@ -64,7 +64,11 @@ func (a argv) match(pat []string, i int) bool {
 	if isFlag(pat[0]) {
 		return a.opts[i] && a.flag(pat[0], a.words[i]) && a.match(pat[1:], i+1)
 	}
-	if ok, err := path.Match(pat[0], a.words[i]); err != nil || !ok {
+	want, word := pat[0], a.words[i]
+	if i == 0 { // the program
+		want, word = strings.ToLower(want), strings.ToLower(word)
+	}
+	if ok, err := path.Match(want, word); err != nil || !ok {
 		return false
 	}
 	return a.match(pat[1:], i+1)

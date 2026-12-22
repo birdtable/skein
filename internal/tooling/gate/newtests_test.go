@@ -146,7 +146,8 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 	dir := isolate.TempDir(t)
 	file := filepath.Join(dir, "p", "p_test.go")
 	src := "package p\n\nimport \"testing\"\n\nfunc TestQuick(t *testing.T) {}\n\nfunc TestSlow(t *testing.T) {}\n"
-	diff := "+++ b/" + file + "\n@@ -0,0 +1,7 @@\n"
+	// slashes, as git writes a diff's paths on every system
+	diff := "+++ b/" + filepath.ToSlash(file) + "\n@@ -0,0 +1,7 @@\n"
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -178,13 +179,13 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 		return nil, fmt.Errorf("asked %v", args)
 	}
 	var out, errs strings.Builder
-	code := newTests(t.Context(), dir, []string{"-timeout", "60s", filepath.Join(dir, "new-tests.diff")}, run, &lines{w: &out}, &lines{w: &errs})
+	code := newTests(t.Context(), dir, []string{"-timeout", "60s", filepath.Join(dir, "new-tests.diff")}, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs})
 	if code != 0 || len(asked) != 2 {
 		t.Fatalf("exit %d, go test asked %d times, want 0 and 2 (two runs of both, eight more of the quick one):\n%s\n%s\n%s", code, len(asked), strings.Join(asked, "\n"), out.String(), errs.String())
 	}
 	for _, says := range []string{
-		"slow: ./" + filepath.Dir(file) + " TestSlow took 30 s a run, over 5 s: 2 shuffled runs, not 10, and new-tests' budget leaves them out",
-		"ok: ./" + filepath.Dir(file) + " TestQuick 10, TestSlow 2 shuffled runs",
+		"slow: ./" + filepath.ToSlash(filepath.Dir(file)) + " TestSlow took 30 s a run, over 5 s: 2 shuffled runs, not 10, and new-tests' budget leaves them out",
+		"ok: ./" + filepath.ToSlash(filepath.Dir(file)) + " TestQuick 10, TestSlow 2 shuffled runs",
 		"new-tests: 60 s of slow tests left out of its budget",
 	} {
 		if !strings.Contains(out.String(), says) {
@@ -336,7 +337,7 @@ func TestNewTestsBudgetIsTwentySecondsForEachHead(t *testing.T) {
 		}
 		args := append(append([]string{"-timeout", "30s", "-budgets", filepath.Join(dir, "budgets.yaml")}, c.heads...), filepath.Join(dir, "new-tests.diff"))
 		var out, errs strings.Builder
-		if code := newTests(t.Context(), dir, args, run, &lines{w: &out}, &lines{w: &errs}); code != 0 || !strings.Contains(out.String(), c.says) {
+		if code := newTests(t.Context(), dir, args, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs}); code != 0 || !strings.Contains(out.String(), c.says) {
 			t.Errorf("%q: exit %d, want 0 saying %q:\n%s%s", c.heads, code, c.says, out.String(), errs.String())
 		}
 		got, err := os.ReadFile(filepath.Join(dir, newTestsLimit))
@@ -453,7 +454,7 @@ func TestAPackagesRunsEndAtALimitForEachOfItsTests(t *testing.T) {
 			return events(first...), nil
 		}
 		var out, errs strings.Builder
-		code := newTests(t.Context(), dir, []string{"-timeout", "20s", filepath.Join(dir, "new-tests.diff")}, run, &lines{w: &out}, &lines{w: &errs})
+		code := newTests(t.Context(), dir, []string{"-timeout", "20s", filepath.Join(dir, "new-tests.diff")}, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs})
 		return code, out.String() + errs.String()
 	}
 
@@ -530,8 +531,42 @@ func TestAPartWithNoTestPasses(t *testing.T) {
 	}
 	run := func(context.Context, []string) ([]byte, error) { return nil, errors.New("go test was run") }
 	var out, errs strings.Builder
-	code := newTests(t.Context(), dir, []string{"-part", "2/3", "-timeout", "60s", diff}, run, &lines{w: &out}, &lines{w: &errs})
+	code := newTests(t.Context(), dir, []string{"-part", "2/3", "-timeout", "60s", diff}, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs})
 	if code != 0 || !strings.Contains(out.String(), "part 2 of 3: 0 of 1 changed tests") {
 		t.Errorf("exit %d:\n%s\n%s", code, out.String(), errs.String())
+	}
+}
+
+// noFleet is a machine where no fleet is live.
+func noFleet() string { return "" }
+
+// Each test whose time the budget counts is printed with its seconds over its
+// runs, so the parts can later be dealt by time; a slow one has its own line
+// and is not repeated.
+//
+// What it costs when this fails: a part runs over its budget and no log says
+// which tests took the time.
+func TestNewTestsSaysEachCountedTestsSeconds(t *testing.T) {
+	t.Parallel()
+	goTest := func(names []string, count int, _ string) ([]byte, error) {
+		var out []string
+		for _, n := range names {
+			took := "0.25"
+			if n == "TestSlow" {
+				took = "30"
+			}
+			for range count {
+				out = append(out, `{"Action":"pass","Package":"p","Test":"`+n+`","Elapsed":`+took+`}`)
+			}
+		}
+		return events(out...), nil
+	}
+	var out strings.Builder
+	newTestsIn("./p", []string{"TestQuick", "TestSlow"}, goTest, &lines{w: &out})
+	if want := "took: ./p TestQuick 2.50 s over 10 runs\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("new-tests does not say %q:\n%s", want, out.String())
+	}
+	if strings.Contains(out.String(), "took: ./p TestSlow") {
+		t.Errorf("a slow test is said twice:\n%s", out.String())
 	}
 }

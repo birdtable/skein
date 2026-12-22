@@ -128,7 +128,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	var answers spec.HookDecision
 	fl.host = "box"
 	fl.decide = func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent, _ spec.BindingRows) (spec.HookAnswer, error) {
-		if fleet.Name != "acme" || fleet.Env["HOME"] != "/home/acme" {
+		if fleet.Name != "acme" || fleet.Env["HOME"] != "/home/me" {
 			t.Errorf("decided for %+v, want acme with the environment it was listed with", fleet)
 		}
 		if err := put(ctx, spec.SpoolEvent{ID: ask.ID + ".stop.1"}, nil); err != nil {
@@ -140,7 +140,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fl.own(spec.Fleet{Name: "acme", File: file, Env: map[string]string{"HOME": "/home/acme"}}, true); err != nil {
+	if _, err := fl.own(spec.Fleet{Name: "acme", File: file, Env: map[string]string{"HOME": "/home/me"}}, true); err != nil {
 		t.Fatal(err)
 	}
 	h := door.Handler(fl)

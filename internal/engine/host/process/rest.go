@@ -103,10 +103,13 @@ func (f *Fleets) restsWhenUnneeded(ctx context.Context, c Config, now func() tim
 		}
 		at := now()
 		rests := r.rests(at, why)
+		if rests && !d.Hold() {
+			// A call is open or just ended: the grace starts again, and the
+			// next ask names that call, unless it is the one asking why.
+			r.since, rests = at, false
+		}
 		if rests {
-			if !d.Hold() {
-				why = "a command asked it a moment ago"
-			} else if why = heldUp(ctx, rows); why != "" {
+			if why = heldUp(ctx, rows); why != "" {
 				d.LetIn(false)
 			}
 			rests = why == "" || r.rests(at, why)

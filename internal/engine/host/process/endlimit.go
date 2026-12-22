@@ -16,7 +16,8 @@ import (
 
 // closeLimit is how long an ending Engine gives all its databases' closes
 // together: with the 5 s the door gives open calls, it stays under the 10 s
-// skein engine stop waits.
+// skein engine stop waits. The workers end while the door gives that time; one
+// that takes longer (its Grace) is not counted here, and holds the stop.
 const closeLimit = 4 * time.Second
 
 // closings are the databases whose close is running now, and since when,

@@ -15,20 +15,22 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // RoundWatchdog bounds a fleet's rounds by [engine] round_limit, as the binary
 // wires it: it writes every goroutine's stack to the worker's log and ends
-// the worker past that (engine/host/worker).
-var RoundWatchdog func(state, fleet string, limit time.Duration, profile string) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
+// the worker past that, or the one fleet's loop where ctx is a loop's step
+// inside the Engine (engine/host/worker).
+var RoundWatchdog func(ctx context.Context, state, fleet string, limit time.Duration, profile string) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
 
 // Watchdog is RoundWatchdog for one fleet, nil where the binary wires none,
 // as in a test, so the Watcher runs its rounds unbounded.
-func Watchdog(state, fleet string, limit time.Duration, profile string) func(why string) (done func()) {
+func Watchdog(ctx context.Context, state, fleet string, limit time.Duration, profile string) func(why string) (done func()) {
 	if RoundWatchdog == nil {
 		return nil
 	}
-	return RoundWatchdog(state, fleet, limit, profile)
+	return RoundWatchdog(ctx, state, fleet, limit, profile)
 }
 
 // A Trigger watches one thing and says, on ch, what happened that a round
@@ -70,6 +72,10 @@ type Watcher struct {
 	// round a trigger starts (Gap, the const); the floor is not held
 	// back by it.
 	Gap time.Duration
+	// Rests, when set, is asked once, the triggers followed by then, whether
+	// the first round is left to the first event or the floor: nothing moved
+	// since a round that left nothing to do. Else a round runs at once.
+	Rests func(ctx context.Context) bool
 	// Rounds, when set, is told each round's trigger and plan.
 	Rounds func(why string, p Plan, err error)
 	// Watchdog, when set, is told each round as it starts, Rounds' telling
@@ -87,23 +93,17 @@ func (w *Watcher) Run(ctx context.Context) error {
 		wg.Wait()
 	}()
 	for _, t := range w.Triggers {
-		wg.Go(func() { t(tctx, ch) })
+		wg.Go(func() { _ = step.Guard(ctx, func() error { t(tctx, ch); return nil })() }) //nolint:errcheck // a panic has ended the step, which says it
 	}
 	floor := w.Floor
 	if floor <= 0 {
 		floor = Floor
 	}
 	wake := Wake{Why: "the watch started"}
-	for {
-		done := func() {}
-		if w.Watchdog != nil {
-			done = w.Watchdog(wake.Why)
+	for rests := w.Rests != nil && w.Rests(ctx); ; rests = false {
+		if !rests {
+			w.round(ctx, wake)
 		}
-		p, err := w.Round(ctx, wake)
-		if w.Rounds != nil {
-			w.Rounds(wake.Why, p, err)
-		}
-		done()
 		if w.Every != nil {
 			if d := w.Every(); d != 0 {
 				floor = d
@@ -114,6 +114,19 @@ func (w *Watcher) Run(ctx context.Context) error {
 			return nil
 		}
 	}
+}
+
+// round runs the round wake woke, bounded and told.
+func (w *Watcher) round(ctx context.Context, wake Wake) {
+	done := func() {}
+	if w.Watchdog != nil {
+		done = w.Watchdog(wake.Why)
+	}
+	p, err := w.Round(ctx, wake)
+	if w.Rounds != nil {
+		w.Rounds(wake.Why, p, err)
+	}
+	done()
 }
 
 // wait is what wakes the next round after one that ended at ended: an event

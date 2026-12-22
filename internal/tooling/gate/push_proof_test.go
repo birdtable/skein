@@ -40,6 +40,9 @@ func newProofBench(t *testing.T) *proofBench {
 		"XDG_CONFIG_HOME": isolate.TempDir(t), "XDG_STATE_HOME": isolate.TempDir(t), "XDG_DATA_HOME": isolate.TempDir(t),
 		"CLAUDE_CONFIG_DIR": isolate.TempDir(t),
 	}
+	// on Windows skein reads no XDG_ variable: its home is USERPROFILE, and its folders are
+	// under LOCALAPPDATA, the data folder's here, where the run logs' clone is
+	machine["USERPROFILE"], machine["LOCALAPPDATA"] = isolate.TempDir(t), machine["XDG_DATA_HOME"]
 	signedIn := filepath.Join(machine["CLAUDE_CONFIG_DIR"], ".claude.json")
 	if err := os.WriteFile(signedIn, []byte(`{"oauthAccount": {"emailAddress": "ops@example.com"}}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -59,7 +62,7 @@ func newProofBench(t *testing.T) *proofBench {
 		env = append(env, k+"="+v)
 	}
 	b.env = append(testkit.Clean(os.Environ()), env...)
-	b.env = append(b.env, "SKEIN_BIN="+skeinBin, "PATH="+bin+":"+filepath.Dir(mustLook(t, "git"))+":"+filepath.Dir(mustLook(t, "go"))+":/usr/bin:/bin",
+	b.env = append(b.env, "SKEIN_BIN="+skeinBin, "PATH="+strings.Join([]string{bin, filepath.Dir(mustLook(t, "git")), filepath.Dir(mustLook(t, "go")), "/usr/bin", "/bin"}, string(os.PathListSeparator)),
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com",
 		"GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -56,7 +57,14 @@ func Repair(ctx context.Context, w workspace.GitWrite, d paths.Dirs, project, by
 		if !w.Flipped(ctx, c) { // read again just before the write
 			continue
 		}
-		if err := w.UnflipBare(ctx, c, workspace.BareLock(c)); err != nil {
+		line := fmt.Sprintf("set core.bare back to false in %s, a work tree that a hook or test running git init under the push's GIT_DIR had written bare", c)
+		if err := step.Act(ctx, func(ctx context.Context) error { // the repair and its line are one act: neither is left without the other
+			if err := w.UnflipBare(ctx, c, workspace.BareLock(c)); err != nil {
+				return err
+			}
+			_ = ledger.AppendDone(ctx, d, ledger.Line{Project: project, Action: ledger.BareRepaired, Reason: line, By: by}) //nolint:errcheck // a lost line is lost; the fleet worker's log has it
+			return nil
+		}); err != nil {
 			why := err.Error()
 			if errors.Is(err, workspace.ErrLocked) {
 				why += ", the repair is tried at a later round"
@@ -64,8 +72,6 @@ func Repair(ctx context.Context, w workspace.GitWrite, d paths.Dirs, project, by
 			left = append(left, fmt.Sprintf("%s: the repair failed: %s", workspace.BareLine(c), why))
 			continue
 		}
-		line := fmt.Sprintf("set core.bare back to false in %s, a work tree that a hook or test running git init under the push's GIT_DIR had written bare", c)
-		_ = ledger.Append(d, ledger.Line{Project: project, Action: ledger.BareRepaired, Reason: line, By: by}) //nolint:errcheck,contextcheck // a lost line is lost; the fleet worker's log has it
 		repaired = append(repaired, line)
 	}
 	return repaired, left

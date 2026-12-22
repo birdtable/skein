@@ -46,7 +46,7 @@ probe finds it at the first start, each session is marked, and its exit status i
     to main, of a `v*` tag, `SKEIN_PREPUSH=full` and `task verify` run them all. On a machine whose
     machine.toml sets `[push] gate = "light"` (`SKEIN_PUSH_GATE=light` for one push), a branch push
     the hook runs leaves the members marked `compiles` (`repo-checks`, `new-tests`, `os-files`,
-    lint) to the drain's hosted run (its go test of every package, `ci-new-tests-1` to `-10`, `ci-os-files`,
+    lint) to the drain's hosted run (its go test of every package, `ci-new-tests-1` to `-20`, `ci-os-files`,
     its lint), and the summary names them as left to hosted CI; unset, it runs them (docs/configuration.md). Then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
@@ -253,7 +253,7 @@ artifact. publish checks out and builds nothing: it holds the tag to the commit 
 each asset to `checksums.txt`, and `gh release create` publishes them. Its only credential is the
 workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone: every module and tool the call fetches
 is public, hatch among them, and the run fails by name when hatch can't be fetched. The token is CI's,
-and the binary holds none (R6). The call and every action in it are pinned to a full commit sha. The Mac keeps `task verify`. `task release-snapshot` is a dry build into
+and the binary holds none (R6). birdtable/ci is called at main in every workflow, so a fix there reaches the next run, and an outside action is pinned to a full commit sha. The Mac keeps `task verify`. `task release-snapshot` is a dry build into
 `dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
 step, is only a draft, which a person deletes: that is the control for a change to the workflow, and the gate after a switch (`tag.yml` makes it as it makes the real tag).
 Publish then asks GitHub for the release it made, with nine assets.
@@ -377,7 +377,7 @@ which records the step and asks the plain entry's guards first, so each tool cal
 An Engine that is down refuses every tool call, saying skein is not up and `skein engine
 start`; so do a fleet with no database and a tool call that can't be read. One restarting,
 its lock held while its socket takes no call or a planned restart's mark fresh (two minutes at
-most), is waited for up to 10 s, by `skein send` too, and a tool call it
+most), is waited for up to 10 s, by every `skein` command that acts too, and a tool call it
 does not answer then is refused as restarting (`engine_restarting`), not as down. Nothing is
 started. An answer ready too near that limit is not given, and its record never says allow,
 and `skein doctor` counts the last hour's tool calls answered alone and refused for want of
@@ -415,6 +415,7 @@ funny. The CLI can't.
 ## Repo orientation
 
     cmd/skein/             main
+    cmd/internal/wire/     the adapters handed to the commands and to a fleet's loop, a file each
     cmd/skein-hook/        the small hook program: reads the session's environment and the event,
                            asks skein-engine and writes its answer out; anything else, and an ask
                            the Engine did not answer, it hands to skein beside it (app/hookask)

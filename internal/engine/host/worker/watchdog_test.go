@@ -34,7 +34,7 @@ func TestAHungRoundEndsTheWorkerWithItsStacks(t *testing.T) {
 		var log bytes.Buffer
 		var hung []string
 		h := func(w *bytes.Buffer) hang {
-			return func(_ io.Writer, why string) { hung = append(hung, why); Stacks(w, why) }
+			return func(_ io.Writer, why string) { hung = append(hung, why); Stacks(w, why, "it ends") }
 		}(&log)
 		at := time.Now()
 		arm := rounds(state, "acme", time.Minute, &log, h, func() time.Time { return at })

@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"context"
 	"fmt"
 	"time"
 )
@@ -23,7 +24,8 @@ type LedgerLine struct {
 	// Ticket is the issue a start's task named, owner/repo#123.
 	Ticket string
 	// Account is a queue line's --account, which the start that runs it
-	// keeps.
+	// keeps; a start's or a resume's own, the account it ran on; and a
+	// relinked or unlinked line's, the one the link was tried on.
 	Account string
 	// Fresh is a queue line for a start asked for with --fresh.
 	Fresh bool
@@ -75,7 +77,8 @@ const (
 	LedgerIncluded = "included" // the ignored files copied into an agent's folder before its start
 	LedgerArmed    = "armed"    // a main clone armed with its repo's hooks from origin's default branch
 	LedgerBlocked  = "blocked"  // refused start: its folder is a path skein does not own, or its clone is not one
-	LedgerRelinked = "relinked" // a running session linked to Remote Control again after its home's account moved: Account is the one it links on
+	LedgerRelinked = "relinked" // a running session seen linked to Remote Control again after its home's account moved: Account is the one it links on
+	LedgerUnlinked = "unlinked" // a try to link a running session to Remote Control again after which no link was seen: Account is the one tried, its reason why
 	// LedgerSwept and LedgerCompacted are the Engine's keeping of a fleet's
 	// database, a sweep and a compaction of its file: facts/ledger's Swept
 	// and Compacted. No plan reads either.
@@ -166,9 +169,10 @@ func LedgerEnded[L LedgerRow](lines []L, agent string) (ran, clean Tri) {
 // Orchestrator's plan writes its starts and holds through it, and the plan's
 // rounds and the view read the ledger through it, importing no facts/ledger.
 type LedgerBook interface {
-	// WriteLine appends l to the ledger of l.Project, bounded by the
-	// ledger's own wait: its callers hold no context.
-	WriteLine(l LedgerLine) error
+	// WriteLine appends l, the line of what was done, to the ledger of
+	// l.Project, bounded by the ledger's own wait, as an act of ctx's step:
+	// refused once the step was left, and never for ctx's end.
+	WriteLine(ctx context.Context, l LedgerLine) error
 	// LedgerLines is every line of project's ledger, oldest first, and how
 	// many did not parse.
 	LedgerLines(project string) ([]LedgerLine, int, error)

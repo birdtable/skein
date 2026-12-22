@@ -140,7 +140,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 			if !ok || reportsPending(a.Name, parent, pending) {
 				continue
 			}
-			why, ok := fl.Settled(a.Name, s.Request)
+			why, ok := fl.Settled(ctx, a.Name, s.Request)
 			bound, over := pastBound(fl, s, deadline, unheard, wait)
 			switch {
 			case ok:
@@ -289,7 +289,7 @@ func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p
 // running up --apply --watch leaves them stopped until up --apply or
 // start releases them. A dry run says it would; an apply says what
 // it held once the stop's outcome is known (heldNote).
-func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
+func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
 	if len(agents) == 0 {
 		return 0
 	}
@@ -301,7 +301,7 @@ func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
 	// between two of its rounds: a round under way reads the agent running,
 	// and the next reads it held. The fleet's one writer keeps two stops
 	// at once from writing over each other.
-	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(agents, by, fleetNow()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
+	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(ctx, agents, by, fleetNow()); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
 	return 0
@@ -345,7 +345,7 @@ func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 	step := "reading the holds"
 	if err == nil {
 		step = "taking " + heldWhom(holds, agents) + " out of the holds"
-		out, err = h.ReleaseStopped(agents) //nolint:contextcheck // the holds' lock bounds its own wait
+		out, err = h.ReleaseStopped(ctx, agents)
 	}
 	if err != nil {
 		whom := heldWhom(holds, agents)

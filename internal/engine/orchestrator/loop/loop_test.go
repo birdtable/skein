@@ -63,7 +63,8 @@ func TestARoundsEndLetsTheTurnGoFirst(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	var said lines
 	release, _ := Turn(t.Context(), "acme-end")
-	Nudges{}.End(release, d, "acme-end", Running([]plan.Agent{{Name: "builder-2"}}, map[string]plan.Observed{}), func(string) string { return "" }, said.say)
+	Nudges{}.End(t.Context(), release, Idle{Dirs: d, Project: "acme-end", Running: Running([]plan.Agent{{Name: "builder-2"}}, map[string]plan.Observed{}),
+		WithYou: func(string) string { return "" }}, said.say)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	again, ok := Turn(ctx, "acme-end")

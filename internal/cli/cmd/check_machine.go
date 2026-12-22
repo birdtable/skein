@@ -12,6 +12,6 @@ func checkMachine(m spec.MachineFile, named func(agent string) bool) {
 	mc := machineOf(m)
 	con.Log("%s", mc.KeepingRule())
 	said, warn := jobs.Catching(mc.Jobs)
-	printEach(con.Note, "jobs  ", said)
+	printEach(con.Note, "jobs  ", append(said, jobs.OutsideJobs(mc.Jobs)...))
 	printEach(con.Attn, "warning: ", append(append(warn, jobs.CoreWarnings(mc)...), jobs.ProbeWarnings(mc, named)...))
 }

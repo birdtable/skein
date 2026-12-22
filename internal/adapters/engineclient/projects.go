@@ -41,7 +41,7 @@ func (c Client) PutProject(ctx context.Context, e spec.ProjectEntry) error {
 // ForgetProject is spec.ProjectRows': whether the Engine had the project.
 func (c Client) ForgetProject(ctx context.Context, name string) (bool, error) {
 	var got spec.EngineForgot
-	err := c.ask(ctx, spec.EngineForgetProjectPath, spec.EngineForgetProject{Contract: spec.DoorVersion, Name: name}, &got)
+	err := c.count(ctx, spec.EngineForgetProjectPath, spec.EngineForgetProject{Contract: spec.DoorVersion, Name: name}, &got)
 	if err == nil {
 		err = contract(got.Contract)
 	}

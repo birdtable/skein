@@ -237,8 +237,8 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 func TestAStopStartsNoWorkerAgain(t *testing.T) {
 	t.Parallel()
 	s := newSaid()
-	c := pool{spec.Workers{Program: "/nonexistent/worker", Args: func(spec.Fleet) []string { return nil },
-		Env: func(spec.Fleet) []string { return nil }, Every: time.Minute, Again: time.Minute, Say: s.say}}
+	c := pool{Program: "/nonexistent/worker", Args: func(spec.Fleet) []string { return nil },
+		Env: func(spec.Fleet) []string { return nil }, Every: time.Minute, Again: time.Minute, Say: s.say}
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
 	acme := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}

@@ -81,7 +81,7 @@ func heldReads(t *testing.T, agents int, run func(d paths.Dirs, file string) int
 	t.Cleanup(func() { inbox.Use(inbox.NewMemory()) })
 	t.Cleanup(inbox.Register()) // the inbox the build wires, which status's notes read through
 	for i := range agents {
-		if err := inbox.Post(envDirs(t), "acme", fmt.Sprintf("a%d", i), inbox.Note{ID: fmt.Sprintf("n-%d", i), At: time.Now(), From: "hub", Text: "the next ticket"}); err != nil {
+		if err := inbox.Post(t.Context(), envDirs(t), "acme", fmt.Sprintf("a%d", i), inbox.Note{ID: fmt.Sprintf("n-%d", i), At: time.Now(), From: "hub", Text: "the next ticket"}); err != nil {
 			t.Fatal(err)
 		}
 	}

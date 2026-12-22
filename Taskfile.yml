@@ -407,7 +407,8 @@ tasks:
     internal: true
     label: '{{.ID}}'
     deps: [reset, tools-bin]
-    status: ['{{.G}} skip {{.ID}} {{OS}} {{if .PROVEN}}proven{{else if .GOPROVEN}}goproven{{else if .FULL}}full{{else if .BRANCHPUSH}}push{{else}}branch{{end}}']
+    # A gate skip that fails (exit other than 1) on a hook's branch push leaves a member that compiles out.
+    status: ['{{$k := "branch"}}{{if .PROVEN}}{{$k = "proven"}}{{else if .GOPROVEN}}{{$k = "goproven"}}{{else if .FULL}}{{$k = "full"}}{{else if .BRANCHPUSH}}{{$k = "push"}}{{end}}{{.G}} skip {{.ID}} {{OS}} {{$k}} || { [ $? != 1 ] && {{.G}} left {{.ID}} {{$k}}; }']
     vars: *tools
     cmds:
       - '{{.G}} start {{.ID}}'
@@ -986,6 +987,7 @@ tasks:
   # -arch. GoReleaser builds skein alone and carries what this writes, .tools/engine/<os>_<arch>,
   # into each archive and package. Linux's is fully static, so the packages depend on no glibc or
   # libstdc++; darwin's asks for macOS 15.0 or later, set here and not by the runner's own version.
+  # The release links Linux's in release.yml's engine-image: on arm64 not every libc.a can (there).
   # -trimpath, -s -w and the commit's own stamp make a build of the same tree the same bytes, which
   # the release's rebuild holds it to.
   release-engine:
@@ -1049,13 +1051,16 @@ tasks:
     deps: [tools-bin]
     vars:
       HATCH: '{{.TOOLS}}/hatch{{exeExt}}'
+      # go prints it with backslashes on Windows, turned to slashes where the recipe reads it
       CHANGIE: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie'}
     cmds:
       - cmd: |
           say() { echo "release: $*"; }
           v={{shellQuote (default "" .VERSION)}}
+          # quoted, as the shell takes a bare Windows path's backslashes out of it
+          changie={{shellQuote (toSlash .CHANGIE)}}
           if [ -z "$v" ]; then
-            v=$({{.CHANGIE}} next patch)
+            v=$("$changie" next patch)
             say "changie proposes $v, the patch after the last version batched. VERSION=vX.Y.Z says another"
           fi
           {{.G}} version "$v"
@@ -1099,7 +1104,7 @@ tasks:
               rebatch)
                 # changie batches into a new file only, so its lines for the files that came after
                 # go into the batch there, whose heading and opening stay as they are
-                {{.CHANGIE}} batch "$v" --dry-run | {{.G}} rebatch "$v" $f && {{.CHANGIE}} merge && {{.G}} clear-none ||
+                "$changie" batch "$v" --dry-run | {{.G}} rebatch "$v" $f && "$changie" merge && {{.G}} clear-none ||
                   { say "the change files that came after $v's batch could not be merged into it ($f), so the drain is not ready to prove: the tree is as the step that failed left it"; exit 1; }
                 say "$d carries $v's entry and change files that came after it: merged them into .changes/$v.md and CHANGELOG.md, after its last line, keeping its heading and the opening a person wrote. Read it, commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there"
                 exit 1 ;;
@@ -1107,7 +1112,8 @@ tasks:
                 say "$d carries $v's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Push it: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there (git tag -a $v, or task release VERSION=$v for the Mac's tiers first)"
                 exit 0 ;;
               batch)
-                {{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge && $clear
+                "$changie" batch "$v" $keep && "$changie" merge && $clear ||
+                  { say "$v was not batched: the step above failed, and the tree is as it left it"; exit 1; }
                 say "batched $v into .changes/$v.md and CHANGELOG.md on $d. Read it, write its opening in plain words if it needs one, and commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there"
                 exit 1 ;;
             esac
@@ -1118,7 +1124,8 @@ tasks:
               say "main carries $v's entry and change files that came after its batch, which its notes leave out: $f. Merge them into the batch on the release's last drain (task release VERSION=$v there), prove that drain and land it; nothing is tagged"
               exit 1 ;;
             batch)
-              {{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge && $clear
+              "$changie" batch "$v" $keep && "$changie" merge && $clear ||
+                { say "$v was not batched: the step above failed, and the tree is as it left it"; exit 1; }
               say "batched $v into .changes/$v.md and CHANGELOG.md from the change files. Read it, write its opening in plain words if it needs one, commit it, and run task release VERSION=$v again. A batch committed on main is a tree no drain proved: batch on the release's last drain instead"
               exit 1 ;;
             none) say "no change file under .changes/unreleased for $v: write one in plain words (changie new), commit it, and run task release VERSION=$v again"; exit 1 ;;
@@ -1292,54 +1299,104 @@ tasks:
       - '{{.CHILD}} hook-gate {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge hook-gate'
   ci-new-tests-1:
-    desc: test.yml's new tests, part 1 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 1 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=1/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=1/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-2:
-    desc: test.yml's new tests, part 2 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 2 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=2/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=2/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-3:
-    desc: test.yml's new tests, part 3 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 3 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=3/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=3/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-4:
-    desc: test.yml's new tests, part 4 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 4 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=4/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=4/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-5:
-    desc: test.yml's new tests, part 5 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 5 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=5/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=5/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-6:
-    desc: test.yml's new tests, part 6 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 6 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=6/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=6/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-7:
-    desc: test.yml's new tests, part 7 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 7 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=7/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=7/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-8:
-    desc: test.yml's new tests, part 8 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 8 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=8/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=8/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-9:
-    desc: test.yml's new tests, part 9 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 9 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=9/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=9/20'
       - '{{.G}} judge new-tests'
   ci-new-tests-10:
-    desc: test.yml's new tests, part 10 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    desc: test.yml's new tests, part 10 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=10/10'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=10/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-11:
+    desc: test.yml's new tests, part 11 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=11/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-12:
+    desc: test.yml's new tests, part 12 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=12/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-13:
+    desc: test.yml's new tests, part 13 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=13/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-14:
+    desc: test.yml's new tests, part 14 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=14/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-15:
+    desc: test.yml's new tests, part 15 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=15/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-16:
+    desc: test.yml's new tests, part 16 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=16/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-17:
+    desc: test.yml's new tests, part 17 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=17/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-18:
+    desc: test.yml's new tests, part 18 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=18/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-19:
+    desc: test.yml's new tests, part 19 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=19/20'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-20:
+    desc: test.yml's new tests, part 20 of 20 (a go-lib extra-check) - a twentieth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=20/20'
       - '{{.G}} judge new-tests'
   ci-os-files:
     desc: test.yml's OS files (a go-lib extra-check) - no Go file built on some systems and not on others without its row in gate/exemptions.yaml, go list for four systems (os-files, which a light push leaves to it)

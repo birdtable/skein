@@ -47,7 +47,7 @@ func (c Client) PutFacts(ctx context.Context, project string, notes []spec.FactN
 	var got spec.EngineFactsRound
 	forget()
 	defer forget()
-	if err := c.call(ctx, http.MethodPost, spec.EngineFactsPutPath, body, &got); err != nil {
+	if err := c.act(ctx, spec.EngineFactsPutPath, body, &got); err != nil {
 		return spec.FactRound{}, err
 	}
 	return got.Round, contract(got.Contract)

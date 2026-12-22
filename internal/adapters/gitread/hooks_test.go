@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // hookRepo is a git repository in a temp folder, with a first commit so it
@@ -152,6 +154,40 @@ func TestAnInterpreterThatIsNotThereAndAHookThatDoesNothingAreFound(t *testing.T
 	}
 	if !OnPath("/bin/sh", "") || OnPath("/no/such/program", "") {
 		t.Error("an absolute interpreter is not resolved as it is")
+	}
+}
+
+// On Windows git runs a hook by the last part of its first line's path, with
+// the sh Git for Windows ships, and a program has no executable bit: a
+// wrapper or an .exe on the PATH is the program.
+//
+// What it costs when this fails: every seat on Windows is told its hooks
+// can't run for want of /bin/sh while git runs them.
+func TestOnWindowsAHookRunsByItsInterpretersName(t *testing.T) {
+	t.Parallel()
+	dir := hookRepo(t)
+	hooks := filepath.Join(dir, ".git", "hooks")
+	write(t, filepath.Join(dir, "lefthook.yml"), "pre-commit:\n  commands: {}\n", 0o644)
+	gitIn(t, dir, "add", "lefthook.yml")
+	write(t, filepath.Join(hooks, "commit-msg"), "#!/nowhere/nosuchsh\nmake check\n", 0o755)
+	write(t, filepath.Join(hooks, "post-commit"), "#!/usr/local/bin/node\nconsole.log(1)\n", 0o755)
+	write(t, filepath.Join(hooks, "pre-commit"), lefthookShim(t), 0o755)
+	write(t, filepath.Join(hooks, "pre-push"), "#!/usr/bin/env bash\nmake check\n", 0o755)
+	h, err := ReadHooks(context.Background(), "", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bare := isolate.TempDir(t)
+	want := "commit-msg:interpreter:/nowhere/nosuchsh,post-commit:interpreter:/usr/local/bin/node,pre-commit:needs-program:lefthook"
+	if got := kinds(h.findings(bare, '\\')); got != want {
+		t.Errorf("nothing on the PATH: %s, want %s", got, want)
+	}
+	full := isolate.TempDir(t)
+	write(t, filepath.Join(full, "node.exe"), "x", 0o644)
+	write(t, filepath.Join(full, "lefthook.cmd"), "x", 0o644)
+	want = "commit-msg:interpreter:/nowhere/nosuchsh"
+	if got := kinds(h.findings(full, '\\')); got != want {
+		t.Errorf("with node.exe and lefthook.cmd: %s, want %s", got, want)
 	}
 }
 

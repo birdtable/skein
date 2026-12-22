@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // homes is a confined machine with two config homes, the default and
@@ -26,8 +28,8 @@ import (
 // project. It returns the roster, the project's home and a folder outside it.
 func homes(t *testing.T, def, work map[string]string) (roster, home, outside string) {
 	t.Helper()
-	roster, data := grow(t, &fakeLife{})
-	home = filepath.Join(data, "skein", "tidy")
+	roster, _ = grow(t, &fakeLife{})
+	home = filepath.Join(envDirs(t).Data, "tidy")
 	outside = t.TempDir()
 	defDir, workDir := os.Getenv("CLAUDE_CONFIG_DIR"), t.TempDir()
 	n := 0
@@ -45,11 +47,11 @@ func homes(t *testing.T, def, work map[string]string) (roster, home, outside str
 	}
 	list(defDir, def)
 	list(workDir, work)
-	cfg := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein")
+	cfg := filepath.Join(envDirs(t).Config)
 	if err := os.MkdirAll(cfg, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"work\", dir = \""+workDir+"\" }]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"work\", dir = '"+workDir+"' }]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return roster, home, outside
@@ -69,7 +71,7 @@ func TestGoldenAdoptBindsASessionFromAnyHome(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(home, "agents", "poc"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	norm := func(s string) string { return strings.NewReplacer(home, "<home>", outside, "<out>").Replace(s) }
+	norm := func(s string) string { return slashed(slashed(s, home, "<home>"), outside, "<out>") }
 	at := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
 
 	dryRun(t, true)
@@ -142,7 +144,7 @@ func TestAdoptRefusesWhatItCannotTell(t *testing.T) {
 		{AdoptOptions{Session: "ghost", As: "x"}, ending.Code(ending.Refused), "the folder of an agent called ghost, so it is adopted --as ghost"},
 		{AdoptOptions{Session: "squat", As: "x"}, ending.Code(ending.Usage), "is builder's already"},
 		{AdoptOptions{Session: "squat", As: "builder"}, 0, "builder is in skein.toml already, and its line stays as it is"},
-		{AdoptOptions{Session: "nested", As: "nest"}, 0, `dir = "` + filepath.Join(home, "agents", "nest", "sub") + `"`},
+		{AdoptOptions{Session: "nested", As: "nest"}, 0, "dir = " + strconv.Quote(filepath.Join(home, "agents", "nest", "sub"))},
 		{AdoptOptions{Session: "dup", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, ending.Code(ending.Usage), "dup is 2 sessions"},
 		{AdoptOptions{Session: "loose", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, 0, "skein adopt loose --as x --kind e2e --repo me/x --dir --apply"},
 	} {
@@ -271,7 +273,7 @@ func TestAdoptBindsAnAgentTheRosterDeclares(t *testing.T) {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	b, _ := os.ReadFile(roster)
-	want := strings.Replace(hubRoster, `summary = "The hub." }`, `summary = "The hub.", dir = "`+filepath.Clean(outside)+`" }`, 1)
+	want := strings.Replace(hubRoster, `summary = "The hub." }`, `summary = "The hub.", dir = `+strconv.Quote(filepath.Clean(outside))+` }`, 1)
 	if got := string(b); got != want {
 		t.Errorf("the roster, only the hub's dir added:\n%s", got)
 	}
@@ -306,6 +308,7 @@ func TestAdoptWritesADirUnderHomeAsTilde(t *testing.T) {
 		}
 	}
 	t.Setenv("HOME", outside)
+	t.Setenv("USERPROFILE", outside) // where Windows has it
 	if err := os.WriteFile(roster, []byte(hubRoster), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +320,7 @@ func TestAdoptWritesADirUnderHomeAsTilde(t *testing.T) {
 		}
 	}
 	b, _ := os.ReadFile(roster)
-	if !strings.Contains(string(b), `dir = "~/fleet"`) || !strings.Contains(string(b), `dir = "~/spike"`) || strings.Contains(string(b), outside) {
+	if !strings.Contains(string(b), `dir = "~/fleet"`) || !strings.Contains(string(b), `dir = "~/spike"`) || strings.Contains(string(b), outside) || strings.Contains(string(b), strings.Trim(strconv.Quote(outside), `"`)) {
 		t.Errorf("the dirs, as ~/...:\n%s", b)
 	}
 	if out, code := capture(t, func() int { return Check(roster) }); code != 0 {
@@ -370,6 +373,7 @@ func TestFindSessionNeedsAnIDAndAFolder(t *testing.T) {
 func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	f, err := formation.Parse("skein.toml", []byte(soloRoster))
 	if err != nil {
 		t.Fatal(err)

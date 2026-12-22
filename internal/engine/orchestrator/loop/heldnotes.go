@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -100,7 +101,7 @@ func (c *Crew) sweep(ctx context.Context, agent string) (s swept, err error) {
 			s.left++
 			continue
 		}
-		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(agent, n, why) {
+		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(ctx, agent, n, why) {
 			s.gone++
 			continue
 		}
@@ -135,27 +136,33 @@ func (c *Crew) stale(n Note, now time.Time, ttl time.Duration, limited bool, sta
 }
 
 // dropHeld takes n out of agent's inbox unread, logs it and tells its
-// sender, and says whether n is gone (or would be, under a dry run).
-func (c *Crew) dropHeld(agent string, n Note, why string) bool {
+// sender, all one act of ctx's step, and says whether n is gone (or would
+// be, under a dry run).
+func (c *Crew) dropHeld(ctx context.Context, agent string, n Note, why string) bool {
 	if c.Dry() {
 		c.Say("would drop the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 		return true
 	}
 	at := c.Now()
-	if err := c.Mail.Drop(c.Roster.Project, agent, n.ID, why, at); err != nil {
+	if err := step.Act(ctx, func(ctx context.Context) error {
+		if err := c.Mail.Drop(ctx, c.Roster.Project, agent, n.ID, why, at); err != nil {
+			return err
+		}
+		c.Mail.Dropped(ctx, c.Roster.Project, agent, n, Out{Why: why, By: plan.BySkein, At: at}) // its rule dropped it, whoever ran the command
+		c.tellSender(ctx, agent, n, why)
+		return nil
+	}); err != nil {
 		c.Say("could not drop the note %s held for %s: %v", n.ID, agent, err)
 		return false
 	}
-	c.Mail.Dropped(c.Roster.Project, agent, n, why, plan.BySkein, at) // its rule dropped it, whoever ran the command
 	c.Say("dropped the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
-	c.tellSender(agent, n, why)
 	return true
 }
 
 // tellSender posts a note, quiet so it wakes nothing, to the agent that
 // sent n, saying it was dropped. A sender who is no agent of the roster, the
 // operator, reads the ledger and the command's own output.
-func (c *Crew) tellSender(agent string, n Note, why string) {
+func (c *Crew) tellSender(ctx context.Context, agent string, n Note, why string) {
 	if n.From == agent {
 		return
 	}
@@ -163,6 +170,6 @@ func (c *Crew) tellSender(agent string, n Note, why string) {
 		return
 	}
 	at := c.Now()
-	_ = c.Mail.Post(c.Roster.Project, n.From, Note{ID: "dropped-" + n.ID, At: at.UTC(), From: skeinSender, Quiet: true, //nolint:errcheck // the drop is logged either way
+	_ = c.Mail.Post(ctx, c.Roster.Project, n.From, Note{ID: "dropped-" + n.ID, At: at.UTC(), From: skeinSender, Quiet: true, //nolint:errcheck // the drop is logged either way
 		Text: fmt.Sprintf("your note %s to %s was dropped unread: %s", n.ID, agent, why)})
 }

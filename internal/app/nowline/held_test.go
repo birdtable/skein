@@ -2,7 +2,9 @@ package nowline_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -144,5 +146,129 @@ func TestAWorkersWriterWritesTheHeldLinesWithinItsPeriod(t *testing.T) {
 	}
 	if got, want := forge.Text("docs/runs/2026-12-09.md"), "NOW (hub): 03:07Z at once\nNOW (hub): 03:07Z held\n"; got != want {
 		t.Errorf("the log reads %q, want %q", got, want)
+	}
+}
+
+// While the writer's writes fail, a line handed in is held and says it is
+// not written; the lead is told once, after the lines have waited LeadAfter,
+// of whose they are; a write that lands ends it.
+//
+// What it costs when this fails: log now says held for a log that has taken
+// no line for hours, and nobody learns of it.
+func TestAWriterThatFailsSaysSoAndTellsTheLeadOnce(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
+	forge := &runlog.FakeForge{Refuse: errors.New("gh could not write: HTTP 403")}
+	r := heldRuns(t, 10*time.Millisecond)
+	r.LeadAfter = 50 * time.Millisecond
+	told := make(chan []string, 100)
+	r.Stuck = func(_ context.Context, who []string, _ time.Time, why string) error {
+		if !strings.Contains(why, "HTTP 403") {
+			t.Errorf("told why %q", why)
+		}
+		told <- who
+		return nil
+	}
+	ctx := nowline.Holding(t.Context(), forge, r)
+	ask := nowline.Ask{Who: "builder", Text: "one", At: at}
+	if _, _, err := nowline.Send(ctx, forge, r, ask); err != nil {
+		t.Fatalf("before any write failed: %v", err)
+	}
+	said := make(chan struct{}, 1) // a write failed
+	stop := nowline.Writing(t.Context(), forge, r, func(string, ...any) {
+		select {
+		case said <- struct{}{}:
+		default:
+		}
+	})
+	defer stop()
+	select {
+	case who := <-told:
+		if !slices.Equal(who, []string{"builder"}) {
+			t.Errorf("told of %v, want builder", who)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the lead was not told within 10s")
+	}
+	ask.Text = "two"
+	if _, _, err := nowline.Send(ctx, forge, r, ask); !errors.Is(err, nowline.ErrStuck) || !strings.Contains(err.Error(), "HTTP 403") {
+		t.Errorf("a line while the writes fail: %v, want it said held, with why", err)
+	}
+	for range 4 { // several writes more, each failing
+		select {
+		case <-said:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the writer made no more writes")
+		}
+	}
+	stop()
+	if n := len(told); n != 0 {
+		t.Errorf("the lead told %d times more in one spell", n)
+	}
+	forge.Refuse = nil
+	defer nowline.Writing(t.Context(), forge, r, t.Logf)()
+	// The mark is a file, taken away by the writer with nothing to wait on.
+	look := time.NewTicker(10 * time.Millisecond)
+	defer look.Stop()
+	for end := time.After(10 * time.Second); ; {
+		if _, _, failing := r.Kept.Failing(); !failing {
+			break
+		}
+		select {
+		case <-look.C:
+		case <-end:
+			t.Fatal("the writes landed and are still said to fail")
+		}
+	}
+}
+
+// fullTeam is a run repo whose team log of the day is past what the forge
+// reads.
+type fullTeam struct{ *runlog.FakeForge }
+
+func (f fullTeam) RunLog(ctx context.Context, repo, file, commit string) (spec.RunLogFile, error) {
+	if file == "docs/runs/shop/2026-12-09.md" {
+		return spec.RunLogFile{}, spec.ErrRunLogFull
+	}
+	return f.FakeForge.RunLog(ctx, repo, file, commit)
+}
+
+// A team whose day log is full goes on in a further file of its own folder.
+//
+// What it costs when this fails: the team's lines move to the fleet's log
+// halfway through a day, and its lead does not see them.
+func TestAFullTeamLogGoesOnInTheTeamsFolder(t *testing.T) {
+	t.Parallel()
+	forge := fullTeam{&runlog.FakeForge{}}
+	l, _, err := nowline.Write(t.Context(), forge, heldRuns(t, 0),
+		nowline.Ask{Team: "shop", Who: "lead", Text: "on", At: time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)})
+	if want := "docs/runs/shop/2026-12-09_02.md"; err != nil || l.File != want || forge.Files[want] == "" {
+		t.Errorf("wrote %q, %v; want %s", l.File, err, want)
+	}
+}
+
+// A folder of held lines that can't be listed is not an empty one: the writes
+// are failing, and with nowhere to mark since when, the lead is told.
+//
+// What it costs when this fails: the lines wait in a folder nobody can read,
+// and nobody is told.
+func TestAHeldFolderThatCantBeListedTellsTheLead(t *testing.T) {
+	t.Parallel()
+	r := heldRuns(t, 10*time.Millisecond)
+	// A name with a NUL is refused by every system, and is not a missing one.
+	r.Kept.Dir += "\x00"
+	told := make(chan struct{}, 1)
+	r.Stuck = func(context.Context, []string, time.Time, string) error {
+		select {
+		case told <- struct{}{}:
+		default:
+		}
+		return nil
+	}
+	defer nowline.Writing(t.Context(), &runlog.FakeForge{}, r, t.Logf)()
+	select {
+	case <-told:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the lead was not told within 10s")
 	}
 }

@@ -76,7 +76,7 @@ func (d Deliverer) Deliver(ctx context.Context, m spec.HostMessage) (spec.HostMe
 		return m, nil
 	}
 	note := spec.InboxNote{ID: m.ID, At: m.At, From: m.From, Text: m.Text, Ticket: m.Ticket}
-	if err := d.Inbox.Post(d.State, d.Project, m.To, note); err != nil {
+	if err := d.Inbox.Post(ctx, d.State, d.Project, m.To, note); err != nil {
 		return m, fmt.Errorf("put the message into %s's inbox: %w", m.To, err)
 	}
 	switch {
@@ -131,7 +131,7 @@ func (d Deliverer) Retried(ctx context.Context, t spec.HostTimer) (string, error
 	if !ok {
 		return "", errors.New("this inbox can't nudge a session's hook")
 	}
-	if err := nudger.Nudge(d.State, d.Project, t.Agent); err != nil {
+	if err := nudger.Nudge(ctx, d.State, d.Project, t.Agent); err != nil {
 		return "", fmt.Errorf("nudge %s's hook: %w", t.Agent, err)
 	}
 	now := d.Now()

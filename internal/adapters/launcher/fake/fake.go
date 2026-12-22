@@ -42,14 +42,17 @@ type Launcher struct {
 	// Mode is a promise of the Launcher's contract the fake breaks, for the
 	// contract's own tests; Keeps, the zero Mode, breaks none.
 	Mode Mode
-	// RemotePanel is Claude Code's Remote Control panel: a session typed
-	// "/remote-control ..." opens it, and it takes Enter and nothing else
-	// until it closes. Enter on its default, Continue, closes it; Nothing here
-	// moves its selection, so nothing ever chooses Disconnect.
-	RemotePanel bool
-	// StuckPanel is a panel Enter does not close, for the failure's test.
-	StuckPanel bool
-	panels     map[string]bool
+	// Dialogs are the screens a session typed "/remote-control" shows, one
+	// after another, each taking Enter and nothing else until it closes.
+	// Once none is left the session is linked, unless NoLink is set.
+	// StuckDialog is a dialog Enter does not close.
+	Dialogs             []string
+	StuckDialog, NoLink bool
+	// Links is each session's Remote Control link, by its key, as the
+	// runtime's record would hold it.
+	Links   map[string]string
+	dialogs map[string][]string
+	typed   map[string]string
 	// pids is how many sessions have been given a pid, the last one's
 	// 4000 past it.
 	pids int
@@ -186,40 +189,65 @@ func (f *Launcher) Send(_ context.Context, h spec.Handle, text string) error {
 	if _, ok := f.sessions[h.Key]; !ok {
 		return fmt.Errorf("%s is not running", h.Key)
 	}
-	if f.panels[h.Key] {
-		return fmt.Errorf("%s's Remote Control panel took the keys: %q", h.Agent, text)
+	if len(f.dialogs[h.Key]) > 0 {
+		return fmt.Errorf("%s's Remote Control dialog took the keys: %q", h.Agent, text)
 	}
-	if f.RemotePanel && strings.HasPrefix(text, "/remote-control") {
-		if f.panels == nil {
-			f.panels = map[string]bool{}
-		}
-		f.panels[h.Key] = true
+	if f.typed == nil {
+		f.typed, f.dialogs = map[string]string{}, map[string][]string{}
+	}
+	f.typed[h.Key] = text
+	if strings.HasPrefix(text, "/remote-control") {
+		f.dialogs[h.Key] = slices.Clone(f.Dialogs)
+		f.linked(h)
 	}
 	return nil
 }
 
-// Screen is what h's pane shows: the Remote Control panel while it is open.
+// linked gives h a new link once no dialog of its is open.
+func (f *Launcher) linked(h spec.Handle) {
+	if f.NoLink || len(f.dialogs[h.Key]) > 0 {
+		return
+	}
+	if f.Links == nil {
+		f.Links = map[string]string{}
+	}
+	f.Links[h.Key] += "session_new"
+}
+
+// Link is h's Remote Control link, "" for none.
+func (f *Launcher) Link(h spec.Handle) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.Links[h.Key]
+}
+
+// Screen is what h's pane shows: the dialog open in it, else its prompt
+// after what was typed last.
 func (f *Launcher) Screen(_ context.Context, h spec.Handle) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.call("screen", h.Agent); err != nil {
 		return "", err
 	}
-	if f.panels[h.Key] {
-		return "Remote Control\n  > Continue\n    Show QR code\n    Disconnect this session\n", nil
+	if open := f.dialogs[h.Key]; len(open) > 0 {
+		return open[0], nil
 	}
-	return "> \n", nil
+	return f.typed[h.Key] + "\n> \n", nil
 }
 
-// PressEnter takes the panel's default, Continue, and closes it.
+// PressEnter takes what the open dialog's cursor is on, and closes it.
 func (f *Launcher) PressEnter(_ context.Context, h spec.Handle) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if !f.Caps.Send {
+		return spec.ErrNotSupported
+	}
 	if err := f.call("enter", h.Agent); err != nil {
 		return err
 	}
-	if !f.StuckPanel {
-		delete(f.panels, h.Key)
+	if open := f.dialogs[h.Key]; len(open) > 0 && !f.StuckDialog {
+		f.dialogs[h.Key] = open[1:]
+		f.linked(h)
 	}
 	return nil
 }

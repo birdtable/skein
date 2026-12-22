@@ -56,6 +56,13 @@ func AppendContext(ctx context.Context, d paths.Dirs, l Line) error {
 	return step.Act(ctx, func(ctx context.Context) error { return b.Add(ctx, d, l) })
 }
 
+// AppendDone is AppendContext for the line of what was done already: ctx's
+// end does not stop it, as it does not undo what was done, and only its step
+// being left does.
+func AppendDone(ctx context.Context, d paths.Dirs, l Line) error {
+	return AppendContext(context.WithoutCancel(ctx), d, l)
+}
+
 // chained is l sealed onto last, the chain's last whole line or nil, as
 // the line a Book records.
 func chained(last []byte, l Line) ([]byte, error) {

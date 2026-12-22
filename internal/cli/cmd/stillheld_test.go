@@ -17,7 +17,7 @@ func TestSendSaysAHeldNoteIsStillHeldAndADeliveredOneIsNot(t *testing.T) {
 		t.Setenv(k, t.TempDir())
 	}
 	swap(t, &deliveredWithin, 300*time.Millisecond)
-	if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{From: "hub", Text: "B-1 is yours"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{From: "hub", Text: "B-1 is yours"}); err != nil {
 		t.Fatal(err)
 	}
 	if n, waited, err := stillHeld(envDirs(t), "acme", "builder"); n != 1 || !waited || err != nil {
@@ -30,14 +30,14 @@ func TestSendSaysAHeldNoteIsStillHeldAndADeliveredOneIsNot(t *testing.T) {
 	go func() {
 		time.Sleep(100 * time.Millisecond)
 		_, mark, _ := inbox.Held(envDirs(t), "acme", "builder")
-		_ = inbox.TakeTo(envDirs(t), "acme", "builder", mark)
+		_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "builder", mark)
 	}()
 	if n, _, err := stillHeld(envDirs(t), "acme", "builder"); n != 0 || err != nil {
 		t.Errorf("a note the hook took: %d still held (%v), want 0", n, err)
 	}
 
 	swap(t, &deliveredWithin, 0)
-	if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{From: "hub", Text: "again"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{From: "hub", Text: "again"}); err != nil {
 		t.Fatal(err)
 	}
 	// with no wait, the count is one read at once, and send does not say

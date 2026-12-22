@@ -488,6 +488,10 @@ type Job struct {
 	// apply, as they do where the command is typed (skein job --shell
 	// does it for one run). Unset, the command's program runs itself.
 	Shell bool `toml:"shell"`
+	// SignalsOutside lets this job's commands signal any process of the
+	// user's, for one that has to (a restart, a deploy). Unset, a command
+	// can signal only what its own run started (spec.SignalBlock).
+	SignalsOutside bool `toml:"signals_outside"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.

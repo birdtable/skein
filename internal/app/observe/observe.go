@@ -70,9 +70,10 @@ func Candidates(ctx context.Context, read observed.BindingReader, d paths.Dirs, 
 	return cands, unbound
 }
 
-// Match is reads assigned to cands (state.Assign, in its order).
+// Match is reads assigned to cands (state.Assign, in its order), a folder in
+// another spelling by the file system's word (spec.WiredSameFolder).
 func Match(reads []spec.SessionRead, cands []contract.Candidate) observed.Project {
-	found, none := state.Assign(reads, nil, cands)
+	found, none := state.Assign(reads, nil, cands, spec.WiredSameFolder())
 	p := observed.Project{Found: found, Unmatched: none}
 	for _, rd := range none {
 		if rd.Err != nil {

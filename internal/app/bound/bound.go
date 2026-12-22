@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // A Binding is which session an agent is: a row of its fleet's bindings.
@@ -177,7 +178,8 @@ func list(ctx context.Context, d paths.Dirs, project string) (map[string]Binding
 }
 
 // Write keeps b in place of its agent's binding. A binding that says no
-// time was bound now.
+// time was bound now. It is an act of ctx's step: a step that was left binds
+// nothing.
 func Write(ctx context.Context, d paths.Dirs, b Binding) error {
 	r, err := rows(d)
 	if err != nil {
@@ -189,7 +191,7 @@ func Write(ctx context.Context, d paths.Dirs, b Binding) error {
 	b.Schema = Schema
 	ctx, cancel := context.WithTimeout(ctx, spec.EngineWriteWait)
 	defer cancel()
-	return r.PutBinding(ctx, b)
+	return step.Act(ctx, func(ctx context.Context) error { return r.PutBinding(ctx, b) })
 }
 
 // ClearAccountBy rewrites a binding whose home a command chose to say the
@@ -234,7 +236,7 @@ func RenameAgent(ctx context.Context, d paths.Dirs, project, old, newName string
 	if err := r.MoveBinding(ctx, project, old, newName); err != nil {
 		return fmt.Errorf("its folder moved, and its binding did not: %w", err)
 	}
-	if _, err := inbox.Move(d, project, old, newName); err != nil {
+	if _, err := inbox.Move(ctx, d, project, old, newName); err != nil {
 		return fmt.Errorf("its folder moved, and the notes held for %s did not: %w", old, err)
 	}
 	return nil

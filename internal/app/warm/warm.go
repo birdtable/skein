@@ -57,7 +57,7 @@ type Plan struct {
 	// failed, its inputs changed, or asked again.
 	Why string
 	// Notify, where set, tells the agent and its lead of a run that failed.
-	Notify func(text string) error
+	Notify func(ctx context.Context, text string) error
 }
 
 // Decide is the plan for the worktree at root. The step runs with again;
@@ -150,7 +150,7 @@ func Apply(ctx context.Context, p Plan, run Runner, now func() time.Time, again 
 	if code != 0 {
 		failed := Failure(p.Step.Run, rec)
 		if p.Notify != nil {
-			if err := p.Notify("setup failed: " + failed); err != nil {
+			if err := p.Notify(ctx, "setup failed: "+failed); err != nil {
 				failed += "; the notes to the agent and its lead were not sent: " + err.Error()
 			}
 		}

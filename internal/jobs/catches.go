@@ -134,7 +134,7 @@ func caughtBy(jobs map[string]machine.Job, names []string, s Script, wide map[[2
 		}
 		hit := false
 		for _, r := range j.Commands {
-			if Rule(r, words) {
+			if Holds(r, words) {
 				k := [2]string{n, r}
 				wide[k] = append(wide[k], s)
 				hit = true

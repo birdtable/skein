@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -51,10 +52,12 @@ type droppedBy struct {
 	by []string
 }
 
-func (m *droppedBy) Drop(string, string, string, string, time.Time) error { return nil }
+func (m *droppedBy) Drop(context.Context, string, string, string, string, time.Time) error {
+	return nil
+}
 
-func (m *droppedBy) Dropped(_, _ string, _ Note, _, by string, _ time.Time) {
-	m.by = append(m.by, by)
+func (m *droppedBy) Dropped(_ context.Context, _, _ string, _ Note, out Out) {
+	m.by = append(m.by, out.By)
 }
 
 // A held note dropped for its rule is dropped by skein, whoever ran the
@@ -68,7 +71,7 @@ func TestAHeldNoteDroppedForItsRuleNamesSkein(t *testing.T) {
 	m := &droppedBy{}
 	c := &Crew{Roster: &formation.Formation{Project: "acme"}, Mail: m, By: formation.Operator,
 		Say: func(string, ...any) {}, Dry: func() bool { return false }, Now: time.Now}
-	if !c.dropHeld("builder-2", Note{ID: "send-1", From: "builder-2"}, "held 13h, past held_note_ttl (12h)") {
+	if !c.dropHeld(t.Context(), "builder-2", Note{ID: "send-1", From: "builder-2"}, "held 13h, past held_note_ttl (12h)") {
 		t.Fatal("the note was not dropped")
 	}
 	if len(m.by) != 1 || m.by[0] != plan.BySkein {

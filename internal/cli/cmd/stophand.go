@@ -47,7 +47,7 @@ func tell(ctx context.Context, outcome, action, reason string) {
 // starting no Engine (ownStop).
 func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int, bool) {
 	held := !a.Instance
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if con.DryRun() || door == nil || commandOf(ctx) != nil {
 		return holdOwn(ctx, fl, a.Name, held), false
 	}
@@ -144,7 +144,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 	asked := fleetNow()
 	deadline, unheard := fl.by, asked.Add(min(deliverWait, wait)) // the command's wait, from its start (Stop)
 	for {
-		if why, ok := fl.Settled(a.Name, s.Request); ok {
+		if why, ok := fl.Settled(ctx, a.Name, s.Request); ok {
 			con.Info("%s", con.Note(why))
 			break
 		}
@@ -156,7 +156,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 		<-fleetAfter(stopPoll)
 		fl.read(ctx)
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return stopNotAnswered(a.Name, nil)
 	}
@@ -241,7 +241,7 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 		return ending.Code(ending.Refused)
 	}
 	s.Request = asked.Request
-	if _, ok := fl.Settled(a.Name, s.Request); !ok {
+	if _, ok := fl.Settled(ctx, a.Name, s.Request); !ok {
 		tell(ctx, spec.EngineActionRefused, a.Name+" has not settled since it was asked: nothing is closed", "has not settled since it was asked: nothing is closed")
 		return ending.Code(ending.NotReady)
 	}

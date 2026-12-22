@@ -1,0 +1,13 @@
+package wire
+
+// The disk doctor's worktree walk reads (11.5): a folder's entries
+// and a link's text, read only.
+
+import (
+	"github.com/birdtable/skein/internal/adapters/disk"
+	"github.com/birdtable/skein/internal/cli/cmd"
+)
+
+func wireDisk() {
+	cmd.Disk = disk.Disk{}
+}

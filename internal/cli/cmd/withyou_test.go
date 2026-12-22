@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Status says "with you since X until Y" for a running agent
@@ -23,6 +24,7 @@ import (
 // you" on agents nobody is talking to.
 func TestStatusSaysWhoIsWithYou(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	now := time.Date(2026, 10, 28, 11, 17, 0, 0, time.UTC)
 	for _, c := range []struct {
 		who  string

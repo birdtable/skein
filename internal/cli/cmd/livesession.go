@@ -76,16 +76,16 @@ func askedSession(ctx context.Context, fl *crew, name, dir, recorded string) (st
 // asked, when that is not the binding's and it runs, read in fl: a stop's
 // close, accepted, of a session resumed outside skein. Nothing is
 // moved for a refused stop.
-func rebindIfMoved(fl *crew, name, session string) {
-	b, err := bound.Read(rootCtx(), fl.Dirs, fl.Roster.Project, name)
+func rebindIfMoved(ctx context.Context, fl *crew, name, session string) {
+	b, err := bound.Read(ctx, fl.Dirs, fl.Roster.Project, name)
 	if err != nil || session == "" || b.SessionID == session {
 		return
 	}
-	l, n, _ := liveOf(rootCtx(), fl, name, "", session)
+	l, n, _ := liveOf(ctx, fl, name, "", session)
 	if n != 1 || l.Session != session {
 		return
 	}
-	if err := rebind(rootCtx(), fl.Dirs, fl.Roster, name, l, fleetNow()); err != nil {
+	if err := rebind(ctx, fl.Dirs, fl.Roster, name, l, fleetNow()); err != nil {
 		ui.Warn("%s's record could not be moved to session %s: %v", name, short8(session), err)
 		return
 	}

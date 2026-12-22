@@ -58,7 +58,7 @@ func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 // Engine answered: its end, and true. false is a stop with the Engine
 // down, which the command applies itself (ownStop).
 func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop, tally *fleetTally) (int, bool) {
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if con.DryRun() || door == nil || commandOf(ctx) != nil || len(agents) == 0 {
 		return 0, false
 	}

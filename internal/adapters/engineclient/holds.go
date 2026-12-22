@@ -43,7 +43,7 @@ func (c Client) ReleaseHolds(ctx context.Context, project string, agents []strin
 		return nil, err
 	}
 	var out spec.EngineReleased
-	if err := c.call(ctx, http.MethodPost, spec.EngineHoldsReleasePath, body, &out); err != nil {
+	if err := c.act(ctx, spec.EngineHoldsReleasePath, body, &out); err != nil {
 		return nil, err
 	}
 	return out.Agents, contract(out.Contract)

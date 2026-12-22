@@ -36,7 +36,7 @@ func TestTheChainHasNoOffSwitch(t *testing.T) {
 	// Where the files' keys are declared, their structs and the config key
 	// table, and where every command's flags are.
 	keyDirs := []string{"internal/formation", "internal/machine", "internal/config"}
-	flagDirs := []string{"internal/surfaces/cli/root", "internal/cli/cmd", "cmd/skein"}
+	flagDirs := []string{"internal/surfaces/cli/root", "internal/cli/cmd", "cmd/skein", "cmd/internal/wire"}
 	// allowed is the keys and flags that may name the chain with a boolean: none, ever.
 	allowed := map[string]bool{}
 	var found []boolName

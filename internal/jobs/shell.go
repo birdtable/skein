@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -23,21 +24,17 @@ import (
 // parameters and is never quoted into the line.
 const shellLine = `PATH=$1; shift; "$@"`
 
-// shLike are the shells read as sh reads a line: those whose -c line takes
-// "$@" as above, and those the hook reads a script given on stdin to.
-var shLike = []string{"sh", "bash", "zsh", "dash", "ksh", "rbash", "ash", "mksh"} //nolint:gochecknoglobals // a fixed list, read only
-
 // Shell is the shell a run goes through: shell, $SHELL's value, checked,
 // and an error saying why it can't be where it is unset, not a full path,
-// or not a shell whose -c runs "$@".
+// or not a shell whose -c runs "$@", as each of gate.Shells does.
 func Shell(shell string) (string, error) {
 	switch {
 	case shell == "":
 		return "", fmt.Errorf("SHELL is not set, so there is no shell to run the command through; run it without --shell, or set SHELL")
 	case !filepath.IsAbs(shell):
 		return "", fmt.Errorf("SHELL is %q, not a full path, so it is not run", shell)
-	case !slices.Contains(shLike, filepath.Base(shell)):
-		return "", fmt.Errorf("SHELL is %s, and skein runs a command only through a shell like sh (%v), whose -c runs \"$@\"", shell, shLike)
+	case !slices.Contains(gate.Shells(), filepath.Base(shell)):
+		return "", fmt.Errorf("SHELL is %s, and skein runs a command only through a shell like sh (%v), whose -c runs \"$@\"", shell, gate.Shells())
 	}
 	return shell, nil
 }

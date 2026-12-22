@@ -16,6 +16,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // ApproveMoves approves, in h's .claude.json, each move between two logins
@@ -116,8 +118,16 @@ func knownLogins(raw json.RawMessage) ([]string, error) {
 }
 
 // ApproveMoves is ApproveMoves in the home labelled label, 0 where no home
-// has that label. It is spec.MoveApprover.
-func (c *Claude) ApproveMoves(_ context.Context, label string) (int, error) {
+// has that label. It is spec.MoveApprover, and an act of ctx's step.
+func (c *Claude) ApproveMoves(ctx context.Context, label string) (n int, err error) {
+	err = step.Act(ctx, func(_ context.Context) error {
+		n, err = c.approveMoves(label)
+		return err
+	})
+	return n, err
+}
+
+func (c *Claude) approveMoves(label string) (int, error) {
 	for _, h := range c.Homes {
 		if h.Label == label {
 			return ApproveMoves(h)

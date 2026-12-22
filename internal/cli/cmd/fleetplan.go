@@ -141,7 +141,7 @@ func printActs(to *look.Session, p plan.Plan, told func(string) bool) {
 			if told(fmt.Sprintf("%s %s  %s", a.Do, a.Agent, a.Reason)) {
 				to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
 			}
-		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park: // an arm named by the start it goes ahead of, as the JSON names it
+		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park || a.Do == plan.Relink: // an arm named by the start it goes ahead of, as the JSON names it
 			to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
 		}
 	}
@@ -183,6 +183,7 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("place", func() { place(ctx, fl, &p) })
 	planStep("inbound", func() { p.Warnings = append(p.Warnings, fl.inbound(ctx)...) })
 	planStep("home writes", func() { p.Warnings = append(p.Warnings, fl.homeWrites(ctx, p)...) })
+	planStep("beside", func() { p.Warnings = append(p.Warnings, fl.beside(ctx, p)...) })
 	planStep("bare notes", func() { p.Warnings = append(p.Warnings, fl.bareNotes(ctx)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
 	planStep("notes", func() { p.Notes = append(append(fl.runtimeNotes(), fl.hooksNote()...), fl.probeNotes()...) })

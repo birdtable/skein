@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
@@ -31,8 +32,9 @@ func TestSessionAliveIsStatussOwnReading(t *testing.T) {
 	}
 	a, _ := f.Agent("builder")
 	dir := target(t.Context(), d, f, a).Dir
+	was := filepath.Join(d.Home, "old")
 	builder := spec.SessionRead{Record: spec.Session{SessionID: "s1", PID: 42, Cwd: dir, ProcStart: "then"}}
-	old := spec.SessionRead{Record: spec.Session{SessionID: "s2", PID: 43, Cwd: "/w/old", ProcStart: "then"}}
+	old := spec.SessionRead{Record: spec.Session{SessionID: "s2", PID: 43, Cwd: was, ProcStart: "then"}}
 	swap(t, &proc.StartOf, func(pid int) (string, error) {
 		if pid == 99 {
 			return "", proc.ErrGone
@@ -51,10 +53,10 @@ func TestSessionAliveIsStatussOwnReading(t *testing.T) {
 	}{
 		{name: "a roster agent that runs", agent: "builder", reads: []spec.SessionRead{builder}, runs: true},
 		{name: "a roster agent with no session", agent: "builder", reads: []spec.SessionRead{old}},
-		{name: "an orphan in its recorded folder", agent: "old", dir: "/w/old", reads: []spec.SessionRead{builder, old}, runs: true},
-		{name: "an orphan elsewhere", agent: "old", dir: "/w/older", reads: []spec.SessionRead{old}},
+		{name: "an orphan in its recorded folder", agent: "old", dir: was, reads: []spec.SessionRead{builder, old}, runs: true},
+		{name: "an orphan elsewhere", agent: "old", dir: was + "er", reads: []spec.SessionRead{old}},
 		{name: "a home unread", agent: "builder", unread: []string{"work: down"}, why: "not read: work: down"},
-		{name: "no homes", agent: "old", dir: "/w/old", listE: errors.New("no HOME"), why: "could not find Claude's config homes: no HOME"},
+		{name: "no homes", agent: "old", dir: was, listE: errors.New("no HOME"), why: "could not find Claude's config homes: no HOME"},
 		{name: "a stale record, its pid dead", agent: "builder", reads: []spec.SessionRead{stale}},
 		{name: "a stale record, its pid dead, and the list failed", agent: "builder", reads: []spec.SessionRead{stale},
 			unread: []string{"work: claude agents --json: exit status 1"}, noList: []string{"work: claude agents --json: exit status 1"},

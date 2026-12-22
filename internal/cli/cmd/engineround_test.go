@@ -44,7 +44,7 @@ func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
 	p, door := engined(t, nil)
 	held := holdsOf(envDirs(t), "acme")
-	if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+	if err := held.HoldStopped(t.Context(), []string{"builder"}, "operator", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
@@ -69,7 +69,7 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 	p, door := engined(t, nil)
 	held := holdsOf(envDirs(t), "acme")
 	hold := func() {
-		if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+		if err := held.HoldStopped(t.Context(), []string{"builder"}, "operator", time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -108,7 +108,7 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 // again by an up that was typed before the stop.
 func TestTheWorkersUpLiftsNoLaterStop(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
 	p, _ := engined(t, func() {
-		if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+		if err := holdsOf(envDirs(t), "acme").HoldStopped(t.Context(), []string{"builder"}, "operator", time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -135,7 +135,7 @@ func TestReleaseGoesThroughTheEngineAsItsCaller(t *testing.T) {
 		t.Fatalf("up: exit %d\n%s", code, out)
 	}
 	p.session(t, map[string]string{"builder": "idle"})
-	if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow(), From: "hub", Text: "run the final check"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow(), From: "hub", Text: "run the final check"}); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SKEIN_AGENT", "builder")

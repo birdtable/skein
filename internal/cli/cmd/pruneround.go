@@ -47,7 +47,7 @@ func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runne
 		}
 		return again
 	}
-	release, err := s.Hold()
+	release, err := s.Hold(ctx)
 	if err != nil {
 		return again
 	}
