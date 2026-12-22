@@ -122,6 +122,8 @@ same session.
     paths/    skein's own folders, an agent's binding file and its scratch
     spec/     what crosses the layers: Tri, a Command to host, a Git to read a clone through
     clock/    time as a value: the machine's, or a test's Fake
+    step/     one round or Command bounded: a panic in any of its goroutines ends it alone, and
+              one past its limit is left behind, unable to act or to hold a lock
     seam/     the one shape every extension point takes: a small ordered registry
     nearest/  the one "Did you mean": the known key closest to a typo in a config file
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write

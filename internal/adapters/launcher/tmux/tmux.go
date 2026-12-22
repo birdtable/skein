@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Launcher is the built-in launcher: one tmux session per agent, named
@@ -133,6 +134,10 @@ func (t *Launcher) Screen(ctx context.Context, h spec.Handle) (string, error) {
 
 // PressEnter presses Enter in h's pane.
 func (t *Launcher) PressEnter(ctx context.Context, h spec.Handle) error {
+	return step.Act(ctx, func(ctx context.Context) error { return t.pressEnter(ctx, h) })
+}
+
+func (t *Launcher) pressEnter(ctx context.Context, h spec.Handle) error {
 	if err := spec.CheckHandle(t.Name(), h); err != nil {
 		return err
 	}
