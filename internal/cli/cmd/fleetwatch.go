@@ -86,7 +86,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		why := wake.Why
 		// a round that failed writes no line: its trigger is said in the
 		// rounds the worker keeps, and its failure once (failedRounds)
-		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+		_ = ledger.AppendDone(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck // a lost line is lost
 		to := fl.out()
 		to.Log("")
 		to.Log("%s", to.Note(clock.Stamp(fl.Now())+" "+why))

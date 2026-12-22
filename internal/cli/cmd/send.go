@@ -126,7 +126,7 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	outchain.Posted(ctx, fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
-		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck,contextcheck // the note is posted either way; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+		_ = ledger.AppendDone(ctx, fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
 		con.Info("%s", heldWords(o.Name, with))
 		return 0
 	}
@@ -231,7 +231,7 @@ func replaceHeld(ctx context.Context, d paths.Dirs, project, agent string, n *in
 	old, err := inbox.Replace(d, project, agent, *n, fleetNow())
 	for _, h := range old {
 		why := "replaced by " + n.ID + ", a newer note from " + n.From + " on " + n.Ticket
-		_ = ledger.Append(d, ledger.DropLine(fleetNow(), project, agent, h.ID, h.From, h.Ticket, why, n.From)) //nolint:errcheck // the note is out; the ledger line is its record
+		_ = ledger.AppendDone(ctx, d, ledger.DropLine(fleetNow(), project, agent, h.ID, h.From, h.Ticket, why, n.From)) //nolint:errcheck // the note is out; the ledger line is its record
 		con.Info("withdrew the note %s held for %s: %s", h.ID, agent, why)
 	}
 	if err != nil {

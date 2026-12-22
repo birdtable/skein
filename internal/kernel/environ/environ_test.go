@@ -88,6 +88,13 @@ func TestOverLaysACommandsVariablesOnTheEnvironmentCarried(t *testing.T) {
 	if want := []string{"KEPT=yes", "PATH=/caller/bin"}; !slices.Equal(e.List(), want) || e.Dir() != "/fleet" {
 		t.Errorf("the Command runs in %q with %q, want /fleet with %q", e.Dir(), e.List(), want)
 	}
+	windows := With(t.Context(), "", []string{"Path=/fleet/bin", "Temp=/fleet/tmp"})
+	if ctx, err = Over(windows, map[string]string{"PATH": "", "TEMP": "/caller/tmp"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := from(t, ctx).List(), []string{"TEMP=/caller/tmp"}; !slices.Equal(got, want) {
+		t.Errorf("over names written in another case the Command runs with %q, want %q", got, want)
+	}
 	own, err := Over(t.Context(), map[string]string{"TMUX_TMPDIR": "/caller"})
 	if err != nil {
 		t.Fatal(err)

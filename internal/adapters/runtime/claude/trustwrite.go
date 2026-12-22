@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // TrustAttempts is how many times Trust reads, changes and replaces the file
@@ -259,8 +260,17 @@ var ErrNoGit = errors.New("no git to read the repository's root, so nothing is t
 // Trust is Trust for the folder dir in the home labelled label: the root of
 // dir's repository, or dir itself where it is in none (UntrustedAdded), when
 // every home read and none trusts it. It says which folder it trusted, ""
-// when there was nothing to do. It is runtime.Truster.
-func (c *Claude) Trust(ctx context.Context, label, dir string) (string, error) {
+// when there was nothing to do. It is runtime.Truster,
+// and an act of ctx's step (step.Act).
+func (c *Claude) Trust(ctx context.Context, label, dir string) (root string, err error) {
+	err = step.Act(ctx, func(ctx context.Context) error {
+		root, err = c.trustRoot(ctx, label, dir)
+		return err
+	})
+	return root, err
+}
+
+func (c *Claude) trustRoot(ctx context.Context, label, dir string) (string, error) {
 	if c.Git == nil {
 		return "", ErrNoGit
 	}
@@ -280,8 +290,16 @@ func (c *Claude) Trust(ctx context.Context, label, dir string) (string, error) {
 // TrustAdded is Trust for a folder skein hands Claude as an added directory,
 // in the home labelled label: the key Claude looks up for dir (AddedKey),
 // when every home read and none trusts it. It says which key it trusted, ""
-// when there was nothing to do. It is runtime.AddedTruster.
-func (c *Claude) TrustAdded(ctx context.Context, label, dir string) (string, error) {
+// when there was nothing to do. It is runtime.AddedTruster, and an act of ctx's step.
+func (c *Claude) TrustAdded(ctx context.Context, label, dir string) (root string, err error) {
+	err = step.Act(ctx, func(ctx context.Context) error {
+		root, err = c.trustAdded(ctx, label, dir)
+		return err
+	})
+	return root, err
+}
+
+func (c *Claude) trustAdded(ctx context.Context, label, dir string) (string, error) {
 	for _, h := range c.Homes {
 		if h.Label != label {
 			continue

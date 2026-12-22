@@ -27,9 +27,9 @@ type LinkDeps struct {
 func LastLinks(ctx context.Context, d LinkDeps, closed ledger.Line) error {
 	if b, err := bound.Read(ctx, d.Dirs, closed.Project, closed.Agent); err == nil && b.Transcript != "" && d.LastText != nil {
 		if links := ledger.Links(d.LastText(b.Transcript)); len(links) > 0 {
-			_ = ledger.Append(d.Dirs, ledger.Line{At: closed.At, Project: closed.Project, Agent: closed.Agent, Action: ledger.LastLinks, Session: b.SessionID, //nolint:errcheck // the close is the work; this is a copy of what the session last said
+			_ = ledger.AppendDone(ctx, d.Dirs, ledger.Line{At: closed.At, Project: closed.Project, Agent: closed.Agent, Action: ledger.LastLinks, Session: b.SessionID, //nolint:errcheck // the close is the work; this is a copy of what the session last said
 				Reason: strings.Join(links, " ") + " (last answer of the session that was " + closed.Action + ": " + closed.Reason + ")", By: closed.By})
 		}
 	}
-	return ledger.Append(d.Dirs, closed)
+	return ledger.AppendDone(ctx, d.Dirs, closed)
 }
