@@ -2,6 +2,10 @@ package tui
 
 import (
 	"context"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -220,6 +224,46 @@ func TestWhatDoesNotFitIsCounted(t *testing.T) {
 	}
 	if f := uitest.Run(uitest.ModelScreen(m), 80, 30).Frame; strings.Contains(f, " more: ") {
 		t.Errorf("at 30 lines a row is still counted out:\n%s", f)
+	}
+}
+
+// A fleet of 28 agents in a small window: the Start screen says how many are
+// out of view, below the list and, once it scrolls, above it, and the arrows
+// reach every one of them, each the agent ↵ would start.
+//
+// What it costs when this fails: with more agents than lines, a person is not
+// told the rest exist, or can't start one of them from the app.
+func TestAnyOfTwentyEightAgentsCanBePickedInASmallWindow(t *testing.T) {
+	t.Parallel()
+	const n = 28
+	r := Roster{Fleet: "acme", Cap: n, Read: true}
+	for i := range n {
+		r.Members = append(r.Members, Member{Name: fmt.Sprintf("agent-%02d", i), Status: StatusOff})
+	}
+	counted := regexp.MustCompile(`([↑↓]) (\d+) more`)
+	name := regexp.MustCompile(`agent-\d\d   `)
+	for i := range n {
+		m, _ := startModel(r)
+		keys := append([]string{"enter"}, slices.Repeat([]string{"down"}, i)...)
+		f := uitest.Run(uitest.ModelScreen(m), 80, 16, keys...).Frame
+		want := fmt.Sprintf("agent-%02d", i)
+		if m.picked() != want || !strings.Contains(f, "› "+want) {
+			t.Errorf("%d down: %q is picked, want %s selected on the screen:\n%s", i, m.picked(), want, f)
+		}
+		shown, out := len(name.FindAllString(f, -1)), map[string]int{}
+		for _, c := range counted.FindAllStringSubmatch(f, -1) {
+			k, err := strconv.Atoi(c[2])
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[c[1]] = k
+		}
+		if shown == 0 || shown+out["↑"]+out["↓"] != n {
+			t.Errorf("%d down: %d agents are shown, %d counted above and %d below, want %d in all:\n%s", i, shown, out["↑"], out["↓"], n, f)
+		}
+		if i == 0 && (out["↑"] != 0 || out["↓"] == 0) || i == n-1 && (out["↑"] == 0 || out["↓"] != 0) {
+			t.Errorf("%d down: %d counted above and %d below:\n%s", i, out["↑"], out["↓"], f)
+		}
 	}
 }
 

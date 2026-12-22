@@ -323,10 +323,11 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 		if code := cmd.RefuseRoot(); code != 0 {
 			return exitErr(code)
 		}
-		if c == root && !cmd.CanAsk() {
+		if c == root && !cmd.CanAsk() && !c.Flags().Changed("project") {
 			// bare skein off a terminal prints its help and reads no
 			// roster: no "project x, the only one registered" a script
-			// could take for an answer
+			// could take for an answer. A --project named is still
+			// looked up, so one skein doesn't know is refused.
 			return nil
 		}
 		return resolveRoster(c)
@@ -351,8 +352,8 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 	return root
 }
 
-// rerun runs argv in a fresh tree: the menu's pick, and a dry run a person
-// said yes to. newRoot sets it.
+// rerun runs argv in a fresh tree: a dry run a person said
+// yes to. newRoot sets it.
 var rerun func(argv []string) error
 
 // annotationApplyUsage is what a command's --apply says in its help, which
@@ -371,7 +372,7 @@ func withApply(c *cobra.Command, usage string) *cobra.Command {
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
 		// the flag sets the dry run only when it is given, and the session
-		// outlives a run in the tests and the menu
+		// outlives a run in the tests
 		if f := c.Flags().Lookup("apply"); f == nil || !f.Changed {
 			cmd.Console().SetDryRun(true)
 		}
