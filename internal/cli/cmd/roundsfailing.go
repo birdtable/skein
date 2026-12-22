@@ -40,7 +40,7 @@ func (k *failedRounds) round(ctx context.Context, fl *crew, err error) {
 	if ctx.Err() != nil {
 		return // the watch is ending, and its round with it
 	}
-	k.said.Tell(con.Info, err, "the fleet's rounds fail, and each round tries again: %s", "the fleet's rounds run again")
+	k.said.Tell(fl.out(), err, "the fleet's rounds fail, and each round tries again: %s", "the fleet's rounds run again")
 	if err == nil {
 		k.since, k.rounds = time.Time{}, 0
 		return
@@ -54,7 +54,7 @@ func (k *failedRounds) round(ctx context.Context, fl *crew, err error) {
 		return
 	}
 	_, err = roundsFailingWatch(ctx, fl, watch.RoundsFinding(tops, k.since, err.Error()))
-	k.told.Tell(con.Info, err, "the top agents are not told the rounds fail, and the next round tries again: %s", "the top agents are told the rounds fail")
+	k.told.Tell(fl.out(), err, "the top agents are not told the rounds fail, and the next round tries again: %s", "the top agents are told the rounds fail")
 }
 
 // roundsFailingWatch tells f alone, a round that read nothing else: every

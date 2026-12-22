@@ -1,2 +1,0 @@
-body: '- `skein status` starts no git for a clone in which nothing moved. It asked each clone''s refs, hooks folder and config again every time, over a second on a fleet of 35 clones; what the last command read is now kept in skein''s cache folder until one of the clone''s git files changes. A roster''s clone that is behind its origin is still read each time.'
-time: 2026-12-22T09:30:00.000000+00:00

@@ -1286,7 +1286,7 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 	})
 	_ = os.WriteFile(p.file, []byte("not = [toml"), 0o600)
 	out, _ := capture(t, func() int {
-		if reread(fl) != fl {
+		if reread(t.Context(), fl) != fl {
 			t.Error("a roster that does not read replaced the one the watch holds")
 		}
 		return 0

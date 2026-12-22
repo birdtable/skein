@@ -8,14 +8,15 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // homeCaps is Claude's HomeReader, HomeTrust and SessionOpener.
 type homeCaps struct{}
 
-// EnvHome is EnvHome.
-func (homeCaps) EnvHome(home string) (Home, error) { return EnvHome(home) }
+// EnvHome is envHome.
+func (homeCaps) EnvHome(e environ.Env, home string) (Home, error) { return envHome(e, home) }
 
 // HomesOf is HomesOf.
 func (homeCaps) HomesOf(found []spec.ConfigHome) ([]Home, []string) { return HomesOf(found) }

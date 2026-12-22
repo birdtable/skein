@@ -11,17 +11,17 @@ package cmd
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
 	"sync"
-	"sync/atomic"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/app/nowline"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -45,30 +45,22 @@ type acting struct {
 	args                   map[string]string
 }
 
-var act atomic.Pointer[acting] //nolint:gochecknoglobals // one Command at a time, the worker's
-
-// agentEnv is who runs the command: the Command's caller in the worker,
-// and SKEIN_AGENT, which skein sets in every session it starts, otherwise.
+// agentEnv is who runs this process's command: SKEIN_AGENT, which skein sets
+// in every session it starts. A Command's caller is its context's (asker).
 func agentEnv() string {
-	if a := act.Load(); a != nil {
-		return a.agent
-	}
 	return os.Getenv("SKEIN_AGENT") //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // projectEnv is the project the caller is an agent of, as agentEnv.
 func projectEnv() string {
-	if a := act.Load(); a != nil {
-		return a.project
-	}
 	return os.Getenv("SKEIN_PROJECT") //nolint:forbidigo // the caller's project: skein sets SKEIN_PROJECT in every session it starts
 }
 
 // tee is the run log's writer log, each line it writes kept as what the
 // worker's Command did, while one is applied.
-func tee[L any](log func(L) error) func(L) error {
+func tee[L any](ctx context.Context, log func(L) error) func(L) error {
 	return func(l L) error {
-		if a := act.Load(); a != nil {
+		if a := commandOf(ctx); a != nil {
 			a.mu.Lock()
 			a.told = append(a.told, l)
 			a.mu.Unlock()
@@ -78,7 +70,7 @@ func tee[L any](log func(L) error) func(L) error {
 }
 
 // told keeps line among what the worker's Command did, with nothing written.
-func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
+func told(ctx context.Context, line any) { _ = tee(ctx, func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
 
 // round takes the fleet's turn for fl's command (fleetTurn), and answers
 // its release: the turn fl's starts step out of (fl.turn).
@@ -97,7 +89,7 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 // handAs is handOrApply for c, its command, args and caller: the agent
 // that runs the command, "" for a person.
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
-	if a := act.Load(); a != nil {
+	if a := commandOf(ctx); a != nil {
 		if keep.Digest() == a.digest {
 			return apply()
 		}
@@ -108,7 +100,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	if door == nil {
 		return apply()
 	}
-	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
+	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(ctx, fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
 	if handed != enginecmd.Done {
@@ -136,16 +128,16 @@ func commandDoor(fl *crew) spec.EngineDoor {
 // args against the roster at file.
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
 	names.Start: startFromArgs,
-	names.Release: func(_ context.Context, file string, args map[string]string) int {
-		return Release(ReleaseOptions{File: file, Name: args[argAgent]})
+	names.Release: func(ctx context.Context, file string, args map[string]string) int {
+		return releaseIn(ctx, ReleaseOptions{File: file, Name: args[argAgent]})
 	},
-	names.Up: func(_ context.Context, file string, args map[string]string) int {
-		d, code := ReadFolders()
+	names.Up: func(ctx context.Context, file string, args map[string]string) int {
+		d, code := readFolders(ctx)
 		if code != 0 {
 			return code
 		}
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
-		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
+		return upIn(ctx, d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
 	names.Run: runFromArgs, names.Park: parkFromArgs, logNowCommand: logNowFromArgs, names.Stop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
@@ -174,8 +166,7 @@ func upArgs(o PlanOptions) map[string]string {
 // fleet (enginecmd.Work). It is rounds alone where the binary has no socket,
 // and in a worker a person runs by hand, whose line is their word for the
 // rounds: the fleet's Commands are for the worker the Engine started. The
-// writer of held NOW lines runs with the rounds and no longer: it runs gh,
-// which must not start while a Command has its caller's environment set.
+// writer of held NOW lines runs with the rounds and no longer.
 func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Rounds, rounds func(context.Context) int) int {
 	forge, runs, kept := logNowForge(), nowRuns(fl, "", ""), false
 	runs.Stuck = runlogStuck(fl)
@@ -186,8 +177,8 @@ func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Round
 	if EngineCommands == nil || !underService(fl.Roster.Project) {
 		return writing(ctx)
 	}
-	cmds, do := serve(EngineCommands(fl.Dirs.State)), measured(cost, commandDo(fl, file))
-	return enginecmd.Work(ctx, func(asking context.Context, keeps func(bool)) {
+	cmds, do := EngineCommands(fl.Dirs.State), measured(cost, commandDo(fl, file))
+	return enginecmd.Work(serving(ctx), func(asking context.Context, keeps func(bool)) {
 		does := enginecmd.Does{Do: func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 			if kept {
 				ctx = nowline.Holding(ctx, forge, runs)
@@ -200,58 +191,34 @@ func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Round
 
 // commandDo is how fl's worker does a Command, with the roster at file. One
 // that carries its caller's environment, of a fleet the Engine does not own,
-// runs in it and from the roster its caller planned from: no round runs
-// beside it, so nothing else reads the environment meanwhile.
+// runs in it and from the roster its caller planned from. The environment is
+// the Command's context's, never the process's, which other fleets' work
+// reads beside it.
 func commandDo(fl *crew, file string) func(context.Context, spec.EngineCommand) spec.EngineApplied {
 	return func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 		d := fl.Dirs
 		if c.Env != nil {
 			// the worker may have been started by another caller, whose
 			// variables this one does not have
-			restore, err := inEnv(engine.Exact(c.Env, os.Environ(), carriedVars()...)) //nolint:forbidigo // read to unset what the caller has not
-			defer restore()
+			e, err := environ.From(ctx)
+			if err == nil {
+				ctx, err = environ.Over(ctx, engine.Exact(c.Env, e.List(), carriedVars()...))
+			}
 			if err != nil {
 				return spec.EngineApplied{Declined: "the worker could not take the command's environment: " + err.Error()}
 			}
-			if ReadDirs != nil {
-				if d, err = ReadDirs(); err != nil {
+			if ReadDirsIn != nil {
+				e, _ = environ.From(ctx) //nolint:errcheck // the one Over carries
+				if d, err = ReadDirsIn(e.Get); err != nil {
 					return spec.EngineApplied{Declined: "the worker could not read skein's folders in the command's environment: " + err.Error()}
 				}
 			}
 		}
-		if why := declined(c, d); why != "" {
+		if why := declined(ctx, c, d); why != "" {
 			return spec.EngineApplied{Declined: why}
 		}
-		return doCommand(ctx, cmp.Or(c.File, file), c)
+		return doCommand(withFolders(ctx, d), cmp.Or(c.File, file), c)
 	}
-}
-
-// inEnv sets env in this process's environment, a variable named "" not
-// set, and answers what puts back what was there.
-func inEnv(env map[string]string) (restore func(), err error) {
-	was := map[string]string{}
-	restore = func() {
-		for k := range env {
-			if v, ok := was[k]; ok {
-				_ = os.Setenv(k, v) //nolint:errcheck // a name and a value this process had
-				continue
-			}
-			_ = os.Unsetenv(k) //nolint:errcheck // a name inEnv set
-		}
-	}
-	for k, v := range env {
-		if old, ok := os.LookupEnv(k); ok { //nolint:forbidigo // read to put it back
-			was[k] = old
-		}
-		set := os.Setenv
-		if v == "" {
-			set = func(k, _ string) error { return os.Unsetenv(k) }
-		}
-		if e := set(k, v); e != nil {
-			err = errors.Join(err, fmt.Errorf("%s: %w", k, e))
-		}
-	}
-	return restore, err
 }
 
 // warned is ui.Warn, as the worker's Commands say what failed.
@@ -277,8 +244,12 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}
-	defer bindActing(c.Command, a)()
+	// its lines go to the process's log beside every fleet's, so the first
+	// and the last name whose they are
+	whose := fmt.Sprintf("%s's %s, asked by %s", c.Fleet, c.Command, cmp.Or(c.Caller, formation.Operator))
+	con.Info("%s", con.Note(whose+": begins"))
 	code := run(context.WithValue(ctx, actingKey{}, a), file, c.Args)
+	con.Info("%s", con.Note(whose+": ended "+cmp.Or(ending.KindOf(code), strconv.Itoa(code))))
 	out := enginecmd.Outcome(a.told, code)
 	if a.moved {
 		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}

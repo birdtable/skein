@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -77,28 +78,29 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	one, none := callers("/one"), callers("")
 	t.Setenv("TMUX_TMPDIR", "/the/worker's")
 	t.Setenv("XDG_CACHE_HOME", "/the/worker's")
-	var ran, commits []string
+	var ran, process, commits []string
 	forge := &runlog.FakeForge{}
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
 	swap(t, &logNowForge, func() spec.Forge { return forge })
 	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
-		v, set := os.LookupEnv("TMUX_TMPDIR")
-		_, cache := os.LookupEnv("XDG_CACHE_HOME")
+		e, err := environ.From(ctx)
+		if err != nil {
+			t.Error(err)
+		}
+		v, set := e.Lookup("TMUX_TMPDIR")
+		_, cache := e.Lookup("XDG_CACHE_HOME")
 		ran = append(ran, fmt.Sprint(v, " ", set, " ", cache))
+		process = append(process, os.Getenv("TMUX_TMPDIR"))
 		commits = append(commits, nowSent(ctx, t, forge, runs))
 		return 0
 	})
-	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(envDirs(t).Home)}
+	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(t.Context(), envDirs(t).Home)}
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 3), cmds: []spec.EngineCommand{
 		{ID: "c1", Command: names.Start, Args: args, Plan: "p", File: file, Env: one},
 		{ID: "c2", Command: names.Start, Args: args, Plan: "p", File: file, Env: none},
 		{ID: "c3", Command: names.Start, Args: args, Plan: "p"},
 	}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
-	// the worker marks the process one (serving) for good: a test after
-	// this one in the process would keep its round lock through a hand-off,
-	// and its own worker wait on it
-	t.Cleanup(func() { serving.Store(false) })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	out, code := capture(t, func() int {
@@ -123,6 +125,9 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	}
 	if want := []string{"/one true false", " false false", "/the/worker's true true"}; !slices.Equal(ran, want) {
 		t.Errorf("the Commands ran with TMUX_TMPDIR, whether it was set and whether XDG_CACHE_HOME was: %q, want %q: each its caller's alone, and one that carries none the worker's", ran, want)
+	}
+	if want := []string{"/the/worker's", "/the/worker's", "/the/worker's"}; !slices.Equal(process, want) {
+		t.Errorf("the process had TMUX_TMPDIR %q while the Commands ran, want its own: another fleet's work beside a Command reads it", process)
 	}
 	if slices.Contains(commits, "") {
 		t.Errorf("NOW lines written as %q, want each at once: a line held would be written later, by gh in whichever environment a Command left the worker in", commits)
@@ -157,7 +162,7 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	dryRun(t, false)
-	fl, _ := openFleetOn(file, "")
+	fl, _ := openFleetOn(t.Context(), file, "")
 	if fl == nil {
 		t.Fatal("the fleet did not open")
 	}
@@ -170,7 +175,7 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 		held = append(held, nowSent(ctx, t, forge, runs) == "")
 		return 0
 	})
-	args := map[string]string{"agent": "hub", argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}
+	args := map[string]string{"agent": "hub", argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(t.Context(), fl.Dirs.Home)}
 	start := func(id string) spec.EngineCommand {
 		return spec.EngineCommand{ID: id, Command: names.Start, Args: args, Plan: "p"}
 	}
@@ -178,7 +183,6 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 		start("c1"), {Command: spec.EngineSaysKept}, start("c2"), {Command: spec.EngineSaysNotKept}, start("c3"),
 	}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
-	t.Cleanup(func() { serving.Store(false) })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	done := make(chan int, 1)

@@ -69,7 +69,7 @@ func Remove(o RemoveOptions) int {
 	ctx := context.Background()
 	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
-	if code := settledOrRefuse(a.Name, s); code != 0 {
+	if code := removableOrRefuse(a.Name, s); code != 0 {
 		return code
 	}
 	src, err := os.ReadFile(o.File)
@@ -119,7 +119,7 @@ func Remove(o RemoveOptions) int {
 		if err := Life.StandDown(ctx, tg); err != nil {
 			return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s could not stand down, so it runs on and stays in the roster: %v", a.Name, err))))
 		}
-		if code := settledOrRefuse(a.Name, Life.Settled(ctx, tg)); code != 0 {
+		if code := removableOrRefuse(a.Name, Life.Settled(ctx, tg)); code != 0 {
 			return code
 		}
 	}
@@ -153,6 +153,16 @@ func removedOrphans(ctx context.Context, d paths.Dirs, t, after *config.Tree, ag
 		return nil
 	}
 	return slices.DeleteFunc(found, func(o spec.Orphan) bool { return o.Agent != agent })
+}
+
+// removableOrRefuse is settledOrRefuse, and refuses too where a session that
+// is not the agent's may work in its folder: remove deletes the folder's
+// ignored files, and stands down only the agent's own session.
+func removableOrRefuse(name string, s Settle) int {
+	if s.OtherCase != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(name+" stays in the roster, and its folder as it is: "+s.OtherCase)))
+	}
+	return settledOrRefuse(name, s)
 }
 
 // settledOrRefuse is 0 when s lets the agent go: nothing unsaved and
