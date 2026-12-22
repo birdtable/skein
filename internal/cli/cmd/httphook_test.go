@@ -111,6 +111,10 @@ func hookProgramsCaller(settings, launch map[string]string) spec.HookCaller {
 // holds a hook token.
 func noHookTokenBut(t *testing.T, settings string) {
 	t.Helper()
+	followed, err := filepath.EvalSymlinks(settings) // one of the roots is walked with its links followed
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, root := range stateRoot(t) {
 		err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
 			if err != nil || !e.Type().IsRegular() {
@@ -120,7 +124,7 @@ func noHookTokenBut(t *testing.T, settings string) {
 			if err != nil {
 				return err
 			}
-			if path != settings && strings.Contains(string(b), hooktoken.Prefix) {
+			if path != settings && path != followed && strings.Contains(string(b), hooktoken.Prefix) {
 				t.Errorf("%s holds a hook token", path)
 			}
 			return nil

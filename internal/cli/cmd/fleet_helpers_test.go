@@ -63,7 +63,7 @@ func newProject(t testing.TB, roster string) *project {
 		t.Fatal(err)
 	}
 	// LOCALAPPDATA is where skein's folders are in no XDG layout (Windows)
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA"} {
+	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "LOCALAPPDATA"} {
 		t.Setenv(k, t.TempDir())
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", p.claude)
