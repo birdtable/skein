@@ -122,6 +122,8 @@ same session.
     paths/    skein's own folders, an agent's binding file and its scratch
     spec/     what crosses the layers: Tri, a Command to host, a Git to read a clone through
     clock/    time as a value: the machine's, or a test's Fake
+    environ/  the environment and folder a fleet's work runs in, carried by its context, the
+              process's own where it carries none
     seam/     the one shape every extension point takes: a small ordered registry
     nearest/  the one "Did you mean": the known key closest to a typo in a config file
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
