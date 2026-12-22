@@ -87,8 +87,11 @@ func unknownCommand(c *cobra.Command, args []string) error {
 // away at most whatever the word's length, less those that neither begin as
 // typed does nor are near it as skein's other typos are (nearest.Name), which
 // takes one edit for a short word. A command that names typed as its own
-// (SuggestFor) stays.
+// (SuggestFor) stays. An empty word stands for none.
 func closeTo(c *cobra.Command, typed string) []string {
+	if typed == "" { // cobra has every command begin with it
+		return nil
+	}
 	return slices.DeleteFunc(c.SuggestionsFor(typed), func(name string) bool {
 		if strings.EqualFold(name[:1], typed[:1]) || nearest.Name(strings.ToLower(typed), []string{name}) != "" {
 			return false
