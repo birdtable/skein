@@ -11,29 +11,13 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// observeEnds puts on each agent what the resume-or-fresh rule reads of its
-// last run: whether skein asked it to stand down, which is
-// from the log, and whether a clear changed its session. A log that can't
-// be read says nothing of how it ended (R5).
+// observeEnds hands observe.Ends the round's reads.
 func (c *Crew) observeEnds(w *plan.World, h Host) {
-	log, err := h.Log()
-	for name, o := range w.Observed {
-		if err == nil {
-			asked, finished := log.Ending(name)
-			switch {
-			case asked:
-				o.Ended = plan.EndedAsked
-			case finished, o.Dead && o.Exit != nil && *o.Exit == 0:
-				o.Ended = plan.EndedOwn
-			}
-		}
-		if err == nil {
-			o.Unended = log.Runs(name).Unended
-		}
-		o.Cleared = h.Cleared(name)
-		w.Observed[name] = o
-	}
-	w.Context = h.LastContext
+	observe.Ends(w, observe.Endings{
+		Log:     func() (observe.EndLog, error) { return h.Log() },
+		Cleared: h.Cleared,
+		Context: h.LastContext,
+	})
 }
 
 // observeCrash hands observe.Crash the round's reads.
