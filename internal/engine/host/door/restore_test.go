@@ -4,11 +4,14 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // restorer is a Keeper that only restores, its asks recorded.
@@ -38,12 +41,14 @@ func TestTheRestoreRouteTakesAWholePath(t *testing.T) {
 		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, spec.EngineRestorePath, strings.NewReader(body)))
 		return w
 	}
-	for _, bad := range []string{"b/new", "/b/../new", ""} {
+	whole := filepath.Join(isolate.TempDir(t), "new") // with a drive, where a whole path has one
+	sep := string(filepath.Separator)
+	for _, bad := range []string{filepath.Join("b", "new"), filepath.Dir(whole) + sep + "b" + sep + ".." + sep + "new", ""} {
 		if w := post(bad); w.Code != http.StatusBadRequest || len(k.asked) != 0 {
 			t.Errorf("%q: %d, asked %v", bad, w.Code, k.asked)
 		}
 	}
-	if w := post("/b/new"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "/state/replaced") || len(k.asked) != 1 {
+	if w := post(whole); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "/state/replaced") || !slices.Equal(k.asked, []string{"acme " + whole}) {
 		t.Errorf("a whole path: %d %s, asked %v", w.Code, w.Body, k.asked)
 	}
 }
