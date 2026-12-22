@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -141,12 +142,15 @@ func TestTheTakeInSleepsUntilAnEventIsKept(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		moved := make(chan struct{}, 1)
+		var mu sync.Mutex // over looks and failing, which the take-in reads
 		var looks []time.Duration
 		var watched []string
 		var failing bool
 		start := time.Now()
 		c := Config{
 			TakeIn: func(func(spec.SpoolEvent, []byte) error) error {
+				mu.Lock()
+				defer mu.Unlock()
 				looks = append(looks, time.Since(start))
 				if failing {
 					return context.DeadlineExceeded
@@ -162,23 +166,31 @@ func TestTheTakeInSleepsUntilAnEventIsKept(t *testing.T) {
 		go func() { defer close(done); f.takeIn(ctx, c) }()
 		synctest.Wait()
 		during := func(d time.Duration) []time.Duration {
+			mu.Lock()
 			looks = nil
-			time.Sleep(d)
+			mu.Unlock()
+			time.Sleep(d) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 			synctest.Wait()
-			return looks
+			mu.Lock()
+			defer mu.Unlock()
+			return slices.Clone(looks)
 		}
 		if n := len(during(time.Hour)); n > 60 {
 			t.Errorf("with none kept it looked %d times in an hour, want at most once a minute", n)
 		}
 
 		during(10 * time.Second) // off the minute
+		mu.Lock()
 		failing = true
+		mu.Unlock()
 		moved <- struct{}{}
 		at := time.Since(start)
 		if got, want := during(5*time.Second), []time.Duration{at, at + 2*time.Second, at + 4*time.Second}; !slices.Equal(got, want) {
 			t.Errorf("one kept and not taken in was looked for at %v, want %v", got, want)
 		}
+		mu.Lock()
 		failing = false
+		mu.Unlock()
 		if got := during(30 * time.Second); len(got) != 1 {
 			t.Errorf("once taken in it looked %d times in 30 s, want the one that took it in", len(got))
 		}
