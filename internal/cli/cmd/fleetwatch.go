@@ -56,7 +56,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// the lines the round before printed, which this one does not print again
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
-	lag := ""
+	var lag toldRoster
 	// the rounds that left the roster clone behind for one cause, told to
 	// the top agents from the third
 	var stuck stuckRoster
@@ -76,7 +76,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// roster clone, which a round of some agents does not read again
 	var aside []watch.Finding
 	// what the last round that could not read contexts said of it
-	var contexts string
+	var contexts toldContexts
 	// finish applies p, a round's plan made in its turn, which release lets
 	// go, and tells what the round found
 	finish := func(ctx context.Context, wake plan.Wake, began time.Time, p plan.Plan, release func()) {
@@ -102,11 +102,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		}
 		_, found, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
 		untold.Say(err, ui.Warn, con.Info)
-		if said := contextsUnread(st.Unread); said != contexts {
-			if contexts = said; said != "" {
-				ui.Warn("%s", said)
-			}
-		}
+		contexts.say(st.Unread)
 		clocks.set(fl, wake, p, found, began) //nolint:contextcheck // a miss's line is written by ledger.Append, which takes no context
 		cost.Audit(clocks.found())
 	}
@@ -157,17 +153,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			if applied != "" {
 				con.Change("%s", applied)
 			}
-			if line+unread != lag {
-				switch {
-				case unread != "":
-					ui.Warn("%s", rosterUnread(unread))
-				case line != "":
-					ui.Warn("%s", line)
-				default:
-					con.Info("roster is in step with its origin again")
-				}
-				lag = line + unread
-			}
+			lag.say(line, unread)
 			if code != 0 {
 				release()
 				clocks.again(wake)
@@ -178,6 +164,42 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
 	return ui.End(ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))
+}
+
+// toldRoster is what the rounds last said of the roster's standing against
+// its origin.
+type toldRoster string
+
+// say tells of a standing that is not the one last told: why it could not be
+// read (unread), how it stands (line), or, with neither, in step again.
+func (l *toldRoster) say(line, unread string) {
+	if line+unread == string(*l) {
+		return
+	}
+	*l = toldRoster(line + unread)
+	switch {
+	case unread != "":
+		ui.Warn("%s", rosterUnread(unread))
+	case line != "":
+		ui.Warn("%s", line)
+	default:
+		con.Info("roster is in step with its origin again")
+	}
+}
+
+// toldContexts is what the rounds last said of contexts they could not read.
+type toldContexts string
+
+// say warns of what unread says of the contexts, where it is not what the
+// round before said.
+func (c *toldContexts) say(unread []string) {
+	said := contextsUnread(unread)
+	if said == string(*c) {
+		return
+	}
+	if *c = toldContexts(said); said != "" {
+		ui.Warn("%s", said)
+	}
 }
 
 // contextsUnread is what of unread says the agents' contexts were not read,
