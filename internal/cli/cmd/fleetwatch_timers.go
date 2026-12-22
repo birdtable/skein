@@ -25,7 +25,11 @@ const (
 	fromWatch  = "watch"
 	fromPrune  = "prune"
 	fromAnchor = "anchor"
+	fromRetry  = "retry"
 )
+
+// watchRetry is how long after a round that read nothing it is made again.
+var watchRetry = plan.Floor //nolint:gochecknoglobals // a test's, as watchGap
 
 // workerClocks are a worker's timers and what sets them.
 type workerClocks struct {
@@ -67,17 +71,43 @@ func (c *workerClocks) heard(m spec.Moved) {
 	}
 }
 
-// set puts the timers of a round of fl in place of the last's: its plan's,
-// its findings', and the silence of each agent it read, from began on.
-func (c *workerClocks) set(fl *crew, p plan.Plan, found fleet, began time.Time) {
+// set puts the timers of fl's round for wake in place of the last's: its
+// plan's, its findings', and the silence of each agent it read, from began
+// on. An agent whose state it could not read keeps its timers, and what woke
+// a round that read none is tried again.
+func (c *workerClocks) set(fl *crew, wake plan.Wake, p plan.Plan, found fleet, began time.Time) {
 	c.settings(fl)
-	c.timers.Set(fromPlan, nil, p.Clocks())
-	c.timers.Set(fromWatch, nil, found.clocks)
+	var unread []string
 	for _, a := range fl.report.Agents {
+		if contract.State(a.State) == contract.Unknown {
+			unread = append(unread, a.Name)
+		}
 		if fl.readNow(a.Name) {
 			c.silence.Read(a.Name, contract.State(a.State), found.heard[a.Name], began)
 		}
 	}
+	c.timers.SetRead(fromPlan, began, unread, p.Clocks())
+	c.timers.SetRead(fromWatch, began, unread, found.clocks)
+	if p.NoList != "" {
+		c.again(wake)
+		return
+	}
+	c.timers.Set(fromRetry, nil, nil)
+}
+
+// again has the round for wake made again after watchRetry: it read nothing,
+// and the timer that woke it is spent.
+func (c *workerClocks) again(wake plan.Wake) {
+	at := time.Now().Add(watchRetry)
+	if len(wake.Agents) == 0 {
+		c.timers.Set(fromRetry, nil, []spec.Clocked{{Rule: spec.ClockRetry, At: at, Why: wake.Why}})
+		return
+	}
+	clocks := make([]spec.Clocked, 0, len(wake.Agents))
+	for _, a := range wake.Agents {
+		clocks = append(clocks, spec.Clocked{Agent: a, Rule: spec.ClockRetry, At: at, Why: wake.Why})
+	}
+	c.timers.Set(fromRetry, wake.Agents, clocks)
 }
 
 // pruned keeps what the round that ended queued on the disk floor, and sets

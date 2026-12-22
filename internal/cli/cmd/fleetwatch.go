@@ -79,7 +79,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var contexts string
 	// finish applies p, a round's plan made in its turn, which release lets
 	// go, and tells what the round found
-	finish := func(ctx context.Context, why string, began time.Time, p plan.Plan, release func()) (plan.Plan, error) {
+	finish := func(ctx context.Context, wake plan.Wake, began time.Time, p plan.Plan, release func()) (plan.Plan, error) {
+		why := wake.Why
 		// a round that failed writes no line: its trigger is said in the
 		// rounds the worker keeps, and its failure once (failedRounds)
 		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
@@ -106,7 +107,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 				ui.Warn("%s", said)
 			}
 		}
-		clocks.set(fl, p, found, began)
+		clocks.set(fl, wake, p, found, began)
 		return p, nil
 	}
 	w := &plan.Watcher{Triggers: triggers, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
@@ -136,7 +137,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			if next, p, release, ok := planAgents(ctx, fl, wake.Agents, turn); ok {
 				fl = next
 				rd.Step("apply")
-				return finish(ctx, why, began, p, release)
+				return finish(ctx, wake, began, p, release)
 			}
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
@@ -168,9 +169,10 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			}
 			if code != 0 {
 				release()
+				clocks.again(wake)
 				return p, roundFailed(p, code)
 			}
-			return finish(ctx, why, began, p, release)
+			return finish(ctx, wake, began, p, release)
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
 	return ui.End(ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))

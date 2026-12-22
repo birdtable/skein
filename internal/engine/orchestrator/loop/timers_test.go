@@ -125,3 +125,30 @@ func TestTimersAtRestWakeAtNothing(t *testing.T) {
 		}
 	})
 }
+
+// A reading's timers take the place of the last's, but for one put off
+// since the reading began, and those of an agent it could not read.
+//
+// What it costs when this fails: an agent heard while a round read it is
+// read again for a stall it is no longer near, or one unread list drops
+// every timer of the fleet.
+func TestAReadingLeavesWhatItDidNotSee(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		set, f := running(t)
+		at := func(agent string, in time.Duration) spec.Clocked {
+			return spec.Clocked{Agent: agent, Rule: spec.ClockSilence, At: f.start.Add(in)}
+		}
+		for _, name := range []string{"early", "gone", "unread"} {
+			set.Later("watch", at(name, 10*time.Minute))
+		}
+		time.Sleep(time.Minute)
+		began := time.Now()
+		time.Sleep(time.Second)
+		set.Later("watch", at("early", 16*time.Minute))
+		set.Later("watch", at("new", 17*time.Minute))
+		set.SetRead("watch", began, []string{"unread"}, []spec.Clocked{at("early", 12*time.Minute), at("other", 5*time.Minute)})
+		time.Sleep(time.Hour)
+		f.want(t, "the reading's, and what it did not see", "other silence 5m0s", "unread silence 10m0s", "early silence 16m0s", "new silence 17m0s")
+	})
+}

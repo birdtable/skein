@@ -65,3 +65,27 @@ func TestOnlyAWorkingAgentIsReadForItsSilence(t *testing.T) {
 		f.want(t, "off", "builder-3 silence_read 2m0s")
 	})
 }
+
+// A read that could not say what the agent does leaves its timer, and
+// silence_read turned off takes it, whenever it was to come.
+//
+// What it costs when this fails: one unread list, and an agent that hung is
+// not read for its silence; or a read a person turned off is still made.
+func TestAnUnreadAgentKeepsItsSilenceTimerAndOffTakesIt(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		set, f := running(t)
+		after := 2 * time.Minute
+		s := Silence{Timers: set, After: func() time.Duration { return after }}
+		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
+		s.Read("builder-1", statecontract.Unknown, time.Time{}, time.Now())
+		time.Sleep(time.Hour)
+		one := "builder-1 silence_read 2m0s"
+		f.want(t, "unread", one)
+		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
+		after = 0
+		s.Read("builder-1", statecontract.Working, time.Now(), time.Now())
+		time.Sleep(time.Hour)
+		f.want(t, "off", one)
+	})
+}

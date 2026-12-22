@@ -44,11 +44,18 @@ func (s Silence) Heard(agent, kind string, at time.Time) {
 // Read is a reading of agent made at asOf: its state, and its last event's
 // time. One that works is read again for its silence only once, so a last
 // event already After old sets no timer. One that does not work has none,
-// unless an event newer than asOf set it.
+// unless an event newer than asOf set it, and one whose state was not read
+// keeps what it has (R5).
 func (s Silence) Read(agent string, state statecontract.State, last, asOf time.Time) {
 	after := s.After()
-	if after <= 0 || state != statecontract.Working {
-		s.Timers.Drop(silenceSource, silent(agent, asOf.Add(max(after, 0))))
+	switch {
+	case after <= 0:
+		s.Timers.Set(silenceSource, []string{agent}, nil)
+		return
+	case state == statecontract.Unknown:
+		return
+	case state != statecontract.Working:
+		s.Timers.Drop(silenceSource, silent(agent, asOf.Add(after)))
 		return
 	}
 	if at := last.Add(after); at.After(asOf) {

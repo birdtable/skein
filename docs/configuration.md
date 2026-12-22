@@ -605,6 +605,8 @@ plan would start, stop or park that this round has not read is read first
 and the plan made again. The first round, the safety round, a changed file,
 freed memory and another fleet's end read the whole
 fleet, and so does any round whose last whole read left something unread.
+A round that failed, or that could not read Claude's session list, is made
+again a minute later.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent

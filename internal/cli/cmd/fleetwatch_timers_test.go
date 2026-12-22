@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -164,4 +165,86 @@ func TestAWorkingAgentsEventPutsOffItsStall(t *testing.T) {
 		c.heard(spec.Moved{Agent: "a4", What: spec.SpoolTurnStart})
 		due("a turn begun since the last round", 25*time.Minute)
 	})
+}
+
+// A round that fails, or that leaves the session list unread, is made again
+// for what woke it, with nothing else happening: its timer was spent on a
+// read that did not come.
+//
+// What it costs when this fails: one unread list at the moment an agent's
+// timer comes due, and its stall is never told of.
+func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
+	for name, spoil := range map[string]func(t *testing.T, p *project) (mend func()){
+		"the launcher's list": func(_ *testing.T, p *project) func() {
+			p.fake.Fail["listall"], p.fake.Fail["list"] = errors.New("no answer"), errors.New("no answer")
+			return func() {}
+		},
+		"claude's session list": func(t *testing.T, p *project) func() {
+			t.Helper()
+			mode := filepath.Join(p.claude, "fake-mode")
+			if err := os.WriteFile(mode, []byte("fail"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return func() { _ = os.Remove(mode) }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			swap(t, &watchGap, 10*time.Millisecond)
+			swap(t, &watchRetry, 100*time.Millisecond)
+			p := newProject(t, tenAgents())
+			for i := range 10 {
+				p.fake.Hold("acme", fmt.Sprintf("a%d", i))
+			}
+			p.session(t, map[string]string{"a3": "busy"})
+			aliveHere(t, p)
+			dryRun(t, false)
+			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
+			stream := plantedStream{moves: make(chan spec.Moved)}
+			swap(t, &EngineStream, func(string) spec.EngineStream { return stream })
+			if err := ensurePlugin(envDirs(t)); err != nil {
+				t.Fatal(err)
+			}
+			aged(t, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA"))
+			fl, code := openFleet(envDirs(t), p.file)
+			if fl == nil {
+				t.Fatal(code)
+			}
+			cost := &engine.Rounds{Now: time.Now, CPU: func() (time.Duration, error) { return time.Second, nil }}
+			again := func() (n int) {
+				for _, r := range cost.Last() {
+					if r.Why == "the Engine: read the whole fleet again" {
+						n++
+					}
+				}
+				return n
+			}
+			until := func(ok func() bool) bool {
+				for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+					if ok() {
+						return true
+					}
+				}
+				return false
+			}
+			capture(t, func() int {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				done := make(chan int)
+				go func() { done <- watchMeasured(ctx, fl, cost) }()
+				until(func() bool { return len(cost.Last()) > 0 })
+				time.Sleep(300 * time.Millisecond) // past any round the first one's own files woke
+				mend := spoil(t, p)
+				stream.moves <- spec.Moved{Project: "acme"}
+				if !until(func() bool { return again() == 1 }) {
+					t.Error("the round to spoil did not run")
+				}
+				mend()
+				if !until(func() bool { return again() > 1 }) {
+					t.Error("the round that read nothing was not made again")
+				}
+				cancel()
+				return <-done
+			})
+		})
+	}
 }
