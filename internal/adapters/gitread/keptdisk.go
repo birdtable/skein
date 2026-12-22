@@ -23,21 +23,28 @@ import (
 
 //nolint:gochecknoglobals // the process's one folder of kept facts, named once by the binary, and its count
 var (
-	diskFolder atomic.Pointer[string]
-	diskHits   atomic.Int64
+	disk     atomic.Pointer[diskStore]
+	diskHits atomic.Int64
 )
 
-// KeepIn has the kept facts of every clone written to folder too, and read
-// from it before git is asked. "" keeps them in this process alone, as
-// before KeepIn is called.
-func KeepIn(folder string) { diskFolder.Store(&folder) }
+// diskStore is where the facts are kept and the release that keeps them.
+type diskStore struct{ folder, release string }
+
+// KeepIn has the kept facts of every clone written to folder too, by
+// release, and read from it before git is asked. One another release wrote
+// is read as not kept, and written over: what a fact holds, or how it is
+// read of git, may have changed between the two. A folder or a release of
+// "" keeps them in this process alone, as before KeepIn is called.
+func KeepIn(folder, release string) { disk.Store(&diskStore{folder, release}) }
 
 // diskFact is a fact's file: what it is about, whole, since the file's name
-// is only its digest, the fact, and the print it rests on.
+// is only its digest, the release that wrote it, the fact, and the print it
+// rests on.
 type diskFact struct {
-	About string          `json:"about"`
-	Fact  json.RawMessage `json:"fact"`
-	Print json.RawMessage `json:"print"`
+	About   string          `json:"about"`
+	Release string          `json:"release"`
+	Fact    json.RawMessage `json:"fact"`
+	Print   json.RawMessage `json:"print"`
 }
 
 // always keeps every fact read.
@@ -48,41 +55,42 @@ func always[V any](V) bool { return true }
 func onDisk[V any](kind, key string, keep func(V) bool, read func(began time.Time) (V, fingerprint.Print, error)) func(time.Time) (V, fingerprint.Print, error) {
 	return func(began time.Time) (V, fingerprint.Print, error) {
 		about := kind + "\x00" + key
-		path := diskPath(about)
+		path, release := diskPath(about)
 		if path == "" {
 			return read(began)
 		}
-		if v, p, ok := fromDisk[V](path, about); ok {
+		if v, p, ok := fromDisk[V](path, about, release); ok {
 			diskHits.Add(1)
 			return v, p, nil
 		}
 		v, p, err := read(began)
 		if err == nil && keep(v) {
-			toDisk(path, about, v, p)
+			toDisk(path, diskFact{About: about, Release: release}, v, p)
 		}
 		return v, p, err
 	}
 }
 
-// diskPath is the file of what about names, "" where nothing is kept on disk.
-func diskPath(about string) string {
-	folder := diskFolder.Load()
-	if folder == nil || *folder == "" {
-		return ""
+// diskPath is the file of what about names and the release that keeps it,
+// "" where nothing is kept on disk.
+func diskPath(about string) (path, release string) {
+	d := disk.Load()
+	if d == nil || d.folder == "" || d.release == "" {
+		return "", ""
 	}
 	sum := sha256.Sum256([]byte(about))
-	return filepath.Join(*folder, hex.EncodeToString(sum[:])+".json")
+	return filepath.Join(d.folder, hex.EncodeToString(sum[:])+".json"), d.release
 }
 
 // fromDisk is the fact in the file at path, false where there is none, it
-// is about something else, or a file it rests on moved.
-func fromDisk[V any](path, about string) (v V, p fingerprint.Print, ok bool) {
+// is about something else or of another release, or a file it rests on moved.
+func fromDisk[V any](path, about, release string) (v V, p fingerprint.Print, ok bool) {
 	b, err := os.ReadFile(path) //nolint:gosec // skein's own cache file, its name a digest
 	if err != nil {
 		return v, p, false
 	}
 	var f diskFact
-	if json.Unmarshal(b, &f) != nil || f.About != about {
+	if json.Unmarshal(b, &f) != nil || f.About != about || f.Release != release {
 		return v, p, false
 	}
 	if p, err = fingerprint.Saved(os.Stat, f.Print); err != nil {
@@ -95,18 +103,17 @@ func fromDisk[V any](path, about string) (v V, p fingerprint.Print, ok bool) {
 	return v, p, true
 }
 
-// toDisk writes the fact v to path. One that can't be written is only read
+// toDisk writes v to path as the fact f names. One that can't be written is only read
 // again by the next process.
-func toDisk(path, about string, v any, p fingerprint.Print) {
-	print, err := p.Save()
-	if err != nil {
+func toDisk(path string, f diskFact, v any, p fingerprint.Print) {
+	var err error
+	if f.Print, err = p.Save(); err != nil {
 		return // a file changed as it was read: the next read keeps it
 	}
-	fact, err := json.Marshal(v)
-	if err != nil {
+	if f.Fact, err = json.Marshal(v); err != nil {
 		return
 	}
-	b, err := json.Marshal(diskFact{About: about, Fact: fact, Print: print})
+	b, err := json.Marshal(f)
 	if err != nil || os.MkdirAll(filepath.Dir(path), 0o700) != nil {
 		return
 	}

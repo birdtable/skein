@@ -25,9 +25,9 @@ func newProcess() {
 func keptOnDisk(t *testing.T) (folder string) {
 	t.Helper()
 	folder = filepath.Join(isolate.TempDir(t), "git")
-	KeepIn(folder)
+	KeepIn(folder, "v1.0.0")
 	newProcess()
-	t.Cleanup(func() { KeepIn(""); newProcess() })
+	t.Cleanup(func() { KeepIn("", ""); newProcess() })
 	return folder
 }
 
@@ -59,11 +59,13 @@ func statusReads(t *testing.T, arm ArmReads, clone string) (f facts, ran int64) 
 }
 
 // A second process finds what the first read of a clone and starts no git,
-// until a ref or the config moves; a file it can't read is git's to answer.
+// until a ref or the config moves; one another release kept, or a file it
+// can't read, is git's to answer.
 //
 // What it costs when this fails: every skein status of a fleet starts about
 // four git processes a clone though nothing moved, over a second on a fleet
-// of 35 clones; or it says what a clone was before its last fetch.
+// of 35 clones; or it says what a clone was before its last fetch, or a
+// new release reads an old one's file as zeros.
 func TestANewProcessReadsAnUnmovedCloneWithoutGit(t *testing.T) { //nolint:paralleltest // serial: it empties and counts the process's kept git reads
 	clone, move := refClone(t)
 	gitIn(t, clone, "merge", "-q", "--ff-only", "origin/main") // in step, as a fleet's clones stand
@@ -92,6 +94,16 @@ func TestANewProcessReadsAnUnmovedCloneWithoutGit(t *testing.T) { //nolint:paral
 	newProcess()
 	if again, ran := statusReads(t, arm, clone); ran != 0 || again.name != first.name || again.where != first.where || again.lag.Default != "main" {
 		t.Errorf("the second process: %+v, %d facts read with git, want none and %+v", again, ran, first)
+	}
+
+	KeepIn(folder, "v1.1.0")
+	newProcess()
+	if f, ran := statusReads(t, arm, clone); ran != 5 || f.name != first.name {
+		t.Errorf("another release's process: %+v, %d facts read with git, want 5", f, ran)
+	}
+	newProcess()
+	if _, ran := statusReads(t, arm, clone); ran != 0 {
+		t.Errorf("that release's next process read %d facts with git, want none", ran)
 	}
 
 	move()

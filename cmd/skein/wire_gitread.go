@@ -28,7 +28,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.GitRead = edges.WrapGit(gitread.DefaultBranch{}, recorder)
 	d, _ := readDirs() //nolint:errcheck // a home not read reads no global config
 	if d.Cache != "" {
-		gitread.KeepIn(filepath.Join(d.Cache, "_machine", "git")) // a command finds what the last one read of a clone
+		gitread.KeepIn(filepath.Join(d.Cache, "_machine", "git"), cmd.Build(version, commit).String()) // a command finds what the last one of its release read of a clone
 	}
 	spec.RegisterHooks(edges.WrapHooks(gitread.HookPort{Home: d.Home, Path: getenv("PATH")}, recorder))
 	spec.Wired.SetHookReads(gitread.ArmReads{Home: d.Home})
