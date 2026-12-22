@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/brief"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 var errAny = errors.New("skein.toml:3: launcher \"nope\" is not one of tmux")
@@ -108,7 +109,7 @@ func TestTheHookAsksTheAskGuardWithAFreshPhase(t *testing.T) {
 func TestTheHookFeedsTheGateWhatTheLineNeeds(t *testing.T) {
 	x := newFixture(t, "builder-2", "paused")
 	x.d.Remote = func(_ ctxT, dir string) (string, error) { return "acme/" + filepath.Base(dir), nil }
-	x.run("PreToolUse", GuardGate, bash("cd ../shop && git push -u origin HEAD"))
+	x.run("PreToolUse", GuardGate, bashIn(isolate.TempDir(t), "cd ../shop && git push -u origin HEAD"))
 	if r := denied(t, x); !strings.Contains(r, "the phase is paused (acme-12)") || !strings.Contains(r, "to acme/shop") {
 		t.Errorf("%q", r)
 	}

@@ -6,6 +6,7 @@ package hooks
 // and its proofs are all that folder's.
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
@@ -36,7 +38,7 @@ type heldCommand struct {
 // each command a pattern gates, in each folder it may run in. A line that
 // can't be read as a shell reads it is one command, in a folder not known.
 func heldCommands(in spec.Event, patterns []string, g guard.GateInput) []heldCommand {
-	cmds, err := dir.Of(in.Command)
+	cmds, err := dir.Of(system(), in.Cwd, in.Command)
 	if err != nil {
 		return []heldCommand{{rule: g.Rule, words: g.Words, dir: in.Cwd, unread: err.Error()}}
 	}
@@ -48,48 +50,39 @@ func heldCommands(in spec.Event, patterns []string, g guard.GateInput) []heldCom
 		if i < 0 {
 			continue
 		}
-		h := heldCommand{rule: patterns[i], words: words, dir: folderAt(in.Cwd, c.Dir), unread: c.Unknown}
-		if h.unread == "" && c.Dir != "" && !rooted(c.Dir) && !rooted(in.Cwd) {
-			h.unread = "the call names no folder for " + c.Dir + " to start from"
-		}
-		if h.unread == "" {
-			h.unread = unplaced(in.Cwd, c.Dir, filepath.Separator)
-		}
+		h := heldCommand{rule: patterns[i], words: words, dir: cmp.Or(c.Dir, in.Cwd), unread: cmp.Or(c.Unknown, c.Unplaced)}
 		out = append(out, h)
 		if certain || h.unread != "" {
 			continue
 		}
 		for _, to := range c.Maybe {
-			h.dir, h.maybe, h.unread = folderAt(in.Cwd, to), true, unplaced(in.Cwd, to, filepath.Separator)
+			h.dir, h.maybe, h.unread = cmp.Or(to.Dir, in.Cwd), true, to.Unplaced
 			out = append(out, h)
 		}
 	}
 	return out
 }
 
-// folderAt is the folder to, as a line names it, from cwd: "" is cwd itself,
-// and Git Bash's /c/repo is the system's C:/repo.
-func folderAt(cwd, to string) string { return folderFrom(cwd, to, filepath.Separator) }
-
-// folderFrom is folderAt on a system whose separator is sep.
-func folderFrom(cwd, to string, sep rune) string {
-	to = systemDir(to, sep)
-	switch {
-	case to == "":
-		return cwd
-	case dir.Above(to) && sep == '/': // no drive to climb above: a folder as any
-		return path.Clean(to)
-	case rooted(to) || dir.OnDrive(to):
-		return to
-	case dir.OnDrive(cwd):
-		return dir.Join(cwd, to)
+// system is whose paths a line's folders are, for go-shell.
+func system() shell.System {
+	if filepath.Separator == '\\' {
+		return shell.SystemWindows
 	}
-	return filepath.Join(cwd, to)
+	return shell.SystemUnix
 }
 
-// rooted is whether p starts at a root, as this system writes one or as
-// Bash does on every system.
-func rooted(p string) bool { return path.IsAbs(p) || filepath.IsAbs(p) }
+// sameFolder is whether a and b are one folder, by the disk: the text can't
+// say it past a link, a .., another letter case or a short name. Not known
+// is no.
+func (d Deps) sameFolder(a, b string) bool {
+	return a == b || d.SameFolder != nil && d.SameFolder(a, b) == spec.Yes
+}
+
+// there is whether dir can be read. With no reader of the disk it is the
+// next read's to say.
+func (d Deps) there(dir string) bool {
+	return d.SameFolder == nil || d.SameFolder(dir, dir) == spec.Yes
+}
 
 var (
 	leadingCds = regexp.MustCompile("^\\s*(?:(?:cd|pushd)\\s+(?:[^\\s;&|()<>'\"`$\\\\]+|\"[^\"`$\\\\]*\"|'[^']*')\\s*&&\\s*)*")
@@ -129,7 +122,10 @@ func judge(c heldCommand, g guard.GateInput, in spec.Event, f *formation.Formati
 	case c.maybe && !limits && !strict:
 		return verdict{} // nothing refuses here, and the folder it runs in was judged
 	}
-	own := filepath.Clean(c.dir) == filepath.Clean(in.Cwd)
+	own := d.sameFolder(c.dir, in.Cwd)
+	if !own && (limits || strict) && !d.there(c.dir) {
+		return unreadFolder(c.dir + ", a folder this command may run in, can't be read")
+	}
 	in.Cwd = c.dir
 	if g.Phase.Configured && g.Phase.Err == nil {
 		if err := readPush(&g, in, f, allow, d); err != nil && !own && limits {
