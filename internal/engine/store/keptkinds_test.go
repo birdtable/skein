@@ -154,35 +154,38 @@ func TestStatusReadsNoEventRowOnceReadIn(t *testing.T) {
 	w := fleetWriter(t)
 	putAll(t, w, given(4, kindStream(4, now)))
 	putAll(t, w, given(5, hookStream(5, now)))
-	// the hook's clock runs ahead of the asker's
-	put(t, w, spec.SpoolEvent{ID: "ahead", Project: "acme", Src: "hook", Kind: "turn.end", Session: "s1", Agent: "builder-1", TS: now.Add(3 * time.Second)})
-	status := hookAsks(now)[0]
+	// An ask's moment is taken as it is made, as status takes it: one taken
+	// at the test's start is past askedNow once a loaded machine is slow.
 	ask := func() {
 		t.Helper()
-		for _, q := range kindAsks(now) {
+		asked := time.Now()
+		for _, q := range kindAsks(asked) {
 			if _, err := w.EventsOfKind(t.Context(), "acme", q.kind, q.from, q.to); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := w.EventsHeld(t.Context(), "acme", q.kind, q.from, q.to, spec.EventCursor{At: now}); err != nil {
+			if _, err := w.EventsHeld(t.Context(), "acme", q.kind, q.from, q.to, spec.EventCursor{At: asked}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if _, err := w.LastHooks(t.Context(), status); err != nil {
+		if _, err := w.LastHooks(t.Context(), hookAsks(asked)[0]); err != nil {
 			t.Fatal(err)
 		}
 	}
 	ask()
+	// the hook's clock runs ahead of the asker's
+	put(t, w, spec.SpoolEvent{ID: "ahead", Project: "acme", Src: "hook", Kind: "turn.end", Session: "s1", Agent: "builder-1", TS: time.Now().Add(3 * time.Second)})
 	w.kinds.eventReads.Store(0)
 	ask()
 	if n := w.kinds.eventReads.Load(); n != 0 {
 		t.Errorf("status's reads once read in read the events table %d times, want 0", n)
 	}
+	status := hookAsks(time.Now())[0]
 	got, err := w.LastHooks(t.Context(), status)
 	if err != nil {
 		t.Fatal(err)
 	}
 	later := status
-	later.To = now.Add(5 * time.Second)
+	later.To = status.To.Add(5 * time.Second)
 	if fresh, err := w.readLastHooks(t.Context(), later); err != nil || !sameHooks(got, fresh) {
 		t.Errorf("a status ask a few seconds behind the hook's clock: %+v, want the rows' %+v (%v)", got, fresh, err)
 	}
