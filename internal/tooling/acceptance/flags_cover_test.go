@@ -94,12 +94,12 @@ func TestThePendingListIsTheSecondHalf(t *testing.T) {
 // allFlagRows is every flagRow slice of the package, by name, so a new slice is
 // one more line here. readsFlagRows is the reads (status, report), pending commands.
 func allFlagRows() []flagRow {
-	return slices.Concat(flagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, tuiFlagRows, verifyFlagRows)
+	return slices.Concat(flagRows, globalFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, tuiFlagRows, verifyFlagRows)
 }
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are
 // held once, for the root, not owed again by each command.
-var rootFlags = []string{"--file", "--project"}
+var rootFlags = []string{"--file", "--project", "--fleet", "--dry-run", "--quiet", "--plain", "--no-color", "--no-input", "--debug", "--version"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // heldBy names, for a first-half command's flag no flagRow names, the test that holds it: an
 // ordinary test whose body runs the command with the flag, or a helper of its rows that a Test

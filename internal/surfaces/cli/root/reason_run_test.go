@@ -48,9 +48,15 @@ func TestAFailingRunEndsOnItsReasonLine(t *testing.T) { //nolint:paralleltest //
 // and stderr apart, and its exit code.
 func runStreams(t *testing.T, args []string) (string, string, int) {
 	t.Helper()
+	return runOn(t, look.Terminal{}, args)
+}
+
+// runOn is runStreams at a terminal that can do what term says.
+func runOn(t *testing.T, term look.Terminal, args []string) (string, string, int) {
+	t.Helper()
 	pictureTerminal(t)
 	painted(t, 0)
-	terminal = func() look.Terminal { return look.Terminal{} }
+	terminal = func() look.Terminal { return term }
 	was := os.Args
 	os.Args = append([]string{"skein"}, args...)
 	t.Cleanup(func() { os.Args = was })

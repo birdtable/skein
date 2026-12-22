@@ -1,0 +1,225 @@
+package root
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+
+	look "github.com/birdtable/go-console/ui"
+
+	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// globalBlock is the flags skein --help ends on, the ones every command
+// takes, word for word.
+const globalBlock = `
+    --debug                                         Say on stderr how long each read and call took
+    -n --dry-run                                    Say what would happen, and change nothing
+    --file                                          The formation file (env: SKEIN_FILE) (skein.toml)
+    --fleet                                         A registered fleet, wherever this runs (env: SKEIN_FLEET)
+    -h --help                                       Help for skein
+    --no-color                                      Print no color (env: NO_COLOR)
+    --no-input                                      Ask nothing
+    --plain                                         Print as into a pipe: no color, no lines fitted to the terminal
+    --project                                       A registered project, wherever this runs (env: SKEIN_PROJECT)
+    -q --quiet                                      Leave out the lines on the way: an --apply that did it all says how it ended
+    --version                                       Print this build, and run nothing
+`
+
+// skein --help ends on the global flags, each with what it does.
+//
+// What it costs when this fails: a flag every command takes is one nobody
+// can find, or its line says what it no longer does.
+func TestTheHelpEndsOnTheGlobalFlags(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	out, _, code := runStreams(t, []string{"--help"})
+	_, got, found := strings.Cut(out, "FLAGS  \n")
+	lines := strings.FieldsFunc(got, func(r rune) bool { return r == '\n' })
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], " ")
+	}
+	lines = slices.DeleteFunc(lines, func(l string) bool { return l == "" })
+	if got = "\n" + strings.Join(lines, "\n") + "\n"; code != 0 || !found || got != globalBlock {
+		t.Errorf("exit %d, the global flags are\n%s\nwant\n%s", code, got, globalBlock)
+	}
+}
+
+// Every command takes every global flag, and none has one of its own by the
+// same name, but for the two that name a fleet otherwise: init's --project,
+// the new fleet's name, and the Engine's worker's --fleet, a roster's path.
+//
+// What it costs when this fails: --plain is right on one command and an
+// unknown flag on the next.
+func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	own := []string{"skein init --project", "skein engine worker --fleet"}
+	root := newRoot("dev", "")
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+		if c.DisableFlagParsing {
+			return // the forge program's line is its own
+		}
+		if err := c.ParseFlags(nil); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagPlain, flagNoColor, flagNoInput, flagDebug, flagVersion} {
+			line := c.CommandPath() + " --" + name
+			if same := c.Flags().Lookup(name) == root.PersistentFlags().Lookup(name); same == slices.Contains(own, line) {
+				t.Errorf("%s: the global flag is %v, want %v", line, same, !same)
+			}
+		}
+		if c.Flags().ShorthandLookup("n") == nil || c.Flags().ShorthandLookup("q") == nil {
+			t.Errorf("%s lacks -n or -q", c.CommandPath())
+		}
+	}
+	walk(root)
+}
+
+// --plain at a terminal prints what a pipe gets, byte for byte, and
+// --no-color the terminal's lines with no escape in them. Neither says a word
+// of its own.
+//
+// What it costs when this fails: a script that reads --plain breaks on the
+// width of the window it was run in.
+func TestPlainIsAPipesOutputAndNoColorHasNoEscape(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	at := look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: 60, Height: 40, Unicode: true}
+	for _, line := range []string{"job", "version", "check --file no-such-roster.toml", "park --help"} {
+		args := strings.Fields(line)
+		piped, pipedErr, code := runStreams(t, args)
+		plain, plainErr, plainCode := runOn(t, at, append(slices.Clone(args), "--plain"))
+		if plain != piped || plainErr != pipedErr || code != plainCode {
+			t.Errorf("%s --plain at a terminal: exit %d\n%q\n%q\nwant a pipe's, exit %d\n%q\n%q", line, plainCode, plain, plainErr, code, piped, pipedErr)
+		}
+		if out, errOut, _ := runOn(t, at, append(slices.Clone(args), "--no-color")); strings.Contains(out+errOut, "\x1b") {
+			t.Errorf("%s --no-color prints an escape:\n%q\n%q", line, out, errOut)
+		}
+	}
+}
+
+// --debug says on stderr where the time went, and stdout is what it is
+// without the flag; the run after it is not traced.
+//
+// What it costs when this fails: a script that adds --debug to find a slow
+// call reads the trace as the answer.
+func TestDebugSpeaksOnStderrAlone(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	want, quiet, code := runStreams(t, []string{"job"})
+	out, errOut, debugCode := runStreams(t, []string{"job", "--debug"})
+	if out != want || debugCode != code || !strings.Contains(errOut, "trace command job") {
+		t.Errorf("job --debug: exit %d\nstdout %q, want %q\nstderr %q", debugCode, out, want, errOut)
+	}
+	if _, after, _ := runStreams(t, []string{"job"}); after != quiet {
+		t.Errorf("the run after a --debug one says %q on stderr, want %q", after, quiet)
+	}
+}
+
+// --version prints the build on any command, and that command does not run,
+// whatever else its line lacks.
+//
+// What it costs when this fails: a check of an install starts a fleet.
+func TestVersionRunsNoCommand(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	want, _, _ := runStreams(t, []string{"version"})
+	for _, line := range []string{"--version", "up --apply --version", "send --version"} {
+		if out, errOut, code := runStreams(t, strings.Fields(line)); code != 0 || out != want {
+			t.Errorf("%s: exit %d\n%q\n%q\nwant %q", line, code, out, errOut, want)
+		}
+	}
+	doc, _, _ := runStreams(t, []string{"version", "--json"})
+	if out, _, code := runStreams(t, []string{"plan", "--version", "--json"}); code != 0 || out != doc || doc == want {
+		t.Errorf("plan --version --json: exit %d\n%q\nwant %q", code, out, doc)
+	}
+	if e := readEarly([]string{"job", "x", "--", "go", "--version"}); e != (early{}) {
+		t.Errorf("a job's own flags are read as skein's: %+v", e)
+	}
+	if e := readEarly([]string{"forge", "--version", "--debug"}); e != (early{}) {
+		t.Errorf("the forge program's flags are read as skein's: %+v", e)
+	}
+}
+
+// Two global flags that say two things are a usage error naming both, before
+// anything runs, and so is a dry run of a job, which has none.
+//
+// What it costs when this fails: --dry-run beside --apply stops an agent, or
+// a job's command runs for a person who asked what it would do.
+func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	for line, want := range map[string][]string{
+		"status --json --plain":                 {"--json", "--plain"},
+		"stop hub --dry-run --apply":            {"--dry-run", "--apply"},
+		"stop hub -n --apply":                   {"--dry-run", "--apply"},
+		"job heavy-test -n -- true":             {"--dry-run"},
+		"status --fleet acme --project zeta":    {"--fleet acme", "--project zeta"},
+		"park hub --apply -n --json":            {"--dry-run", "--apply"},
+		"status --fleet no-such-fleet":          nil,
+		"up --fleet acme --project zeta --json": {"--fleet acme"},
+	} {
+		out, errOut, code := runStreams(t, strings.Fields(line))
+		if code != 2 {
+			t.Errorf("%s: exit %d, want usage\n%s%s", line, code, out, errOut)
+		}
+		for _, w := range want {
+			if !strings.Contains(errOut, w) {
+				t.Errorf("%s: stderr lacks %q:\n%s", line, w, errOut)
+			}
+		}
+	}
+}
+
+// The line a dry run ends on is the one that applies it, so it leaves
+// --dry-run out and keeps the rest.
+//
+// What it costs when this fails: the line a person copies is refused.
+func TestADryRunsLineLeavesDryRunOut(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	c, rest, err := newRoot("dev", "").Find([]string{"stop", "hub", "-n", "--fleet", "acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ParseFlags(rest); err != nil {
+		t.Fatal(err)
+	}
+	if got := applyLine(c, c.Flags().Args()); got != "skein stop hub --fleet acme --apply" {
+		t.Errorf("the line is %q", got)
+	}
+}
+
+// Under --quiet an applied run that did it all says its closing words alone,
+// one that fell short says every line, and a dry run is as it was.
+//
+// What it costs when this fails: a quiet run that failed does not say which
+// agent it failed for, or a quiet dry run shows no plan.
+func TestAQuietRunSaysHowItEnded(t *testing.T) { //nolint:paralleltest // it swaps the session, and ui.Run is the run's
+	useConsole(t, cmd.Console())
+	wasRun, wasEnded := ui.Run, ui.Ended
+	t.Cleanup(func() { ui.Run, ui.Ended = wasRun, wasEnded })
+	fell := errors.New("fell short")
+	for _, c := range []struct {
+		name           string
+		quiet, applied bool
+		err            error
+		words, lines   bool // whether the run closes on words, and whether its lines are said
+	}{
+		{"quiet and done", true, true, nil, true, false},
+		{"quiet and fell short", true, true, fell, true, true},
+		{"quiet with no closing words", true, true, nil, false, true},
+		{"quiet and dry", true, false, nil, true, true},
+		{"not quiet", false, true, nil, true, true},
+	} {
+		ui.Run.Quiet, ui.Ended = c.quiet, nil
+		var said strings.Builder
+		cmd.SetConsole(cmd.NewConsole(look.Out(&said)))
+		err := quietly(c.applied, func() error {
+			cmd.Console().Change("close hub  stood down clean")
+			if c.words {
+				ui.Done("1 agent stood down").Print()
+			}
+			return c.err
+		})
+		got := said.String()
+		if !errors.Is(err, c.err) || strings.Contains(got, "stood down clean") != c.lines || strings.Count(got, "1 agent stood down") != map[bool]int{true: 1}[c.words] {
+			t.Errorf("%s: %v\n%s", c.name, err, got)
+		}
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // entry is one row. The blurb says when you would want it.
@@ -68,8 +69,9 @@ func MenuNames() []string {
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
 // and not an agent's session, which runs skein through its own tools with
-// nobody at the keys. Every question skein asks waits on it.
-func CanAsk() bool { return con.CanAsk() && os.Getenv("SKEIN_AGENT") == "" } //nolint:forbidigo // SKEIN_AGENT, read here as before the move to go-console, which moved only the session
+// nobody at the keys, nor a run told to ask nothing (--no-input). Every
+// question skein asks waits on it.
+func CanAsk() bool { return con.CanAsk() && !ui.Run.NoInput && os.Getenv("SKEIN_AGENT") == "" } //nolint:forbidigo // SKEIN_AGENT, read here as before the move to go-console, which moved only the session
 
 // Menu offers the commands and returns the argv for the one picked, the
 // agent and the note asked for where it takes them. file is the roster the

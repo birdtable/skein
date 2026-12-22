@@ -110,17 +110,34 @@ check. Only a person applies a restore.
 
 ## Which roster a command reads
 
-A command finds its roster from `--file`, `--project`, `SKEIN_FILE`, `SKEIN_PROJECT`, the
-`skein.toml` in the current folder, or the one project skein knows, in that order:
+A command finds its roster from `--file`, `--fleet` (or `--project`, the same), `SKEIN_FILE`,
+`SKEIN_FLEET`, `SKEIN_PROJECT`, the `skein.toml` in the current folder, or the one project skein
+knows, in that order:
 
 ```bash
-skein status --project acme
-SKEIN_PROJECT=acme skein park builder-2 --apply
+skein status --fleet acme
+SKEIN_FLEET=acme skein park builder-2 --apply
 ```
+
+`--fleet` and `--project` naming two fleets is a usage error.
+
+## The flags every command takes
+
+| Flag | What it does |
+|---|---|
+| `--file`, `--fleet`, `--project` | which roster, above |
+| `-n`, `--dry-run` | says what would happen and changes nothing, as a command without `--apply` does, and asks no "Apply?". With `--apply` it is a usage error, and so it is on a job, which has no dry run |
+| `-q`, `--quiet` | leaves out the lines on the way. An `--apply` that did it all says its closing words alone, and one that fell short says every line. The `reason:` line and the exit code stay |
+| `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
+| `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
+| `--no-input` | asks nothing, as with no terminal |
+| `--debug` | says on stderr how long each read and call took; stdout is the same |
+| `--version` | prints the build and runs nothing |
+| `-h`, `--help` | the command's help |
 
 ## Where a slow command spent its time
 
-`SKEIN_STATUS_TRACE=1 skein status` (or `send`, `up` or any command) prints one `trace <what> <elapsed>`
+`skein status --debug`, or `SKEIN_STATUS_TRACE=1 skein status` (or `send`, `up` or any command), prints one `trace <what> <elapsed>`
 line on stderr for each program it started (git, claude, tmux, Superset, ssh, hatch, gh, a hook and the
 rest), each Engine call, each start guard it asked (`guard <name> <agent>`) and each step of its plan
 (`step ...`), and ends with `trace command <name> <elapsed>`, the whole run: what the lines above leave

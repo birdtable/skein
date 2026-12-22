@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/formation"
@@ -61,7 +62,8 @@ func ProjectsHint(d paths.Dirs) {
 	if err != nil || len(ps) == 0 {
 		return
 	}
-	if _, err := os.Stat(formation.FileName); err == nil || os.Getenv("SKEIN_PROJECT") != "" || os.Getenv("SKEIN_FILE") != "" {
+	named := slices.ContainsFunc(fleetVars(), func(v fleetVar) bool { return v.value != "" })
+	if _, err := os.Stat(formation.FileName); err == nil || named || os.Getenv("SKEIN_FILE") != "" { //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 		return
 	}
 	con.Log("")

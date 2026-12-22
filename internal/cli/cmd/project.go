@@ -34,12 +34,13 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 type RosterAsk struct {
 	File    string // --file, or its default, skein.toml
 	FileSet bool   // --file was given
-	Project string // --project
+	Project string // --fleet, or --project
 	Pick    bool   // a command that needs the roster is about to run: ask on a terminal
 }
 
 // ResolveRoster is the skein.toml a command runs on, first match wins
-// (#184): --file, --project, SKEIN_FILE, SKEIN_PROJECT, the folder's
+// (#184): --file, --fleet or --project, SKEIN_FILE, SKEIN_FLEET,
+// SKEIN_PROJECT, the folder's
 // skein.toml, the one project the registry holds. None of them is a file
 // the load then says is missing, with the lines that would have named one.
 // The registry is read once.
@@ -57,8 +58,10 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	if err != nil {
 		entries = nil
 	}
-	if e, ok := registry.Find(entries, os.Getenv("SKEIN_PROJECT")); ok {
-		return e.File, 0
+	for _, v := range fleetVars() {
+		if e, ok := registry.Find(entries, v.value); ok {
+			return e.File, 0
+		}
 	}
 	if _, err := os.Stat(a.File); err == nil {
 		return a.File, 0
@@ -71,6 +74,19 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	}
 	fmt.Fprintf(os.Stderr, "project %s, the only one registered\n", entries[0].Name)
 	return entries[0].File, 0
+}
+
+// A fleetVar is a variable that names a fleet, and what it is set to.
+type fleetVar struct{ name, value string }
+
+// fleetVars are the variables that name the fleet a command runs on, set or
+// not, the one that wins first: SKEIN_FLEET, a person's, then SKEIN_PROJECT,
+// which skein sets in every session it starts.
+func fleetVars() []fleetVar {
+	return []fleetVar{
+		{"SKEIN_FLEET", os.Getenv("SKEIN_FLEET")},     //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+		{"SKEIN_PROJECT", os.Getenv("SKEIN_PROJECT")}, //nolint:forbidigo // as above
+	}
 }
 
 // pickProject offers the registered projects on a terminal and returns the
