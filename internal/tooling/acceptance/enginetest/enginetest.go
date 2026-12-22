@@ -105,7 +105,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	born, bornErr := gp.StartOf(pid)
 	stop = sync.OnceFunc(func() {
 		if now, err := gp.StartOf(pid); err == nil && now.Equal(born) { // the same process, not a later one with its pid
-			stopEngine(t, dir, at, pid)
+			stopEngine(t, dir, at, pid, born)
 		}
 	})
 	if pid != 0 && bornErr == nil {
@@ -124,18 +124,21 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 // given to end on its signal before it is killed.
 const stopWithin = 30 * time.Second
 
-// stopEngine stops the Engine at pid with skein engine stop, and fails t
-// where it, or a process it started, is still running after: a worker that
-// outlives its Engine is a leak. What is left is ended.
-func stopEngine(t *testing.T, dir string, env map[string]string, pid int) {
+// stopEngine stops the Engine at pid, started at born, with skein engine
+// stop, and fails t where it, or a process it started, is still running
+// after: a worker that outlives its Engine is a leak, and a stop that finds
+// no Engine on env's state folder, whose exit is 0, stopped nothing. What is
+// left is ended.
+func stopEngine(t *testing.T, dir string, env map[string]string, pid int, born gp.Born) {
 	t.Helper()
 	// The tree is read before the Engine ends: once it has, nothing names
 	// the children it leaves.
 	below, _ := proc.Reader{}.Tree(pid) //nolint:errcheck // a tree not read has nothing to check after
 	r := clitest.RunIn(t, dir, env, "engine", "stop", "--apply")
-	if r.Code != 0 {
-		t.Errorf("skein engine stop --apply: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), Output(env))
+	if r.Code != 0 || !endedWithin(pid, born, 5*time.Second) {
+		t.Errorf("skein engine stop --apply: exit %d, and the Engine it was to stop, process %d, had not ended:\n%s\nthe Engine said:\n%s", r.Code, pid, r.Out(), Output(env))
 		_, _ = gp.EndTree(pid, stopWithin) //nolint:errcheck // the test has failed already, naming the stop
+		return
 	}
 	var left []int
 	for _, p := range below {
@@ -148,6 +151,19 @@ func stopEngine(t *testing.T, dir string, env map[string]string, pid int) {
 	}
 	if len(left) > 0 {
 		t.Errorf("skein-engine left %d process(es) running after it stopped (pids %v); they were ended, but the Engine must stop what it starts", len(left), left)
+	}
+}
+
+// endedWithin is whether the process pid, started at born, is gone within
+// wait: a later process with its pid is not it.
+func endedWithin(pid int, born gp.Born, wait time.Duration) bool {
+	for end := time.Now().Add(wait); ; time.Sleep(50 * time.Millisecond) {
+		if now, err := gp.StartOf(pid); err != nil || !now.Equal(born) {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
 	}
 }
 
@@ -193,7 +209,7 @@ func Output(env map[string]string) string {
 		}
 	}
 	for _, name := range []string{spec.EngineLogFile, spec.EnginePanicFile} {
-		b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", names.Engine, name)) //nolint:errcheck // a log not written says nothing
+		b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", names.Engine, name)) //nolint:errcheck,gosec // a log not written says nothing; it is the test's own state folder
 		said.Write(b)
 	}
 	return said.String()

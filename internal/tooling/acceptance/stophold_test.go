@@ -11,10 +11,10 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// A running up --apply --watch leaves down what stop --all stood
-// down. The stop holds each agent in the fleet's holds, every round of the watch
-// after the closes plans each as held and starts nothing, and only a
-// person's up --apply releases them, which starts all three again. start
+// An up --apply --watch leaves down what stop --all stood down. The stop has
+// the Engine let the fleet go and holds each agent in the fleet's holds; handed
+// back, every round of the watch plans each as held and starts nothing, and only
+// a person's up --apply releases them, which starts all three again. start
 // NAME --apply releases its one. A dry stop holds nothing: that is
 // TestADryStopHoldsNothing's.
 //
@@ -67,7 +67,10 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down: a running watch leaves them down until skein up --apply") {
 		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	// the closes are ledger lines, each a trigger: rounds that see all three closed
+	// a person's stop of the whole fleet has the Engine let it go, so the
+	// watch is handed back while the holds stand: its first round sees all
+	// three closed, and up --watch releases none of them
+	log = keptByTheEngine(t, dir, env, run)
 	until("a round with all three held", func() bool {
 		return strings.Count(log(), "held down by skein stop --all") >= 3
 	})
