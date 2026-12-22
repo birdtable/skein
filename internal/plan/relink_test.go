@@ -56,13 +56,20 @@ func TestARunWhoseAccountMovedIsRelinked(t *testing.T) {
 	}{
 		{"moved", rc, idle(nil), onAccount("second", nil), Relink},
 		{"started on it, its binding older", rc, idle(func(o *Observed) { o.RanOn = "second" }), onAccount("second", nil), Leave},
-		{"relinked on it already", rc, idle(func(o *Observed) { o.Relinked = "second" }), onAccount("second", nil), Leave},
+		{"relinked on it already", rc, idle(func(o *Observed) { o.Relinked, o.RemoteLink = "second", "session_x" }), onAccount("second", nil), Leave},
+		{"relinked on it already, its record unread", rc, idle(func(o *Observed) { o.Relinked, o.Version = "second", "" }), onAccount("second", nil), Leave},
+		{"logged relinked, and its record holds no link", rc, idle(func(o *Observed) { o.Relinked = "second" }), onAccount("second", nil), Relink},
+		{"the same, by a line that took its name", rc, idle(func(o *Observed) { o.Relinked, o.Version = "second", namedVersion }), onAccount("second", nil), Relink},
+		{"the same, given up", rc, idle(func(o *Observed) { o.Relinked, o.UnlinkedOn, o.Unlinks = "second", "second", MaxRelinks }), onAccount("second", nil), Leave},
+		{"tried on another, back on its start's", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "second", 1 }), onAccount("first", nil), Relink},
+		{"back on its start's, given up there", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "first", MaxRelinks }), onAccount("first", nil), Leave},
+		{"back on its start's, linked", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks, o.RemoteLink = "second", 1, "session_x" }), onAccount("first", nil), Leave},
 		{"moved back", rc, idle(func(o *Observed) { o.Relinked = "second" }), onAccount("first", nil), Relink},
 		{"tried, not yet given up", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "second", MaxRelinks-1 }), onAccount("second", nil), Relink},
 		{"given up", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "second", MaxRelinks }), onAccount("second", nil), Leave},
 		{"given up on another account", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks = "third", MaxRelinks }), onAccount("second", nil), Relink},
 		{"linked by a person since a try", rc, idle(func(o *Observed) { o.UnlinkedOn, o.Unlinks, o.RemoteLink = "second", 1, "session_x" }), onAccount("second", nil), Leave},
-		{"not moved", rc, idle(nil), onAccount("first", nil), Leave},
+		{"not moved, its link turned off by a person", rc, idle(nil), onAccount("first", nil), Leave},
 		{"busy", rc, idle(func(o *Observed) { o.State = statecontract.Working }), onAccount("second", nil), Leave},
 		{"waiting on a person", rc, idle(func(o *Observed) { o.State = statecontract.WaitingOnYou }), onAccount("second", nil), Leave},
 		{"remote control off", off, idle(nil), onAccount("second", nil), Leave},
@@ -99,10 +106,11 @@ func TestAFullNameTakesARestartAPersonAllowed(t *testing.T) {
 	now := time.Now()
 	rc := agent("hub", "lead", "", "", 0, 0)
 	rc.Effective.RemoteControl = true
-	short := Observed{Held: true, State: statecontract.Idle, Account: "first", Relinked: "second", Version: bareVersion,
+	short := Observed{Held: true, State: statecontract.Idle, Account: "first", Relinked: "second", Version: bareVersion, RemoteLink: "session_x",
 		Session: "11111111-1111-4111-8111-111111111111", IdleSince: now.Add(-2 * ParkFloor)}
 	fits := World{Project: "acme", Pick: onAccount("second", nil), Rounds: true, MovesApproved: true}
 	unlinked := short
+	unlinked.RemoteLink = ""
 	unlinked.Relinked, unlinked.UnlinkedOn, unlinked.Unlinks, unlinked.UnlinkWhy = "", "second", MaxRelinks, "no link was seen"
 	for _, c := range []struct {
 		name string
@@ -158,7 +166,7 @@ func TestTheLinkNoteSaysWhatASwitchLeft(t *testing.T) {
 		{"linked by a person since", Runs{UnlinkedOn: "second", Unlinks: MaxRelinks}, bareVersion, "session_x", `on Remote Control as "hub", not "acme · hub", since its account moved to second; a restart gives it its full name`},
 		{"the short name", Runs{Relinked: "second"}, bareVersion, "session_x", `on Remote Control as "hub", not "acme · hub", since its account moved to second; a restart gives it its full name`},
 		{"the line took its name", Runs{Relinked: "second"}, namedVersion, "session_x", ""},
-		{"dropped again", Runs{Relinked: "second"}, bareVersion, "", "not on Remote Control: the link skein made after its account moved to second is gone"},
+		{"dropped again", Runs{Relinked: "second"}, bareVersion, "", "not on Remote Control: the link made after its account moved to second is gone; skein links it again while it is idle"},
 	} {
 		if got := LinkNote("acme", "hub", c.r, c.version, c.link); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

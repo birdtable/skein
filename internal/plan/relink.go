@@ -46,7 +46,10 @@ const approveKeys = `[accounts] approve_moves = true in machine.toml, or account
 // links it to Remote Control again, where it runs with it, is idle at its
 // prompt, and its home's account has moved since the run was linked: the
 // account a start would pick now is read, and differs from the one it was
-// linked on. An account unread on either side relinks nothing (R5), and a
+// linked on. So is a run the ledger shows relinked, or tried, whose record
+// holds no link: that a line was typed is not that a link stands. One linked
+// by its start and never tried is left, since a person may have turned it
+// off. An account unread on either side relinks nothing (R5), and a
 // session that is busy or waiting on a dialog is left until it is at its
 // prompt, since what is typed into a dialog answers it. What it cannot do is
 // said on the leave.
@@ -60,16 +63,20 @@ func relink(w World, a Agent, o Observed, act Action, now time.Time) Action {
 	if err != nil || at.Label == "" {
 		return act
 	}
+	moved := fmt.Sprintf("its home's account moved from %s to %s, which drops Remote Control", linked, at.Label)
+	gone := o.Version != "" && o.RemoteLink == "" && (o.Relinked != "" || o.Unlinks > 0)
+	if linked == at.Label {
+		moved = "its session has no Remote Control link since its home's account moved"
+	}
 	var why string
 	switch {
-	case linked == at.Label && (o.Relinked == "" || spec.RemoteNamed(o.Version)):
+	case linked == at.Label && !gone && (o.Relinked == "" || spec.RemoteNamed(o.Version)):
 		return act // linked by its start, or by a line that took its name
-	case linked == at.Label, o.UnlinkedOn == at.Label && o.RemoteLink != "":
+	case linked == at.Label && !gone, o.UnlinkedOn == at.Label && o.RemoteLink != "":
 		why = shortName(w.Project, a.Name, at.Label) // the second linked by a person since skein's tries
 	case o.UnlinkedOn != at.Label || o.Unlinks < MaxRelinks:
 		act.Do, act.Acct = Relink, at
-		act.Reason = fmt.Sprintf("running, idle; its home's account moved from %s to %s, which drops Remote Control: types %s",
-			linked, at.Label, spec.RemoteControlCommand(w.Project, a.Name, o.Version))
+		act.Reason = fmt.Sprintf("running, idle; %s: types %s", moved, spec.RemoteControlCommand(w.Project, a.Name, o.Version))
 		return act
 	default:
 		why = noLink(at.Label, o.UnlinkWhy)
@@ -100,7 +107,7 @@ func LinkNote(project, agent string, r Runs, version, link string) string {
 	case r.Unlinks > 0:
 		return shortName(project, agent, r.UnlinkedOn) + "; a restart gives it its full name"
 	case r.Relinked != "" && version != "" && link == "":
-		return "not on Remote Control: the link skein made after its account moved to " + r.Relinked + " is gone"
+		return "not on Remote Control: the link made after its account moved to " + r.Relinked + " is gone; skein links it again while it is idle"
 	case r.Relinked != "" && !spec.RemoteNamed(version):
 		return shortName(project, agent, r.Relinked) + "; a restart gives it its full name"
 	}

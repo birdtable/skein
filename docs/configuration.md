@@ -76,7 +76,8 @@ After one, skein links each such agent again once it is idle at its prompt, in t
 1. The `relink`. skein types `/remote-control` into the session, reads its pane, and presses
    Enter only on "Enable Remote Control" or on the linked panel's "Continue". It logs
    `relinked` once the session's own record holds a link, and `unlinked` with why when none
-   comes. It tries three times for one account, then leaves the agent to you. Since Claude Code
+   comes. It tries three times for one account, then leaves the agent to you. A link it
+   made that is gone later is made again; one your start made, and you turned off, is left. Since Claude Code
    2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its project.
    Before that version skein types the full name after it.
 2. The full name, `<project> · <agent>`, which only a start gives. Once the agent has been idle
