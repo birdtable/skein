@@ -1,0 +1,3 @@
+body: |-
+  - The Engine's machine database grows more slowly while an outside call keeps failing. The first failure of a call is still recorded at once, and the same failure again within the minute is now counted in one row, so a read that fails every second adds two rows a minute instead of sixty.
+time: 2026-12-10T19:35:00.000000+00:00
