@@ -46,7 +46,7 @@ probe finds it at the first start, each session is marked, and its exit status i
     to main, of a `v*` tag, `SKEIN_PREPUSH=full` and `task verify` run them all. On a machine whose
     machine.toml sets `[push] gate = "light"` (`SKEIN_PUSH_GATE=light` for one push), a branch push
     the hook runs leaves the members marked `compiles` (`repo-checks`, `new-tests`, `os-files`,
-    lint) to the drain's hosted run (its go test of every package, `ci-new-tests`, `ci-os-files`,
+    lint) to the drain's hosted run (its go test of every package, `ci-new-tests-1` to `-3`, `ci-os-files`,
     its lint), and the summary names them as left to hosted CI; unset, it runs them (docs/configuration.md). Then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
@@ -306,7 +306,8 @@ first, from skein-engine's rows alone, the fleet owned by the Engine or not; the
 then the records, then the ledger for an agent no live record speaks for,
 and name the source. A session with an event that has no row yet has none of its
 rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
-`status` and the plan say the hook events were not read.
+the plan says the hook events were not read, and so does `status` while an agent runs, is queued, fell or
+is unknown; with none, `status` says in one line how the Engine last stopped, and nothing where it never ran.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name. The one thing skein writes in a runtime's own file is a folder's trust: before a start,
@@ -365,7 +366,10 @@ by its path, and the imports against the grain in the layer baseline, warning as
 skein-engine. A slow Engine is not a down one: with no answer inside the entry's time limit,
 an Engine that speaks another release's door included, the plain tool-call entry answers
 alone from local files and lets the call through where a guard needs the Engine's counts,
-keeping its lines, each marked answered alone with why, for the Engine to take in. Only the
+keeping its lines, each marked answered alone with why, for the Engine to take in. (Where
+`[engine] http_hook` has a session ask over http, the Engine's port gives that answer itself
+where the Engine is slow over it; with no Engine at the port no program is there to answer
+alone, and every tool call is refused.) Only the
 entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
 guards, gate and ask), saying what failed with its reason token, and any other event passes.
 A tool a closed guard holds (the shell tools, AskUserQuestion) runs that guard's entry alone,
@@ -423,8 +427,9 @@ funny. The CLI can't.
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in the
                            machine's database so a restart owns them again, and says which,
-                           stops on a signal, every worker ended and
-                           every database closed
+                           stops on a signal, or by itself once nothing has needed it for
+                           [engine] rest_after with no login unit installed, every worker
+                           ended and every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is

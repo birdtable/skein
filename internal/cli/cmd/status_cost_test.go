@@ -35,8 +35,14 @@ func TestStatusSaysItsOwnWorkersCost(t *testing.T) { //nolint:paralleltest // se
 		{"unread", engineLooks{err: errors.New("no answer in 1 s")}, "", "the worker's cost: no answer in 1 s"},
 	} {
 		swap(t, &EngineLooks, func(string) spec.EngineLook { return c.l })
+		swap(t, &EngineTraces, func(string) spec.EngineTraces {
+			return engineLeft{stop: &spec.EngineStop{At: time.Now(), Reason: spec.EngineStopRested, After: "5m0s"}}
+		})
 		var r StatusReport
 		markWorkerCost(t.Context(), "state", "acme", &r)
+		if down := errors.Is(c.l.err, spec.ErrEngineDown); strings.Contains(r.Engine, "stopped by itself") != down || c.name == "unread" && r.Engine != "" {
+			t.Errorf("%s: the Engine: %q", c.name, r.Engine)
+		}
 		got := strings.Join(r.CostLine(), "\n")
 		if c.line == "" && got != "" || !strings.HasPrefix(got, c.line) || c.line != "" && !strings.Contains(got, "reading 90") {
 			t.Errorf("%s: the line %q, want it to begin %q", c.name, got, c.line)

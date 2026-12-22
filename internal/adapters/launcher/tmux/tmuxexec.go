@@ -48,7 +48,7 @@ func tmuxPath(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrTmuxInTest
 	}
-	p, err := e.LookPath(tmuxProgram, exec.LookPath)
+	p, err := e.LookPath(tmuxProgram, func() (string, error) { return exec.LookPath(tmuxProgram) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoTmux, err)
 	}
@@ -97,7 +97,7 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 // hasEnv is whether e's PATH holds the env program a session's command
 // starts through (homeArgv). A Windows PC has none.
 func hasEnv(e environ.Env) bool {
-	_, err := e.LookPath("env", exec.LookPath)
+	_, err := e.LookPath("env", func() (string, error) { return exec.LookPath("env") }, exec.LookPath)
 	return err == nil
 }
 

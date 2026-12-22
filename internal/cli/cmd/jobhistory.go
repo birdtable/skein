@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -41,10 +42,13 @@ type jobRunJSON struct {
 }
 
 // JobHistory prints this machine's job runs the Engine keeps, the oldest
-// first.
+// first, the Engine started for a person where it is down (wakeForPast).
 func JobHistory(ctx context.Context, d paths.Dirs, o JobHistoryOptions) int {
 	if EngineJobHistory == nil {
 		return ending.As(ending.NotReady, ui.Die("this skein keeps no job history"))
+	}
+	if code := wakeForPast(ctx, d, "to read the history", o.JSON); code != 0 {
+		return code
 	}
 	ask := spec.JobRunsAsk{Machine: agentrows.Machine(), Agent: o.Agent}
 	if o.Since > 0 {
@@ -53,7 +57,7 @@ func JobHistory(ctx context.Context, d paths.Dirs, o JobHistoryOptions) int {
 	runs, err := EngineJobHistory(d.State).JobRuns(ctx, ask)
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return ending.As(ending.NotReady, ui.Die("the job history was not read: skein is not up (skein engine start --apply)"))
+		return ending.As(ending.NotReady, ui.Die("the job history was not read: skein is not up. %s", reasons.StartIt()))
 	case err != nil:
 		return ending.As(ending.Failed, ui.Die("the job history was not read: %v", err))
 	case o.JSON:

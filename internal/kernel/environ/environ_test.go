@@ -31,6 +31,7 @@ func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) {
 	acme, tidy, own := at(), at(), at()
 	t.Setenv("PATH", own)
 	t.Setenv("CLAUDE_CONFIG_DIR", "/homes/own")
+	processes := func() (string, error) { return exec.LookPath(tool) }
 	for _, c := range []struct {
 		name string
 		ctx  context.Context
@@ -42,7 +43,7 @@ func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) {
 		{"none carried", t.Context(), own, "/homes/own"},
 	} {
 		e := From(c.ctx)
-		if p, err := e.LookPath(tool, exec.LookPath); err != nil || filepath.Dir(p) != c.dir {
+		if p, err := e.LookPath(tool, processes, exec.LookPath); err != nil || filepath.Dir(p) != c.dir {
 			t.Errorf("%s: %s is at %q, %v, want it in %s", c.name, tool, p, err, c.dir)
 		}
 		if got := e.Get("CLAUDE_CONFIG_DIR"); got != c.home {
@@ -52,7 +53,7 @@ func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) {
 			t.Errorf("%s: a child is handed the process's own config home: %v", c.name, got)
 		}
 	}
-	if _, err := From(With(t.Context(), "", nil)).LookPath(tool, exec.LookPath); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := From(With(t.Context(), "", nil)).LookPath(tool, processes, exec.LookPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a fleet with no PATH finds a program: %v", err)
 	}
 	if v, ok := From(With(t.Context(), "", []string{"A=1", "A=2"})).Lookup("A"); v != "2" || !ok {

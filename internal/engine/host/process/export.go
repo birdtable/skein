@@ -25,6 +25,7 @@ func (f *Fleets) Export(ctx context.Context, fleet, name string) (spec.EngineExp
 	if !paths.IsName(fleet) {
 		return spec.EngineExported{}, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, fleet)
 	}
+	defer f.caughtUp()
 	f.copying.RLock()
 	defer f.copying.RUnlock()
 	f.mu.Lock()

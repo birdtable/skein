@@ -38,6 +38,7 @@ var loopLeft = map[string]string{ //nolint:gochecknoglobals // the table the tes
 // socket, each with why it does not do it as a person does.
 var handedLeft = map[string]string{ //nolint:gochecknoglobals // the table the test reads
 	"internal/tooling/acceptance/budgetrun_test.go":    "measures the Engine and its worker on a database written for it, whose fleet no up made: a measurement, not a journey",
+	"internal/tooling/acceptance/enginerest_test.go":   "starts skein-engine over rows it seeded, with a stand-in worker that sleeps: it times when the Engine rests, and no up could seed that fleet",
 	"internal/tooling/acceptance/silentbudget_test.go": "measures what an Engine it starts three times costs with nothing to do, which an up's own calls would be counted in: a measurement, not a journey",
 }
 

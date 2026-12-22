@@ -280,6 +280,7 @@ CREATE TABLE IF NOT EXISTS engine_runs (
   last_seen_at BIGINT NOT NULL,
   stopped_at BIGINT,
   stop_reason TEXT CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  rested BIGINT NOT NULL DEFAULT 0 CHECK (rested IN (0, 1)),
   PRIMARY KEY (machine, started_at)
 );
 CREATE TABLE IF NOT EXISTS events (

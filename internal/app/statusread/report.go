@@ -90,6 +90,12 @@ type Agent struct {
 	Adopted           bool
 	// Several, BoundRuns and AdoptedDown are observed.Answer's, for the plan.
 	Several, BoundRuns, AdoptedDown bool
+	// NoSession is that no session record matched it and every record read:
+	// it runs nothing the runtime knows of, whatever else is unread.
+	NoSession bool
+	// LedgerDown is that its binding was read and the ledger was not, for
+	// the Engine being down alone: a state left unknown is unknown for that.
+	LedgerDown bool
 	// IdleSince is when an idle session went idle, zero when it is not idle
 	// or the record does not say: the hook events' word where they said
 	// idle, the record's otherwise.
@@ -155,6 +161,8 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 		ans := observe.Derive(a, p, r.Alive, in.Drift)
 		d := ans.Derived
 		s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
+		s.NoSession = len(mine) == 0 && p.Unreadable == 0
+		s.LedgerDown = ledgerDown(a, ledgerErr)
 		if ans.Unended {
 			s.Started = in.lastStart(lines, m.Name)
 		}
@@ -184,6 +192,12 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 	}
 	out.Others, out.Elsewhere = r.others(in.Folders, p.Unmatched)
 	return out
+}
+
+// ledgerDown is whether a's binding was read and its ledger was not, for the
+// Engine being down alone.
+func ledgerDown(a observed.Agent, ledgerErr error) bool {
+	return a.BindingErr == nil && errors.Is(ledgerErr, spec.ErrEngineDown)
 }
 
 // runtimeSays is a's state from the runtime's list or its records alone,

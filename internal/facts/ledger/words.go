@@ -23,9 +23,9 @@ const (
 	FailedAction = spec.LedgerFailed
 	Adopted      = spec.LedgerAdopted    // a session skein did not start, bound to an agent: its next start resumes it
 	Sent         = spec.LedgerSent       // a note posted to an agent's inbox by skein send: a watch round wakes it
-	WithYou      = "with-you"            // a park, stop or note held because the operator focused on the agent, or a held note's release
-	NoteLeft     = "note left held"      // a note posted to an agent skein did not wake, with why: it waits in the inbox for the agent's next start
-	Dropped      = "dropped"             // a held note taken out of an agent's inbox unread: withdrawn, replaced, expired or its ticket changed
+	WithYou      = spec.LedgerWithYou    // a park, stop or note held because the operator focused on the agent, or a held note's release
+	NoteLeft     = spec.LedgerNoteLeft   // a note posted to an agent skein did not wake, with why: it waits in the inbox for the agent's next start
+	Dropped      = spec.LedgerDropped    // a held note taken out of an agent's inbox unread: withdrawn, replaced, expired or its ticket changed
 	LastLinks    = "last answer"         // the links in a session's last answer, written just before its close
 	Cloned       = spec.LedgerCloned     // a repo's main clone made before the first start that needs it
 	Worktree     = spec.LedgerWorktree   // an agent's folder made before its start, the plan's line its reason
@@ -52,6 +52,9 @@ const (
 	// after a sweep: its bytes before and after, or why it did not run or
 	// failed, the file then as it was (CompactedLine).
 	Compacted = spec.LedgerCompacted
+	// Rested is the Engine's line for a stop of its own, nothing having
+	// needed it for the grace its reason names (RestedLine).
+	Rested = spec.LedgerRested
 	// Missed is the audit's line for an event the Engine was never told of,
 	// the agent's it was, its kind the reason's.
 	Missed = spec.LedgerMissed

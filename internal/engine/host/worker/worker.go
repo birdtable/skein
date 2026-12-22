@@ -1,5 +1,5 @@
 // Package worker is the Engine's one worker per fleet: it reads the fleets
-// it was handed, runs a worker for each, ends the worker of a fleet taken
+// it was handed each time they move, runs a worker for each, ends the worker of a fleet taken
 // off the list, and runs a worker that ended again after a pause while its
 // fleet is still listed. Each worker is a process of its own, so a fault in
 // one fleet's, an exit, a panic or a fatal error, ends that process alone:
@@ -47,8 +47,10 @@ type running struct {
 }
 
 // Run runs a worker for each fleet w.Fleets lists until ctx ends, and then
-// ends every worker and waits for each. A list that can't be read leaves
-// the workers as they were, and is said.
+// ends every worker and waits for each. It sleeps until w.Moved tells the
+// list moved or a worker is done for good, and reads the list again after
+// w.Every whatever was told. A list that can't be read leaves the workers as
+// they were, and is said.
 func Run(ctx context.Context, w spec.Workers) error {
 	c := pool{w}
 	if c.Program == "" || !filepath.IsAbs(c.Program) {
@@ -66,6 +68,7 @@ func Run(ctx context.Context, w spec.Workers) error {
 		}
 	}
 	workers := map[string]*running{}
+	done := make(chan struct{}, 1) // told as a worker is done, so its fleet, listed again meanwhile, has one again
 	defer func() {
 		for _, w := range workers {
 			w.end()
@@ -80,11 +83,13 @@ func Run(ctx context.Context, w spec.Workers) error {
 		if fleets, err := c.Fleets(); err != nil {
 			c.say("could not read the fleets: %v; every worker runs on as it was", err)
 		} else {
-			c.match(ctx, workers, fleets)
+			c.match(ctx, workers, fleets, done)
 		}
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-c.Moved:
+		case <-done:
 		case <-tick.C:
 		}
 	}
@@ -97,8 +102,9 @@ func Run(ctx context.Context, w spec.Workers) error {
 // ended is forgotten, so its fleet listed again has one again. Once ctx
 // has ended, no worker starts: a stop that came while match waited on a
 // worker's end has ended the others too, and fleets is the list from
-// before it.
-func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet) {
+// before it. Each worker it starts tells done, without waiting, once it is
+// done.
+func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet, done chan<- struct{}) {
 	listed := map[string]spec.Fleet{}
 	for _, f := range fleets {
 		listed[f.Name] = f
@@ -133,7 +139,13 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 		w := &running{fleet: f, end: end, done: make(chan struct{})}
 		workers[f.Name] = w
 		go func() {
-			defer close(w.done)
+			defer func() {
+				close(w.done)
+				select {
+				case done <- struct{}{}:
+				default: // a tell not taken yet stands for this one too
+				}
+			}()
 			c.keep(wctx, f, &w.held)
 		}()
 	}

@@ -159,42 +159,60 @@ func turns(d paths.Dirs, project string, now time.Time) (event.Read, error) {
 	return spec.ReadKind(src, project, event.TurnStart, from, now)
 }
 
-// Read is agent's state at now, from the hook events under d over the last
-// MaxFocus: a focus older than that has lapsed whatever its length. Events
-// that cannot be read hold the agent, and say so.
+// Taken is one read of a fleet's turn starts, over the MaxFocus before At,
+// for each reader of a focus that asks within moments of another.
+type Taken struct {
+	At     time.Time
+	events []event.Event
+	unread string
+}
+
+// Take reads project's turn starts at now, from the hook events under d
+// over the last MaxFocus: a focus older than that has lapsed whatever its
+// length.
+func Take(d paths.Dirs, project string, now time.Time) Taken {
+	r, err := turns(d, project, now)
+	t := Taken{At: now, events: r.Events, unread: strings.Join(r.Unread, "; ")}
+	if err != nil {
+		t.unread = err.Error()
+	}
+	return t
+}
+
+// Of is agent's state at now, def the default focus length. Events that
+// could not be read hold the agent, and say so.
+func (t Taken) Of(agent string, now time.Time, def time.Duration) State {
+	switch {
+	case def <= 0:
+		return State{}
+	case t.unread != "":
+		return State{With: true, Since: now, Until: now.Add(def), Unread: t.unread}
+	}
+	return Of(t.events, agent, now, def)
+}
+
+// Read is agent's state at now (Taken.Of), from a read of its own.
 func Read(d paths.Dirs, project, agent string, now time.Time, def time.Duration) State {
 	if def <= 0 {
 		return State{}
 	}
-	r, err := turns(d, project, now)
-	switch {
-	case err != nil:
-		return State{With: true, Since: now, Until: now.Add(def), Unread: err.Error()}
-	case len(r.Unread) > 0:
-		return State{With: true, Since: now, Until: now.Add(def), Unread: strings.Join(r.Unread, "; ")}
-	}
-	return Of(r.Events, agent, now, def)
+	return Take(d, project, now).Of(agent, now, def)
 }
 
-// ReadAll is the state of each of agents at now, from one read of the hook
-// events.
+// ReadAll is the state of each of agents at now that has one, from one read
+// of the hook events.
 func ReadAll(d paths.Dirs, project string, agents []string, now time.Time, def time.Duration) map[string]State {
-	out := make(map[string]State, len(agents))
 	if def <= 0 {
-		return out
+		return map[string]State{}
 	}
-	r, err := turns(d, project, now)
-	unread := ""
-	switch {
-	case err != nil:
-		unread = err.Error()
-	case len(r.Unread) > 0:
-		unread = strings.Join(r.Unread, "; ")
-	}
+	return Take(d, project, now).All(agents, now, def)
+}
+
+// All is Of for each of agents, those with no focus left out.
+func (t Taken) All(agents []string, now time.Time, def time.Duration) map[string]State {
+	out := make(map[string]State, len(agents))
 	for _, a := range agents {
-		if unread != "" {
-			out[a] = State{With: true, Since: now, Until: now.Add(def), Unread: unread}
-		} else if s := Of(r.Events, a, now, def); s.With {
+		if s := t.Of(a, now, def); s.With {
 			out[a] = s
 		}
 	}

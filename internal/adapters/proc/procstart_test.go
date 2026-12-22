@@ -2,13 +2,14 @@ package proc
 
 import (
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	goproc "github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A session's start text, written from its process, matches that process;
@@ -39,18 +40,17 @@ func TestABindingMatchesItsProcessAndNotAReusedPid(t *testing.T) {
 	}
 }
 
-// A child handed a secret argument: nothing the table records holds it.
+// A running child handed a secret argument: nothing the table records holds it.
 func TestTheTableRecordsNoArgument(t *testing.T) {
 	t.Parallel()
 	const marker = "zz-argument-marker-3544"
-	c := exec.CommandContext(t.Context(), "sleep", "30", marker)
-	if err := c.Start(); err != nil {
-		t.Skip("no sleep to start:", err)
-	}
-	defer func() { _ = c.Process.Kill(); _ = c.Wait() }()
+	c, start := child(t, marker)
 	tb, err := ReadTable()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := Alive(c.Process.Pid, start); got != spec.Yes {
+		t.Fatalf("the child %d was not running when the table was read: %v", c.Process.Pid, got)
 	}
 	p, ok := tb[c.Process.Pid]
 	if !ok {

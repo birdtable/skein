@@ -40,7 +40,7 @@ func Check(t *testing.T, programVar string, run func(context.Context) ([]byte, e
 	const one, other = "acme", "tidy"
 	dirs := map[string]string{one: isolate.TempDir(t), other: isolate.TempDir(t)}
 	for _, fleet := range []string{one, other, one} {
-		vars := append(os.Environ(), programVar+"="+exe, Says+"="+fleet) //nolint:forbidigo // the test's own, with the fleet's over it
+		vars := []string{programVar + "=" + exe, Says + "=" + fleet} // all a stand-in needs: nothing of this process's
 		out, err := run(environ.With(t.Context(), dirs[fleet], vars))
 		if err != nil {
 			t.Fatalf("%s: %v", fleet, err)
