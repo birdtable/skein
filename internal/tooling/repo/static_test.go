@@ -16,7 +16,7 @@ import (
 // clientCommands are the client's programs, which link no C code: skein,
 // and skein-plain, the build that holds the vendor out of the core. The
 // engine, skein-engine, links DuckDB through cgo and is not the client.
-func clientCommands() []string { return []string{"cmd/skein", "cmd/skein-plain"} }
+func clientCommands() []string { return []string{"cmd/skein", "cmd/skein-plain", "cmd/skein-hook"} }
 
 // cgoFaults is each package of module, under dir, that one of starts
 // reaches through the module's own imports and whose Go files import "C",
@@ -88,8 +88,9 @@ func hookGate(t *testing.T) string {
 
 // The client builds with no C code, and the gate holds it twice. The
 // hook-gate member's recipe, read as text, lists the C files of every
-// package cmd/skein and cmd/skein-plain link with cgo on, builds each with
-// CGO_ENABLED=0 and reads that back from each binary with go version -m.
+// package cmd/skein, cmd/skein-plain and cmd/skein-hook link with cgo on,
+// builds each with CGO_ENABLED=0 and reads that back from each binary with
+// go version -m, and times the small hook program, cmd/skein-hook.
 // And no package of the module that the client reaches imports "C", read
 // with go/parser: a planted one is named with the chain that links it, and
 // one only the engine reaches is not.
@@ -101,13 +102,17 @@ func TestTheBuildIsStaticAndPlainBuilds(t *testing.T) {
 	t.Parallel()
 	gate := hookGate(t)
 	for _, want := range []string{
-		"go list -deps", ".CgoFiles", "' ./cmd/skein ./cmd/skein-plain) &&",
+		"go list -deps", ".CgoFiles", "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook) &&",
 		"CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w\" -o {{.OUT}}/hook-gate{{exeExt}} ./cmd/skein &&",
 		"v=$(go version -m {{.OUT}}/hook-gate{{exeExt}}) &&",
 		`case "$v" in *CGO_ENABLED=0*) ;;`,
 		"CGO_ENABLED=0 go build -trimpath -o {{.OUT}}/skein-plain{{exeExt}} ./cmd/skein-plain &&",
 		"p=$(go version -m {{.OUT}}/skein-plain{{exeExt}}) &&",
 		`case "$p" in *CGO_ENABLED=0*) ;;`,
+		"CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w\" -o {{.OUT}}/skein-hook{{exeExt}} ./cmd/skein-hook &&",
+		"h=$(go version -m {{.OUT}}/skein-hook{{exeExt}}) &&",
+		`case "$h" in *CGO_ENABLED=0*) ;;`,
+		"hookbench -bin {{.OUT}}/skein-hook{{exeExt}}",
 	} {
 		if !strings.Contains(gate, want) {
 			t.Errorf("Taskfile.yml's hook-gate lacks %q", want)

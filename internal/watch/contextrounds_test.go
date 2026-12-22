@@ -107,3 +107,24 @@ func TestANoteWhoseRowWasNotWrittenIsHeldOnce(t *testing.T) {
 		t.Errorf("posted again after a lost write: the inbox holds %d notes, want 1: %+v", len(b.notes), b.notes)
 	}
 }
+
+// Only a running session has a context that grows: one held, parked, exited or
+// never started has nothing to write before a compaction, and its lead is not
+// woken for a count that never moves.
+//
+// What it costs when this fails: a lead is woken for an agent stopped days ago.
+func TestOnlyARunningSessionIsWarnedOfItsContext(t *testing.T) {
+	t.Parallel()
+	for _, s := range append(contract.All(), contract.Unknown) {
+		a := Agent{Name: "builder-2", Parent: "hub", State: s, ContextPast: t0, WarnShare: 80, PastShare: true, ContextWords: "context 270,000 of 300,000"}
+		got := 0
+		for _, f := range Assess(a, nil, t0, Defaults) {
+			if f.Kind == ContextNear {
+				got++
+			}
+		}
+		if want := map[bool]int{true: 1}[s.Running()]; got != want {
+			t.Errorf("%s with a high count: %d context warnings, want %d", s, got, want)
+		}
+	}
+}
