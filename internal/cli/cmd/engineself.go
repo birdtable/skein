@@ -27,9 +27,9 @@ import (
 )
 
 // RunEngine starts the Engine's program detached, its output added to log,
-// and is its process; cmd/skein wires it. Unwired, no Engine is started
+// and is its run; cmd/skein wires it. Unwired, no Engine is started
 // where no service runs it.
-var RunEngine func(program, log string, env []string) (int, error) //nolint:gochecknoglobals // wired by cmd/skein
+var RunEngine func(program, log string, env []string) (spec.EngineStarted, error) //nolint:gochecknoglobals // wired by cmd/skein
 
 // BringUp starts the Engine, which does not answer on door, and waits
 // spec.EngineStartWait for it. Its error wraps spec.ErrEngineDown and says
@@ -66,9 +66,9 @@ func seconds(took time.Duration) string { return fmt.Sprintf("%.1f s", took.Seco
 
 // bringUp is BringUp, its steps said through tell.
 func bringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor, tell teller) error {
-	err := startIt(ctx, d, tell)
+	ran, err := startIt(ctx, d, tell)
 	if err == nil {
-		err = door.Await(ctx, time.Now().Add(spec.EngineStartWait))
+		err = engine.AwaitRun(ctx, door, ran, d.State, time.Now().Add(spec.EngineStartWait))
 	}
 	if err != nil {
 		return fmt.Errorf("%w, and could not be started: %w. %s", spec.ErrEngineDown, err, reasons.StartIt())
@@ -91,36 +91,37 @@ func loadedUnit(ctx context.Context) string {
 }
 
 // startIt starts the Engine through its installed unit, or, with none, the
-// program beside this skein, each said as a change through tell.
-func startIt(ctx context.Context, d paths.Dirs, tell teller) error {
+// program beside this skein, each said as a change through tell. It is the
+// program's run, none where the unit's service has it.
+func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted, error) {
 	if l := launchd(); launchdHere && l != nil {
 		label := l.EngineLabel()
 		job, err := l.State(ctx, label)
 		if err != nil {
-			return fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
+			return spec.EngineStarted{}, fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
 		}
 		if job.Installed {
 			tell.change("start %s  the Engine, which does not answer on its socket", label)
 			if job.Phase == spec.PhaseRunning {
-				return nil
+				return spec.EngineStarted{}, nil
 			}
-			return l.Start(ctx, label)
+			return spec.EngineStarted{}, l.Start(ctx, label)
 		}
 	}
 	program, err := engineProgram()
 	if err != nil {
-		return err
+		return spec.EngineStarted{}, err
 	}
 	tell.change("start %s  the Engine, which does not answer and has no %s to start it", program, unitWord())
 	if RunEngine == nil || d.State == "" {
-		return errors.New("this skein can't start a program, or has no state folder")
+		return spec.EngineStarted{}, errors.New("this skein can't start a program, or has no state folder")
 	}
 	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
-	pid, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
+	ran, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
 	if err == nil {
-		tell.note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, pid, upWatchLine(), engineStopLine(false, false), log))
+		tell.note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, ran.PID, upWatchLine(), engineStopLine(false, false), log))
 	}
-	return err
+	return ran, err
 }
 
 // handUp is hand, where the Engine is down started first (bringUp) and c
