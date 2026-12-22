@@ -1,0 +1,2 @@
+body: '- The push gate now reads a folder and a program as Git Bash names them on Windows: `/c/repo` and `C:/repo` are the whole folder, and `git.exe` is git. It took such a folder as one below the session''s own, so a push of a roster that does not load went through, and a rule for `git push` did not hold `git.exe push`. A push from a folder only Git Bash knows, such as `/tmp/repo`, is refused there, and the refusal says how to name the folder. A deny rule or a job''s rule holds a program written with `.exe` or without.'
+time: 2026-12-22T13:30:00.000000+01:00

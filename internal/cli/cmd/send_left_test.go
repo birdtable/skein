@@ -52,3 +52,24 @@ func TestANoteLeftHeldForAStoppedAgentIsInTheLedger(t *testing.T) { //nolint:par
 		t.Fatalf("the ledger's lines for a note left held: %+v", left)
 	}
 }
+
+// A dry run of a send whose agent would not be woken says so and writes
+// nothing (R1): the ledger's line for a note left held is a posted note's.
+//
+// What it costs when this fails: the record names a note left waiting that
+// nobody sent, and each dry run adds one.
+func TestADryRunOfASendLeavesNoLineOfANoteLeftHeld(t *testing.T) { //nolint:paralleltest // serial: as above
+	t.Cleanup(inbox.Register())
+	p := newProject(t, parkRoster)
+	p.worktree(t, "builder")
+	if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "stop --all", fleetNow()); err != nil {
+		t.Fatal(err)
+	}
+	dryRun(t, true)
+	if out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "builder is not woken") {
+		t.Fatalf("the dry run: exit %d\n%s", code, out)
+	}
+	if ls, _, err := ledger.Read(envDirs(t), "acme"); err != nil || len(ls) != 0 {
+		t.Errorf("a dry run of a send wrote %+v to the ledger (%v)", ls, err)
+	}
+}

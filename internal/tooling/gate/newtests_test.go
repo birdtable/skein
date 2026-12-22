@@ -198,6 +198,32 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 	}
 }
 
+// go test's time of a test leaves out its parallel subtests, which run once
+// its own function has returned: a case of 30 s in parallel parts reads as 0 s.
+// Its run took at least its longest part, so it is a slow test, by run.
+//
+// What it costs when this fails: a slow test in parallel parts is run ten
+// times as a quick one, is cut off at the limit, and reads as a flake.
+func TestATestsTimeTakesInItsParallelSubtests(t *testing.T) {
+	t.Parallel()
+	r := readNewRun([]byte(strings.Join([]string{
+		`{"Action":"pass","Package":"p","Test":"TestParts/a","Elapsed":30}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts/b/deep","Elapsed":31}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts/b","Elapsed":0}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts","Elapsed":0}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts/a","Elapsed":2}`,
+		`{"Action":"fail","Package":"p","Test":"TestParts","Elapsed":0.5}`,
+		`{"Action":"pass","Package":"p","Test":"TestInTurn/a","Elapsed":3}`,
+		`{"Action":"pass","Package":"p","Test":"TestInTurn","Elapsed":7}`,
+	}, "\n")))
+	if r.longest["TestParts"] != 31 || r.took["TestParts"] != 33 {
+		t.Errorf("TestParts: longest %v s, all %v s, want 31 and 33", r.longest["TestParts"], r.took["TestParts"])
+	}
+	if r.longest["TestInTurn"] != 7 || r.took["TestInTurn"] != 7 {
+		t.Errorf("TestInTurn: longest %v s, all %v s, want its own 7", r.longest["TestInTurn"], r.took["TestInTurn"])
+	}
+}
+
 // Each run of each of new-tests' tests has the time a run is given, so the
 // go test over them holds count times it for each test: a load that slows
 // every run slows the check, and does not use up one shared time limit by
@@ -450,5 +476,62 @@ func TestAPackagesRunsEndAtALimitForEachOfItsTests(t *testing.T) {
 	if judgeNew("./p", []string{"TestQuick0"}, map[string]int{"TestQuick0": slowTestRuns}, readNewRun(nil), cutOff, o) != 1 ||
 		!strings.Contains(out.String(), "red: ./p TestQuick0 ran 0 of 2 times: go test ended at its limit of 1m30s") || strings.Contains(out.String(), "matched no test") {
 		t.Errorf("a run cut off at its limit:\n%s", out.String())
+	}
+}
+
+// The hosted run's parts together are the whole list of changed tests, each once, whatever the
+// number of parts, one with nothing to run included.
+//
+// What it costs when this fails: a changed test runs in no part, and the drain is green without it.
+func TestThePartsOfNewTestsHoldEachTestOnce(t *testing.T) {
+	t.Parallel()
+	tests := map[string][]string{"./a": {"TestOne", "TestTwo", "TestThree", "TestFour"}, "./b": {"TestOne"}}
+	for n := 1; n <= 7; n++ {
+		ran := map[string]int{}
+		for k := 1; k <= n; k++ {
+			p, ok := readPart(fmt.Sprintf("%d/%d", k, n))
+			if !ok {
+				t.Fatalf("part %d/%d is not read", k, n)
+			}
+			for pkg, names := range p.share(tests) {
+				for _, name := range names {
+					ran[pkg+" "+name]++
+				}
+			}
+		}
+		if len(ran) != countTests(tests) {
+			t.Errorf("%d parts run %d tests, want %d: %v", n, len(ran), countTests(tests), ran)
+		}
+		for name, times := range ran {
+			if times != 1 {
+				t.Errorf("%d parts run %s %d times", n, name, times)
+			}
+		}
+	}
+	for _, bad := range []string{"", "0/3", "4/3", "1", "a/b"} {
+		if _, ok := readPart(bad); ok {
+			t.Errorf("part %q is read", bad)
+		}
+	}
+}
+
+// A part whose share is empty says so and passes, running nothing.
+//
+// What it costs when this fails: a drain that changes one test is red in the other two parts.
+func TestAPartWithNoTestPasses(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	file := filepath.Join(dir, "p_test.go")
+	diff := filepath.Join(dir, "new-tests.diff")
+	for name, body := range map[string]string{file: "package p\n\nimport \"testing\"\n\nfunc TestOne(t *testing.T) {}\n", diff: "+++ b/" + file + "\n@@ -0,0 +1,5 @@\n"} {
+		if err := os.WriteFile(name, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(context.Context, []string) ([]byte, error) { return nil, errors.New("go test was run") }
+	var out, errs strings.Builder
+	code := newTests(t.Context(), dir, []string{"-part", "2/3", "-timeout", "60s", diff}, run, &lines{w: &out}, &lines{w: &errs})
+	if code != 0 || !strings.Contains(out.String(), "part 2 of 3: 0 of 1 changed tests") {
+		t.Errorf("exit %d:\n%s\n%s", code, out.String(), errs.String())
 	}
 }

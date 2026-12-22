@@ -29,7 +29,7 @@ import (
 // worker read too long ago.
 func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	t.Parallel()
-	run, kept := keptFleet(t)
+	run, _, kept := keptFleet(t)
 	r := run("send", "agent07", "the tests are green")
 	if !strings.Contains(r.Out(), "what runs, as the Engine's worker read it") {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
@@ -118,10 +118,10 @@ func firstLine(s string) string {
 // keptFleet is a machine with the roster of builder and 30 on-demand
 // agents, each with a folder in skein's state, handed to the Engine, once
 // its worker has kept a world a send plans from and weighed the folders: how
-// to run skein there, and the kept world's file. The first round's world is
-// not that one: the worker says who orchestrates the fleet and what it was
+// to run skein there, the environment it runs in, and the kept world's file.
+// The first round's world is not that one: the worker says who orchestrates the fleet and what it was
 // given after it, each a ledger line, which the next round's world has read.
-func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string) {
+func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]string, string) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -171,7 +171,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string) {
 			}
 		}
 	}
-	return run, kept
+	return run, env, kept
 }
 
 // levelWith is whether the world kept at path was read with every line of

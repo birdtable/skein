@@ -36,6 +36,11 @@ type HookAsk struct {
 	// and zero where it never does. An answer ready too near it may reach no
 	// one, so no record says it allowed.
 	By time.Time `json:"by,omitzero"`
+	// AloneAfter, above 0, asks for the answer a plain entry gives alone,
+	// the Engine's having been waited for that long: from local files, no
+	// row read or written. The Engine's own, never sent: a hook program
+	// answers alone itself.
+	AloneAfter time.Duration `json:"-"`
 }
 
 // HookCaller is what the launch put in the session's environment, each ""

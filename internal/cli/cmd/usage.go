@@ -33,6 +33,9 @@ func Usage(ctx context.Context, d paths.Dirs, o UsageOptions) int {
 	if t == nil || budgetsRefused(usage.BudgetFindings(t), &code) {
 		return code
 	}
+	if code := wakeForPart(ctx, d, "to read usage", o.JSON); code != 0 {
+		return code
+	}
 	a := usage.Ask{Tree: t, Now: time.Now()}
 	if EngineUsage != nil {
 		a.Engine = EngineUsage(d.State)

@@ -107,6 +107,7 @@ func TestTheHookAsksTheAskGuardWithAFreshPhase(t *testing.T) {
 // push fetches the phase.
 func TestTheHookFeedsTheGateWhatTheLineNeeds(t *testing.T) {
 	x := newFixture(t, "builder-2", "paused")
+	x.d.Remote = func(_ ctxT, dir string) (string, error) { return "acme/" + filepath.Base(dir), nil }
 	x.run("PreToolUse", GuardGate, bash("cd ../shop && git push -u origin HEAD"))
 	if r := denied(t, x); !strings.Contains(r, "the phase is paused (acme-12)") || !strings.Contains(r, "to acme/shop") {
 		t.Errorf("%q", r)

@@ -59,7 +59,7 @@ func (w wakeLedger) LedgerAfter(context.Context, string, string, uint64, io.Writ
 }
 
 // backup, export and verify, run by a person while the Engine is down,
-// have its unit started, say so in one line, and go on, except verify,
+// have its unit started, say so, and go on, except verify,
 // which has no --apply and starts nothing; an agent's run and
 // a dry run start nothing, and end as the Engine down ends.
 //
@@ -67,6 +67,7 @@ func (w wakeLedger) LedgerAfter(context.Context, string, string, uint64, io.Writ
 // the Engine it needs could have been started, or an agent's command
 // starting the Engine, which only a person does.
 func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
+	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
 	roster := filepath.Join(root, "skein.toml")
@@ -101,8 +102,12 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 				out, code := capture(t, func() int { return c.run(unit) })
 				switch {
 				case c.name == "verify": // it has no --apply, so it never starts the Engine, and says which command does
-					if unit.starts != 0 || code != 4 || saysStart.MatchString(out) || !strings.Contains(out, "skein engine start --apply starts it") {
-						t.Errorf("verify: exit %d, %d starts, want 4 and none, naming skein engine start --apply:\n%s", code, unit.starts, out)
+					if unit.starts != 0 || code != 4 || saysStart.MatchString(out) || !strings.Contains(out, "skein engine start starts it") {
+						t.Errorf("verify: exit %d, %d starts, want 4 and none, naming skein engine start:\n%s", code, unit.starts, out)
+					}
+				case who == "person" && c.name == "export": // a read of the past: its start is one line (wakeForPast)
+					if code != 0 || unit.starts != 1 || !strings.Contains(out, "Engine started to read the records (") {
+						t.Errorf("exit %d, %d starts, want 0 and one, said:\n%s", code, unit.starts, out)
 					}
 				case who == "person" && (code != 0 || unit.starts != 1 || !saysStart.MatchString(out)):
 					t.Errorf("exit %d, %d starts, want 0 and one, said:\n%s", code, unit.starts, out)

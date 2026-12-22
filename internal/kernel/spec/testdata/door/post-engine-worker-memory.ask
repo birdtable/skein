@@ -21,6 +21,7 @@ rounds[].children int64
 rounds[].starts map[string]int64 omitempty
 rounds[].unread []string omitempty
 rounds[].failed string omitempty
+rounds[].waits string omitempty
 served []spec.EngineRound omitempty
 served[].at time.Time
 served[].why string
@@ -38,6 +39,7 @@ served[].children int64
 served[].starts map[string]int64 omitempty
 served[].unread []string omitempty
 served[].failed string omitempty
+served[].waits string omitempty
 audit *spec.EngineAudit omitempty
 audit.audits int
 audit.last_at *time.Time omitempty

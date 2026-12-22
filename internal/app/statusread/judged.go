@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/unsent"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A HeldInbox is one agent's notes waiting undelivered: how many and since
@@ -52,7 +53,7 @@ func (r Reader) Judged(agents []string, since, now time.Time) Judged {
 	if err != nil {
 		j.UnsentErr = err.Error()
 	}
-	lines, bad, err := ledger.Read(r.Dirs, r.Project)
+	lines, bad, err := ledger.ReadPick(r.Dirs, r.Project, spec.LedgerPick{Since: since, Actions: []string{ledger.Started}})
 	switch {
 	case err != nil:
 		j.LedgerErr = err.Error()

@@ -168,7 +168,7 @@ func TestDoctorNamesAPluginThatRunsAnotherSkein(t *testing.T) {
 	if err := (claude.Plugin{}).WritePlugin(filepath.Join(envDirs(t).Data, "plugins", "claude-0123456789ab"), hook.Plugin(gone)); err != nil {
 		t.Fatal(err)
 	}
-	r := readPlugins(envDirs(t))
+	r := readPlugins(t.Context(), envDirs(t))
 	if r.Installed != m.installed || r.From != "PATH" || r.Machine != m.candidate {
 		t.Errorf("read: %+v", r)
 	}
@@ -207,7 +207,7 @@ func TestASkeinPathThatDoesNotRunFailsClosed(t *testing.T) {
 	if _, _, err := startPlugin(envDirs(t)); err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a start's plugin: %v", err)
 	}
-	if w := strings.Join(pluginWarnings(envDirs(t), readPlugins(envDirs(t))), "\n"); !strings.Contains(w, want) {
+	if w := strings.Join(pluginWarnings(envDirs(t), readPlugins(t.Context(), envDirs(t))), "\n"); !strings.Contains(w, want) {
 		t.Errorf("doctor: %s", w)
 	}
 }

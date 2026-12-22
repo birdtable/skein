@@ -3,8 +3,8 @@
 package store
 
 // Each agent's agent_state row as the fold of what the Engine is told: the
-// round's sight of it, a ledger line of its start, park or close, and its
-// session's start and end. Each is a mark at its time, found by its id; the
+// round's sight of it, a ledger line of its start, park or close, its
+// session's start and end, and its session's process ending. Each is a mark at its time, found by its id; the
 // row is what an agent's marks say in their order, so the same marks, come
 // in any order and any number of times, write the same row.
 
@@ -37,7 +37,7 @@ const (
 	markParked
 	// markClosed is a close: the agent stopped, with no session.
 	markClosed
-	// markEnded is a session's end: an agent that ran stopped; a parked one
+	// markEnded is a session's end, or its process's: an agent that ran stopped; a parked one
 	// stays parked, its end the park's.
 	markEnded
 )
@@ -74,10 +74,15 @@ type agentMarks struct {
 	based bool
 }
 
+// holds is whether a mark of id is among the marks.
+func (a *agentMarks) holds(id string) bool {
+	return slices.ContainsFunc(a.marks, func(h agentMark) bool { return h.id == id })
+}
+
 // add puts m among the marks in its order, and is false when its id is held:
 // a mark given again changes nothing.
 func (a *agentMarks) add(m agentMark) bool {
-	if slices.ContainsFunc(a.marks, func(h agentMark) bool { return h.id == m.id }) {
+	if a.holds(m.id) {
 		return false
 	}
 	i, _ := slices.BinarySearchFunc(a.marks, m, func(h, m agentMark) int {
@@ -175,11 +180,21 @@ func (a *agentMoves) of(project, agent string) *agentMarks {
 // move takes m in for agent of project and writes the row its marks then
 // say in tx, which a mark already held, or marks that make no row yet, leave
 // as it is. An agent's first mark since the writer opened reads its row in
-// first, as the mark it was then.
+// first, as the mark it was then. A mark is held only while its row is: one
+// whose transaction does not commit is let go with it.
 func (w *Writer) move(ctx context.Context, tx *sql.Tx, project, agent string, m agentMark) error {
 	w.moves.mu.Lock()
 	defer w.moves.mu.Unlock()
 	marks := w.moves.of(project, agent)
+	if marks.based && marks.holds(m.id) {
+		return nil
+	}
+	was := agentMarks{marks: slices.Clone(marks.marks), seen: marks.seen, based: marks.based}
+	onRollback(ctx, func() {
+		w.moves.mu.Lock()
+		defer w.moves.mu.Unlock()
+		*marks = was
+	})
 	if !marks.based {
 		row, ok, err := heldRow(ctx, tx, project, agent)
 		if err != nil {
