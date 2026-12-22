@@ -253,7 +253,7 @@ artifact. publish checks out and builds nothing: it holds the tag to the commit 
 each asset to `checksums.txt`, and `gh release create` publishes them. Its only credential is the
 workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone: every module and tool the call fetches
 is public, hatch among them, and the run fails by name when hatch can't be fetched. The token is CI's,
-and the binary holds none (R6). The call and every action in it are pinned to a full commit sha. The Mac keeps `task verify`. `task release-snapshot` is a dry build into
+and the binary holds none (R6). birdtable/ci is called at main in every workflow, so a fix there reaches the next run, and an outside action is pinned to a full commit sha. The Mac keeps `task verify`. `task release-snapshot` is a dry build into
 `dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
 step, is only a draft, which a person deletes: that is the control for a change to the workflow, and the gate after a switch (`tag.yml` makes it as it makes the real tag).
 Publish then asks GitHub for the release it made, with nine assets.
