@@ -86,16 +86,16 @@ type candidate struct {
 
 // word is c's status in a person's words, with how many start with it.
 func (c candidate) word() string {
-	w := "off"
+	w := wordOff
 	switch {
 	case c.Status == StatusDown:
-		w = "down"
+		w = wordDown
 	case c.Status == StatusHeld:
 		w = "held by you"
 	case c.Status == StatusQueued && c.waitsFor != "":
 		w = "queued · waits for " + c.waitsFor
 	case c.Status == StatusQueued:
-		w = "queued"
+		w = wordQueued
 	case c.Status == StatusUnread:
 		w = wordUnread
 	case c.OnDemand:

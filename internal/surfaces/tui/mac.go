@@ -141,7 +141,7 @@ func (m *Model) engineDownRow(r MacRow) MacRow {
 		r.Text, page.Edge = "not running · no agent is open", wordNotRunning
 		top = []MacLine{{Text: "No agent is open. Whether a start waits is unread until the Engine runs. Starting an agent starts it."}, {Text: w.EngineEnded}}
 	case n > 0:
-		r.Text, r.Attn, page.Edge = "down · "+strconv.Itoa(n)+" agents' tool calls are refused", true, "down"
+		r.Text, r.Attn, page.Edge = "down · "+strconv.Itoa(n)+" agents' tool calls are refused", true, wordDown
 		if n == 1 {
 			r.Text = "down · 1 agent's tool calls are refused"
 		}

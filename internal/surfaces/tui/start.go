@@ -17,7 +17,10 @@ import (
 // The words more than one screen says.
 const (
 	wordReading = "reading…" // a reading not back yet
-	wordUnread  = "unread"   // a reading that failed: never none or off (R5)
+	wordDown    = "down"
+	wordQueued  = "queued"
+	wordOff     = "off"
+	wordUnread  = "unread" // a reading that failed: never none or off (R5)
 )
 
 // rosterMsg is a roster read.

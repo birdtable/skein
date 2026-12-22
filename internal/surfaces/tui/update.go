@@ -39,19 +39,31 @@ func (m *Model) read(counts bool) tea.Cmd {
 }
 
 // Init asks the terminal for its ground, so the look draws each role's half for
-// it, and reads the fleets and the Engine at once.
-func (m *Model) Init() tea.Cmd { return tea.Batch(tea.RequestBackgroundColor, m.read(false)) }
+// it, and reads the fleets and the Engine at once, and what happened in the fleet
+// it opens on.
+func (m *Model) Init() tea.Cmd {
+	return tea.Batch(tea.RequestBackgroundColor, m.read(false), m.readSince())
+}
 
 // Update takes the terminal's size and ground, the world as read, an error for
 // the error line, and does what the keymap says of a key: quits, moves the
 // selection, or opens and closes the help overlay. A world without its counts
 // asks for them, and one with them asks again after readEvery. A fleet's
-// overview left has its warnings seen.
+// overview left, or the app quit on it, has its warnings seen and its last
+// look moved; one opened reads what happened since.
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
-	was := m.Fleet()
+	was, on := m.Fleet(), m.screen
 	cmd := m.update(msg)
-	if was != "" && m.Fleet() != was {
+	if was != "" && (m.Fleet() != was || m.quitting) {
 		m.leave(was)
+		if mark := m.mark(was); m.quitting && mark != nil {
+			return tea.Sequence(mark, cmd)
+		} else if mark != nil {
+			cmd = tea.Batch(cmd, mark)
+		}
+	}
+	if m.screen == ScreenFleet && !m.quitting && (on != ScreenFleet || was != m.Fleet()) {
+		return tea.Batch(cmd, m.readSince())
 	}
 	return cmd
 }
@@ -73,7 +85,11 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.screen == ScreenStart || m.screen == ScreenStarting {
 			return tea.Batch(m.read(true), m.readRoster())
 		}
-		return m.read(true)
+		return tea.Batch(m.read(true), m.readSince())
+	case sinceMsg:
+		if msg.since.Fleet == m.Fleet() {
+			m.since = msg.since
+		}
 	case engineMsg:
 		return m.startedEngine(msg)
 	case rosterMsg:
@@ -130,6 +146,7 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 func (m *Model) press(a keys.Action) tea.Cmd {
 	switch a {
 	case keys.Quit:
+		m.quitting = true
 		return tea.Quit
 	case keys.ToggleHelp:
 		m.help = !m.help

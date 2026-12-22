@@ -37,7 +37,7 @@ func (w World) restRows(f Fleet) []widgets.PanelRow {
 	states := []struct {
 		n        int
 		word, do string
-	}{{f.Down, "down", again}, {queued, "queued", starts}, {f.Off, "off", asked}}
+	}{{f.Down, wordDown, again}, {queued, wordQueued, starts}, {f.Off, wordOff, asked}}
 	width := 0
 	for _, s := range states {
 		if s.n > 0 {

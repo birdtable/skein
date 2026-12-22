@@ -80,11 +80,15 @@ func needOf(n api.NeedsYou) tui.Need {
 	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: reason, Since: n.Since}
 }
 
+// answerThere is what a person does where only the agent's own session takes
+// the answer.
+const answerThere = "answer in its session"
+
 // needDoes is what a person does about each need whose own words don't say.
 var needDoes = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed table, read by needOf
-	contract.NeedPermission: "answer in its session",
-	contract.NeedQuestion:   "answer in its session",
-	contract.NeedLogin:      "answer in its session",
+	contract.NeedPermission: answerThere,
+	contract.NeedQuestion:   answerThere,
+	contract.NeedLogin:      answerThere,
 	contract.NeedStalled:    "nudge it or look",
 }
 

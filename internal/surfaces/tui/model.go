@@ -76,6 +76,9 @@ type Model struct {
 	engine        engineStart // the Engine's start, asked for from an overview
 	run           starting    // the start asked for, from ↵ to its end
 	stop          stopping    // the Engine's stop asked for, from ↵ to its end
+	looks         Looks       // reads and moves the last look; empty, the app says nothing of it
+	quitting      bool        // q was pressed: the program is on its way out
+	since         Since       // what happened in the fleet on show since then, as last read
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing

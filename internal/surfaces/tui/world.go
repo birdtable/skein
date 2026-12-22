@@ -262,7 +262,7 @@ func (w World) running(f Fleet) string {
 	for _, part := range []struct {
 		n    int
 		word string
-	}{{f.Queued, "queued"}, {f.Off, "off"}, {f.Down, "down"}, {f.Unread, wordUnread}} {
+	}{{f.Queued, wordQueued}, {f.Off, wordOff}, {f.Down, wordDown}, {f.Unread, wordUnread}} {
 		if part.n > 0 {
 			s += " · " + strconv.Itoa(part.n) + " " + part.word
 		}
