@@ -93,7 +93,7 @@ func ownAndWait(t *testing.T, state string) {
 func TestARestartedEngineOwnsTheFleetAKilledOneOwned(t *testing.T) {
 	t.Parallel()
 	state := testkit.ShortDir(t)
-	killAt(t, killMarker, "engine-owns", state)
+	killAt(t, "engine-owns", state)
 
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()

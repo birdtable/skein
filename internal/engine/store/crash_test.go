@@ -125,7 +125,7 @@ func TestAKilledWriterKeepsWhatCommittedAndNothingOfItsOpenWrite(t *testing.T) {
 		t.Run(step, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(isolate.TempDir(t), "record.duckdb")
-			killAt(t, killMarker, step, path)
+			killAt(t, step, path)
 
 			w, err := OpenWriter(t.Context(), path)
 			if err != nil {
@@ -191,7 +191,7 @@ func handAndWait(t *testing.T, state string) {
 func TestAKilledEngineKeepsTheFleetsItListed(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
-	killAt(t, killMarker, "after-a-hand", state)
+	killAt(t, "after-a-hand", state)
 
 	w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: state})
 	if err != nil {
