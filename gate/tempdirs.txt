@@ -10,7 +10,7 @@
 # meant. gate tempdirs, on every branch push, reads each row's file and each changed test file:
 # above its row is red, naming the helper, and below its row is red too, so this list only falls
 # (lower or remove the row in the change that removes the calls).
-1 cmd/skein/wire_claude_test.go
+1 cmd/internal/wire/wire_claude_test.go
 2 cmd/skein/wire_dirs_test.go
 1 internal/adapters/account/fixture_test.go
 3 internal/adapters/account/homediff_test.go

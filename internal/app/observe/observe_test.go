@@ -36,7 +36,7 @@ const (
 )
 
 // The view reads transcripts and record files through what the binary
-// wires (cmd/skein/wire_transcript.go, wire_claude.go).
+// wires (cmd/internal/wire/wire_transcript.go, wire_claude.go).
 func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wires it
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterSessionFiles(runclaude.SessionFiles{})

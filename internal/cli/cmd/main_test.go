@@ -63,10 +63,10 @@ var configs configfake.ByState
 func TestMain(m *testing.M) {
 	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
 	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/internal/wire/wire_claude.go)
 	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/internal/wire/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})
