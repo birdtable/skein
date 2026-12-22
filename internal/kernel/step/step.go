@@ -34,10 +34,14 @@ type key struct{}
 
 // step is one Run's.
 type step struct {
+	in  *step // the step it was run in, nil for none
 	end context.CancelCauseFunc
 
 	mu     sync.Mutex
 	left   bool
+	fault  *Panic // the first panic of a goroutine of it
+	told   bool   // Run has returned, with fault or without one
+	after  func(*Panic)
 	acts   int
 	holds  map[int]func()
 	next   int
@@ -52,12 +56,16 @@ func from(ctx context.Context) *step {
 
 // Limits are a step's.
 type Limits struct {
-	// Limit is how long a step may run, and Grace how long it has to return
-	// once its context has ended.
+	// Limit is how long a step may run, 0 for one with no end of its own, as
+	// a fleet's loop, and Grace how long it has to return once its context
+	// has ended.
 	Limit, Grace time.Duration
 	// Late, when not nil, is told that the step is left with acts of it still
 	// in flight, which Run waits for: its fleet has no work until they end.
 	Late func(acts int)
+	// After, when not nil, is told each panic that Run's own error does not
+	// say: one of a goroutine still running once Run has returned, or a second.
+	After func(*Panic)
 }
 
 // Run runs do as a step and returns once it ended, with its error or the
@@ -66,27 +74,34 @@ type Limits struct {
 // behind. Run returns only once no act of the step is in flight and its
 // locks are let go, so its fleet's work is safe to start again; the error of
 // a step past its limit is ErrLeft.
+//
+// A step run in another's, a round in its fleet's loop, ends alone, and acts
+// only where the other may too.
 func Run(ctx context.Context, l Limits, do func(context.Context) error) error {
 	sctx, end := context.WithCancelCause(ctx)
 	defer end(nil)
-	s := &step{end: end, holds: map[int]func(){}, quiet: make(chan struct{})}
+	s := &step{in: from(ctx), end: end, after: l.After, holds: map[int]func(){}, quiet: make(chan struct{})}
 	sctx = context.WithValue(sctx, key{}, s)
 	done := make(chan error, 1)
 	go func() { done <- Guard(sctx, func() error { return do(sctx) })() }()
 	ended := func(err error) error {
 		end(nil) // a goroutine it started and did not wait for ends too, and acts no more
 		s.leave(l.Late)
-		if p, ok := errors.AsType[*Panic](context.Cause(sctx)); ok {
+		if p := s.failed(); p != nil {
 			return p // a child's panic, which do may have taken for a cancel
 		}
 		return err
 	}
-	timer := time.NewTimer(l.Limit)
-	defer timer.Stop()
+	var over <-chan time.Time // nil never comes
+	if l.Limit > 0 {
+		timer := time.NewTimer(l.Limit)
+		defer timer.Stop()
+		over = timer.C
+	}
 	select {
 	case err := <-done:
 		return ended(err)
-	case <-timer.C:
+	case <-over:
 		end(fmt.Errorf("%w (%s)", ErrLeft, l.Limit))
 	case <-sctx.Done(): // told to stop, or a child panicked
 	}
@@ -105,20 +120,25 @@ func Run(ctx context.Context, l Limits, do func(context.Context) error) error {
 	if !errors.Is(why, ErrLeft) {
 		why = errors.Join(ErrLeft, why)
 	}
+	if p := s.failed(); p != nil && !errors.Is(why, p) {
+		why = errors.Join(why, p)
+	}
 	return why
 }
 
 // Guard is do for a goroutine of ctx's step, as errgroup's Go takes one: a
-// panic in it ends the step, and is its error. Outside a step the panic is
-// still recovered, and is the error.
+// panic in it ends the step, and is its error. Outside a step it is do, and a
+// panic ends the process: nothing there would say that a read was lost.
 func Guard(ctx context.Context, do func() error) func() error {
+	s := from(ctx)
+	if s == nil {
+		return do
+	}
 	return func() (err error) {
 		defer func() {
 			if v := recover(); v != nil {
 				p := &Panic{Value: v, Stack: debug.Stack()}
-				if s := from(ctx); s != nil {
-					s.end(p)
-				}
+				s.fail(p)
 				err = p
 			}
 		}()
@@ -132,27 +152,67 @@ func Go(ctx context.Context, do func()) {
 }
 
 // Act runs do, a launch, a stop, a typed line or a write, where ctx's step
-// may still act, and is ErrLeft with nothing done once the step is left.
-// Outside a step, as in a command a person runs, it is do.
-func Act(ctx context.Context, do func() error) error {
-	s := from(ctx)
+// may still act. Nothing is done once the step is left, ErrLeft, or once a
+// goroutine of it panicked, which is the error: what that one was to read is
+// missing, and the step's own work can't tell. Outside a step, as in a
+// command a person runs, it is do.
+//
+// An act made under the context do is given is part of this one, and is let
+// in as long as this one runs: a launch let in is followed by its record,
+// though the step was left between the two.
+func Act(ctx context.Context, do func(context.Context) error) error {
+	return from(ctx).act(ctx, do)
+}
+
+type actKey struct{}
+
+// act is one act of a step let in, and the act it is part of.
+type act struct {
+	of   *step
+	over bool // of.mu
+	in   *act
+}
+
+// act is do as an act of s and of each step s was run in.
+func (s *step) act(ctx context.Context, do func(context.Context) error) error {
 	if s == nil {
-		return do()
+		return do(ctx)
 	}
+	in, _ := ctx.Value(actKey{}).(*act)
+	a := &act{of: s, in: in}
+	if err := s.enter(in); err != nil {
+		return err
+	}
+	defer s.exit(a)
+	return s.in.act(context.WithValue(ctx, actKey{}, a), do)
+}
+
+// enter counts an act of s in, or says why s has none: in is the act it is
+// part of, nil for none.
+func (s *step) enter(in *act) error {
 	s.mu.Lock()
-	if s.left {
-		s.mu.Unlock()
-		return ErrLeft
+	defer s.mu.Unlock()
+	for in != nil && in.of != s {
+		in = in.in
+	}
+	if in == nil || in.over {
+		switch {
+		case s.left:
+			return ErrLeft
+		case s.fault != nil:
+			return s.fault
+		}
 	}
 	s.acts++
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		s.acts--
-		s.settle()
-	}()
-	return do()
+	return nil
+}
+
+func (s *step) exit(a *act) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a.over = true
+	s.acts--
+	s.settle()
 }
 
 // Hold gives ctx's step a lock it took: release runs once, at the call of
@@ -179,6 +239,30 @@ func Hold(ctx context.Context, release func()) (letGo func(), err error) {
 		s.mu.Unlock()
 		once()
 	}, nil
+}
+
+// fail ends the step by p, its first panic, or tells after of one Run's error
+// does not say.
+func (s *step) fail(p *Panic) {
+	s.mu.Lock()
+	unsaid := s.told || s.fault != nil
+	if !unsaid {
+		s.fault = p
+	}
+	s.mu.Unlock()
+	s.end(p)
+	if unsaid && s.after != nil {
+		s.after(p)
+	}
+}
+
+// failed is the panic that ended the step, nil where none did, as Run
+// returns: a later one is after's.
+func (s *step) failed() *Panic {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.told = true
+	return s.fault
 }
 
 // leave has every later act refused, and waits for those in flight, telling

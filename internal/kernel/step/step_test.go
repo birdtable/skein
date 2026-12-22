@@ -3,6 +3,7 @@ package step
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -58,10 +59,10 @@ func TestAStepLeftBehindCanNeverActAgain(t *testing.T) {
 				t.Error(err)
 			}
 			Go(ctx, func() {
-				_ = Act(ctx, func() error { time.Sleep(2 * time.Minute); acted++; return nil }) //nolint:errcheck // it was let in
+				_ = Act(ctx, func(context.Context) error { time.Sleep(2 * time.Minute); acted++; return nil }) //nolint:errcheck // it was let in
 			})
 			<-letGo // deaf to ctx
-			after <- Act(ctx, func() error { acted++; return nil })
+			after <- Act(ctx, func(context.Context) error { acted++; return nil })
 			_, err := Hold(ctx, func() {})
 			after <- err
 			return nil
@@ -104,7 +105,7 @@ func TestAStepThatEndsInTimeIsItsOwnError(t *testing.T) {
 			if _, err := Hold(ctx, func() { released++ }); err != nil { // never let go by the step
 				return err
 			}
-			return Act(ctx, func() error { return own })
+			return Act(ctx, func(context.Context) error { return own })
 		})
 		if !errors.Is(err, own) || errors.Is(err, ErrLeft) || released != 2 {
 			t.Errorf("the step: %v, %d locks let go, want its own error and 2", err, released)
@@ -112,8 +113,155 @@ func TestAStepThatEndsInTimeIsItsOwnError(t *testing.T) {
 		if err := Run(t.Context(), limits, func(ctx context.Context) error { <-ctx.Done(); return nil }); !errors.Is(err, ErrLeft) {
 			t.Errorf("a step that heeds its limit: %v, want it said as past it", err)
 		}
-		if err := Act(t.Context(), func() error { return own }); !errors.Is(err, own) {
+		if err := Act(t.Context(), func(context.Context) error { return own }); !errors.Is(err, own) {
 			t.Errorf("an act outside a step: %v", err)
+		}
+	})
+}
+
+// Once a goroutine of a step panicked, the step acts no more, though its own
+// work goes on with what that goroutine did not read, and the step's error
+// is the panic, one that came after its context had ended included.
+//
+// What it costs when this fails: a session list that lost one home to a
+// panic reads as no session there, and the round starts its agents again.
+func TestAStepActsNoMoreOnceAGoroutinePanicked(t *testing.T) {
+	t.Parallel()
+	for name, first := range map[string]func(context.CancelFunc){
+		"while it runs":            func(context.CancelFunc) {},
+		"after it was told to end": func(stop context.CancelFunc) { stop() },
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			acted := false
+			var refused error
+			err := Run(ctx, limits, func(ctx context.Context) error {
+				var wg sync.WaitGroup
+				wg.Go(func() {
+					first(stop)
+					_ = Guard(ctx, func() error { panic("planted") })() //nolint:errcheck // the step says it
+				})
+				wg.Wait()
+				refused = Act(ctx, func(context.Context) error { acted = true; return nil })
+				return nil
+			})
+			if _, ok := errors.AsType[*Panic](refused); !ok || acted {
+				t.Errorf("%s: the act after the panic: %v, done %v; want it refused by the panic", name, refused, acted)
+			}
+			if _, ok := errors.AsType[*Panic](err); !ok {
+				t.Errorf("%s: the step ended with %v, want the panic", name, err)
+			}
+		})
+	}
+}
+
+// A round run in its fleet's loop, a step with no limit, ends alone by its
+// own panic, and the next round acts; once the loop itself has faulted, a
+// round of it acts no more.
+//
+// What it costs when this fails: one bad round ends its fleet for good, or a
+// fleet that was let go still starts agents from a round it had running.
+func TestARoundEndsAloneAndActsOnlyWhileItsLoopMay(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		acted := 0
+		act := func(ctx context.Context) error { return Act(ctx, func(context.Context) error { acted++; return nil }) }
+		err := Run(t.Context(), Limits{Grace: time.Second}, func(loop context.Context) error {
+			time.Sleep(24 * time.Hour) // the loop has no limit of its own
+			if err := Run(loop, limits, func(context.Context) error { panic("a round's") }); err == nil {
+				t.Error("the round's panic was not its error")
+			}
+			if err := Run(loop, limits, act); err != nil || acted != 1 {
+				t.Errorf("the round after it: %v, %d acts, want one", err, acted)
+			}
+			return Run(loop, limits, func(round context.Context) error {
+				_ = Guard(loop, func() error { panic("the loop's") })() //nolint:errcheck // the loop says it
+				if err := act(round); err == nil || acted != 1 {
+					t.Errorf("a round of a loop that faulted: %v, %d acts, want it refused", err, acted)
+				}
+				return nil
+			})
+		})
+		if p, ok := errors.AsType[*Panic](err); !ok || p.Value != "the loop's" {
+			t.Errorf("the loop ended with %v, want its own panic", err)
+		}
+	})
+}
+
+// Outside a step a panic is not taken: it ends the process, as it did.
+//
+// What it costs when this fails: a person's command goes on with a list that
+// lost a home, saying nothing, and starts an agent that runs.
+func TestOutsideAStepAPanicIsNotTaken(t *testing.T) {
+	t.Parallel()
+	defer func() {
+		if v := recover(); v != "planted" {
+			t.Errorf("recovered %v, want the panic to pass Guard", v)
+		}
+	}()
+	err := Guard(t.Context(), func() error { panic("planted") })()
+	t.Errorf("Guard took the panic: %v", err)
+}
+
+// Every panic of a step is said: the first is its error, a second, and one
+// of a goroutine that went on after the step was left, go to After.
+//
+// What it costs when this fails: a fault in a round left behind is seen by
+// nobody, and the fleet it belongs to reads as healthy.
+func TestEveryPanicOfAStepIsSaid(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var after []any
+		l := limits
+		l.After = func(p *Panic) { after = append(after, p.Value) }
+		err := Run(t.Context(), l, func(ctx context.Context) error {
+			Go(ctx, func() { panic("first") })
+			Go(ctx, func() { time.Sleep(100 * time.Millisecond); panic("second") })
+			time.Sleep(time.Hour) // deaf to ctx
+			panic("late")
+		})
+		if p, ok := errors.AsType[*Panic](err); !ok || p.Value != "first" || !errors.Is(err, ErrLeft) {
+			t.Errorf("the step's error: %v, want the first panic and that it was left", err)
+		}
+		time.Sleep(2 * time.Hour)
+		synctest.Wait()
+		if len(after) != 2 || after[0] != "second" || after[1] != "late" {
+			t.Errorf("told after: %v, want the second and the late one", after)
+		}
+	})
+}
+
+// A launch let in is followed by its record, though its step was left while
+// it ran; the same write made on its own by then is refused, and so is one
+// under the launch's context once the launch has ended.
+//
+// What it costs when this fails: an agent runs that no ledger line says was
+// started, or a round left behind writes over the one after it.
+func TestAnActsRecordIsPartOfIt(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		wrote := map[string]error{}
+		write := func(ctx context.Context, what string) {
+			wrote[what] = Act(ctx, func(context.Context) error { return nil })
+		}
+		done := make(chan struct{})
+		err := Run(t.Context(), limits, func(ctx context.Context) error {
+			defer close(done)
+			var launch context.Context
+			err := Act(ctx, func(actx context.Context) error {
+				launch = actx
+				time.Sleep(2 * time.Minute) // past the limit and its grace
+				write(ctx, "alone")
+				write(actx, "its record")
+				return nil
+			})
+			write(launch, "after it")
+			return err
+		})
+		<-done
+		if !errors.Is(err, ErrLeft) || wrote["its record"] != nil || !errors.Is(wrote["alone"], ErrLeft) || !errors.Is(wrote["after it"], ErrLeft) {
+			t.Errorf("the step: %v; the writes: %v; want its record alone let in", err, wrote)
 		}
 	})
 }
