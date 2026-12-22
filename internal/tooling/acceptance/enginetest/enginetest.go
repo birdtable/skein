@@ -154,6 +154,31 @@ func stopEngine(t *testing.T, dir string, env map[string]string, pid int, born g
 	}
 }
 
+// PutsBackSocket has the record of the Engine's socket in state, skein's
+// state folder, put back as it is now when t ends, for a case about to name
+// a socket of its own there: the Engine Start gave the case is stopped by a
+// skein that finds it by this record. Call it after Start, whose stop then
+// comes later.
+func PutsBackSocket(t *testing.T, state string) {
+	t.Helper()
+	record := filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketRecord)
+	was, err := os.ReadFile(record) //nolint:gosec // the test's own state folder
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	none := err != nil
+	t.Cleanup(func() {
+		if none {
+			err = os.Remove(record)
+		} else {
+			err = os.WriteFile(record, was, 0o600) //nolint:gosec // as above
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Error(err)
+		}
+	})
+}
+
 // endedWithin is whether the process pid, started at born, is gone within
 // wait: a later process with its pid is not it.
 func endedWithin(pid int, born gp.Born, wait time.Duration) bool {

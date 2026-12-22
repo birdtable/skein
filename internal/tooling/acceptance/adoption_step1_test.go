@@ -138,8 +138,7 @@ func chained(t *testing.T, ledgerText string) (starts int, faults []string) {
 func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	t.Helper()
 	record := filepath.Join(env["XDG_STATE_HOME"], "skein", spec.EngineSocketFolder, spec.EngineSocketRecord)
-	socket := readFile(record)
-	engine := strings.TrimSpace(socket)
+	engine := strings.TrimSpace(readFile(record))
 	addr := filepath.Join(testkit.ShortDir(t), "tee.sock")
 	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", addr)
 	if err != nil {
@@ -174,14 +173,10 @@ func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	})}
 	go func() { _ = srv.Serve(l) }()
 	t.Cleanup(func() { _ = srv.Close() })
+	enginetest.PutsBackSocket(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if err := os.WriteFile(record, []byte(addr+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { // before the Engine's own stop, which finds it by this record
-		if err := os.WriteFile(record, []byte(socket), 0o600); err != nil {
-			t.Error(err)
-		}
-	})
 	note := filepath.Join(env["XDG_STATE_HOME"], "skein", spec.EngineLockName+".note")
 	was := readFile(note)
 	if was == "" {

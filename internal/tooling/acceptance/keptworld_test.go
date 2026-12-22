@@ -175,7 +175,9 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string) {
 }
 
 // levelWith is whether the world kept at path was read with every line of
-// ledger that is not a watch's own: a send plans from no other.
+// ledger that is not a watch's own, a send planning from no other, the
+// line of what the fleet was given among them: the first round writes that
+// one last, and its world is level with the ledger until it does.
 func levelWith(path, ledger string) bool {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -188,13 +190,19 @@ func levelWith(path, ledger string) bool {
 	if json.Unmarshal(b, &world) != nil || world.Lines > len(lines) {
 		return false
 	}
-	for _, l := range lines[world.Lines:] {
+	given := false
+	for i, l := range lines {
 		var line struct {
 			Action string `json:"action"`
 		}
-		if json.Unmarshal([]byte(l), &line) != nil || line.Action != spec.LedgerWatch {
+		if json.Unmarshal([]byte(l), &line) != nil {
+			return false
+		}
+		if i < world.Lines {
+			given = given || line.Action == spec.LedgerGiven
+		} else if line.Action != spec.LedgerWatch {
 			return false
 		}
 	}
-	return true
+	return given
 }
