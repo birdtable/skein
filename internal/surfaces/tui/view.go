@@ -38,6 +38,9 @@ func (m *Model) View() string {
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
 		title, edge, rows = f.Name, m.world.running(f), m.fleetOverview(f)
 	}
+	if m.screen == ScreenMac {
+		title, edge, rows = macTitle, "", m.macRows()
+	}
 	if m.finding {
 		title, edge, rows = findTitle, "", m.findRows()
 	}
@@ -151,6 +154,8 @@ func (m *Model) typed() string {
 	case m.help:
 	case m.finding:
 		return m.findTyped()
+	case m.screen == ScreenMac:
+		return "skein doctor"
 	case m.screen == ScreenFleet:
 		return "skein status --project " + m.fleet
 	case ok:
@@ -163,16 +168,20 @@ func (m *Model) typed() string {
 // there, the screen's own first, then quit and help.
 func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
-	find := widgets.Key{Cap: "/", Words: "find"}
+	find, mac := widgets.Key{Cap: "/", Words: "find"}, widgets.Key{Cap: "m", Words: "this Mac"}
 	switch {
 	case m.help:
 		out = append(out, widgets.Key{Cap: "esc", Words: "close help"})
 	case m.finding:
 		return append(out, widgets.Key{Cap: "↵", Words: "open"}, widgets.Key{Cap: "esc", Words: "back"})
+	case m.screen == ScreenMac:
+		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"})
 	case m.screen == ScreenFleet:
 		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, find)
 	case len(m.world.Fleets) > 0:
-		out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true}, widgets.Key{Cap: "↵", Words: "open"}, find)
+		out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true}, widgets.Key{Cap: "↵", Words: "open"}, find, mac)
+	default:
+		out = append(out, mac)
 	}
 	for _, b := range keys.For(keys.All) {
 		if b.Foot {

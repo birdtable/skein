@@ -1,0 +1,96 @@
+package tui
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+)
+
+// macTitle is the This Mac screen's title.
+const macTitle = "This Mac"
+
+// A MacRow is one topic of the This Mac screen: its name and what is true of
+// it, or why it could not be read, which never reads as 0 or fine (R5).
+type MacRow struct {
+	Name, Text string
+	Unread     string
+}
+
+// A MacSource reads the This Mac screen's rows, in the order they are drawn.
+// The command wires it; a test hands in rows.
+type MacSource func(ctx context.Context) []MacRow
+
+// macMsg is the rows read, and macTickMsg asks for them again, each for the
+// opening of the screen that asked: a screen opened again reads once, not once
+// for each time it was opened.
+type (
+	macMsg struct {
+		opening int
+		rows    []MacRow
+	}
+	macTickMsg struct{ opening int }
+)
+
+// ReadingMac is m reading the This Mac screen through src when it opens,
+// under the context Reading gave.
+func (m *Model) ReadingMac(src MacSource) *Model {
+	m.macSrc = src
+	return m
+}
+
+// openMac is the This Mac screen, reading its rows.
+func (m *Model) openMac() tea.Cmd {
+	m.screen = ScreenMac
+	m.macOpening++
+	return m.readMac(m.macOpening)
+}
+
+// readMac is the command that reads the rows for opening, while it is the one
+// on show: none after it, or where m has no source.
+func (m *Model) readMac(opening int) tea.Cmd {
+	src, parent := m.macSrc, m.ctx
+	if m.screen != ScreenMac || opening != m.macOpening || src == nil || parent == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(parent, readFor)
+		defer cancel()
+		return macMsg{opening: opening, rows: src(ctx)}
+	}
+}
+
+// seeMac takes the rows read, and asks for them again after readEvery while
+// the opening that asked is on show.
+func (m *Model) seeMac(msg macMsg) tea.Cmd {
+	m.mac = msg.rows
+	if m.screen != ScreenMac || msg.opening != m.macOpening {
+		return nil
+	}
+	return tea.Tick(readEvery, func(time.Time) tea.Msg { return macTickMsg{opening: msg.opening} })
+}
+
+// macRows is the This Mac screen: a row each topic, its name in one column.
+// Until the first reading it says it is reading.
+func (m *Model) macRows() []widgets.PanelRow {
+	if len(m.mac) == 0 {
+		return []widgets.PanelRow{{}, {Text: reading, Dim: true}}
+	}
+	name := 0
+	for _, r := range m.mac {
+		name = max(name, ansi.StringWidth(r.Name))
+	}
+	rows := []widgets.PanelRow{{}}
+	for _, r := range m.mac {
+		text := r.Text
+		if r.Unread != "" {
+			text = "unread: " + r.Unread
+		}
+		rows = append(rows, widgets.PanelRow{Text: r.Name + strings.Repeat(" ", name-ansi.StringWidth(r.Name)) + "   " + text, Dim: r.Unread != ""})
+	}
+	return rows
+}

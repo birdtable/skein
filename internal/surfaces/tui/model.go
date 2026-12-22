@@ -20,10 +20,12 @@ import (
 // A Screen is one of the app's screens.
 type Screen int
 
-// The screens: Fleets, every fleet skein knows, and one fleet's overview.
+// The screens: Fleets, every fleet skein knows, one fleet's overview, and This
+// Mac: the Engine, the accounts, the disk, the job slots and the data.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
+	ScreenMac
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -49,6 +51,9 @@ type Model struct {
 	hit           int                 // the selected hit of the filter
 	opened        *Hit                // the agent the person opened from the filter
 	warned        map[string][]string // each fleet's warnings a person has seen
+	macSrc        MacSource
+	mac           []MacRow // the This Mac screen, as last read
+	macOpening    int      // counts the times This Mac was opened
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -104,10 +109,14 @@ func (m *Model) Fleet() string {
 	return m.fleet
 }
 
-// on is the tab lit: Fleets, or the fleet on show.
+// on is the tab lit: Fleets, the fleet on show, or "", none, on This Mac.
 func (m *Model) on() string {
-	if m.screen == ScreenFleet {
+	switch m.screen {
+	case ScreenFleet:
 		return m.fleet
+	case ScreenMac:
+		return ""
+	case ScreenFleets:
 	}
 	return fleetsTab
 }
@@ -205,7 +214,10 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.screen == ScreenFleet {
 		return []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
 	}
-	out := []keys.Scope{keys.Tabs, keys.All}
+	if m.screen == ScreenMac {
+		return []keys.Scope{keys.Fleet, keys.All}
+	}
+	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
 	if len(m.world.Fleets) > 0 {
 		out = append(out, keys.Finds)
 	}

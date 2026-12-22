@@ -71,6 +71,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
 		return m.read(true)
+	case macMsg:
+		return m.seeMac(msg)
+	case macTickMsg:
+		return m.readMac(msg.opening)
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {
@@ -100,6 +104,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			}
 		case keys.Back:
 			m.back()
+		case keys.OpenMac:
+			return m.openMac()
 		case keys.Find:
 			m.startFind()
 		case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace:

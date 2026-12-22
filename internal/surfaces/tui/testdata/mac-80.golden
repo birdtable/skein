@@ -1,0 +1,24 @@
+ :● skein  v0.5.0
+  Fleets  ╎  acme  2  shop  +2
+╭─ This Mac ───────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│   Engine      keeps skein                                                    │
+│   Accounts    2 accounts · work: session 41%, week 10%                       │
+│   Disk        unread: no volume was named                                    │
+│   Job slots   lint 2 of 2 free · tests 0 of 2 free, 1 waiting                │
+│   Data        unread: this screen does not read it yet                       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   q  quit   ?  help                                $ skein doctor

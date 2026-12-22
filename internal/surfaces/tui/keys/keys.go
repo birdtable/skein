@@ -18,8 +18,9 @@ const (
 	All    Scope = "all"
 	Help   Scope = "help"
 	Move   Scope = "move"
-	Tabs   Scope = "tabs"  // a screen under the tabs: ← and → move between them
-	Fleet  Scope = "fleet" // a fleet's screen: esc goes back to Fleets
+	Tabs   Scope = "tabs"   // a screen under the tabs: ← and → move between them
+	Fleet  Scope = "fleet"  // a screen Fleets opens: esc goes back to it
+	Fleets Scope = "fleets" // the Fleets screen alone: what it opens beside a fleet
 	Agents Scope = "agents"
 	Finds  Scope = "finds"  // a screen that opens the filter over every fleet's agents
 	Typing Scope = "typing" // the filter while it is open: text goes to the query, so it takes no letter key
@@ -40,9 +41,10 @@ const (
 	Right
 	Park
 	Job
-	Open // the selected row's screen
-	Back // the screen above
-	Find // the filter over every fleet's agents
+	Open    // the selected row's screen
+	Back    // the screen above
+	OpenMac // the This Mac screen
+	Find    // the filter over every fleet's agents
 	CloseFind
 	Backspace
 )
@@ -69,6 +71,7 @@ func Table() []Binding {
 		{Keys: []string{"h", "left"}, Scope: Tabs, Action: Left, Help: "the tab before"},
 		{Keys: []string{"l", "right"}, Scope: Tabs, Action: Right, Help: "the tab after"},
 		{Keys: []string{"esc"}, Scope: Fleet, Action: Back, Help: "fleets"},
+		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this Mac"},
 		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find an agent"},
 		{Keys: []string{"enter"}, Scope: Typing, Action: Open, Help: "open"},
 		{Keys: []string{"esc"}, Scope: Typing, Action: CloseFind, Help: "back"},
@@ -136,7 +139,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, Find, CloseFind, Backspace:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, OpenMac, Find, CloseFind, Backspace:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))
