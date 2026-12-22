@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/redact"
@@ -69,6 +72,45 @@ func TestTheKeyIsMadeOnce(t *testing.T) {
 	}
 	if again, err := Key(state); err != nil || !bytes.Equal(again, made) {
 		t.Errorf("the key changed when asked for again: %v", err)
+	}
+}
+
+// Many that make the key at once are all given the one that is kept, and
+// leave no other file.
+//
+// What it costs when this fails: a session started as the Engine starts
+// holds a token under a key that was written over, and each of its tool
+// calls is refused.
+func TestTheKeyIsOneHoweverManyMakeIt(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	const makers = 16
+	keys, start := make([][]byte, makers), make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range makers {
+		wg.Go(func() {
+			<-start
+			k, err := Key(state)
+			if err != nil {
+				t.Error(err)
+			}
+			keys[i] = k
+		})
+	}
+	close(start)
+	wg.Wait()
+	kept, err := ReadKey(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, k := range keys {
+		if !bytes.Equal(k, kept) {
+			t.Errorf("maker %d was given another key than the one kept", i)
+		}
+	}
+	files, err := os.ReadDir(filepath.Join(state, spec.EngineSocketFolder))
+	if err != nil || len(files) != 1 {
+		t.Errorf("%d files left beside the key, %v; want the key alone", len(files)-1, err)
 	}
 }
 

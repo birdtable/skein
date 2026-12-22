@@ -39,7 +39,9 @@ const (
 var ErrToken = errors.New("not a hook token of this Engine")
 
 // Key is the key under the state folder state, made where there is none:
-// 0600 in a folder no other account may enter.
+// 0600 in a folder no other account may enter. It is made once: of two that
+// make it at the same time, one's is kept and both are given it, so no token
+// is signed under a key that is then written over.
 func Key(state string) ([]byte, error) {
 	key, err := ReadKey(state)
 	if !errors.Is(err, fs.ErrNotExist) {
@@ -50,15 +52,21 @@ func Key(state string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the folder of the hook's key %s: %w", dir, err)
 	}
-	if err := root.Close(); err != nil {
-		return nil, err
-	}
+	defer root.Close() //nolint:errcheck // read through, nothing to flush
 	key = make([]byte, keySize)
 	_, _ = rand.Read(key) // crypto/rand.Read does not fail
-	if err := fwrite.File(filepath.Join(dir, keyFile), key, fwrite.Mode(0o600)); err != nil {
+	made := keyFile + "." + rand.Text()
+	if err := fwrite.File(filepath.Join(dir, made), key, fwrite.Mode(0o600)); err != nil {
 		return nil, fmt.Errorf("the hook's key: %w", err)
 	}
-	return key, nil
+	err = root.Link(made, keyFile) // whole or not at all, and never over one that is there
+	if rerr := root.Remove(made); rerr != nil && err == nil {
+		err = rerr
+	}
+	if err != nil && !errors.Is(err, fs.ErrExist) {
+		return nil, fmt.Errorf("the hook's key: %w", err)
+	}
+	return ReadKey(state)
 }
 
 // ReadKey is the key under state, fs.ErrNotExist where none was made: a file
