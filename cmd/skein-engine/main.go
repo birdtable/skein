@@ -183,6 +183,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Databases:      held,
 		Processes:      processes,
 		OwnCPU:         proc.OwnCPU,
+		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
 		StartedBy:      startedBy(getenv),
