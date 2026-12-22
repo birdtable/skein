@@ -489,31 +489,6 @@ func StallDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) t
 	return due
 }
 
-// Due is the first of a's findings to come due with nothing else
-// happening, and why: its stall or silence (StallDue), its wait on a person
-// reaching the operator past th.WaitAfter, its held notes told past
-// th.HeldAfter, or skein's continue after its account's limit or a turn the
-// API failed. Zero where none waits on a time after now.
-func Due(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) (time.Time, string) {
-	var at time.Time
-	var why string
-	cont, contWhy := continueDue(a, events, now, th)
-	for _, d := range []struct {
-		at  time.Time
-		why string
-	}{
-		{StallDue(a, events, now, th), "reaches stall_after with no event"},
-		{waitDue(a, events, th), "has waited on a person for wait_after"},
-		{heldDue(a, th), "has held a note for held_after"},
-		{cont, contWhy},
-	} {
-		if d.at.After(now) && (at.IsZero() || d.at.Before(at)) {
-			at, why = d.at, d.why
-		}
-	}
-	return at, why
-}
-
 // waitSince is the attention event a's wait is dated by, nil for none. A
 // wait skein read from the pane (contract.AtDialog) has none: the session's
 // events did not tell it, and dating it by them would give a new episode,

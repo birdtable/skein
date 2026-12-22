@@ -17,9 +17,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// The watch: a trigger runs a round at once, an account's reset
-// runs one at its time, the safety round runs one, and each round applies
-// what it planned. In a synctest bubble, so nothing waits a real minute.
+// The watch: a trigger runs a round at once, the safety round runs one, and
+// a held start's reset in the plan runs none of its own, its timer being a
+// trigger's to keep. In a synctest bubble, so nothing waits a real minute.
 //
 // What it costs when this fails: a stand-down frees a seat and the queue
 // sits until morning.
@@ -65,7 +65,7 @@ func TestTheWatchRunsARoundOnEachTrigger(t *testing.T) {
 		defer mu.Unlock()
 		got := strings.Join(whys, "; ")
 		if !strings.HasPrefix(got, "the watch started; changed: runs.jsonl; the safety round;") ||
-			!strings.HasSuffix(got, "; a held start's limit reset") {
+			strings.Contains(got, heldLifts) {
 			t.Errorf("%s", got)
 		}
 	})

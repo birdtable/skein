@@ -73,6 +73,9 @@ type Looked struct {
 	// the round no event started: machine.toml's [engine] safety_round in
 	// words, "off", or "" where machine.toml was not read.
 	SafetyRound string `json:"safety_round,omitempty"`
+	// SilenceRead is how long a working agent goes unheard before it is
+	// read, machine.toml's [engine] silence_read, said as SafetyRound is.
+	SilenceRead string `json:"silence_read,omitempty"`
 	// Worker is each setting of a fleet's worker that machine.toml's [engine]
 	// holds (its Go memory limit, its collector percent, its profile
 	// folder), each with its value and where it came from; empty where
@@ -155,6 +158,9 @@ func (o Looked) Lines() []string {
 	}
 	if o.SafetyRound != "" {
 		ls = append(ls, "Safety round", "  "+o.SafetyRound)
+	}
+	if o.SilenceRead != "" {
+		ls = append(ls, "Silence read", "  "+o.SilenceRead)
 	}
 	if len(o.Worker) > 0 {
 		ls = append(ls, "Worker settings")

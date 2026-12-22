@@ -98,15 +98,15 @@ func TestAWaitComesDueWhenAnIdleAgentReachesTheFloor(t *testing.T) {
 			Fleet:    contract.Fleet{Running: 3, Machine: 3}}, guards(3), t0)
 	}
 	p := make4(idle(5*time.Second), idle(20*time.Second))
-	next, why := p.NextDue()
+	next, why := firstDue(p)
 	if next == nil || !next.Equal(t0.Add(ParkFloor-20*time.Second)) || why != "an idle agent becomes parkable for builder-3's start" {
 		t.Errorf("both under the floor: %v %q, want %s and the waiter named", next, why, t0.Add(ParkFloor-20*time.Second))
 	}
-	if next, _ := make4(idle(time.Minute), idle(20*time.Second)).NextDue(); next != nil {
+	if next, _ := firstDue(make4(idle(time.Minute), idle(20*time.Second))); next != nil {
 		t.Errorf("a park made room this round, and the plan comes due at %s", next)
 	}
 	busy := Observed{Held: true, State: statecontract.Working, Session: "s"}
-	if next, _ := make4(busy, busy).NextDue(); next != nil {
+	if next, _ := firstDue(make4(busy, busy)); next != nil {
 		t.Errorf("nobody idle, and the plan comes due at %s", next)
 	}
 }

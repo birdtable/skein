@@ -40,6 +40,12 @@ const (
 	MovedEvents = "events" // What is the event's kind
 )
 
+// The tables a Moved names that the engine's own waits sleep on.
+const (
+	MovedInbox      = "inbox"       // a note held, handed out or let go
+	MovedHostTimers = "host_timers" // a Host's timer set or dropped
+)
+
 // EngineStream follows skein-engine's commits after a cursor: a Moved for
 // each table of each owned fleet that moved, in order, on a channel closed
 // when ctx ends or the engine stops. A reader slower than the commits is

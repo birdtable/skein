@@ -148,7 +148,8 @@ Engine runs again. The Engine asks its own door "are you up" every `door_every` 
 `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
 Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
 machine.toml, a time in whole seconds. `safety_round` is another: how often a fleet's worker runs
-a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none). `skein status` says when the fleet's worker last finished
+a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none).
+`silence_read` is how long a working agent goes unheard before it is read (`"2m"` unless set; `"off"` for never). `skein status` says when the fleet's worker last finished
 a round.
 
 **Where a worker's memory goes.** `worker_profile = "<folder>"` under `[engine]` in machine.toml, or `SKEIN_WORKER_PROFILE=<folder>` in the Engine's environment (which wins), makes each worker write its allocation profile into the folder as each round ends (`allocs-<time>.pprof`, the last 5 kept); unset, it writes nothing. Two profiles a round apart give that round: `go tool pprof -sample_index=alloc_space -top -base <earlier> <skein binary> <later>`.
