@@ -32,3 +32,21 @@ func TestTheBudgetRunRunsTheSilentBudgetAndHoldsIt(t *testing.T) {
 		}
 	}
 }
+
+// The hosted budget run measures the exit notice on its own Linux runner,
+// after the marker, so it prints in the same summary, and a red one fails.
+//
+// What it costs when this fails: the exit notice's figures come from a
+// machine nobody can run again.
+func TestTheBudgetRunMeasuresTheExitNotice(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join(root(t), ".github", "workflows", "budget-run.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := strings.Join(strings.Fields(string(b)), " ")
+	want := "go test ./internal/tooling/perf -run '^TestTheExitNoticeTellsOfEachEnd$' -count=1 -v -timeout 10m 2>&1 || red=$?;"
+	if !strings.Contains(said, want) {
+		t.Errorf("budget-run.yml does not run %q", want)
+	}
+}
