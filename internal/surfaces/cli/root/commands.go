@@ -29,7 +29,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{engineCmd(), exportCmd(), backupCmd(), restoreCmd()} {
+	for _, c := range []*cobra.Command{engineCmd(), dataCmd(), exportCmd(), backupCmd(), restoreCmd()} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -200,7 +200,9 @@ work no remote has. Its worktree and its agents/<name>.* stay where they are.
 }
 
 func pruneCmd() *cobra.Command {
-	return withApply(&cobra.Command{
+	var o cmd.PruneOptions
+	var yes bool
+	c := withApply(&cobra.Command{
 		Use:   names.Prune,
 		Short: "Delete the agents' old scratch and the folders no roster names",
 		Long: names.Expand(`Lists what of the project's agents' folders in skein's state may go: an
@@ -208,15 +210,23 @@ agent's scratch and tmp untouched for [disk] scratch_days in machine.toml (7 unl
 set), and the whole folder of an agent the roster no longer names, with its
 size and when it was last touched. Nothing goes that holds a change not
 committed or a commit no remote holds, nor a live agent's folder (R3), nor
-anything that could not be read, and each thing kept says why.
+anything that could not be read, and each thing kept says why. Then it asks;
+with no terminal and no --yes it exits 2. An agent's is refused.
 
   skein {prune}
-  skein {prune} --apply`),
+  skein {prune} --dry-run
+  skein {prune} --yes`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			return exitErr(cmd.Prune(cmd.PruneOptions{File: file(c)}))
+			if yes || o.Preview {
+				cmd.Console().SetDryRun(o.Preview)
+			}
+			o.File = file(c)
+			return exitErr(cmd.Prune(o))
 		},
-	}, "Delete it (default: say what would go)")
+	}, "Delete it, as --yes does")
+	answers(c, &yes, &o.Preview, "Delete it without asking", "Say what would go, and delete nothing")
+	return c
 }
 
 func renameCmd() *cobra.Command {
@@ -1138,6 +1148,12 @@ the time in UTC when unset, which the --apply line repeats.
 // backupCmd copies the Engine's databases into a folder: hidden, as the
 // Engine is.
 func backupCmd() *cobra.Command {
+	c, _ := newBackup()
+	return c
+}
+
+// newBackup is backup, and where its --json is kept, for data backup's.
+func newBackup() (*cobra.Command, *bool) {
 	var o cmd.BackupOptions
 	c := withApply(&cobra.Command{
 		Use:   names.Backup,
@@ -1155,11 +1171,11 @@ the newest --keep of each database stay there ([backup] keep, 7 unless set).
 	}, "Write them (default: say what would be written)")
 	c.Flags().StringVar(&o.To, "to", "", "The folder to write them into")
 	c.Flags().IntVar(&o.Keep, "keep", 0, "How many backups of each database to keep")
-	return c
+	return c, &o.JSON
 }
 
 // runWithDirs is the run of a command that takes the roster's file from its flags,
-// then runs against skein's folders: restore and verify share it.
+// then runs against skein's folders: restore, verify and data share it.
 func runWithDirs(set func(*cobra.Command), do func(*cobra.Command, paths.Dirs) int) func(*cobra.Command, []string) error {
 	return func(c *cobra.Command, _ []string) error {
 		set(c)

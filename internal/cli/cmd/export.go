@@ -28,15 +28,39 @@ var EngineExports func(state string) spec.EngineExports //nolint:gochecknoglobal
 const exportStamp = "20060102T150405Z"
 
 // ExportOptions are export's arguments: Fleet, the fleet whose database is
-// exported, and Name, the export's folder, "" for the time in UTC.
+// exported, "" for File's, Name, the export's folder, "" for the time in UTC,
+// and To, the folder a new one of the fleet's name and the time goes in, ""
+// for beside the database. Data is data export's, whose lines name it,
+// and JSON the plan in its machine-readable form.
 type ExportOptions struct {
+	File  string
 	Fleet string
 	Name  string
+	To    string
+	Data  bool
+	JSON  bool
+}
+
+// exportPlan is export's --json: the fleet, and the export's new folder, by
+// its name beside the database or its full path.
+type exportPlan struct {
+	Fleet  string `json:"fleet"`
+	Folder string `json:"folder"`
 }
 
 // Export plans an export of a fleet's database, and with --apply has
 // skein-engine write it, check it and say what it holds.
 func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
+	if o.JSON && !con.DryRun() {
+		return jsonActs("--apply")
+	}
+	if o.Fleet == "" {
+		f, code := load(d, o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		if f == nil {
+			return code
+		}
+		o.Fleet = f.Project
+	}
 	if !paths.IsName(o.Fleet) {
 		return ending.As(ending.Usage, ui.Die("%q is not a fleet's name", o.Fleet))
 	}
@@ -47,8 +71,22 @@ func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
 	if name == "." || name != filepath.Base(name) || !filepath.IsLocal(name) {
 		return ending.As(ending.Usage, ui.Die("--name %q is not one folder's name: an export is named with no path in it", name))
 	}
+	where := "beside the database, under exports,"
+	if o.To != "" {
+		to, err := filepath.Abs(o.To)
+		if err != nil {
+			return ending.As(ending.Failed, ui.Die("the folder %s can't be read: %v", o.To, err))
+		}
+		name, where = filepath.Join(to, o.Fleet+"-"+name), "there"
+	}
+	if o.JSON {
+		return printJSON(exportPlan{Fleet: o.Fleet, Folder: name})
+	}
 	con.Change("export %s's database to Parquet, one file a table, as %s", o.Fleet, ui.Name(name))
-	con.Info("%s", con.Note("skein-engine writes it beside the database, under exports, and checks it before it answers; a fleet it does not own is not exported"))
+	con.Info("%s", con.Note("skein-engine writes it "+where+" and checks it before it answers; a fleet it does not own is not exported"))
+	if con.DryRun() && o.Data {
+		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {data} {export} --fleet ")+o.Fleet+" --apply")))
+	}
 	if con.DryRun() {
 		line := names.Expand(names.Tool+" {export} ") + o.Fleet + " --name " + strconv.Quote(name) + " --apply"
 		if o.Name == "" {

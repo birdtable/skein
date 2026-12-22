@@ -129,18 +129,31 @@ func TestAChangedExportFailsItsCheck(t *testing.T) {
 	}
 }
 
-// An export refuses a name that is a path, a name already taken and a
-// database in memory, and one that fails leaves no folder.
+// An export refuses a name that holds a path and is not a full one, a name
+// already taken and a database in memory, and one that fails leaves no
+// folder; a full path is the folder it goes to.
 //
 // What it costs when this fails: an export writes over an earlier one, or
 // outside the exports folder, or half an export stays and looks like one.
 func TestAnExportRefusesAndLeavesNoHalf(t *testing.T) {
 	t.Parallel()
 	w, dir, _ := exported(t)
-	for _, name := range []string{"", ".", "..", "a/b", "/abs"} {
+	for _, name := range []string{"", ".", "..", "a/b", filepath.Dir(dir) + string(filepath.Separator) + ".." + string(filepath.Separator) + "abs"} {
 		if _, _, err := w.Export(t.Context(), name); err == nil {
 			t.Errorf("export to %q is not refused", name)
 		}
+	}
+	full := filepath.Join(isolate.TempDir(t), "out", "acme-1")
+	if at, _, err := w.Export(t.Context(), full); err != nil || at != full {
+		t.Errorf("an export to a full path went to %q: %v", at, err)
+	} else if _, err := CheckExport(full); err != nil {
+		t.Errorf("the export at a full path: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(filepath.Dir(dir), awayPart)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the part beside the database: %v, want it gone", err)
+	}
+	if _, _, err := w.Export(t.Context(), full); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("a second export to a full path answers %v, want %v", err, fs.ErrExist)
 	}
 	if _, _, err := w.Export(t.Context(), "first"); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("a second export to first answers %v, want %v", err, fs.ErrExist)
