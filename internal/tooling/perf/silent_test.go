@@ -18,6 +18,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
+// refusedSwitches is why a planted read has no context switches.
+const refusedSwitches = "the system refused them"
+
 // The silent budget's judge holds each figure to its limit: a figure over
 // its limit fails, naming whose, the figure, the value and the limit; a
 // figure under it, or with no limit, passes; a figure not read that has a
@@ -37,7 +40,7 @@ func TestTheSilentJudgeHoldsEachFigureToItsLimit(t *testing.T) {
 		{Name: SilentCPU, Of: "engine", Value: 0.02, Read: true},
 		{Name: SilentCPU, Of: "worker", Value: 0.4, Read: true},
 		{Name: SilentWakeups, Of: "engine", Value: 1800, Read: true},
-		{Name: SilentWakeups, Of: "worker", Unread: noSwitches},
+		{Name: SilentWakeups, Of: "worker", Unread: refusedSwitches},
 	}
 	if got := CheckSilent(quiet, limits); len(got) != 0 {
 		t.Errorf("a fleet at its limits failed: %q", got)
@@ -46,13 +49,13 @@ func TestTheSilentJudgeHoldsEachFigureToItsLimit(t *testing.T) {
 	planted := []Figure{
 		{Name: SilentCPU, Of: "engine", Value: 0.52, Read: true}, // a ticker that works 5 ms a second
 		{Name: SilentCPU, Of: "worker", Value: 0.01, Read: true},
-		{Name: SilentWakeups, Of: "engine", Unread: noSwitches},
+		{Name: SilentWakeups, Of: "engine", Unread: refusedSwitches},
 		{Name: SilentWakeups, Of: "worker", Value: 9000, Read: true}, // no limit: printed, not held
 	}
 	got := CheckSilent(planted, limits)
 	want := []string{
 		"engine cpu_core_pct: 0.52 % of a core, over its limit of 0.4",
-		"engine wakeups_per_s: unread (go-proc gives no context switches), and its limit of 2100 holds nothing unread",
+		"engine wakeups_per_s: unread (the system refused them), and its limit of 2100 holds nothing unread",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the planted fleet's breaks:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -68,7 +71,7 @@ func TestTheSilentJudgeHoldsEachFigureToItsLimit(t *testing.T) {
 
 	table := SilentTable("9 agents at their prompt, 1m0s", planted, limits)
 	for _, want := range []string{"silent budget: 9 agents at their prompt", "cpu_core_pct", "0.52", "0.4", "0.1", "% of a core",
-		"unread", "(go-proc gives no context switches)", "9000", "no limit"} {
+		"unread", "(the system refused them)", "9000", "no limit"} {
 		if !strings.Contains(table, want) {
 			t.Errorf("the table has no %q:\n%s", want, table)
 		}
@@ -104,41 +107,73 @@ func TestTheSilentLimitsNameWhatTheRunMeasures(t *testing.T) {
 	}
 }
 
-// The sampler's figures from two reads: the CPU a window took as a percent
+// Every figure the run reads has a limit, of each process, each tool and any
+// table: one without is printed and never red, whatever it comes to.
+//
+// What it costs when this fails: a figure of the quiet fleet grows for
+// months under a green run that prints it.
+func TestEverySilentFigureHasALimit(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadSilentLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range silentUnits {
+		read := []string{"engine", "worker"}
+		switch u.figure {
+		case SilentCallsPre, SilentCallsPost:
+			read = SilentTools
+		case SilentRows:
+			read = []string{anyTable}
+		}
+		for _, of := range read {
+			if limits[u.figure][of].Limit == nil {
+				t.Errorf("silent.json holds no limit for %s of %s", u.figure, of)
+			}
+		}
+	}
+}
+
+// The sampler's figures from a window's reads: the CPU it took as a percent
 // of one core and the context switches a second; a pid that names another
-// process by the window's end, a figure either read did not give, and a
-// count that went back each leave the figure unread with why, never 0; a
-// process gone by the second read has its figures unread, and one the
-// first read can't find is an error.
+// process by the window's end, a figure a read did not give, and a CPU time
+// that went back each leave the figure unread with why, never 0; a process
+// gone within the window has its figures unread, and one the first read
+// can't find is an error.
 //
 // What it costs when this fails: a quiet fleet's figure reads 0 where it
 // was not read, and the budget passes a process it never measured.
 func TestTheSamplerReadsEachFigureOverItsWindow(t *testing.T) {
 	t.Parallel()
 	born := time.Unix(1_790_000_000, 0)
-	before := PidRead{Born: born, CPU: time.Second, CPURead: true, Switches: 100, SwitchesRead: true}
-	after := PidRead{Born: born, CPU: time.Second + 50*time.Millisecond, CPURead: true, Switches: 110, SwitchesRead: true}
-	got := Rates("engine", before, after, 10*time.Second)
+	before := PidRead{At: born, Born: born, CPU: time.Second, CPURead: true, Switches: 100, SwitchesRead: true}
+	after := PidRead{At: born.Add(10 * time.Second), Born: born, CPU: time.Second + 50*time.Millisecond, CPURead: true, Switches: 110, SwitchesRead: true}
+	got := Rates("engine", []PidRead{before, after})
 	if len(got) != 2 || !got[0].Read || fmt.Sprintf("%.3f", got[0].Value) != "0.500" || !got[1].Read || got[1].Value != 1 {
 		t.Errorf("5 ms of CPU a second and a switch a second: %+v, want 0.5%% of a core and 1 a second", got)
 	}
 
 	other := after
 	other.Born = born.Add(time.Hour)
-	for _, f := range Rates("engine", before, other, 10*time.Second) {
+	for _, f := range Rates("engine", []PidRead{before, other}) {
 		if f.Read || !strings.Contains(f.Unread, "another process") {
 			t.Errorf("a pid that names another process: %+v, want unread", f)
 		}
 	}
 	unreadSwitches := after
-	unreadSwitches.SwitchesRead, unreadSwitches.SwitchesUnread = false, noSwitches
-	if got := Rates("worker", before, unreadSwitches, 10*time.Second); got[1].Read || got[1].Unread != noSwitches || !got[0].Read {
-		t.Errorf("switches not read: %+v, want the wake-ups unread with go-proc's reason and the CPU read", got)
+	unreadSwitches.SwitchesRead, unreadSwitches.SwitchesUnread = false, refusedSwitches
+	if got := Rates("worker", []PidRead{before, unreadSwitches}); got[1].Read || got[1].Unread != refusedSwitches || !got[0].Read {
+		t.Errorf("switches not read: %+v, want the wake-ups unread with the read's reason and the CPU read", got)
 	}
 	back := after
 	back.CPU = 0
-	if got := Rates("worker", before, back, 10*time.Second); got[0].Read || got[0].Unread != "its CPU time went back" {
+	if got := Rates("worker", []PidRead{before, back}); got[0].Read || got[0].Unread != "its CPU time went back" {
 		t.Errorf("a CPU time that went back: %+v", got[0])
+	}
+	for _, f := range Rates("worker", []PidRead{before}) {
+		if f.Read {
+			t.Errorf("one read alone: %+v, want unread", f)
+		}
 	}
 
 	reads := 0
@@ -166,6 +201,30 @@ func TestTheSamplerReadsEachFigureOverItsWindow(t *testing.T) {
 	}
 }
 
+// An ended thread takes its switches with it, so a count can fall: the
+// interval it fell in is left out of the rate, its time with it, and a
+// window most of which fell so is unread, never a low figure.
+//
+// What it costs when this fails: a thread that ends in the window hides
+// every wake-up before it, and an Engine that wakes all day reads as quiet.
+func TestWakeupsLeaveOutTheIntervalAThreadEndedIn(t *testing.T) {
+	t.Parallel()
+	at := time.Unix(1_790_000_000, 0)
+	counted := func(counts ...uint64) Figure {
+		var reads []PidRead
+		for i, n := range counts {
+			reads = append(reads, PidRead{At: at.Add(time.Duration(i) * 10 * time.Second), Born: at, CPURead: true, Switches: n, SwitchesRead: true})
+		}
+		return Rates("engine", reads)[1]
+	}
+	if f := counted(100, 200, 50, 150, 250); !f.Read || f.Value != 10 {
+		t.Errorf("100 switches in each of three intervals and a fall in one: %+v, want 10 a second", f)
+	}
+	if f := counted(100, 50, 150, 100, 200); f.Read || !strings.Contains(f.Unread, "went back in all but 20s of 40s") {
+		t.Errorf("a count that fell in half the window: %+v, want it unread, saying so", f)
+	}
+}
+
 // controlWindow is how long the controls sample their stand-ins: long
 // enough that one tick of Linux's CPU clock, 10 ms, stays under the
 // target's 0.1% of a core.
@@ -186,7 +245,7 @@ const (
 // stand-in: CPU against the target, 0.1% of a core, which a process that
 // works 5 ms a second breaks; wake-ups against one a second over the quiet
 // one's, which a 1 s ticker breaks. A figure this system's read does not
-// give is said, naming why, and its control holds nothing until it does.
+// give is said, naming why, and its control holds nothing there.
 //
 // What it costs when this fails: the silent budget's sampler reads a
 // figure that moves with nothing, and every limit it holds is noise.
@@ -213,7 +272,7 @@ func TestEachSilentFigureRedsItsPlantedRegression(t *testing.T) {
 		t.Parallel()
 		quiet := figureOf(figs, SilentWakeups, plantQuiet)
 		if !quiet.Read {
-			t.Logf("wake-ups unread on this system, so the control holds nothing yet: %s", quiet.Unread)
+			t.Logf("wake-ups unread on this system, so the control holds nothing here: %s", quiet.Unread)
 			return
 		}
 		limits := SilentLimits{SilentWakeups: {plantQuiet: {Limit: new(quiet.Value + 0.5)}, plantTicker: {Limit: new(quiet.Value + 0.5)}}}

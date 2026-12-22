@@ -87,11 +87,19 @@ call, rows an hour and memory. Each figure's limit and the design's target are i
 `internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
 `gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
 in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
-held.
+held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
+Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
+
+The same run then builds a regression into skein-engine and the worker
+(`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
+a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
+the room between a figure and its limit passes: one more wake-up a second does, on an Engine that
+makes several of its own.
 
 A limit only falls: the change that earns it lowers the number in `silent.json`, to what the run
 measured plus its noise. A new figure comes with a judge and a planted regression its control goes
-red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs.
+red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs, and a row in
+the plant and in `silentPlants` where a program's own code can move it.
 
 ## Which packages a push tests
 
