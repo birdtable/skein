@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/hookask"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -171,6 +172,9 @@ func dataOf(native string, in spec.Event) map[string]any {
 		// the error's type is the turn's why: rate_limit is a limit, any
 		// other a failed turn (contract.HookSays)
 		d["error"], d["why"] = Clip(in.Error, HeadLen), Clip(in.Error, whyLen)
+		if in.OtherAccount {
+			d["why"] = contract.TurnAccount
+		}
 	case EvSubagentStart, EvSubagentStop:
 		d["id"], d["type"] = in.Agent, in.AgentType
 	case EvPreCompact, EvPostCompact:

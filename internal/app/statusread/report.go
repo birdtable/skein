@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/dustin/go-humanize/english"
@@ -38,7 +39,12 @@ type Reader struct {
 type Member struct{ Name, Role, Team, ReportsTo, Worktree string }
 
 // Words are the plan's notes the report says of an adopted agent.
-type Words struct{ AdoptedDown, GuardsOff, GuardsOn string }
+type Words struct {
+	AdoptedDown, GuardsOff, GuardsOn string
+	// Link is what is said of an agent's Remote Control link after a switch
+	// of account (plan.LinkNote), "" for nothing; nil says nothing.
+	Link func(agent string, runs ledger.Runs, version, link string) string
+}
 
 // Input is what a Report is read from.
 type Input struct {
@@ -169,11 +175,15 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 		if ans.AdoptedDown {
 			d.Note = in.Words.AdoptedDown
 		}
+		link := ""
 		if len(mine) == 1 {
 			rd := mine[0]
 			s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
 			s.IdleSince = idleSince(d, rd, a.Hook)
 			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
+			if a.LedgerRead && d.State.Running() {
+				link = in.linkNote(lines, m.Name, rd.Record)
+			}
 		}
 		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
 		s.Says = runtimeSays(a, d.State)
@@ -182,6 +192,9 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 		}
 		if d.Asks != "" {
 			s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
+		}
+		if link != "" {
+			s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
 		}
 		s.markResumed(r.resumedNote(ctx, in.Reads, m.Name, dir))
 		s.Note = r.withHolders(s.Note, in.Reads, s.Session, bound, s.PID)
@@ -338,6 +351,21 @@ func (in Input) lastStart(lines []ledger.Line, agent string) time.Time {
 		return x.LastStart(agent)
 	}
 	return LastStart(lines, agent)
+}
+
+// linkNote is what Words.Link says of agent's Remote Control link, its
+// session's record rec beside what the ledger holds of its run.
+func (in Input) linkNote(lines []ledger.Line, agent string, rec spec.Session) string {
+	if in.Words.Link == nil {
+		return ""
+	}
+	var runs ledger.Runs
+	if x, ok := in.folds(); ok {
+		runs = x.RunsOf(agent)
+	} else {
+		runs = ledger.RunsOf(lines, agent)
+	}
+	return in.Words.Link(agent, runs, rec.Version, rec.RemoteLink)
 }
 
 // taken is the round's ledger where in carries one, else the ledger taken

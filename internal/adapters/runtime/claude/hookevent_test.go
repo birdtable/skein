@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -64,4 +65,32 @@ func FuzzParseEvent(f *testing.F) {
 	f.Fuzz(func(_ *testing.T, b []byte) {
 		_, _ = ParseEvent(b)
 	})
+}
+
+// A failed turn is another account's only where Claude Code's own words
+// begin its answer: the error's type is many errors', and the same words in
+// an answer that ended well are the talk's.
+//
+// What it costs when this fails: status calls a switched session idle while
+// a person's answer is all that moves it, or asks a person about an API error.
+func TestAFailedTurnOfAnotherAccountsSessionIsRead(t *testing.T) {
+	t.Parallel()
+	const said = "This session belongs to another account, so nothing was sent. Send a message to choose which account to use."
+	for _, c := range []struct {
+		event, text string
+		want        bool
+	}{
+		{"StopFailure", said, true},
+		{"StopFailure", "messages: text content blocks must be non-empty", false},
+		{"StopFailure", "", false},
+		{"Stop", said, false},
+	} {
+		raw, err := json.Marshal(map[string]string{"hook_event_name": c.event, "error": "invalid_request", "last_assistant_message": c.text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e, err := ParseEvent(raw); err != nil || e.OtherAccount != c.want || e.Error != "invalid_request" {
+			t.Errorf("%s, %q: %+v %v, want another account %v", c.event, c.text, e, err, c.want)
+		}
+	}
 }

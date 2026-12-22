@@ -192,11 +192,7 @@ func (m *Mux) PressEnter(ctx context.Context, h spec.Handle) error {
 	if err != nil {
 		return err
 	}
-	s, ok := spec.ScreenOf(l)
-	if !ok {
-		return spec.ErrNotSupported
-	}
-	return s.PressEnter(ctx, h)
+	return spec.PressEnter(ctx, l, h)
 }
 
 // State is the handle's launcher's.
