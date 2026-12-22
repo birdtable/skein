@@ -72,6 +72,7 @@ var unwrapped = map[string]string{
 	"wire_proc.go: proc.Alive":                              "the view's liveness reads, one per session it lists, read raw as the view always has: spec.Processes's wrap would write an edge event for each",
 	"wire_proc.go: proc.Footprint":                          "the view's memory figure of one process, read raw as the view always has; app/edges has no Wrap for it",
 	"wire_proc.go: proc.OwnCPU":                             "a worker's reading of its own CPU time at a round's start and end, a reading and not an action: an edge event a round would fill the record with them",
+	"wire_proc.go: proc.WatchExits":                         "a worker's notice that a process it holds has ended, a reading and not an action, which wakes the round that records what it does; app/edges has no Wrap for it",
 	"wire_proc.go: proc.When":                               "parses a process's start text from the table; it calls nothing outside skein",
 	"wire_gitread.go: gitread.Read":                         "the view's worktree status, kept per worktree behind its own time, read raw as the view always has: an edge event per read would follow every page's poll",
 	"wire_engineclient.go: engineclient.WorkerMemoryTeller": "a worker tells the Engine its Go memory every 15 seconds, a reading and not an action: an edge event a beat would fill the record with them",
