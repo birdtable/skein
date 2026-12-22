@@ -1,2 +1,0 @@
-body: '- skein''s Engine sleeps while nothing happens: it no longer reads every fleet''s timers, the events its hooks kept unsent and its own program''s file every 2 s, nor an agent''s inbox each second while a send waits. Each now wakes on the timer, the note or the file itself, and the files are looked at once a minute too, for a notice that was lost. After an upgrade it ends once the new files have not moved for 2 s, so an install still writing them is waited out.'
-time: 2026-12-22T09:00:00.000000+01:00

@@ -1,2 +1,0 @@
-body: '- A `skein send` without `--apply` no longer writes to the ledger. Where the agent would not be woken, the dry run left a `note left held` line for a note nobody had posted.'
-time: 2026-12-22T11:05:00Z

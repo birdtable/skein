@@ -1,25 +1,38 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
 // machineHomes is every config home on the machine (account.OnMachine),
-// as the list reads them, and the ones that could not be read.
+// as the list reads them, and the ones that could not be read, for a command
+// a person runs: in the process's own environment.
 func machineHomes(d paths.Dirs) (account.Found, []spec.Home, []string, error) {
-	def, err := spec.Wired.Runtime("").Homes.EnvHome(d.Home)
+	return machineHomesIn(context.Background(), d) //nolint:forbidigo // a command a person runs, which has no context of its own
+}
+
+// machineHomesIn is machineHomes in the environment ctx carries, whose
+// variables name the runtime's home and the switcher's folder.
+func machineHomesIn(ctx context.Context, d paths.Dirs) (account.Found, []spec.Home, []string, error) {
+	e, err := environ.From(ctx)
 	if err != nil {
 		return account.Found{}, nil, nil, err
 	}
-	cswap, err := account.Dir()
+	def, err := spec.Wired.Runtime("").Homes.EnvHome(e, d.Home)
+	if err != nil {
+		return account.Found{}, nil, nil, err
+	}
+	cswap, err := account.Dir(e)
 	if err != nil {
 		return account.Found{}, nil, nil, err
 	}
@@ -34,6 +47,15 @@ func machineHomes(d paths.Dirs) (account.Found, []spec.Home, []string, error) {
 		unread = append(unread, "machine.toml: "+account.Pathless(cfgErr))
 	}
 	return found, homes, unread, nil
+}
+
+// switcherIn is the account switcher's folder in the environment ctx carries.
+func switcherIn(ctx context.Context) (string, error) {
+	e, err := environ.From(ctx)
+	if err != nil {
+		return "", err
+	}
+	return account.Dir(e)
 }
 
 // readMachineConfig is machine.toml at path; a machine with none has the zero

@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	look "github.com/birdtable/go-console/ui"
+
 	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
@@ -32,6 +34,7 @@ func watchFleet(ctx context.Context, fl *crew) int { return watchMeasured(ctx, f
 // start to its rows sent (roundcost.go); a nil cost keeps none.
 func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	fl.AsRound()
+	fl.roundLines()
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	// --log's day log: the Engine runs one worker for a fleet, so its file
 	// has one writer
@@ -53,7 +56,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
 		}
 	}
-	ends := processEnds(ctx)
+	ends := processEnds(ctx, fl.warn)
 	if ends != nil {
 		triggers = append(triggers, ends.Trigger)
 	}
@@ -70,7 +73,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	feed := newCapture(ctx, fl)
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
-	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, con.Info)
+	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
 	defer bg.Wait()
 	rows := rowsAfter(ctx, &fl, clocks.anchor)
 	var rd *engine.Round
@@ -88,11 +91,12 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		// a round that failed writes no line: its trigger is said in the
 		// rounds the worker keeps, and its failure once (failedRounds)
 		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
-		con.Log("")
-		con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
+		to := fl.out()
+		to.Log("")
+		to.Log("%s", to.Note(clock.Stamp(fl.Now())+" "+why))
 		told = fl.printRound(p, told)
 		fl.watchEnds(ctx, ends)
-		plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+		plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(ctx, nil)))
 		clocks.pruned(p.OnDiskFloor(), endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg))
 		rd.Step("feed")
 		feedRound(ctx, feed, fl)
@@ -106,8 +110,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			markDrift(ctx, fl.Roster, &st)
 		}
 		_, found, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
-		untold.Say(err, ui.Warn, con.Info)
-		contexts.say(st.Unread)
+		untold.Say(err, fl.warn, to.Info)
+		contexts.say(fl, st.Unread)
 		clocks.set(fl, wake, p, found, began) //nolint:contextcheck // a miss's line is written by ledger.Append, which takes no context
 		cost.Audit(clocks.found())
 	}
@@ -157,9 +161,9 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			printed.Store(fl.treePrint())
 			rd.Step("apply")
 			if applied != "" {
-				con.Change("%s", applied)
+				fl.out().Change("%s", applied)
 			}
-			lag.say(line, unread)
+			lag.say(fl, line, unread)
 			if code != 0 {
 				release()
 				clocks.again(wake)
@@ -169,7 +173,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			return p, nil
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
-	return ui.End(ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))
+	return ui.EndOn(fl.out(), ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))
 }
 
 // toldRoster is what the rounds last said of the roster's standing against
@@ -178,18 +182,18 @@ type toldRoster string
 
 // say tells of a standing that is not the one last told: why it could not be
 // read (unread), how it stands (line), or, with neither, in step again.
-func (l *toldRoster) say(line, unread string) {
+func (l *toldRoster) say(fl *crew, line, unread string) {
 	if line+unread == string(*l) {
 		return
 	}
 	*l = toldRoster(line + unread)
 	switch {
 	case unread != "":
-		ui.Warn("%s", rosterUnread(unread))
+		fl.warn("%s", rosterUnread(unread))
 	case line != "":
-		ui.Warn("%s", line)
+		fl.warn("%s", line)
 	default:
-		con.Info("roster is in step with its origin again")
+		fl.out().Info("roster is in step with its origin again")
 	}
 }
 
@@ -198,13 +202,13 @@ type toldContexts string
 
 // say warns of what unread says of the contexts, where it is not what the
 // round before said.
-func (c *toldContexts) say(unread []string) {
+func (c *toldContexts) say(fl *crew, unread []string) {
 	said := contextsUnread(unread)
 	if said == string(*c) {
 		return
 	}
 	if *c = toldContexts(said); said != "" {
-		ui.Warn("%s", said)
+		fl.warn("%s", said)
 	}
 }
 
@@ -222,15 +226,15 @@ func contextsUnread(unread []string) string {
 
 // printQueued is the line for a queued or waiting agent, "held" for one a
 // process outside skein holds: no room will free it.
-func printQueued(a plan.Action, told func(string) bool) {
+func printQueued(to *look.Session, a plan.Action, told func(string) bool) {
 	if a.Guard == guard.NameHolder {
 		if told("held " + a.Agent + " " + a.Reason) {
-			con.Info("%s%s%s", con.Column(con.Attn("held"), 13), con.Column(a.Agent, 20), a.Reason)
+			to.Info("%s%s%s", to.Column(to.Attn("held"), 13), to.Column(a.Agent, 20), a.Reason)
 		}
 		return
 	}
 	if line := fmt.Sprintf("queued %d %s %s%s%s", a.Position, a.Agent, a.Reason, a.Asked(), where(a)); told(line) {
-		con.Info("%s%s%s%s%s", con.Column(con.Attn(a.QueuedAt()), 13), con.Column(a.Agent, 20), a.Reason, a.Asked(), where(a))
+		to.Info("%s%s%s%s%s", to.Column(to.Attn(a.QueuedAt()), 13), to.Column(a.Agent, 20), a.Reason, a.Asked(), where(a))
 	}
 }
 
@@ -238,17 +242,19 @@ func printQueued(a plan.Action, told func(string) bool) {
 // cap raised, an agent added or a key changed reaches the next round, not
 // the next watch, with --past-limit and --account kept. A
 // roster that does not read, or names another project, leaves fl as it was.
-func reread(fl *crew) *crew {
-	nfl, _ := openFleet(fl.Dirs, fl.Roster.Path())
+// It prints through a session of its own from here on (roundLines).
+func reread(ctx context.Context, fl *crew) *crew {
+	nfl, _, err := openFleetQuiet(ctx, fl.Dirs, fl.Roster.Path())
 	switch {
-	case nfl == nil:
-		ui.Warn("%s does not read: the watch keeps the roster it last read", fl.Roster.Path())
+	case err != nil:
+		fl.warn("%s does not read: the watch keeps the roster it last read\n%v", fl.Roster.Path(), err)
 		return fl
 	case nfl.Roster.Project != fl.Roster.Project:
-		ui.Warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
+		fl.warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
 	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark, nfl.Lived = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark, fl.Lived
+	nfl.roundLines()
 	return nfl
 }
 

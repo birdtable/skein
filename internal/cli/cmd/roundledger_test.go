@@ -67,7 +67,7 @@ func TestARoundAsksForTheLedgerTwice(t *testing.T) { //nolint:paralleltest // se
 			last, _, _, err := fl.ledger.After(fl.ledger.Total - 1)
 			moved = err == nil && len(last) == 1 && last[0].Reason == "a command meanwhile"
 		}
-		_ = fl.deps(nil) //nolint:contextcheck // Apply's deps, as the round builds them, take no context
+		_ = fl.deps(t.Context(), nil) //nolint:contextcheck // Apply's deps, as the round builds them, take no context
 		return asks.Load(), moved
 	}
 	if n, _ := round(func() {}); n != 2 {
@@ -114,7 +114,7 @@ func TestARoundsReadersReadOnlyTheLinesNewSinceTheLast(t *testing.T) { //nolint:
 		if code != 0 {
 			t.Fatalf("plan: exit %d", code)
 		}
-		_ = fl.deps(nil) //nolint:contextcheck // Apply's deps, as the round builds them, take no context
+		_ = fl.deps(t.Context(), nil) //nolint:contextcheck // Apply's deps, as the round builds them, take no context
 	}
 	round()
 	x := ledger.IndexOf(fl.Dirs, fl.Roster.Project)
@@ -133,7 +133,7 @@ func TestARoundsReadersReadOnlyTheLinesNewSinceTheLast(t *testing.T) { //nolint:
 	if got, want := x.Read()-read, int64(fl.ledger.Total-held); got != want || want == 0 {
 		t.Errorf("the round read %d lines into the index, want the %d new since the round before", got, want)
 	}
-	if last := fl.deps(nil).LastQueued["builder-0"]; last != "history 49" {
+	if last := fl.deps(t.Context(), nil).LastQueued["builder-0"]; last != "history 49" {
 		t.Errorf("Apply's deps read builder-0's last queued reason as %q from the index, want the last line's", last)
 	}
 }
@@ -184,7 +184,7 @@ func TestACommandOutsideARoundReadsOnlyTheLinesNewSinceTheIndex(t *testing.T) { 
 	if got := x.Read() - read; got != 1 {
 		t.Errorf("the command read %d lines into the index, want the 1 new since the round", got)
 	}
-	if last := cmd.deps(nil).LastQueued["builder-0"]; last != "history 49" {
+	if last := cmd.deps(t.Context(), nil).LastQueued["builder-0"]; last != "history 49" {
 		t.Errorf("the command's deps read builder-0's last queued reason as %q, want the last line's", last)
 	}
 }

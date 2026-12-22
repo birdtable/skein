@@ -1,13 +1,18 @@
 package tmux
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // The session host starts broken out of skein's job and at the system's
@@ -74,5 +79,26 @@ func TestTheSessionHostStartBreaksAwayAndResetsItsPriority(t *testing.T) {
 	boom := errors.New("boom")
 	if _, err := startBrokenAway(func(d proc.Detached) (proc.Tree, error) { record(d); return proc.Tree{}, boom }, proc.Detached{Breakaway: true, Priority: proc.PriorityReset}); !errors.Is(err, boom) || len(seen) != 1 {
 		t.Errorf("a plain error gave %v after %d starts, want it through after one", err, len(seen))
+	}
+}
+
+// A panic in the wait for tmux's client ends the round it was started in, and
+// is still handed on, so the start that waits for it returns.
+//
+// What it costs when this fails: the panic ends every fleet's process, or the
+// start waits for good on an answer that never comes.
+func TestAPanicInTheWaitForTheClientIsHandedOn(t *testing.T) {
+	t.Parallel()
+	var got error
+	err := step.Run(t.Context(), step.Limits{Limit: time.Minute, Grace: 10 * time.Second}, func(ctx context.Context) error {
+		got = (<-waitFor(ctx, func() (*os.ProcessState, error) { panic("the wait broke") })).err
+		return nil
+	})
+	var handed, ended *step.Panic
+	if !errors.As(got, &handed) {
+		t.Errorf("the wait handed on %v, want its panic", got)
+	}
+	if !errors.As(err, &ended) {
+		t.Errorf("the round ended with %v, want the panic", err)
 	}
 }

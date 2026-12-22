@@ -94,6 +94,7 @@ type fakeEngineUnit struct {
 	spec.Service
 	job      spec.ServiceJob
 	stateErr error
+	startErr error
 	starts   int
 	door     *fakeDoor
 }
@@ -112,6 +113,9 @@ func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error)
 
 func (f *fakeEngineUnit) Start(context.Context, string) error {
 	f.starts++
+	if f.startErr != nil {
+		return f.startErr
+	}
 	f.door.upAt = f.door.ups + 1 // it answers from the next call on
 	return nil
 }

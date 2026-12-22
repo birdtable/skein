@@ -50,14 +50,14 @@ func BenchmarkAHeldFleetsRound(b *testing.B) {
 	b.ResetTimer()
 	for b.Loop() {
 		roundRepairs(ctx, fl)
-		fl = reread(fl)
+		fl = reread(ctx, fl)
 		fl.Mark = plan.MarkNow(book)
 		pl, code := planFor(ctx, fl)
 		if code != 0 {
 			b.Fatalf("plan: %d", code)
 		}
 		release, _ := loop.Turn(ctx, fl.Roster.Project)
-		plan.Apply(ctx, pl, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil)))
+		plan.Apply(ctx, pl, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(b.Context(), nil)))
 		endRound(ctx, release, fl, nudged, pl.OnDiskFloor(), bg)
 	}
 }

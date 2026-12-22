@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-files/nowait"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -41,24 +42,28 @@ const (
 // Dir is the switcher's folder: SKEIN_CSWAP_DIR, then cswap's own rule, its
 // data folder where the system lays out XDG folders (XDG_DATA_HOME, else
 // ~/.local/share) and ~/.claude-swap-backup elsewhere. go-files' appdirs says
-// which layout the system has, so no system is named here.
-func Dir() (string, error) {
-	if d := os.Getenv("SKEIN_CSWAP_DIR"); d != "" {
+// which layout the system has, so no system is named here. e is the environment
+// it is read in.
+func Dir(e environ.Env) (string, error) {
+	if d := e.Get("SKEIN_CSWAP_DIR"); d != "" {
 		return d, nil
 	}
 	if xdg, err := appdirs.Sources(appdirs.Native); err == nil && xdg.Data == "XDG_DATA_HOME" {
-		f, err := appdirs.Here("claude-swap", appdirs.Native)
+		f, err := appdirs.HereWith("claude-swap", appdirs.Native, e.Get)
 		if err != nil {
 			return "", err
 		}
 		return f.Data, nil
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
+	home := e.Home()
+	if home == "" {
+		return "", errNoHome
 	}
 	return filepath.Join(home, ".claude-swap-backup"), nil
 }
+
+// errNoHome is a switcher's folder asked for where no home is named.
+var errNoHome = errors.New("the environment names no home folder, where the account switcher keeps its files")
 
 // An Account is one account as the switcher last read it. A field it did
 // not read is nil, never 0.

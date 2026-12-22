@@ -4,6 +4,7 @@ package cmd
 // one back while it is held.
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -19,15 +20,16 @@ import (
 
 // withdraw lists the notes the caller has held for o.Name, or takes one back.
 // Only the sender, skein's notes in its name too, and the operator any.
-func withdraw(d paths.Dirs, o SendOptions) int {
-	fl, code := openFleet(d, o.File)
+func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
+	fl, code := openFleetIn(ctx, d, o.File)
 	if fl == nil {
 		return code
 	}
+	fl = askedBy(ctx, fl)
 	if code := declared(fl, o.Name); code != 0 {
 		return code
 	}
-	from := caller()
+	from := callerOf(ctx)
 	all, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, o.Name)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", o.Name, err))
@@ -61,6 +63,6 @@ func withdraw(d paths.Dirs, o SendOptions) int {
 	if err := inbox.Drop(fl.Dirs, fl.Roster.Project, o.Name, n.ID, why, at); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not withdraw the note %s: %v", n.ID, err))
 	}
-	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck // the note is out; the ledger line is its record
+	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck,contextcheck // the note is out; the ledger line is its record; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
 }
