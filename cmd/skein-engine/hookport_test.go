@@ -302,7 +302,7 @@ func TestACallMadeWhileTheEngineOpensIsAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("before the Engine serves, a session's call is not taken: %v", err)
 	}
-	defer conn.Close() //nolint:errcheck // a test's own connection
+	defer conn.Close()
 	key, err := hooktoken.ReadKey(d.State)
 	if err != nil {
 		t.Fatal(err)
