@@ -124,10 +124,10 @@ that skipped is said. Every test runs twice first, and one whose run took over 5
 case runs the binary, 30 s a run) is not run again: its two runs still shuffle it among its
 package's and after itself, and the member says it with its time and its count. A changed helper
 does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
-The drain's runs in four jobs side by side (`ci-new-tests-1` to `-4`, `PART=k/4`): the changed tests, sorted by
+The drain's runs in six jobs side by side (`ci-new-tests-1` to `-6`, `PART=k/6`): the changed tests, sorted by
 package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
-Each run has `NEW_TEST_TIMEOUT` (30 s) of its own, so each go test holds its runs times it: a
+Each run has `NEW_TEST_TIMEOUT` (90 s) of its own, so each go test holds its runs times it: a
 loaded machine slows the check and does not fail it, and a new test's speed is held where runs are
 unloaded, on CI. Its budget (`gate/budgets.yaml`'s 20 s for each head the push carries: a
 drain's first-parent merges since its base, and 1 on a branch with none) judges the time its quick

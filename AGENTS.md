@@ -46,7 +46,7 @@ probe finds it at the first start, each session is marked, and its exit status i
     to main, of a `v*` tag, `SKEIN_PREPUSH=full` and `task verify` run them all. On a machine whose
     machine.toml sets `[push] gate = "light"` (`SKEIN_PUSH_GATE=light` for one push), a branch push
     the hook runs leaves the members marked `compiles` (`repo-checks`, `new-tests`, `os-files`,
-    lint) to the drain's hosted run (its go test of every package, `ci-new-tests-1` to `-4`, `ci-os-files`,
+    lint) to the drain's hosted run (its go test of every package, `ci-new-tests-1` to `-6`, `ci-os-files`,
     its lint), and the summary names them as left to hosted CI; unset, it runs them (docs/configuration.md). Then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
