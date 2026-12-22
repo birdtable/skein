@@ -176,15 +176,16 @@ func TestARelativeFolderIsNeverReadAgainstTheWorkingFolder(t *testing.T) {
 	}
 }
 
-// A folder that is an agent's but for letter case is the file system's to
-// settle, which is asked of nothing else: only its yes makes the session the
-// agent's, and what it can't settle is within the folder, so a delete keeps
-// it, and unread as a start launches. A folder below is never the agent's own.
+// A folder that may be an agent's in another letter case, or by the short name
+// Windows keeps beside a long one, is the file system's to settle, which is
+// asked of nothing else: only its yes makes the session the agent's, and what
+// it can't settle is within the folder, so a delete keeps it, and unread as a
+// start launches. A folder below is never the agent's own.
 //
 // What it costs when this fails: a session written c: for C: is no agent's and
 // a second one starts beside it; or, where case is kept, a stranger's session
 // is taken for the agent's.
-func TestALetterCaseIsTheFileSystemsToSettle(t *testing.T) {
+func TestAnotherSpellingIsTheFileSystemsToSettle(t *testing.T) {
 	t.Parallel()
 	agents := filepath.Join(isolate.TempDir(t), "agents") // not made, so every name keeps its spelling
 	dir := filepath.Join(agents, "builder")
@@ -204,11 +205,23 @@ func TestALetterCaseIsTheFileSystemsToSettle(t *testing.T) {
 		{"another case, unread", filepath.Join(agents, "BUILDER"), spec.Unread, true, "", spec.Unread, -1},
 		{"below", filepath.Join(dir, "docs"), spec.No, false, "", spec.Yes, 0},
 		{"below, in another case", filepath.Join(agents, "BUILDER", "docs"), spec.Yes, true, "", spec.Yes, 0},
+		{"a short name, one folder", filepath.Join(agents, "BUILDE~1"), spec.Yes, true, "builder", spec.Yes, 1},
+		{"a short name, another's", filepath.Join(agents, "BUILDE~2"), spec.No, true, "", spec.No, 0},
+		{"a short name, unread", filepath.Join(agents, "BUILDE~1"), spec.Unread, true, "", spec.Unread, -1},
+		{"below, by a short name", filepath.Join(agents, "BUILDE~1", "docs"), spec.Yes, true, "", spec.Yes, 0},
+		{"a tilde and no number", filepath.Join(agents, "builde~x"), spec.Yes, false, "", spec.No, 0},
+		{"longer than a short name", filepath.Join(agents, "builder-2~1"), spec.Yes, false, "", spec.No, 0},
 		{"a name it begins", filepath.Join(agents, "builder-2"), spec.Yes, false, "", spec.No, 0},
 		{"above", agents, spec.Yes, false, "", spec.No, 0},
 	} {
 		asked := false
-		same := func(string, string) spec.Tri { asked = true; return c.same }
+		same := func(a, b string) spec.Tri {
+			asked = true
+			if filepath.Base(a) == "hub" || filepath.Base(b) == "hub" {
+				return spec.No // no spelling here is the hub's folder
+			}
+			return c.same
+		}
 		rd := spec.SessionRead{Record: spec.Session{PID: 7, Name: "builder", Cwd: c.cwd}}
 		if got, _ := Match(rd, "", cands, same); got != c.agent {
 			t.Errorf("%s: matched %q, want %q", c.name, got, c.agent)

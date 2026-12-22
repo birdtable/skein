@@ -391,8 +391,8 @@ func (m standing) Retire(ctx context.Context, h spec.Handle, s spec.Settled) err
 	return lifecycle.Retire(ctx, m.fl.Launcher, m.fl.Roster.Project, h, s)
 }
 
-func (m standing) Prune(ctx context.Context, agent string, stood bool) {
-	pruneStopped(ctx, m.fl, agent, stood)
+func (m standing) Prune(ctx context.Context, s loop.Stopping, stood bool) {
+	pruneStopped(ctx, m.fl, s, stood)
 }
 
 func (m standing) Gone(agent string) { waitGone(m.fl.report, agent) }

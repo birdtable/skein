@@ -2,11 +2,12 @@ package spec
 
 import "sync"
 
-// A SameFolder is whether two paths, links followed, that differ in letter
-// case name one folder, as the file system holds them: Yes on one that
-// ignores case, No where they are two. One it can't look at is Unread, never
-// No (R5). internal/adapters/dirs fills the slot. The domain asks it only of
-// paths that are one but for case, and settles every other by their text.
+// A SameFolder is whether two paths, links followed, that are spelled apart
+// name one folder, as the file system holds them: in another letter case on
+// one that ignores case, or by the short name (8.3) Windows keeps beside a
+// long one. One it can't look at is Unread, never No (R5).
+// internal/adapters/dirs fills the slot. The domain asks it only of paths
+// that may be one, and settles every other by their text.
 type SameFolder func(a, b string) Tri
 
 // The build's answer is wired as its process table is: cmd/skein's init

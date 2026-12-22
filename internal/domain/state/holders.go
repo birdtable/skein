@@ -90,7 +90,7 @@ type Seat struct{ Name, Dir, Session string }
 // A command line says no folder, so a name there alone is not matched:
 // another project's agent may share it. What could not be read is said, one
 // line each, as HoldersRead says it, never none: whether a folder that is its
-// own but for letter case is its own, which same answers, is among it.
+// own in another spelling is its own, which same answers, is among it.
 func Running(reads []spec.SessionRead, claims []spec.Session, s Seat, alive spec.Liveness, same spec.SameFolder) ([]contract.Holder, []string) {
 	out, unread := HoldersRead(reads, s.Session, alive)
 	add := func(h contract.Holder) {
@@ -149,7 +149,7 @@ func (s Seat) runs(r spec.Session, alive spec.Liveness, same spec.SameFolder) (s
 }
 
 // sameDir is whether a and b are one folder, by their real paths where they
-// can be read, and by same where only their letter case differs.
+// can be read, and by same where they may be two spellings of one.
 func sameDir(a, b string, same spec.SameFolder) spec.Tri {
 	if a == "" || b == "" {
 		return spec.No
