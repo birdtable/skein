@@ -110,6 +110,9 @@ func switched(w World, a Agent, o Observed) (d move, ok bool, unread string) {
 	case o.Account == "" || acct.Label == "" || o.Account == acct.Label:
 		return move{}, false, ""
 	}
+	if a.Relinking && w.MovesApproved {
+		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, a move a person approved ([accounts] approve_moves)", o.Account, acct.Label)}, true, ""
+	}
 	switch a.Effective.AccountDialogOr() {
 	case config.AccountDialogReport:
 		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)", o.Account, acct.Label),

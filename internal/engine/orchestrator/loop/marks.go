@@ -66,13 +66,15 @@ func MarkFresh(agents []plan.Agent, asked Asked) {
 	}
 }
 
-// MarkRelinked puts on each running session the account its run was last
-// linked to Remote Control on by a relink, so a switch of account is
-// relinked once (plan.Relink).
+// MarkRelinked puts on each running session what the ledger says of its
+// run's Remote Control link, so a switch of account is relinked once
+// (plan.Relink).
 func MarkRelinked(w *plan.World, log Log) {
 	for name, o := range w.Observed {
 		if o.Held && !o.Dead {
-			o.Relinked = log.Runs(name).Relinked
+			r := log.Runs(name)
+			o.RanOn, o.Relinked = r.RanOn, r.Relinked
+			o.UnlinkedOn, o.Unlinks, o.UnlinkWhy = r.UnlinkedOn, r.Unlinks, r.UnlinkWhy
 			w.Observed[name] = o
 		}
 	}

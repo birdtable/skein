@@ -90,7 +90,7 @@ func TestAPushWhoseRepoIsNotReadInTimeIsRefused(t *testing.T) { //nolint:paralle
 		return pushedRoster(ctx, x.d.Dirs, rosterOf{project, filepath.Join(home, "skein.toml")}, dir, src, commits)
 	}
 	push := func(dir string) string {
-		x.run("PreToolUse", GuardGate, bash("git -C "+dir+" push origin HEAD:main"))
+		x.run("PreToolUse", GuardGate, bash("git -C "+filepath.ToSlash(dir)+" push origin HEAD:main"))
 		return denied(t, x)
 	}
 

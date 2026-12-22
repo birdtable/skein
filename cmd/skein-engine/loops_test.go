@@ -400,7 +400,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[url \"file://"+filepath.ToSlash(isolate.TempDir(t))+"/\"]\n\tinsteadOf = https://github.com/\n\tinsteadOf = git@github.com:\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := b.Env(loopsInsideEnv(t, home)...).Env("CLAUDE_CONFIG_DIR="+clitest.SignedIn(t, isolate.TempDir(t)), "SKEIN_FAKE_TMUX_DIR="+isolate.TempDir(t), "XDG_DATA_HOME="+filepath.Join(home, "d"),
+	p, err := b.Env(loopsInsideEnv(t, home)...).Env("CLAUDE_CONFIG_DIR="+clitest.SignedIn(t, isolate.TempDir(t)), "XDG_DATA_HOME="+filepath.Join(home, "d"),
 		"SKEIN_GH=/nonexistent/gh", "SKEIN_HATCH="+standin.Place(t, home, "hatch"), "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -431,10 +431,11 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 }
 
 // loopsInsideEnv is no switch, so the loops inside, with a stand-in under home
-// for each program a round reads, never the machine's own.
+// for each program a round reads, never the machine's own, and the fake tmux's
+// folder: without it its list is an error, which is unread and stops the plan.
 func loopsInsideEnv(t *testing.T, home string) []string {
 	t.Helper()
-	env := []string{loopsEnv + "="}
+	env := []string{loopsEnv + "=", "SKEIN_FAKE_TMUX_DIR=" + filepath.Join(home, "faketmux")}
 	for _, program := range []string{"claude", "superset", "tmux"} {
 		env = append(env, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
 	}

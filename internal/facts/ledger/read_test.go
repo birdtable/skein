@@ -125,6 +125,35 @@ func TestLastRelinkedIsTheRunsLastRelink(t *testing.T) {
 	}
 }
 
+// A run's tries to link it are counted for the account they were made on,
+// with the last one's reason: a link, a start or another account begins the
+// count again, and a start's line names the account it ran on.
+//
+// What it costs when this fails: skein types into a session every round, or
+// gives an agent up for an account it never tried.
+func TestTheTriesToLinkARunAreCountedByAccount(t *testing.T) {
+	t.Parallel()
+	line := func(action, acct, why string) Line {
+		return Line{Agent: "lead-1", Action: action, Account: acct, Reason: why}
+	}
+	started, no := line(Started, "first", ""), line(Unlinked, "second", "no link was seen")
+	for _, c := range []struct {
+		lines []Line
+		want  RemoteLinks
+	}{
+		{[]Line{started}, RemoteLinks{RanOn: "first"}},
+		{[]Line{started, no, no}, RemoteLinks{RanOn: "first", UnlinkedOn: "second", Unlinks: 2, UnlinkWhy: "no link was seen"}},
+		{[]Line{started, no, no, line(Unlinked, "third", "why")}, RemoteLinks{RanOn: "first", UnlinkedOn: "third", Unlinks: 1, UnlinkWhy: "why"}},
+		{[]Line{started, no, line(Relinked, "second", "")}, RemoteLinks{RanOn: "first", Relinked: "second"}},
+		{[]Line{started, no, line(Resumed, "second", "")}, RemoteLinks{RanOn: "second"}},
+		{[]Line{started, {Agent: "builder-2", Action: Unlinked, Account: "second"}}, RemoteLinks{RanOn: "first"}},
+	} {
+		if got := RemoteLinksOf(c.lines, "lead-1"); got != c.want {
+			t.Errorf("%+v: %+v, want %+v", c.lines, got, c.want)
+		}
+	}
+}
+
 // A guard's decision about an agent leaves what its run's lines say.
 //
 // What it costs when this fails: the first guarded call after a start makes

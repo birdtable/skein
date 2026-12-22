@@ -27,6 +27,19 @@ func TestLimitState(t *testing.T) {
 	if d, _ := HookSays(hook("server_error"), spec.Yes); d.State != Idle || d.Note != "" {
 		t.Errorf("another failed turn: %+v, want idle with no note", d)
 	}
+	if d, _ := HookSays(hook(TurnAccount), spec.Yes); d.State != WaitingOnYou || d.Note != AccountNote {
+		t.Errorf("a turn of another account's session: %+v, want waiting on you, %q", d, AccountNote)
+	}
+	// the runtime's nudge that it sits at its prompt changes nothing of it
+	nudge := func(why string) *HookReading {
+		return &HookReading{Session: "s1", Kind: HookAttention, Detail: "idle", At: now, Turn: HookTurnError, TurnWhy: why}
+	}
+	for why, want := range map[string]Derived{TurnAccount: {State: WaitingOnYou, Note: AccountNote}, TurnLimit: {State: Idle, Note: LimitNote}, "server_error": {State: Idle}} {
+		want.Source = SourceHook
+		if d, ok := HookSays(nudge(why), spec.Yes); !ok || d != want {
+			t.Errorf("a nudge after a turn that ended on %s: %+v %v, want %+v", why, d, ok, want)
+		}
+	}
 	pct := func(p float64) *float64 { return &p }
 	at := func(d time.Duration) *time.Time { r := now.Add(d); return &r }
 	for name, c := range map[string]struct {

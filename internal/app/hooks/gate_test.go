@@ -51,7 +51,7 @@ func newGuardWorld(t *testing.T, agent, body string) *guardWorld {
 }
 
 func bashEvent(line string) spec.Event {
-	return spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "/work/shop"}
+	return spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/shop")}
 }
 
 // A push in a phase that holds the agent's repo is denied with the gate's

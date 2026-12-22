@@ -1,7 +1,9 @@
 package standin
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -71,7 +73,7 @@ type supersetCall struct {
 	sys
 	d, sub                                        string
 	ws, term, pane, name, proj, tag, cwd, command string
-	checkout, id                                  string
+	checkout, id, text                            string
 	keep, session                                 bool
 }
 
@@ -99,6 +101,8 @@ func parseSuperset(s sys, d string, args []string) (supersetCall, int) {
 		case a == "--session":
 			c.session, args = true, args[1:]
 		case a == "--text" && len(args) > 1:
+			c.text, args = args[1], args[2:]
+		case a == "--keys" && len(args) > 1 && args[1] == "enter":
 			args = args[2:]
 		case value[a] != nil && len(args) > 1:
 			*value[a], args = args[1], args[2:]
@@ -127,6 +131,7 @@ var supersetCalls = map[string]func(supersetCall) (int, bool){ //nolint:gocheckn
 	"terminals list":     supersetCall.termList,
 	"terminals close":    supersetCall.termClose,
 	"terminals send":     supersetCall.termSend,
+	"terminals read":     supersetCall.termRead,
 	"panes list":         supersetCall.paneList,
 	"panes close":        supersetCall.paneClose,
 	"panes new-tab":      supersetCall.newTab,
@@ -385,10 +390,30 @@ func (c supersetCall) termClose() (int, bool) {
 }
 
 func (c supersetCall) termSend() (int, bool) {
-	if !exists(filepath.Join(c.w(c.ws), "terms", c.term)) {
+	term := filepath.Join(c.w(c.ws), "terms", c.term)
+	if !exists(term) {
 		return c.notFound(c.ws)
 	}
+	if c.text == "" {
+		return 0, true
+	}
+	if err := appendLine(filepath.Join(term, "sent"), c.text); err != nil {
+		return failed(c.sys, err)
+	}
 	return 0, true
+}
+
+// termRead is what the terminal shows: the lines typed into it.
+func (c supersetCall) termRead() (int, bool) {
+	term := filepath.Join(c.w(c.ws), "terms", c.term)
+	if !exists(term) {
+		return c.notFound(c.ws)
+	}
+	b, err := os.ReadFile(filepath.Join(term, "sent")) //nolint:gosec // the stand-in's own folder
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return failed(c.sys, err)
+	}
+	return c.print(`{"terminalId":"%s","text":%s}`, c.term, jsonString(string(b)))
 }
 
 // panes is every pane file of workspace w, by name, as a shell's glob lists them.
