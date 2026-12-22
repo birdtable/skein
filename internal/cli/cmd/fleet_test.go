@@ -1313,7 +1313,7 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 //
 // What it costs when this fails: skein's own write starts a round that says
 // the config changed, or a machine.md a person adds reaches no round.
-func TestAFolderSkeinMakesBesideMachineTomlIsNoChange(t *testing.T) {
+func TestAFolderSkeinMakesBesideMachineTomlIsNoChange(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, fmt.Sprintf(twoTops, 1))
 	config := envDirs(t).Config
 	for _, c := range []struct {

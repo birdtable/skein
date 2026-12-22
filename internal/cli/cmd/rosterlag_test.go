@@ -115,7 +115,7 @@ func staleRoster(t *testing.T) (roster, clone string) {
 		filestest.CopyTree(t, to, from)
 	}
 	config := filepath.Join(clone, ".git", "config")
-	b, err := os.ReadFile(config)                                                 //nolint:gosec // the copy just made
+	b, err := os.ReadFile(config)
 	inConfig := func(p string) string { return strings.ReplaceAll(p, `\`, `\\`) } // git escapes a \ in its config
 	if err != nil || !strings.Contains(string(b), inConfig(lagPair.origin)) {
 		t.Fatalf("the clone's config names no remote %s: %v\n%s", lagPair.origin, err, b)
