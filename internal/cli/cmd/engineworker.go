@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -21,8 +22,9 @@ import (
 )
 
 // EngineWorkerOptions are engine worker's flags: the fleet's roster by its
-// full path, and the file its rounds' lines go to.
-type EngineWorkerOptions struct{ Fleet, Log string }
+// full path, the file its rounds' lines go to, and when the Engine stopped by
+// itself where this worker is the fleet's first since, "" else (restedAt).
+type EngineWorkerOptions struct{ Fleet, Log, RestedAt string }
 
 // EngineWorker is skein engine worker: the fleet's Commands, each answered,
 // and while the Engine keeps the fleet its rounds, a round now and one on
@@ -36,18 +38,32 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	if fl == nil {
 		return code
 	}
+	if o.RestedAt != "" {
+		at, err := time.Parse(time.RFC3339Nano, o.RestedAt)
+		if err != nil {
+			return ending.As(ending.Usage, ui.Die("--rested-at is a time, as RFC 3339 writes it, not %q", o.RestedAt))
+		}
+		fl.restedAt = at
+	}
 	cost := workerRounds(fl)
 	fl.WatchLog, fl.Rows = o.Log, workerRows(ctx, fl, cost)
 	return withCommands(ctx, fl, o.Fleet, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
 }
+
+// RoundEnded is told how each round of a fleet's loop inside the Engine
+// ended, by which the Engine knows whether anything still needs it; nil, as
+// in skein's own process, where a worker tells its rounds with their cost,
+// tells nobody.
+var RoundEnded func(fleet string, r spec.EngineRound) //nolint:gochecknoglobals // the binary's wiring, as EngineRows
 
 // FleetLoop is f's worker inside the Engine's own process
 // (spec.Workers.Inside): EngineWorker's Commands and rounds, in the
 // environment ctx carries, until ctx ends. It writes no log of its own, its
 // rounds' lines being their fleet's session's (Lines), and neither holds nor
 // tells the process's Go memory, which is every fleet's, nor measures its
-// rounds' cost, whose counts are the process's too. It returns nil once ctx
-// ended, and otherwise why the loop did not run on.
+// rounds' cost, whose counts are the process's too: it tells how each round
+// ended alone (RoundEnded). It returns nil once ctx ended, and otherwise why
+// the loop did not run on.
 func FleetLoop(ctx context.Context, f spec.Fleet) error {
 	fl, code := workerFleet(ctx, EngineWorkerOptions{Fleet: f.File})
 	if fl == nil {
@@ -59,6 +75,11 @@ func FleetLoop(ctx context.Context, f spec.Fleet) error {
 	}
 	if fl.planted, err = loop.PlantedFault(e.Get(loop.PlantedFaultEnv), fl.Roster.Project); err != nil {
 		return err
+	}
+	fl.restedAt = f.RestedAt
+	if RoundEnded != nil {
+		project := fl.Roster.Project
+		fl.ended = func(r spec.EngineRound) { RoundEnded(project, r) }
 	}
 	if EngineRows != nil {
 		fl.Rows = agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)

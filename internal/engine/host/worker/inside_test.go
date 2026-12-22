@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -202,5 +203,39 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 	}
 	if at, err := LastRound(state, "b"); err != nil || at.IsZero() {
 		t.Errorf("b's round is kept as finished at %v, %v", at, err)
+	}
+}
+
+// After a stop of the Engine's own, the first worker of each fleet it kept
+// is told when that was; its next, one of a fleet it does not keep, and one of
+// a fleet handed over since are not.
+//
+// What it costs when this fails: a fleet whose loop crashed, or that a person
+// just handed over, is not read until something moves.
+func TestOnlyTheFirstWorkerSinceARestIsToldOfIt(t *testing.T) {
+	t.Parallel()
+	dir, s := isolate.TempDir(t), newSaid()
+	kept, not, later := fleetIn(t, dir, "kept"), fleetIn(t, dir, "not"), fleetIn(t, dir, "later")
+	kept.Kept, later.Kept = true, true
+	var list atomic.Pointer[[]spec.Fleet]
+	list.Store(&[]spec.Fleet{kept, not})
+	at := time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)
+	told := make(chan string, 8)
+	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
+		told <- f.Name + " " + f.RestedAt.Format(time.TimeOnly)
+		if !f.RestedAt.IsZero() {
+			return errors.New("it ends once")
+		}
+		<-ctx.Done()
+		return nil
+	})
+	w.Fleets, w.RestedAt = func() ([]spec.Fleet, error) { return *list.Load(), nil }, at
+	inBackground(t, w)
+	got := []string{<-told, <-told, <-told}
+	list.Store(&[]spec.Fleet{kept, not, later})
+	got = append(got, <-told)
+	slices.Sort(got[:3])
+	if want := []string{"kept 00:00:00", "kept 03:00:00", "not 00:00:00", "later 00:00:00"}; !slices.Equal(got, want) {
+		t.Errorf("the workers were told %q, want %q", got, want)
 	}
 }

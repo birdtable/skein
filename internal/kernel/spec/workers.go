@@ -18,6 +18,10 @@ type Fleet struct {
 	File string
 	Env  map[string]string
 	Kept bool
+	// RestedAt is when the Engine stopped by itself, nothing of any fleet's
+	// alive, where this fleet's worker is its first since then: its first
+	// round waits for something to move. Zero for every other worker.
+	RestedAt time.Time
 }
 
 // Same is whether f and g are one fleet, as listed: name, file and
@@ -71,6 +75,10 @@ type Workers struct {
 	// held, said once, until its fleet is listed anew. Most 0 is no bound.
 	Most   int
 	Window time.Duration
+	// RestedAt is when the Engine's last run stopped by itself, where this
+	// one follows it, zero else: the first worker of each kept fleet on the
+	// first list is told it (Fleet.RestedAt), and none after.
+	RestedAt time.Time
 	// Say is told each start, end and read that failed.
 	Say func(format string, a ...any)
 	// Keeping, when not nil, is told each listed fleet's keeping state.

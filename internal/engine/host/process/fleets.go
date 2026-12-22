@@ -47,7 +47,10 @@ type Fleets struct {
 	// ended is set as the engine closes its databases to stop: none opens
 	// after (openOne).
 	ended bool
-	sends spec.SendLog // the machine's database, under mu: a restore changes it
+	// restedAt is when the run before this one stopped by itself, zero
+	// where it ended in another way (runs.go).
+	restedAt time.Time
+	sends    spec.SendLog // the machine's database, under mu: a restore changes it
 	// openMachine opens the machine's database again after a restore.
 	openMachine func() (MachineDatabase, error)
 	// decide answers a hook's question and host is the machine its record

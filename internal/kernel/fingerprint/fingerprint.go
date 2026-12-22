@@ -89,6 +89,19 @@ func (p Print) Moved() (string, bool) {
 	return "", false
 }
 
+// After is the first path whose time is at or after, and true, or "" and
+// false for none: whether what was read from them may have changed since at.
+// A time within Settle before at counts, and a file taken away moves its
+// folder's, so a print that holds the folder says that too.
+func (p Print) After(at time.Time) (string, bool) {
+	for _, s := range p.seen {
+		if s.there && !s.mod.Before(at.Add(-Settle)) {
+			return s.path, true
+		}
+	}
+	return "", false
+}
+
 // Seen is p as its stats read, its young path dropped: a watch's baseline,
 // whose Moved names a path only once its stat no longer reads as p found it.
 // A file changed within Settle of the read moves a print for a cache, which

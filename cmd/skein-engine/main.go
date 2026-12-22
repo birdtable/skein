@@ -220,6 +220,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Alive:       proc.Alive,
 		Jobs:        jobRuns(d),
 		Stopped:     func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
+		LastStop:    engineclient.TracesAt(d.State).LastStop,
+		Build:       versionLine(version, commit),
 		TakeInFleet: func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
 			return unsent.TakeInProject(d.State, fleet, put)
 		},

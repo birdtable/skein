@@ -1,0 +1,2 @@
+body: '- After the Engine has stopped by itself because nothing needed it, the next command that starts it no longer has every fleet read at once. A fleet is read when something of it moves, or at its safety round, and at once where its config, its ledger or a session moved while the Engine was down.'
+time: 2026-12-22T15:30:00Z

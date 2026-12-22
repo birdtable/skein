@@ -108,6 +108,7 @@ func Run(ctx context.Context, w spec.Workers) error {
 		} else {
 			c.match(ctx, workers, fleets, done)
 		}
+		c.RestedAt = time.Time{} // a fleet listed later was not looked after when the last run stopped
 		select {
 		case <-ctx.Done():
 			return nil
@@ -155,6 +156,9 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 	for _, f := range fleets {
 		if _, ok := workers[f.Name]; ok {
 			continue
+		}
+		if f.Kept {
+			f.RestedAt = c.RestedAt
 		}
 		wctx, end := context.WithCancel(ctx)
 		w, after := &running{fleet: f, end: end, done: make(chan struct{})}, c.stuck[f.Name]
@@ -226,6 +230,7 @@ func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool, after <
 	for {
 		c.say("%s's worker starts", f.Name)
 		why, quiet := c.once(ctx, f)
+		f.RestedAt = time.Time{} // what this one did is not known
 		if c.Ended != nil {
 			c.Ended(f, why) // its Commands in hand answered before a worker of f runs again
 		}
