@@ -115,7 +115,7 @@ func Pushed(ctx context.Context, follow Follow, project string, retry time.Durat
 		for {
 			if err != nil {
 				send(ctx, ch, Event{Why: "the Engine's stream could not be followed: " + err.Error()})
-			} else if !relay(ctx, moved, project, waiting, heard, &at, ch) {
+			} else if !relay(ctx, moved, told{project, waiting, heard}, &at, ch) {
 				return
 			}
 			select {
@@ -128,11 +128,18 @@ func Pushed(ctx context.Context, follow Follow, project string, retry time.Durat
 	}
 }
 
-// relay sends on ch the event of each of project's moves on moved that Reads
+// told is whose moves relay tells of, as Pushed takes them.
+type told struct {
+	project string
+	waiting func() bool
+	heard   func(spec.Moved)
+}
+
+// relay sends on ch the event of each of to's project's moves on moved that Reads
 // takes, and of each other fleet's that Frees takes while waiting, keeping
 // in at the cursor of the last move seen, until moved ends, which it sends
 // too. false when ctx ends first.
-func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting func() bool, heard func(spec.Moved), at *spec.StreamCursor, ch chan<- Event) bool {
+func relay(ctx context.Context, moved <-chan spec.Moved, to told, at *spec.StreamCursor, ch chan<- Event) bool {
 	for {
 		select {
 		case <-ctx.Done():
@@ -143,10 +150,10 @@ func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting
 				return true
 			}
 			*at = m.Cursor
-			if heard != nil && m.Project == project && m.Table == spec.MovedEvents && m.Agent != "" {
-				heard(m)
+			if to.heard != nil && m.Project == to.project && m.Table == spec.MovedEvents && m.Agent != "" {
+				to.heard(m)
 			}
-			if e, ok := wakes(m, project, waiting); ok {
+			if e, ok := wakes(m, to.project, to.waiting); ok {
 				send(ctx, ch, e)
 			}
 		}

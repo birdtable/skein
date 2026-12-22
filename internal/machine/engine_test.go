@@ -196,3 +196,29 @@ func TestTheSilenceReadIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// [engine] audit_read is the time between a fleet's audits: six hours
+// unset, a time of a minute or more, off for none; anything else refused,
+// naming the key.
+//
+// What it costs when this fails: a typo turns the audit off, and its count
+// of zero is read as no event lost.
+func TestTheAuditReadIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]time.Duration{
+		"":                                 6 * time.Hour,
+		"[engine]\naudit_read = \"1h\"\n":  time.Hour,
+		"[engine]\naudit_read = \"off\"\n": 0,
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if got := c.Engine.AuditReads(); err != nil || got != want {
+			t.Errorf("%q: %s %v, want %s", body, got, err, want)
+		}
+	}
+	for _, v := range []string{"5s", "never", "0", "10500ms"} {
+		body := "[engine]\naudit_read = \"" + v + "\"\n"
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), `engine.audit_read "`+v+`"`) {
+			t.Errorf("%q: %v, want it refused", body, err)
+		}
+	}
+}

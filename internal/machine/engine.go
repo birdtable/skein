@@ -52,11 +52,13 @@ type Engine struct {
 	LogKeep             *int   `toml:"log_keep"`
 	SafetyRound         string `toml:"safety_round"`
 	SilenceRead         string `toml:"silence_read"`
+	AuditRead           string `toml:"audit_read"`
 }
 
-// SafetyOff is the value of [engine] silence_read that turns that read off,
-// and of safety_round that turns the safety round off: a fleet's rounds then run only on what the Engine is told, the
-// roster or memory moving, and a held start's lift time.
+// SafetyOff is the value of [engine] silence_read and audit_read that turns
+// that read off, and of safety_round that turns the safety round off: a
+// fleet's rounds then run only on what the Engine is told, the roster or
+// memory moving, and a timer.
 const SafetyOff = "off"
 
 // DefaultSafetyRound is the time between a fleet's safety rounds, the round
@@ -95,6 +97,22 @@ func (e Engine) SilenceReads() time.Duration {
 		return 0
 	}
 	return orDefault(e.SilenceRead, DefaultSilenceRead)
+}
+
+// DefaultAuditRead is the time between the Engine's audits of a fleet with
+// a live session, and MinAuditRead the least that check takes.
+const (
+	DefaultAuditRead = 6 * time.Hour
+	MinAuditRead     = time.Minute
+)
+
+// AuditReads is [engine] audit_read: DefaultAuditRead unset, and 0 where it
+// is off.
+func (e Engine) AuditReads() time.Duration {
+	if e.AuditRead == SafetyOff {
+		return 0
+	}
+	return orDefault(e.AuditRead, DefaultAuditRead)
 }
 
 // DefaultJobHistoryDays is [engine] job_history_days unset.
@@ -218,6 +236,7 @@ func (e Engine) check() []error {
 		{"door_every", e.DoorEvery, "1m", MinDoorEvery},
 		{"safety_round", orOff(e.SafetyRound), "10m, or off", MinSafetyRound},
 		{"silence_read", orOff(e.SilenceRead), "2m, or off", MinSilenceRead},
+		{"audit_read", orOff(e.AuditRead), "6h, or off", MinAuditRead},
 	} {
 		if t.v == "" {
 			continue

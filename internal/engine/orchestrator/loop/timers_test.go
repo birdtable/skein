@@ -35,6 +35,9 @@ func (f *fired) want(t *testing.T, when string, want ...string) {
 	}
 }
 
+// pass lets d go by on the bubble's clock.
+func pass(d time.Duration) { <-time.After(d) }
+
 // running is a set of timers running in t's bubble, and what it fired.
 func running(t *testing.T) (*Timers, *fired) {
 	t.Helper()
@@ -63,13 +66,13 @@ func TestEachClockedRuleFiresAtItsTimeAndIsCancelledWhenItsAgentMoves(t *testing
 				after := time.Duration(i+1) * time.Minute
 				at := time.Now().Add(after)
 				set.Set("plan", nil, []spec.Clocked{{Agent: "builder-1", Rule: rule, At: at}, {Agent: "builder-2", Rule: rule, At: at}})
-				time.Sleep(after - time.Second)
+				pass(after - time.Second)
 				f.want(t, "a second early")
 				set.Set("plan", []string{"builder-1"}, nil) // it moved: its reading holds no clock
-				time.Sleep(time.Second)
+				pass(time.Second)
 				want := "builder-2 " + rule + " " + after.String()
 				f.want(t, "at its time", want)
-				time.Sleep(24 * time.Hour)
+				pass(24 * time.Hour)
 				f.want(t, "a day on", want)
 			})
 		})
@@ -92,11 +95,11 @@ func TestAReadingReplacesItsOwnSourcesTimersAlone(t *testing.T) {
 		}
 		set.Set("plan", nil, []spec.Clocked{in(30*time.Minute, spec.ClockRestart)})
 		set.Set("watch", nil, []spec.Clocked{in(15*time.Minute, spec.ClockSilence)})
-		time.Sleep(10 * time.Minute)
+		pass(10 * time.Minute)
 		set.Set("watch", []string{"builder-1"}, []spec.Clocked{in(25*time.Minute, spec.ClockSilence), in(12*time.Minute, spec.ClockNote)})
-		time.Sleep(10 * time.Minute)
+		pass(10 * time.Minute)
 		f.want(t, "20m", "builder-1 note 12m0s")
-		time.Sleep(20 * time.Minute)
+		pass(20 * time.Minute)
 		set.Set("watch", nil, []spec.Clocked{in(time.Minute, spec.ClockWait)})
 		f.want(t, "40m", "builder-1 note 12m0s", "builder-1 silence 25m0s", "builder-1 restart 30m0s", "builder-1 wait 40m0s")
 	})
@@ -118,10 +121,37 @@ func TestTimersAtRestWakeAtNothing(t *testing.T) {
 		if next := set.Next(); !next.Equal(at) {
 			t.Errorf("one timer, and the set wakes at %s, want %s", next, at)
 		}
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		f.want(t, "1h", "builder-1 stand_down 1h0m0s")
 		if next := set.Next(); !next.IsZero() {
 			t.Errorf("every timer fired, and the set wakes at %s", next)
 		}
+	})
+}
+
+// A reading's timers take the place of the last's, but for one put off
+// since the reading began, and those of an agent it could not read.
+//
+// What it costs when this fails: an agent heard while a round read it is
+// read again for a stall it is no longer near, or one unread list drops
+// every timer of the fleet.
+func TestAReadingLeavesWhatItDidNotSee(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		set, f := running(t)
+		at := func(agent string, in time.Duration) spec.Clocked {
+			return spec.Clocked{Agent: agent, Rule: spec.ClockSilence, At: f.start.Add(in)}
+		}
+		for _, name := range []string{"early", "gone", "unread"} {
+			set.Later("watch", at(name, 10*time.Minute))
+		}
+		pass(time.Minute)
+		began := time.Now()
+		pass(time.Second)
+		set.Later("watch", at("early", 16*time.Minute))
+		set.Later("watch", at("new", 17*time.Minute))
+		set.SetRead("watch", began, []string{"unread"}, []spec.Clocked{at("early", 12*time.Minute), at("other", 5*time.Minute)})
+		pass(time.Hour)
+		f.want(t, "the reading's, and what it did not see", "other silence 5m0s", "unread silence 10m0s", "early silence 16m0s", "new silence 17m0s")
 	})
 }

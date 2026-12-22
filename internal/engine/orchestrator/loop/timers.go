@@ -17,7 +17,7 @@ import (
 // sleeps until its earliest timer, and with none until one is set.
 type Timers struct {
 	mu    sync.Mutex
-	set   map[timerKey]spec.Clocked
+	set   map[timerKey]timer
 	moved chan struct{} // holds one word that the earliest may have changed
 }
 
@@ -25,9 +25,15 @@ type Timers struct {
 // replaces it.
 type timerKey struct{ source, agent, rule, ref string }
 
+// timer is a clock set, and when Later put it there, zero for Set's.
+type timer struct {
+	spec.Clocked
+	put time.Time
+}
+
 // NewTimers is a set with no timer.
 func NewTimers() *Timers {
-	return &Timers{set: map[timerKey]spec.Clocked{}, moved: make(chan struct{}, 1)}
+	return &Timers{set: map[timerKey]timer{}, moved: make(chan struct{}, 1)}
 }
 
 // Set puts clocks in place of every timer source set for agents, nil for
@@ -42,7 +48,27 @@ func (t *Timers) Set(source string, agents []string, clocks []spec.Clocked) {
 	}
 	for _, c := range clocks {
 		if !c.At.IsZero() {
-			t.set[timerKey{source, c.Agent, c.Rule, c.Ref}] = c
+			t.set[timerKey{source, c.Agent, c.Rule, c.Ref}] = timer{Clocked: c}
+		}
+	}
+	t.mu.Unlock()
+	t.wake()
+}
+
+// SetRead is Set of all of source's timers from a reading that began at
+// began and could not read the agents unread: theirs stand, and so does one
+// Later put off since, which the reading may not have seen.
+func (t *Timers) SetRead(source string, began time.Time, unread []string, clocks []spec.Clocked) {
+	t.mu.Lock()
+	for k, was := range t.set {
+		if k.source == source && was.put.Before(began) && !slices.Contains(unread, k.agent) {
+			delete(t.set, k)
+		}
+	}
+	for _, c := range clocks {
+		k := timerKey{source, c.Agent, c.Rule, c.Ref}
+		if was, ok := t.set[k]; !c.At.IsZero() && (!ok || was.put.Before(began) || c.At.After(was.At)) {
+			t.set[k] = timer{Clocked: c}
 		}
 	}
 	t.mu.Unlock()
@@ -56,7 +82,7 @@ func (t *Timers) Later(source string, c spec.Clocked) {
 	t.mu.Lock()
 	was, ok := t.set[k]
 	if !ok || c.At.After(was.At) {
-		t.set[k] = c
+		t.set[k] = timer{Clocked: c, put: time.Now()}
 	}
 	t.mu.Unlock()
 	if !ok {
@@ -134,7 +160,7 @@ func (t *Timers) take(now time.Time) []spec.Clocked {
 	var out []spec.Clocked
 	for k, c := range t.set {
 		if !c.At.After(now) {
-			out = append(out, c)
+			out = append(out, c.Clocked)
 			delete(t.set, k)
 		}
 	}

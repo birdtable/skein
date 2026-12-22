@@ -25,7 +25,16 @@ const (
 	fromWatch  = "watch"
 	fromPrune  = "prune"
 	fromAnchor = "anchor"
+	fromRetry  = "retry"
 )
+
+// watchRetry is how long after a round that read nothing it is made again,
+// doubled for each such round before it with none that read, retryMost at the
+// most.
+var watchRetry = plan.Floor //nolint:gochecknoglobals // a test's, as watchGap
+
+// retryMost is the longest a round that read nothing waits to be made again.
+const retryMost = 10 * time.Minute
 
 // workerClocks are a worker's timers and what sets them.
 type workerClocks struct {
@@ -37,6 +46,7 @@ type workerClocks struct {
 	// stall is [notify] stall_after, as after is
 	stall  *atomic.Int64
 	anchor func(*crew)
+	unread int      // the rounds since the last that read, one after another
 	onDisk []string // the starts the last round queued on the disk floor
 }
 
@@ -67,17 +77,46 @@ func (c *workerClocks) heard(m spec.Moved) {
 	}
 }
 
-// set puts the timers of a round of fl in place of the last's: its plan's,
-// its findings', and the silence of each agent it read, from began on.
-func (c *workerClocks) set(fl *crew, p plan.Plan, found fleet, began time.Time) {
+// set puts the timers of fl's round for wake in place of the last's: its
+// plan's, its findings', and the silence of each agent it read, from began
+// on. An agent whose state it could not read keeps its timers, and what woke
+// a round that read none is tried again.
+func (c *workerClocks) set(fl *crew, wake plan.Wake, p plan.Plan, found fleet, began time.Time) {
 	c.settings(fl)
-	c.timers.Set(fromPlan, nil, p.Clocks())
-	c.timers.Set(fromWatch, nil, found.clocks)
+	var unread []string
 	for _, a := range fl.report.Agents {
+		if contract.State(a.State) == contract.Unknown {
+			unread = append(unread, a.Name)
+		}
 		if fl.readNow(a.Name) {
 			c.silence.Read(a.Name, contract.State(a.State), found.heard[a.Name], began)
 		}
 	}
+	c.timers.SetRead(fromPlan, began, unread, p.Clocks())
+	c.timers.SetRead(fromWatch, began, unread, found.clocks)
+	if p.NoList != "" {
+		c.again(wake)
+		return
+	}
+	c.answered()
+}
+
+// answered is that a round read what it was to: nothing is to be made again.
+func (c *workerClocks) answered() {
+	c.unread = 0
+	c.timers.Set(fromRetry, nil, nil)
+}
+
+// again has the round for wake made again later: it read nothing, and the
+// timer that woke it is spent. It is of the whole fleet, as any round after
+// one that left something unread, so one timer stands for them all.
+func (c *workerClocks) again(wake plan.Wake) {
+	wait := watchRetry
+	for range c.unread {
+		wait = min(2*wait, retryMost)
+	}
+	c.unread++
+	c.timers.Set(fromRetry, nil, []spec.Clocked{{Rule: spec.ClockRetry, At: time.Now().Add(wait), Why: wake.Why}})
 }
 
 // pruned keeps what the round that ended queued on the disk floor, and sets
