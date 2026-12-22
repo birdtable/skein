@@ -39,6 +39,7 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 		if why := whyDown(ctx, d.State); why != "" {
 			con.Log("  %s", why)
 		}
+		con.Log("  %s", atLoginLine(ctx))
 		return because(reasons.CauseEngineDown, ending.Code(ending.NotReady))
 	case err != nil:
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err)))
@@ -52,6 +53,7 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 	for _, l := range got.Lines() {
 		con.Log("%s", l)
 	}
+	con.Log("%s", atLoginLine(ctx))
 	return 0
 }
 

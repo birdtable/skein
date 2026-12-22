@@ -1203,15 +1203,26 @@ func personsOnly(not string) func(*cobra.Command, []string) error {
 // where the Engine is down, to start or restart it, and to read its log.
 func engineCmd() *cobra.Command {
 	var asJSON bool
+	look := func(run *cobra.Command, _ []string) error {
+		return withDirs(func(d paths.Dirs) int { return cmd.EngineLookRun(run.Context(), d, asJSON) })
+	}
 	c := &cobra.Command{
 		Use:   names.Engine,
-		Short: "The Engine: one per user, a worker for each fleet handed to it",
+		Short: "Engine: skein's background service; it runs while your agents do",
 		Args:  cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineLookRun(run.Context(), d, asJSON) })
-		},
+		RunE:  look,
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
+	status := &cobra.Command{
+		Use:   names.Status,
+		Short: "The Engine's state, as with no command",
+		Args:  cobra.NoArgs,
+		RunE:  look,
+	}
+	status.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
+	c.AddCommand(status)
+	c.AddCommand(engineVerb(names.Enable, "Start the Engine at login; it neither starts nor stops it now", "Turn start at login on", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineEnable(ctx) }))
+	c.AddCommand(engineVerb(names.Disable, "Do not start the Engine at login; it neither starts nor stops it now", "Turn start at login off", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineDisable(ctx) }))
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
 	var o cmd.EngineStopOptions
 	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, o) })
@@ -1220,28 +1231,32 @@ func engineCmd() *cobra.Command {
 	stop.Flags().BoolVar(&o.Yes, "yes", false, "With --with-agents, answer that question in advance")
 	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
-	c.AddCommand(&cobra.Command{
-		Use:   names.Log,
-		Short: "Print the last lines of the Engine's log",
-		Args:  cobra.NoArgs,
+	var follow bool
+	logs := &cobra.Command{
+		Use:     names.Logs,
+		Aliases: []string{names.Log},
+		Short:   "Print the last lines of the Engine's log",
+		Args:    cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineLog(run.Context(), d) })
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineLog(run.Context(), d, follow) })
 		},
-	})
+	}
+	logs.Flags().BoolVarP(&follow, "follow", "f", false, "Print each new line until interrupted")
+	c.AddCommand(logs)
 	var w cmd.EngineWorkerOptions
 	worker := engineVerb(names.Worker, "Run one fleet's rounds, as the Engine runs them in a process of their own", "Apply each round's plan: the Engine starts its workers with it", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineWorker(ctx, d, w) })
 	worker.PreRunE = personsOnly("the fleet's worker was not run")
 	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
 	c.AddCommand(worker)
-	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. It
-runs at login, and again if it dies; with no command this prints its state, since
-when it runs and what it keeps of each fleet, and these start, stop and restart it
-by hand and read its log.
+	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. With
+no command, or status, this prints its state, since when it runs, what it keeps of
+each fleet and whether it starts at login, and these start, stop and restart it by
+hand, turn start at login on or off, and read its log.
 
   skein {engine}
   skein {engine} start
-  skein {engine} log`)
+  skein {engine} logs -f`)
 	for _, sub := range c.Commands() {
 		if sub.Long == "" {
 			sub.Long = sub.Short + "."

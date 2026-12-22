@@ -105,7 +105,7 @@ func agentsFirst(ctx context.Context, d paths.Dirs, o EngineStopOptions, owned [
 	if o.Park && o.WithAgents {
 		return ending.As(ending.Usage, ui.Die("engine stop takes --park-first or --with-agents, not both"))
 	}
-	fleets, code := machineFleets(d, owned)
+	fleets, code := machineFleets(d, owned) //nolint:contextcheck // the registry reads files under no context
 	if code != 0 {
 		return code
 	}
