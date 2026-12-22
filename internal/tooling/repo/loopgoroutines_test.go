@@ -41,7 +41,8 @@ func bareGoroutines() map[string]int {
 }
 
 // startsBare is how many goroutines src starts, by a go statement or a
-// group's Go, with neither step.Guard nor step.Run in what it starts.
+// group's Go, with none of step.Guard, step.Run and step.Alone in what it
+// starts.
 func startsBare(p string, src []byte) (int, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.SkipObjectResolution)
 	if err != nil {
@@ -64,11 +65,11 @@ func startsBare(p string, src []byte) (int, error) {
 	return n, nil
 }
 
-// guarded is whether n calls step.Guard or step.Run.
+// guarded is whether n calls step.Guard, step.Run or step.Alone.
 func guarded(n ast.Node) bool {
 	found := false
 	ast.Inspect(n, func(n ast.Node) bool {
-		if sel, ok := n.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Guard" || sel.Sel.Name == "Run") {
+		if sel, ok := n.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Guard" || sel.Sel.Name == "Run" || sel.Sel.Name == "Alone") {
 			if x, ok := sel.X.(*ast.Ident); ok && x.Name == "step" {
 				found = true
 			}
@@ -93,6 +94,7 @@ func TestAGoroutineOfTheLoopIsGuarded(t *testing.T) {
 		"step.Go(ctx, func() { work() })":                          0,
 		"g.Go(step.Guard(ctx, work))":                              0,
 		"go func() { got <- step.Guard(ctx, work)() }()":           0,
+		"go func() { got <- step.Alone(work) }()":                  0,
 		"wg.Go(func() { _ = step.Run(ctx, step.Limits{}, work) })": 0,
 	} {
 		if n, err := startsBare("planted.go", []byte("package p\nfunc f() {\n"+src+"\n}\n")); err != nil || n != want {

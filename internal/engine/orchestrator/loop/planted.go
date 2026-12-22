@@ -1,6 +1,6 @@
 package loop
 
-// The fault a test plants in one fleet's loop (#5003).
+// The fault a test plants in one fleet's loop, to show that it ends alone.
 
 import (
 	"context"

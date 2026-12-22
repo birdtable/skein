@@ -14,7 +14,7 @@ import (
 // no fault is an error, never no fault.
 //
 // What it costs when this fails: the Engine's fault test plants nothing and
-// passes, and one fleet's fault is not known to stay its own (#5003).
+// passes, and one fleet's fault is not known to stay its own.
 func TestAPlantedFaultIsOfTheOneFleetItNames(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"", "acme=panic", "acme=hang"} {

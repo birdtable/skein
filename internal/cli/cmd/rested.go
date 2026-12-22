@@ -32,11 +32,22 @@ func (fl *crew) rests(cost *engine.Rounds) bool {
 		return false
 	}
 	cost.Start(restedWhy).End()
-	if fl.ended != nil {
-		fl.ended(spec.EngineRound{At: fl.Now().UTC(), Why: restedWhy})
-	}
+	tellEnded(fl.ended, fl.Now(), restedWhy, "", nil)
 	fl.out().Info("%s: the fleet is not read until something does", restedWhy)
 	return true
+}
+
+// tellEnded tells ended, nil for nobody, of a round that why woke and that
+// ended at at: what it left waiting, and err where it failed.
+func tellEnded(ended func(spec.EngineRound), at time.Time, why, waits string, err error) {
+	if ended == nil {
+		return
+	}
+	r := spec.EngineRound{At: at.UTC(), Why: why, Waits: waits}
+	if err != nil {
+		r.Failed = err.Error()
+	}
+	ended(r)
 }
 
 // movedSince is what moved of fl since at, "" for nothing: its config, its

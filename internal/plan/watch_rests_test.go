@@ -30,6 +30,7 @@ func TestAFirstRoundThatRestsWaitsForAnEvent(t *testing.T) {
 		"asked nothing":        {nil, false, []string{"the watch started", "the safety round"}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				trig := make(chan Event, 1)
 				var mu sync.Mutex

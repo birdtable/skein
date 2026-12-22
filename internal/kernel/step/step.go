@@ -182,6 +182,18 @@ func Guard(ctx context.Context, do func() error) func() error {
 	}
 }
 
+// Alone runs do, which is of no step and so is handed no context, and returns
+// the panic that ended it, nil for none: its caller hands that on to a step.
+func Alone(do func()) (p *Panic) {
+	defer func() {
+		if v := recover(); v != nil {
+			p = &Panic{Value: v, Stack: debug.Stack()}
+		}
+	}()
+	do()
+	return nil
+}
+
 // Go runs do in a goroutine of ctx's step, guarded as Guard guards one.
 func Go(ctx context.Context, do func()) {
 	go func() { _ = Guard(ctx, func() error { do(); return nil })() }() //nolint:errcheck // a panic has ended the step, which says it
