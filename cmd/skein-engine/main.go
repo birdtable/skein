@@ -7,7 +7,8 @@
 // "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
-// `skein engine worker --apply --fleet <roster>`, and lets them go, says
+// `skein engine worker --apply --fleet <roster>`, or a loop in its own
+// process where SKEIN_ENGINE_LOOPS is inside, and lets them go, says
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
@@ -45,6 +46,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/probe"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/cli/cmd"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -55,6 +57,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -169,7 +172,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	machine := event.LocalMachine()
 	useInbox(machine)
 	wireHolds()
-	rows := &ownRows{}
+	rows, own := &ownRows{}, withoutUnit(os.Environ())
+	work, answers := bounded(d, workers(d, skein, own, say), say), decide(getenv, skein)
+	var hand func(rowsOf)
 	switch on, err := runsLoops(getenv); {
 	case err != nil:
 		say("%v", err)
@@ -177,7 +182,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		logs := &loopLogs{state: d.State, errw: errw}
 		defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
 		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, say: say}.wire()
-		say("%s=%s: the fleets' loops are wired in this process", loopsEnv, loopsInside)
+		ctx = environ.With(ctx, "", own) // the Engine's own work; a fleet's loop has its fleet's over it
+		work, answers, hand = inside(work, cmd.FleetLoop, wire.Flush), answersIn(own, answers), rows.hand
+		say("%s=%s: the fleets' loops run in this process", loopsEnv, loopsInside)
 	}
 	held := inProcess{databases{dirs: d}}
 	defer held.letGo()
@@ -196,12 +203,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
-		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
+		Workers:        work,
+		Hand:           hand,
 		StartedBy:      startedBy(getenv),
 		Say:            say,
 		Schedule:       backupSchedule(d),
 		JobHistoryKeep: jobHistoryKeep(d),
-		Decide:         decide(getenv, skein),
+		Decide:         answers,
 		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
@@ -209,7 +217,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		ProbeRun:       probe.Runner{}.RunProbe,
 		ProbeLine:      ledger.ProbeLine,
-		Wake:           wakes(skein, withoutUnit(os.Environ())),
+		Wake:           wakes(skein, own),
 		Compact:        compactRule(d),
 		Compacted:      ledger.CompactedLine,
 		IdleClose:      idleClose,

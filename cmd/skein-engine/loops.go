@@ -2,16 +2,20 @@ package main
 
 // The fleets' loops inside this process, where SKEIN_ENGINE_LOOPS says so:
 // a loop reaches its adapters as skein's own commands do, through the wiring
-// the two programs share (cmd/internal/wire). Unset, nothing here runs and
+// the two programs share (cmd/internal/wire), and its fleet's rows with no
+// call to this engine's own door (inprocess.go). Unset, nothing here runs and
 // each fleet has a worker process of its own (workers.go).
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 )
@@ -54,6 +58,8 @@ type loopsWiring struct {
 // is started with --apply. What the Engine answers in its own way is wired
 // after it, since the last one wired stands. No loop takes the process's
 // streams, which are every fleet's here: its lines go to its fleet's log.
+// From here on work that carries no environment is refused one, since this
+// process's own is no fleet's.
 func (l loopsWiring) wire() {
 	s := cmd.NewConsole()
 	s.SetDryRun(false)
@@ -64,6 +70,28 @@ func (l loopsWiring) wire() {
 	wireInProcess(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
 	cmd.WatchLog = func(string) func() { return func() {} }
+	environ.MustBeCarried()
+}
+
+// inside is w with each fleet's worker run in this process by loop, and no
+// program. The calls recorded and not yet sent go through flush as a loop
+// ends, however it ended, its context over by then.
+func inside(w spec.Workers, loop func(context.Context, spec.Fleet) error, flush func(context.Context)) spec.Workers {
+	w.Program, w.Args = "", nil
+	w.Inside = func(ctx context.Context, f spec.Fleet) error {
+		defer flush(context.WithoutCancel(ctx))
+		return loop(ctx, f)
+	}
+	return w
+}
+
+// answersIn is decide answering in own, this engine's environment, under
+// what the fleet's names: a request's context carries none, and git, asked
+// for a guard, reads its PATH there.
+func answersIn(own []string, decide process.Decide) process.Decide {
+	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put process.PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
+		return decide(environ.With(ctx, "", own), ask, fleet, put, binds)
+	}
 }
 
 // wireOwn wires what this process answers in its own way: its transcripts'
