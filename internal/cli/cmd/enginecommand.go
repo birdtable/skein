@@ -178,6 +178,7 @@ func upArgs(o PlanOptions) map[string]string {
 // which must not start while a Command has its caller's environment set.
 func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Rounds, rounds func(context.Context) int) int {
 	forge, runs, kept := logNowForge(), nowRuns(fl, "", ""), false
+	runs.Stuck = runlogStuck(fl)
 	writing := func(ctx context.Context) int {
 		defer nowline.Writing(ctx, forge, runs, warned)()
 		return rounds(ctx)

@@ -173,7 +173,11 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 	if fake {
 		keep = append(keep, "SKEIN_FAKE_GH_STATE", "SKEIN_FAKE_GH_CALLS", "SKEIN_FAKE_GH_ROUTES")
 	}
-	c := proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: ghMaxOutput, Env: proc.Bare(keep...)}
+	most := ghMaxOutput
+	if slices.Contains(args, rawAccept) {
+		most = wholeMost // a blob's bytes, its size asked for first
+	}
+	c := proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: most, Env: proc.Bare(keep...)}
 	if stdin != nil {
 		c.Stdin = bytes.NewReader(stdin)
 	}
@@ -185,7 +189,7 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 	case errors.As(err, &ended) && ended.Why == proc.WhyDeadline:
 		return nil, fmt.Errorf("gh could not %s %s: no answer in %s, so it was ended with what it started", verb, what, ghTimeout)
 	case errors.As(err, &ended) && ended.Why == proc.WhyCap:
-		return nil, fmt.Errorf("gh could not %s %s: it wrote past %d bytes, so it was ended", verb, what, ghMaxOutput)
+		return nil, fmt.Errorf("gh could not %s %s: it wrote past %d bytes, so it was ended", verb, what, most)
 	case err != nil:
 		return nil, fmt.Errorf("gh could not %s %s: %w", verb, what, err)
 	case r.Code != 0 && len(r.Stderr) > 0:

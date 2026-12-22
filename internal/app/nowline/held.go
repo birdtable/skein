@@ -11,6 +11,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,16 +58,74 @@ func (r Runs) writes(ctx context.Context, forge spec.Forge, say func(format stri
 	every := cmp.Or(r.Every, Every)
 	t := time.NewTicker(every)
 	defer t.Stop()
+	told := false
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
-		if _, err := Flush(ctx, forge, r); err != nil && ctx.Err() == nil {
+		_, err := Flush(ctx, forge, r)
+		switch {
+		case ctx.Err() != nil:
+		case err == nil || r.noneHeld():
+			if err != nil {
+				say("the run log's held lines: %v", err)
+			}
+			told = false
+			if cerr := r.Kept.Recovered(); cerr != nil {
+				say("the run log is written again, and its mark stays: %v", cerr)
+			}
+		default:
 			say("the run log's held lines: %v; written again in %s", err, every)
+			told = r.failed(ctx, err, told, say)
 		}
 	}
+}
+
+// failed marks a write that failed with err, and tells the lead once the
+// held lines have waited LeadAfter and they are not told already; where the
+// mark can't be written, how long they waited is not known and the lead is
+// told at once. It is whether the lead is told now.
+func (r Runs) failed(ctx context.Context, err error, told bool, say func(format string, a ...any)) bool {
+	since, ferr := r.Kept.Failed(time.Now(), err.Error())
+	if ferr != nil {
+		say("log now can't be told the run log fails: %v", ferr)
+	}
+	if told || r.Stuck == nil || ferr == nil && time.Since(since) < cmp.Or(r.LeadAfter, LeadAfter) {
+		return told
+	}
+	if serr := r.Stuck(ctx, r.waitingFor(), since, err.Error()); serr != nil {
+		say("the lead is not told the run log fails, and is told after the next write: %v", serr)
+		return false
+	}
+	return true
+}
+
+// LeadAfter is how long the held lines go unwritten before their lead is
+// told.
+const LeadAfter = 3 * time.Minute
+
+// ErrStuck is a line held for a writer whose writes are failing.
+var ErrStuck = errors.New("held, not written")
+
+// noneHeld is whether no line that reads still waits: what failed then is
+// not the run log's write.
+func (r Runs) noneHeld() bool {
+	held, err := r.Kept.Waiting() // the files that do not read are not lines
+	return len(held) == 0 && !runlog.Unlisted(err)
+}
+
+// waitingFor is whose lines are held.
+func (r Runs) waitingFor() []string {
+	held, _ := r.Kept.Waiting() //nolint:errcheck // Flush said what does not read
+	var who []string
+	for _, h := range held {
+		if h.Who != "" && !slices.Contains(who, h.Who) {
+			who = append(who, h.Who)
+		}
+	}
+	return who
 }
 
 // Send is a's line held for the writer where ctx's worker runs one
@@ -80,6 +139,9 @@ func Send(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, e
 	e := runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text, Message: message(a.Who), Team: a.Team, Who: a.Who}
 	if err := r.Kept.Keep(e); err != nil {
 		return Write(ctx, forge, r, a)
+	}
+	if since, why, failing := r.Kept.Failing(); failing {
+		return l, "", fmt.Errorf("%w: the run log has not been written since %s: %s", ErrStuck, since.UTC().Format("15:04Z"), why)
 	}
 	return l, "", nil
 }
