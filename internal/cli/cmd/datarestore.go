@@ -65,7 +65,7 @@ func askRestore(o RestoreOptions, t restoreTarget, found spec.DatabaseBackup, si
 		more = " --backup " + name
 	}
 	if o.Machine {
-		fallback += " --machine-db"
+		fallback += " --machine"
 	}
 	line := yesLine(fallback, more)
 	switch {

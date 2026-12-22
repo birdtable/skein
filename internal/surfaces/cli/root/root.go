@@ -550,7 +550,7 @@ func rosterless(c *cobra.Command) bool {
 	case names.Restore:
 		return given("machine")
 	case names.Data:
-		return c.Name() == names.Data || c.Name() == names.Backup || given("machine-db") || given("fleet")
+		return c.Name() == names.Data || c.Name() == names.Backup || given("machine") || given("fleet")
 	case names.Proven:
 		return given("hosted") || given("tier")
 	}

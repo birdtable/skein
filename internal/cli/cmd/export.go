@@ -64,45 +64,66 @@ func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
 	if !paths.IsName(o.Fleet) {
 		return ending.As(ending.Usage, ui.Die("%q is not a fleet's name", o.Fleet))
 	}
-	name := o.Name
-	if name == "" {
-		name = time.Now().UTC().Format(exportStamp)
-	}
-	if name == "." || name != filepath.Base(name) || !filepath.IsLocal(name) {
-		return ending.As(ending.Usage, ui.Die("--name %q is not one folder's name: an export is named with no path in it", name))
-	}
-	where := "beside the database, under exports,"
-	if o.To != "" {
-		to, err := filepath.Abs(o.To)
-		if err != nil {
-			return ending.As(ending.Failed, ui.Die("the folder %s can't be read: %v", o.To, err))
-		}
-		name, where = filepath.Join(to, o.Fleet+"-"+name), "there"
+	name, where, code := exportFolder(o)
+	if code != 0 {
+		return code
 	}
 	if o.JSON {
 		return printJSON(exportPlan{Fleet: o.Fleet, Folder: name})
 	}
 	con.Change("export %s's database to Parquet, one file a table, as %s", o.Fleet, ui.Name(name))
 	con.Info("%s", con.Note("skein-engine writes it "+where+" and checks it before it answers; a fleet it does not own is not exported"))
-	if con.DryRun() && o.Data {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {data} {export} --fleet ")+o.Fleet+" --apply")))
-	}
 	if con.DryRun() {
-		line := names.Expand(names.Tool+" {export} ") + o.Fleet + " --name " + strconv.Quote(name) + " --apply"
-		if o.Name == "" {
-			// The line typed has no name, and run again it would take another
-			// time's: the plan's name is in this line alone.
-			return ui.End(ui.NeedsYou("dry run, nothing written", line))
-		}
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(line)))
+		return ui.End(ui.NeedsYou("dry run, nothing written", exportLine(o, name)))
 	}
+	return exported(ctx, d, o.Fleet, name)
+}
+
+// exportFolder is what o's export is called, its name beside the database or
+// its full path under --to, and where that is, in the plan's words. A code
+// other than 0 is a refusal it has said.
+func exportFolder(o ExportOptions) (name, where string, code int) {
+	name = o.Name
+	if name == "" {
+		name = time.Now().UTC().Format(exportStamp)
+	}
+	if name == "." || name != filepath.Base(name) || !filepath.IsLocal(name) {
+		return "", "", ending.As(ending.Usage, ui.Die("--name %q is not one folder's name: an export is named with no path in it", name))
+	}
+	if o.To == "" {
+		return name, "beside the database, under exports,", 0
+	}
+	to, err := filepath.Abs(o.To)
+	if err != nil {
+		return "", "", ending.As(ending.Failed, ui.Die("the folder %s can't be read: %v", o.To, err))
+	}
+	return filepath.Join(to, o.Fleet+"-"+name), "there", 0
+}
+
+// exportLine is the line that makes the export planned as name.
+func exportLine(o ExportOptions, name string) string {
+	if o.Data {
+		return applyLine(names.Expand(names.Tool+" {data} {export} --fleet ") + o.Fleet + " --apply")
+	}
+	line := names.Expand(names.Tool+" {export} ") + o.Fleet + " --name " + strconv.Quote(name) + " --apply"
+	if o.Name == "" {
+		// The line typed has no name, and run again it would take another
+		// time's: the plan's name is in this line alone.
+		return line
+	}
+	return applyLine(line)
+}
+
+// exported has the Engine export fleet's database as name, and says what the
+// export holds.
+func exported(ctx context.Context, d paths.Dirs, fleet, name string) int {
 	if EngineExports == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is exported"))
 	}
 	if code := wakeForPast(ctx, d, "to read the records", false); code != 0 {
 		return code
 	}
-	made, err := EngineExports(d.State).Export(ctx, o.Fleet, name)
+	made, err := EngineExports(d.State).Export(ctx, fleet, name)
 	if errors.Is(err, spec.ErrEngineDown) {
 		return ending.As(ending.Failed, ui.Die("skein-engine does not answer, and the database is open to it alone, so nothing is exported: %v", err))
 	}

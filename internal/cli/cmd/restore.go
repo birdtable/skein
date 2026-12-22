@@ -54,7 +54,7 @@ func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
 			return code
 		}
 	}
-	t := restoreTarget{database: "machine", of: "the machine's database"}
+	t := restoreTarget{database: machineDatabase, of: "the machine's database"}
 	if !o.Machine {
 		f, code := load(d, o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		if f == nil {
