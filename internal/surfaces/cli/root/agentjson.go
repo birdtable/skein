@@ -74,6 +74,24 @@ func agentJSON(c *cobra.Command) {
 	}
 }
 
+// misread is the answer of a line the command tree refused, a flag it does
+// not have or an argument too few, whose command so never ran: an agent's
+// verb that asks for --json before any -- answers with agentDoc, of no agent,
+// since none was acted on. The zero asking for any other line.
+func misread(root *cobra.Command, args []string) asking {
+	c, rest, err := root.Find(args)
+	if err != nil || !slices.Contains(agentVerbs(), c.Name()) {
+		return asking{}
+	}
+	if i := slices.Index(rest, "--"); i >= 0 {
+		rest = rest[:i]
+	}
+	if !slices.Contains(rest, "--json") && !slices.Contains(rest, "--json=true") {
+		return asking{}
+	}
+	return asking{on: true, verb: c.Name()}
+}
+
 // namedBy is the one agent c's run with args is of, and "" for none: run
 // names a kind, and a send that lists or takes back notes sends nothing.
 func namedBy(c *cobra.Command, args []string) string {
@@ -167,18 +185,23 @@ func said(t reasons.Token) (*string, *string) {
 // outcomesOf is what the run a told of its agents (ui.Outcomes). One of the
 // one agent name says what the run did where nothing was told of it, and
 // where it fell short its reason is the run's own, which its last line says.
+// An agent that fell short with no cause known, as where the run's code is
+// another program's, has code's kind for its reason, and never none.
 func outcomesOf(a asking, name string, code int, run reasons.Token) []ui.Outcome {
+	out := slices.Clone(ui.Outcomes)
 	switch {
 	case name == "":
-		return ui.Outcomes
-	case len(ui.Outcomes) == 0:
-		return []ui.Outcome{{Name: name, Result: resultFor(a, code, run), Reason: run}}
-	case len(ui.Outcomes) == 1 && run != "" && ui.Fell(ui.Outcomes[0].Result):
-		o := ui.Outcomes[0]
-		o.Reason = run
-		return []ui.Outcome{o}
+	case len(out) == 0:
+		out = []ui.Outcome{{Name: name, Result: resultFor(a, code, run), Reason: run}}
+	case len(out) == 1 && run != "" && ui.Fell(out[0].Result):
+		out[0].Reason = run
 	}
-	return ui.Outcomes
+	for i, o := range out {
+		if ui.Fell(o.Result) {
+			out[i].Reason = cmp.Or(o.Reason, reasonwords.ForKind(ending.KindOf(code)), reasons.CauseFailed)
+		}
+	}
+	return out
 }
 
 // sayAgents prints the run's agentDoc on stdout, where this run answers

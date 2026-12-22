@@ -153,6 +153,9 @@ func Execute(stamped, commit string) int {
 		// twice): neither is a command line misread
 		code = ending.Code(ending.Failed)
 	}
+	if ran := new(exitCode); answered && !answering.on && !errors.As(err, ran) {
+		answering = misread(tree, args)
+	}
 	sayAgents(code)
 	sayReason(code)
 	j.finish(code)

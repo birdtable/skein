@@ -75,6 +75,8 @@ an agent it would act on, but for ` + "`up` and `start`, whose dry run's `--json
      "reason": null, "retry": null,
      "ending": {"word": "done", "code": 0}}
 
+A line skein can't read, ending on usage, answers with no agents.
+
 An agent has one entry. Its result is one of: ` + strings.Join(ui.Results(), ", ") + `.
 Its reason and retry, and the run's, are the tokens above, or null.
 `)

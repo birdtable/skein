@@ -143,6 +143,70 @@ func TestOneAgentsReasonIsTheRuns(t *testing.T) { //nolint:paralleltest // ui.Ou
 	}
 }
 
+// An agent the verb fell short for has a reason though the run names none, as
+// a run whose code is another program's does not, and though its code is no
+// ending's.
+//
+// What it costs when this fails: a script reads a refused agent with a null
+// reason and retry, and cannot tell whether to try again.
+func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:paralleltest // ui.Outcomes is the run's
+	was := ui.Outcomes
+	t.Cleanup(func() { ui.Outcomes = was })
+	bare := []ui.Outcome{{Name: "hub", Result: ui.ResultRefused}, {Name: "builder", Result: ui.ResultStopped}}
+	for _, c := range []struct {
+		name string
+		told []ui.Outcome
+		code int
+		want reasons.Token
+	}{
+		{"hub", nil, 5, reasons.CauseRefused},
+		{"hub", nil, 77, reasons.CauseFailed},
+		{"", bare, 5, reasons.CauseRefused},
+		{"", bare, 0, reasons.CauseFailed},
+	} {
+		ui.Outcomes = c.told
+		got := outcomesOf(asking{verb: names.Park}, c.name, c.code, "")
+		if len(got) == 0 || got[0].Reason != c.want {
+			t.Errorf("a run of %q told %+v exiting %d answers %+v, want the reason %q", c.name, c.told, c.code, got, c.want)
+		}
+		if len(got) == 2 && got[1].Reason != "" {
+			t.Errorf("an agent that stopped has the reason %q", got[1].Reason)
+		}
+	}
+	if bare[0].Reason != "" {
+		t.Error("the run's own outcomes were written over")
+	}
+}
+
+// A line the tree refuses before its command runs, a flag it does not have or
+// an argument too few, answers --json as any other run does: one object, no
+// agent in it, the reason usage. One that did not ask for --json, or whose
+// --json is past a --, has nothing on stdout.
+//
+// What it costs when this fails: a script with a typo in it parses an empty
+// stdout, and fails on that and not on the line skein would have told it of.
+func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	for _, line := range []string{
+		"park hub --nope --json", "park --json --nope hub", "park --json", "send hub --json=true", "up --json --nope",
+		"start a b c --json --account", "run --json --apply",
+	} {
+		out, errOut, code := runStreams(t, strings.Fields(line))
+		var d agentDoc
+		if err := json.Unmarshal([]byte(out), &d); err != nil {
+			t.Errorf("%s: exit %d, stdout is no one object: %v\n%s\nstderr:\n%s", line, code, err, out, errOut)
+			continue
+		}
+		if code != 2 || d.Ending.Code != 2 || len(d.Agents) != 0 || d.Reason == nil || *d.Reason != string(reasons.CauseUsage) || !strings.Contains(errOut, "reason: usage") {
+			t.Errorf("%s: exit %d answered %+v\nstderr:\n%s", line, code, d, errOut)
+		}
+	}
+	for _, line := range []string{"park", "park --nope", "send -- --json", "status --json --nope"} {
+		if out, _, code := runStreams(t, strings.Fields(line)); code != 2 || out != "" {
+			t.Errorf("%s: exit %d, stdout %q, want usage and nothing on stdout", line, code, out)
+		}
+	}
+}
+
 // Every agent's verb takes --json, and its answer is the one object on
 // stdout, the person's lines on stderr, and the exit the text form's: a park
 // with no roster to read names the agent, refused, a dry run's too.
