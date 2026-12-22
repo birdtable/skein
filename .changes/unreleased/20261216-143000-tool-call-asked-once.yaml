@@ -1,2 +1,0 @@
-body: '- A Bash, Monitor, PowerShell or AskUserQuestion call starts one hook process, not two: the plain PreToolUse entry now leaves those tools to their guard''s entry, which records the step and runs the plain entry''s guards first.'
-time: 2026-12-16T14:30:00.000000+00:00
