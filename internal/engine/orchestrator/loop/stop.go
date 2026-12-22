@@ -256,6 +256,9 @@ func (c *Crew) HoldStopped() error {
 // pane closed where the process has ended, else asked, and closed once it
 // has settled.
 func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
+	if why := c.readFirst(ctx, a, o); why != "" {
+		return LeftAsItWas + why, nil
+	}
 	holds := c.Stand.Holds()
 	switch {
 	case o.Dead:
