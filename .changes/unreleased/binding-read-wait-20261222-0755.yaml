@@ -1,0 +1,3 @@
+kind: fixed
+body: '- A read of an agent''s binding no longer waits two seconds while the Engine is busy and a hook event waits to be taken in, so `status` is not held by it.'
+time: 2026-12-22T07:55:00Z
