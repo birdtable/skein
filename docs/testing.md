@@ -100,6 +100,11 @@ in the job summary and fails on a figure over its limit. A figure with no limit 
 held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
 Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
 
+Each side runs on a runner of its own, and GitHub hands out more than one kind of CPU. The table
+says which (`runner CPU:`), and the diff shows the line only where the two sides differ. Read it before
+you compare `cpu_core_pct` across the sides, or with a limit set on another run: a slower CPU reads as a
+dearer Engine. Wake-ups are a count, which moves less with the machine.
+
 The same run then builds a regression into skein-engine
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
 a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
@@ -145,8 +150,10 @@ does not bring in the tests that call it. No test changed is green at once; `tas
 Beside a live fleet (the Engine's lock is held, or can't be read), `new-tests` leaves out the acceptance suite and every
 package whose tests import `enginetest`, says which, and leaves them to the drain's hosted run.
 Each counted test is printed with its seconds over all its runs (`took: ./pkg TestX 2.50 s over 10 runs`).
-The drain's runs in twenty jobs side by side (`ci-new-tests-1` to `-20`, `PART=k/20`): the changed tests, sorted by
-package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
+The drain's runs in twenty jobs side by side (`ci-new-tests-1` to `-20`, `PART=k/20`): the changed tests are dealt to
+the parts by the seconds `gate/testtimes.txt` lists, the heaviest first, each to the part with the least time so far,
+one not listed counting as 1 s. A row is `<package> <test> <seconds>`, from a run's `took:` line; with none listed the
+tests, sorted by package and name, are dealt in turn. Each runs in exactly one part, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
 10 minutes is the most go-lib gives a job, so a drain that outgrows its parts takes more of them.
 Each run has `NEW_TEST_TIMEOUT` (90 s) of its own, so each go test holds its runs times it: a

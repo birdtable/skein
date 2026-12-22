@@ -26,7 +26,8 @@ import (
 type writing struct{}
 
 // Writing starts the writer of the lines held for r's project, which writes
-// them through forge every r.Every until ctx ends or stop is called, saying
+// them through forge every r.Every until ctx ends or stop is called, and at
+// once where some were held before it started, saying
 // with say what it could not write; stop returns once it has ended. With no
 // forge, or no folder to hold lines in, it starts nothing. A line sent is
 // held for it where its context is Holding's.
@@ -35,10 +36,10 @@ func Writing(ctx context.Context, forge spec.Forge, r Runs, say func(format stri
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	ended := make(chan struct{})
+	ended, left := make(chan struct{}), !r.noneHeld() // read before a caller can hold one of its own
 	step.Go(ctx, func() {
 		defer close(ended)
-		r.writes(ctx, forge, say)
+		r.writes(ctx, forge, left, say)
 	})
 	return func() { cancel(); <-ended }
 }
@@ -54,17 +55,19 @@ func Holding(ctx context.Context, forge spec.Forge, r Runs) context.Context {
 }
 
 // writes is the writer: a write every r.Every, of what this worker or an
-// earlier one held, until ctx ends.
-func (r Runs) writes(ctx context.Context, forge spec.Forge, say func(format string, a ...any)) {
+// earlier one held, until ctx ends, the first at once where left.
+func (r Runs) writes(ctx context.Context, forge spec.Forge, left bool, say func(format string, a ...any)) {
 	every := cmp.Or(r.Every, Every)
 	t := time.NewTicker(every)
 	defer t.Stop()
 	told := false
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
+	for first := left; ; first = false {
+		if !first {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
 		}
 		_, err := Flush(ctx, forge, r)
 		switch {
@@ -136,15 +139,21 @@ func Send(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, e
 	if ctx.Value(writing{}) == nil {
 		return Write(ctx, forge, r, a)
 	}
-	l := Plan(r, a)
-	e := runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text, Message: message(a.Who), Team: a.Team, Who: a.Who}
-	if err := r.Kept.Keep(e); err != nil {
+	l, err := Hold(r, a, "")
+	if err != nil {
 		return Write(ctx, forge, r, a)
 	}
 	if since, why, failing := r.Kept.Failing(); failing {
 		return l, "", fmt.Errorf("%w: the run log has not been written since %s: %s", ErrStuck, since.UTC().Format("15:04Z"), why)
 	}
 	return l, "", nil
+}
+
+// Hold keeps a's line on the machine for the fleet's next writer, why being
+// what keeps it from being written now, "" for nothing.
+func Hold(r Runs, a Ask, why string) (Line, error) {
+	l := Plan(r, a)
+	return l, r.Kept.Keep(runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text, Message: message(a.Who), Team: a.Team, Who: a.Who, Why: why})
 }
 
 // message is the commit's message for who's line.

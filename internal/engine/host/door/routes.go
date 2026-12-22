@@ -66,6 +66,9 @@ type Keeper interface {
 	MachineKeeper
 }
 
+// A refuser is a Keeper that says why it does not own a fleet its list names.
+type refuser interface{ Refused() map[string]string }
+
 // A MachineKeeper is what the machine's database keeps, whichever fleet it
 // is of: MachineEvents the write of the events no fleet holds, and
 // MachineEventSums their sums; Sends the count of the messages its agents
@@ -107,7 +110,11 @@ func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler
 		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
 	})
 	mux.HandleFunc("GET "+FleetsPath, func(w http.ResponseWriter, _ *http.Request) {
-		answer(w, http.StatusOK, fleets(k.Owned()))
+		m := fleets(k.Owned())
+		if r, ok := k.(refuser); ok {
+			m.Refused = r.Refused()
+		}
+		answer(w, http.StatusOK, m)
 	})
 	mux.HandleFunc("POST "+OwnPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineOwn

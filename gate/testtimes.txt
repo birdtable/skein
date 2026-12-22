@@ -1,0 +1,2 @@
+# The seconds new-tests' tests take, which it deals the hosted run's parts by (docs/testing.md).
+# A row is "<package> <test> <seconds>", from a run's "took:" line; an unlisted test counts as 1 s.

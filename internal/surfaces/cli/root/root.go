@@ -268,7 +268,7 @@ and closes the gap through a launcher, tmux or Superset. Status is read
 from Claude Code's own session records, whichever launcher started a session.
 
 Anything that changes something says what it would do and stops, until --apply.
-At a terminal it asks to apply it, and skein on its own offers the commands.
+At a terminal it asks to apply it, and skein on its own opens the app.
 
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
@@ -282,32 +282,22 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		// Two edits: a swapped pair (stauts) or a dropped letter (pln).
 		SuggestionsMinimumDistance: 2,
 	}
-	// At a terminal, ask which project where none resolves, then
-	// offer the commands and run the pick. Anywhere else, print the help
-	// and the registered projects, because a pipe waiting on a keypress is
-	// a hang.
+	// At a terminal, open the app on every fleet skein knows, this
+	// folder's selected. Anywhere else, print the help, because a pipe
+	// waiting on a keypress is a hang.
 	root.RunE = func(c *cobra.Command, _ []string) error {
 		if !cmd.CanAsk() {
-			err := c.Help()
-			if d, unread := cmd.FoldersOrUnread(); unread == "" {
-				cmd.ProjectsHint(d)
-			}
-			return err
+			// the help alone, exit 0: no fleet or count a script could
+			// take for an answer
+			return c.Help()
 		}
-		resolved := rosterFile
-		roster := file(c)
-		argv, picked := cmd.Menu(roster)
-		if !picked {
-			// Somebody who picked quit, or pressed Ctrl-C, has said they want
-			// nothing, and a page of help is the one thing they ruled out.
-			return nil
+		// this folder's fleet is the roster named or the one here: never
+		// the only one registered, which is not this folder's
+		here := ""
+		if rosterFile == rosterAsk.File || c.Flags().Changed("project") {
+			here = rosterFile
 		}
-		// The roster asked for or picked goes with the pick, so its command
-		// does not ask again.
-		if c.Flags().Changed("file") || c.Flags().Changed("project") || roster != resolved {
-			argv = append(argv, "--file", roster)
-		}
-		return rerun(argv)
+		return exitErr(cmd.App(here))
 	}
 	rerun = func(argv []string) error {
 		// A fresh tree rather than re-entering this one: cobra keeps parsed
@@ -332,6 +322,12 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		}
 		if code := cmd.RefuseRoot(); code != 0 {
 			return exitErr(code)
+		}
+		if c == root && !cmd.CanAsk() {
+			// bare skein off a terminal prints its help and reads no
+			// roster: no "project x, the only one registered" a script
+			// could take for an answer
+			return nil
 		}
 		return resolveRoster(c)
 	}
@@ -541,7 +537,7 @@ func waitsForRestart(c *cobra.Command) bool {
 // of the machine. A command not named here stops.
 func rosterless(c *cobra.Command) bool {
 	if c == c.Root() {
-		return true // the help, or the menu, whose pick resolves its own
+		return true // the help, or the app, which opens on every fleet
 	}
 	given := func(flag string) bool { f := c.Flags().Lookup(flag); return f != nil && f.Changed }
 	top := c
@@ -553,6 +549,8 @@ func rosterless(c *cobra.Command) bool {
 		return true
 	case names.Restore:
 		return given("machine")
+	case names.Data:
+		return c.Name() == names.Data || c.Name() == names.Backup || given("machine") || given("fleet")
 	case names.Proven:
 		return given("hosted") || given("tier")
 	}

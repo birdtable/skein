@@ -1,12 +1,15 @@
 // Package tui is skein's terminal app: one full-screen program whose root model holds
-// the screen on show, the terminal's size and an error line. Every screen extends it.
-// It reads nothing. Its colours are the widgets' Look, so it names none, and the
-// hook links none of it.
+// the world it read, the screen on show, the terminal's size and an error line, and
+// draws them in the app's frame: the brand line, the tabs, one panel and the key bar.
+// It reads through the Source it is handed. Its colours are the widgets' Look, so it
+// names none, and the hook links none of it.
 package tui
 
 import (
+	"context"
 	"errors"
 	"os"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
@@ -15,49 +18,272 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// A Screen is one of the app's screens. The root is the only one so far.
+// A Screen is one of the app's screens.
 type Screen int
 
-// ScreenRoot is the screen the app opens on.
-const ScreenRoot Screen = iota
+// The screens: Fleets, every fleet skein knows, one fleet's overview, This
+// computer: the Engine, the accounts, the disk and the job slots, the Start
+// screen, which picks one of a fleet's agents to start, the new-fleet steps,
+// one start from ↵ to its end, with what holds it, and the Engine's stop.
+const (
+	ScreenFleets Screen = iota
+	ScreenFleet
+	ScreenMac
+	ScreenStart
+	ScreenNewFleet
+	ScreenStarting
+	ScreenStop
+)
 
-// Model is the root model. It holds the screen on show, the terminal's size and
-// the error line, and is driven as go-console's uitest drives a model: Update
-// returns only a command, and View the frame as text.
+// Model is the root model. It holds the world, the screen on show, the
+// terminal's size and the error line, and is driven as go-console's uitest
+// drives a model: Update returns only a command, and View the frame as text.
 type Model struct {
 	look          widgets.Look
+	src           Source
+	ctx           context.Context // what every reading of src is under
+	world         World
 	screen        Screen
 	width, height int
 	err           string
-	help          bool // the help overlay is open
-	rows          [][]string
-	sel           keys.Selection
+	help          bool   // the help overlay is open
+	sel           int    // the selected row of the screen's rows that act
+	placed        bool   // the selection is the person's, or was put on a world with its counts
+	act           int    // the selected row of the overview: its needs, then its actions
+	seen          bool   // a world was read: until then the Engine is not named
+	fleet         string // the fleet on show on ScreenFleet, ScreenStart and ScreenStarting
+	openHere      bool   // the first world opens on this folder's fleet
+	told          bool   // Fleets said what a fleet is, and the person has moved on
+	finding       bool   // the filter over every fleet's agents is open
+	query         string
+	hit           int                 // the selected hit of the filter
+	opened        *Hit                // the agent the person opened from the filter
+	warned        map[string][]string // each fleet's warnings a person has seen
+	macSrc        MacSource
+	macRead       []MacRow // the This computer screen, as last read
+	macSel        string   // the row of This computer selected, by name
+	macPage       string   // the row whose page is open, "" for the rows
+	macTop        int      // how many lines of that page are scrolled past
+	macOpening    int      // counts the times This computer was opened
+	rosterSrc     RosterSource
+	roster        Roster      // the Start screen's fleet, as read
+	filter        string      // what was typed on the Start screen
+	pickSel       int         // the selected row of the Start screen's agents, -1 for none
+	maker         FleetMaker  // makes a new fleet; nil, n does nothing
+	nf            newFleet    // the new-fleet steps, while they are on show
+	made          []madeFleet // the fleets written since the app opened
+	hand          Hand        // starts and pauses agents; nil, the app shows the line and runs nothing
+	engine        engineStart // the Engine's start, asked for from an overview
+	run           starting    // the start asked for, from ↵ to its end
+	stop          stopping    // the Engine's stop asked for, from ↵ to its end
 }
 
-// New is the root model, drawn in look, on the root screen, with no size until
-// the terminal says one.
-func New(look widgets.Look) *Model { return &Model{look: look, screen: ScreenRoot} }
+// New is the root model, drawn in look, on the Fleets screen, reading nothing
+// and with no size until the terminal says one.
+func New(look widgets.Look) *Model { return &Model{look: look, screen: ScreenFleets} }
 
-// scopes is the keys the screen on show takes: every screen's, and the help
-// overlay's while it is open, and the movement keys while the board has rows.
+// OpenHere is m opening on this folder's fleet, where the first world it
+// sees has one, and on Fleets where it has none.
+func (m *Model) OpenHere() *Model {
+	m.openHere = true
+	return m
+}
+
+// Reading is m reading its world through src, each reading under ctx.
+func (m *Model) Reading(ctx context.Context, src Source) *Model {
+	m.src, m.ctx = src, ctx
+	return m
+}
+
+// Picking is m reading a fleet's agents through src when its Start screen
+// opens, under the context Reading gave.
+func (m *Model) Picking(src RosterSource) *Model {
+	m.rosterSrc = src
+	return m
+}
+
+// Showing is m showing w, as read: for a test, and for a world read before
+// the app opens.
+func (m *Model) Showing(w World) *Model {
+	m.see(w)
+	return m
+}
+
+// see takes w as the world: the selection stays on the row it was on. Until a
+// person moves it, it opens on the oldest need, which the first world with its
+// counts says, else on this folder's fleet, the first listed.
+func (m *Model) see(w World) {
+	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
+	w.Fleets = inOrder(w.Fleets)
+	m.world, m.seen = w, true
+	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
+	case !m.placed:
+		m.sel, m.placed = 0, w.Counted
+	case at >= 0:
+		m.sel = at
+	}
+	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
+	needs := w.needsOf(m.fleet)
+	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); fresh {
+		m.act = 0
+	} else if at >= 0 {
+		m.act = m.engineRow() + at
+	} else if action >= 0 {
+		m.act = m.engineRow() + len(needs) + action
+	}
+	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
+	if m.openHere {
+		m.openHere = false
+		for _, f := range w.Fleets {
+			if f.Here {
+				m.screen, m.fleet = ScreenFleet, f.Name
+			}
+		}
+	}
+}
+
+// Fleet is the fleet on show, "" on every other screen.
+func (m *Model) Fleet() string {
+	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting {
+		return m.fleet
+	}
+	return ""
+}
+
+// on is the tab lit: Fleets, the fleet on show, or "", none, on
+// This computer and the new-fleet steps.
+func (m *Model) on() string {
+	switch m.screen {
+	case ScreenFleet, ScreenStart, ScreenStarting:
+		return m.fleet
+	case ScreenMac, ScreenNewFleet, ScreenStop:
+		return ""
+	case ScreenFleets:
+	}
+	return fleetsTab
+}
+
+// tabs is the tab bar's tabs, with as many of the quiet fleets as have room
+// beside the others, and how many are folded away.
+func (m *Model) tabs() ([]widgets.Tab, int) {
+	for quiet := len(m.world.Fleets); quiet > 0; quiet-- {
+		tabs, more := m.world.tabs(m.on(), quiet)
+		if widgets.TabsWidth(m.look, tabs, more) <= m.width {
+			return tabs, more
+		}
+	}
+	return m.world.tabs(m.on(), 0)
+}
+
+// tab moves to the tab by steps from the one lit, held at either end: the
+// first is Fleets, and a fleet's tab opens its overview. Past the last, where
+// fleets are folded to "+N more", it is Fleets, which lists them.
+func (m *Model) tab(by int) {
+	tabs, more := m.tabs()
+	at := 0
+	for i, t := range tabs {
+		if t.On {
+			at = i
+		}
+	}
+	folded := at+by >= len(tabs) && more > 0
+	at = min(max(at+by, 0), len(tabs)-1)
+	if at == 0 || folded {
+		m.back()
+		return
+	}
+	m.openFleet(tabs[at].Name)
+}
+
+// openFleet is name's overview, on its first row: the Engine's
+// start while it is down, else its oldest need, else its first action.
+func (m *Model) openFleet(name string) {
+	m.sawRun()
+	m.screen, m.fleet, m.act, m.engine.told = ScreenFleet, name, 0, ""
+}
+
+// back is Fleets, the selection on the fleet that was on show; from a page of
+// This computer it is This computer, on the row that opened it.
+func (m *Model) back() {
+	if m.screen == ScreenMac && m.macPage != "" {
+		m.macSel, m.macPage = m.macPage, ""
+		return
+	}
+	m.sawRun()
+	for i, p := range m.picks() {
+		if m.screen == ScreenFleet && p.fleet >= 0 && m.world.Fleets[p.fleet].Name == m.fleet {
+			m.sel, m.placed = i, true
+		}
+	}
+	m.screen, m.told, m.engine.told = ScreenFleets, true, ""
+}
+
+// scopes is the keys taken now: the help overlay's while it is open, else
+// the screen's.
 func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
-	if len(m.rows) > 0 {
-		return []keys.Scope{keys.Move, keys.All}
-	}
-	return []keys.Scope{keys.All}
+	return m.screenScopes()
 }
 
-// SetRows gives the board its rows: a cell for each of the board's columns, in their order.
-func (m *Model) SetRows(rows [][]string) { m.rows = rows }
-
-// Selection is the board's selected cell, kept across a resize.
-func (m *Model) Selection() keys.Selection { return m.sel }
+// screenScopes is the keys the screen on show takes, which the help overlay
+// opened on it lists: every screen's, its own, and the movement keys while it
+// has rows.
+func (m *Model) screenScopes() []keys.Scope {
+	if m.finding || m.screen == ScreenStart {
+		return []keys.Scope{keys.Typing}
+	}
+	if m.screen == ScreenNewFleet {
+		return m.newFleetScopes()
+	}
+	if m.screen == ScreenFleet {
+		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
+		if _, ok := m.opens(); ok || m.canStartEngine() {
+			out = append(out, keys.Move)
+		}
+		if m.acts() > 1 {
+			out = append(out, keys.Rows)
+		}
+		return out
+	}
+	if m.screen == ScreenStarting {
+		out := []keys.Scope{keys.Chosen, keys.All}
+		if m.runRows() > 0 {
+			out = append(out, keys.Chooses, keys.Rows)
+		}
+		return out
+	}
+	if m.screen == ScreenStop {
+		return m.stopScopes()
+	}
+	if m.screen == ScreenMac {
+		return m.macScopes()
+	}
+	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
+	if m.maker != nil {
+		out = append(out, keys.Makes)
+	}
+	if len(m.world.Fleets) > 0 {
+		out = append(out, keys.Finds)
+	}
+	if len(m.picks()) > 0 {
+		out = append(out, keys.Move, keys.Rows)
+	}
+	return out
+}
 
 // Screen is the screen on show.
 func (m *Model) Screen() Screen { return m.screen }
+
+// Picked is the agent selected on the Start screen, "" for none or another
+// screen.
+func (m *Model) Picked() string {
+	if m.screen != ScreenStart {
+		return ""
+	}
+	return m.picked()
+}
 
 // Size is the terminal's size as the model last heard it: 0 by 0 before then.
 func (m *Model) Size() (width, height int) { return m.width, m.height }
@@ -69,7 +295,7 @@ func (m *Model) Err() string { return m.err }
 type ErrMsg struct{ Err error }
 
 // ErrNoTerminal is Run's answer off a terminal: a full screen needs one to draw on.
-var ErrNoTerminal = errors.New("skein tui draws on a terminal, and this is not one")
+var ErrNoTerminal = errors.New("skein's app draws on a terminal, and this is not one")
 
 // Run runs m full screen on the process's terminal until it quits.
 func Run(m *Model) error {
@@ -77,6 +303,11 @@ func Run(m *Model) error {
 		return ErrNoTerminal
 	}
 	_, err := tea.NewProgram(program{m}).Run()
+	if errors.Is(err, tea.ErrInterrupted) {
+		// a SIGINT leaves as q does, the terminal restored by bubbletea:
+		// nil, so no line lands under the prompt after the app
+		return nil
+	}
 	return err
 }
 

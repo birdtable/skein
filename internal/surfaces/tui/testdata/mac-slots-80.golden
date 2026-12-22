@@ -1,0 +1,24 @@
+ :● skein  v0.5.0
+  Fleets  ╎  acme   shop   tidy   docs
+╭─ This computer › Job slots ─────────────────────── 2 of 5 in use, 1 waiting ─╮
+│ tests   2 of 2 in use                                                        │
+│   acme/builder-1   42 min, no progress for 20 min   go test ./... go test ./…│
+│   acme/builder-2   waits 2 min, next   task check                            │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  back   q  quit   ?  help                                     $ skein job
