@@ -96,6 +96,8 @@ type Door struct {
 	// calls is who calls it (callers.go).
 	calls *callers
 	stats *routeStats
+	// taken, when not nil, is told a person's stop was taken (Taken).
+	taken func()
 }
 
 // Open listens at Name in folder, an absolute path, its calls answered by
@@ -160,14 +162,27 @@ func (d *Door) Addr() string { return d.l.Addr().String() }
 
 // Serve answers calls until ctx ends or a person's stop is taken, then
 // closes the socket, which removes it. A call open 5 seconds past that is
-// cut.
+// cut. Taken's do is told of a stop taken before the socket begins to close.
 func (d *Door) Serve(ctx context.Context) error {
 	o := listen.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, d.stats, stop))), o)
+	ends := func() {
+		if d.taken != nil {
+			d.taken()
+		}
+		stop()
+	}
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, d.stats, ends))), o)
 	return errors.Join(err, d.l.Close())
 }
+
+// Taken has do told that a person's stop was taken, before the socket begins
+// to close, so whoever holds a call open at it, as a fleet's worker holds its
+// wait for a Command, can be told to end and not be waited out. It is told
+// again when the stop's answer was read and when the wait for that ran out.
+// Call it before Serve.
+func (d *Door) Taken(do func()) { d.taken = do }
 
 // Asked is one caller with a call open now, by the name it gives itself, ""
 // for none, and when the last call that ended did. The Engine's own calls

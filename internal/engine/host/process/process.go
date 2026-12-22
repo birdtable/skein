@@ -300,6 +300,9 @@ func Run(ctx context.Context, c Config) (err error) {
 		serveHooks(wctx, fl)
 	}()
 	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	// a person's stop ends the run as a signal does, its workers with it: the
+	// door would wait out each worker's open call before they were told
+	d.Taken(func() { end(errStopTaken) })
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
@@ -315,6 +318,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-ported
 	return errors.Join(err, <-ended)
 }
+
+// errStopTaken is the cause of a run a person's stop ended.
+var errStopTaken = errors.New("a person's stop was taken")
 
 // works is whether w runs a worker for a fleet: a program, or one inside.
 func works(w spec.Workers) bool { return w.Program != "" || w.Inside != nil }
