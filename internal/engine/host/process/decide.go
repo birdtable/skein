@@ -44,7 +44,8 @@ var errTooLate = errors.New("the answer was ready too late for the hook, which r
 // own is decide's to say. A guard's question also gets a row under its id: one
 // that can't be written is an error and no answer, and an answer ready within
 // inTime of when the hook gives up is not given, its row saying deny, as the
-// hook refused the call.
+// hook refused the call. A question to be answered alone reads no row and
+// writes none.
 func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	var none spec.HookAnswer
 	if f.decide == nil {
@@ -52,6 +53,11 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	}
 	if ask.ID == "" {
 		return none, fmt.Errorf("%w: a question has an id", door.ErrInvalid)
+	}
+	if ask.AloneAfter > 0 {
+		a, err := f.decide(ctx, ask, f.fleet(ask.Caller.Project), nil, nil)
+		f.takeSoon(ctx, ask.Caller.Project)
+		return a, err
 	}
 	rows, err := f.hookRows(ctx, ask.Caller.Project)
 	if err != nil {

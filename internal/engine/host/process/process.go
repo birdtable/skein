@@ -94,11 +94,14 @@ type Config struct {
 	Probes    func(fleet string) ([]spec.Probe, error)
 	ProbeRun  spec.ProbeRun
 	ProbeLine ProbeLine
-	// HookPort, when not nil, serves the http hook's port, its questions
-	// answered by d, until ctx ends, and returns once it is closed. It says
-	// what went wrong itself: a port that can't be opened stops no Engine,
-	// and the sessions that ask at it are refused (R9).
-	HookPort func(ctx context.Context, d door.Decider)
+	// HookPort, when not nil, opens the http hook's port as soon as the
+	// lock is held, so a call made while the Engine opens waits for it, and
+	// gives what serves it: its questions answered by d until ctx ends,
+	// returning once it is closed. A port opened and never served closes
+	// with the ctx it was opened under. It says what went wrong itself: a
+	// port that can't be opened stops no Engine, and the sessions that ask
+	// at it are refused (R9).
+	HookPort func(ctx context.Context) (serve func(ctx context.Context, d door.Decider))
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -142,10 +145,30 @@ type Config struct {
 	// session's start, kept unsent since it never asks the Engine, binds its
 	// agent before the session's first prompt is counted (decide.go).
 	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	// Exits, when not nil, begins the system's notice of processes ending,
+	// until ctx ends, by which the end of a session's process is kept in its
+	// agent's state at once (exits.go); nil leaves it to the round.
+	Exits func(ctx context.Context) (spec.ExitWatch, error)
 	// StartedBy is who started this run, spec.EngineStartedByService or
 	// ByHand; by hand when "". Each run is kept in the machine's database
 	// (runs.go) under Machine.
 	StartedBy string
+	// RestAfter, when not nil, is how long the engine goes with nothing
+	// needing it before it ends its own run, read again at each ask; nil,
+	// or a run its login unit started, never ends itself (rest.go). Rested
+	// is each owned fleet's ledger line for that stop, Alive reads the
+	// process table for the sessions that need it, and Jobs is a skein job
+	// that runs on this machine, "" for none.
+	RestAfter func() time.Duration
+	// Answers, when not nil, is whether the engine that holds the lock takes
+	// calls: one that does not is stopping, and its lock is waited for.
+	Answers func(ctx context.Context) bool
+	Rested  RestedLine
+	// Stopped, when not nil, keeps how this run ended where a client reads
+	// it with the engine down, told at the start with no reason.
+	Stopped func(spec.EngineStop) error
+	Alive   spec.Liveness
+	Jobs    func() (string, error)
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -162,16 +185,24 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	if c.Lock != "" {
-		held, herr := hold(c.Lock)
+		held, herr := holdOnceFree(ctx, c.Lock, c.Answers)
 		if herr != nil {
 			return herr
 		}
 		defer func() { err = errors.Join(err, held.Release()) }()
 	}
+	serveHooks := func(context.Context, door.Decider) {}
+	if c.HookPort != nil {
+		pctx, closePort := context.WithCancel(ctx)
+		defer closePort()
+		serveHooks = c.HookPort(pctx)
+	}
 	now := c.Now
 	if now == nil {
 		now = time.Now
 	}
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil) // after its stop is recorded, which reads the cause
 	fl := NewFleets(now)
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
@@ -224,12 +255,17 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	if c.Workers.Program != "" {
+		fl.lastRound = d.LastRound
+	}
+	rested := make(chan struct{})
+	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
+	exited := make(chan struct{})
+	go func() { defer close(exited); fl.watchExits(wctx, c, now) }() // exits.go
 	ported := make(chan struct{})
 	go func() {
 		defer close(ported)
-		if c.HookPort != nil {
-			c.HookPort(wctx, fl)
-		}
+		serveHooks(wctx, fl)
 	}()
 	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
@@ -242,6 +278,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-weighed
 	<-idled
 	<-taken
+	<-rested
+	<-exited
 	<-ported
 	return errors.Join(err, <-ended)
 }

@@ -42,6 +42,8 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// Not recorded: an edge event is a file the hook would write for a
 	// question whose answer the engine records.
 	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
+	hook.Traces = func(state string) spec.EngineTraces { return engineclient.TracesAt(state) }
+	cmd.EngineAnswering = func(ctx context.Context, state string) (int, error) { return engineclient.HookAt(state).Answering(ctx) }
 	cmd.EngineEvents = func(state string) spec.EngineEvents { return engineclient.HookAt(state) }
 	// Recorded at its opening: a stream is one request held open for the
 	// watch's life, so its edge event is the engine's answer, not each Moved.

@@ -31,13 +31,20 @@ type Plugin struct{}
 
 var _ spec.PluginWriter = Plugin{}
 
+// refuses is onFailure's value for a hook that fails closed: what it could
+// not answer is refused, as an exit 2 is.
+const refuses = "block"
+
 type handler struct {
-	Type        string   `json:"type"`
-	Command     string   `json:"command"`
-	Args        []string `json:"args"`
-	Timeout     int      `json:"timeout"`
-	OnFailure   string   `json:"onFailure,omitempty"`
-	AsyncRewake bool     `json:"asyncRewake,omitempty"`
+	Type        string            `json:"type"`
+	Command     string            `json:"command,omitempty"`
+	Args        []string          `json:"args,omitempty"`
+	URL         string            `json:"url,omitempty"`
+	Headers     map[string]string `json:"headers,omitempty"`
+	AllowedEnv  []string          `json:"allowedEnvVars,omitempty"`
+	Timeout     int               `json:"timeout"`
+	OnFailure   string            `json:"onFailure,omitempty"`
+	AsyncRewake bool              `json:"asyncRewake,omitempty"`
 }
 
 type group struct {
@@ -59,7 +66,11 @@ type hooksFile struct {
 // out or exits with anything but 0 or 2 does what exit 2 does (R9). No other
 // entry carries it (T-14). The plain PreToolUse entry leaves out the tools a
 // closed guard is asked about (everyToolBut), whose entry records the step
-// as the plain one would, so a tool call starts one hook process.
+// as the plain one would, so a tool call starts one hook process. With s.HTTP
+// set it starts none: each PreToolUse entry is an http hook to the Engine,
+// which carries the session's token by its variable's name and onFailure
+// "block", the plain entry's too, so a tool call the Engine does not answer
+// is refused; every other entry stays a command.
 func HooksJSON(s spec.PluginSpec) ([]byte, error) {
 	if !filepath.IsAbs(s.Program) {
 		return nil, fmt.Errorf("the plugin runs skein by an absolute path, and %q is not one", s.Program)
@@ -72,6 +83,10 @@ func HooksJSON(s spec.PluginSpec) ([]byte, error) {
 		word := ""
 		if len(args) > 1 {
 			word = args[1]
+		}
+		if s.HTTP != nil && args[0] == eventPreToolUse {
+			return handler{Type: "http", URL: strings.Join(append([]string{s.HTTP.URL}, args...), "/"), Timeout: s.Budget(args[0], word),
+				Headers: map[string]string{"Authorization": "Bearer $" + s.HTTP.TokenVar}, AllowedEnv: []string{s.HTTP.TokenVar}, OnFailure: refuses}
 		}
 		return handler{Type: "command", Command: s.Program, Args: append([]string{"hook", binary}, args...), Timeout: s.Budget(args[0], word)}
 	}
@@ -93,7 +108,7 @@ func HooksJSON(s spec.PluginSpec) ([]byte, error) {
 	}
 	for _, word := range sortedKeys(s.Closed) {
 		c := run(eventPreToolUse, word)
-		c.OnFailure = "block"
+		c.OnFailure = refuses
 		h.Hooks[eventPreToolUse] = append(h.Hooks[eventPreToolUse], group{Matcher: s.Closed[word], Hooks: []handler{c}})
 	}
 	var b bytes.Buffer

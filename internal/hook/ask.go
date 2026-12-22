@@ -11,6 +11,7 @@ import (
 	"io"
 	"sync"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -51,7 +52,12 @@ func Answer(ctx context.Context, ask spec.HookAsk, d Deps, says spec.StandDownSa
 			return deny(r, o, e)
 		}
 	}
-	code := Run(ask.Runtime, ask.Event, ask.Guard, d.Told(says)) //nolint:contextcheck // ctx goes in d.Ctx, which Run reads
+	var code int
+	if ask.AloneAfter > 0 && alone(ask.Event, ask.Guard) {
+		code = answerAlone(ask.Runtime, ask.Event, ask.Payload, unasked{ask.ID, ask.AloneAfter, reasons.CauseEngineSlow}, d.Told(says)) //nolint:contextcheck // ctx goes in d.Ctx, which every guard reads
+	} else {
+		code = Run(ask.Runtime, ask.Event, ask.Guard, d.Told(says)) //nolint:contextcheck // ctx goes in d.Ctx, which Run reads
+	}
 	a := spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow, Stdout: out.take(), Stderr: errw.take(), Exit: code}
 	if reason := why.take(); reason != "" {
 		a.Decision, a.Reason = spec.HookRefuse, reason

@@ -3,6 +3,7 @@ package hookport
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -29,8 +30,11 @@ func (a *asked) Decide(_ context.Context, ask spec.HookAsk) (spec.HookAnswer, er
 }
 
 func config(d Decider) Config {
-	return Config{Port: 48417, Key: bytes.Repeat([]byte{1}, 32), Decider: d, Runtime: "claude",
-		Budget: func(string, string) time.Duration { return time.Minute }, NewID: func(time.Time) string { return "id-1" }}
+	return Config{Port: 48417, Key: bytes.Repeat([]byte{1}, 32), Decider: d, Runtime: "claude", Event: "PreToolUse", Plain: time.Minute,
+		Budget: func(string, string) time.Duration { return time.Minute }, NewID: func(time.Time) string { return "id-1" },
+		Encode: func(_ string, r spec.Reply, w io.Writer) error {
+			return json.NewEncoder(w).Encode(map[string]string{"permissionDecision": "deny", "permissionDecisionReason": r.Deny})
+		}}
 }
 
 func token(t *testing.T, c Config, agent string) string {
@@ -45,11 +49,12 @@ func token(t *testing.T, c Config, agent string) string {
 // The port answers a session's hook and nothing else: the question reaches
 // the Decider as the session its token names, whatever its payload says; a
 // request with no token or another key's, one a web page made, one that
-// names another host, and any path of the Engine's socket are refused, and
-// none of them reaches the Decider.
+// names another host, another event than the one sessions ask here, and any
+// path of the Engine's socket are refused, and none reaches the Decider.
 //
 // What it costs when this fails: a page open in a browser, or an agent
-// under another's name, gets a tool call let through or reads the fleet.
+// under another's name, gets a tool call let through or reads the fleet; or
+// a token that got out says its agent stopped.
 func TestThePortAnswersASessionsHookAlone(t *testing.T) {
 	t.Parallel()
 	d := &asked{answer: spec.HookAnswer{Decision: spec.HookAllow}}
@@ -89,6 +94,8 @@ func TestThePortAnswersASessionsHookAlone(t *testing.T) {
 		"a rebound name":   {http.MethodPost, Path + "/PreToolUse", func(r *http.Request) { r.Host = "example.com:48417" }, 403},
 		"localhost":        {http.MethodPost, Path + "/PreToolUse", func(r *http.Request) { r.Host = "localhost:48417" }, 403},
 		"a read":           {http.MethodGet, Path + "/PreToolUse", nil, 405},
+		"another event":    {http.MethodPost, Path + "/Stop", nil, 404},
+		"its guard":        {http.MethodPost, Path + "/Stop/wait", nil, 404},
 		"the socket's ask": {http.MethodPost, spec.HookAskPath + "x", nil, 404},
 		"the fleets":       {http.MethodGet, spec.EngineFleetsPath, nil, 404},
 		"a command":        {http.MethodPost, spec.EngineApplyPath, nil, 404},
@@ -102,10 +109,11 @@ func TestThePortAnswersASessionsHookAlone(t *testing.T) {
 	}
 }
 
-// An answer goes out as the runtime reads it: a decision's JSON as it is,
-// and anything that is no decision, a refusal by exit, an Engine that can't
-// answer or a payload over the limit, as a status that is not 2xx, which
-// the entry's onFailure "block" refuses the tool call on.
+// An answer goes out as the runtime reads it: a decision's JSON as it is, a
+// refusal by exit as a deny with its reason, which the runtime takes from a
+// 2xx alone, and anything that is no decision, an Engine that can't answer or
+// a payload over the limit, as a status that is not 2xx, which the entry's
+// onFailure "block" refuses the tool call on.
 //
 // What it costs when this fails: a tool call the gate refused, or one
 // nobody judged, goes ahead.
@@ -118,7 +126,7 @@ func TestWhatIsNoDecisionIsNoSuccess(t *testing.T) {
 		says string
 	}{
 		"a deny":            {asked{answer: spec.HookAnswer{Stdout: []byte(`{"decision":"deny"}`)}}, "{}", 200, `{"decision":"deny"}`},
-		"a refusal by exit": {asked{answer: spec.HookAnswer{Exit: 2, Stderr: []byte("the phase holds it")}}, "{}", 403, "the phase holds it"},
+		"a refusal by exit": {asked{answer: spec.HookAnswer{Exit: 2, Stderr: []byte("the phase holds it")}}, "{}", 200, `"permissionDecision":"deny","permissionDecisionReason":"the phase holds it"`},
 		"no answer":         {asked{err: errors.New("no database")}, "{}", 503, "no database"},
 		"torn output":       {asked{answer: spec.HookAnswer{Stdout: []byte("oops")}}, "{}", 500, "no JSON"},
 		"a huge payload":    {asked{}, strings.Repeat("x", maxPayload+1), 400, "did not read"},

@@ -13,7 +13,9 @@ import (
 // readsFlagRows are the flags and variables of the commands that only read:
 // status, report, usage, version, hook list, config show and diff, and check,
 // each with its default and its effect, held through the binary in a folder and
-// a home of its own. None writes a file, so none names one.
+// a home of its own. None writes a file, so none names one. A person's report
+// or usage starts a stopped Engine, so those rows have one of their own, which
+// is stopped with the row, or a skein alone, which has none to start.
 // What differs between macOS and Linux is left out.
 var readsFlagRows = []flagRow{
 	{name: "status prints the table by default", engine: true, args: []string{"status", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
@@ -29,21 +31,21 @@ var readsFlagRows = []flagRow{
 	{name: "status --others says there is no session it did not start", args: []string{"status", "--others"}, flags: []string{"--others"}, files: roster(),
 		stdout: []string{"no session here that skein did not start"}},
 
-	{name: "report summarises the night by default", args: []string{"report"}, flags: []string{"report"}, files: roster(),
+	{name: "report summarises the night by default", engine: true, args: []string{"report"}, flags: []string{"report"}, files: roster(),
 		stdout: []string{"## Needs you", "## What E2E proved"}},
-	{name: "report --json is the machine-readable form", args: []string{"report", "--json"}, flags: []string{"--json"}, files: roster(),
+	{name: "report --json is the machine-readable form", engine: true, args: []string{"report", "--json"}, flags: []string{"--json"}, files: roster(),
 		stdout: []string{`"schema": 1`, `"needsYou"`}},
-	{name: "report --since takes a duration", args: []string{"report", "--since", "12h"}, flags: []string{"--since"}, files: roster(),
+	{name: "report --since takes a duration", engine: true, args: []string{"report", "--since", "12h"}, flags: []string{"--since"}, files: roster(),
 		stdout: []string{"## Needs you"}},
-	{name: "report --since takes a date and time", args: []string{"report", "--since", "2026-10-20T18:00"}, flags: []string{"--since"}, files: roster(),
+	{name: "report --since takes a date and time", engine: true, args: []string{"report", "--since", "2026-10-20T18:00"}, flags: []string{"--since"}, files: roster(),
 		stdout: []string{"20 Oct 18:00"}},
 	{name: "report --since of no time is usage", args: []string{"report", "--since", "bogus"}, flags: []string{"--since"}, files: roster(),
 		code: ending.Code(ending.Usage), stderr: []string{`--since "bogus" is not a time like 18:00, 12h or 2026-10-20T18:00`}},
 
-	{name: "usage reads each agent's tokens, unread with no engine", args: []string{"usage", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+	{name: "usage reads each agent's tokens, unread with no engine", alone: true, args: []string{"usage", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"tokens over the last 24h and 7d", "ceiling", "unread"}, stderr: []string{"tokens unread: skein-engine's rows"}},
-	{name: "usage --json is the report", args: []string{"usage", "--json", "--file", "skein.toml"}, flags: []string{"--json"}, files: roster(),
-		stdout: []string{`"day_window": "24h"`, `"week_window": "7d"`, `"day": null`}},
+	{name: "usage --json is the report", engine: true, args: []string{"usage", "--json", "--file", "skein.toml"}, flags: []string{"--json"}, files: roster(),
+		stdout: []string{`"day_window": "24h"`, `"week_window": "7d"`, `"day": {`, `"tokens": 0`}},
 	{name: "usage --resources is not built", args: []string{"usage", "--resources"}, flags: []string{"--resources"},
 		code: 1, stdout: []string{"skein usage --resources is not built"}},
 
@@ -96,7 +98,7 @@ func readsEnvRows() []flagRow {
 		// each has nothing to run on until a roster loads: not ready
 		noRoster, word := ending.Code(ending.NotReady), "not ready"
 		rows = append(rows,
-			flagRow{name: c.name + " SKEIN_FILE names the roster", args: args, flags: []string{c.flag},
+			flagRow{name: c.name + " SKEIN_FILE names the roster", engine: c.name == "report" || c.name == "usage", args: args, flags: []string{c.flag},
 				files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: readsExit(c.name), stdout: []string{c.word}},
 			flagRow{name: c.name + " SKEIN_PROJECT of no project, and no roster, is " + word, args: args, flags: []string{c.flag},
 				env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: noRoster, stderr: []string{"SKEIN_PROJECT=ghost is not a registered project"}})
