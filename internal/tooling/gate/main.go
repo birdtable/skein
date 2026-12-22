@@ -186,6 +186,10 @@ func commands() map[string]command {
 		"toolmod":        {n(1), func(_ cfg, r []string, o, e *lines) int { return toolmod(r[0], o, e) }},
 		"install":        {n(2), func(_ cfg, r []string, o, e *lines) int { return install(r[0], r[1], o, e) }},
 		"freeze-check":   {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return freezeCheck(r[0], r[1:], o, e) }},
+		"windows-tests": {atLeast(0), func(_ cfg, r []string, o, e *lines) int {
+			ctx := context.Background() //nolint:forbidigo // the command's own root, as more's
+			return windowsTestsArgs(ctx, r, goTestAppend, o, e)
+		}},
 		"head-check": {n(5), func(c cfg, r []string, o, e *lines) int {
 			return headCheck(c.out, head{agent: r[0], pr: r[1], commit: r[2], main: r[3], tree: r[4]}, o, e)
 		}},
@@ -214,9 +218,6 @@ func more(c cfg, args []string, o, e *lines) int {
 	}
 	if len(args) > 0 && args[0] == "new-tests" {
 		return newTests(ctx, c.out, args[1:], testDoors{goTestStream, hereLive}, o, e)
-	}
-	if len(args) > 0 && args[0] == "windows-tests" {
-		return windowsTestsArgs(ctx, args[1:], goTestAppend, o, e)
 	}
 	if len(args) == 4 && args[0] == "baseline" && args[2] == "--results" {
 		return baseline(args[1], args[3], o, e)

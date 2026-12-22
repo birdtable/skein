@@ -94,7 +94,7 @@ func ended(r io.Reader) (map[string]string, error) {
 			}
 			return out, err
 		}
-		if ev.Test == "" && ev.Package != "" && (ev.Action == "pass" || ev.Action == statusFail || ev.Action == "skip") {
+		if ev.Test == "" && ev.Package != "" && (ev.Action == statusPass || ev.Action == statusFail || ev.Action == statusSkip) {
 			out["./"+folder(ev.Package)] = ev.Action
 		}
 	}
@@ -105,23 +105,27 @@ func ended(r io.Reader) (map[string]string, error) {
 // file at events, which birdtable/ci's test-counts judges: a failed test, a skipped one and a
 // package with no passing test. What it cannot see is a package that is in no event, so this reads
 // back what the run added and is red naming each package with no result of its own.
-func windowsTests(ctx context.Context, rows []winRow, events string, run goAppend, o, e *lines) int {
+func windowsTests(ctx context.Context, rows []winRow, events string, run goAppend, o, e *lines) (code int) {
 	f, err := os.OpenFile(events, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600) //nolint:gosec // the events file the task names
 	if err != nil {
 		e.f("gate windows-tests: %v\n", err)
 		return 1
 	}
-	defer func() { _ = f.Close() }() // every write was checked as go test's own exit, and the file is read back below
+	defer func() {
+		if err := f.Close(); err != nil {
+			e.f("gate windows-tests: %v\n", err)
+			code = 1
+		}
+	}()
 	from, err := f.Seek(0, io.SeekEnd)
 	if err != nil {
 		e.f("gate windows-tests: %v\n", err)
 		return 1
 	}
-	code := 0
 	for _, r := range rows {
 		o.f("go test %s, at most %s\n", r.pkg, r.limit)
 		// -count=1: go would replay an earlier pass from its cache, and test-counts reads that as a run.
-		args := []string{"test", "-json", "-count=1", "-shuffle=on", "-timeout", r.limit.String(), r.pkg}
+		args := []string{goTestCmd, flagJSON, "-count=1", "-shuffle=on", flagTimeout, r.limit.String(), r.pkg}
 		if err := run(ctx, args, f, e.w); err != nil {
 			o.f("red: %s: go test: %v\n", r.pkg, err)
 			code = 1
@@ -160,7 +164,7 @@ func windowsTestsArgs(ctx context.Context, r []string, run goAppend, o, e *lines
 		e.f("gate windows-tests: -limit %q is not a time\n", r[5])
 		return 2
 	}
-	list, err := os.ReadFile(r[6])
+	list, err := os.ReadFile(r[6]) //nolint:gosec // the list the task names
 	if err != nil {
 		e.f("gate windows-tests: %v\n", err)
 		return 1
