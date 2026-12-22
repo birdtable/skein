@@ -95,9 +95,11 @@ func askedTeam(fl *crew, agents []plan.Agent, done spec.EngineApplied, tally *fl
 		name, rest, _ := strings.Cut(x.Reason, "\n")
 		switch {
 		case rest == askGone:
-			gone, tally.down = append(gone, name), append(tally.down, name)
+			gone = append(gone, name)
+			tally.isDown(name)
 		case rest == askPane:
-			tally.panes, tally.down = tally.panes+1, append(tally.down, name)
+			tally.panes++
+			tally.isDown(name)
 		case strings.HasPrefix(rest, askedIt+"\n"):
 			pending[name] = askedFrom(fl, plan.Named(agents, name), rest)
 		case x.Outcome == spec.EngineActionRefused:

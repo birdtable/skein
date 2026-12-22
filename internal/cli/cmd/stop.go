@@ -120,6 +120,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	switch step {
 	case stopGone:
 		say(true)
+		ui.AddOutcome(a.Name, ui.ResultStopped, "") // a dry run's too: there is nothing to do
 		return ui.End(ui.Done(a.Name + " is not running"))
 	case stopOutside:
 		say(false)

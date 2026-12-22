@@ -159,12 +159,14 @@ func Send(o SendOptions) int {
 	if with.With {
 		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
 		con.Info("%s", heldWords(o.Name, with))
+		saysHeld(o.Name)
 		return 0
 	}
 	if v.Said != "" {
 		con.Info("%s", v.Said)
 	}
 	if rate.KeptHeld(context.Background(), fl.Dirs, v, text, n.Ticket) { //nolint:forbidigo // as the count's
+		saysHeld(o.Name)
 		return 0
 	}
 	return wake(fl, o.Name, 0, true)
@@ -274,6 +276,7 @@ func wake(fl *crew, name string, more int, posted bool) int {
 	only(fl, name)
 	if fl.withYou(name) != "" {
 		if notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, name); err == nil && talk.Withholds(fl.Dirs, fl.Roster.Project, name, notes, fleetNow()) {
+			saysHeld(name)
 			return ui.End(ui.Done("the notes for " + name + " wait for the focus to end: " + fl.withYou(name)))
 		}
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -90,10 +91,13 @@ func StopFleet(o StopOptions) int {
 		switch step {
 		case stopGone:
 			gone = append(gone, a.Name)
-			tally.down = append(tally.down, a.Name)
+			tally.isDown(a.Name)
 		case stopPane:
 			tally.panes++
-			tally.down = append(tally.down, a.Name)
+			tally.isDown(a.Name)
+			if con.DryRun() {
+				ui.AddOutcome(a.Name, ui.ResultPlanned, "")
+			}
 		case stopOutside:
 			tally.refuse(a.Name, outsideWhy(fl, a.Name))
 		case stopFailed:
@@ -108,6 +112,7 @@ func StopFleet(o StopOptions) int {
 	if con.DryRun() {
 		for _, s := range asking {
 			dryStop(ctx, s, fl.World.Observed[s.Name].State.MidTurn())
+			ui.AddOutcome(s.Name, ui.ResultPlanned, "")
 		}
 		return ui.End(ui.NeedsYou(fmt.Sprintf("dry run, nothing asked: %s to stand down, %d not running",
 			plural(len(asking), "agent", "agents"), len(gone)), again))
@@ -189,10 +194,13 @@ func (t *fleetTally) add(name string, out stopOutcome) {
 		} else {
 			t.ended++
 		}
-		t.down = append(t.down, name)
+		t.isDown(name)
 	case out.Code == ending.Code(ending.Refused):
 		t.refuse(name, r3Before+out.Why+r3After)
-		t.unsaved = t.unsaved || out.Unsaved
+		if out.Unsaved {
+			t.unsaved = true
+			leftUp(name, reasons.CauseUnsavedWork, t.code)
+		}
 	default:
 		t.fail(name, out.Why, out.Code)
 	}
@@ -201,10 +209,12 @@ func (t *fleetTally) add(name string, out stopOutcome) {
 func (t *fleetTally) refuse(name, why string) {
 	t.refused = append(t.refused, name+"  "+why)
 	t.code = ending.Code(ending.Refused)
+	leftUp(name, "", t.code)
 }
 
 func (t *fleetTally) fail(name, why string, code int) {
 	t.refused = append(t.refused, name+"  "+why)
+	leftUp(name, "", code)
 	if t.code == 0 {
 		t.code = code
 	}

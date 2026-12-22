@@ -111,6 +111,7 @@ func Execute(stamped, commit string) int {
 	// (cmd.SetConsole's one writer here), its changes told to the run log
 	cmd.SetConsole(session(terminal()))
 	ui.Ended, ui.Cause, ui.Passed = nil, "", false
+	ui.Outcomes, ui.Fleet, ui.Agent, answering = nil, "", "", asking{}
 	args := os.Args[1:]
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times
@@ -152,6 +153,7 @@ func Execute(stamped, commit string) int {
 		// twice): neither is a command line misread
 		code = ending.Code(ending.Failed)
 	}
+	sayAgents(code)
 	sayReason(code)
 	j.finish(code)
 	total()
@@ -339,6 +341,7 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 	root.PersistentFlags().String("file", "skein.toml", "The formation file (env: SKEIN_FILE)")
 	root.PersistentFlags().String("project", "", "A registered project, wherever this runs (env: SKEIN_PROJECT)")
 	addCommands(root, version, commit)
+	wireAgentJSON(root)
 	applyFlags(root)
 	root.CompletionOptions.HiddenDefaultCmd = true
 	// The help flag, the help command and completion are the tree's own, made
@@ -441,8 +444,8 @@ func forProgram(c *cobra.Command) bool {
 }
 
 // applyLine is c's line as it was typed, its arguments and every flag it
-// was given, with --apply: the line its dry run ends on. --json and
-// --format are a dry run's forms, which --apply refuses, so they are left out.
+// was given, with --apply: the line its dry run ends on, for a person. --json
+// and --format are a program's forms, so they are left out.
 // An argument that begins with a dash goes after --, as it must have come.
 // An argument no shell line carries, a newline or a rune that does not show,
 // is said in words with the argv as Go quotes it, never as a line.

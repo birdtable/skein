@@ -63,6 +63,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
 	}
 	name := runName(o.Kind)
+	ui.Agent = name
 	parent := caller()
 	in := spec.Instance{Project: fl.Roster.Project, Name: name, Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
 	if a, ok := fl.Roster.Agent(parent); ok {

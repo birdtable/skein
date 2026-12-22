@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // exitDoc is docs/exit-codes.md as skein's table of endings writes it: the
@@ -61,6 +62,22 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, said[t].Retry, said[t].Meaning)
 	}
 	b.WriteString("\nNo command ends on `renamed` or `needs_yes` yet: they are for the refusals of a\nretired name, and of a question with nobody to answer it.\n")
+	b.WriteString(`
+## An agent's verb in ` + "`--json`" + `
+
+` + "`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release`" + ` with ` + "`--json`" + `
+answer once the run ends, with one object on stdout. The person's lines and the reason
+line go to stderr, and the exit code is the text form's. A dry run says ` + "`planned`" + ` for
+an agent it would act on, but for ` + "`up` and `start`, whose dry run's `--json`" + ` is the plan.
+
+    {"fleet": "acme",
+     "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
+     "reason": null, "retry": null,
+     "ending": {"word": "done", "code": 0}}
+
+An agent has one entry. Its result is one of: ` + strings.Join(ui.Results(), ", ") + `.
+Its reason and retry, and the run's, are the tokens above, or null.
+`)
 	b.WriteString(`
 ## The old codes
 

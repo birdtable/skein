@@ -5,6 +5,7 @@ actions []spec.EngineAction
 actions[].action string
 actions[].outcome string
 actions[].reason string omitempty
+actions[].agent string omitempty
 replan []string omitempty
 declined string omitempty
 code int

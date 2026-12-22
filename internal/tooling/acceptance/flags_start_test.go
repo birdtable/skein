@@ -94,9 +94,8 @@ func TestFreshStartsANewSessionThoughAConversationExists(t *testing.T) {
 }
 
 // Start's refusals, each before anything is touched: --branch waits for
-// worktrees, --account names a label no home matches, --json is the
-// dry run's form, and an agent the roster does not declare is a usage error
-// that says when the name is a kind.
+// worktrees, --account names a label no home matches, and an agent the
+// roster does not declare is a usage error that says when the name is a kind.
 //
 // What it costs when this fails: a script reads a start that did not happen
 // as one that did, or a typo starts the wrong agent.
@@ -111,7 +110,6 @@ func TestStartRefusesWhatItCannotDoWithTheCodeThatSaysSo(t *testing.T) {
 	}{
 		{"--branch is not built", []string{"start", "builder", "--branch", "x"}, 1, []string{"--branch waits for skein to make worktrees"}},
 		{"--account no home matches", []string{"start", "builder", "--account", "nope"}, ending.Code(ending.Refused), []string{`no config home is that account: "nope"`}},
-		{"--json with --apply", []string{"start", "builder", "--json", "--apply"}, ending.Code(ending.Usage), []string{"--json is the plan's form"}},
 		{"an agent the roster does not declare", []string{"start", "ghost"}, ending.Code(ending.Usage), []string{"tidy declares no agent called ghost"}},
 	} {
 		r := run(c.args...)
