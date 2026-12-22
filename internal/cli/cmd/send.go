@@ -92,6 +92,9 @@ func Send(o SendOptions) int {
 			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
 			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
 	}
+	if code := outwaitsRestart(context.Background(), d.State); code != 0 { //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		return code
+	}
 	end := runcost.Trace("step fleet open")
 	fl, code := openFleet(d, o.File)
 	end()
