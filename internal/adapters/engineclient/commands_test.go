@@ -41,6 +41,19 @@ func commandClient(t *testing.T) Client {
 	return AtSocket(state)
 }
 
+// A worker that takes its fleet not to be kept, where the engine owns it, is
+// told at once that it is, and not at the end of the time it would wait.
+//
+// What it costs when this fails: a fleet's worker runs on as if nobody kept
+// the fleet, for as long as no command comes.
+func TestAWorkerIsToldAtOnceThatItsFleetIsKept(t *testing.T) {
+	t.Parallel()
+	c := commandClient(t)
+	if m, ok, err := c.Pending(t.Context(), "acme", false, time.Minute); !ok || err != nil || m.ID != "" || m.Command != spec.EngineSaysKept {
+		t.Fatalf("an owned fleet's worker that takes it not to be kept: %+v %v %v, want told at once", m, ok, err)
+	}
+}
+
 // A command's Command reaches the worker of its fleet whole, its caller
 // with it, and the command reads what the worker did, not done until the
 // worker says; with no worker asking, or a fleet the engine does not own,
@@ -57,9 +70,6 @@ func TestACommandReachesTheWorkerAndComesBackDone(t *testing.T) {
 	cmd := spec.EngineCommand{Fleet: "acme", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d", Caller: "builder-2"}
 	if _, err := c.Apply(ctx, cmd); !errors.Is(err, spec.ErrEngineNoWorker) {
 		t.Fatalf("a Command before any worker asked: %v, want no worker", err)
-	}
-	if m, ok, err := c.Pending(ctx, "acme", false, time.Minute); !ok || err != nil || m.ID != "" || m.Command != spec.EngineSaysKept {
-		t.Fatalf("an owned fleet's worker that takes it not to be kept: %+v %v %v, want told at once", m, ok, err)
 	}
 	if _, ok, err := c.Pending(ctx, "acme", true, 0); ok || err != nil {
 		t.Fatalf("a worker's ask with none waiting: %v %v", ok, err)
