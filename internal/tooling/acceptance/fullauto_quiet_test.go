@@ -45,9 +45,7 @@ func fullAutoQuiet(t *testing.T) {
 	}
 	// The started agent has no hook event, which the fleet's first round tells the operator.
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: roster}); err != nil {
-		t.Fatal(err)
-	}
+	keptByTheEngine(t, dir, env, run)
 	var held []spec.Notice
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && len(held) == 0; {
 		rows, err := engine.OpenNotices(t.Context(), "tidy")
@@ -67,8 +65,8 @@ func fullAutoQuiet(t *testing.T) {
 			}
 		}
 	}
-	if _, err := engine.LetGo(t.Context(), "tidy"); err != nil {
-		t.Fatal(err)
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "builder", "--apply", "--wait", "20s")

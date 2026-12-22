@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 var errNoState = errors.New("skein's state folder is not known")
@@ -33,7 +34,9 @@ func Append(d paths.Dirs, l Line) error {
 
 // AppendContext is Append bounded by ctx: a ctx done before the line is
 // written writes nothing and returns its error. It checks the line's kind,
-// gives it its schema and its time, and adds it to the wired Book.
+// gives it its schema and its time, and adds it to the wired Book, as an act
+// of ctx's step: a step that was left records nothing more, but the line of
+// an act of it that was let in, recorded under that act's context.
 func AppendContext(ctx context.Context, d paths.Dirs, l Line) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -50,7 +53,7 @@ func AppendContext(ctx context.Context, d paths.Dirs, l Line) error {
 		l.At = time.Now()
 	}
 	l.At = l.At.UTC()
-	return b.Add(ctx, d, l)
+	return step.Act(ctx, func(ctx context.Context) error { return b.Add(ctx, d, l) })
 }
 
 // chained is l sealed onto last, the chain's last whole line or nil, as

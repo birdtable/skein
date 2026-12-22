@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -293,100 +294,95 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 	}
 }
 
-// A worker on call is not ended for leaving the list, so a Command it
-// applies is never cut off: it ends of itself, and is not run again while
-// its fleet is off the list. Listed on call again, for a new Command, the
-// fleet has a worker again.
+// A fleet keeps its one worker as the Engine comes to keep it and lets it
+// go: listed not kept, then kept with the same roster and an environment that
+// comes to the same, then not kept with another roster and environment, as
+// a Command from another shell has it, no worker ends and none starts. Kept
+// from another environment, it has a new one.
 //
-// What it costs when this fails: the Engine kills a start half made, or a
-// fleet never handed over keeps a worker, or never gets a second one.
-func TestAWorkerOnCallEndsOfItselfAndOnlyThen(t *testing.T) {
+// What it costs when this fails: up --watch or a send changes a fleet's
+// worker for another, which cuts off the Command the first one applies.
+func TestAFleetKeepsItsWorkerAsItIsKeptAndNot(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
 	runs := filepath.Join(dir, "runs")
-	program := fake.Program(t, dir, "worker", fake.AppendArgs(runs), fake.Sleep(3*time.Second))
 	tidy := fleetIn(t, dir, "tidy")
-	tidy.OnCall = true
+	tidy.Env = map[string]string{"GEN": "1", "SKEIN_TMUX": ""} // "" is what the caller has unset
 	var mu sync.Mutex
-	fleets := []spec.Fleet{tidy}
+	listed, readings := tidy, 0
 	read := make(chan struct{}, 1)
-	readings := 0
-	list := func() ([]spec.Fleet, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		readings++
-		select {
-		case read <- struct{}{}:
-		default:
-		}
-		return slices.Clone(fleets), nil
-	}
 	s := newSaid()
 	inBackground(t, spec.Workers{
-		Program: program,
+		Program: standin.Place(t, dir, "worker"), // runs until it is ended
 		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Fleets:  list,
-		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Env: func(f spec.Fleet) []string {
+			return append(testkit.Clean(os.Environ()), "GEN="+f.Env["GEN"], "SKEIN_STANDIN_WORKER_RUNS="+runs, "SKEIN_STANDIN_WORKER_PID="+filepath.Join(dir, "pid"))
+		},
+		Fleets: func() ([]spec.Fleet, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			readings++
+			select {
+			case read <- struct{}{}:
+			default:
+			}
+			return []spec.Fleet{listed}, nil
+		},
+		Every: 20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
 	})
-	until(t, s, read, "tidy's worker on call", func() bool { return ran(runs, "tidy") == 1 })
-
-	mu.Lock()
-	fleets = nil // its time on call is up while it still applies
-	mu.Unlock()
-	until(t, s, read, "tidy's worker's own end", func() bool { return s.has("tidy's worker on call ended") })
-	if s.has("its worker ends") || s.has("tidy's worker is ended") {
-		t.Errorf("tidy's worker on call was ended for leaving the list:\n%s", s)
+	until(t, s, read, "tidy's worker", func() bool { return ran(runs, "tidy") == 1 })
+	kept := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"GEN": "1"}, Kept: true}
+	for what, f := range map[string]spec.Fleet{
+		"kept from the same shell":                          kept,
+		"let go, and reached from another shell and folder": {Name: "tidy", File: filepath.Join(dir, "other", "skein.toml"), Env: map[string]string{"GEN": "2"}},
+	} {
+		mu.Lock()
+		listed, readings = f, 0
+		mu.Unlock()
+		until(t, s, read, "five readings of the list", func() bool { mu.Lock(); defer mu.Unlock(); return readings >= 5 })
+		if got := ran(runs, "tidy"); got != 1 || s.has("its worker ends") {
+			t.Fatalf("%s: %d workers of tidy ran, want the one it had:\n%s", what, got, s)
+		}
 	}
+	kept.Env = map[string]string{"GEN": "3"}
 	mu.Lock()
-	readings = 0
+	listed = kept
 	mu.Unlock()
-	until(t, s, read, "five of the list's readings", func() bool { mu.Lock(); defer mu.Unlock(); return readings >= 5 })
-	if got := ran(runs, "tidy"); got != 1 {
-		t.Errorf("tidy's worker on call ran again off the list: %d runs\n%s", got, s)
-	}
-
-	mu.Lock()
-	fleets = []spec.Fleet{tidy} // a new Command
-	mu.Unlock()
-	until(t, s, read, "tidy's second worker on call", func() bool { return ran(runs, "tidy") == 2 })
+	until(t, s, read, "a worker in the new environment", func() bool { return ran(runs, "tidy") == 2 })
 }
 
-// A worker on call that ends of itself, its wait for a Command over with
-// none, ended cleanly, whatever the list says: where its fleet is still
-// listed (its time on call is the Command's bound, longer than the worker's
-// wait), that is not a crash, so it is not held back by a pause, not counted
-// toward Most and not followed by "off the list".
+// A worker held after its ends while its fleet was not kept runs again once
+// the fleet is kept, from the same shell too.
 //
-// What it costs when this fails: the log of a fleet's idle worker on call
-// reads as a flap (starts, exit 0, runs again in 10s, off the list, starts),
-// and a few Commands in an hour hold the worker, so the fleet's next Command
-// finds none to answer it.
-func TestAWorkerOnCallThatEndsIdleWhileListedIsNoCrash(t *testing.T) {
+// What it costs when this fails: up --watch says the Engine keeps a fleet
+// whose worker it never starts again.
+func TestAHeldWorkerRunsAgainOnceItsFleetIsKept(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
 	runs := filepath.Join(dir, "runs")
 	tidy := fleetIn(t, dir, "tidy")
-	tidy.OnCall = true
+	var kept atomic.Bool
+	read := make(chan struct{}, 1)
 	s := newSaid()
-	stop := inBackground(t, spec.Workers{
-		Program: fake.Program(t, dir, "idle", fake.AppendArgs(runs), fake.Sleep(100*time.Millisecond)),
+	inBackground(t, spec.Workers{
+		Program: fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1)),
 		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
 		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Fleets:  func() ([]spec.Fleet, error) { return []spec.Fleet{tidy}, nil }, // listed throughout
-		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Fleets: func() ([]spec.Fleet, error) {
+			select {
+			case read <- struct{}{}:
+			default:
+			}
+			f := tidy
+			f.Kept = kept.Load()
+			return []spec.Fleet{f}, nil
+		},
+		Every: 20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
 		Most: 2, Window: time.Hour,
 	})
-	until(t, s, nil, "four ends of tidy's worker on call", func() bool { return s.count("tidy's worker on call ended: exit 0") >= 4 || s.has("held:") })
-	stop()
-	for _, bad := range []string{"runs again in", "held:", "off the list"} {
-		if s.has(bad) {
-			t.Errorf("an idle worker on call, its fleet still listed, said %q:\n%s", bad, s)
-		}
-	}
-	if s.count("tidy's worker on call ended: exit 0") < 4 {
-		t.Errorf("tidy's worker on call was not run again after each idle end:\n%s", s)
-	}
+	until(t, s, read, "tidy's worker held", func() bool { return s.count("held since") == 1 })
+	kept.Store(true)
+	until(t, s, read, "tidy's worker run again, and held again", func() bool { return ran(runs, "tidy") == 4 && s.count("held since") == 2 })
 }
 
 // A fleet's worker that ends at every start runs again after a pause that
@@ -520,7 +516,7 @@ func TestAFleetHasOneWorkerProcessAtATime(t *testing.T) {
 	runs, pidFile := filepath.Join(dir, "runs"), filepath.Join(dir, "pid")
 	var mu sync.Mutex
 	f := fleetIn(t, dir, "a")
-	f.Env = map[string]string{"GEN": "1"}
+	f.Env, f.Kept = map[string]string{"GEN": "1"}, true
 	readings := 0
 	read := make(chan struct{}, 1)
 	list := func() ([]spec.Fleet, error) {
@@ -538,8 +534,8 @@ func TestAFleetHasOneWorkerProcessAtATime(t *testing.T) {
 		Program: standin.Place(t, dir, "worker"),
 		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
 		// A worker that takes 300 ms to end once asked: a pool that does not wait for it has two alive.
-		Env: func(spec.Fleet) []string {
-			return append(testkit.Clean(os.Environ()), "SKEIN_STANDIN_WORKER_RUNS="+runs, "SKEIN_STANDIN_WORKER_PID="+pidFile, "SKEIN_STANDIN_WORKER_LINGER_MS=300")
+		Env: func(f spec.Fleet) []string {
+			return append(testkit.Clean(os.Environ()), "GEN="+f.Env["GEN"], "SKEIN_STANDIN_WORKER_RUNS="+runs, "SKEIN_STANDIN_WORKER_PID="+pidFile, "SKEIN_STANDIN_WORKER_LINGER_MS=300")
 		},
 		Fleets: list,
 		Every:  20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,

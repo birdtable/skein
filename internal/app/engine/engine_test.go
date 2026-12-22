@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -89,8 +90,8 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {
 		t.Errorf("WorkerArgs with no log = %v", got)
 	}
-	if got := WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", OnCall: true}, ""); !slices.Equal(got, []string{"engine", "worker", "--apply", "--fleet", "/srv/tidy/skein.toml", "--on-call"}) {
-		t.Errorf("WorkerArgs for a fleet on call = %v, want it on call", got)
+	if kept, not := WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", Kept: true}, ""), WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}, ""); !slices.Equal(kept, not) {
+		t.Errorf("WorkerArgs for a fleet the Engine keeps = %v, and for one it does not = %v, want one worker's", kept, not)
 	}
 	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
 	if want := []string{"HOME=/h", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
@@ -205,5 +206,25 @@ func TestDoctorNamesEachLogWhereItIs(t *testing.T) {
 	}
 	if got := LogsSay("", "acme"); !strings.Contains(got, "the Engine's log") || !strings.Contains(got, "watch.crash.log") {
 		t.Errorf("with no state folder, LogsSay = %q: it names neither log", got)
+	}
+}
+
+// A caller's environment taken by a process another caller started names ""
+// each variable that would be carried and the caller has not, by an XDG_
+// name or a setting's, and leaves what is never carried as the process has
+// it.
+//
+// What it costs when this fails: a stop typed in one shell runs with the
+// folders, or the Claude account, of another.
+func TestACallersEnvironmentLeavesNothingOfAnothers(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{"HOME": "/b", "XDG_STATE_HOME": "/b/state"}
+	got := Exact(env, []string{"HOME=/a", "XDG_STATE_HOME=/a/state", "XDG_CACHE_HOME=/a/cache", "CLAUDE_CONFIG_DIR=/a/claude", "EDITOR=vi"}, "CLAUDE_CONFIG_DIR", "TMUX_TMPDIR")
+	want := map[string]string{"HOME": "/b", "XDG_STATE_HOME": "/b/state", "XDG_CACHE_HOME": "", "CLAUDE_CONFIG_DIR": ""}
+	if !maps.Equal(got, want) {
+		t.Errorf("taken: %v, want %v", got, want)
+	}
+	if len(env) != 2 {
+		t.Errorf("the caller's own was changed: %v", env)
 	}
 }

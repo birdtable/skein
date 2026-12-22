@@ -144,14 +144,6 @@ func NotUp() string {
 	return "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: " + StartEngine()
 }
 
-// OffTheList is what the fleet name, missing from the Engine's list, is
-// told: the Engine isn't keeping it, so nothing restarts its agents or brings
-// them back after a reboot, and the line that has it keep the fleet, typed in
-// folder, the folder of its roster.
-func OffTheList(name, folder string) string {
-	return "The Engine isn't keeping " + name + ", so nothing restarts its agents or brings them back after a reboot. In " + folder + ", run: " + names.Tool + " " + names.Up + " --apply --watch"
-}
-
 // StartIt is the line status ends with while the Engine is down.
 func StartIt() string {
 	return "Start it: " + StartEngine()

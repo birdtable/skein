@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -104,6 +105,9 @@ type Agent struct {
 	Started time.Time
 	// Resumed is the note naming a session resumed outside skein.
 	Resumed string
+	// Says is the state with no hook event in it (runtimeSays), Unknown while
+	// one of its events has no row yet.
+	Says contract.State
 }
 
 // An Other is a session record no declared agent matched.
@@ -137,6 +141,7 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 	if hooksErr != nil {
 		out.HooksUnread = hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	}
+	pending, pendingErr := unsent.Agents(r.Dirs.State, r.Project, r.Now())
 	for _, m := range in.Members {
 		l := in.Limits[m.Name]
 		s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
@@ -171,6 +176,10 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
 		}
 		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
+		s.Says = runtimeSays(a, d.State)
+		if _, waits := pending[m.Name]; waits || pendingErr != nil || s.Adopted {
+			s.Says = contract.Unknown // an event of it is on its way, or it has none of skein's hooks
+		}
 		if d.Asks != "" {
 			s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
 		}
@@ -183,6 +192,33 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 	}
 	out.Others, out.Elsewhere = r.others(in.Folders, p.Unmatched)
 	return out
+}
+
+// runtimeSays is a's state from the runtime's list or its records alone,
+// which an audit of the hook events is held to: derived, what a session says
+// is the events' word first. Unknown is no evidence: a list the runtime did
+// not give, more than one session, or a turn that ended on background tasks,
+// whose session the runtime lists as busy while they run.
+func runtimeSays(a observed.Agent, derived contract.State) contract.State {
+	if a.Alive != spec.Yes {
+		if len(a.Records) > 1 || derived.Running() {
+			return contract.Unknown
+		}
+		return derived
+	}
+	rd, h := a.Records[0], a.Hook
+	if rd.Err != nil || h != nil && h.Turn == contract.HookTurnEnd && h.Background > 0 {
+		return contract.Unknown
+	}
+	switch rd.Record.Status {
+	case spec.StatusBusy:
+		return contract.Working
+	case spec.StatusIdle:
+		return contract.Idle
+	case spec.StatusWaiting:
+		return contract.WaitingOnYou
+	}
+	return contract.Unknown
 }
 
 // idleSince is when the session rd, derived d, went idle, zero when it is

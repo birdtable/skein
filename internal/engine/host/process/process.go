@@ -84,6 +84,16 @@ type Config struct {
 	// read at each run written, so a change takes no restart; nil keeps
 	// every run.
 	JobHistoryKeep func() time.Duration
+	// Probes, when not nil, is a fleet's [[probe]]s, read again at least
+	// once a minute: each is run by ProbeRun once every Every, and its agent
+	// told when it fails, ProbeLine writing the ledger's line (probe.go).
+	// Wake, when not nil, wakes agent of the owned fleet f for the note held
+	// for it, inside the guards on a start.
+	Wake func(ctx context.Context, f spec.EngineFleet, agent string) error
+	// It needs what the Host's delivery needs.
+	Probes    func(fleet string) ([]spec.Probe, error)
+	ProbeRun  spec.ProbeRun
+	ProbeLine ProbeLine
 	// HookPort, when not nil, serves the http hook's port, its questions
 	// answered by d, until ctx ends, and returns once it is closed. It says
 	// what went wrong itself: a port that can't be opened stops no Engine,
@@ -213,11 +223,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
+	fl.tellsKept(d.Kept)
 	ended := runWorkers(wctx, c, fl, d.Ended)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	swept := make(chan struct{})
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
+	probed := make(chan struct{})
+	go func() { defer close(probed); fl.probing(wctx, c, now) }() // probe.go
 	measured := make(chan struct{})
 	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
 	idled := make(chan struct{})
@@ -244,6 +257,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	endWorkers()
 	<-scheduled
 	<-swept
+	<-probed
 	<-measured
 	<-weighed
 	<-idled
@@ -316,18 +330,12 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 
 // runWorkers runs c's worker over fl's fleets until ctx ends, following
 // the list as it changes where c has one, and tells answer each worker's
-// end by the queue it asked by (Door.Ended); the channel gets its end, nil
+// end by its fleet (Door.Ended); the channel gets its end, nil
 // at once where c runs no worker.
-func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(queue, why string)) <-chan error {
+func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, why string)) <-chan error {
 	w := c.Workers
 	fl.keeping = w.Keeping
-	w.Ended = func(f spec.Fleet, why string) {
-		if f.OnCall {
-			answer(spec.OnCallQueue(f.Name), why)
-			return
-		}
-		answer(f.Name, why)
-	}
+	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
 	w.Fleets = fl.Workers
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }

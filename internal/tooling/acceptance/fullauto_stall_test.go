@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -72,7 +73,8 @@ func fullAutoStall(t *testing.T) {
 		}
 		return true
 	})
-	engine := engineOwns(t, env, roster)
+	keptByTheEngine(t, dir, env, run)
+	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if noticesWhere(t, engine, quiet+2*time.Minute, func(n spec.Notice) bool {
 		return n.Agent == "builder" && n.To == "lead" && strings.Contains(n.Ask, "quiet on live work")
 	}) == 0 {

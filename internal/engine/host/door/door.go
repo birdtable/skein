@@ -162,11 +162,19 @@ func (d *Door) LetIn(gone bool) { d.calls.letIn(gone) }
 // LastRound is the last round fleet's worker told, false where none did.
 func (d *Door) LastRound(fleet string) (spec.EngineRound, bool) { return d.stats.lastRound(fleet) }
 
-// Ended is told that the worker asking by queue, a fleet's name or its
-// spec.OnCallQueue, ended, why: each Command it took and did not answer is
-// answered not done, since it may be partly applied, and its caller waits
-// no longer. Whoever runs the workers tells it each end (spec.Workers).
-func (d *Door) Ended(queue, why string) { d.c.ended(queue, why) }
+// Ended is told that fleet's worker ended, why: each Command it took and did
+// not answer is answered not done, since it may be partly applied, and its
+// caller waits no longer. Whoever runs the workers tells it each end
+// (spec.Workers).
+func (d *Door) Ended(fleet, why string) { d.c.ended(fleet, why) }
+
+// Kept is told each time fleet is owned or let go: its worker's wait for a
+// Command ends, and the worker is told which.
+func (d *Door) Kept(fleet string) {
+	d.c.mu.Lock()
+	defer d.c.mu.Unlock()
+	d.c.wakes(fleet)
+}
 
 // Close closes a socket never served, removing it; Serve closes its own.
 func (d *Door) Close() error { return d.l.Close() }

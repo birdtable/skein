@@ -73,7 +73,20 @@ type EngineProcess struct {
 	// Served is the last commands the worker served, each measured as a
 	// round is, Why its command's name.
 	Served []EngineRound `json:"served,omitempty"`
-	Unread []string      `json:"unread,omitempty"`
+	// Audit is what a worker's audits found that no event told, absent where
+	// it makes none.
+	Audit  *EngineAudit `json:"audit,omitempty"`
+	Unread []string     `json:"unread,omitempty"`
+}
+
+// EngineAudit is a worker's audits since it started: how many it made and
+// when the last, and the Misses they found, the events the Engine was never
+// told of, in all and by the event's kind.
+type EngineAudit struct {
+	Audits  int            `json:"audits"`
+	LastAt  *time.Time     `json:"last_at,omitempty"`
+	Misses  int            `json:"misses"`
+	ByEvent map[string]int `json:"by_event"`
 }
 
 // The roles of an EngineProcess.
@@ -123,6 +136,8 @@ type EngineWorkerMemory struct {
 	// a round is, Why its command's name: absent from a worker that serves
 	// none, and from one of a release before.
 	Served []EngineRound `json:"served,omitempty"`
+	// Audit is what its audits found, absent from a worker that makes none.
+	Audit *EngineAudit `json:"audit,omitempty"`
 }
 
 // EngineRound is one round of a worker, as the worker measured it from its

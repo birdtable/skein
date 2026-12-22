@@ -4,8 +4,10 @@ package door
 // which holds it until the fleet's worker takes it, and holds what the
 // worker did until the command takes that. The engine plans and applies
 // nothing here; it hands on. A fleet has a worker while one asks for its
-// Commands, asked within workerGone, or is applying one it took; a fleet not owned is put on call,
-// a worker started for its Commands alone, which makes no round. A Command no worker took within
+// Commands, asked within workerGone, or is applying one it took; a fleet not owned is
+// given one by its first Command (Keeper.Reach), the same worker, which
+// makes no round until the engine owns the fleet and says so in answer to
+// its ask (keeping). A Command no worker took within
 // spec.EngineCommandBound, the command's own wait, is let go untaken and
 // answered "not ready": a worker that asks later never applies what its
 // caller was told was not done.
@@ -16,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -54,7 +57,7 @@ type held struct {
 	done    chan struct{}
 	applied spec.EngineApplied
 	ends    bool // the engine ends once this Command's answer is taken
-	// by is the queue whose worker took it, "" while none has: that
+	// by is the fleet whose worker took it, "" while none has: that
 	// worker answers it, or the door does once that worker ended (ended).
 	by string
 }
@@ -115,7 +118,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 		}
 	})
 	mux.HandleFunc("GET "+PendingPath, func(w http.ResponseWriter, r *http.Request) {
-		cmd, ok := c.next(r, r.URL.Query().Get(spec.EngineFleetQuery))
+		cmd, ok := c.next(r, r.URL.Query().Get(spec.EngineFleetQuery), k)
 		if !ok {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -158,51 +161,72 @@ func owns(k Keeper, fleet, file string) bool {
 }
 
 // take holds m for its fleet's worker and answers its id. A fleet k does
-// not own, with the roster m names, is put on call (Keeper.OnCall), whose
-// worker is on its way, and m is held for that worker alone
-// (spec.OnCallQueue): the fleet's own worker, let go and ending, never
-// takes it. Refused, as spec.ErrEngineNoWorker, where the fleet
-// can't be put on call, or an owned fleet's worker does not ask for it.
+// not own, with the roster m names, is given a worker where it has none
+// (Keeper.Reach), and m is held for it with its caller's environment; an
+// owned fleet's worker has its own. Refused, as spec.ErrEngineNoWorker,
+// where the fleet can't be given one, or an owned fleet's worker does not
+// ask for it.
 func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
-	owned, called := owns(k, m.Fleet, m.File), false
-	if !owned && m.File != "" {
-		if err := k.OnCall(m.Fleet, m.File, m.Env); err != nil {
-			return "", fmt.Errorf("%w: it does not own %s, and can't put it on call: %w", spec.ErrEngineNoWorker, m.Fleet, err)
+	owned, reached := owns(k, m.Fleet, m.File), false
+	switch {
+	case owned:
+		m.Env = nil // its worker's own is what it runs in
+	case m.File != "":
+		if err := k.Reach(m.Fleet, m.File, m.Env); err != nil {
+			return "", fmt.Errorf("%w: it does not own %s, and can't give it a worker: %w", spec.ErrEngineNoWorker, m.Fleet, err)
 		}
-		owned, called = true, true
+		reached = true
 	}
-	m.Env = nil // the worker's, not the Command's: never handed on
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
 	c.expire(now)
 	c.forget(now)
 	switch {
-	case !owned:
+	case !owned && !reached:
 		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
-	case !called && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone && !c.atWork(m.Fleet):
+	case owned && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone && !c.atWork(m.Fleet):
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
 	m.ID = rand.Text()
 	h := &held{cmd: m, at: now, done: make(chan struct{})}
 	c.byID[m.ID] = h
-	queue := m.Fleet
-	if called {
-		queue = spec.OnCallQueue(m.Fleet) // its worker on call's alone
-	}
-	c.queue[queue] = append(c.queue[queue], h)
-	if ch, ok := c.wake[queue]; ok {
-		close(ch)
-		delete(c.wake, queue)
-	}
+	c.queue[m.Fleet] = append(c.queue[m.Fleet], h)
+	c.wakes(m.Fleet)
 	return m.ID, nil
 }
 
-// next is the next Command for fleet's worker, waiting for one as r's
-// wait says: false where none came. The Command handed out is the asker's
+// wakes ends the wait of fleet's worker, which looks again; c.mu is held.
+func (c *commands) wakes(fleet string) {
+	if ch, ok := c.wake[fleet]; ok {
+		close(ch)
+		delete(c.wake, fleet)
+	}
+}
+
+// keeping is what fleet's worker is told where it asked with another word
+// than k's for whether the fleet is kept (spec.EngineKeptQuery), and false
+// where it asked with k's, or with none. It is read from k at each ask and
+// each wake, so a change is told however long the worker was at a Command,
+// and however often it moved meanwhile.
+func keeping(r *http.Request, k Keeper, fleet string) (spec.EngineCommand, bool) {
+	took, err := strconv.ParseBool(r.URL.Query().Get(spec.EngineKeptQuery))
+	if err != nil || took == owns(k, fleet, "") {
+		return spec.EngineCommand{}, false
+	}
+	says := spec.EngineSaysKept
+	if took {
+		says = spec.EngineSaysNotKept
+	}
+	return spec.EngineCommand{Contract: spec.DoorVersion, Fleet: fleet, Command: says}, true
+}
+
+// next is the next Command for fleet's worker, or k's word on whether the
+// fleet is kept where r's is another (keeping), waiting for one as r's wait
+// says: false where neither came. The Command handed out is the asker's
 // to answer (held.by); an asker gone before it is handed one leaves it
 // queued for the next.
-func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool) {
+func (c *commands) next(r *http.Request, fleet string, k Keeper) (spec.EngineCommand, bool) {
 	c.mu.Lock()
 	c.asking[fleet]++
 	c.mu.Unlock()
@@ -213,6 +237,18 @@ func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool
 		c.mu.Unlock()
 	}()
 	for {
+		c.mu.Lock()
+		ch, ok := c.wake[fleet]
+		if !ok {
+			ch = make(chan struct{})
+			c.wake[fleet] = ch
+		}
+		c.mu.Unlock()
+		// read after ch is made, so a change after the reading closes it, and
+		// with c.mu let go, which k's own lock is never waited for under
+		if told, ok := keeping(r, k, fleet); ok {
+			return told, true
+		}
 		c.mu.Lock()
 		c.expire(c.now())
 		if q := c.queue[fleet]; len(q) > 0 {
@@ -225,11 +261,6 @@ func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool
 			h.by = fleet
 			c.mu.Unlock()
 			return h.cmd, true
-		}
-		ch, ok := c.wake[fleet]
-		if !ok {
-			ch = make(chan struct{})
-			c.wake[fleet] = ch
 		}
 		c.mu.Unlock()
 		if !waited(r, ch) {
@@ -276,14 +307,14 @@ func (c *commands) answer(m spec.EngineApplied) error {
 	return nil
 }
 
-// ended answers each Command queue's worker took and did not answer, that
+// ended answers each Command fleet's worker took and did not answer, that
 // worker ended (why): not ready, each "not answered", since it may be
 // partly applied and nobody applies it again.
-func (c *commands) ended(queue, why string) {
+func (c *commands) ended(fleet, why string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, h := range c.byID {
-		if h.by != queue || h.applied.ID != "" {
+		if h.by != fleet || h.applied.ID != "" {
 			continue
 		}
 		h.applied = spec.EngineApplied{Contract: spec.DoorVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),

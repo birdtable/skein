@@ -55,6 +55,9 @@ const (
 	// Rested is the Engine's line for a stop of its own, nothing having
 	// needed it for the grace its reason names (RestedLine).
 	Rested = spec.LedgerRested
+	// Missed is the audit's line for an event the Engine was never told of,
+	// the agent's it was, its kind the reason's.
+	Missed = spec.LedgerMissed
 )
 
 // KindOK is the check an action must pass before Append writes its line:

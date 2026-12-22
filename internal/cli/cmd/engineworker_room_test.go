@@ -30,7 +30,7 @@ func TestTheWorkersRoundSaysWhatItsAgentsHold(t *testing.T) { //nolint:parallelt
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	c := &crew{Roster: &formation.Formation{Project: "acme"}, Tree: &config.Tree{}, Rows: &noRows{},
 		Agents: []plan.Agent{{Name: "hub"}}, Now: func() time.Time { return at }}
-	after := rowsAfter(t.Context(), &c)
+	after := rowsAfter(t.Context(), &c, anchorsWith(t.Context(), nil))
 	after("timer", plan.Plan{Project: "acme"}, errors.New("not applied"))
 	after("timer", plan.Plan{Project: "acme"}, nil)
 	if len(rounds) != 1 || rounds[0].Project != "acme" || rounds[0].Machine != "box" || !rounds[0].At.Equal(at) ||
@@ -58,7 +58,7 @@ func TestTheWorkersRoundKeepsTheClaimOfAnAgentItStarted(t *testing.T) { //nolint
 	c := &crew{Roster: &formation.Formation{Project: "acme"}, Tree: &config.Tree{}, Rows: &noRows{},
 		Agents: []plan.Agent{{Name: "hub"}, {Name: "builder"}}, Now: time.Now}
 	c.World.Observed = map[string]plan.Observed{"hub": {State: state.Exited}, "builder": {State: state.Exited}}
-	after := rowsAfter(t.Context(), &c)
+	after := rowsAfter(t.Context(), &c, anchorsWith(t.Context(), nil))
 	after("timer", plan.Plan{Project: "acme", Actions: []plan.Action{{Do: plan.Start, Agent: "builder"}}}, nil)
 	if len(rounds) != 1 {
 		t.Fatalf("%d rounds written, want 1", len(rounds))

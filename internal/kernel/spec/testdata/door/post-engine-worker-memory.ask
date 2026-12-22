@@ -40,3 +40,8 @@ served[].starts map[string]int64 omitempty
 served[].unread []string omitempty
 served[].failed string omitempty
 served[].waits string omitempty
+audit *spec.EngineAudit omitempty
+audit.audits int
+audit.last_at *time.Time omitempty
+audit.misses int
+audit.by_event map[string]int

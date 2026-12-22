@@ -63,7 +63,7 @@ func fullAutoBudget(t *testing.T) {
 	}
 	// 40%, then 50% more of the item's budget: 90% in all, past the warning
 	spendOf(t, env, itemAt{"tidy", "builder", filepath.Join(agents, "builder"), "me/tidy", 7}, item*4/10, item*5/10)
-	engineOwns(t, env, roster)
+	keptByTheEngine(t, dir, env, run)
 	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Session: launchedSession(t, env, "tidy", "builder"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)
 	if err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).PutEvent(t.Context(), e, nil); err != nil {

@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -76,11 +74,7 @@ func fullAutoSlot(t *testing.T) {
 		return strings.Contains(list, "stalled") && strings.Contains(list, "no CPU time since")
 	})
 
-	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: roster}); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = engine.LetGo(t.Context(), "tidy") }()
+	keptByTheEngine(t, dir, env, run)
 	var inbox string
 	until("the round names the stalled slot to builder's lead", 3*time.Minute, func() bool {
 		inbox = enginetest.Inbox(t, env, "tidy", "lead")
