@@ -203,7 +203,7 @@ func (c *compaction) finish(ctx context.Context) (replayed int, err error) {
 		}
 		fresh := c.fresh
 		c.fresh = nil
-		if err := closeOnce(fresh); err != nil {
+		if err := closeBounded(c.part, c.w.s.hot.within(), fresh); err != nil {
 			return fmt.Errorf("close the copy: %w", err)
 		}
 		if took := time.Since(held); took > c.rule.Hold {
@@ -239,7 +239,7 @@ func (c *compaction) cleanUp() error {
 		errs = append(errs, c.conn.Close())
 	}
 	if c.fresh != nil {
-		errs = append(errs, closeOnce(c.fresh))
+		errs = append(errs, closeBounded(c.part, c.w.s.hot.within(), c.fresh))
 	}
 	return errors.Join(append(errs, removePart(c.part))...)
 }

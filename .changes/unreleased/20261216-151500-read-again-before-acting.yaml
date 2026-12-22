@@ -1,2 +1,0 @@
-body: '- A round that parks an agent to make room, asks one to stand down or closes one''s pane now reads that agent again just before it acts, and where the agent has taken a turn or been resumed since the round''s read, it closes and asks nothing and says "left as it was: read again before ...". A restart closes its dead pane only after its launch check finds no session of the agent running, so a restart held because the agent runs closes nothing.'
-time: 2026-12-16T15:15:00.000000+00:00

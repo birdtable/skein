@@ -27,7 +27,7 @@ func heldRound(t *testing.T, p *project) string {
 			return code
 		}
 		printPlan(pl)
-		plan.Apply(context.Background(), pl, fl.Agents, fl.World.Observed, fl.deps(nil))
+		plan.Apply(context.Background(), pl, fl.Agents, fl.World.Observed, fl.deps(t.Context(), nil))
 		return 0
 	})
 	return out

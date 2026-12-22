@@ -1,2 +1,0 @@
-body: '- `skein doctor` on Windows no longer reports `host fault: the user lookup fails (The security ID structure is invalid.)` on a healthy machine. It asked for user -1, since Windows numbers no users; it now asks for your own account by the id Windows keeps for it.'
-time: 2026-12-22T04:20:00.000000+01:00

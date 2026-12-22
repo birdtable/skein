@@ -1,5 +1,11 @@
 package ui
 
+import (
+	"sync/atomic"
+
+	look "github.com/birdtable/go-console/ui"
+)
+
 // The five words a run can end on, from the shared design system, word for
 // word.
 //
@@ -74,24 +80,27 @@ func (e Ending) What() string { return e.what }
 
 // Ended is the ending this run printed, if it printed one: what the run log
 // keeps, so `runs` shows the word the run ended on rather than one guessed
-// from its exit code.
-var Ended *Ending
+// from its exit code. Any goroutine may print one, so it is read and set
+// whole.
+var Ended atomic.Pointer[Ending] //nolint:gochecknoglobals // what this run ended on, for the run log
 
 // Print writes the closing word, last, after everything else, the dry run's
 // footer included.
 //
 // The word goes in the gutter and the sentence beside it, so two hundred
 // scheduled runs read as a column of five words rather than as prose.
-func (e Ending) Print() {
+func (e Ending) Print() { e.printOn(current()) }
+
+// printOn is Print through s.
+func (e Ending) printOn(s *look.Session) {
 	if e.word == "" {
 		return
 	}
-	Ended = &e
-	s := current()
+	Ended.Store(&e)
 	if !s.EndsBlank() {
 		s.Log("")
 	}
-	s.Info("%s%s", s.Column(e.Paint(e.word), 11), e.what)
+	s.Info("%s%s", s.Column(e.paintOn(s, e.word), 11), e.what)
 	if e.next != "" {
 		s.Log("    %s", s.Action(e.next))
 	}
@@ -99,14 +108,17 @@ func (e Ending) Print() {
 
 // Paint is the word's own colour: good for done, amber for the two that wait
 // on somebody, red for the two that did not get there.
-func (e Ending) Paint(s string) string {
+func (e Ending) Paint(s string) string { return e.paintOn(current(), s) }
+
+// paintOn is Paint in s's colours.
+func (e Ending) paintOn(s *look.Session, text string) string {
 	switch e.word {
 	case wordNeedsYou, wordStopped:
-		return current().Attn(s)
+		return s.Attn(text)
 	case wordRefused, wordFailed:
-		return current().Bad(s)
+		return s.Bad(text)
 	}
-	return current().Good(s)
+	return s.Good(text)
 }
 
 // PaintWord is a closing word read back from a run log, in its colour.
@@ -115,8 +127,11 @@ func PaintWord(word string) string { return Ending{word: word}.Paint(word) }
 // End prints e and returns the exit code it stands for, so a command's last
 // line can be `return ui.End(...)`: 0 for the three that got somewhere, 1 for
 // refused and failed.
-func End(e Ending) int {
-	e.Print()
+func End(e Ending) int { return EndOn(current(), e) }
+
+// EndOn is End through s, a fleet's own session.
+func EndOn(s *look.Session, e Ending) int {
+	e.printOn(s)
 	if e.word == wordRefused || e.word == wordFailed {
 		return 1
 	}

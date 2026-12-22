@@ -1,1 +1,0 @@
-the command lines the git adapter states for its writes carry no setting of their own: skein no longer passes its own hooks setting, and gitrun's holds, as it did for every run; nothing a person running skein sees changes

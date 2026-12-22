@@ -100,10 +100,8 @@ func TestABatchOfSendsToSeveralSeatsLeavesEachNoteWithItsSeat(t *testing.T) { //
 //
 // What it costs when this fails: a note sent during a busy round is lost
 // between the send and the round, and the sender is told it was delivered.
-func TestASendRacingARoundKeepsItsNoteUntilAReleaseDeliversIt(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, serving and ticketState, the package's own
+func TestASendRacingARoundKeepsItsNoteUntilAReleaseDeliversIt(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run and ticketState, the package's own
 	p := landed(t)
-	serving.Store(true)
-	t.Cleanup(func() { serving.Store(false) })
 	held, ok := loop.Turn(t.Context(), "acme")
 	if !ok {
 		t.Fatal("no turn on a free fleet")
@@ -113,7 +111,7 @@ func TestASendRacingARoundKeepsItsNoteUntilAReleaseDeliversIt(t *testing.T) { //
 	var code int
 	go func() {
 		out, code = capture(t, func() int {
-			return Send(SendOptions{File: p.file, Name: "builder-2", Text: "https://github.com/acme/tidy/pull/7 landed; yours next"})
+			return sendIn(serving(t.Context()), SendOptions{File: p.file, Name: "builder-2", Text: "https://github.com/acme/tidy/pull/7 landed; yours next"})
 		})
 		close(done)
 	}()
@@ -129,7 +127,7 @@ func TestASendRacingARoundKeepsItsNoteUntilAReleaseDeliversIt(t *testing.T) { //
 	if n, err := inbox.Pending(envDirs(t), "acme", "builder-2"); err != nil || n != 1 {
 		t.Fatalf("held for builder-2 after the send: %d, %v; want its note", n, err)
 	}
-	out, code = capture(t, func() int { return Release(ReleaseOptions{File: p.file, Name: "builder-2"}) })
+	out, code = capture(t, func() int { return releaseIn(serving(t.Context()), ReleaseOptions{File: p.file, Name: "builder-2"}) })
 	if code != 0 || strings.Contains(out, "nothing is held") {
 		t.Errorf("the release once the turn is free: exit %d\n%s", code, out)
 	}
@@ -189,10 +187,10 @@ func TestALongNoteIsRefusedOrKeptWholeNeverCutAndCalledDelivered(t *testing.T) {
 //
 // What it costs when this fails: the command is the way round the note
 // limit, and every note an agent in a loop sends wakes its receiver.
-func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) { //nolint:paralleltest // serial: it sets the acting caller and swaps EngineKept and the dry run, the package's own
+func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) {
 	p := landed(t)
-	act.Store(&acting{agent: "hub", project: "acme"}) // the caller, as a Command's in the worker: an agent, not the operator
-	t.Cleanup(func() { act.Store(nil) })
+	t.Setenv("SKEIN_AGENT", "hub") // the caller: an agent's session, not the operator
+	t.Setenv("SKEIN_PROJECT", "acme")
 	kept := &contract.Kept{}
 	swap(t, &EngineKept, func(string) spec.EngineKept { return kept })
 	count := func(n int) {

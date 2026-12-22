@@ -23,7 +23,7 @@ func TestAWatchPrintsWhatStaysOnceAndWhatChangesWhenItChanges(t *testing.T) {
 
 	var before map[string]bool
 	round := func(p plan.Plan) string {
-		out, _ := capture(t, func() int { before = printPlanSince(p, before); return 0 })
+		out, _ := capture(t, func() int { before = printPlanSince(con, p, before); return 0 })
 		return out
 	}
 
