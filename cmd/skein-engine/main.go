@@ -46,6 +46,7 @@ import (
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/adapters/probe"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
@@ -255,6 +256,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		RestAfter:   restAfter(d),
 		Rested:      ledger.RestedLine,
 		Alive:       proc.Alive,
+		Leads:       leads(d),
+		Lines:       nowline.Untold(d.State),
 		Jobs:        jobRuns(d),
 		Stopped:     func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
 		LastStop:    engineclient.TracesAt(d.State).LastStop,

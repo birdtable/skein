@@ -61,10 +61,13 @@ const Every = time.Minute
 func Keeping(r Runs, state, project string) Runs {
 	r.Kept = runlog.Kept{}
 	if state != "" && paths.IsName(project) {
-		r.Kept.Dir = filepath.Join(state, project, "runlog-kept")
+		r.Kept.Dir = filepath.Join(state, project, keptFolder)
 	}
 	return r
 }
+
+// keptFolder is the folder of a project's state its held lines wait in.
+const keptFolder = "runlog-kept"
 
 // ErrKept is a line the forge did not take, which is kept on the machine
 // and written by the next one: the error says why it was not written.
@@ -110,6 +113,7 @@ func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, 
 	e.Wrote = func(file string) { l.File = file }
 	commit, err := runlog.Append(ctx, forge, e, r.Retries)
 	if err != nil && (errors.Is(err, spec.ErrRunLogTransient) || errors.Is(err, context.DeadlineExceeded)) {
+		e.Who, e.Why = a.Who, err.Error()
 		if kerr := r.Kept.Keep(e); kerr != nil {
 			return l, "", fmt.Errorf("%w; and it could not be kept, so it is lost: %w", err, kerr)
 		}
@@ -123,12 +127,16 @@ func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, 
 // kept, and ends the round, since the next would meet the same.
 func (r Runs) catchUp(ctx context.Context, forge spec.Forge) {
 	lines, _ := r.Kept.Waiting() //nolint:errcheck // a file that does not read stays where it is; what is read is written
-	for _, k := range lines {
+	for _, held := range lines {
+		k := held // its file may be its team's, and what is let go is the line as kept
 		k.Once, k.Pause = true, r.Pause
+		if k.Team != "" {
+			k.File = teamFile(ctx, forge, k.Repo, k.File, k.Team)
+		}
 		if _, err := runlog.Append(ctx, forge, k, r.Retries); err != nil {
 			return
 		}
-		_ = r.Kept.Done(k) //nolint:errcheck // a line written and not let go is found already written next time
+		_ = r.Kept.Done(held) //nolint:errcheck // a line written and not let go is found already written next time
 	}
 }
 

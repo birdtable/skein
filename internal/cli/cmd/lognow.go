@@ -4,7 +4,7 @@ package cmd
 // runs no git and calls no forge: a dry run says the line and the file, and
 // the apply hands it to the fleet's worker under the Engine, which writes
 // it as the caller, in the door's order, through the forge's one write to
-// the run log. A seat on a stale base, or with no push right of its
+// the run log. A line no worker takes is kept on the machine for the next. A seat on a stale base, or with no push right of its
 // own, still lands its line.
 
 import (
@@ -72,18 +72,17 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 		}
 		return writeNow(ctx, w, nowRuns(fl, r.Repo, r.Folder()), a.Team, who, text)
 	}
+	runs, ask := nowRuns(fl, r.Repo, r.Folder()), nowline.Ask{Team: a.Team, Who: who, Text: text, At: logNowClock()}
 	door := commandDoor(ctx, fl)
 	if door == nil {
-		return ending.As(ending.NotReady, closedTo(w, ui.Refused("the run log is written by the fleet's worker under the Engine, and this fleet has none: "+names.Expand(names.Tool+" {engine} start"))))
+		return nowHeld(runs, ask, "the fleet's worker under the Engine writes it, and none is reached from here")
 	}
 	c := spec.EngineCommand{Command: logNowCommand, Caller: who, Plan: keep, Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{argText: text, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
-	case enginecmd.Untaken:
-		return tookNone(err)
-	case enginecmd.NoWorker:
-		return engineDown(err)
+	case enginecmd.Untaken, enginecmd.NoWorker:
+		return nowHeld(runs, ask, strings.TrimPrefix(err.Error(), enginecmd.ErrUntaken.Error()+": "))
 	case enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)

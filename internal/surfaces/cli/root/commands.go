@@ -728,7 +728,9 @@ need no push right: the fleet's worker under the Engine writes it as you,
 through the forge, in the order the lines were asked for. A line that meets
 the log moved by another is read and written again, [runlog] push_retries
 times (2 unless skein.toml says); past that it says so and exits 1, and so
-does a forge or a branch rule that refuses the write, naming it.
+does a forge or a branch rule that refuses the write, naming it. A line no
+worker takes is held on this machine: it says so and why, exits 0, and the
+fleet's next worker writes it, so don't send it again.
 
 Without --apply it says the line and the file and writes nothing.
 
