@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
@@ -21,7 +22,6 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
@@ -76,7 +76,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 // read from the hold the ledger says stands, and its why from st. An unread
 // ledger leaves both out: the report's own ledger line says so.
 func heldBy(d paths.Dirs, project string, st StatusReport, agents []morning.Agent) {
-	lines, _, err := ledger.Read(d, project)
+	holding, err := observe.Holds(d, project)
 	if err != nil {
 		return
 	}
@@ -89,8 +89,8 @@ func heldBy(d paths.Dirs, project string, st StatusReport, agents []morning.Agen
 		if a.State != contract.Queued {
 			continue
 		}
-		if hold, ok := ledger.Holding(lines, a.Name); ok {
-			a.HeldBy, a.Why = guardcontract.HoldGuard(hold.Reason), why[a.Name]
+		if reason, ok := holding(a.Name); ok {
+			a.HeldBy, a.Why = guardcontract.HoldGuard(reason), why[a.Name]
 		}
 	}
 }
