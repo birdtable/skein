@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // fullAutoStore is the store part of the full-auto case: a fleet's database keeps a day's detail
@@ -20,19 +19,20 @@ import (
 // today is kept.
 func fullAutoStore(t *testing.T) {
 	t.Parallel()
-	env := map[string]string{}
-	stop := enginetest.Start(t, isolate.TempDir(t), env)
-	state, fleet := env["XDG_STATE_HOME"], isolate.TempDir(t)
-	roster := filepath.Join(fleet, "skein.toml")
-	writeFile(t, roster, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n")
-	client := engineclient.AtSocket(filepath.Join(state, "skein"))
-	ctx := t.Context()
-	if _, err := client.Own(ctx, spec.Fleet{Name: "acme", File: roster}); err != nil {
-		t.Fatal(err)
+	dir, env, run := fleetMachine(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	keptByTheEngine(t, dir, env, run)
+	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	ctx := t.Context()
 	put := func(at time.Time) {
 		t.Helper()
-		e := event.Event{TS: at, Project: "acme", Agent: "hub", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
+		e := event.Event{TS: at, Project: "tidy", Agent: "builder", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 		e.ID = event.NewID(at)
 		if err := client.PutEvent(ctx, e, nil); err != nil {
 			t.Fatal(err)
@@ -43,7 +43,7 @@ func fullAutoStore(t *testing.T) {
 	put(now.Add(-time.Minute))
 	held := func() int {
 		t.Helper()
-		rows, err := client.EventsOfKind(ctx, "acme", spec.SpoolToolBefore, now.Add(-100*time.Hour), time.Now().Add(time.Minute))
+		rows, err := client.EventsOfKind(ctx, "tidy", spec.SpoolToolBefore, now.Add(-100*time.Hour), time.Now().Add(time.Minute))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -59,8 +59,8 @@ func fullAutoStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, mt, string(was)+"\n[store]\nkeep_days = 1\n")
-	stop()
-	enginetest.Again(t, isolate.TempDir(t), env)
+	enginetest.Stop(t, env)
+	engineAgain(t, dir, env)
 	for end := time.Now().Add(time.Minute); held() != 1 && time.Now().Before(end); {
 		pauseFor(t, 200*time.Millisecond)
 	}
@@ -69,8 +69,8 @@ func fullAutoStore(t *testing.T) {
 	}
 	// the sweep takes the rows and then says so in the ledger, so the line can land after the
 	// count has fallen: wait for it as the count was waited for
-	ledger := enginetest.Ledger(t, env, "acme")
-	for end := time.Now().Add(time.Minute); !strings.Contains(ledger, "swept") && time.Now().Before(end); ledger = enginetest.Ledger(t, env, "acme") {
+	ledger := enginetest.Ledger(t, env, "tidy")
+	for end := time.Now().Add(time.Minute); !strings.Contains(ledger, "swept") && time.Now().Before(end); ledger = enginetest.Ledger(t, env, "tidy") {
 		pauseFor(t, 200*time.Millisecond)
 	}
 	if !strings.Contains(ledger, "swept") {

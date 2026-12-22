@@ -11,10 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
-
-	"github.com/birdtable/skein/internal/kernel/spec"
-
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -32,32 +30,29 @@ import (
 // it back.
 func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
+	dir, env, run := unkeptFleetMachine(t)
+	folder := filepath.Join(isolate.TempDir(t), "backups")
+	backupFolder(t, env["XDG_CONFIG_HOME"], folder) // before the Engine starts, which reads it then
+	enginetest.Start(t, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	folder := filepath.Join(isolate.TempDir(t), "backups")
-	backupFolder(t, env["XDG_CONFIG_HOME"], folder)
-
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
-		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
-	}
+	keptByTheEngine(t, dir, env, run)
+	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	// The fleet's chain has its first lines once the worker's round is in.
 	for r := run("verify"); !strings.Contains(r.Stdout, "the chain whole"); r = run("verify") {
 		select {
 		case <-ctx.Done():
-			t.Fatalf("verify never read a chain: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), engine.Out())
+			t.Fatalf("verify never read a chain: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
@@ -65,7 +60,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	says := func(step string, r clitest.Result, want ...string) {
 		t.Helper()
 		if r.Code != 0 {
-			t.Fatalf("%s: exit %d:\n%s\nthe Engine said:\n%s", step, r.Code, r.Out(), engine.Out())
+			t.Fatalf("%s: exit %d:\n%s\nthe Engine said:\n%s", step, r.Code, r.Out(), enginetest.Output(env))
 		}
 		for _, w := range want {
 			if !strings.Contains(r.Out(), w) {
@@ -96,7 +91,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	says("restore --apply", run("restore", "--apply"), "the replaced database is kept at ", "the chain whole", "restored tidy's database")
 	var chain bytes.Buffer
 	if err := client.Ledger(ctx, "tidy", "", &chain); err != nil {
-		t.Fatalf("tidy's ledger: %v\n%s", err, engine.Out())
+		t.Fatalf("tidy's ledger: %v\n%s", err, enginetest.Output(env))
 	}
 	taken, err := time.Parse("20060102T150405Z.duckdb", strings.TrimPrefix(filepath.Base(fleet), "fleet-tidy-"))
 	if err != nil {
@@ -109,9 +104,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	says("verify", run("verify"), "the chain whole")
 
 	says("restore --machine --apply", run("restore", "--machine", "--apply"), "the replaced database is kept at ", "restored the machine's database")
-	if r := engine.Stop(); r.Code != 0 {
-		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
-	}
+	enginetest.Stop(t, env)
 }
 
 // backupFolder adds [backup] to, and no interval, to the machine file under
