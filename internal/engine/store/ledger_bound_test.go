@@ -4,6 +4,7 @@ package store
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -27,45 +28,34 @@ func TestAWholeLedgerReadStaysUnderTheMemoryBound(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = w.Close() })
 
-	// Two machines' chains, each longer than one batch.
-	const each = 5 * joinedBatch
-	tx, err := w.s.db.BeginTx(t.Context(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Two machines' chains, each longer than one batch, made in the database
+	// itself: sealed and appended a line at a time from Go, the race detector
+	// took the test past its member's limit. The read checks no chain, so a
+	// line's hash is any 32 bytes of its own.
+	const boxLines, crateLines = 2*joinedBatch + 100, joinedBatch + 100
 	var want []string
-	for _, machine := range []string{"box", "crate"} {
-		prev := ledger.Genesis
-		for i := range each {
-			l, err := ledger.Seal(prev, ledger.Line{
-				Schema: ledger.Schema, Project: "acme", Agent: "builder-2", Action: "started",
-				Reason: strings.Repeat(fmt.Sprintf("%s-%d ", machine, i), 250), Machine: machine, Seq: int64(i + 1),
-			})
-			if err != nil {
-				t.Fatal(err)
+	for _, m := range []struct {
+		machine string
+		lines   int
+	}{{"box", boxLines}, {"crate", crateLines}} {
+		for _, q := range []string{
+			`CREATE OR REPLACE TEMP TABLE made AS SELECT i, ?::VARCHAR AS machine, repeat(? || '-' || i || ' ', 350) AS reason FROM range(1, ?) t(i)`,
+			`CREATE OR REPLACE TEMP TABLE kept AS SELECT *, encode('{"action":"started","machine":"' || machine || '","reason":"' || reason || '","schema":2,"seq":' || i || '}') AS bytes FROM made`,
+			`INSERT INTO content (digest, bytes) SELECT sha256(bytes), bytes FROM kept`,
+			`INSERT INTO ledger (machine, seq, "at", action, class, reason, payload_digest, prev_hash, hash)` +
+				` SELECT machine, i, now(), 'started', 'full', reason, unhex(sha256(bytes)), unhex(sha256('prev')), unhex(sha256(machine || '-' || i)) FROM kept`,
+		} {
+			var args []any
+			if strings.Contains(q, "?") {
+				args = []any{m.machine, m.machine, m.lines + 1}
 			}
-			b, err := json.Marshal(l)
-			if err != nil {
+			if _, err := w.s.db.ExecContext(t.Context(), q, args...); err != nil {
 				t.Fatal(err)
-			}
-			var h spec.Head
-			if err := appendWrite(b, &h)(t.Context(), tx); err != nil {
-				t.Fatal(err)
-			}
-			prev = h.Hash
-			want = append(want, h.Hash)
-			if len(want)%200 == 0 { // a commit holds its rows in memory too
-				if err := tx.Commit(); err != nil {
-					t.Fatal(err)
-				}
-				if tx, err = w.s.db.BeginTx(t.Context(), nil); err != nil {
-					t.Fatal(err)
-				}
 			}
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
+		for i := range m.lines {
+			want = append(want, fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s-%d", m.machine, i+1))))
+		}
 	}
 
 	for _, c := range []struct {
@@ -74,8 +64,8 @@ func TestAWholeLedgerReadStaysUnderTheMemoryBound(t *testing.T) {
 		want    []string
 	}{
 		{"", 0, want},
-		{"box", 0, want[:each]},
-		{"crate", joinedBatch - 1, want[each+joinedBatch-1:]},
+		{"box", 0, want[:boxLines]},
+		{"crate", joinedBatch - 1, want[boxLines+joinedBatch-1:]},
 	} {
 		var out bytes.Buffer
 		if err := w.LedgerAfter(t.Context(), c.machine, c.after, &out); err != nil {
