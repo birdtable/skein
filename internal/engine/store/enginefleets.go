@@ -89,7 +89,10 @@ func (l engineFleets) Hand(ctx context.Context, f spec.Fleet) (bool, error) {
 		}
 		return nil
 	})
-	return changed && err == nil, err
+	if err != nil {
+		return false, err
+	}
+	return changed, nil
 }
 
 // Take is spec.FleetList's: the row of name gone, and whether there was one.
@@ -104,5 +107,8 @@ func (l engineFleets) Take(ctx context.Context, name string) (bool, error) {
 		taken = n > 0
 		return err
 	})
-	return taken && err == nil, err
+	if err != nil {
+		return false, err
+	}
+	return taken, nil
 }
