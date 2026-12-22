@@ -4,6 +4,7 @@ package acceptance
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,12 +42,10 @@ type loopFleets struct {
 
 func loopsInside(ctx context.Context, t *testing.T, more map[string]string) loopFleets {
 	t.Helper()
-	dir, env, _ := unkeptFleetMachine(t)
+	dir, env, _ := unkeptFleetMachine(t)        //nolint:contextcheck // clitest runs the built binary under its own timeout, with no context to take
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
 	env[loopsEnv] = "inside"
-	for k, v := range more {
-		env[k] = v
-	}
+	maps.Copy(env, more)
 	conf := filepath.Join(env["XDG_CONFIG_HOME"], "skein")
 	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
@@ -61,7 +60,7 @@ func loopsInside(ctx context.Context, t *testing.T, more map[string]string) loop
 		if err := os.Mkdir(in, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if r := clitest.RunIn(t, in, env, "init", "--project", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
+		if r := clitest.RunIn(t, in, env, "init", "--project", name, "--repo", "me/"+name, "--apply"); r.Code != 0 { //nolint:contextcheck // clitest runs the built binary under its own timeout, with no context to take
 			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 		rosters[name] = filepath.Join(in, "skein.toml")
@@ -74,7 +73,7 @@ func loopsInside(ctx context.Context, t *testing.T, more map[string]string) loop
 	})
 	l.engine, l.client = engineUp(ctx, t, program, dir, env)
 	for name, file := range rosters {
-		if r := clitest.RunIn(t, filepath.Dir(file), env, "setup", "--apply"); r.Code != 0 {
+		if r := clitest.RunIn(t, filepath.Dir(file), env, "setup", "--apply"); r.Code != 0 { //nolint:contextcheck // clitest runs the built binary under its own timeout, with no context to take
 			t.Fatalf("setup %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 		if _, err := l.client.Own(ctx, spec.Fleet{Name: name, File: file}); err != nil {
