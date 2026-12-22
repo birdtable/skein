@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // #138, through the binary: up --apply --watch on macOS hands the fleet to
@@ -153,20 +154,18 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 func launchdsEngine(t *testing.T, dir string, env map[string]string) (stop func()) {
 	t.Helper()
 	enginetest.MachineOfItsOwn(t, env)
-	return enginetest.Again(t, dir, env)
+	return enginetest.AsService(t, dir, env)
 }
 
 // upAsLaunchdRunsIt runs args, an up that loads the Engine's unit, and
-// starts skein-engine once the fake launchctl holds the unit loaded, as
-// launchd runs a job it loads, which the fake does not: the up waits for
-// the Engine to answer before it hands its fleet over. An up that loads no
-// unit starts none. stop stops the Engine it started.
+// starts skein-engine once the fake launchctl or systemctl holds the unit
+// loaded, as the login service runs a job it loads, which the fakes do not:
+// the up waits for the Engine to answer before it hands its fleet over. An
+// up that loads no unit starts none. stop stops the Engine it started.
 func upAsLaunchdRunsIt(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result, args ...string) (r clitest.Result, stop func()) {
 	t.Helper()
 	enginetest.MachineOfItsOwn(t, env)
-	job := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "jobs", "dev.skein.engine")
-	_, err := os.Stat(job)
-	loadedBefore := err == nil
+	loadedBefore := unitLoaded(env)
 	done := make(chan clitest.Result, 1)
 	go func() { done <- run(args...) }()
 	stop = func() {}
@@ -176,11 +175,50 @@ func upAsLaunchdRunsIt(t *testing.T, dir string, env map[string]string, run func
 			return r, stop
 		case <-time.After(50 * time.Millisecond):
 		}
-		if _, err := os.Stat(job); err == nil && !loadedBefore {
-			stop = enginetest.Again(t, dir, env)
+		if !loadedBefore && unitLoaded(env) {
+			stop = enginetest.AsService(t, dir, env)
 			return <-done, stop
 		}
 	}
+}
+
+// unitLoaded is whether env's fake launchctl or systemctl holds the
+// Engine's unit loaded.
+func unitLoaded(env map[string]string) bool {
+	for dir, job := range map[string]string{
+		env["SKEIN_FAKE_LAUNCHCTL_DIR"]: filepath.Join("jobs", spec.EngineLaunchAgent),
+		env["SKEIN_FAKE_SYSTEMCTL_DIR"]: filepath.Join("units", spec.EngineSystemdUnit),
+	} {
+		if dir == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, job)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// keptByTheEngine hands tidy to the Engine as a person does, up --apply
+// --watch, whose worker then makes the fleet's rounds, and is that worker's
+// log as it stands at each call. Where a login service runs the Engine, the
+// one enginetest.Start started is stopped by that up, and the unit's takes
+// its place, with env as it is now.
+func keptByTheEngine(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result) (log func() string) {
+	t.Helper()
+	for _, fake := range []string{"SKEIN_FAKE_LAUNCHCTL_DIR", "SKEIN_FAKE_SYSTEMCTL_DIR"} {
+		if env[fake] == "" { // one for the case: each run has its own otherwise, and none finds the unit another loaded
+			env[fake] = isolate.TempDir(t)
+		}
+	}
+	r, _ := upAsLaunchdRunsIt(t, dir, env, run, "up", "--apply", "--watch")
+	if r.Code != 0 {
+		t.Fatalf("up --apply --watch: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
+	}
+	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
+		t.Fatalf("up --apply --watch did not hand tidy to the Engine: %+v\n%s", owned, r.Out())
+	}
+	return func() string { return readFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "watch.log")) }
 }
 
 // engineFleets is what the Engine of env's state folder owns, read through

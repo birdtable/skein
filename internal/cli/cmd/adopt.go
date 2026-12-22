@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -111,11 +112,11 @@ func Adopt(o AdoptOptions) int {
 	rd := ad.rd
 	switch {
 	case !ad.declared:
-		con.Change("add %s to %s  %s", o.As, t.Formation.Name(), formation.EntryText(ad.next, o.As))
+		con.Change("add %s to %s  %s", o.As, t.Formation.Name(), edit.EntryText(ad.next, o.As))
 	case ad.changed:
-		con.Change("set %s's dir in %s  %s", o.As, t.Formation.Name(), formation.EntryText(ad.next, o.As))
+		con.Change("set %s's dir in %s  %s", o.As, t.Formation.Name(), edit.EntryText(ad.next, o.As))
 	default:
-		con.Info("%s is in %s already, and its line stays as it is  %s", o.As, t.Formation.Name(), formation.EntryText(ad.next, o.As))
+		con.Info("%s is in %s already, and its line stays as it is  %s", o.As, t.Formation.Name(), edit.EntryText(ad.next, o.As))
 	}
 	planKindFile(ad.kindFile, ad.kind)
 	if ad.account != "" {
@@ -222,7 +223,7 @@ func planAdopt(t *config.Tree, o AdoptOptions) (adoption, int) {
 		ad.next = insertEntry(src, entryLine(AddOptions{Name: o.As, Kind: o.Kind, Team: o.Team}, to, repo))
 	}
 	if dir != "" {
-		if ad.next, err = formation.SetEntry(ad.next, o.As, map[string]string{"dir": o.dirs.Tilde(dir)}); err != nil {
+		if ad.next, err = edit.SetEntry(ad.next, o.As, map[string]string{"dir": o.dirs.Tilde(dir)}); err != nil {
 			return ad, ui.Die("%s", err)
 		}
 	}
@@ -395,9 +396,9 @@ func closedPlan(o AdoptOptions, ad adoption, roster string) {
 	rd := ad.rd
 	switch {
 	case !ad.declared:
-		con.Change("add %s to %s  %s", o.As, roster, formation.EntryText(ad.next, o.As))
+		con.Change("add %s to %s  %s", o.As, roster, edit.EntryText(ad.next, o.As))
 	default:
-		con.Info("%s is in %s already, and its line stays as it is  %s", o.As, roster, formation.EntryText(ad.next, o.As))
+		con.Info("%s is in %s already, and its line stays as it is  %s", o.As, roster, edit.EntryText(ad.next, o.As))
 	}
 	planKindFile(ad.kindFile, ad.kind)
 	if ad.account != "" {

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/tomllines"
 )
 
 // kindName is the rule a kind's file name keeps, config's: lower case
@@ -86,7 +87,7 @@ func roster(p Paths) (spec.Doc, error) {
 	if len(p.Source) > MaxFile {
 		return spec.Doc{Path: p.Roster, Level: Project}, fmt.Errorf("%s: %d bytes, more than the %d a config file may hold", p.Roster, len(p.Source), MaxFile)
 	}
-	return parse(spec.Doc{Path: p.Roster, Level: Project}, p.Source)
+	return tomllines.Doc(p.Roster, Project, p.Source)
 }
 
 type entry struct{ name, ext string }

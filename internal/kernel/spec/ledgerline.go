@@ -84,6 +84,9 @@ const (
 	// LedgerRested is the Engine's own stop, since nothing needed it:
 	// facts/ledger's Rested. No plan reads it.
 	LedgerRested = "rested"
+	// LedgerJobTaken is one hold of a heavy job's slot, written as skein job
+	// lets it go. It names no agent.
+	LedgerJobTaken = "job taken"
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:

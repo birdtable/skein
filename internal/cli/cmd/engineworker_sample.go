@@ -6,7 +6,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -42,13 +41,5 @@ func sampleAfter(ctx context.Context) func(c *crew) {
 		sort.Slice(running, func(i, j int) bool { return running[i].Agent < running[j].Agent })
 		told.Tell(con.Info, s.Round(ctx, running),
 			"the agents' memory was not sampled for some, and the next sample tries again: %s", "the agents' memory is sampled again")
-	}
-}
-
-// sampling is hold, then sample, for one round's end.
-func sampling(hold func(*crew, plan.Plan), sample func(*crew)) func(*crew, plan.Plan) {
-	return func(c *crew, p plan.Plan) {
-		hold(c, p)
-		sample(c)
 	}
 }

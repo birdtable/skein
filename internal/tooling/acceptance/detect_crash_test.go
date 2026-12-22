@@ -8,10 +8,13 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // Through the binary against the fake tmux: an on-demand builder whose pane
@@ -22,6 +25,7 @@ import (
 // crash killed is put to sleep with its work half done.
 func TestADeadPaneAfterAHostRebootIsARestartNotASleep(t *testing.T) {
 	t.Parallel()
+	unreadBootReadsNoCrash(t)
 	dir, env, run := fleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
@@ -65,5 +69,23 @@ restart = false
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "a crash, not an exit") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+}
+
+// unreadBootReadsNoCrash is the half the binary cannot be driven to: nothing
+// outside it makes its boot time unreadable, so the detector is handed an
+// unread one and the plan is made from what it says.
+func unreadBootReadsNoCrash(t *testing.T) {
+	t.Helper()
+	w := plan.World{
+		Project:  "tidy",
+		Agents:   []plan.Agent{{Name: "builder", Kind: "builder", OnDemand: true}},
+		Observed: map[string]plan.Observed{"builder": {Dead: true, Session: "s1", RanAt: time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC), EndSeen: spec.No}},
+	}
+	observe.Crash(&w, observe.Crashes{Boot: func() (*time.Time, []string) { return nil, []string{"boot time: not read"} }})
+	p := plan.Make(t.Context(), w, new(guard.Registry), time.Now())
+	if len(p.Actions) != 1 || p.Actions[0].Do != plan.Sleep || strings.Contains(p.Actions[0].Reason, "a crash, not an exit") ||
+		!strings.Contains(p.Actions[0].Reason, "boot time unread") {
+		t.Fatalf("an unread boot time: %+v", p.Actions)
 	}
 }
