@@ -406,6 +406,7 @@ func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, wh
 	w := c.Workers
 	fl.keeping = w.Keeping
 	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
+	w.Ending = fl.leavesEnding
 	w.Fleets, w.Moved, w.RestedAt = fl.Workers, fl.listed, fl.restedAt
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }

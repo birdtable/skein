@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -92,14 +93,7 @@ func Run(ctx context.Context, w spec.Workers) error {
 	}
 	workers := map[string]*running{}
 	done := make(chan struct{}, 1) // told as a worker is done, so its fleet, listed again meanwhile, has one again
-	defer func() {
-		for _, w := range workers {
-			w.end()
-		}
-		for _, w := range workers {
-			<-w.done
-		}
-	}()
+	defer c.endAll(workers, done)
 	tick := time.NewTicker(c.Every)
 	defer tick.Stop()
 	for {
@@ -117,6 +111,46 @@ func Run(ctx context.Context, w spec.Workers) error {
 		case <-tick.C:
 		}
 	}
+}
+
+// endAll ends every one of workers and waits for each, telling Ending which
+// it still waits for, and none once all have ended. done is told, without
+// waiting, after each one's end.
+func (c pool) endAll(workers map[string]*running, done <-chan struct{}) {
+	for _, w := range workers {
+		w.end()
+	}
+	told := 0
+	for left := slices.Sorted(maps.Keys(workers)); ; <-done {
+		left = slices.DeleteFunc(left, func(name string) bool {
+			select {
+			case <-workers[name].done:
+				return true
+			default:
+				return false
+			}
+		})
+		if c.Ending != nil && len(left) != told {
+			told = len(left)
+			if told == 0 {
+				c.Ending(nil, 0)
+				return
+			}
+			c.Ending(slices.Clone(left), c.within())
+		}
+		if len(left) == 0 {
+			return
+		}
+	}
+}
+
+// within is the longest a worker told to end is waited for: its grace, and
+// for one inside this process an act still in flight past it.
+func (c pool) within() time.Duration {
+	if c.Inside != nil {
+		return c.Grace + stuckWait(c.Grace)
+	}
+	return c.Grace
 }
 
 // match starts a worker for each fleet in fleets that has none, and ends

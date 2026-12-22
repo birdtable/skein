@@ -87,6 +87,10 @@ type Workers struct {
 	// returned, and how, before any run again: the Commands it took and did
 	// not answer are answered for it.
 	Ended func(f Fleet, why string)
+	// Ending, when not nil, is told as the workers are ended for good which
+	// fleets' have not ended yet, by name, and how long each has to: once
+	// they are all told to, again as some end, and with none at the last.
+	Ending func(fleets []string, within time.Duration)
 }
 
 // Engine is the Engine's host half, as cmd/skein wires it: the list of

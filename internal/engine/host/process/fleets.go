@@ -51,7 +51,9 @@ type Fleets struct {
 	// restedAt is when the run before this one stopped by itself, zero
 	// where it ended in another way (runs.go).
 	restedAt time.Time
-	ends     closings // the closes running now (endlimit.go)
+	// leavesEnding leaves which workers a stop still waits for (runs.go).
+	leavesEnding func(fleets []string, within time.Duration)
+	ends         closings // the closes running now (endlimit.go)
 	// copyWait is how long the stop's closes wait for copying (closeAll).
 	copyWait time.Duration
 	sends    spec.SendLog // the machine's database, under mu: a restore changes it
