@@ -171,6 +171,9 @@ share = 1
 const goldenRoster = `# acme's roster: every byte here is the person's
 project   =   "acme"   # the project
 skein = "0.1"
+
+# How many run at once.
+# Raised with a team.
 cap       = 2        # two at once
 
 [teams.core]   # the core team
@@ -180,6 +183,8 @@ share = 1.0
 # Who works here, one line each.
 [agents]
 hub       = {kind="orchestrator",   team = "core", repo = "acme/shop"}   # the lead
+
+# builder-2 takes what the hub sends.
 builder-2 = { kind = "builder", team = "core", reports_to = "hub", repo = "acme/shop", summary = "says reports_to = \"hub\" in words" }
 
 # Machine settings, kept.
@@ -214,6 +219,8 @@ func TestEachEditChangesOnlyItsBytes(t *testing.T) {
 	edit("unset", got, err, `team = "core", reports_to = "hub", repo`, `team = "core", repo`)
 	got, err = RemoveEntry(src, "hub")
 	edit("remove entry", got, err, "hub       = {kind=\"orchestrator\",   team = \"core\", repo = \"acme/shop\"}   # the lead\n", "")
+	got, err = RemoveEntry(src, "builder-2")
+	edit("remove entry and the comment above it", got, err, "\n# builder-2 takes what the hub sends.\nbuilder-2 = { kind = \"builder\", team = \"core\", reports_to = \"hub\", repo = \"acme/shop\", summary = \"says reports_to = \\\"hub\\\" in words\" }\n", "")
 	got, err = AddTeam(src, "web", 0.5, "builder-2")
 	edit("add team", got, err, "model = \"opus\"   # every agent's\n", "model = \"opus\"   # every agent's\n\n[teams.web]\nshare = 0.5\nlead = \"builder-2\"\n")
 	got, err = RemoveTeam(src, "core")
