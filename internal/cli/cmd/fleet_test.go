@@ -1297,6 +1297,49 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 	}
 }
 
+// skein's own folders can be in its config folder, as they are on Windows,
+// where State, Cache and plugins are beside machine.toml: one made there is
+// no change of the roster, and machine.toml or machine.md appearing is.
+//
+// What it costs when this fails: skein's own write starts a round that says
+// the config changed, or a machine.md a person adds reaches no round.
+func TestAFolderSkeinMakesBesideMachineTomlIsNoChange(t *testing.T) {
+	p := newProject(t, fmt.Sprintf(twoTops, 1))
+	config := envDirs(t).Config
+	for _, c := range []struct {
+		name  string
+		make  func(path string) error
+		moves bool
+	}{
+		{name: "Made", make: func(path string) error { return os.Mkdir(path, 0o700) }},
+		{name: "machine.md", make: func(path string) error { return os.WriteFile(path, []byte("# this machine\n"), 0o600) }, moves: true},
+		{name: "machine.toml", make: func(path string) error { return os.WriteFile(path, nil, 0o600) }, moves: true},
+	} {
+		if err := os.MkdirAll(config, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		// an hour old, so what is made in it moves its time on any clock
+		if then := time.Now().Add(-time.Hour); os.Chtimes(config, then, then) != nil {
+			t.Fatal("the config folder's time could not be set")
+		}
+		fl, code := openFleet(envDirs(t), p.file)
+		if fl == nil {
+			t.Fatal(code)
+		}
+		path := filepath.Join(config, c.name)
+		if err := c.make(path); err != nil {
+			t.Fatal(err)
+		}
+		want := ""
+		if c.moves {
+			want = path
+		}
+		if got, moved := fl.treePrint().Seen().Moved(); moved != c.moves || got != want {
+			t.Errorf("%s made: moved %v at %q, want %v at %q", c.name, moved, got, c.moves, want)
+		}
+	}
+}
+
 // #143, revising D13: where machine.toml's [clones] names the person's own
 // clone of a repo, setup prints no clone and no trust line for it, and the
 // agents' worktrees hang off it, made by their starts (G-605). Where it names none, a clone setup can
