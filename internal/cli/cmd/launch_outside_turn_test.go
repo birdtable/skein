@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -85,4 +86,48 @@ func TestAServedStartLetsTheTurnGoWhileItLaunches(t *testing.T) { //nolint:paral
 		t.Errorf("the second start did not say the first is in flight\n%s", out)
 	}
 	t.Logf("a round took the turn in %s while the launch ran", waited.Round(time.Millisecond))
+}
+
+// The rounds of a worker that takes Commands take the fleet's turn, and a
+// person's command beside them in the same process does not: whose turn it is
+// goes by the work, not by the process.
+//
+// What it costs when this fails: where one process holds the fleets' loops,
+// a round applies in the middle of a Command's apply, or what a person runs
+// beside it waits out a round it has no part in.
+func TestAWorkersRoundTakesTheTurnAndAPersonsCommandBesideItDoesNot(t *testing.T) {
+	p := newProject(t, parkRoster)
+	file, err := filepath.Abs(p.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dryRun(t, false)
+	fl, _ := openFleetOn(t.Context(), file, "")
+	if fl == nil {
+		t.Fatal("the fleet did not open")
+	}
+	t.Setenv(engineFleetVar, "acme") // the Engine started it
+	cmds := &notKept{cmds: []spec.EngineCommand{{Command: spec.EngineSaysKept}}}
+	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
+	held, ok := loop.Turn(t.Context(), "acme")
+	if !ok {
+		t.Fatal("no turn on a free fleet")
+	}
+	defer held()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	rounds := 0
+	withCommands(ctx, fl, file, workerRounds(fl), func(ctx context.Context) int {
+		rounds++
+		if _, ok := turnWithin(ctx, "acme", 50*time.Millisecond); ok {
+			t.Error("a worker's round went on while the fleet's turn was held")
+		}
+		if _, ok := turnWithin(t.Context(), "acme", 50*time.Millisecond); !ok { //nolint:contextcheck // a person's context, beside the round's and not under it
+			t.Error("a person's command waited for the turn a worker beside it holds")
+		}
+		return 0
+	})
+	if rounds != 1 {
+		t.Errorf("%d rounds ran, want one", rounds)
+	}
 }

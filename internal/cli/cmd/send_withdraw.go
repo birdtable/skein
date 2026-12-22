@@ -63,6 +63,6 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 	if err := inbox.Drop(fl.Dirs, fl.Roster.Project, o.Name, n.ID, why, at); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not withdraw the note %s: %v", n.ID, err))
 	}
-	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck // the note is out; the ledger line is its record
+	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck,contextcheck // the note is out; the ledger line is its record; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
 }

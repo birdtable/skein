@@ -38,17 +38,17 @@ func readOnce() (restore func()) {
 
 // openJournal is the record of the run argv makes, told every change it
 // makes; nil for the hook's, or where the state folder is not known. It
-// reads skein's folders through cmd.ReadDirs, as the command beside it does.
+// reads skein's folders through cmd.FoldersOrUnread, as the command beside it does.
 // onChange is told each change the run makes, by the session (root.go): the
 // run log's, while one is open.
 var onChange func(line string) //nolint:gochecknoglobals // the run log of this one run
 
 func openJournal(argv []string) *journal {
-	if len(argv) == 0 || hookRun(argv[1:]) || cmd.ReadDirs == nil {
+	if len(argv) == 0 || hookRun(argv[1:]) {
 		return nil
 	}
-	d, err := cmd.ReadDirs()
-	if err != nil {
+	d, unread := cmd.FoldersOrUnread()
+	if unread != "" {
 		return nil
 	}
 	to, err := spec.WiredRunRecords(d.State)

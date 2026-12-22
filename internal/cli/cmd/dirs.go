@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -31,13 +32,21 @@ func withFolders(ctx context.Context, d paths.Dirs) context.Context {
 }
 
 // foldersOr is the folders of the work ctx carries: its Command's, read once
-// by the worker (withFolders), else ReadDirs'. It says nothing: a failure is its
-// error.
+// by the worker (withFolders), else those of the environment it carries, else
+// ReadDirs'. Work that carries neither in a process of several fleets is
+// environ.ErrNotCarried: the process's folders are no fleet's. It says
+// nothing: a failure is its error.
 func foldersOr(ctx context.Context) (paths.Dirs, error) {
 	if d, ok := ctx.Value(foldersKey{}).(paths.Dirs); ok {
 		return d, nil
 	}
-	if ReadDirs == nil {
+	e, err := environ.From(ctx)
+	switch {
+	case err != nil:
+		return paths.Dirs{}, err
+	case e.Carried() && ReadDirsIn != nil:
+		return ReadDirsIn(e.Get)
+	case e.Carried() || ReadDirs == nil:
 		return paths.Dirs{}, errors.New("nothing reads them in this build")
 	}
 	return ReadDirs()
@@ -83,10 +92,7 @@ func askedBy(ctx context.Context, fl *crew) *crew {
 // read, as doctor and a hook do: unread says what could not be read, and the
 // zero Dirs it gives refuses each store by name (R9).
 func FoldersOrUnread() (d paths.Dirs, unread string) {
-	if ReadDirs == nil {
-		return paths.Dirs{}, "skein's folders: nothing reads them in this build"
-	}
-	d, err := ReadDirs()
+	d, err := foldersOr(context.Background()) //nolint:forbidigo // as ReadFolders': the run's own, refused in a process of several fleets
 	if err != nil {
 		return paths.Dirs{}, "skein's folders: " + err.Error()
 	}

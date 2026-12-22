@@ -100,6 +100,9 @@ func Own() (Env, error) {
 	return Env{}, nil
 }
 
+// Carried is whether e is one a context carried (With), and not the process's.
+func (e Env) Carried() bool { return e.own }
+
 // Dir is the folder a child given none of its own starts in, "" for the
 // process's, as exec takes it.
 func (e Env) Dir() string { return e.dir }

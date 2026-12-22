@@ -78,35 +78,11 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	if o.Withdraw != "" || o.List {
 		return withdraw(ctx, d, o)
 	}
-	text := strings.TrimSpace(o.Text)
-	if o.BodyFile != "" {
-		body, err := loop.NoteBody(o.BodyFile, os.Stdin, os.Open, inbox.MaxBody)
-		if err != nil {
-			return ending.As(ending.Usage, ui.Die("%v", err))
-		}
-		text = body
+	text, long, code := noteText(o)
+	if code != 0 {
+		return code
 	}
-	if text == "" {
-		return ending.As(ending.Usage, ui.Die("the note is empty: %s", names.Expand(names.Tool+" {send} "+o.Name+" \"<text>\"")))
-	}
-	long := o.BodyFile != "" && inbox.Long(text)
-	if inbox.Long(text) && !long {
-		// The limit stays, and the way past it is in the refusal (#158).
-		return ending.As(ending.Usage, ui.Die("the note is %d bytes, and one note holds %d: a note is a pointer, not a report. "+
-			"Split it, or put the text in a file the agent reads and send that, which keeps it and sends a pointer to it: %s. Or put it in a ticket and send the pointer: %s",
-			len(text), inbox.MaxText,
-			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
-			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
-	}
-	end := runcost.Trace("step fleet open")
-	fl, code := openFleetIn(ctx, d, o.File)
-	end()
-	fl = askedBy(ctx, fl)
-	if fl != nil {
-		end = runcost.Trace("step fleet woken")
-		fl, code = woken(ctx, fl)
-		end()
-	}
+	fl, code := sendFleet(ctx, d, o.File)
 	if fl == nil {
 		return code
 	}
@@ -121,7 +97,7 @@ func sendIn(ctx context.Context, o SendOptions) int {
 		return ending.As(ending.Usage, ui.Die("%q is not a ticket: give its url, https://github.com/<owner>/<repo>/issues/<number>, or owner/repo#<number>", o.Ticket))
 	}
 	rate := hooks.SendRate{Project: fl.Roster.Project, From: from, To: o.Name, Tree: fl.Tree, At: fleetNow(), Sends: engineKept(fl.Dirs.State), DryRun: con.DryRun()}
-	end = runcost.Trace("step send rate")
+	end := runcost.Trace("step send rate")
 	v := rate.Count(ctx)
 	end()
 	if v.Refused != "" {
@@ -132,25 +108,12 @@ func sendIn(ctx context.Context, o SendOptions) int {
 		n.Hold = win.String()
 	}
 	if long {
-		path, err := inbox.BodyPath(fl.Dirs, fl.Roster.Project, o.Name, inbox.BodyID(text))
-		if err != nil {
-			return ending.As(ending.Failed, ui.Die("could not tell where to keep the note for %s: %v", o.Name, err))
-		}
-		n.Text = inbox.Pointer(text, path)
-		if con.DryRun() {
-			con.Info("would keep the note's %d characters in %s", utf8.RuneCountInString(text), path)
-		} else if _, err := inbox.KeepBody(fl.Dirs, fl.Roster.Project, o.Name, inbox.BodyID(text), text); err != nil {
-			return ending.As(ending.Failed, ui.Die("could not keep the note for %s, so nothing was posted: %v", o.Name, err))
+		if n.Text, code = keepBody(fl, o.Name, text); code != 0 {
+			return code
 		}
 	}
 	if con.DryRun() {
-		con.Info("would post to %s's inbox, from %s: %s", o.Name, from, n.Text)
-		wouldReplace(fl.Dirs, fl.Roster.Project, o.Name, from, n.Ticket)
-		if with.With {
-			con.Info("%s", heldWords(o.Name, with))
-			return 0
-		}
-		return wake(ctx, fl, o.Name, 1, false)
+		return wouldSend(ctx, fl, o.Name, n, with)
 	}
 	if n.Ticket != "" {
 		if code := replaceHeld(ctx, fl.Dirs, fl.Roster.Project, o.Name, &n); code != 0 {
@@ -163,7 +126,7 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	outchain.Posted(ctx, fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
-		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
+		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck,contextcheck // the note is posted either way; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 		con.Info("%s", heldWords(o.Name, with))
 		return 0
 	}
@@ -174,6 +137,72 @@ func sendIn(ctx context.Context, o SendOptions) int {
 		return 0
 	}
 	return wake(ctx, fl, o.Name, 0, true)
+}
+
+// sendFleet is the fleet at file as a send opens it, for the caller ctx
+// carries, and awake; nil where it could not be, and code is the exit it takes.
+func sendFleet(ctx context.Context, d paths.Dirs, file string) (*crew, int) {
+	end := runcost.Trace("step fleet open")
+	fl, code := openFleetIn(ctx, d, file)
+	end()
+	if fl == nil {
+		return nil, code
+	}
+	defer runcost.Trace("step fleet woken")()
+	return woken(ctx, askedBy(ctx, fl))
+}
+
+// wouldSend says, in a dry run, what posting n to name's inbox would do.
+func wouldSend(ctx context.Context, fl *crew, name string, n inbox.Note, with talk.State) int {
+	con.Info("would post to %s's inbox, from %s: %s", name, n.From, n.Text)
+	wouldReplace(fl.Dirs, fl.Roster.Project, name, n.From, n.Ticket)
+	if with.With {
+		con.Info("%s", heldWords(name, with))
+		return 0
+	}
+	return wake(ctx, fl, name, 1, false)
+}
+
+// noteText is the note o sends, its text or its file's: long where a file's is
+// more than one note holds, so a pointer to it is what is sent. A note no
+// agent could be sent has been refused, and code is the exit it takes.
+func noteText(o SendOptions) (text string, long bool, code int) {
+	text = strings.TrimSpace(o.Text)
+	if o.BodyFile != "" {
+		body, err := loop.NoteBody(o.BodyFile, os.Stdin, os.Open, inbox.MaxBody)
+		if err != nil {
+			return "", false, ending.As(ending.Usage, ui.Die("%v", err))
+		}
+		text = body
+	}
+	if text == "" {
+		return "", false, ending.As(ending.Usage, ui.Die("the note is empty: %s", names.Expand(names.Tool+" {send} "+o.Name+" \"<text>\"")))
+	}
+	long = o.BodyFile != "" && inbox.Long(text)
+	if inbox.Long(text) && !long {
+		// The limit stays, and the way past it is in the refusal (#158).
+		return "", false, ending.As(ending.Usage, ui.Die("the note is %d bytes, and one note holds %d: a note is a pointer, not a report. "+
+			"Split it, or put the text in a file the agent reads and send that, which keeps it and sends a pointer to it: %s. Or put it in a ticket and send the pointer: %s",
+			len(text), inbox.MaxText,
+			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
+			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
+	}
+	return text, long, 0
+}
+
+// keepBody keeps text, too long for one note, in a file name reads, and is
+// the pointer to it that is posted; a dry run says it would.
+func keepBody(fl *crew, name, text string) (pointer string, code int) {
+	path, err := inbox.BodyPath(fl.Dirs, fl.Roster.Project, name, inbox.BodyID(text))
+	if err != nil {
+		return "", ending.As(ending.Failed, ui.Die("could not tell where to keep the note for %s: %v", name, err))
+	}
+	if con.DryRun() {
+		con.Info("would keep the note's %d characters in %s", utf8.RuneCountInString(text), path)
+	} else if _, err := inbox.KeepBody(fl.Dirs, fl.Roster.Project, name, inbox.BodyID(text), text); err != nil {
+		return "", ending.As(ending.Failed, ui.Die("could not keep the note for %s, so nothing was posted: %v", name, err))
+	}
+	return inbox.Pointer(text, path), 0
 }
 
 // wouldReplace says, in a dry run, which held notes from the same sender on

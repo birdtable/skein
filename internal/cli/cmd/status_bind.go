@@ -40,7 +40,7 @@ var untrusted = func(ctx context.Context, d paths.Dirs, dir string) string { //n
 	if err != nil {
 		return ""
 	}
-	return spec.Wired.Runtime("").Trust.Untrusted(context.Background(), GitRead, homes, dir)
+	return spec.Wired.Runtime("").Trust.Untrusted(ctx, GitRead, homes, dir)
 }
 
 // candidates are f's agents as state.Match takes them, each with its folder
