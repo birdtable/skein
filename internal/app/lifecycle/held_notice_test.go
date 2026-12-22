@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -59,14 +60,14 @@ func TestHeldListGivesEachNoteItsAge(t *testing.T) {
 
 type listed struct{ notes []spec.InboxNote }
 
-func (listed) Post(string, string, string, spec.InboxNote) error          { return nil }
-func (l listed) Pending(string, string, string) (int, error)              { return len(l.notes), nil }
-func (l listed) Waiting(string, string, string) ([]spec.InboxNote, error) { return l.notes, nil }
+func (listed) Post(context.Context, string, string, string, spec.InboxNote) error { return nil }
+func (l listed) Pending(string, string, string) (int, error)                      { return len(l.notes), nil }
+func (l listed) Waiting(string, string, string) ([]spec.InboxNote, error)         { return l.notes, nil }
 
 type unlisted struct{}
 
-func (unlisted) Post(string, string, string, spec.InboxNote) error { return nil }
-func (unlisted) Pending(string, string, string) (int, error)       { return 0, nil }
+func (unlisted) Post(context.Context, string, string, string, spec.InboxNote) error { return nil }
+func (unlisted) Pending(string, string, string) (int, error)                        { return 0, nil }
 
 // Status reads the held notes through the inbox the build wired: a build
 // that wired none holds none and lists none, and an inbox that cannot list

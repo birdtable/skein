@@ -167,7 +167,7 @@ func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //n
 		t.Errorf("%+v %+v", sent, fake.Sent)
 	}
 	notes, mark, _ := inbox.Held(envDirs(t), "acme", "hub")
-	_ = inbox.TakeTo(envDirs(t), "acme", "hub", mark)
+	_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "hub", mark)
 	if len(notes) != 1 || !strings.Contains(notes[0].Text, "shop-lead waiting on permission") {
 		t.Errorf("%+v", notes)
 	}
@@ -327,7 +327,7 @@ func TestAWatchRoundTellsOfALeadIdleOverItsTeam(t *testing.T) {
 	told := func() []string {
 		var out []string
 		notes, mark, _ := inbox.Held(envDirs(t), "acme", "hub")
-		_ = inbox.TakeTo(envDirs(t), "acme", "hub", mark)
+		_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "hub", mark)
 		for _, n := range notes {
 			out = append(out, n.Text)
 		}
@@ -386,7 +386,7 @@ func TestAWatchRoundTellsALeadOfAnIdleEngineer(t *testing.T) {
 	idleNotes := func() []string {
 		var out []string
 		notes, mark, _ := inbox.Held(envDirs(t), "acme", "shop-lead")
-		_ = inbox.TakeTo(envDirs(t), "acme", "shop-lead", mark)
+		_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "shop-lead", mark)
 		for _, n := range notes {
 			if strings.Contains(n.Text, "idle at its prompt") {
 				out = append(out, n.Text)
@@ -427,7 +427,7 @@ func TestAWatchRoundTellsALeadOfAnIdleEngineer(t *testing.T) {
 
 	file = idleLeadFleet(t, now, "busy", "")
 	set(file, "30m")
-	if err := inbox.Post(envDirs(t), "acme", "builder-2", inbox.Note{ID: "n1", At: now, From: "shop-lead", Text: "take #41"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder-2", inbox.Note{ID: "n1", At: now, From: "shop-lead", Text: "take #41"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := WatchRound(context.Background(), envDirs(t), file, &nfake.Fake{}, now); err != nil {

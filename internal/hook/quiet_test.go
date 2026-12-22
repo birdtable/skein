@@ -17,7 +17,7 @@ func TestQuietNotesWakeNoOneAndComeWithTheNextNoteThatAsks(t *testing.T) { //nol
 	x := newFixture(t, "shop-lead", "building")
 	path, _ := inbox.Path(x.d.Dirs, "acme", "shop-lead")
 	payload := `{"hook_event_name":"FileChanged","file_path":` + quote(path) + `,"event":"change"}`
-	if err := inbox.Post(x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "q", At: at, From: "skein", Text: "your note was dropped", Quiet: true}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "q", At: at, From: "skein", Text: "your note was dropped", Quiet: true}); err != nil {
 		t.Fatal(err)
 	}
 	if code := x.run("FileChanged", "", payload); code != 0 || x.err.Len() != 0 {
@@ -26,7 +26,7 @@ func TestQuietNotesWakeNoOneAndComeWithTheNextNoteThatAsks(t *testing.T) { //nol
 	if notes, _, err := inbox.Held(x.d.Dirs, "acme", "shop-lead"); err != nil || len(notes) != 1 {
 		t.Fatalf("the quiet note was not left held: %+v %v", notes, err)
 	}
-	if err := inbox.Post(x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "B-1 is yours"}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "B-1 is yours"}); err != nil {
 		t.Fatal(err)
 	}
 	if code := x.run("FileChanged", "", payload); code != 2 || !strings.Contains(x.err.String(), "B-1 is yours") || !strings.Contains(x.err.String(), "your note was dropped") {

@@ -100,7 +100,7 @@ func (c *workerClocks) heard(m spec.Moved) {
 // plan's, its findings', and the silence of each agent it read, from began
 // on. An agent whose state it could not read keeps its timers, and what woke
 // a round that read none is tried again.
-func (c *workerClocks) set(fl *crew, wake plan.Wake, p plan.Plan, found fleet, began time.Time) {
+func (c *workerClocks) set(ctx context.Context, fl *crew, wake plan.Wake, p plan.Plan, found fleet, began time.Time) {
 	c.settings(fl)
 	var unread []string
 	for _, a := range fl.report.Agents {
@@ -118,14 +118,14 @@ func (c *workerClocks) set(fl *crew, wake plan.Wake, p plan.Plan, found fleet, b
 		return
 	}
 	c.answered()
-	c.audited(fl, began)
+	c.audited(ctx, fl, began)
 }
 
 // audited gives the audit what claude's list said of each agent fl's round
 // read, from began on: all of them, in a round of the whole fleet begun once
 // one was owed. Each miss is a line of the ledger, since the count ends with
 // the worker.
-func (c *workerClocks) audited(fl *crew, began time.Time) {
+func (c *workerClocks) audited(ctx context.Context, fl *crew, began time.Time) {
 	c.every = machineOf(fl.Tree.Machine).Engine.AuditReads()
 	if EngineStream == nil {
 		c.every = 0 // nothing tells this worker of an event
@@ -140,7 +140,7 @@ func (c *workerClocks) audited(fl *crew, began time.Time) {
 			continue
 		}
 		if missed := c.audit.Read(a.Name, a.says, began, owed); missed != "" {
-			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Name, Action: ledger.Missed, Reason: "no " + missed + " event told of it: the audit found it otherwise", By: fl.By}) //nolint:errcheck // a lost line is lost; the count is told all the same
+			_ = ledger.AppendDone(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Name, Action: ledger.Missed, Reason: "no " + missed + " event told of it: the audit found it otherwise", By: fl.By}) //nolint:errcheck // a lost line is lost; the count is told all the same
 		}
 	}
 	if owed {

@@ -28,24 +28,18 @@ func bareGoroutines() map[string]int {
 	return map[string]int{
 		"internal/kernel/step/step.go": 2, // the guard itself
 
+		// of no step: its panic is caught by step.Alone and panics again in the round that next asks
+		"internal/facts/ledger/index.go": 1,
+
 		// one process a fleet, which these are the process's own of: they go with it
 		"internal/adapters/daylog/daylog.go":  1,
 		"internal/app/engine/memory.go":       1,
 		"internal/app/engine/workermemory.go": 1,
-		"internal/app/enginecmd/enginecmd.go": 1,
 
 		// a person's command, never a round
 		"internal/adapters/proc/engine.go":       1, // starts the Engine, where none is up
 		"internal/adapters/machine/hostfault.go": 1,
 		"internal/app/doctor/access_git.go":      1,
-
-		// a round's, not guarded yet
-		"internal/adapters/gitread/run.go":           1,
-		"internal/app/lifecycle/arm.go":              1,
-		"internal/engine/orchestrator/loop/holds.go": 1,
-		"internal/facts/ledger/index.go":             1, // its readers hand it no context
-		"internal/plan/wait.go":                      1,
-		"internal/plan/watch.go":                     1,
 	}
 }
 
@@ -102,6 +96,7 @@ func TestAGoroutineOfTheLoopIsGuarded(t *testing.T) {
 		"step.Go(ctx, func() { work() })":                          0,
 		"g.Go(step.Guard(ctx, work))":                              0,
 		"go func() { got <- step.Guard(ctx, work)() }()":           0,
+		"go func() { _ = step.Alone(work) }()":                     1, // it ends no step, so each is named above
 		"wg.Go(func() { _ = step.Run(ctx, step.Limits{}, work) })": 0,
 	} {
 		if n, err := startsBare("planted.go", []byte("package p\nfunc f() {\n"+src+"\n}\n")); err != nil || n != want {

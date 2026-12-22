@@ -76,18 +76,18 @@ func NewRecorder(rs Runtimes) *Recorder {
 // Record keeps e by config.Record, unchanged, and then its configuration
 // version beside it. A version that cannot be kept refuses the start as a
 // config that cannot be kept does.
-func (r *Recorder) Record(d paths.Dirs, e config.Effective, flags ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), recordWait) //nolint:forbidigo // go.concurrency.1: bounded by recordWait; Apply's Record seam hands in no context
+func (r *Recorder) Record(ctx context.Context, d paths.Dirs, e config.Effective, flags ...string) error {
+	within, cancel := context.WithTimeout(ctx, recordWait)
 	defer cancel()
-	if err := config.Record(ctx, d, e, flags...); err != nil {
+	if err := config.Record(within, d, e, flags...); err != nil {
 		return err
 	}
-	p := r.runtime(e.Runtime)
+	p := r.runtime(ctx, e.Runtime)
 	in, err := r.inputs(e, p.part)
 	if err != nil {
 		return fmt.Errorf("keeping its configuration version: %w", err)
 	}
-	if err := keep(ctx, d, e, roster.ForCaps(in, p.caps), r.rosterCommit()); err != nil {
+	if err := keep(within, d, e, roster.ForCaps(in, p.caps), r.rosterCommit(ctx)); err != nil {
 		return fmt.Errorf("keeping its configuration version: %w", err)
 	}
 	return nil
@@ -95,11 +95,11 @@ func (r *Recorder) Record(d paths.Dirs, e config.Effective, flags ...string) err
 
 // runtime is the runtime called name as its first ask read it: its version
 // probed under probeWait, and its Caps.
-func (r *Recorder) runtime(name string) probe {
+func (r *Recorder) runtime(ctx context.Context, name string) probe {
 	if p, ok := r.probed[name]; ok {
 		return p
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), probeWait) //nolint:forbidigo // go.concurrency.1: bounded by probeWait; Apply's Record seam hands in no context
+	ctx, cancel := context.WithTimeout(ctx, probeWait)
 	defer cancel()
 	rt := r.runtimes.Runtime(name).Maker.Make(nil, nil, nil)
 	if r.wrap != nil {

@@ -59,7 +59,7 @@ func TestAnIdleWaitIsOneHeldReadAndWakesOnANote(t *testing.T) {
 		if len(h.afters) != 1 {
 			t.Fatalf("an hour idle made %d calls, want the one held read", len(h.afters))
 		}
-		if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
+		if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
 			t.Fatal(err)
 		}
 		h.wake <- 1
@@ -127,7 +127,7 @@ func TestAWaitWithNoReadToHoldLooksAtTheFiles(t *testing.T) {
 				if calls < 2 || calls > 70 {
 					t.Errorf("an hour with no read to hold made %d tries, want about one a minute", calls)
 				}
-				if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
+				if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
 					t.Fatal(err)
 				}
 				time.Sleep(3 * time.Second) //nolint:forbidigo // the synctest bubble's clock: no real time passes

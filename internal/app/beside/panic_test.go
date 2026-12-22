@@ -16,7 +16,7 @@ import (
 // never started again, or its panic ends every fleet's loop.
 func TestAPieceThatPanicsEndsAsFailed(t *testing.T) {
 	t.Parallel()
-	r := New(dirs(t), "acme", time.Now, nil)
+	r := New(t.Context(), dirs(t), "acme", time.Now, nil)
 	var again bool
 	err := step.Run(t.Context(), step.Limits{Grace: time.Minute}, func(ctx context.Context) error {
 		r.Start(ctx, "prune", time.Minute, func(context.Context) (string, error) { panic("planted") })
@@ -28,7 +28,7 @@ func TestAPieceThatPanicsEndsAsFailed(t *testing.T) {
 	if err == nil || !again {
 		t.Errorf("the step ended with %v, and the next prune started: %v; want the panic and true", err, again)
 	}
-	r = New(dirs(t), "acme", time.Now, nil)
+	r = New(t.Context(), dirs(t), "acme", time.Now, nil)
 	_ = step.Run(t.Context(), step.Limits{Grace: time.Minute}, func(ctx context.Context) error {
 		r.Start(ctx, "prune", time.Minute, func(context.Context) (string, error) { panic("planted") })
 		r.Wait()

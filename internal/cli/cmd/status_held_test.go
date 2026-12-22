@@ -42,7 +42,7 @@ func TestStatusNamesARunningAgentsHeldNotes(t *testing.T) {
 	swap(t, &proc.StartOf, func(pid int) (string, error) { return map[int]string{101: "a"}[pid], nil })
 	now := time.Now()
 	for i, ago := range []time.Duration{25 * time.Minute, 12 * time.Minute} {
-		if err := inbox.Post(envDirs(t), "acme", "hub", inbox.Note{ID: "send-" + string(rune('1'+i)), At: now.Add(-ago), From: "shop-lead", Text: "B-1 is yours"}); err != nil {
+		if err := inbox.Post(t.Context(), envDirs(t), "acme", "hub", inbox.Note{ID: "send-" + string(rune('1'+i)), At: now.Add(-ago), From: "shop-lead", Text: "B-1 is yours"}); err != nil {
 			t.Fatal(err)
 		}
 	}

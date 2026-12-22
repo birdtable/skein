@@ -5,6 +5,7 @@
 package standdowns
 
 import (
+	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/marks"
@@ -14,10 +15,10 @@ import (
 // A Request is one stand-down asked of one session.
 type Request = marks.Request
 
-// Ask writes a request for session, or keeps the one already there for the
-// same session (marks.Ask).
-func Ask(d paths.Dirs, project, agent, session, by string, now time.Time) (Request, error) {
-	return marks.Ask(d, project, agent, session, by, now)
+// Ask writes want, or keeps the request already there for the same session
+// (marks.Ask).
+func Ask(ctx context.Context, d paths.Dirs, project, agent string, want Request) (Request, error) {
+	return marks.Ask(ctx, d, project, agent, want)
 }
 
 // Read is the agent's request: marks.ErrNone without one.
@@ -31,8 +32,8 @@ func Delivered(d paths.Dirs, project, agent string, r Request) bool {
 }
 
 // Refused marks r as a request a stop refused to close over unsaved work.
-func Refused(d paths.Dirs, project, agent string, r Request) error {
-	return marks.Refused(d, project, agent, r)
+func Refused(ctx context.Context, d paths.Dirs, project, agent string, r Request) error {
+	return marks.Refused(ctx, d, project, agent, r)
 }
 
 // RefusedAt is when a stop refused to close r, zero when none did.
@@ -41,6 +42,6 @@ func RefusedAt(d paths.Dirs, project, agent string, r Request) time.Time {
 }
 
 // Clear takes the request and its marks away, after a close.
-func Clear(d paths.Dirs, project, agent string) error {
-	return marks.Clear(d, project, agent)
+func Clear(ctx context.Context, d paths.Dirs, project, agent string) error {
+	return marks.Clear(ctx, d, project, agent)
 }

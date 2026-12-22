@@ -14,6 +14,7 @@ package hooks
 // written wake marks it told, and the block tells only one not yet told.
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -119,7 +120,9 @@ func (i *Inbox) Wake(e Env, _ spec.Event) (string, error) {
 }
 
 // Ack takes the notes Wake read, now that their wake is written.
-func (i *Inbox) Ack(e Env) error { return box.TakeTo(i.Dirs, e.Project, e.Agent, i.mark) }
+func (i *Inbox) Ack(e Env) error {
+	return box.TakeTo(context.Background(), i.Dirs, e.Project, e.Agent, i.mark) //nolint:forbidigo // go.concurrency.1: the inbox bounds its own wait; a Watcher is handed no context, and a hook is no round's step
+}
 
 // StandDown is the stand-down request, as a Watcher. Says is the runtime
 // the hook was handed, nil for one that wakes nothing (the brief reads only

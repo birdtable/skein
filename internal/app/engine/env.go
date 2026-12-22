@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,11 +29,15 @@ func Env(home string, environ []string, keys ...string) map[string]string {
 }
 
 // WorkerArgs is skein's line for f's worker: engine worker on its roster,
-// applying, logging to log when it is not "".
+// applying, logging to log when it is not "", and told where it is the first
+// since the Engine stopped by itself.
 func WorkerArgs(f spec.Fleet, log string) []string {
 	args := []string{names.Engine, names.Worker, "--apply", "--fleet", f.File}
 	if log != "" {
 		args = append(args, "--log", log)
+	}
+	if !f.RestedAt.IsZero() {
+		args = append(args, "--rested-at", f.RestedAt.UTC().Format(time.RFC3339Nano))
 	}
 	return args
 }

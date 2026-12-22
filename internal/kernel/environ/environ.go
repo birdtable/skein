@@ -40,7 +40,8 @@ func With(ctx context.Context, dir string, vars []string) context.Context {
 
 // Over is ctx carrying the environment it has, its folder with it, and vars
 // over it, a variable named "" taken out: a Command's, which names what its
-// caller had set and unset.
+// caller had set and unset. A name takes out each that differs from it only
+// in case, as Lookup finds one: Windows writes Path.
 func Over(ctx context.Context, vars map[string]string) (context.Context, error) {
 	e, err := From(ctx)
 	if err != nil {
@@ -48,8 +49,12 @@ func Over(ctx context.Context, vars map[string]string) (context.Context, error) 
 	}
 	list := slices.DeleteFunc(e.List(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
-		_, named := vars[k]
-		return named
+		for name := range vars {
+			if strings.EqualFold(k, name) {
+				return true
+			}
+		}
+		return false
 	})
 	for _, k := range slices.Sorted(maps.Keys(vars)) {
 		v := vars[k]

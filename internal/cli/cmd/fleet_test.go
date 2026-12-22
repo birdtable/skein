@@ -434,7 +434,7 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 			continue
 		}
 		// Asked before, and told: stop's own Ask keeps this request (D7).
-		if _, err := marks.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
+		if _, err := marks.Ask(t.Context(), envDirs(t), "acme", "hub", marks.Request{Session: s.SessionID, By: "operator", Asked: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 		if d, _ := marks.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != marks.Tell {
@@ -720,7 +720,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		a, _ := tr.Formation.Agent("builder")
 		tg := target(t.Context(), envDirs(t), tr.Formation, a)
 		tg.Session = id
-		if err := writeLaunched(envDirs(t), "acme", "builder", id); err != nil {
+		if err := writeLaunched(t.Context(), envDirs(t), "acme", "builder", id); err != nil {
 			t.Fatal(err)
 		}
 		_, _ = capture(t, func() int {
@@ -810,7 +810,7 @@ builder = { kind = "builder", repo = "me/acme" }
 // What it costs when this fails: a busy session is released before its stand-down, or held in a loop by its own stop hook.
 func TestTheStopHookBlocksOnce(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	r, _ := marks.Ask(envDirs(t), "acme", "builder", "s-1", "operator", time.Now())
+	r, _ := marks.Ask(t.Context(), envDirs(t), "acme", "builder", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	var b strings.Builder
@@ -902,7 +902,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
 	held := holdsOf(envDirs(t), "acme")
-	if out, err := held.ReleaseStopped(nil); err != nil || len(out) != 1 {
+	if out, err := held.ReleaseStopped(t.Context(), nil); err != nil || len(out) != 1 {
 		t.Fatalf("release: %v %v", out, err)
 	}
 	mt := filepath.Join(envDirs(t).Config, "machine.toml")
@@ -1436,7 +1436,7 @@ func TestStopTakesSeveralNamesAndChecksEachOnItsOwn(t *testing.T) {
 	_ = json.Unmarshal(b, &list)
 	for _, s := range list {
 		if s.Name == "hub" {
-			if _, err := marks.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
+			if _, err := marks.Ask(t.Context(), envDirs(t), "acme", "hub", marks.Request{Session: s.SessionID, By: "operator", Asked: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
 			if d, _ := marks.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != marks.Tell {

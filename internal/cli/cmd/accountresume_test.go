@@ -243,7 +243,7 @@ type leadInbox struct {
 	notes []spec.InboxNote
 }
 
-func (l *leadInbox) Post(_, _, agent string, n spec.InboxNote) error {
+func (l *leadInbox) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	l.to, l.notes = append(l.to, agent), append(l.notes, n)
 	return nil
 }

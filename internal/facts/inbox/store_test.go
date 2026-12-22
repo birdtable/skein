@@ -131,7 +131,7 @@ func TestEveryStoreKeepsAnAgentsNotesAlike(t *testing.T) {
 				return mark
 			}
 			for _, n := range []Note{{ID: "send-1", At: at, From: "hub", Text: "take #7"}, {ID: "watch-2", At: at, From: "skein", Text: "ci", Quiet: true}} {
-				if err := s.Post(d, "acme", "builder-2", n); err != nil {
+				if err := s.Post(t.Context(), d, "acme", "builder-2", n); err != nil {
 					t.Fatal(err)
 				}
 				stamp = moved("a note held", stamp)
@@ -141,25 +141,25 @@ func TestEveryStoreKeepsAnAgentsNotesAlike(t *testing.T) {
 				t.Fatal(err)
 			}
 			held("handed", 0, "send-1*", "watch-2*")
-			if err := s.Post(d, "acme", "builder-2", Note{ID: "send-3", At: at, From: "hub", Text: "and #8"}); err != nil {
+			if err := s.Post(t.Context(), d, "acme", "builder-2", Note{ID: "send-3", At: at, From: "hub", Text: "and #8"}); err != nil {
 				t.Fatal(err)
 			}
 			last := held("a later note", 0, "send-1*", "watch-2*", "send-3")
-			if err := s.TakeTo(d, "acme", "builder-2", first); err != nil {
+			if err := s.TakeTo(t.Context(), d, "acme", "builder-2", first); err != nil {
 				t.Fatal(err)
 			}
 			held("taken to the first mark", 0, "send-3")
 			held("past the last mark", last)
-			if err := s.Drop(d, "acme", "builder-2", "send-3", "withdrawn", at); err != nil {
+			if err := s.Drop(t.Context(), d, "acme", "builder-2", spec.LetGo{IDs: []string{"send-3"}, At: at, Why: "withdrawn"}); err != nil {
 				t.Fatal(err)
 			}
 			held("dropped", 0)
 			stamp = Stamp(watched)
-			if err := s.Nudge(d, "acme", "builder-2"); err != nil {
+			if err := s.Nudge(t.Context(), d, "acme", "builder-2"); err != nil {
 				t.Fatal(err)
 			}
 			stamp = moved("a nudge", stamp)
-			if err := s.Kick(d, "acme", "builder-2", at); err != nil {
+			if err := s.Kick(t.Context(), d, "acme", "builder-2", at); err != nil {
 				t.Fatal(err)
 			}
 			moved("a kick", stamp)
@@ -167,14 +167,14 @@ func TestEveryStoreKeepsAnAgentsNotesAlike(t *testing.T) {
 				t.Errorf("hub's notes: %v, %v", ids(got), err)
 			}
 			for _, id := range []string{"send-4", "send-5"} {
-				if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+				if err := s.Post(t.Context(), d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if err := s.Handed(d, "acme", "builder-2", held("before the move", 0, "send-4", "send-5")); err != nil {
 				t.Fatal(err)
 			}
-			if n, err := moveIn(s, d, "acme", "builder-2", "fixer-1"); n != 2 || err != nil {
+			if n, err := moveIn(t.Context(), s, d, "acme", "builder-2", "fixer-1"); n != 2 || err != nil {
 				t.Errorf("the move: %d, %v; want 2 moved", n, err)
 			}
 			held("after the move", 0)
@@ -196,7 +196,7 @@ func TestTheTablesStoreSaysWhatTheEngineSaid(t *testing.T) {
 	t.Parallel()
 	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	down := Rows{Open: func(string, string) (spec.InboxRows, error) { return nil, spec.ErrEngineDown }, Machine: func() string { return "box" }}
-	if err := down.Post(d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "x"}); !errors.Is(err, spec.ErrEngineDown) {
+	if err := down.Post(t.Context(), d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "x"}); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("a note with the Engine down: %v, want ErrEngineDown", err)
 	}
 	if _, _, err := down.Held(d, "acme", "builder-2", 0); !errors.Is(err, spec.ErrEngineDown) {
@@ -219,7 +219,7 @@ func TestTheTablesStoreSaysWhatTheEngineSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := rowsOver(&fakeRows{})
-	if err := s.Post(d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "now"}); err != nil {
+	if err := s.Post(t.Context(), d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "now"}); err != nil {
 		t.Fatal(err)
 	}
 	got, _, err := s.Held(d, "acme", "builder-2", 0)
@@ -241,13 +241,13 @@ func TestNoStoreWiredRefusesANote(t *testing.T) {
 	t.Parallel()
 	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 	var s Store = unwired{}
-	if err := postTo(s, d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "x"}); !errors.Is(err, errUnwired) || !strings.Contains(err.Error(), "inbox.Use") {
+	if err := postTo(t.Context(), s, d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "x"}); !errors.Is(err, errUnwired) || !strings.Contains(err.Error(), "inbox.Use") {
 		t.Errorf("a note with no Store wired: %v, want it refused naming inbox.Use", err)
 	}
 	if _, _, err := s.Held(d, "acme", "builder-2", 0); !errors.Is(err, errUnwired) {
 		t.Errorf("a read with no Store wired: %v", err)
 	}
-	if err := s.Nudge(d, "acme", "builder-2"); !errors.Is(err, errUnwired) {
+	if err := s.Nudge(t.Context(), d, "acme", "builder-2"); !errors.Is(err, errUnwired) {
 		t.Errorf("a nudge with no Store wired: %v", err)
 	}
 	w, err := s.Watched(d, "acme", "builder-2")
@@ -271,21 +271,21 @@ func TestTheTablesStoreMarksWhatLeftTheInbox(t *testing.T) {
 	f := &fakeRows{}
 	s := rowsOver(f)
 	for _, id := range []string{"send-1", "send-2", "send-3"} {
-		if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+		if err := s.Post(t.Context(), d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.Drop(d, "acme", "builder-2", "send-1", "withdrawn by hub", at.Add(30*time.Minute)); err != nil {
+	if err := s.Drop(t.Context(), d, "acme", "builder-2", spec.LetGo{IDs: []string{"send-1"}, At: at.Add(30 * time.Minute), Why: "withdrawn by hub"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Drop(d, "acme", "builder-2", "send-3", "its ticket moved on", time.Time{}); err != nil {
+	if err := s.Drop(t.Context(), d, "acme", "builder-2", spec.LetGo{IDs: []string{"send-3"}, At: time.Time{}, Why: "its ticket moved on"}); err != nil {
 		t.Fatal(err)
 	}
 	_, mark, err := s.Held(d, "acme", "builder-2", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.TakeTo(d, "acme", "builder-2", mark); err != nil {
+	if err := s.TakeTo(t.Context(), d, "acme", "builder-2", mark); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{"send-1": "9:30AM withdrawn by hub", "send-2": "10:00AM ", "send-3": "10:00AM its ticket moved on"}
@@ -328,7 +328,7 @@ func TestACommandsNoteWaitsAsLongAsAnEngineWriteAndAHooksDoesNot(t *testing.T) {
 		r := rowsOver(in)
 		r.Hook = c.hook
 		before := time.Now()
-		if err := r.Post(d, "acme", "builder-2", Note{ID: "send-1", At: before, From: "hub", Text: "x"}); err != nil {
+		if err := r.Post(t.Context(), d, "acme", "builder-2", Note{ID: "send-1", At: before, From: "hub", Text: "x"}); err != nil {
 			t.Fatal(err)
 		}
 		after := time.Now()
@@ -372,7 +372,7 @@ func TestTheTablesStoreHoldsAReadForANote(t *testing.T) {
 	w := &waitRows{err: spec.ErrEngineDown}
 	s := rowsOver(w)
 	for _, id := range []string{"send-1", "send-2"} {
-		if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+		if err := s.Post(t.Context(), d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -386,8 +386,8 @@ func TestTheTablesStoreHoldsAReadForANote(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, nudge := range map[string]func() error{
-		"a nudge": func() error { return s.Nudge(d, "acme", "builder-2") },
-		"a kick":  func() error { return s.Kick(d, "acme", "builder-2", at) },
+		"a nudge": func() error { return s.Nudge(t.Context(), d, "acme", "builder-2") },
+		"a kick":  func() error { return s.Kick(t.Context(), d, "acme", "builder-2", at) },
 	} {
 		before, n := Stamp(file), len(w.nudged)
 		if err := nudge(); err != nil || Stamp(file) == before {

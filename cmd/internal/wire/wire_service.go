@@ -1,0 +1,21 @@
+package wire
+
+// The Engine's host: the machine's service manager, through
+// go-proc/service, each call to it recorded, whether the Engine's program
+// its unit runs is there.
+
+import (
+	"github.com/birdtable/skein/internal/adapters/service"
+	"github.com/birdtable/skein/internal/app/edges"
+	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/machine"
+)
+
+func wireService() {
+	s, err := edges.WrapService(service.New(), recorder, edges.ServiceLink())
+	if err != nil {
+		panic(err)
+	}
+	cmd.UseService(s)
+	cmd.Runnable = machine.Runnable
+}

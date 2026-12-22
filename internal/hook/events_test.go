@@ -50,7 +50,7 @@ var eventRows = map[string]func(t *testing.T) string{
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := inbox.Post(fixtureDirs(), "acme", "builder-2", inbox.Note{ID: "1", At: at, From: "hub", Text: "take #42"}); err != nil {
+		if err := inbox.Post(t.Context(), fixtureDirs(), "acme", "builder-2", inbox.Note{ID: "1", At: at, From: "hub", Text: "take #42"}); err != nil {
 			t.Fatal(err)
 		}
 		return `{"session_id":"s1","hook_event_name":"FileChanged","file_path":` + quote(path) + `,"event":"change"}`

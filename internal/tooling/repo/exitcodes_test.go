@@ -166,11 +166,12 @@ func TestNoExitCodeIsANumber(t *testing.T) {
 	}
 	seen := 0
 	// where a command's exit code is made: the command files, the tree that
-	// runs them, and main
+	// runs them, main and its wiring
 	for _, dir := range []string{
 		filepath.Join("..", "..", "cli", "cmd"),
 		filepath.Join("..", "..", "surfaces", "cli", "root"),
 		filepath.Join("..", "..", "..", "cmd", "skein"),
+		filepath.Join("..", "..", "..", "cmd", "internal", "wire"),
 	} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {

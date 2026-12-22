@@ -27,7 +27,7 @@ func TestAParentIsToldWhenItsQueuedAgentStarts(t *testing.T) {
 	type told struct{ to, about, text string }
 	var got []told
 	d := x.deps()
-	d.Tell = func(parent, agent, text string) error {
+	d.Tell = func(_ context.Context, parent, agent, text string) error {
 		got = append(got, told{parent, agent, text})
 		return nil
 	}
@@ -49,7 +49,7 @@ func TestAParentIsToldWhenItsQueuedAgentStarts(t *testing.T) {
 	x = &applied{l: fakelauncher.New()}
 	d = x.deps()
 	d.LastQueued = map[string]string{"b1": "queued 1st: cap 4 reached"}
-	d.Tell = func(string, string, string) error { return errors.New("its inbox is not writable") }
+	d.Tell = func(_ context.Context, _, _, _ string) error { return errors.New("its inbox is not writable") }
 	if res := Apply(ctx, Plan{Project: "acme", Actions: []Action{{Do: Start, Agent: "b1"}}}, agents, nil, d); len(res) != 1 || res[0].Err != "" {
 		t.Errorf("a note that failed failed the start: %+v", res)
 	}
@@ -68,7 +68,7 @@ type posted struct {
 	notes []spec.InboxNote
 }
 
-func (p *posted) Post(_, _, agent string, n spec.InboxNote) error {
+func (p *posted) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	p.to, p.notes = append(p.to, agent), append(p.notes, n)
 	return nil
 }
@@ -82,20 +82,20 @@ func TestInboxTellPostsToTheParent(t *testing.T) {
 	at := time.Date(2026, 11, 4, 3, 0, 0, 0, time.UTC)
 	tell := InboxTell(paths.Dirs{State: t.TempDir()}, "acme", func() time.Time { return at })
 	restore := spec.RegisterInbox(nil)
-	if err := tell("hub", "b1", "b1 has started"); err == nil {
+	if err := tell(t.Context(), "hub", "b1", "b1 has started"); err == nil {
 		t.Error("with no inbox wired, the note was told as posted")
 	}
 	restore()
 	in := &posted{}
 	defer spec.RegisterInbox(in)()
-	if err := tell("hub", "b1", "b1 has started"); err != nil {
+	if err := tell(t.Context(), "hub", "b1", "b1 has started"); err != nil {
 		t.Fatal(err)
 	}
 	if len(in.notes) != 1 || in.to[0] != "hub" || in.notes[0].From != "b1" || in.notes[0].Text != "b1 has started" || !in.notes[0].At.Equal(at) || in.notes[0].ID == "" {
 		t.Errorf("posted %v %+v", in.to, in.notes)
 	}
 	// a second note of the same start in the same millisecond is a note of its own
-	if err := tell("hub", "b1", "b1 was resumed into a dialog"); err != nil || len(in.notes) != 2 || in.notes[1].ID == in.notes[0].ID {
+	if err := tell(t.Context(), "hub", "b1", "b1 was resumed into a dialog"); err != nil || len(in.notes) != 2 || in.notes[1].ID == in.notes[0].ID {
 		t.Errorf("two notes of one start share an id, so an inbox keeps one: %+v %v", in.notes, err)
 	}
 }

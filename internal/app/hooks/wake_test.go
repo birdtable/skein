@@ -43,7 +43,7 @@ func TestAStandDownIsToldOnce(t *testing.T) {
 		in := spec.Event{Session: "s-1"}
 		var told []string
 		sd := StandDown{Dirs: dirs, Says: says{}, Told: func(_ spec.Event, d map[string]any) { told = append(told, d["via"].(string)) }}
-		r, err := marks.Ask(dirs, "acme", row.agent, "s-1", "hub", time.Date(2026, 12, 6, 7, 30, 0, 0, time.UTC))
+		r, err := marks.Ask(t.Context(), dirs, "acme", row.agent, marks.Request{Session: "s-1", By: "hub", Asked: time.Date(2026, 12, 6, 7, 30, 0, 0, time.UTC)})
 		if err != nil {
 			t.Fatal(err)
 		}

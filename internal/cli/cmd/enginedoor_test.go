@@ -205,7 +205,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 	})
 	t.Run("agent", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		engineHere(t, &fakeDoor{}, &fakeEngineUnit{})
-		if doorFor(d, "acme", "hub") != nil || doorFor(d, "acme", "") == nil {
+		if doorFor(t.Context(), d, "acme", "hub") != nil || doorFor(t.Context(), d, "acme", "") == nil {
 			t.Error("an agent's command has the Engine's door, or a person's has none")
 		}
 	})

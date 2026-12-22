@@ -112,7 +112,7 @@ func TestAWatchRoundTellsNoIdleOfASeatWorkingInTheBackground(t *testing.T) { //n
 				t.Fatal(err)
 			}
 			notes, mark, _ := inbox.Held(envDirs(t), "acme", "shop-lead")
-			_ = inbox.TakeTo(envDirs(t), "acme", "shop-lead", mark)
+			_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "shop-lead", mark)
 			for _, n := range notes {
 				if strings.Contains(n.Text, "builder-2 idle") {
 					told = append(told, v.Format("15:04")+" "+n.Text)

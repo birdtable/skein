@@ -319,6 +319,12 @@ tool call never does: one that comes after such a stop is refused with `engine_r
 engine` and `skein status` say whether start at login is on, and what keeps the Engine up, when it
 will stop, or how it last stopped.
 
+The start after such a stop reads no fleet at once: nothing of any was alive, no start waited and no
+timer was set. Each fleet is read at its first event, or at its safety round. It is read at once
+where something moved while the Engine was down (its config, a line of its ledger, a session), where
+any of that can't be read, and after every other end of the Engine: a person's stop, a crash, or an
+upgrade.
+
 An Engine its login unit started never stops by itself, and with the unit installed every start
 goes through it, a command's too: `skein up --apply --watch` on a Mac installs it, so there the
 Engine stays up. Windows has no login unit, so there it always may stop.

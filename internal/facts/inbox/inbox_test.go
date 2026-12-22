@@ -16,24 +16,24 @@ import (
 // file 0600; a long or multi-line note is one line, cut.
 func TestNotesAreTakenOnce(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
-	if n, err := Take(d, "acme", "hub"); err != nil || n != nil {
+	if n, err := Take(t, d, "acme", "hub"); err != nil || n != nil {
 		t.Errorf("an empty inbox: %v %v", n, err)
 	}
 	var wg sync.WaitGroup
 	for i := range 20 {
 		wg.Go(func() {
-			_ = Post(d, "acme", "hub", Note{ID: string(rune('a' + i)), At: time.Now(), From: "builder-2", Text: "note"})
+			_ = Post(t.Context(), d, "acme", "hub", Note{ID: string(rune('a' + i)), At: time.Now(), From: "builder-2", Text: "note"})
 		})
 	}
 	wg.Wait()
-	if n, err := Take(d, "acme", "hub"); err != nil || len(n) != 20 {
+	if n, err := Take(t, d, "acme", "hub"); err != nil || len(n) != 20 {
 		t.Fatalf("%d %v", len(n), err)
 	}
-	if n, _ := Take(d, "acme", "hub"); len(n) != 0 {
+	if n, _ := Take(t, d, "acme", "hub"); len(n) != 0 {
 		t.Error("taken twice")
 	}
-	_ = Post(d, "acme", "hub", Note{From: "skein", Text: strings.Repeat("a\n", 900)})
-	n, _ := Take(d, "acme", "hub")
+	_ = Post(t.Context(), d, "acme", "hub", Note{From: "skein", Text: strings.Repeat("a\n", 900)})
+	n, _ := Take(t, d, "acme", "hub")
 	if len(n) != 1 || strings.Contains(n[0].Text, "\n") || len(n[0].Text) > MaxText+4 {
 		t.Errorf("%+v", n)
 	}
@@ -44,10 +44,10 @@ func TestNotesAreTakenOnce(t *testing.T) {
 	if st, _ := os.Stat(p); st.Mode().Perm() != 0o600 {
 		t.Error(st.Mode())
 	}
-	if err := Post(d, "Bad", "x", Note{}); err == nil {
+	if err := Post(t.Context(), d, "Bad", "x", Note{}); err == nil {
 		t.Error("a name that is no name")
 	}
-	if _, err := Take(d, "acme", "Bad"); err == nil {
+	if _, err := Take(t, d, "acme", "Bad"); err == nil {
 		t.Error("a name that is no name")
 	}
 }
@@ -60,7 +60,7 @@ func TestPendingCountsWithoutTaking(t *testing.T) {
 		t.Errorf("no inbox: %d %v", n, err)
 	}
 	for range 3 {
-		if err := Post(d, "acme", "hub", Note{From: "skein", Text: "note"}); err != nil {
+		if err := Post(t.Context(), d, "acme", "hub", Note{From: "skein", Text: "note"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -69,7 +69,7 @@ func TestPendingCountsWithoutTaking(t *testing.T) {
 			t.Errorf("three posted: %d %v", n, err)
 		}
 	}
-	if got, _ := Take(d, "acme", "hub"); len(got) != 3 {
+	if got, _ := Take(t, d, "acme", "hub"); len(got) != 3 {
 		t.Errorf("Pending took notes: %d left to take", len(got))
 	}
 	if n, err := Pending(d, "acme", "hub"); err != nil || n != 0 {
@@ -88,7 +88,7 @@ func TestHeldNotesAreTakenOnlyUpToTheRead(t *testing.T) {
 		t.Errorf("no inbox: %v %d %v", n, mark, err)
 	}
 	for _, s := range []string{"first", "second"} {
-		if err := Post(d, "acme", "builder-2", Note{From: "hub", Text: s}); err != nil {
+		if err := Post(t.Context(), d, "acme", "builder-2", Note{From: "hub", Text: s}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -99,15 +99,15 @@ func TestHeldNotesAreTakenOnlyUpToTheRead(t *testing.T) {
 	if again, _, _ := Held(d, "acme", "builder-2"); len(again) != 2 {
 		t.Error("Held took them")
 	}
-	_ = Post(d, "acme", "builder-2", Note{From: "hub", Text: "third"})
-	if err := TakeTo(d, "acme", "builder-2", mark); err != nil {
+	_ = Post(t.Context(), d, "acme", "builder-2", Note{From: "hub", Text: "third"})
+	if err := TakeTo(t.Context(), d, "acme", "builder-2", mark); err != nil {
 		t.Fatal(err)
 	}
-	n, _ := Take(d, "acme", "builder-2")
+	n, _ := Take(t, d, "acme", "builder-2")
 	if len(n) != 1 || n[0].Text != "third" {
 		t.Errorf("after TakeTo: %+v", n)
 	}
-	if err := TakeTo(d, "acme", "builder-2", 1); err != nil {
+	if err := TakeTo(t.Context(), d, "acme", "builder-2", 1); err != nil {
 		t.Fatal(err)
 	}
 	if left, _ := Pending(d, "acme", "builder-2"); left != 0 {
@@ -119,14 +119,14 @@ func TestHeldNotesAreTakenOnlyUpToTheRead(t *testing.T) {
 // what was held is still taken once.
 func TestANudgeIsNoNote(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
-	_ = Post(d, "acme", "hub", Note{From: "builder-2", Text: "PR 90 is ready"})
-	if err := Nudge(d, "acme", "hub"); err != nil {
+	_ = Post(t.Context(), d, "acme", "hub", Note{From: "builder-2", Text: "PR 90 is ready"})
+	if err := Nudge(t.Context(), d, "acme", "hub"); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := Pending(d, "acme", "hub"); n != 1 {
 		t.Errorf("pending after a nudge: %d", n)
 	}
-	if n, _ := Take(d, "acme", "hub"); len(n) != 1 || n[0].Text != "PR 90 is ready" {
+	if n, _ := Take(t, d, "acme", "hub"); len(n) != 1 || n[0].Text != "PR 90 is ready" {
 		t.Errorf("%+v", n)
 	}
 }
@@ -141,7 +141,7 @@ func TestANoteWithNoTextIsANudge(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	p, _ := Path(d, "acme", "builder-2")
 	before := Stamp(p)
-	if err := Post(d, "acme", "builder-2", Note{ID: "standdown-1", At: time.Now(), From: "skein"}); err != nil {
+	if err := Post(t.Context(), d, "acme", "builder-2", Note{ID: "standdown-1", At: time.Now(), From: "skein"}); err != nil {
 		t.Fatal(err)
 	}
 	if Stamp(p) == before {
@@ -150,7 +150,7 @@ func TestANoteWithNoTextIsANudge(t *testing.T) {
 	if notes, _, err := Held(d, "acme", "builder-2"); err != nil || len(notes) != 0 {
 		t.Errorf("a note with no text is held: %+v, %v", notes, err)
 	}
-	if err := Post(d, "acme", "Bad", Note{From: "skein"}); err == nil {
+	if err := Post(t.Context(), d, "acme", "Bad", Note{From: "skein"}); err == nil {
 		t.Error("a nudge to a name that is no name")
 	}
 }
@@ -162,7 +162,7 @@ func TestANoteWithNoTextIsANudge(t *testing.T) {
 // started on a dispatch starts the lead.
 func TestAQuietNoteWakesNothing(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
-	if err := Post(d, "acme", "hub", Note{ID: "q", From: "skein", Text: "builder started", Quiet: true}); err != nil {
+	if err := Post(t.Context(), d, "acme", "hub", Note{ID: "q", From: "skein", Text: "builder started", Quiet: true}); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := Pending(d, "acme", "hub"); err != nil || n != 0 {
@@ -171,7 +171,7 @@ func TestAQuietNoteWakesNothing(t *testing.T) {
 	if notes, _, err := Held(d, "acme", "hub"); err != nil || len(notes) != 1 {
 		t.Errorf("held %v %v", notes, err)
 	}
-	if err := Post(d, "acme", "hub", Note{ID: "n", From: "builder", Text: "B-1 done"}); err != nil {
+	if err := Post(t.Context(), d, "acme", "hub", Note{ID: "n", From: "builder", Text: "B-1 done"}); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := Pending(d, "acme", "hub"); n != 1 {
@@ -193,12 +193,13 @@ func TestABodyIsNamedByItsText(t *testing.T) {
 
 // Take reads the notes held and takes them at once, which the hook does
 // not: it takes them after its wake is written.
-func Take(d paths.Dirs, project, agent string) ([]Note, error) {
+func Take(t *testing.T, d paths.Dirs, project, agent string) ([]Note, error) {
+	t.Helper()
 	notes, mark, err := Held(d, project, agent)
 	if err != nil {
 		return nil, err
 	}
-	return notes, TakeTo(d, project, agent, mark)
+	return notes, TakeTo(t.Context(), d, project, agent, mark)
 }
 
 // A withdrawn note is gone from what is held and what wakes, while the
@@ -213,7 +214,7 @@ func TestADroppedNoteIsNotHeldAndANewerOneOnTheSameTicketReplacesIt(t *testing.T
 	at := time.Date(2026, 10, 28, 8, 0, 0, 0, time.UTC)
 	post := func(id, from, ticket string) Note {
 		n := Note{ID: id, At: at, From: from, Text: "note " + id, Ticket: ticket}
-		if err := Post(d, "acme", "builder", n); err != nil {
+		if err := Post(t.Context(), d, "acme", "builder", n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -225,7 +226,7 @@ func TestADroppedNoteIsNotHeldAndANewerOneOnTheSameTicketReplacesIt(t *testing.T
 	if n, err := Pending(d, "acme", "builder"); err != nil || n != 4 {
 		t.Fatalf("pending: %d, %v", n, err)
 	}
-	if err := Drop(d, "acme", "builder", "send-2", "withdrawn by hub", at); err != nil {
+	if err := Drop(t.Context(), d, "acme", "builder", spec.LetGo{IDs: []string{"send-2"}, At: at, Why: "withdrawn by hub"}); err != nil {
 		t.Fatal(err)
 	}
 	notes, _, err := Held(d, "acme", "builder")
@@ -234,14 +235,14 @@ func TestADroppedNoteIsNotHeldAndANewerOneOnTheSameTicketReplacesIt(t *testing.T
 	}
 
 	newer := Note{ID: "send-5", At: at, From: "hub", Text: "62 is deferred", Ticket: "acme/shop#62"}
-	gone, err := Replace(d, "acme", "builder", newer, at)
+	gone, err := Replace(t.Context(), d, "acme", "builder", newer, at)
 	if err != nil || len(gone) != 1 || gone[0].ID != "send-1" {
 		t.Fatalf("replaced: %+v, %v", gone, err)
 	}
-	if gone, _ := Replace(d, "acme", "builder", Note{ID: "send-6", From: "hub", Text: "no ticket"}, at); len(gone) != 0 {
+	if gone, _ := Replace(t.Context(), d, "acme", "builder", Note{ID: "send-6", From: "hub", Text: "no ticket"}, at); len(gone) != 0 {
 		t.Errorf("a note with no ticket replaced %+v", gone)
 	}
-	if err := Post(d, "acme", "builder", newer); err != nil {
+	if err := Post(t.Context(), d, "acme", "builder", newer); err != nil {
 		t.Fatal(err)
 	}
 	notes, _, _ = Held(d, "acme", "builder")
@@ -259,7 +260,7 @@ func TestADroppedNoteIsNotHeldAndANewerOneOnTheSameTicketReplacesIt(t *testing.T
 
 	// the cursor takes the notes it was read to, a drop among them
 	_, mark, _ := Held(d, "acme", "builder")
-	if err := TakeTo(d, "acme", "builder", mark); err != nil {
+	if err := TakeTo(t.Context(), d, "acme", "builder", mark); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := Pending(d, "acme", "builder"); n != 0 {
@@ -276,12 +277,12 @@ func TestAKickCarriesNoNote(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: t.TempDir()}
 	at := time.Date(2026, 10, 28, 11, 0, 0, 0, time.UTC)
-	if err := Post(d, "acme", "designer", Note{ID: "n1", At: at, From: "hub", Text: "62 is yours", Hold: "30m"}); err != nil {
+	if err := Post(t.Context(), d, "acme", "designer", Note{ID: "n1", At: at, From: "hub", Text: "62 is yours", Hold: "30m"}); err != nil {
 		t.Fatal(err)
 	}
 	p, _ := Path(d, "acme", "designer")
 	before := Stamp(p)
-	if err := Kick(d, "acme", "designer", at); err != nil {
+	if err := Kick(t.Context(), d, "acme", "designer", at); err != nil {
 		t.Fatal(err)
 	}
 	if Stamp(p) == before {
@@ -302,7 +303,7 @@ func TestThePortCarriesTheNotesTicket(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
 	n := spec.InboxNote{ID: "n1", At: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC), From: "hub", Text: "look", Ticket: "me/acme#12"}
-	if err := (Port{}).Post(state, "acme", "builder-2", n); err != nil {
+	if err := (Port{}).Post(t.Context(), state, "acme", "builder-2", n); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Port{}.Waiting(state, "acme", "builder-2")

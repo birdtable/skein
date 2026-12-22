@@ -26,11 +26,11 @@ func TestARequestIsDeliveredOnceToItsOwnSession(t *testing.T) {
 	if _, err := Read(dirs, "acme", "builder"); !errors.Is(err, ErrNone) {
 		t.Fatalf("%v", err)
 	}
-	r, err := Ask(dirs, "acme", "builder", "s-1", "operator", now)
+	r, err := Ask(t.Context(), dirs, "acme", "builder", Request{Session: "s-1", By: "operator", Asked: now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, _ := Ask(dirs, "acme", "builder", "s-1", "hub", now.Add(time.Minute))
+	again, _ := Ask(t.Context(), dirs, "acme", "builder", Request{Session: "s-1", By: "hub", Asked: now.Add(time.Minute)})
 	if again.Nonce != r.Nonce || again.By != "operator" {
 		t.Errorf("asked twice: %+v %+v", r, again)
 	}
@@ -55,23 +55,23 @@ func TestARequestIsDeliveredOnceToItsOwnSession(t *testing.T) {
 	if !Delivered(dirs, "acme", "builder", r) {
 		t.Error("not marked delivered")
 	}
-	if kept, _ := Ask(dirs, "acme", "builder", "s-1", "operator", now.Add(2*time.Minute)); kept.Nonce != r.Nonce {
+	if kept, _ := Ask(t.Context(), dirs, "acme", "builder", Request{Session: "s-1", By: "operator", Asked: now.Add(2 * time.Minute)}); kept.Nonce != r.Nonce {
 		t.Error("a stop checking again on a told request asked anew")
 	}
 	// Refused over unsaved work, then asked again once the work can be
 	// saved: a new request the hooks tell again. It fails against
 	// the Ask that kept the refused request for good.
-	if err := Refused(dirs, "acme", "builder", r); err != nil {
+	if err := Refused(t.Context(), dirs, "acme", "builder", r); err != nil {
 		t.Fatal(err)
 	}
-	re, _ := Ask(dirs, "acme", "builder", "s-1", "operator", now.Add(3*time.Minute))
+	re, _ := Ask(t.Context(), dirs, "acme", "builder", Request{Session: "s-1", By: "operator", Asked: now.Add(3 * time.Minute)})
 	if re.Nonce == r.Nonce || Delivered(dirs, "acme", "builder", re) {
 		t.Errorf("a stop asked again after a refusal kept the old request: %+v", re)
 	}
 	if d, _ := Deliver(dirs, "acme", "builder", "s-1", false); d != Tell {
 		t.Error("the new request was not told")
 	}
-	r2, _ := Ask(dirs, "acme", "builder", "s-3", "operator", now)
+	r2, _ := Ask(t.Context(), dirs, "acme", "builder", Request{Session: "s-3", By: "operator", Asked: now})
 	if r2.Nonce == r.Nonce || Delivered(dirs, "acme", "builder", r2) {
 		t.Error("a new session's request kept the old one's marks")
 	}
@@ -80,13 +80,13 @@ func TestARequestIsDeliveredOnceToItsOwnSession(t *testing.T) {
 	if d, _ := Deliver(dirs, "acme", "builder", "s-3", false); d != Nothing {
 		t.Error("an unreadable request told")
 	}
-	if err := Clear(dirs, "acme", "builder"); err != nil {
+	if err := Clear(t.Context(), dirs, "acme", "builder"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Read(dirs, "acme", "builder"); !errors.Is(err, ErrNone) {
 		t.Errorf("after clear: %v", err)
 	}
-	if err := Clear(dirs, "acme", "builder"); err != nil {
+	if err := Clear(t.Context(), dirs, "acme", "builder"); err != nil {
 		t.Errorf("a second clear: %v", err)
 	}
 	if _, err := Path(dirs, "acme", "../x"); err == nil {
@@ -106,12 +106,12 @@ func TestARequestIsDeliveredOnceToItsOwnSession(t *testing.T) {
 func TestARefusalsTimeIsTheOneItsMarkHolds(t *testing.T) {
 	t.Parallel()
 	dirs := paths.Dirs{State: isolate.TempDir(t)}
-	r, err := Ask(dirs, "acme", "builder", "s1", "operator", time.Now())
+	r, err := Ask(t.Context(), dirs, "acme", "builder", Request{Session: "s1", By: "operator", Asked: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := time.Now()
-	if err := Refused(dirs, "acme", "builder", r); err != nil {
+	if err := Refused(t.Context(), dirs, "acme", "builder", r); err != nil {
 		t.Fatal(err)
 	}
 	p, _ := marker(dirs, "acme", "builder", refusedFile)
@@ -150,7 +150,7 @@ func TestAskAsksUnderTheFolderItIsGiven(t *testing.T) {
 	t.Parallel()
 	state, other := isolate.TempDir(t), isolate.TempDir(t)
 	now := time.Date(2026, 10, 21, 2, 0, 0, 0, time.UTC)
-	r, err := Ask(paths.Dirs{State: state}, "acme", "builder", "s-1", "operator", now)
+	r, err := Ask(t.Context(), paths.Dirs{State: state}, "acme", "builder", Request{Session: "s-1", By: "operator", Asked: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestAskAsksUnderTheFolderItIsGiven(t *testing.T) {
 	if _, err := Read(paths.Dirs{State: other}, "acme", "builder"); !errors.Is(err, ErrNone) {
 		t.Errorf("another folder holds a request: %v", err)
 	}
-	again, err := Ask(paths.Dirs{State: state}, "acme", "builder", "s-1", "hub", now.Add(time.Minute))
+	again, err := Ask(t.Context(), paths.Dirs{State: state}, "acme", "builder", Request{Session: "s-1", By: "hub", Asked: now.Add(time.Minute)})
 	if err != nil || again.Nonce != r.Nonce || again.By != "operator" {
 		t.Errorf("asked twice: %+v %v", again, err)
 	}

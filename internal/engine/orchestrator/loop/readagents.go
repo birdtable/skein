@@ -64,7 +64,7 @@ func (c *Crew) ReadAgents(ctx context.Context, h Host, was *Crew, names []string
 		w.Boot, w.BootUnread = one.Boot, one.BootUnread
 	}
 	w.Fleet = c.recount(w.Observed, was.World, names)
-	c.finish(&w, h)
+	c.finish(ctx, &w, h)
 	c.World.Context = h.LastContext
 	c.ReadAt = was.ReadAt
 	return true

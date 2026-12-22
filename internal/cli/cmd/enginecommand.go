@@ -69,6 +69,13 @@ func tee[L any](ctx context.Context, log func(L) error) func(L) error {
 	}
 }
 
+// teeLine is tee of a log that takes the context of what it records.
+func teeLine[L any](ctx context.Context, log func(context.Context, L) error) func(context.Context, L) error {
+	return func(at context.Context, l L) error {
+		return tee(ctx, func(l L) error { return log(at, l) })(l)
+	}
+}
+
 // told keeps line among what the worker's Command did, with nothing written.
 func told(ctx context.Context, line any) { _ = tee(ctx, func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
 
@@ -96,7 +103,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return apply()
 	}
@@ -117,8 +124,8 @@ func tookNone(err error) int {
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
 // binary has none or the project runs under its own service.
-func commandDoor(fl *crew) spec.EngineDoor {
-	if EngineDoor == nil || fl.Unread || fl.Dirs.State == "" || underService(fl.Roster.Project) {
+func commandDoor(ctx context.Context, fl *crew) spec.EngineDoor {
+	if EngineDoor == nil || fl.Unread || fl.Dirs.State == "" || underService(ctx, fl.Roster.Project) {
 		return nil
 	}
 	return EngineDoor(fl.Dirs.State)
@@ -174,7 +181,7 @@ func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Round
 		defer nowline.Writing(ctx, forge, runs, warned)()
 		return rounds(ctx)
 	}
-	if EngineCommands == nil || !underService(fl.Roster.Project) {
+	if EngineCommands == nil || !underService(ctx, fl.Roster.Project) {
 		return writing(ctx)
 	}
 	cmds, do := EngineCommands(fl.Dirs.State), measured(cost, commandDo(fl, file))

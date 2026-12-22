@@ -40,7 +40,7 @@ func TestBudgetNotice(t *testing.T) {
 	led := &ledgerLines{}
 	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return now }, Notifier: push, Ledger: led,
 		Notify: &formation.Notify{Routes: []formation.NotifyRoute{{Kinds: []string{formation.NoticeInfo, formation.NoticeAsk}, To: formation.ToOperator, Channels: []string{formation.ChannelPush}}}},
-		Post: func(_ paths.Dirs, _, agent string, n spec.InboxNote) error {
+		Post: func(_ context.Context, _ paths.Dirs, _, agent string, n spec.InboxNote) error {
 			posted, to = append(posted, n), append(to, agent)
 			return nil
 		}}

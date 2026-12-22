@@ -43,7 +43,10 @@ func TestAFindingReachesAPersonOnlyByARoute(t *testing.T) {
 	push := &nfake.Fake{}
 	var posted []spec.InboxNote
 	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: state}, Now: func() time.Time { return now }, Notifier: push,
-		Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil }}
+		Post: func(_ context.Context, _ paths.Dirs, _, _ string, n spec.InboxNote) error {
+			posted = append(posted, n)
+			return nil
+		}}
 	f := []Finding{{Agent: "builder-2", Kind: Stalled, Since: t0, Lead: "shop-lead", Operator: true, Detail: "x"}}
 	for range 2 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {

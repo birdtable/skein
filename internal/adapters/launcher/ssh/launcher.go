@@ -126,8 +126,13 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 		{"set-option", "-t", pane(name), "remain-on-exit", "on"},
 	} {
 		if _, err := l.tmux(ctx, l.Host, set...); err != nil {
-			_, _ = l.tmux(ctx, l.Host, "kill-session", "-t", exact(name)) //nolint:errcheck // the label's error is the one reported
-			return spec.Handle{}, fmt.Errorf("labelling %s on %s: %w", agent, l.Host, err)
+			err = fmt.Errorf("labelling %s on %s: %w", agent, l.Host, err)
+			// closed though ctx ended meanwhile; one that could not be, as
+			// where ssh itself failed (255), runs on, and its handle says so
+			if _, kerr := l.tmux(context.WithoutCancel(ctx), l.Host, "kill-session", "-t", exact(name)); kerr != nil && exitCode(kerr) <= 0 {
+				return spec.NewHandle(l.Name(), agent, name, handleState{Host: l.Host}), fmt.Errorf("%w; closing the session it left: %w", err, kerr)
+			}
+			return spec.Handle{}, err
 		}
 	}
 	return spec.NewHandle(l.Name(), agent, name, handleState{Host: l.Host}), nil
