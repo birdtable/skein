@@ -1,0 +1,2 @@
+body: '- A budget warning, a machine probe''s failure or a missed event no longer makes skein forget how an agent''s last run went. After such a line, a reboot that took the agent down was not read as a crash, so it was not restarted, and a closed agent could be closed again every round.'
+time: 2026-12-22T12:05:00Z

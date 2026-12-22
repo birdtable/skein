@@ -123,13 +123,21 @@ func HeldSince(lines []Line, agent string) (time.Time, bool) {
 }
 
 // aside is whether a line of action says nothing of what became of its
-// agent's run: a guard's answer to it, or a line about its notes.
-func aside(action string) bool { return action == spec.LedgerDecision || spec.LedgerNotes(action) }
+// agent's run: a guard's answer to it, a line about its notes, its budget's
+// warning, a probe's failure told to it, or an event of its the Engine was
+// not told of.
+func aside(action string) bool {
+	switch action {
+	case spec.LedgerDecision, spec.LedgerBudgetWarned, spec.LedgerProbeFailed, spec.LedgerProbeUnread, Missed:
+		return true
+	}
+	return spec.LedgerNotes(action)
+}
 
 // ClosedSince is whether agent's last line in the log is a close: its pane
 // was closed after its process exited, and nothing has started, resumed or
-// adopted it since. A guard's decision and a note are passed over (aside):
-// each records what was said to the agent, not what became of its run.
+// adopted it since. A line that says nothing of its run is passed over
+// (aside).
 func ClosedSince(lines []Line, agent string) bool {
 	closed := false
 	for _, l := range lines {
@@ -142,7 +150,7 @@ func ClosedSince(lines []Line, agent string) bool {
 
 // LastRan is when agent's last line in the log is a start, a resume or an
 // adoption, and zero when its last line is anything else or it has none: a
-// run that no line of skein's ended. A guard's decision and a note are
+// run that no line of skein's ended. A line that says nothing of its run is
 // passed over (aside).
 func LastRan(lines []Line, agent string) time.Time {
 	var at time.Time
