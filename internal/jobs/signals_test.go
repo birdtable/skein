@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -83,7 +84,7 @@ func TestHoldRunsACommandBehindTheBlockOrSaysItIsOpen(t *testing.T) { //nolint:p
 	}{
 		{name: "held and green", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self, "a", "b"}, ran: []string{"step", "", self, "a", "b"}},
 		{name: "held and red", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self}, code: 1, want: 1, ran: []string{"step", "", self}, said: "could signal only its own processes"},
-		{name: "the block fails as it is set", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self}, code: 126, want: 126, fails: "the dry run was refused", ran: []string{"step", "", self}, refused: true},
+		{name: "the block fails as it is set", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self}, code: 1, want: ending.Code(ending.Refused), fails: "the dry run was refused", ran: []string{"step", "", self}, refused: true},
 		{name: "open", signals: &Signals{job: "tests", Open: "no block here"}, argv: []string{"any", "a"}, ran: []string{"any", "a"}, said: "this run is not confined, it can signal any process of yours: no block here"},
 		{name: "a program that is not there", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{"no-such-program-skein"}, want: 127},
 	} {
