@@ -497,7 +497,7 @@ func TestAFolderNamedInAnotherCaseIsTheSameWhereTheSystemSaysSo(t *testing.T) {
 	}
 	f := rosterOf(t, roster)
 	f.Clones = map[string]string{"me/tidy": upper}
-	if got := agentsClone(paths.Dirs{Data: t.TempDir()}, f, clone); got != want {
+	if got := agentsClone(paths.Dirs{Data: isolate.TempDir(t)}, f, clone); got != want {
 		t.Errorf("the agents' clone named %s: refused %v, want %v", upper, got, want)
 	}
 	gitAs(t, clone, "fetch", "-q", "origin")
