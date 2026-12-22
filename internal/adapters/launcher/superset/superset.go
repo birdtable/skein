@@ -95,6 +95,8 @@ type supersetRecord struct {
 	Terminal  string `json:"terminal,omitempty"`
 	// Old are the terminals before it a start left open.
 	Old []string `json:"old,omitempty"`
+	// Closed is the last terminal of the agent's skein closed itself.
+	Closed string `json:"closed,omitempty"`
 	// Dir is the folder the terminal runs in; "" in a record from before
 	// it was kept.
 	Dir string `json:"dir,omitempty"`
@@ -211,7 +213,11 @@ func (s *Launcher) projectID(ctx context.Context, project string) (string, error
 func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
 	defer s.forgetSeen()
 	// the line goes first: one a shell cannot carry makes no workspace
-	line, err := s.line(c)
+	script, err := s.agentScript(project, agent)
+	if err != nil {
+		script = "" // the agent runs, and Superset shows no state for it
+	}
+	line, err := s.line(c, script)
 	if err != nil {
 		return spec.Handle{}, fmt.Errorf("the session's command for Superset: %w", err)
 	}
@@ -262,8 +268,10 @@ func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 			return spec.Handle{}, fmt.Errorf("recording workspace %s for %s: %w", ws, agent, err)
 		}
 	}
-	if rec.Old, err = s.closeOld(ctx, project, agent, ws, rec); err != nil {
-		return spec.Handle{}, err
+	left := s.closeOld(ctx, project, agent, ws, rec)
+	rec.Old = nil
+	for _, l := range left {
+		rec.Old = append(rec.Old, l.term)
 	}
 	argv := []string{"superset", "terminals", "create", "--local", "--workspace", ws, "--command", line, "--json"}
 	if c.Dir != "" {
@@ -284,6 +292,7 @@ func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 		return spec.Handle{}, fmt.Errorf("recording terminal %s for %s: %w", term.TerminalID, agent, err)
 	}
 	s.show(ctx, ws, term.TerminalID)
+	s.putAway(ctx, project, agent, ws, term.TerminalID, left)
 	return spec.NewHandle(s.Name(), agent, ws, supersetState{Terminal: term.TerminalID, Project: project}), nil
 }
 
@@ -478,12 +487,16 @@ func (*Launcher) Resume(context.Context, spec.Handle, spec.Command) (spec.Handle
 // be read or closed, terminals close ends it as before.
 func (s *Launcher) Close(ctx context.Context, h spec.Handle, _ time.Duration) error {
 	defer s.forgetSeen()
-	term, err := s.terminal(h)
+	st, err := s.handleState(h)
 	if err != nil {
 		return err
 	}
+	term := st.Terminal
 	if term == "" {
 		return nil
+	}
+	if not, err := s.notOurs(ctx, h, st); err != nil || not {
+		return err
 	}
 	if ps, err := s.panes(ctx, h.Key); err == nil {
 		closed := false
@@ -495,12 +508,16 @@ func (s *Launcher) Close(ctx context.Context, h spec.Handle, _ time.Duration) er
 			closed = closed || err == nil
 		}
 		if closed {
+			s.keepClosed(h, st)
 			return nil
 		}
 	}
 	_, err = s.Run(ctx, []string{"superset", "terminals", "close", "--local", "--workspace", h.Key, "--terminal", term})
 	if notFound(err) {
 		return nil
+	}
+	if err == nil {
+		s.keepClosed(h, st)
 	}
 	return err
 }
@@ -537,13 +554,15 @@ func (s *Launcher) panes(ctx context.Context, ws string) ([]deskPane, error) {
 }
 
 // tidy readies a workspace skein made for a start: it closes the pane of each
-// of old, terminals skein made, that is not in live, left by a close from an
-// older skein or a session that ended on its own, and opens a tab for a terminal that runs with no pane,
-// which a person could not see. It is the desktop's layout, not the
-// session: what can't be read or done is left as it is, and the start goes
-// on. Another dead terminal's pane is a person's, whose own session may come
-// back in it.
-func (s *Launcher) tidy(ctx context.Context, ws string, old []string, live map[string]bool) {
+// of closed, terminals skein just closed, which Superset 1.x leaves, and opens
+// a tab for a terminal that runs with no pane, which a person could not see.
+// It is the desktop's layout, not the session: what can't be read or done is
+// left as it is, and the start goes on. Any other pane may be a person's.
+func (s *Launcher) tidy(ctx context.Context, ws string, closed []string) {
+	live, err := s.running(ctx, ws)
+	if err != nil {
+		return
+	}
 	ps, err := s.panes(ctx, ws)
 	if err != nil {
 		return
@@ -554,7 +573,7 @@ func (s *Launcher) tidy(ctx context.Context, ws string, old []string, live map[s
 			shown[p.Terminal] = true
 			continue
 		}
-		if !slices.Contains(old, p.Terminal) {
+		if !slices.Contains(closed, p.Terminal) {
 			continue
 		}
 		_, _ = s.Run(ctx, []string{"superset", "panes", "close", "--workspace", ws, "--pane", p.ID}) //nolint:errcheck // the layout; the start goes on
@@ -1089,6 +1108,9 @@ func (s *Launcher) removeRecord(project, agent, ws string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if d, err := s.agentFolder(project, agent); err == nil {
+		_ = os.RemoveAll(d) //nolint:errcheck // scripts and links of the launcher's own, written again at a start
 	}
 	p, _ := s.recordPath(project, agent)
 	return os.Remove(p)

@@ -32,6 +32,9 @@ import (
 //	SKEIN_FAKE_SUPERSET_FAIL    a word: any call naming it exits 1
 //	SKEIN_FAKE_SUPERSET_EMPTY   set: workspaces list answers [], as a host
 //	                            that is restarting may
+//	SKEIN_FAKE_SUPERSET_UNLISTED set: terminals list answers none, as
+//	                            Superset 1.40.0 did for a session that ran
+//	SKEIN_FAKE_SUPERSET_ENDED   set: a restart's terminals stay listed, ended
 //	SKEIN_FAKE_SUPERSET_NOPANE  set: a terminal create opens no pane, as
 //	                            Superset 1.38's mostly doesn't
 //
@@ -368,6 +371,9 @@ func (c supersetCall) termList() (int, bool) {
 	}
 	var ss []string
 	for _, t := range folders(filepath.Join(w, "terms")) {
+		if c.env("SKEIN_FAKE_SUPERSET_UNLISTED") != "" {
+			break
+		}
 		ex, code := "false", "0"
 		if exists(filepath.Join(t, "dead")) {
 			ex, code = "true", firstLine(filepath.Join(t, "dead"))
@@ -392,13 +398,14 @@ func (c supersetCall) termClose() (int, bool) {
 }
 
 // restart is no command of Superset's: it plays the machine's restart. Every
-// terminal ends and is listed no more, and its pane stays. Superset knows
+// terminal ends and is listed no more, or as ended where the environment says
+// so, and its pane stays. Superset knows
 // which agent ran in one only where its own hook told it, and the hook says
-// nothing in a session with no terminal or tab id of Superset's.
+// nothing of the session in one started through the launcher's own script.
 func (c supersetCall) restart() (int, bool) {
 	for _, t := range c.terms() {
 		line, lost := firstLine(filepath.Join(t, "command")), filepath.Join(filepath.Dir(filepath.Dir(t)), "lost")
-		if !strings.Contains(line, "claude ") || strings.Contains(line, "-u SUPERSET_TERMINAL_ID") && strings.Contains(line, "-u SUPERSET_TAB_ID") {
+		if !strings.Contains(line, "claude ") || strings.Contains(line, "/agent.sh") || strings.Contains(line, `\agent.sh`) {
 			line = ""
 		}
 		if err := unplay(t, c.terms); err != nil {
@@ -408,6 +415,15 @@ func (c supersetCall) restart() (int, bool) {
 			return failed(c.sys, err)
 		}
 		if err := os.WriteFile(filepath.Join(lost, filepath.Base(t)), []byte(line+"\n"), 0o600); err != nil {
+			return failed(c.sys, err)
+		}
+		if c.env("SKEIN_FAKE_SUPERSET_ENDED") == "" {
+			continue
+		}
+		if err := os.MkdirAll(t, 0o750); err != nil {
+			return failed(c.sys, err)
+		}
+		if err := os.WriteFile(filepath.Join(t, "dead"), []byte("137\n"), 0o600); err != nil {
 			return failed(c.sys, err)
 		}
 	}
@@ -423,8 +439,11 @@ func (c supersetCall) click() (int, bool) {
 	pane := filepath.Join(w, "panes", c.pane)
 	tid := firstLine(pane)
 	lost := filepath.Join(w, "lost", tid)
-	if tid == "" || exists(filepath.Join(w, "terms", tid)) || !exists(lost) {
+	if tid == "" || !exists(lost) {
 		return 0, true
+	}
+	if err := os.RemoveAll(filepath.Join(w, "terms", tid)); err != nil {
+		return failed(c.sys, err)
 	}
 	line := firstLine(lost)
 	if err := os.Remove(lost); err != nil {

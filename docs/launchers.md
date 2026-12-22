@@ -41,16 +41,26 @@ After a restart Orca brings an agent's old tab back as an empty shell. A start c
 when Orca lists it and nobody has used it since. Orca lists no tab that nobody has opened since the
 restart, so such a tab stays, an empty shell, until the agent's next start after someone opened it.
 
-Superset (Paradev, by its new name) keeps an agent's old tab too, and opening one runs the agent
-again, in a terminal skein knows nothing of. It does so only for an agent its own hook told it of,
-and never for a terminal closed on purpose. So skein starts an agent without the names that hook
-looks for, and a start first closes each terminal skein made for that agent before, one that already
-ended too. What that costs: Superset shows no status of its own for the agent. A shell someone opened
-in the old tab is left, and the start's line names it; Superset doesn't say whether it was used. An
-old terminal that can't be read or closed ends the start. One case the launcher can't close: an agent
-an older skein started, brought back by a click before the next start. The start is refused while it
-runs, naming its pid; close its tab and start again. We read this in Superset's code of December 2026
-and have run it only against the stand-in.
+Superset (Paradev, by its new name) marks each tab with what its agent does: working, needs you,
+done. It also keeps an agent's old tab, and opening one runs the agent again, in a terminal skein
+knows nothing of. It marks from what its own hook tells it, and runs again only an agent whose
+session that hook named. So skein starts an agent through a script of its own, whose hook hands
+Superset's what the agent does and never which session it is: the marks stay, and a click on an old
+tab opens a plain shell at most. The agent's own `superset` calls keep Superset's real folder, which
+holds its login. Where Superset has no such hook, or it has moved, the agent runs without a mark;
+`skein status` and `skein tui` show its state either way.
+
+A start closes an old terminal skein made for the agent only while Superset lists it as ended, asked
+again right before the close, and so does the close a round makes of an agent that died. One
+Superset leaves out of its list, as Superset 2 does with each one that ended, may hold a shell you
+opened, so nothing in it is ended: once a tab shows the agent, the old tab is put away, and the
+start's line gives the command that opens it again. One that runs stays where it is, and the start's
+line names it.
+
+One case the launcher can't close: an agent an older skein started, whose old tab you open before
+the next start. It runs again there, and the start is refused while it does, naming its pid; close
+that tab and start again. We read this in the source of Superset 2.0.21 and have run it only against
+the stand-in.
 
 Suite row `restart`: after a restart and a start, twice over, the agent has one session and one
 place in the launcher's program. A launcher whose stand-in plays no restart skips it, saying so.
