@@ -38,7 +38,9 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			unit := &fakeEngineUnit{job: spec.ServiceJob{Enabled: c.enabled}, manager: c.manager}
-			engineHere(t, &fakeDoor{}, unit)
+			door := &fakeDoor{}
+			engineHere(t, door, unit)
+			programHere(t, door, nil)
 			swap(t, &launchdHere, true)
 			dryRun(t, c.dry)
 			d := paths.Dirs{State: t.TempDir(), Config: t.TempDir()}

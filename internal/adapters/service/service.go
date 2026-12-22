@@ -245,21 +245,24 @@ func (h Host) plan(label string, body []byte) (gp.Plan, error) {
 // readable by others, is made the owner's alone first, as go-proc/service
 // takes no other.
 func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
-	if err := h.ours(u.Label); err != nil {
-		return err
-	}
-	p, err := unitPlan(u)
-	if err != nil {
-		return err
-	}
-	if err := logFolder(u.Log); err != nil {
-		return err
-	}
-	return gp.Install(ctx, p, h.runner(u.Label))
+	return h.withUnit(ctx, u, gp.Install)
 }
 
 // Enable writes u's unit for the next login and starts and stops nothing.
 func (h Host) Enable(ctx context.Context, u spec.ServiceUnit) error {
+	return h.withUnit(ctx, u, gp.Enable)
+}
+
+// Disable has label not start at login, and starts and stops nothing.
+func (h Host) Disable(ctx context.Context, label string) error {
+	return h.withLabel(ctx, label, gp.Disable)
+}
+
+// act is one of go-proc/service's writes over a plan.
+type act func(context.Context, gp.Plan, gp.Runner) error
+
+// withUnit does do with u's plan, its log folder made first.
+func (h Host) withUnit(ctx context.Context, u spec.ServiceUnit, do act) error {
 	if err := h.ours(u.Label); err != nil {
 		return err
 	}
@@ -270,11 +273,11 @@ func (h Host) Enable(ctx context.Context, u spec.ServiceUnit) error {
 	if err := logFolder(u.Log); err != nil {
 		return err
 	}
-	return gp.Enable(ctx, p, h.runner(u.Label))
+	return do(ctx, p, h.runner(u.Label))
 }
 
-// Disable has label not start at login, and starts and stops nothing.
-func (h Host) Disable(ctx context.Context, label string) error {
+// withLabel does do with the plan that names label alone.
+func (h Host) withLabel(ctx context.Context, label string, do act) error {
 	if err := h.ours(label); err != nil {
 		return err
 	}
@@ -282,7 +285,7 @@ func (h Host) Disable(ctx context.Context, label string) error {
 	if err != nil {
 		return err
 	}
-	return gp.Disable(ctx, p, h.runner(label))
+	return do(ctx, p, h.runner(label))
 }
 
 // logFolder makes log's folder, which the system does not make, and the log
@@ -319,14 +322,7 @@ func ownersLog(log string) error {
 // Remove has the system drop label, ending its process, and removes its
 // unit file.
 func (h Host) Remove(ctx context.Context, label string) error {
-	if err := h.ours(label); err != nil {
-		return err
-	}
-	p, err := h.plan(label, nil)
-	if err != nil {
-		return err
-	}
-	return gp.Remove(ctx, p, h.runner(label))
+	return h.withLabel(ctx, label, gp.Remove)
 }
 
 // Restart ends label's process and runs it again. On macOS go-proc/service

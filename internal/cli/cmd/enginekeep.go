@@ -73,6 +73,23 @@ func runDisabled(ctx context.Context, d paths.Dirs, l spec.Service, label string
 	return 0
 }
 
+// loadUnit installs unit, so it runs now and at every login, stopping
+// first an Engine that runs with no unit.
+func loadUnit(ctx context.Context, d paths.Dirs, l spec.Service, unit spec.ServiceUnit, installed bool) int {
+	if code := notAnAgents(unit.Label); code != 0 {
+		return code
+	}
+	if code := stopLoose(ctx, d, installed); code != 0 {
+		return code
+	}
+	con.Change("load %s  at login, and now", unit.Label)
+	con.Info("%s", con.Note(loginItemLine()))
+	if err := l.Install(ctx, unit); err != nil {
+		return ui.Die("could not load %s: %v", unit.Label, err)
+	}
+	return 0
+}
+
 // ensureEngine installs the Engine's unit where the host holds none or it
 // changed, and runs it again when project's watch is stale, as after an
 // upgrade. keep leaves an Engine that runs as it is, saying so where its unit
@@ -109,17 +126,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) 
 	}
 	switch why := engine.Stale(job); {
 	case !job.Installed || changed:
-		if code := notAnAgents(label); code != 0 {
-			return code
-		}
-		if code := stopLoose(ctx, d, job.Installed); code != 0 {
-			return code
-		}
-		con.Change("load %s  at login, and now", label)
-		con.Info("%s", con.Note(loginItemLine()))
-		if err := l.Install(ctx, unit); err != nil {
-			return ui.Die("could not load %s: %v", label, err)
-		}
+		return loadUnit(ctx, d, l, unit, job.Installed)
 	case why != "":
 		if code := notAnAgents(label); code != 0 {
 			return code

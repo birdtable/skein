@@ -113,6 +113,10 @@ func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error)
 	return f.job, f.stateErr
 }
 
+func (f *fakeEngineUnit) UnitFile(label string) (string, error) {
+	return "/box/" + label + ".plist", nil
+}
+
 func (f *fakeEngineUnit) Manager() spec.ServiceManager { return f.manager }
 
 func (f *fakeEngineUnit) Enable(context.Context, spec.ServiceUnit) error {
