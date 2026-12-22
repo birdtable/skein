@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/edges"
@@ -26,6 +27,9 @@ func refuseCheckout(ctx context.Context, clone string) error {
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.GitRead = edges.WrapGit(gitread.DefaultBranch{}, recorder)
 	d, _ := readDirs() //nolint:errcheck // a home not read reads no global config
+	if d.Cache != "" {
+		gitread.KeepIn(filepath.Join(d.Cache, "_machine", "git")) // a command finds what the last one read of a clone
+	}
 	spec.RegisterHooks(edges.WrapHooks(gitread.HookPort{Home: d.Home, Path: getenv("PATH")}, recorder))
 	spec.Wired.SetHookReads(gitread.ArmReads{Home: d.Home})
 	phase.Wire() // a project's phase, read from its remote, as the view reads it

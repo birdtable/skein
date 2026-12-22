@@ -164,6 +164,11 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		e[runcost.TraceEnv] = "1"
 		return clitest.RunIn(t, filepath.Dir(roster), e, args...) // the folder init wrote the roster in, where run runs
 	}
+	if r := traced("status"); r.Code > 1 { // the first command reads each clone with git, and those measured find what it kept
+		t.Fatalf("status: exit %d:\n%s", r.Code, r.Out())
+	} else if n := perf.TraceCounts(r.Stderr)[perf.GitReads]; n == 0 {
+		t.Fatal("the first status read no clone with git, so the reads of those after it say nothing")
+	}
 	out := perf.Run{Agents: s.Agents, Days: s.Days}
 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
 		out.Costs = append(out.Costs, served(ctx, t, client, traced, args))
