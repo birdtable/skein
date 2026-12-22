@@ -50,6 +50,10 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
 		}
 	}
+	ends := processEnds(ctx)
+	if ends != nil {
+		triggers = append(triggers, ends.Trigger)
+	}
 	// the lines the round before printed, which this one does not print again
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
@@ -83,6 +87,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		con.Log("")
 		con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 		told = fl.printRound(p, told)
+		fl.watchEnds(ctx, ends)
 		plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 		endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg)
 		rd.Step("feed")
