@@ -1,5 +1,7 @@
 package ui
 
+import "sync/atomic"
+
 // The five words a run can end on, from the shared design system, word for
 // word.
 //
@@ -74,8 +76,9 @@ func (e Ending) What() string { return e.what }
 
 // Ended is the ending this run printed, if it printed one: what the run log
 // keeps, so `runs` shows the word the run ended on rather than one guessed
-// from its exit code.
-var Ended *Ending
+// from its exit code. Any goroutine may print one, so it is read and set
+// whole.
+var Ended atomic.Pointer[Ending] //nolint:gochecknoglobals // what this run ended on, for the run log
 
 // Print writes the closing word, last, after everything else, the dry run's
 // footer included.
@@ -86,7 +89,7 @@ func (e Ending) Print() {
 	if e.word == "" {
 		return
 	}
-	Ended = &e
+	Ended.Store(&e)
 	s := current()
 	if !s.EndsBlank() {
 		s.Log("")

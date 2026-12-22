@@ -56,14 +56,15 @@ func Needed(format string, a ...any) int {
 	return 1
 }
 
-// Died is the last failure Die printed, for the run log.
-var Died string
+// Died is the last failure Die printed, as the ending it is in the run log.
+var Died atomic.Pointer[Ending] //nolint:gochecknoglobals // what this run stopped on, for the run log
 
 // Die prints a failure, and under it the next step where one is known, and
 // returns the exit code 1.
 func Die(format string, a ...any) int {
 	msg := plain(format, a)
-	Died = msg
+	e := Failed(msg)
+	Died.Store(&e)
 	toErr(block("error: ", current().Bad, msg))
 	if next := nextStep(msg, os.Geteuid(), os.Args); next != "" {
 		toErr(block("", current().Note, next))

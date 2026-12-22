@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -153,9 +154,18 @@ func callerOf(ctx context.Context) string {
 	return caller()
 }
 
+// callerUnread is who runs work that names no caller in a process of several
+// fleets. No agent can have the name, since a roster refuses it with its
+// space, and it is not the operator's, so a check of who asks refuses it.
+const callerUnread = "caller unread"
+
 // caller is who runs this command: the agent whose session it is, or the
-// operator.
+// operator. A process of several fleets is no agent's session and no
+// person's command, so there it is callerUnread.
 func caller() string {
+	if environ.Several() {
+		return callerUnread
+	}
 	if a := agentEnv(); a != "" {
 		return a
 	}

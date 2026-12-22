@@ -30,6 +30,7 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}
+	fl = askedBy(ctx, fl)
 	args := map[string]string{argAgent: t.Agent.Name, "hold": strconv.FormatBool(t.Hold)}
 	return handLife(ctx, fl, lifeStandDown, args, func() error { return standDown(ctx, fl, t) })
 }
@@ -64,6 +65,7 @@ func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}
+	fl = askedBy(ctx, fl)
 	defer fl.round(ctx)()
 	args := map[string]string{argAgent: t.Agent.Name, "resume": strconv.FormatBool(resume)}
 	return handLife(ctx, fl, lifeStart, args, func() error { return startAgain(ctx, fl, t, resume) })

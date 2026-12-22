@@ -19,7 +19,7 @@ func wakeable(fl *crew, name string) int {
 		fl.read(context.Background()) //nolint:forbidigo // the command's own root, as send's other reads
 		return fl.World.Observed[name].Held
 	}
-	if why := lifecycle.WokenByRefusal(fl.Roster.Source(), fl.Roster.Path(), caller(), name, running); why != "" {
+	if why := lifecycle.WokenByRefusal(fl.Roster.Source(), fl.Roster.Path(), fl.By, name, running); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	return 0

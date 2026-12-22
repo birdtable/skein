@@ -8,6 +8,7 @@ package root
 // spool's.
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/runrecord"
@@ -76,11 +77,7 @@ func (j *journal) finish(code int) {
 // closing is the closing word and sentence the run printed, the failure it
 // stopped on where it printed none, or nothing.
 func closing() (word, what string) {
-	switch {
-	case ui.Ended != nil:
-		return ui.Ended.Word(), ui.Ended.What()
-	case ui.Died != "":
-		e := ui.Failed(ui.Died)
+	if e := cmp.Or(ui.Ended.Load(), ui.Died.Load()); e != nil {
 		return e.Word(), e.What()
 	}
 	return "", ""

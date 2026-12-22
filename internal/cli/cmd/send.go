@@ -212,7 +212,7 @@ func declared(fl *crew, name string) int {
 	if _, ok := fl.Roster.Agent(name); ok {
 		return 0
 	}
-	if why := owners.New(fl.Dirs).Refusal(fl.Roster, name, caller()); why != "" { // another project's agent
+	if why := owners.New(fl.Dirs).Refusal(fl.Roster, name, fl.By); why != "" { // another project's agent
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	return ending.As(ending.Usage, ui.Die("%s declares no agent called %s", fl.Roster.Project, name))

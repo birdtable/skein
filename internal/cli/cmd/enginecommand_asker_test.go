@@ -147,3 +147,54 @@ func TestCommandsSideBySideTellOnlyTheirOwnCaller(t *testing.T) { //nolint:paral
 		}
 	}
 }
+
+// A start team hands the worker is in the ledger as the agent's that ran
+// team, though the act opens the fleet again for itself.
+//
+// What it costs when this fails: the ledger says the operator started an
+// agent that another agent did, and nobody finds who changed the team.
+func TestAStartTeamHandsOverIsItsCallers(t *testing.T) { //nolint:paralleltest // serial: engined swaps EngineDoor and con.DryRun()
+	p, _ := engined(t, nil)
+	shown := plan.Plan{Project: "acme", Actions: []plan.Action{{Agent: "builder", Do: lifeStart}}}
+	var got spec.EngineApplied
+	out, _ := capture(t, func() int {
+		got = doCommand(t.Context(), p.file, spec.EngineCommand{
+			Command: lifeStart, Caller: "hub", Fleet: "acme", Plan: shown.Digest(),
+			Args: map[string]string{argAgent: "builder", "resume": "false"},
+		})
+		return got.Code
+	})
+	ls, _, err := ledger.Read(envDirs(t), "acme")
+	if err != nil || got.Code != 0 || len(p.starts()) != 1 {
+		t.Fatalf("start: %+v, starts %v, ledger %v\n%s", got, p.starts(), err, out)
+	}
+	n := 0
+	for _, l := range ls {
+		if l.Action != ledger.Started {
+			continue
+		}
+		if n++; l.By != "hub" {
+			t.Errorf("the start is by %q, want hub: %+v", l.By, l)
+		}
+	}
+	if n != 1 {
+		t.Errorf("the ledger holds %d starts, want 1: %+v", n, ls)
+	}
+}
+
+// A fleet opened in a process of several, with no Command to name who asks,
+// is nobody's: not the operator's, whose word passes every check.
+//
+// What it costs when this fails: work that lost its caller inside the Engine
+// wakes any agent and is kept in the ledger as a person's.
+func TestAFleetOpenedForNobodyIsNotAPersons(t *testing.T) { //nolint:paralleltest // serial: it says the process works for several fleets
+	p := newProject(t, keepsRoster)
+	t.Cleanup(environ.MustBeCarried())
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatal(code)
+	}
+	if fl.By != callerUnread {
+		t.Errorf("the fleet is opened for %q, want %q", fl.By, callerUnread)
+	}
+}
