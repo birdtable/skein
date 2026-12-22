@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -27,7 +29,7 @@ import (
 // worker read too long ago.
 func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	t.Parallel()
-	run, kept, w := keptFleet(t)
+	run, kept := keptFleet(t)
 	r := run("send", "agent07", "the tests are green")
 	if !strings.Contains(r.Out(), "what runs, as the Engine's worker read it") {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
@@ -43,7 +45,9 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	if r := run("status", "--json"); !strings.Contains(r.Stdout, `"reading": {`) || strings.Contains(r.Stdout, "as the Engine read it") {
 		t.Errorf("status --json carries no reading it answered from, or says its line among the JSON: exit %d:\n%s", r.Code, r.Out())
 	}
-	w.Stop()
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
+	}
 
 	// with no worker the reading ages: past spec.ReadingStaleAfter status
 	// says so first and reads live, and a send no longer plans from it
@@ -55,12 +59,14 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 			break
 		}
 		if time.Now().After(end) {
-			t.Fatalf("status never said the Engine's reading was stale within 30s of the worker's stop:\n%s", r.Out())
+			t.Fatalf("status never said the Engine's reading was stale within 30s of the fleet's down:\n%s", r.Out())
 		}
 	}
-	stale(t, kept, time.Minute)
+	// past the 2 minutes the Engine's agent rows can vouch for a world
+	// (loop.KeptStill), however long the case took to get here
+	stale(t, kept, 3*time.Minute)
 	if r := run("send", "agent07", "the tests are green"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
-		t.Errorf("a send with the world kept a minute ago planned\n%s\nwant it read live:\n%s", r.Out(), fromKept)
+		t.Errorf("a send with the world kept 3 minutes ago planned\n%s\nwant it read live:\n%s", r.Out(), fromKept)
 	}
 	if err := os.Remove(kept); err != nil {
 		t.Fatal(err)
@@ -110,10 +116,12 @@ func firstLine(s string) string {
 }
 
 // keptFleet is a machine with the roster of builder and 30 on-demand
-// agents, each with a folder in skein's state, and the Engine's worker on
-// its fleet, once that worker has kept a world and weighed the folders:
-// how to run skein there, the kept world's file and the worker.
-func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string, *clitest.Process) {
+// agents, each with a folder in skein's state, handed to the Engine, once
+// its worker has kept a world a send plans from and weighed the folders: how
+// to run skein there, and the kept world's file. The first round's world is
+// not that one: the worker says who orchestrates the fleet and what it was
+// given after it, each a ledger line, which the next round's world has read.
+func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -150,18 +158,51 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string, *clit
 	}
 	cache := filepath.Join(env["XDG_CACHE_HOME"], "skein", "tidy") // skein's cache folder, the case's own
 	kept, weighed := filepath.Join(cache, "observed.json"), filepath.Join(cache, "agents-disk.json")
-	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", roster)
+	log := keptByTheEngine(t, dir, env, run)
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
-	for _, f := range []string{kept, weighed} {
-		for end := time.Now().Add(30 * time.Second); ; <-tick.C {
-			if _, err := os.Stat(f); err == nil {
-				break
-			}
+	for what, ok := range map[string]func() bool{
+		"weighed the agents' folders":        func() bool { _, err := os.Stat(weighed); return err == nil },
+		"kept a world level with the ledger": func() bool { return levelWith(kept, enginetest.Ledger(t, env, "tidy")) },
+	} {
+		for end := time.Now().Add(30 * time.Second); !ok(); <-tick.C {
 			if time.Now().After(end) {
-				t.Fatalf("the Engine wrote no %s within 30s:\n%s", filepath.Base(f), w.Out())
+				t.Fatalf("the Engine had not %s within 30s:\n%s\nthe ledger:\n%s", what, log(), enginetest.Ledger(t, env, "tidy"))
 			}
 		}
 	}
-	return run, kept, w
+	return run, kept
+}
+
+// levelWith is whether the world kept at path was read with every line of
+// ledger that is not a watch's own, a send planning from no other, the
+// line of what the fleet was given among them: the first round writes that
+// one last, and its world is level with the ledger until it does.
+func levelWith(path, ledger string) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var world struct {
+		Lines int `json:"lines"`
+	}
+	lines := strings.Split(strings.TrimSpace(ledger), "\n")
+	if json.Unmarshal(b, &world) != nil || world.Lines > len(lines) {
+		return false
+	}
+	given := false
+	for i, l := range lines {
+		var line struct {
+			Action string `json:"action"`
+		}
+		if json.Unmarshal([]byte(l), &line) != nil {
+			return false
+		}
+		if i < world.Lines {
+			given = given || line.Action == spec.LedgerGiven
+		} else if line.Action != spec.LedgerWatch {
+			return false
+		}
+	}
+	return given
 }

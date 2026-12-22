@@ -220,8 +220,8 @@ linters:
           # slot lib-toml-read begin
           files: ["$all"]
           # skein: go-toml/v2 is the one TOML library, reading and editing
-          # both; the longer allow wins in lax mode. tomlimport_test.go holds its importers
-          # to a list that only shrinks, and the toml rule below denies BurntSushi/toml.
+          # both; the longer allow wins in lax mode. domain-pure keeps it out of
+          # internal/domain, and the toml rule below denies BurntSushi/toml.
           list-mode: lax
           allow:
             - github.com/pelletier/go-toml/v2
@@ -233,8 +233,8 @@ linters:
           # slot lib-toml-edit begin
           files: ["$all"]
           # skein: go-toml/v2 is the one TOML library, reading and editing
-          # both; the longer allow wins in lax mode. tomlimport_test.go holds its importers
-          # to a list that only shrinks, and the toml rule denies BurntSushi/toml.
+          # both; the longer allow wins in lax mode. domain-pure keeps it out of
+          # internal/domain, and the toml rule denies BurntSushi/toml.
           list-mode: lax
           allow:
             - github.com/pelletier/go-toml/v2
@@ -657,6 +657,16 @@ linters:
             - github.com/birdtable/skein/internal/adapters/notify
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        adapter-probe:
+          list-mode: lax
+          files: ["**/internal/adapters/probe/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/probe
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-proc:
           list-mode: lax
           files: ["**/internal/adapters/proc/**", "!$test"]
@@ -810,6 +820,8 @@ linters:
               desc: "L3 domain: a rule reads no file, folder or environment; its caller hands the value in"
             - pkg: github.com/birdtable/go-files/write
               desc: "L3 domain: a rule writes no file; a store under internal/facts does"
+            - pkg: github.com/pelletier/go-toml
+              desc: "L3 domain: a rule reads no TOML; kernel/tomllines makes the file a spec.Doc and its caller hands that in"
         layer-application:
           list-mode: lax
           files: ["**/internal/app/**", "**/internal/engine/orchestrator/anchoring/*.go", "**/internal/engine/orchestrator/loop/*.go", "**/internal/jobs/*.go", "**/internal/plan/*.go", "**/internal/report/*.go", "**/internal/talk/*.go", "**/internal/view/read/*.go", "**/internal/watch/*.go", "!$test"]
@@ -871,7 +883,7 @@ linters:
             - github.com/birdtable/skein/schema
         os-exec:
           list-mode: lax
-          files: ["$all", "!$test", "!**/internal/adapters/forge/github/*.go", "!**/internal/adapters/forge/github/shim/*.go", "!**/internal/adapters/hatch/*.go", "!**/internal/adapters/hookrun/*.go", "!**/internal/adapters/launcher/ssh/*.go", "!**/internal/adapters/launcher/superset/*.go", "!**/internal/adapters/launcher/tmux/*.go", "!**/internal/adapters/machine/*.go", "!**/internal/adapters/proc/*.go", "!**/internal/adapters/runtime/claude/*.go", "!**/internal/adapters/runtime/codex/*.go", "!**/internal/adapters/service/*.go", "!**/internal/engine/host/worker/*.go", "!**/internal/machine/*.go", "!**/internal/tooling/clitest/*.go", "!**/internal/tooling/gate/*.go", "!**/internal/tooling/hookbench/*.go", "!**/internal/tooling/isolate/*.go", "!**/internal/tooling/standin/*.go"]
+          files: ["$all", "!$test", "!**/internal/adapters/forge/github/*.go", "!**/internal/adapters/forge/github/shim/*.go", "!**/internal/adapters/hatch/*.go", "!**/internal/adapters/hookrun/*.go", "!**/internal/adapters/launcher/ssh/*.go", "!**/internal/adapters/launcher/superset/*.go", "!**/internal/adapters/launcher/tmux/*.go", "!**/internal/adapters/machine/*.go", "!**/internal/adapters/probe/*.go", "!**/internal/adapters/proc/*.go", "!**/internal/adapters/runtime/claude/*.go", "!**/internal/adapters/runtime/codex/*.go", "!**/internal/adapters/service/*.go", "!**/internal/engine/host/worker/*.go", "!**/internal/machine/*.go", "!**/internal/tooling/clitest/*.go", "!**/internal/tooling/gate/*.go", "!**/internal/tooling/hookbench/*.go", "!**/internal/tooling/isolate/*.go", "!**/internal/tooling/standin/*.go"]
           deny:
             - pkg: os/exec
               desc: "R8: a program starts only from a package gate/runs.txt names, through its launcher or runtime (AGENTS.md)"
@@ -1445,6 +1457,10 @@ linters:
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/facts/event' is not allowed
+      # cli/cmd -> facts/roster/edit
+      - path: (^|/)internal/cli/cmd/[^/]+\.go$
+        linters: [depguard]
+        text: github\.com/birdtable/skein/internal/facts/roster/edit' is not allowed
       # cli/cmd -> machine
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]

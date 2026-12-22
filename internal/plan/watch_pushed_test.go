@@ -3,6 +3,7 @@ package plan
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,8 +14,8 @@ import (
 )
 
 // A move starts a round only where the plan reads what moved: a ledger line
-// of any action but the watch's own, a guard's answer and the Engine's
-// keeping; a session's start, end, turn's end or wait; and the Engine's word
+// of any action but the watch's own, a guard's answer, a job's slot let go and
+// the Engine's keeping; a session's start, end, turn's end or wait; and the Engine's word
 // to read the fleet again. A tool call, a turn's start, a sample and the
 // rows a round writes start none, and the round's why names the agent.
 //
@@ -33,12 +34,14 @@ func TestAMoveStartsARoundOnlyWhereThePlanReadsIt(t *testing.T) {
 		{spec.Moved{Table: spec.MovedLedger, What: spec.LedgerWatch}, ""},
 		{spec.Moved{Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerDecision}, ""},
 		{spec.Moved{Table: spec.MovedLedger, What: spec.LedgerSwept}, ""},
+		{spec.Moved{Table: spec.MovedLedger, What: "job taken"}, ""},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolTurnEnd}, "changed: the session of builder-2, turn.end"},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolSessionEnd}, "changed: the session of builder-2, session.end"},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolToolBefore}, ""},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolTurnStart}, ""},
 		{spec.Moved{Table: "agent_state"}, ""},
 		{spec.Moved{Table: "holds"}, ""},
+		{spec.Moved{Table: spec.MovedReading}, "a read found the reading stale"},
 		{spec.Moved{}, "the Engine: read the whole fleet again"},
 	} {
 		why, ok := Reads(c.m)
@@ -72,18 +75,19 @@ func TestTheWatchFollowsTheEnginesStreamAndFollowsItAgain(t *testing.T) {
 			streams <- s
 			return s, nil
 		}
-		trigger := Pushed(ctx, follow, "acme", time.Second, nil)
+		trigger := Pushed(ctx, follow, "acme", time.Second, nil, nil)
 		first := <-streams
 		first <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolToolAfter, Cursor: spec.StreamCursor{Run: "r", Seq: 1}}
 		first <- spec.Moved{Project: "tidy", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerStarted, Cursor: spec.StreamCursor{Run: "r", Seq: 2}}
 		first <- spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerParked, Cursor: spec.StreamCursor{Run: "r", Seq: 3}}
 		close(first)
-		ch := make(chan string, 8)
+		ch := make(chan Event, 8)
 		go trigger(ctx, ch)
-		want := []string{"changed: hub parked", "the Engine's stream ended", "the Engine's stream could not be followed: skein-engine is down"}
+		want := []Event{{Agent: "hub", What: spec.LedgerParked, Why: "changed: hub parked"},
+			{Why: "the Engine's stream ended"}, {Why: "the Engine's stream could not be followed: skein-engine is down"}}
 		for _, w := range want {
 			if got := <-ch; got != w {
-				t.Fatalf("fired %q, want %q", got, w)
+				t.Fatalf("fired %+v, want %+v", got, w)
 			}
 		}
 		<-streams
@@ -94,7 +98,7 @@ func TestTheWatchFollowsTheEnginesStreamAndFollowsItAgain(t *testing.T) {
 		}
 		select {
 		case got := <-ch:
-			t.Errorf("fired %q with nothing moved", got)
+			t.Errorf("fired %+v with nothing moved", got)
 		default:
 		}
 	})
@@ -124,9 +128,9 @@ func TestAFleetWhereNothingMovesRunsNoRoundBetweenSafetyRounds(t *testing.T) {
 				follow := func(context.Context, spec.StreamCursor) (<-chan spec.Moved, error) { return stream, nil }
 				var mu sync.Mutex
 				rounds := 0
-				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "acme", time.Second, nil)}, Gap: Gap,
+				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "acme", time.Second, nil, nil)}, Gap: Gap,
 					Every: func() time.Duration { return c.every },
-					Round: func(context.Context, string) (Plan, error) { mu.Lock(); rounds++; mu.Unlock(); return Plan{}, nil }}
+					Round: func(context.Context, Wake) (Plan, error) { mu.Lock(); rounds++; mu.Unlock(); return Plan{}, nil }}
 				done := make(chan error)
 				go func() { done <- w.Run(ctx) }()
 				for i := range 25 * 60 / 5 { // 25 minutes of an agent at work, a move every 5 s
@@ -212,10 +216,11 @@ func TestAnEndInOneFleetWakesAnotherFleetsQueueWithinASecond(t *testing.T) {
 				follow := func(context.Context, spec.StreamCursor) (<-chan spec.Moved, error) { return stream, nil }
 				var waiting atomic.Bool
 				rounds := make(chan string, 4)
-				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "tidy", time.Second, waiting.Load)}, Gap: Gap,
+				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "tidy", time.Second, waiting.Load, nil)}, Gap: Gap,
 					Every:  func() time.Duration { return NoFloor },
 					Rounds: func(_ string, p Plan, _ error) { waiting.Store(p.OnMachineRoom()) },
-					Round: func(_ context.Context, why string) (Plan, error) {
+					Round: func(_ context.Context, wake Wake) (Plan, error) {
+						why := wake.Why
 						rounds <- why
 						return c.plan, nil
 					}}
@@ -250,4 +255,34 @@ func mustFree(t *testing.T, m spec.Moved) string {
 		t.Fatalf("%+v frees nothing", m)
 	}
 	return why
+}
+
+// Every event of the fleet's agents is told as it comes, a tool call among
+// them, which starts no round, each close of one and the Engine's word that
+// some were lost; another fleet's, any other ledger line and the fleet's own
+// event are not.
+//
+// What it costs when this fails: an agent at work is read for a silence it
+// never kept, each of its tool calls runs a round, or the audit counts a
+// session skein closed as an end no event told.
+func TestAnEventThatStartsNoRoundIsStillHeard(t *testing.T) {
+	t.Parallel()
+	moves := make(chan spec.Moved, 8)
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolToolBefore}
+	moves <- spec.Moved{Project: "tidy", Table: spec.MovedEvents, Agent: "web", What: spec.SpoolToolBefore}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerWatch}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, What: spec.SpoolSample}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "core", What: spec.SpoolTurnEnd}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "docs", What: spec.LedgerClosed}
+	moves <- spec.Moved{Project: "acme"}
+	close(moves)
+	var heard []string
+	ch := make(chan Event, 8)
+	relay(t.Context(), moves, told{project: "acme", heard: func(m spec.Moved) { heard = append(heard, m.Agent+" "+m.What) }}, &spec.StreamCursor{}, ch)
+	if want := []string{"hub tool.before", "core turn.end", "docs closed", " "}; !slices.Equal(heard, want) {
+		t.Errorf("heard %q, want %q", heard, want)
+	}
+	if e := <-ch; e.Agent != "core" || len(ch) != 3 { // the close, the loss and the stream's end are the others
+		t.Errorf("a round for %+v and %d more, want core's turn and 3", e, len(ch))
+	}
 }

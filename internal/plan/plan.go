@@ -23,7 +23,6 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
@@ -84,6 +83,8 @@ type Agent struct {
 	// since 10:52Z until 11:22Z"), "" when they have not: its
 	// idle stand-down and its park for room are held while it is set.
 	WithYou string
+	// WithYouUntil is when that focus lapses, zero where it is not known.
+	WithYouUntil time.Time
 	// Asleep is an agent an idle stand-down holds (the holds table):
 	// asked, or down. Down, it is on-demand: start NAME wakes it.
 	Asleep bool
@@ -313,6 +314,7 @@ type Observed struct {
 	// they could not be read.
 	Holding       []statecontract.Holder
 	OwnPID        int
+	OwnStart      string // when OwnPID started, as its binding records it
 	HoldersUnread string
 }
 
@@ -482,10 +484,13 @@ type Plan struct {
 	due []Due
 }
 
-// A Due is a time a rule comes due on its own, and the round's why then.
+// A Due is a time a rule comes due on its own, for which agent, and the
+// round's why then. Rule is one of spec's clocked rules.
 type Due struct {
-	At  time.Time
-	Why string
+	Agent string
+	Rule  string
+	At    time.Time
+	Why   string
 }
 
 // Schema is the plan's --json shape.
@@ -543,26 +548,6 @@ func (p Plan) Next() *time.Time {
 	}
 	return next
 }
-
-// NextDue is the earliest time the plan changes on its own, with nothing
-// else happening, and the round's why then: a held start's lift (Next), or
-// a rule on a clock (an idle agent parkable for a start that waits on
-// room, a restart held back by restart_after or the restart gap, an
-// agent's stall). Nil where nothing waits on a time.
-func (p Plan) NextDue() (*time.Time, string) {
-	next, why := p.Next(), "a held start's limit reset"
-	for _, d := range p.due {
-		if next == nil || d.At.Before(*next) {
-			at := d.At
-			next, why = &at, d.Why
-		}
-	}
-	return next, why
-}
-
-// AddDue keeps d in p's due, for a rule on a clock a caller weighs after
-// the plan is made: a stall the watch finds once StallAfter has passed.
-func (p *Plan) AddDue(d Due) { p.due = append(p.due, d) }
 
 // atPrompt is whether a parent's session is past its brief: running and
 // not starting. Unknown is not at its prompt (R5).
@@ -638,6 +623,8 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 	keep(&p, w, byName)
 	if w.NoList == "" {
 		room(&p, w, byName, now)
+		sleepsDue(&p, w, byName, now)
+		focusesDue(&p, w, now)
 	}
 	carryAccounts(&p, w, pick)
 	return p
@@ -652,10 +639,10 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 		act, ok, revival := classify(w, a, w.Observed[a.Name], now)
 		act, gapEnds := w.bound(act, a, w.Observed[a.Name], now)
 		if !revival.IsZero() {
-			p.due = append(p.due, Due{At: revival, Why: a.Name + " reaches restart_after, down with live work"})
+			p.due = append(p.due, Due{Agent: a.Name, Rule: spec.ClockRestart, At: revival, Why: a.Name + " reaches restart_after, down with live work"})
 		}
 		if !gapEnds.IsZero() {
-			p.due = append(p.due, Due{At: gapEnds, Why: a.Name + "'s restart gap ends"})
+			p.due = append(p.due, Due{Agent: a.Name, Rule: spec.ClockRestartGap, At: gapEnds, Why: a.Name + "'s restart gap ends"})
 		}
 		switch {
 		case !ok:
@@ -968,11 +955,7 @@ const ParkedNote = statecontract.ParkedNote
 // config, which the start records, keeps its idle_timeout), and never one
 // whose idle start could not be read (R5).
 func sleepy(a Agent, o Observed, now time.Time) (string, bool) {
-	limit, ok := formation.ParseDuration(a.Effective.IdleTimeout)
-	switch {
-	case !ok || a.Adopted || a.Instance || a.Named || o.State != statecontract.Idle || o.IdleSince.IsZero() || o.StoodDownRefused || o.Limited:
-		return "", false
-	case now.Sub(o.IdleSince) < limit:
+	if at, ok := sleepAt(a, o); !ok || now.Before(at) {
 		return "", false
 	}
 	return fmt.Sprintf("idle %s, past its idle_timeout of %s: asks it to stand down, and holds it asleep",

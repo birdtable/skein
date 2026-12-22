@@ -39,23 +39,28 @@ type gitWriteEdge struct {
 // Unwrap is the git write it records, for a check of how it was built.
 func (w *gitWriteEdge) Unwrap() workspace.GitWrite { return w.g }
 
+// act is a write recorded, refused once ctx's step may act no more.
+func (w *gitWriteEdge) act(ctx context.Context, op, target string, fn func(context.Context) (Sent, error)) error {
+	return act(ctx, func(fn func() (Sent, error)) error { return w.r.CallContext(ctx, w.adapter, op, target, fn) }, fn)
+}
+
 // Clone is workspace.GitWrite's Clone, recorded.
 func (w *gitWriteEdge) Clone(ctx context.Context, url, dir string) error {
-	return w.r.CallContext(ctx, w.adapter, "clone", dir, func() (Sent, error) {
+	return w.act(ctx, "clone", dir, func(ctx context.Context) (Sent, error) {
 		return Sent{}, w.g.Clone(ctx, url, dir)
 	})
 }
 
 // WorktreeAdd is workspace.GitWrite's WorktreeAdd, recorded.
 func (w *gitWriteEdge) WorktreeAdd(ctx context.Context, main, dir, branch string, base workspace.Ref, create bool) error {
-	return w.r.CallContext(ctx, w.adapter, "worktree add", dir, func() (Sent, error) {
+	return w.act(ctx, "worktree add", dir, func(ctx context.Context) (Sent, error) {
 		return Sent{}, w.g.WorktreeAdd(ctx, main, dir, branch, base, create)
 	})
 }
 
 // Include is workspace.GitWrite's Include, recorded.
 func (w *gitWriteEdge) Include(ctx context.Context, main, dir string, files []string) (copied []string, err error) {
-	err = w.r.CallContext(ctx, w.adapter, "include", dir, func() (Sent, error) {
+	err = w.act(ctx, "include", dir, func(ctx context.Context) (Sent, error) {
 		copied, err = w.g.Include(ctx, main, dir, files)
 		return Sent{}, err
 	})
@@ -64,21 +69,21 @@ func (w *gitWriteEdge) Include(ctx context.Context, main, dir string, files []st
 
 // FastForward is workspace.GitWrite's FastForward, recorded.
 func (w *gitWriteEdge) FastForward(ctx context.Context, clone, branch, lock string) error {
-	return w.r.CallContext(ctx, w.adapter, "fast-forward", clone, func() (Sent, error) {
+	return w.act(ctx, "fast-forward", clone, func(ctx context.Context) (Sent, error) {
 		return Sent{}, w.g.FastForward(ctx, clone, branch, lock)
 	})
 }
 
 // UnflipBare is workspace.GitWrite's UnflipBare, recorded.
 func (w *gitWriteEdge) UnflipBare(ctx context.Context, clone, lock string) error {
-	return w.r.CallContext(ctx, w.adapter, "unflip bare", clone, func() (Sent, error) {
+	return w.act(ctx, "unflip bare", clone, func(ctx context.Context) (Sent, error) {
 		return Sent{}, w.g.UnflipBare(ctx, clone, lock)
 	})
 }
 
 // WorktreeRemove is workspace.GitWrite's WorktreeRemove, recorded.
 func (w *gitWriteEdge) WorktreeRemove(ctx context.Context, main, dir string) error {
-	return w.r.CallContext(ctx, w.adapter, "worktree remove", dir, func() (Sent, error) {
+	return w.act(ctx, "worktree remove", dir, func(ctx context.Context) (Sent, error) {
 		return Sent{}, w.g.WorktreeRemove(ctx, main, dir)
 	})
 }

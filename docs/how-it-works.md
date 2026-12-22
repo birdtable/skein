@@ -180,7 +180,8 @@ Engine runs again. The Engine asks its own door "are you up" every `door_every` 
 `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
 Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
 machine.toml, a time in whole seconds. `safety_round` is another: how often a fleet's worker runs
-a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none). `skein status` says when the fleet's worker last finished
+a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none).
+`silence_read` is how long a working agent goes unheard before it is read (`"2m"` unless set; `"off"` for never), and `audit_read` how often what the events said is held against Claude's own list, to count any that never came (`"6h"` unless set; `"off"` for never). `skein status` says when the fleet's worker last finished
 a round.
 
 **Where a worker's memory goes.** `worker_profile = "<folder>"` under `[engine]` in machine.toml, or `SKEIN_WORKER_PROFILE=<folder>` in the Engine's environment (which wins), makes each worker write its allocation profile into the folder as each round ends (`allocs-<time>.pprof`, the last 5 kept); unset, it writes nothing. Two profiles a round apart give that round: `go tool pprof -sample_index=alloc_space -top -base <earlier> <skein binary> <later>`.
@@ -247,6 +248,16 @@ list: `kept` since the time its worker started, or `held` since the time it was 
 fleet starts until the fleet is listed anew or the Engine starts again), and when its last round
 finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
+
+**One worker a fleet.** Every fleet has the same kind of worker, and one at a time. A fleet handed
+over with `skein up --apply --watch` has it from then on; any other gets it with its first `start`,
+`send` or other command that acts, and keeps it until the Engine stops. The worker sleeps until the
+Engine hands it a command, and the Engine tells it when the fleet is handed over: it makes rounds
+only from then until `skein down` takes the fleet back, which ends the worker, so a fleet nobody
+handed over is never reconciled. Such a fleet's
+commands each run from the roster and in the environment of the shell they were typed in; a fleet
+handed over runs them in the environment it was handed over with. A worker is replaced only when its
+fleet is handed over from another roster file or environment than the worker runs with.
 
 **The Engine's background jobs.** The door answers `GET /engine/jobs` with one row for each
 database's writer (the machine's, then each owned fleet's, named `writer skein`) and one for the

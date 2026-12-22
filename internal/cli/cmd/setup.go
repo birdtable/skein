@@ -228,9 +228,15 @@ func missingAddDirs(t *config.Tree) ([]addDir, error) {
 // and runtime's settings set now, without which a fleet on a private tmux
 // sees none of its agents. A profile's AWS_PROFILE stays the shell's.
 func launchdEnv(d paths.Dirs) map[string]string {
-	env := engine.Env(d.Home, os.Environ(), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...) //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
-	env["PATH"] = launchd().UnitPath(skeinPath(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program())                //nolint:forbidigo // as above
+	env := engine.Env(d.Home, os.Environ(), carriedVars()...)                                              //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
+	env["PATH"] = launchd().UnitPath(skeinPath(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program()) //nolint:forbidigo // as above
 	return env
+}
+
+// carriedVars is the launcher's and the runtime's settings, which a worker is
+// handed beside PATH, HOME and every XDG_ variable (launchdEnv).
+func carriedVars() []string {
+	return slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())
 }
 
 // rosterPath is f's file by its full path, as registerFor writes it.

@@ -12,7 +12,7 @@ import (
 // is a real timer, so a test runs it in a synctest bubble.
 func WaitFor(ctx context.Context, now func() time.Time, deadline time.Time, floor time.Duration, triggers []Trigger,
 	try func(ctx context.Context) (done bool, reason string, err error)) (string, bool, error) {
-	ch := make(chan string, 16)
+	ch := make(chan Event, 16)
 	tctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer func() {

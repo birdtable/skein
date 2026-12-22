@@ -96,7 +96,11 @@ func (w *Writer) eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
 		if err := insertEvent(ctx, tx, e, fields); err != nil {
 			return err
 		}
-		mark(ctx, spec.Moved{Table: eventsTable, Agent: e.Agent, What: e.Kind})
+		m := spec.Moved{Table: eventsTable, Agent: e.Agent, What: e.Kind, At: e.TS}
+		if e.Kind == spec.SpoolSessionStart {
+			m.Source = e.Str("source")
+		}
+		mark(ctx, m)
 		return nil
 	}, nil
 }

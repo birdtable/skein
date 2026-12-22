@@ -1,6 +1,8 @@
 package watch
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +42,7 @@ func TestEachFindingOnAClockComesDueAtItsTime(t *testing.T) {
 		{"a limited turn", limited, []spec.SpoolEvent{ev(0, spec.SpoolTurnStart, nil), limit}, t0.Add(3*time.Hour + 5*time.Minute), "reaches its limit's reset and resume_after"},
 		{"a stall", idle, []spec.SpoolEvent{ev(0, spec.SpoolTurnEnd, nil), ev(2, spec.SpoolTurnStart, map[string]any{"from": "shop-lead"})}, t0.Add(17 * time.Minute), "reaches stall_after with no event"},
 	} {
-		at, why := Due(c.a, c.events, t0.Add(2*time.Minute), Defaults)
+		at, why := firstDue(c.a, c.events, t0.Add(2*time.Minute), Defaults)
 		if !at.Equal(c.at) || why != c.why {
 			t.Errorf("%s: due %s %q, want %s %q", c.name, at, why, c.at, c.why)
 		}
@@ -48,13 +50,24 @@ func TestEachFindingOnAClockComesDueAtItsTime(t *testing.T) {
 		if sameFindings(before, then) {
 			t.Errorf("%s: what Assess finds does not change at its time: %+v", c.name, then)
 		}
-		if at, _ := Due(c.a, c.events, c.at, Defaults); !at.IsZero() {
+		if at, _ := firstDue(c.a, c.events, c.at, Defaults); !at.IsZero() {
 			t.Errorf("%s: due again at %s once its time has come", c.name, at)
 		}
 	}
-	if at, _ := Due(idle, []spec.SpoolEvent{ev(0, spec.SpoolTurnEnd, nil)}, t0.Add(2*time.Minute), Defaults); !at.IsZero() {
+	if at, _ := firstDue(idle, []spec.SpoolEvent{ev(0, spec.SpoolTurnEnd, nil)}, t0.Add(2*time.Minute), Defaults); !at.IsZero() {
 		t.Errorf("an idle agent with nothing on a clock comes due at %s", at)
 	}
+}
+
+// firstDue is the first of a's Clocks and why, without its name: zero where
+// none waits on a time after now.
+func firstDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) (time.Time, string) {
+	clocks := Clocks(a, events, now, th)
+	if len(clocks) == 0 {
+		return time.Time{}, ""
+	}
+	first := slices.MinFunc(clocks, func(a, b spec.Clocked) int { return a.At.Compare(b.At) })
+	return first.At, strings.TrimPrefix(first.Why, a.Name+" ")
 }
 
 // sameFindings is whether a and b are the same findings, each kind told to

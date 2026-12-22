@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Orphans are project's workspaces whose agent declared says is gone, and
@@ -73,6 +74,10 @@ func (s *Launcher) kept(ctx context.Context, project, agent, dir string, w works
 // still no terminal running in it. A workspace Superset holds without
 // skein's tag is outside skein, and is refused with ErrKept, untouched.
 func (s *Launcher) ArchiveOrphan(ctx context.Context, project string, o spec.Orphan) error {
+	return step.Act(ctx, func(ctx context.Context) error { return s.archiveOrphan(ctx, project, o) })
+}
+
+func (s *Launcher) archiveOrphan(ctx context.Context, project string, o spec.Orphan) error {
 	if o.Kept != "" {
 		return fmt.Errorf("%s: %s: %w", o.Name, o.Kept, spec.ErrKept)
 	}

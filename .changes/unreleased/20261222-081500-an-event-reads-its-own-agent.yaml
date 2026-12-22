@@ -1,0 +1,2 @@
+body: '- When one agent''s turn or session ends, skein now reads that agent alone and not the whole fleet, so an event costs the same in a fleet of thirty as in one of three. An agent the plan would start, stop or park is always read first.'
+time: 2026-12-22T08:15:00.000000+00:00

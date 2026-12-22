@@ -33,3 +33,16 @@ func Due(last time.Time, below bool, now time.Time, every, onFloor time.Duration
 	}
 	return ""
 }
+
+// Next is when Due next runs a prune by the clock alone: every past the
+// last, or onFloor past it while the disk is below its floor. Zero is now:
+// none has run yet.
+func Next(last time.Time, below bool, every, onFloor time.Duration) time.Time {
+	if last.IsZero() {
+		return time.Time{}
+	}
+	if below {
+		every = min(every, onFloor)
+	}
+	return last.Add(every)
+}

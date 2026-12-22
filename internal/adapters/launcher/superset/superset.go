@@ -18,6 +18,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/layout"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Launcher is the launcher through Superset's CLI. Each
@@ -585,6 +586,10 @@ func (s *Launcher) show(ctx context.Context, ws, term string) {
 // workspace something still holds is kept with its record, and ErrKept says
 // why (archive).
 func (s *Launcher) Retire(ctx context.Context, project string, h spec.Handle, settled spec.Settled) error {
+	return step.Act(ctx, func(ctx context.Context) error { return s.retire(ctx, project, h, settled) })
+}
+
+func (s *Launcher) retire(ctx context.Context, project string, h spec.Handle, settled spec.Settled) error {
 	if err := spec.CheckHandle(s.Name(), h); err != nil {
 		return err
 	}

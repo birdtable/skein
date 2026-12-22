@@ -122,6 +122,10 @@ same session.
     paths/    skein's own folders, an agent's binding file and its scratch
     spec/     what crosses the layers: Tri, a Command to host, a Git to read a clone through
     clock/    time as a value: the machine's, or a test's Fake
+    environ/  the environment and folder a fleet's work runs in, carried by its context, the
+              process's own where it carries none
+    step/     one round or Command bounded: a panic in any of its goroutines ends it alone, and
+              one past its limit is left behind, unable to act or to hold a lock
     seam/     the one shape every extension point takes: a small ordered registry
     nearest/  the one "Did you mean": the known key closest to a typo in a config file
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
@@ -147,9 +151,9 @@ same session.
 
 ## The rest
 
-    formation/   load.go (the file read), decode.go (its TOML, roster.Decoder), edit.go,
+    formation/   load.go (the file read), decode.go (its bytes, a Doc for roster.Build),
                  forward.go (domain/roster's names, as formation named them)
-    domain/roster/  roster.go (the file's shape, Read and Validate), starter.go (what init writes)
+    domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes)
     config/      load.go (every file, each key checked), effective.go (the merge), crowd.go
                  (check's warnings), suggest.go (the split), store.go (the hash and diff),
                  starters/ (the starter kinds, in the binary)

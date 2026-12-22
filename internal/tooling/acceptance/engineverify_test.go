@@ -11,9 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
-
-	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -29,8 +27,7 @@ import (
 // test, and no fleet is ever anchored, or one is and verify never says so.
 func TestVerifyListsTheGapAndTheAnchorTheRunningEngineMade(t *testing.T) {
 	t.Parallel()
-	dir, env, run := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
+	dir, env, run := fleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -47,16 +44,13 @@ func TestVerifyListsTheGapAndTheAnchorTheRunningEngineMade(t *testing.T) {
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil { // as up --apply --watch's hand-over has it
-		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
-	}
+	log := keptByTheEngine(t, dir, env, run)
 
 	// verifies is verify's first answer that says want, at the 2 minutes'
 	// end at the latest.
@@ -69,8 +63,7 @@ func TestVerifyListsTheGapAndTheAnchorTheRunningEngineMade(t *testing.T) {
 			}
 			select {
 			case <-ctx.Done():
-				log, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "watch.log"))
-				t.Fatalf("verify never said %q: exit %d:\n%s\nthe Engine said:\n%s\nthe worker's log:\n%s", want, r.Code, r.Out(), engine.Out(), log)
+				t.Fatalf("verify never said %q: exit %d:\n%s\nthe Engine said:\n%s\nthe worker's log:\n%s", want, r.Code, r.Out(), enginetest.Output(env), log())
 			case <-time.After(200 * time.Millisecond):
 			}
 		}
@@ -92,7 +85,5 @@ func TestVerifyListsTheGapAndTheAnchorTheRunningEngineMade(t *testing.T) {
 	if sent, err := os.ReadDir(to); err != nil || len(sent) != 1 {
 		t.Errorf("the anchor's folder holds %v, %v; want the one receipt sent", sent, err)
 	}
-	if r := engine.Stop(); r.Code != 0 {
-		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
-	}
+	enginetest.Stop(t, env)
 }

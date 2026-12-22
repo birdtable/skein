@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 var _ spec.Besider = (*Launcher)(nil)
@@ -14,6 +15,10 @@ var _ spec.Besider = (*Launcher)(nil)
 // a window is no session, so no listing counts it, and the session's own
 // pane, the one State reads, is left as it is.
 func (t *Launcher) Beside(ctx context.Context, h spec.Handle, dir string, env map[string]string, argv []string) error {
+	return step.Act(ctx, func(ctx context.Context) error { return t.beside(ctx, h, dir, env, argv) })
+}
+
+func (t *Launcher) beside(ctx context.Context, h spec.Handle, dir string, env map[string]string, argv []string) error {
 	if err := spec.CheckHandle(t.Name(), h); err != nil {
 		return err
 	}

@@ -41,9 +41,9 @@ type Mail interface {
 	Drop(project, agent, id, why string, at time.Time) error
 	Post(project, agent string, n Note) error
 	Kick(project, agent string, at time.Time) error
-	// Focus is, by agent, why the operator is with it, "" or no entry
-	// where not, with def the length of a focus typed with none.
-	Focus(project string, agents []string, now time.Time, def time.Duration) map[string]string
+	// Focus is, by agent, the operator's focus on it, no entry or none
+	// where it is not with it, with def the length of a focus typed with none.
+	Focus(project string, agents []string, now time.Time, def time.Duration) map[string]Focus
 	// Dropped and Released record a note taken out unread, and one
 	// delivered after a focus held it.
 	Dropped(project, agent string, n Note, why, by string, at time.Time)

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -152,7 +153,7 @@ func TestClaudesConfigDirIsSpecs(t *testing.T) {
 	if got := cmd.Env[spec.ConfigDirVar]; got != "/homes/work" {
 		t.Errorf("the start's env: %v", cmd.Env)
 	}
-	if !slices.Contains(env("/homes/work"), spec.ConfigDirVar+"=/homes/work") {
+	if !slices.Contains(env(environ.Env{}, "/homes/work"), spec.ConfigDirVar+"=/homes/work") {
 		t.Errorf("a call's env has no %s", spec.ConfigDirVar)
 	}
 }

@@ -9,6 +9,7 @@ package plan
 import (
 	"context"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -30,16 +31,16 @@ func Watchdog(state, fleet string, limit time.Duration, profile string) func(why
 	return RoundWatchdog(state, fleet, limit, profile)
 }
 
-// A Trigger watches one thing and says, on ch, why a round should run.
-// It returns when ctx ends.
-type Trigger func(ctx context.Context, ch chan<- string)
+// A Trigger watches one thing and says, on ch, what happened that a round
+// should run for. It returns when ctx ends.
+type Trigger func(ctx context.Context, ch chan<- Event)
 
 // Floor is the timer under every other trigger: a round at least this
 // often, whatever else fires.
 const Floor = 60 * time.Second
 
 // NoFloor is a Watcher's Every for no floor at all: [engine] safety_round
-// off, the rounds run only on a trigger or a held start's lift time.
+// off, the rounds run only on a trigger.
 const NoFloor time.Duration = -1
 
 // Gap is the least time between a round's end and the next one a trigger
@@ -48,23 +49,26 @@ const NoFloor time.Duration = -1
 // that the worker's Commands wait on. Triggers within it are one round.
 const Gap = 5 * time.Second
 
-// A Watcher runs a round, then waits for a trigger, the time the plan comes
-// due on its own (Plan.NextDue: a held start's lift, an idle agent
-// parkable), or the floor, and runs the next. Its timers are real, so a
-// test runs it in a synctest bubble.
+// A Watcher runs a round, then waits for a trigger or the floor, and runs
+// the next. A time the plan comes due on its own (Plan.Clocks) is a trigger's
+// to keep. Its timers are real, so a test runs it in a synctest bubble.
 type Watcher struct {
-	// Round plans and applies once, and returns the plan it applied.
-	Round    func(ctx context.Context, why string) (Plan, error)
+	// Round plans and applies once for what woke it, and returns the plan it
+	// applied.
+	Round    func(ctx context.Context, w Wake) (Plan, error)
 	Triggers []Trigger
-	Floor    time.Duration
+	// Aside, when set, is handed each event before it wakes a round, between
+	// rounds, and is true for one it dealt with itself, which wakes none.
+	Aside func(ctx context.Context, e Event) bool
+	Floor time.Duration
 	// Every, when set, is the floor read again before each wait: the
 	// safety round, machine.toml's [engine] safety_round or else the
 	// roster's [sweep] every, which a person may change while it runs.
 	// NoFloor turns the floor off; 0 keeps it as it was.
 	Every func() time.Duration
 	// Gap, when set, is the least time from a round's end to the next
-	// round a trigger starts (Gap, the const); the floor and a held
-	// start's lift time are not held back by it.
+	// round a trigger starts (Gap, the const); the floor is not held
+	// back by it.
 	Gap time.Duration
 	// Rounds, when set, is told each round's trigger and plan.
 	Rounds func(why string, p Plan, err error)
@@ -75,7 +79,7 @@ type Watcher struct {
 
 // Run runs rounds until ctx ends.
 func (w *Watcher) Run(ctx context.Context) error {
-	ch := make(chan string, 16)
+	ch := make(chan Event, 16)
 	var wg sync.WaitGroup
 	tctx, cancel := context.WithCancel(ctx)
 	defer func() {
@@ -89,63 +93,76 @@ func (w *Watcher) Run(ctx context.Context) error {
 	if floor <= 0 {
 		floor = Floor
 	}
-	why := "the watch started"
+	wake := Wake{Why: "the watch started"}
 	for {
 		done := func() {}
 		if w.Watchdog != nil {
-			done = w.Watchdog(why)
+			done = w.Watchdog(wake.Why)
 		}
-		p, err := w.Round(ctx, why)
+		p, err := w.Round(ctx, wake)
 		if w.Rounds != nil {
-			w.Rounds(why, p, err)
+			w.Rounds(wake.Why, p, err)
 		}
 		done()
-		ended := time.Now()
-		var lift <-chan time.Time
-		next, nextWhy := p.NextDue()
-		if next != nil {
-			lift = time.After(max(time.Until(*next), time.Second))
-		}
 		if w.Every != nil {
 			if d := w.Every(); d != 0 {
 				floor = d
 			}
 		}
-		var safety <-chan time.Time
-		if floor > 0 {
-			safety = time.After(floor)
-		}
-		select {
-		case <-ctx.Done():
+		var ok bool
+		if wake, ok = w.wait(ctx, ch, time.Now(), floor); !ok {
 			return nil
-		case why = <-ch:
-			if !w.gap(ctx, ch, ended) {
-				return nil
-			}
-		case <-lift:
-			why = nextWhy
-		case <-safety:
-			why = "the safety round"
 		}
 	}
 }
 
-// gap waits until w.Gap has passed since ended, then takes what the
-// triggers sent meanwhile as part of the round about to run. false when
-// ctx ends first.
-func (w *Watcher) gap(ctx context.Context, ch <-chan string, ended time.Time) bool {
+// wait is what wakes the next round after one that ended at ended: an event
+// no Aside took, with those that came within the gap, or the floor, 0 or less
+// for none. false when ctx ends first.
+func (w *Watcher) wait(ctx context.Context, ch <-chan Event, ended time.Time, floor time.Duration) (Wake, bool) {
+	var safety <-chan time.Time
+	if floor > 0 {
+		safety = time.After(floor)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return Wake{}, false
+		case first := <-ch:
+			if w.aside(ctx, first) {
+				continue
+			}
+			rest, ok := w.gap(ctx, ch, ended)
+			if !ok {
+				return Wake{}, false
+			}
+			return WakeOf(first, slices.DeleteFunc(rest, func(e Event) bool { return w.aside(ctx, e) })...), true
+		case <-safety:
+			return Wake{Why: "the safety round"}, true
+		}
+	}
+}
+
+// aside is whether e was w.Aside's, and done.
+func (w *Watcher) aside(ctx context.Context, e Event) bool { return w.Aside != nil && w.Aside(ctx, e) }
+
+// gap waits until w.Gap has passed since ended, then takes the events the
+// triggers sent meanwhile, for the round about to run. false when ctx ends
+// first.
+func (w *Watcher) gap(ctx context.Context, ch <-chan Event, ended time.Time) (rest []Event, ok bool) {
 	if left := w.Gap - time.Since(ended); left > 0 {
 		select {
 		case <-ctx.Done():
-			return false
+			return nil, false
 		case <-time.After(left):
 		}
 	}
 	for {
 		select {
-		case <-ch:
+		case e := <-ch:
+			rest = append(rest, e)
 		default:
-			return true
+			return rest, true
 		}
 	}
 }
@@ -153,7 +170,7 @@ func (w *Watcher) gap(ctx context.Context, ch <-chan string, ended time.Time) bo
 // Changed is a trigger that fires when any of paths changes size or time:
 // the roster, the state folder's bindings. It reads by stat alone, as the view's events do.
 func Changed(poll time.Duration, paths ...string) Trigger {
-	return func(ctx context.Context, ch chan<- string) {
+	return func(ctx context.Context, ch chan<- Event) {
 		last := stats(paths)
 		for {
 			select {
@@ -164,7 +181,7 @@ func Changed(poll time.Duration, paths ...string) Trigger {
 			now := stats(paths)
 			for i, p := range paths {
 				if now[i] != last[i] {
-					send(ctx, ch, "changed: "+p)
+					send(ctx, ch, Event{Why: "changed: " + p})
 					break
 				}
 			}
@@ -261,7 +278,7 @@ func since(read Ledger, was where) (where, bool) {
 // the floor.
 func RunsChanged(poll time.Duration, read Ledger) Trigger {
 	last, _ := since(read, where{})
-	return func(ctx context.Context, ch chan<- string) {
+	return func(ctx context.Context, ch chan<- Event) {
 		for {
 			select {
 			case <-ctx.Done():
@@ -274,7 +291,7 @@ func RunsChanged(poll time.Duration, read Ledger) Trigger {
 			}
 			// after a first read that failed, anything may have landed
 			if moved || last.err != nil {
-				send(ctx, ch, "changed: the ledger")
+				send(ctx, ch, Event{Why: "changed: the ledger"})
 			}
 			last = now
 		}
@@ -297,9 +314,9 @@ func stats(paths []string) []stat {
 	return out
 }
 
-func send(ctx context.Context, ch chan<- string, why string) {
+func send(ctx context.Context, ch chan<- Event, e Event) {
 	select {
-	case ch <- why:
+	case ch <- e:
 	case <-ctx.Done():
 	}
 }
@@ -309,7 +326,7 @@ func send(ctx context.Context, ch chan<- string, why string) {
 // waiting says a start waits on memory (Plan.OnMemory): a fleet with no
 // start queued on memory reads none.
 func Freed(poll time.Duration, read func(state string) spec.MachineInfo, state string, floor int64, waiting func() bool) Trigger {
-	return func(ctx context.Context, ch chan<- string) {
+	return func(ctx context.Context, ch chan<- Event) {
 		below := false
 		for {
 			if waiting() {
@@ -317,7 +334,7 @@ func Freed(poll time.Duration, read func(state string) spec.MachineInfo, state s
 				if in.Available != nil {
 					now := *in.Available < floor
 					if below && !now {
-						send(ctx, ch, "memory freed: back above the floor")
+						send(ctx, ch, Event{Why: "memory freed: back above the floor"})
 					}
 					below = now
 				}
