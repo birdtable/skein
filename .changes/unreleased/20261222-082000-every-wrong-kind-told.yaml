@@ -1,0 +1,2 @@
+body: '- A value of the wrong kind in skein.toml is told in plain words, "cap: a string given for an integer", and every such value in the file is told at once, where only the first one was.'
+time: 2026-12-22T08:20:00.000000+00:00

@@ -1,0 +1,2 @@
+body: '- An agent that crashes or is killed is now seen as it ends, by the system''s own notice, and not at the next safety round. Its place under the cap is free at once.'
+time: 2026-12-22T08:30:00.000000+00:00

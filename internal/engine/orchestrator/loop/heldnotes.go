@@ -22,6 +22,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,6 +48,11 @@ func (c *Crew) Counted(a plan.Agent) plan.Agent {
 	if c.SweepOnly != "" {
 		// a send's plan counts no other agent's notes (only), and its own
 		// agent's count is the send's sweep's (SweepFor)
+		return a
+	}
+	if c.among != nil && !slices.Contains(c.among.names, a.Name) {
+		// a read of other agents: a note to a wakes a read of its own
+		a.Held, a.HeldUnread = c.among.was[a.Name].Held, c.among.was[a.Name].HeldUnread
 		return a
 	}
 	s, err := c.sweep(a.Name)

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
@@ -17,6 +18,18 @@ import (
 func (fl *crew) read(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
 	fl.Read(ctx, fl.reading())
+}
+
+// readAgents is read of names alone, the rest taken from was, the crew of
+// the round before, or of this one where the round read some already; false
+// where it can't be, and the fleet is to be read whole
+// (loop.Crew.ReadAgents). already is the agents the round read before these.
+func (fl *crew) readAgents(ctx context.Context, was *crew, names, already []string) bool {
+	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
+	r := fl.reading()
+	r.of, r.was = names, was.report
+	fl.budgets, fl.of = was.budgets, slices.Concat(already, names)
+	return fl.ReadAgents(ctx, r, &was.Crew, names)
 }
 
 func (fl *crew) readKept(ctx context.Context) {
@@ -40,11 +53,15 @@ func (fl *crew) sendsRows() func(context.Context) ([]spec.AgentState, error) {
 type reading struct {
 	fl *crew
 	at *bound.Round
+	// of is the agents the read is of and was the status the others are
+	// taken from: none is the whole fleet.
+	of  []string
+	was StatusReport
 }
 
 // reading starts a read's round, which has taken nothing of the Engine yet.
 func (fl *crew) reading() reading {
-	return reading{fl, bound.NewRound(fl.Dirs, fl.Roster.Project, readInstances)}
+	return reading{fl: fl, at: bound.NewRound(fl.Dirs, fl.Roster.Project, readInstances)}
 }
 
 // readInstances is every instance run kept for project, by name, in one
