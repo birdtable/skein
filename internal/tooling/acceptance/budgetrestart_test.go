@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/perf"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // A worker's first round after a restart, on a 42-agent fleet with its
@@ -49,11 +50,7 @@ func TestAWorkersFirstRoundAfterARestart(t *testing.T) {
 	}
 	pid := workerPID(ctx, t, client)
 	gone := settled[len(settled)-1].At // the old worker's last round; the new worker's are after it
-	worker, err := os.FindProcess(pid)
-	if err != nil {
-		t.Fatalf("the worker %d: %v", pid, err)
-	}
-	if err := worker.Signal(os.Interrupt); err != nil {
+	if err := standin.Note(pid).Signal(os.Interrupt); err != nil {
 		t.Fatalf("ending the worker %d: %v", pid, err)
 	}
 	for {

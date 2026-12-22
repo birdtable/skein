@@ -236,10 +236,8 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	if pid <= 0 {
 		t.Fatalf("no pid in %q", b)
 	}
-	if p, err := os.FindProcess(pid); err == nil {
-		_ = p.Kill() // SIGKILL on Unix, TerminateProcess on Windows
-	}
-	r := second.Wait() // returns only once the kill freed the slot: a slot held on would hang here, for the test's timeout to end
+	_ = standin.Note(pid).Signal(os.Kill) // SIGKILL on Unix, TerminateProcess on Windows
+	r := second.Wait()                    // returns only once the kill freed the slot: a slot held on would hang here, for the test's timeout to end
 	if r.Code != 7 || !strings.Contains(r.Out(), "heavy-test: queued 1st, behind builder-3 (started ") || !strings.Contains(r.Out(), "; it goes first: e2e is in this job's first (in turn: e2e first, from any project;") {
 		t.Errorf("second: exit %d:\n%s", r.Code, r.Out())
 	}

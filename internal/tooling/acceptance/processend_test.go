@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // An agent's process killed under the real binary is seen through the
@@ -35,6 +36,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("builder's process: %v", err)
 	}
+	builder := standin.Note(pid)
 	start, err := proc.Start(pid)
 	if err != nil {
 		t.Fatalf("the start of builder's process %d: %v", pid, err)
@@ -71,11 +73,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	}
 	first := whys("the first round", func(got []string) bool { return len(got) > 0 })
 
-	p, err := os.FindProcess(pid)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := p.Kill(); err != nil { // SIGKILL on Unix, TerminateProcess on Windows
+	if err := builder.Signal(os.Kill); err != nil { // SIGKILL on Unix, TerminateProcess on Windows
 		t.Fatalf("killing builder's process %d: %v", pid, err)
 	}
 	after := whys("builder's process was killed", func(got []string) bool {

@@ -43,8 +43,8 @@ func TestOnlyTheNotedProcessIsEnded(t *testing.T) { //nolint:paralleltest // ser
 		{"gone when noted", read{err: gp.ErrNoProcess}, read{born: born}, false, false, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			wasStart, wasEnd := startOf, endTree
-			t.Cleanup(func() { startOf, endTree = wasStart, wasEnd })
+			wasStart, wasEnd, wasHandle := startOf, endTree, handleOf
+			t.Cleanup(func() { startOf, endTree, handleOf = wasStart, wasEnd, wasHandle })
 			now := c.noted
 			startOf = func(int) (gp.Born, error) { return now.born, now.err }
 			var ended []int
@@ -52,10 +52,21 @@ func TestOnlyTheNotedProcessIsEnded(t *testing.T) { //nolint:paralleltest // ser
 				ended = append(ended, pid)
 				return gp.TreeEnd{}, nil
 			}
+			var sent []os.Signal
+			handleOf = func(int) (func(os.Signal) error, error) {
+				return func(sig os.Signal) error { sent = append(sent, sig); return nil }, nil
+			}
 			n := Note(4321)
 			now = c.then
 			if got := n.Gone(); got != c.gone {
 				t.Errorf("Gone = %v, want %v", got, c.gone)
+			}
+			killed := n.Signal(os.Kill)
+			if want := map[bool][]os.Signal{true: {os.Kill}}[c.ends]; !slices.Equal(sent, want) {
+				t.Errorf("sent %v, want %v", sent, want)
+			}
+			if errors.Is(killed, ErrStartUnread) != c.named || errors.Is(killed, os.ErrProcessDone) != (!c.ends && !c.named) {
+				t.Errorf("Signal = %v", killed)
 			}
 			_, err := n.End(time.Second)
 			if want := map[bool][]int{true: {4321}}[c.ends]; !slices.Equal(ended, want) {
