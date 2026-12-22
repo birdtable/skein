@@ -102,7 +102,7 @@ func TestAskersOfOneRouteAreBounded(t *testing.T) {
 	}
 }
 
-// What a worker says of its fleet, its Go memory and its last rounds comes
+// What a worker says of its fleet, its Go memory, its last rounds and its audits comes
 // back in the engine-run answer, in the row of the process with that pid,
 // and a process that said none says none.
 func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
@@ -112,7 +112,7 @@ func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
 	c := spec.DoorVersion
 	round := `{"at":"2026-12-14T13:00:00Z","why":"the ledger moved","wall_ms":80,"cpu_ms":12.5,"alloc_bytes":4096,"gc_cpu_ms":1,` +
 		`"steps":[{"step":"reading","ms":50}],"ledger_asks":3,"ledger_lines":250}`
-	code, out := call(t, door, http.MethodPost, spec.EngineWorkerMemoryPath, fmt.Sprintf(`{"contract":%d,"pid":4242,"fleet":"acme","go_heap_inuse_bytes":1000,"go_sys_bytes":3000,"rounds":[%s]}`, c, round))
+	code, out := call(t, door, http.MethodPost, spec.EngineWorkerMemoryPath, fmt.Sprintf(`{"contract":%d,"pid":4242,"fleet":"acme","go_heap_inuse_bytes":1000,"go_sys_bytes":3000,"rounds":[%s],"audit":{"audits":2,"misses":1,"by_event":{"turn.end":1}}}`, c, round))
 	if code != http.StatusOK {
 		t.Fatalf("worker memory: %d %s", code, out)
 	}
@@ -130,6 +130,9 @@ func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
 	}
 	if len(told.Rounds) != 1 || told.Rounds[0].CPUMS == nil || *told.Rounds[0].CPUMS != 12.5 || told.Rounds[0].LedgerLines != 250 || told.Rounds[0].Steps[0].MS != 50 {
 		t.Errorf("the worker's rounds: %+v", told.Rounds)
+	}
+	if told.Audit == nil || told.Audit.Misses != 1 || told.Audit.ByEvent[spec.SpoolTurnEnd] != 1 || silent.Audit != nil {
+		t.Errorf("the audits: %+v and %+v, want one miss of the worker that told", told.Audit, silent.Audit)
 	}
 	if silent.Fleet != "" || silent.GoHeapInuse != nil || silent.GoSys != nil || silent.Rounds != nil {
 		t.Errorf("a worker that told nothing has a Go heap: %+v", silent)

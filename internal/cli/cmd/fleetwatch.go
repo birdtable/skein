@@ -108,6 +108,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			}
 		}
 		clocks.set(fl, wake, p, found, began)
+		cost.Audit(clocks.found())
 	}
 	w := &plan.Watcher{Triggers: triggers, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {

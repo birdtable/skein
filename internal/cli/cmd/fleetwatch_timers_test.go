@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,7 +16,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -131,6 +134,9 @@ func TestATimerReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest 
 			if want := []string{"state a3"}; !slices.Equal(one, want) {
 				t.Errorf("the launcher was asked %v, want %v", one, want)
 			}
+			if a := cost.Audited(); a == nil || a.Audits != 0 || a.Misses != 0 {
+				t.Errorf("the worker tells %+v of its audits, want none made yet", a)
+			}
 		})
 	}
 }
@@ -147,7 +153,7 @@ func TestAWorkingAgentsEventPutsOffItsStall(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
-		c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}}
+		c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit()}
 		c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return 0 }}
 		c.stall.Store(int64(15 * time.Minute))
 		c.timers.Set(fromWatch, nil, []spec.Clocked{{Agent: "a3", Rule: spec.ClockSilence, At: start.Add(15 * time.Minute)}})
@@ -158,12 +164,12 @@ func TestAWorkingAgentsEventPutsOffItsStall(t *testing.T) {
 			}
 		}
 		<-time.After(10 * time.Minute)
-		c.heard(spec.Moved{Agent: "a3", What: spec.SpoolSample})
+		c.heard(spec.Moved{Table: spec.MovedEvents, Agent: "a3", What: spec.SpoolSample})
 		due("a sample", 15*time.Minute)
-		c.heard(spec.Moved{Agent: "a3", What: spec.SpoolToolBefore})
+		c.heard(spec.Moved{Table: spec.MovedEvents, Agent: "a3", What: spec.SpoolToolBefore})
 		due("a tool call", 25*time.Minute)
 		c.timers.Set(fromWatch, nil, nil)
-		c.heard(spec.Moved{Agent: "a4", What: spec.SpoolTurnStart})
+		c.heard(spec.Moved{Table: spec.MovedEvents, Agent: "a4", What: spec.SpoolTurnStart})
 		due("a turn begun since the last round", 25*time.Minute)
 	})
 }
@@ -289,4 +295,81 @@ func TestARoundThatKeepsReadingNothingIsMadeAgainLater(t *testing.T) {
 			t.Errorf("once a round read, made again after %v, want %v", got, want)
 		}
 	})
+}
+
+// A turn's end the stream never brought is one miss, six hours on: the
+// audit's round reads the whole fleet, and a minute later a second look at
+// that agent alone counts it, in the ledger and in skein engine --json. A
+// turn's end that was told, a session skein closed, and a round of one agent
+// are none, and off makes no audit.
+//
+// What it costs when this fails: the safety round goes while events are
+// lost, and an agent waits on a person or sits done with nobody told.
+func TestAPlantedMissIsOneInTheEnginesJSON(t *testing.T) { //nolint:paralleltest // serial: it swaps the Engine's stream and its look
+	swap(t, &EngineStream, func(string) spec.EngineStream { return plantedStream{} })
+	p := newProject(t, tenAgents())
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatal(code)
+	}
+	says := func(state map[string]contract.State) {
+		fl.report.Agents = nil
+		for _, name := range []string{"a1", "a2", "a3"} {
+			fl.report.Agents = append(fl.report.Agents, AgentStatus{Name: name, State: string(contract.Working), says: state[name]})
+		}
+	}
+	synctest.Test(t, func(t *testing.T) {
+		c := newClocks(t.Context(), fl)
+		round := func(of ...string) {
+			fl.of = of
+			c.set(fl, plan.Wake{}, plan.Plan{}, fleet{}, time.Now())
+		}
+		says(map[string]contract.State{"a1": contract.Working, "a2": contract.Working, "a3": contract.Working})
+		round()
+		<-time.After(time.Hour)
+		c.heard(spec.Moved{Table: spec.MovedEvents, Agent: "a2", What: spec.SpoolTurnEnd})
+		c.heard(spec.Moved{Table: spec.MovedLedger, Agent: "a3", What: spec.LedgerClosed})
+		says(map[string]contract.State{"a1": contract.Idle, "a2": contract.Idle, "a3": contract.Exited})
+		round() // the safety round's, which would hide it
+		<-time.After(5 * time.Hour)
+		round("a1") // no audit: it read one agent
+		if a := c.found(); a.Audits != 0 {
+			t.Errorf("a round of one agent made an audit: %+v", a)
+		}
+		round()
+		if a := c.found(); a.Audits != 1 || a.Misses != 0 {
+			t.Errorf("at its first look: %+v, want one audit and no miss yet", a)
+		}
+		if next := time.Until(c.timers.Next()); next != time.Minute {
+			t.Errorf("the second look is in %s, want 1m", next)
+		}
+		<-time.After(time.Minute)
+		round("a1")
+		if a := c.found(); a.Misses != 1 || a.ByEvent[spec.SpoolTurnEnd] != 1 {
+			t.Errorf("found %+v, want one turn's end", a)
+		}
+		round("a2", "a3")
+		if a := c.found(); a.Misses != 1 {
+			t.Errorf("found %+v, want none of the turn's end told nor of the session closed", a)
+		}
+	})
+	cost := &engine.Rounds{Now: time.Now}
+	c := &workerClocks{}
+	if c.found() != nil {
+		t.Error("a worker that makes no audit tells of one")
+	}
+	lines, _, err := ledger.Read(envDirs(t), "acme")
+	if err != nil || len(lines) != 1 || lines[0].Agent != "a1" || lines[0].Action != ledger.Missed {
+		t.Errorf("the ledger: %v %+v", err, lines)
+	}
+	at := time.Now()
+	cost.Audit(&spec.EngineAudit{Audits: 1, LastAt: &at, Misses: 1, ByEvent: map[string]int{spec.SpoolTurnEnd: 1}})
+	run := spec.EngineOwnRun{StartedAt: at, Processes: []spec.EngineProcess{{Role: spec.ProcessChild, PID: 7, Fleet: "acme", Audit: cost.Audited()}}}
+	swap(t, &EngineLooks, func(string) spec.EngineLook { return engineLooks{run: run} })
+	for asJSON, want := range map[bool]string{true: `"misses": 1`, false: "1 since its worker started · events missed 1: turn.end 1"} {
+		said, code := capture(t, func() int { return EngineLookRun(t.Context(), envDirs(t), asJSON) })
+		if code != 0 || !strings.Contains(said, want) {
+			t.Errorf("json %v: exit %d, no %q:\n%s", asJSON, code, want, said)
+		}
+	}
 }
