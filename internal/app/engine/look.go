@@ -10,7 +10,7 @@ import (
 )
 
 // DownLine is what skein engine prints, alone, where the Engine does not run.
-const DownLine = "The Engine isn't running. Start it: skein engine start --apply"
+const DownLine = "The Engine isn't running. Start it: skein engine start"
 
 // FleetLook is one fleet in `skein engine --json`: LastRoundS is how many
 // seconds ago its last round finished, nil where none is read.

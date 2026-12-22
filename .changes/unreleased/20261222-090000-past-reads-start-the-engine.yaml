@@ -1,0 +1,2 @@
+body: '- `skein report`, `usage`, `job history` and `export --apply` start a stopped Engine when a person types them, and say so in one line on stderr; an agent''s say the past is unread and end not ready (exit 4). A command that starts the Engine says how long it took, `skein engine start` counts the fleets it resumed, `skein status` says nothing of a stopped Engine while nothing needs it, `skein doctor` names it, and every line that says how to start it is `skein engine start`.'
+time: 2026-12-22T09:00:00.000000+01:00
