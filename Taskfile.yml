@@ -31,6 +31,7 @@ vars:
   # smoke-install's start note and every result written so far.
   OUT: '{{.ROOT}}/.tools/{{default "gate" .SKEIN_GATE_DIR}}'
   BUDGETS: '{{.ROOT}}/gate/budgets.yaml'
+  TIMES: '{{.ROOT}}/gate/testtimes.txt'
   MEMBERS: '{{.ROOT}}/gate/members.yaml'
   GATE: '{{.ROOT}}/.tools/bin/gate{{exeExt}}'
   GITLEAKS: '{{.ROOT}}/.tools/bin/gitleaks{{exeExt}}'
@@ -526,7 +527,7 @@ tasks:
           CMD: >-
             git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
             heads=$(git rev-list --count --first-parent --merges {{.BASE}}..HEAD) &&
-            {{.G}} new-tests {{if .RACE}}-race {{end}}{{if .PART}}-part {{.PART}} {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" {{.OUT}}/new-tests.diff
+            {{.G}} new-tests {{if .RACE}}-race {{end}}{{if .PART}}-part {{.PART}} {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" -times {{.TIMES}} {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     # A branch push lists the module for four systems only when its diff can move a Go file between them

@@ -494,7 +494,7 @@ func TestThePartsOfNewTestsHoldEachTestOnce(t *testing.T) {
 			if !ok {
 				t.Fatalf("part %d/%d is not read", k, n)
 			}
-			for pkg, names := range p.share(tests) {
+			for pkg, names := range p.share(tests, nil) {
 				for _, name := range names {
 					ran[pkg+" "+name]++
 				}
@@ -568,5 +568,56 @@ func TestNewTestsSaysEachCountedTestsSeconds(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "took: ./p TestSlow") {
 		t.Errorf("a slow test is said twice:\n%s", out.String())
+	}
+}
+
+// The parts are dealt by the seconds the table lists, the heaviest test first to
+// the part with the least so far, an unlisted one counting as 1 s. A line that is
+// not a package, a test and its seconds is refused.
+//
+// What it costs when this fails: the slow tests of a drain fall in one part,
+// which runs over its budget while the others sit idle.
+func TestNewTestsDealsItsPartsByTime(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	file := filepath.Join(dir, "p_test.go")
+	src := "package p\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n\nfunc TestC(t *testing.T) {}\n\nfunc TestD(t *testing.T) {}\n"
+	diff := filepath.Join(dir, "new-tests.diff")
+	times := filepath.Join(dir, "testtimes.txt")
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(name, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(file, src)
+	write(diff, "+++ b/"+filepath.ToSlash(file)+"\n@@ -0,0 +1,11 @@\n")
+	pkg := "./" + filepath.ToSlash(dir)
+	part := func(k string) (int, string) {
+		t.Helper()
+		var ran string
+		run := func(_ context.Context, args []string) ([]byte, error) {
+			ran = args[slices.Index(args, "-run")+1]
+			return nil, errors.New("not run")
+		}
+		var out, errs strings.Builder
+		code := newTests(t.Context(), dir, []string{"-part", k, "-timeout", "60s", "-times", times, diff}, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs})
+		if ran == "" {
+			return code, errs.String()
+		}
+		return code, ran
+	}
+
+	write(times, "# seconds\n\n"+pkg+" TestC 10\n")
+	for k, want := range map[string]string{"1/2": "^(TestC)$", "2/2": "^(TestA|TestB|TestD)$"} {
+		if _, got := part(k); got != want {
+			t.Errorf("part %s runs %q, want %q", k, got, want)
+		}
+	}
+	for _, bad := range []string{pkg + " TestC", pkg + " TestC soon", pkg + " TestC -1", pkg + " TestC NaN"} {
+		write(times, "# seconds\n"+bad+"\n")
+		if code, got := part("1/2"); code != 2 || !strings.Contains(got, "testtimes.txt:2:") {
+			t.Errorf("%q: exit %d, want 2 naming line 2:\n%s", bad, code, got)
+		}
 	}
 }

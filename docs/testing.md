@@ -127,8 +127,10 @@ does not bring in the tests that call it. No test changed is green at once; `tas
 Beside a live fleet (the Engine's lock is held, or can't be read), `new-tests` leaves out the acceptance suite and every
 package whose tests import `enginetest`, says which, and leaves them to the drain's hosted run.
 Each counted test is printed with its seconds over all its runs (`took: ./pkg TestX 2.50 s over 10 runs`).
-The drain's runs in ten jobs side by side (`ci-new-tests-1` to `-10`, `PART=k/10`): the changed tests, sorted by
-package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
+The drain's runs in ten jobs side by side (`ci-new-tests-1` to `-10`, `PART=k/10`): the changed tests are dealt to
+the parts by the seconds `gate/testtimes.txt` lists, the heaviest first, each to the part with the least time so far,
+one not listed counting as 1 s. A row is `<package> <test> <seconds>`, from a run's `took:` line; with none listed the
+tests, sorted by package and name, are dealt in turn. Each runs in exactly one part, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
 Each run has `NEW_TEST_TIMEOUT` (90 s) of its own, so each go test holds its runs times it: a
 loaded machine slows the check and does not fail it, and a new test's speed is held where runs are

@@ -537,7 +537,7 @@ funny. The CLI can't.
                            images/ for the README's pictures (task screens)
     hooks/                 pre-commit and pre-push, one hatch hook line each, running task's tiers
     Taskfile.yml           the gate's tiers and members, as go-task runs them
-    gate/                  members.yaml, each tier's members; budgets.yaml, their limits
+    gate/                  members.yaml, each tier's members; budgets.yaml, their limits; testtimes.txt, the tests' seconds new-tests deals its parts by
     internal/tooling/gate/ the gate's helper: a member's verdict, the summary, the selection's
                            policy, and the scripts' jobs in Go (the notices)
     scripts/               live-down, a program a person runs by hand;
