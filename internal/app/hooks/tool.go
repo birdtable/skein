@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 
 	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -52,15 +51,14 @@ func ToolBefore(ctx context.Context, in spec.Event, d Deps, first func(spec.Even
 	return out, true
 }
 
-// target is a step's short target: a Bash command's start, a path.
+// target is a step's short target: a path, or "" for a shell call. A
+// permission rule may refuse the call after this line is written, and what
+// the rule guards is in its command, so no line holds any of it.
 func target(in spec.Event) string {
 	if in.Command != "" {
-		return redact.Shapes().String(Clip(in.Command, HeadLen))
+		return ""
 	}
-	if in.Target != "" {
-		return Clip(in.Target, HeadLen)
-	}
-	return ""
+	return Clip(in.Target, HeadLen)
 }
 
 // denyReason is the reason a PreToolUse deny carries, which names the
