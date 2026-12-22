@@ -310,6 +310,23 @@ func TestATrustedLineQuotesAQuoteOnce(t *testing.T) {
 	}
 }
 
+// What it costs when this fails: a person on Windows is told to run the fix
+// as root, an account Windows does not have.
+func TestAnAdminStepNamesWhoCanMakeIt(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		fix  trust.Fix
+		want string
+	}{
+		{trust.Fix{Path: `C:\acme\skein.toml`, Owner: "S-1-5-32-544"}, " (as an administrator)"},
+		{trust.Fix{Path: "/acme/skein.toml", Owner: "uid:0"}, " (as root)"},
+	} {
+		if line := fixLine(c.fix); !strings.HasSuffix(line, c.want) {
+			t.Errorf("%q: the line does not end %q", line, c.want)
+		}
+	}
+}
+
 // rooted is the slash path p as this system writes an absolute one: itself
 // where a path starts at /, and with the working folder's volume before it
 // where a path has one.
