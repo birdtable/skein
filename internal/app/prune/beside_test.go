@@ -94,8 +94,7 @@ func TestASlowPruneLeavesTheRoundsTimeUnchanged(t *testing.T) {
 	if !round(context.Background(), cut, bg, 20*time.Millisecond) {
 		t.Fatal("a due prune did not start")
 	}
-	<-walking
-	bg.Wait()
+	bg.Wait() // the bound may pass before the walk begins, so nothing waits for it to
 	if last, err := agentdir.LastPruned(cut.Dirs.State); err != nil || !last.IsZero() {
 		t.Fatalf("the mark after a prune cut at its bound: %v, %v; want none, so the next round prunes again", last, err)
 	}
