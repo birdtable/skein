@@ -144,9 +144,9 @@ same session.
 
 ## The rest
 
-    formation/   load.go (the file read), decode.go (its TOML, roster.Decoder), edit.go,
+    formation/   load.go (the file read), decode.go (its bytes, a Doc for roster.Build),
                  forward.go (domain/roster's names, as formation named them)
-    domain/roster/  roster.go (the file's shape, Read and Validate), starter.go (what init writes)
+    domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes)
     config/      load.go (every file, each key checked), effective.go (the merge), crowd.go
                  (check's warnings), suggest.go (the split), store.go (the hash and diff),
                  starters/ (the starter kinds, in the binary)

@@ -220,8 +220,8 @@ linters:
           # slot lib-toml-read begin
           files: ["$all"]
           # skein: go-toml/v2 is the one TOML library, reading and editing
-          # both; the longer allow wins in lax mode. tomlimport_test.go holds its importers
-          # to a list that only shrinks, and the toml rule below denies BurntSushi/toml.
+          # both; the longer allow wins in lax mode. domain-pure keeps it out of
+          # internal/domain, and the toml rule below denies BurntSushi/toml.
           list-mode: lax
           allow:
             - github.com/pelletier/go-toml/v2
@@ -233,8 +233,8 @@ linters:
           # slot lib-toml-edit begin
           files: ["$all"]
           # skein: go-toml/v2 is the one TOML library, reading and editing
-          # both; the longer allow wins in lax mode. tomlimport_test.go holds its importers
-          # to a list that only shrinks, and the toml rule denies BurntSushi/toml.
+          # both; the longer allow wins in lax mode. domain-pure keeps it out of
+          # internal/domain, and the toml rule denies BurntSushi/toml.
           list-mode: lax
           allow:
             - github.com/pelletier/go-toml/v2
@@ -800,6 +800,8 @@ linters:
               desc: "L3 domain: a rule reads no file, folder or environment; its caller hands the value in"
             - pkg: github.com/birdtable/go-files/write
               desc: "L3 domain: a rule writes no file; a store under internal/facts does"
+            - pkg: github.com/pelletier/go-toml
+              desc: "L3 domain: a rule reads no TOML; kernel/tomllines makes the file a spec.Doc and its caller hands that in"
         layer-application:
           list-mode: lax
           files: ["**/internal/app/**", "**/internal/engine/orchestrator/anchoring/*.go", "**/internal/engine/orchestrator/loop/*.go", "**/internal/jobs/*.go", "**/internal/plan/*.go", "**/internal/report/*.go", "**/internal/talk/*.go", "**/internal/view/read/*.go", "**/internal/watch/*.go", "!$test"]
