@@ -29,7 +29,15 @@ func TestEachCommandSaysTheDirectoryItRunsIn(t *testing.T) {
 		{name: "a whole -C replaces the one before", line: "git -C a -C /srv/b push", dir: "/srv/b"},
 		// Windows: a path whole by its drive replaces the one before, and git.exe is git
 		{name: "a -C with a drive after a cd", line: "cd sub && git -C C:/b push", dir: "C:/b", maybe: nil},
-		{name: "a cd to a drive after a cd", line: `cd sub && cd 'D:\b' && git push`, dir: `D:\b`, maybe: []string{"", "sub"}},
+		{name: "a cd to a drive after a cd", line: `cd sub && cd 'D:\b' && git push`, dir: "D:/b", maybe: []string{"", "sub"}},
+		// a path on a drive is read by its parts, whichever way they are written, and keeps its drive
+		{name: "cd .. from a drive's folder", line: `cd 'C:\a\b' && cd .. && git push`, dir: "C:/a", maybe: []string{"", "..", "C:/a/b"}},
+		{name: "a drive's root has no parent", line: "git -C C:/../b push", dir: "C:/b"},
+		{name: "a climb above a drive", line: "git -C C:/a -C ../../d/b push", dir: "/../d/b"},
+		{name: "a step on from above a drive", line: "git -C C:/a -C ../../d -C b push", dir: "/../d/b"},
+		{name: "a whole path after a climb", line: "git -C C:/a -C ../../d -C C:/b push", dir: "C:/b"},
+		{name: "a -C above Git Bash's drive", line: "git -C /c/a -C ../../d/b push", dir: "/../d/b"},
+		{name: "a -C within Git Bash's drive", line: "git -C /c/a -C ../b push", dir: "/c/b"},
 		{name: "a longer name with a colon is no drive", line: "git -C a -C bc:/d push", dir: "a/bc:/d"},
 		{name: "git.exe", line: "git.exe -C ../other push", dir: "../other"},
 		{name: "-C after a cd is relative to it", line: "cd sub && git -C ../other push", dir: "other", maybe: []string{"../other"}},
