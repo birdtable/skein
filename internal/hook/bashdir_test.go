@@ -43,3 +43,31 @@ func TestAPushIsJudgedInTheFolderItsShellNames(t *testing.T) { //nolint:parallel
 		}
 	}
 }
+
+// A push from a folder only Git Bash knows is refused, and the refusal says
+// how to name the folder; where a whole path has no drive it is judged.
+//
+// What it costs when this fails: on Windows a push from a clone under /tmp is
+// looked for where nothing is, and passes unread.
+func TestAPushFromAFolderOnlyTheShellKnowsIsRefused(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folder with t.Setenv
+	x := newFixture(t, "hub", "building")
+	x.d.Default = func(context.Context, string) (string, error) { return "main", nil }
+	asked := 0
+	x.d.PushedRoster = func(context.Context, string, string, string, bool) (bool, error) {
+		asked++
+		return false, nil
+	}
+	drives := filepath.VolumeName(isolate.TempDir(t)) != ""
+	for _, line := range []string{
+		"git -C /tmp/repo push origin HEAD:main",
+		"cd /tmp/repo && git push origin HEAD:main",
+		"git.exe -C /tmp/repo push origin HEAD:main",
+	} {
+		asked = 0
+		x.run("PreToolUse", GuardGate, bash(line))
+		r := denied(t, x)
+		if refused := strings.Contains(r, "/tmp/repo, a folder only Git Bash knows") && strings.Contains(r, "git -C C:/repo push"); refused != drives || (asked == 0) != drives {
+			t.Errorf("%q: %q, the roster's repo asked for %d times; this system has drives: %v", line, r, asked, drives)
+		}
+	}
+}

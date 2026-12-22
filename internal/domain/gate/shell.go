@@ -9,6 +9,7 @@ package gate
 
 import (
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/birdtable/go-shell/shell/bash"
@@ -50,6 +51,10 @@ func Commands(line string) ([][]string, error) {
 	return out, nil
 }
 
+// exeEnd is a Windows program's .exe in a line no shell reads, with the quote
+// that closes its path.
+var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
+
 // Named is words with their program named as a rule names it: a Windows
 // program's .exe, in any case, taken off and its path written with /, so
 // git.exe is git.
@@ -89,9 +94,10 @@ func gitGlobals(w []string) []string {
 // inside such as "git push *": word by word, a * word matches any words
 // that follow, or none, and a word may hold * and ? as a glob. A pattern
 // word that is a flag, as -n, matches only a word the command reads as an
-// option, and reads it as the command does (flags.go).
+// option, and reads it as the command does (flags.go). Both name their
+// program as Named does, so a rule may be written with .exe or without.
 func Match(pattern string, words []string) bool {
-	return readArgv(words).match(strings.Fields(pattern), 0)
+	return readArgv(words).match(Named(strings.Fields(pattern)), 0)
 }
 
 // Gated is the first rule of rules, each a pattern, that a command of line
@@ -101,8 +107,10 @@ func Match(pattern string, words []string) bool {
 func Gated(patterns []string, line string) (rule string, command []string, err error) {
 	cmds, err := Commands(line)
 	if err != nil {
+		bare := strings.ToLower(exeEnd.ReplaceAllString(line, ""))
 		for _, p := range patterns {
-			if lit := literal(p); lit != "" && strings.Contains(line, lit) {
+			lit := literal(p)
+			if lit != "" && (strings.Contains(line, lit) || strings.Contains(bare, strings.ToLower(exeEnd.ReplaceAllString(lit, "")))) {
 				return p, nil, err
 			}
 		}

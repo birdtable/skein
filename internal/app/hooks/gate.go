@@ -293,6 +293,11 @@ func systemDir(d string, sep rune) string {
 	return strings.ToUpper(d[1:2]) + ":/" + strings.TrimPrefix(d[2:], "/")
 }
 
+// shellsOwn is whether d, a folder systemDir gave, is one only the shell can
+// place: where sep is \, /tmp/repo with no drive, which Git Bash mounts
+// wherever it was told to.
+func shellsOwn(d string, sep rune) bool { return sep == '\\' && strings.HasPrefix(d, "/") }
+
 // tally is what a line's pushes were found to be: rosters that load, and
 // everything else.
 type tally struct {
@@ -304,7 +309,10 @@ type tally struct {
 // words, and is why it is refused, "" when it is not.
 func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) string {
 	at := systemDir(c.Dir, filepath.Separator)
-	if !filepath.IsAbs(at) && !strings.HasPrefix(at, "/") {
+	if shellsOwn(at, filepath.Separator) {
+		return fmt.Sprintf("skein gate: this push is refused: it runs in %s, a folder only Git Bash knows, so where it lands can't be read: name the folder with its drive, as git -C C:/repo push, or cd there in a call of its own and push from it", at)
+	}
+	if !filepath.IsAbs(at) {
 		at = filepath.Join(in.Cwd, at)
 	}
 	pushes, ok := gate.Pushes(append([]string{"git"}, words...))

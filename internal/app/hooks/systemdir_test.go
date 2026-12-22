@@ -30,3 +30,29 @@ func TestAGitBashFolderIsReadAsTheSystemNamesIt(t *testing.T) {
 		}
 	}
 }
+
+// A folder with no drive is the shell's own on Windows alone.
+//
+// What it costs when this fails: a push from Git Bash's /tmp is judged in a
+// folder that is not there, or every push named by its whole folder is
+// refused on Linux and macOS.
+func TestOnlyGitBashKnowsAFolderWithNoDrive(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		dir  string
+		sep  rune
+		want bool
+	}{
+		{"/tmp/repo", '\\', true},
+		{"/", '\\', true},
+		{"/c/repo", '\\', false},
+		{"C:/repo", '\\', false},
+		{"../repo", '\\', false},
+		{"", '\\', false},
+		{"/tmp/repo", '/', false},
+	} {
+		if got := shellsOwn(systemDir(c.dir, c.sep), c.sep); got != c.want {
+			t.Errorf("%q where the separator is %q: %v, want %v", c.dir, c.sep, got, c.want)
+		}
+	}
+}
