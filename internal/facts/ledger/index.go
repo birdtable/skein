@@ -158,7 +158,7 @@ func (x *Index) Feed(lines []Line) bool {
 	defer x.mu.Unlock()
 	if p := x.fault; p != nil {
 		x.fault = nil
-		panic(p)
+		panic(p) //nolint:forbidigo // go.errors.3: the replay's own panic, handed on to the step of the round that asks
 	}
 	if x.at.n > 0 && x.at.n <= len(lines) && atEnd(lines[:x.at.n]).same(x.at) {
 		x.read += addAll(x.agents, lines[x.at.n:])
@@ -173,7 +173,7 @@ func (x *Index) Feed(lines []Line) bool {
 		x.replaying, x.replayed = true, make(chan struct{})
 		lines := slices.Clip(lines)
 		go func() {
-			err := step.Run(context.Background(), step.Limits{}, func(context.Context) error {
+			err := step.Run(context.Background(), step.Limits{}, func(context.Context) error { //nolint:forbidigo // go.concurrency.1: the replay outlives the round that began it, and Feed takes no context
 				x.replay(lines)
 				return nil
 			})
