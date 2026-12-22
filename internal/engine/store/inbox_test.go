@@ -21,8 +21,7 @@ import (
 // dropped is no longer read, and its row stays with its text, when it went
 // and, for a drop, why, its first mark kept; another agent's or machine's
 // notes are not this agent's, and a note with no id, or let go at no time,
-// is refused. Each write is told as a move of inbox, a note newly held
-// naming its agent, which wakes the read its idle session holds.
+// is refused. Each write is told as a move of inbox.
 //
 // What it costs when this fails: a note reaches the session twice, never,
 // or out of order, or a quiet one wakes the agent; or a held note is lost
@@ -32,12 +31,12 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	t.Parallel()
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
 	var mu sync.Mutex
-	var told, heldFor []string
+	var told []string
 	w.Announce(func(moved []spec.Moved) {
 		mu.Lock()
 		defer mu.Unlock()
 		for _, m := range moved {
-			told, heldFor = append(told, m.Table), append(heldFor, m.Agent)
+			told = append(told, m.Table)
 		}
 	})
 	note := func(id string, after time.Duration) spec.HeldNote {
@@ -59,11 +58,6 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	if err := w.HoldNote(ctx, again); err != nil {
 		t.Fatal(err)
 	}
-	mu.Lock()
-	if want := []string{"builder-2", "builder-2", "builder-2", "hub", "builder-2", ""}; !slices.Equal(heldFor, want) {
-		t.Errorf("the notes held were told as for %q, want %q, the one held already for no one", heldFor, want)
-	}
-	mu.Unlock()
 	marks := map[string]int64{}
 	held := func(what string, want ...spec.HeldNote) {
 		t.Helper()
@@ -127,6 +121,33 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	defer mu.Unlock()
 	if len(told) != 11 || slices.ContainsFunc(told, func(s string) bool { return s != inboxTable }) {
 		t.Errorf("the inbox's writes told %v, want inbox for each of 11 commits", told)
+	}
+}
+
+// A note newly held is told as a move of the inbox that names its agent, and
+// one held already as a move that names none.
+//
+// What it costs when this fails: the read an idle session holds for a note
+// is not woken by one, or every idle session of the fleet is.
+func TestANewlyHeldNoteIsToldAsItsAgents(t *testing.T) {
+	t.Parallel()
+	w, at := fleetWriter(t), at0(t)
+	var mu sync.Mutex
+	var told []spec.Moved
+	w.Announce(func(moved []spec.Moved) {
+		mu.Lock()
+		defer mu.Unlock()
+		told = append(told, moved...)
+	})
+	for _, n := range []struct{ agent, id string }{{"builder-2", "send-1"}, {"hub", "send-2"}, {"builder-2", "send-1"}} {
+		if err := w.HoldNote(t.Context(), spec.HeldNote{Project: "acme", Machine: "box", Agent: n.agent, ID: n.id, At: at, From: "hub", Text: "take #12"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []spec.Moved{{Table: inboxTable, Agent: "builder-2"}, {Table: inboxTable, Agent: "hub"}, {Table: inboxTable}}; !slices.Equal(told, want) {
+		t.Errorf("the notes held were told as %+v, want %+v", told, want)
 	}
 }
 

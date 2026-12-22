@@ -119,13 +119,13 @@ type notesDoor struct {
 
 func (d *notesDoor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var ask spec.EngineInboxAsk
-	_ = json.NewDecoder(r.Body).Decode(&ask) //nolint:errcheck // an ask that is not its message fails the test's own reads of it
+	_ = json.NewDecoder(r.Body).Decode(&ask)
 	d.asked, d.asks = append(d.asked, r.URL.RequestURI()), append(d.asks, ask)
 	if r.URL.Path == spec.EngineInboxHandPath {
-		_ = json.NewEncoder(w).Encode(spec.EngineDone{Contract: spec.DoorVersion}) //nolint:errcheck // the client's error says it
+		_ = json.NewEncoder(w).Encode(spec.EngineDone{Contract: spec.DoorVersion})
 		return
 	}
-	_ = json.NewEncoder(w).Encode(spec.EngineInbox{Contract: spec.DoorVersion, Notes: []spec.EngineNote{{Agent: "builder-2", ID: "send-8", Seq: 8}}, More: true}) //nolint:errcheck // the client's error says it
+	_ = json.NewEncoder(w).Encode(spec.EngineInbox{Contract: spec.DoorVersion, Notes: []spec.EngineNote{{Agent: "builder-2", ID: "send-8", Seq: 8}}, More: true})
 }
 
 // loopback is a LocalDialer to an HTTP test server.

@@ -1,10 +1,10 @@
 package hook
 
 import (
-	"flag"
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,7 +20,7 @@ const standInWord = "stand-in-session"
 // process that lives until its stdin ends.
 func TestTheStandInSession(t *testing.T) {
 	t.Parallel()
-	if flag.Arg(0) != standInWord {
+	if !slices.Contains(os.Args, standInWord) {
 		return
 	}
 	if _, err := io.Copy(io.Discard, os.Stdin); err != nil {

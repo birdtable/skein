@@ -377,7 +377,7 @@ func TestTheTablesStoreHoldsAReadForANote(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ after, want int }{{0, 2}, {2, 2}} {
-		if mark, err := noteWithinOf(t.Context(), readOnce{Store: s}, d, "acme", "builder-2", c.after, time.Minute); err != nil || mark != c.want {
+		if mark, err := noteWaiterOf(readOnce{Store: s}).NoteWithin(t.Context(), d, "acme", "builder-2", c.after, time.Minute); err != nil || mark != c.want {
 			t.Errorf("a read held past %d: mark %d, %v, want %d", c.after, mark, err, c.want)
 		}
 	}
@@ -397,7 +397,7 @@ func TestTheTablesStoreHoldsAReadForANote(t *testing.T) {
 			t.Errorf("%s told the Engine %q, want its agent once", name, got)
 		}
 	}
-	if _, err := noteWithinOf(t.Context(), rowsOver(&fakeRows{}), d, "acme", "builder-2", 0, time.Minute); !errors.Is(err, spec.ErrNoNoteWait) {
+	if _, err := noteWaiterOf(rowsOver(&fakeRows{})).NoteWithin(t.Context(), d, "acme", "builder-2", 0, time.Minute); !errors.Is(err, spec.ErrNoNoteWait) {
 		t.Errorf("rows that hold no read: %v, want ErrNoNoteWait", err)
 	}
 }

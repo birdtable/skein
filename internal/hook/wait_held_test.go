@@ -54,7 +54,7 @@ func TestAnIdleWaitIsOneHeldReadAndWakesOnANote(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := &heldReads{wake: make(chan int)}
 		code := waiting(x, h.hold)
-		time.Sleep(time.Hour)
+		time.Sleep(time.Hour) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 		synctest.Wait()
 		if len(h.afters) != 1 {
 			t.Fatalf("an hour idle made %d calls, want the one held read", len(h.afters))
@@ -86,8 +86,8 @@ func TestAWaitDoesNotSpinOnWhatItCannotDeliver(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := &heldReads{wake: make(chan int)}
 		code := waiting(x, h.hold)
-		h.wake <- 9 // told of mark 9, and the inbox has nothing to hand
-		time.Sleep(time.Hour)
+		h.wake <- 9           // told of mark 9, and the inbox has nothing to hand
+		time.Sleep(time.Hour) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 		synctest.Wait()
 		if len(h.afters) != 2 || h.afters[1] != 9 {
 			t.Errorf("reads were held past %v, want past 0 and then 9 alone", h.afters)
@@ -119,7 +119,7 @@ func TestAWaitWithNoReadToHoldLooksAtTheFiles(t *testing.T) {
 					calls++
 					return after, err
 				})
-				time.Sleep(time.Hour)
+				time.Sleep(time.Hour) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 				synctest.Wait()
 				if calls < 2 || calls > 70 {
 					t.Errorf("an hour with no read to hold made %d tries, want about one a minute", calls)

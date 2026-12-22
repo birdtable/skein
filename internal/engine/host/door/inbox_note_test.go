@@ -71,6 +71,7 @@ func TestAReadHeldForANoteIsOneReadUntilOneComes(t *testing.T) {
 	}{
 		"a note": {func(_ *testing.T, _ http.Handler, k *streamKeeper) { k.commit(note(8, false), inbox(agent)) }, `"id":"send-8"`},
 		"a nudge": {func(t *testing.T, h http.Handler, _ *streamKeeper) {
+			t.Helper()
 			if code, body := call(t, h, http.MethodPost, InboxHandPath, head+`,"at":"2026-12-22T08:00:00Z"}`); code != http.StatusOK {
 				t.Errorf("the nudge: %d %s", code, body)
 			}
@@ -79,22 +80,22 @@ func TestAReadHeldForANoteIsOneReadUntilOneComes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				k := &streamKeeper{inboxKeeper: inboxKeeper{keeper: &keeper{}, rows: &notesRows{notes: []spec.HeldNote{*note(7, false)}}}}
+				k := &streamKeeper{keeper: &keeper{}, rows: &notesRows{notes: []spec.HeldNote{*note(7, false)}}}
 				h := Handler(k)
 				done := make(chan string, 1)
 				go func() {
 					_, body := call(t, h, http.MethodPost, InboxHeldPath+"?until=note&wait=1h", head+`,"after":7}`)
 					done <- body
 				}()
-				time.Sleep(10 * time.Minute)
+				time.Sleep(10 * time.Minute) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 				k.commit(nil, spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: agent})
 				k.commit(nil, inbox("builder-1"))
-				time.Sleep(time.Second)
+				time.Sleep(time.Second) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 				if n := k.reads(); n != 1 {
 					t.Errorf("a read held 10 minutes with no note read the table %d times, want once", n)
 				}
 				k.commit(note(3, true), inbox(agent))
-				time.Sleep(time.Second)
+				time.Sleep(time.Second) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 				select {
 				case body := <-done:
 					t.Fatalf("the held read answered with no note to wake for: %s", body)
@@ -132,11 +133,11 @@ func TestAReadHeldForANoteEndsWithItsWaitAndItsEngine(t *testing.T) {
 			}
 			return time.Since(start)
 		}
-		k := &streamKeeper{inboxKeeper: inboxKeeper{keeper: &keeper{}, rows: &notesRows{}}}
+		k := &streamKeeper{keeper: &keeper{}, rows: &notesRows{}}
 		if took := held(Handler(k), 0, nil); took != time.Hour {
 			t.Errorf("a wait of 1h with no note took %v", took)
 		}
-		k = &streamKeeper{inboxKeeper: inboxKeeper{keeper: &keeper{}, rows: &notesRows{}}}
+		k = &streamKeeper{keeper: &keeper{}, rows: &notesRows{}}
 		if took := held(Handler(k), time.Minute, func() { close(k.readers[0]) }); took != time.Minute {
 			t.Errorf("a read held as its Engine stopped at 1m took %v", took)
 		}

@@ -283,16 +283,27 @@ func PendingWithin(d paths.Dirs, project, agent string, wait time.Duration) (int
 // (Rows, at the Engine), and is the mark to wait past next.
 // spec.ErrNoNoteWait where the Store holds none.
 func NoteWithin(ctx context.Context, d paths.Dirs, project, agent string, after int, wait time.Duration) (int, error) {
-	return noteWithinOf(ctx, store(), d, project, agent, after, wait)
+	return noteWaiterOf(store()).NoteWithin(ctx, d, project, agent, after, wait)
 }
 
-// noteWithinOf is NoteWithin in s.
-func noteWithinOf(ctx context.Context, s Store, d paths.Dirs, project, agent string, after int, wait time.Duration) (int, error) {
-	if w, ok := s.(interface {
-		NoteWithin(context.Context, paths.Dirs, string, string, int, time.Duration) (int, error)
-	}); ok {
-		return w.NoteWithin(ctx, d, project, agent, after, wait)
+// A noteWaiter is a Store that can hold a read for a note.
+type noteWaiter interface {
+	NoteWithin(ctx context.Context, d paths.Dirs, project, agent string, after int, wait time.Duration) (int, error)
+}
+
+// noteWaiterOf is s where it can hold a read for a note, else one that holds
+// none.
+func noteWaiterOf(s Store) noteWaiter {
+	if w, ok := s.(noteWaiter); ok {
+		return w
 	}
+	return noNoteWait{}
+}
+
+// noNoteWait is a Store that can't hold a read for a note.
+type noNoteWait struct{}
+
+func (noNoteWait) NoteWithin(_ context.Context, _ paths.Dirs, _, _ string, after int, _ time.Duration) (int, error) {
 	return after, spec.ErrNoNoteWait
 }
 

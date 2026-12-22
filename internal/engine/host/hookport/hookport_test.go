@@ -175,5 +175,5 @@ func TestThePortListensOnThisMachineUntilItsEngineStops(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the port is still held after its Engine stopped: %v", err)
 	}
-	_ = again.Close() //nolint:errcheck // the test's own, just opened
+	_ = again.Close()
 }
