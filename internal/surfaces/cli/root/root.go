@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -67,7 +68,7 @@ func exitFor(err error) int {
 }
 
 // unknownCommand is the root's Args: a word that is no command is a typo,
-// answered with the commands it is close to. Prefix matching stays
+// answered with the commands it is close to (closeTo). Prefix matching stays
 // off, so a near word is only ever suggested, never run. cobra's
 // SuggestionsFor reads an unset SuggestionsMinimumDistance as 0, no edit at
 // all, so the root sets its own.
@@ -76,10 +77,26 @@ func unknownCommand(c *cobra.Command, args []string) error {
 		return nil
 	}
 	msg := fmt.Sprintf("unknown command %q for %q", args[0], c.CommandPath())
-	if s := c.SuggestionsFor(args[0]); len(s) > 0 {
+	if s := closeTo(c, args[0]); len(s) > 0 {
 		msg += ". Did you mean " + strings.Join(s, " or ") + "?"
 	}
 	return errors.New(msg)
+}
+
+// closeTo is c's commands typed may stand for: cobra's, which are two edits
+// away at most whatever the word's length, less those that neither begin as
+// typed does nor are near it as skein's other typos are (nearest.Name), which
+// takes one edit for a short word. A command that names typed as its own
+// (SuggestFor) stays.
+func closeTo(c *cobra.Command, typed string) []string {
+	return slices.DeleteFunc(c.SuggestionsFor(typed), func(name string) bool {
+		if strings.EqualFold(name[:1], typed[:1]) || nearest.Name(strings.ToLower(typed), []string{name}) != "" {
+			return false
+		}
+		return !slices.ContainsFunc(c.Commands(), func(s *cobra.Command) bool {
+			return s.Name() == name && slices.ContainsFunc(s.SuggestFor, func(own string) bool { return strings.EqualFold(own, typed) })
+		})
+	})
 }
 
 // terminal is what the process's streams can do, read once a run: a test
