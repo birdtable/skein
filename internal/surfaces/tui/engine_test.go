@@ -80,6 +80,12 @@ func TestAnEngineThatDidNotStartSaysWhy(t *testing.T) {
 	if !strings.Contains(f, "The Engine didn't start: the Engine did not answer within 10s") || !strings.Contains(f, "▌› Try again") {
 		t.Errorf("a failed start is not said, or can't be tried again:\n%s", f)
 	}
+	h = &recordingHand{dids: []Did{{Unsure: true, Says: "skein engine did not finish"}}}
+	cut := downAcme(t, h)
+	cut.Update(pressed(cut)())
+	if f := uitest.Run(uitest.ModelScreen(cut), 80, 24).Frame; !strings.Contains(f, "can't tell yet whether the Engine started") || strings.Contains(f, "didn't start") {
+		t.Errorf("a start that was cut off reads as none:\n%s", f)
+	}
 	w := threeNeeds()
 	uitest.Run(s, 80, 24, "down", "down")
 	if m.Showing(w); !strings.Contains(uitest.Run(s, 80, 24).Frame, "▌› builder-2") {

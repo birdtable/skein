@@ -226,7 +226,10 @@ func (m *Model) ranStop(msg stoppedMsg) tea.Cmd {
 	case none:
 		s.told = []string{"Nothing was stopped, and nobody was paused. " + sentence(why)}
 	case msg.did.Unsure:
-		s.told = []string{"skein can't tell yet whether the Engine stopped: " + says}
+		s.told = []string{"skein can't tell yet whether the Engine stopped: " + sentence(says)}
+		if s.n > 0 {
+			s.told = append(s.told, "Any agent paused before that stays paused.")
+		}
 	default:
 		s.told = []string{"The Engine wasn't stopped: " + strings.TrimPrefix(says, saysNotStopped) + "."}
 		if s.n > 0 {

@@ -117,6 +117,11 @@ func TestAPauseComesBeforeTheStartOrNothingDoes(t *testing.T) {
 	if !strings.Contains(f, "tester wasn't paused: tester is left running: it is working") || !strings.Contains(f, "api-fixer-2 wasn't started, and it isn't queued.") {
 		t.Errorf("a refused pause is not said:\n%s", f)
 	}
+	h = &recordingHand{hold: fullCap(), dids: []Did{{Unsure: true, Says: "skein park did not finish"}}}
+	cut := uitest.Run(uitest.ModelScreen(handModel(h)), 80, 24, "enter", "enter").Frame
+	if len(h.ran) != 1 || !strings.Contains(cut, "can't tell yet whether tester is paused") || strings.Contains(cut, "wasn't paused") {
+		t.Errorf("a pause that was cut off reads as none, or the start went on (%q):\n%s", h.ran, cut)
+	}
 	if f = uitest.Run(s, 80, 24, "esc").Frame; !strings.Contains(f, "Pause tester and start api-fixer-2") {
 		t.Errorf("esc after a refused pause does not offer the rows again:\n%s", f)
 	}

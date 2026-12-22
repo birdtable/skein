@@ -57,15 +57,21 @@ func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
 	return appHand{s: s, run: run}
 }
 
-// Run runs skein with args and says how it ended.
+// Run runs skein with args and says how it ended. One that was cut off, or
+// failed with no word of why, may have done what it was asked first: unsure,
+// never a plain no.
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	out, errs, code, err := h.run(ctx, args, actWithin)
-	if err != nil && code <= 0 {
-		return tui.Did{Says: "skein " + args[0] + " did not finish: " + err.Error()}
+	if code < 0 || err != nil && code == 0 {
+		why := "it was ended"
+		if err != nil {
+			why = err.Error()
+		}
+		return tui.Did{Unsure: true, Says: "skein " + args[0] + " did not finish: " + why}
 	}
-	says := closingLine(out, errs)
+	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
 	return tui.Did{
-		OK: code == 0, Says: says, Unsure: code == ending.Code(ending.NotReady),
+		OK: code == 0, Says: says, Unsure: code == ending.Code(ending.NotReady) || code != 0 && silent,
 		Queued: code == ending.Code(ending.Refused) && strings.HasPrefix(says, args[1]+" is queued"),
 	}
 }

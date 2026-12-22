@@ -80,8 +80,11 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	if !strings.Contains(out.String(), "A project writes its agents down once") || !strings.Contains(out.String(), names.Status) {
 		t.Errorf("bare skein off a terminal printed:\n%s", out.String())
 	}
-	if strings.ContainsAny(out.String(), "\x1b╭╰") {
-		t.Errorf("bare skein off a terminal drew a screen:\n%q", out.String())
+	// the app's own words, which its frame holds in colour or in plain text
+	for _, drawn := range []string{"\x1b", "[Fleets]", "All fleets", "Needs you", "↵"} {
+		if strings.Contains(out.String(), drawn) {
+			t.Errorf("bare skein off a terminal drew the app's screen, %q:\n%s", drawn, out.String())
+		}
 	}
 	// it ends on skein's table of endings, the one docs/exit-codes.md is written from
 	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), ending.Summary()) {

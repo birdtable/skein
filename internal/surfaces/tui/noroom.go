@@ -197,7 +197,11 @@ func (m *Model) did(msg didMsg) tea.Cmd {
 	r.doing = ""
 	switch {
 	case msg.step.pause != "" && !d.OK:
-		r.told = append(r.told, msg.step.pause+" wasn't paused: "+d.Says, r.agent+" wasn't started, and it isn't queued.")
+		how := msg.step.pause + " wasn't paused: "
+		if d.Unsure {
+			how = "skein can't tell yet whether " + msg.step.pause + " is paused: "
+		}
+		r.told = append(r.told, how+d.Says, r.agent+" wasn't started, and it isn't queued.")
 		r.refused, r.retry = true, true
 	case msg.step.pause != "":
 		r.told = append(r.told, msg.step.pause+" is paused. Its files and conversation are kept.")

@@ -84,6 +84,9 @@ func (m *Model) startEngine() tea.Cmd {
 func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 	rest, up := strings.CutPrefix(msg.did.Says, "the Engine is up")
 	switch {
+	case msg.did.Unsure:
+		m.engine = engineStart{told: "skein can't tell yet whether the Engine started: " + msg.did.Says}
+		return m.read(true)
 	case !msg.did.OK:
 		m.engine = engineStart{told: "The Engine didn't start: " + msg.did.Says}
 		return m.read(true)

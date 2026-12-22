@@ -165,6 +165,14 @@ func TestAStopLeftBeforeItRanStopsNothing(t *testing.T) {
 	}
 	m.Update(run())
 	has(t, m.View(), "The Engine wasn't stopped: web-2 was not parked")
+
+	h = &recordingHand{dids: []Did{{Unsure: true, Says: "skein engine did not finish"}}}
+	m, _ = stopModel(t, h, openWorld(0, 0))
+	m.Update(m.Update(pressed(m)())())
+	has(t, m.View(), "skein can't tell yet whether the Engine stopped")
+	if strings.Contains(m.View(), "wasn't stopped") {
+		t.Errorf("a stop that was cut off reads as none:\n%s", m.View())
+	}
 }
 
 // In an agent's session the page's Stop row names the command and selects

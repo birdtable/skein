@@ -34,8 +34,8 @@ func TestTheAppHasNoHandInAnAgentsSession(t *testing.T) {
 // How a command ended is its exit and its closing line, without the word the
 // line opens on; a start put in the queue is told from one that failed.
 //
-// What it costs when this fails: a queued start reads as a failure, or a
-// failed one gives no reason.
+// What it costs when this fails: a queued start reads as a failure, a failed
+// one gives no reason, or one cut off, which may have been made, reads as none.
 func TestTheAppReadsHowACommandEnded(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -55,8 +55,10 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 		},
 		{out: "  not ready  the Engine took this\n", code: ending.Code(ending.NotReady), want: tui.Did{Unsure: true, Says: "the Engine took this"}},
 		{errs: "what runs could not be read\n", code: 1, want: tui.Did{Says: "what runs could not be read"}},
-		{code: 1, want: tui.Did{Says: "it said nothing of why"}},
-		{code: -1, err: errors.New("no such program"), want: tui.Did{Says: "skein start did not finish: no such program"}},
+		{code: 1, want: tui.Did{Unsure: true, Says: "it said nothing of why"}},
+		{code: -1, err: errors.New("it reached its time limit"), want: tui.Did{Unsure: true, Says: "skein start did not finish: it reached its time limit"}},
+		{code: 0, err: errors.New("its output was held"), want: tui.Did{Unsure: true, Says: "skein start did not finish: its output was held"}},
+		{out: "  started\n", code: -1, want: tui.Did{Unsure: true, Says: "skein start did not finish: it was ended"}},
 	} {
 		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 			return c.out, c.errs, c.code, c.err
