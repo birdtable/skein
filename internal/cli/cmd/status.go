@@ -124,6 +124,8 @@ type AgentStatus struct {
 	// idleSince is when an idle session went idle, from its record: zero
 	// when it is not idle or the record does not say.
 	idleSince time.Time
+	// link is statusread's Link, which doctor names.
+	link string
 	// says is statusread's Says, which the worker's audit reads.
 	says contract.State
 	// resumed is the note naming a session resumed outside skein, kept

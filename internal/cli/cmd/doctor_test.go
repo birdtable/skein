@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -500,5 +501,43 @@ func TestDoctorSizesTheFoldersDiskWatchLists(t *testing.T) { //nolint:parallelte
 	lines := doctorSizes(d, &DoctorReport{})
 	if len(lines) != 2 || !strings.HasPrefix(lines[0], "watch "+planted+": ") || !strings.Contains(lines[0], " at "+planted) {
 		t.Errorf("doctor's lines %q, want the planted folder sized first", lines)
+	}
+}
+
+// doctor names each running agent a switch of account left with no Remote
+// Control link, with why: one skein is still trying, and one it gave up on,
+// with the line a person types. An agent with nothing to say is not named.
+//
+// What it costs when this fails: a person who asks doctor why an agent is
+// not on their phone is told nothing is wrong.
+func TestDoctorNamesARemoteLinkASwitchLeftUnmade(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	p.session(t, map[string]string{"builder": "idle", "hub": "idle"})
+	for i, agent := range []string{"builder", "hub"} {
+		if err := writeLaunched(t.Context(), envDirs(t), "acme", agent, "11111111-1111-4111-8111-11111111111"+fmt.Sprint(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(agent, action, account, reason string) {
+		t.Helper()
+		if err := ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: agent, Action: action, Account: account, Reason: reason}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, agent := range []string{"builder", "hub"} {
+		add(agent, ledger.Started, "first", "declared, not running")
+	}
+	add("hub", ledger.Unlinked, "second", "no link was seen")
+	for range plan.MaxRelinks {
+		add("builder", ledger.Unlinked, "second", "its launcher cannot type into a session")
+	}
+	w := strings.Join(ReadDoctor(context.Background(), time.Now, p.file).Warnings, "\n")
+	for _, want := range []string{
+		"hub: not on Remote Control since its account moved to second (no link was seen); skein tries again while it is idle",
+		"builder: not on Remote Control since its account moved to second (its launcher cannot type into a session): type /remote-control in its session",
+	} {
+		if !strings.Contains(w, want) {
+			t.Errorf("want %q in:\n%s", want, w)
+		}
 	}
 }

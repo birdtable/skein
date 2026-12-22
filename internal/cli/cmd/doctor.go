@@ -259,8 +259,8 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	readDisk(dirs, file, project, &r)
 	r.Warnings = append(r.Warnings, foreignEngines(ctx, dirs)...)
 	r.Floor = rosterFloor(dirs, file)
-	guardsOff := statusRead{dirs: dirs}.guardsOff
-	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), stoppedEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)
+	ofSessions := statusRead{dirs: dirs}.sessionWarnings
+	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), ofSessions(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), stoppedEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)
 	switch {
 	case errors.Is(found.ReportErr, account.ErrNoSwitcher):
 	case found.ReportErr != nil:
