@@ -153,8 +153,9 @@ check. Only a person applies a restore.
 
 ## Which roster a command reads
 
-A command finds its roster from `--file`, `--fleet`, `SKEIN_FILE`, `SKEIN_FLEET`, the `skein.toml` in the current folder, or the one fleet skein
-knows, in that order:
+A command finds its roster from `--file`, `--fleet`, `SKEIN_FILE`, `SKEIN_FLEET`, the `skein.toml` in the current folder or the first in the
+folders above it, or the one fleet skein knows, in that order. The look upward stops at your home folder and at the root of a drive, and a
+command that took a `skein.toml` from above says which on stderr:
 
 ```bash
 skein agent --fleet acme

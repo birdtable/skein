@@ -358,10 +358,12 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 			// take for an answer
 			return c.Help()
 		}
-		// this folder's fleet is the roster named or the one here: never
-		// the only one registered, which is not this folder's
+		// this folder's fleet is the roster named, or the one here or in a
+		// folder above: never the only one registered, which is not this
+		// folder's
 		here := ""
-		if rosterFile == rosterAsk.File || c.Flags().Changed(flagFleet) {
+		d, _ := cmd.FoldersOrUnread() // unread, the walk up stops at no home
+		if rosterFile == rosterAsk.File || rosterFile == cmd.RosterHere(d, rosterAsk.File) || c.Flags().Changed(flagFleet) {
 			here = rosterFile
 		}
 		return exitErr(cmd.App(here))
