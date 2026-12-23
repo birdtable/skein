@@ -85,7 +85,7 @@ If you're looking for something, start here.
     gate/        which commands a Bash line runs, read as a shell reads it
     phase/       the phase file, its cache, and what each phase allows
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
-    watch/       who waits on a person, who stalled, and telling their lead, and the operator
+    watch/       who waits on a person, who stalled, and telling their lead, and a person
                  where the roster's [notify] routes it, once, as the notice decision (domain/notice)
                  and the fleet's notice rows say; it reads no CI run, a read of the shared GitHub
                  budget (B-722)
