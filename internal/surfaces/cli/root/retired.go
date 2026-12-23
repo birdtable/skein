@@ -4,6 +4,8 @@ package root
 // that does nothing and names what replaced it, in kernel/retired's words.
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -76,8 +78,8 @@ func refuseRetired(words []string) error {
 }
 
 // refuseName ends the run of verb on n's line: exit 2, with the reason
-// renamed. One that asked for --json gets its object alone on stdout, and the
-// line goes to stderr.
+// renamed. One that asked for --json gets its object alone on stdout, the line
+// among its lines, and the line goes to stderr too.
 func refuseName(n retired.Name, verb string, asJSON bool) error {
 	say := func() error {
 		return exitErr(ending.As(ending.Usage, ui.End(ui.Refused(n.Line()).Because(reasons.CauseRenamed))))
@@ -86,9 +88,11 @@ func refuseName(n retired.Name, verb string, asJSON bool) error {
 		return say()
 	}
 	answering = asking{on: true, verb: verb, lines: true}
+	var said bytes.Buffer
 	var err error
 	_, errOut := cmd.Console().Passthrough()
-	cmd.Console().Capture(errOut, func() { err = say() })
+	cmd.Console().Capture(io.MultiWriter(errOut, &said), func() { err = say() })
+	answering.said = linesOf(said.String())
 	return err
 }
 

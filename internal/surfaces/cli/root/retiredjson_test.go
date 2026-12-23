@@ -24,14 +24,15 @@ func TestARetiredNameAnswersInJSON(t *testing.T) { //nolint:paralleltest // it s
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
 		var d struct {
-			Reason *string `json:"reason"`
+			Reason *string  `json:"reason"`
+			Lines  []string `json:"lines"`
 		}
 		if err := json.Unmarshal([]byte(out), &d); err != nil {
 			t.Errorf("%s: stdout is no one object: %v\n%s", line, err, out)
 			continue
 		}
-		if code != 2 || d.Reason == nil || *d.Reason != string(reasons.CauseRenamed) || !strings.Contains(errOut, want) {
-			t.Errorf("%s: exit %d answered %s\nstderr, which names %q:\n%s", line, code, out, want, errOut)
+		if code != 2 || d.Reason == nil || *d.Reason != string(reasons.CauseRenamed) || !strings.Contains(errOut, want) || !strings.Contains(strings.Join(d.Lines, "\n"), want) {
+			t.Errorf("%s: exit %d answered %s\nits lines and stderr should both name %q:\n%s", line, code, out, want, errOut)
 		}
 	}
 }

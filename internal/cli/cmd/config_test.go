@@ -157,8 +157,8 @@ func TestGoldenInit(t *testing.T) {
 	if n := strings.Count(soloRoster, "\n"); n > 8 {
 		t.Errorf("the smallest roster is %d lines", n)
 	}
-	if out, code := capture(t, func() int { return Init(InitOptions{Dir: t.TempDir(), Pin: "0.1", Team: 9}) }); code != ending.Code(ending.Usage) {
-		t.Errorf("--team 9: exit %d:\n%s", code, out)
+	if out, code := capture(t, func() int { return Init(InitOptions{Dir: t.TempDir(), Pin: "0.1", Team: 9}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--agents 9: a team") {
+		t.Errorf("--agents 9: exit %d:\n%s", code, out)
 	}
 }
 

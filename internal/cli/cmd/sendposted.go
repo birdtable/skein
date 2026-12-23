@@ -35,14 +35,15 @@ const notePosted = "the note is posted"
 
 // postedEnd is e, a wake's ending, as the send that made it ends. A wake
 // refused or failed did not undo the note, so the send is not refused: the
-// note waits, and sending it again would post it twice.
+// note waits, and sending it again would post it twice. The wake's cause
+// stays the send's: the run's last line names it.
 func postedEnd(name string, e ui.Ending) ui.Ending {
 	what := strings.TrimPrefix(e.What(), enginecmd.ErrUntaken.Error()+": ")
 	if !e.Short() {
-		return ui.Worded(e.Word(), notePosted+"; "+what, e.Next())
+		return ui.Worded(e.Word(), notePosted+"; "+what, e.Next()).Because(e.Reason())
 	}
 	if !strings.Contains(what, "woken") {
 		what = name + " is not woken: " + what
 	}
-	return ui.NeedsYou(notePosted+" and waits in "+name+"'s inbox, so don't send it again; "+what, e.Next())
+	return ui.NeedsYou(notePosted+" and waits in "+name+"'s inbox, so don't send it again; "+what, e.Next()).Because(e.Reason())
 }

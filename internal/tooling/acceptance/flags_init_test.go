@@ -23,9 +23,9 @@ var initFlagRows = []flagRow{
 	{name: "init --apply refuses over a skein.toml", args: []string{"fleet", "init", "--name", "tidy", "--apply"}, flags: []string{"--apply"},
 		files: map[string]string{"skein.toml": "kept\n"}, code: 1, stdout: []string{"is there already, and init writes only a new one"}},
 	{name: "init --name with capitals is refused by the check", args: []string{"fleet", "init", "--name", "Tidy", "--apply"}, flags: []string{"--name"},
-		code: ending.Code(ending.Usage), stderr: []string{`project "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
+		code: ending.Code(ending.Usage), stderr: []string{`fleet "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
 	{name: "init --agents 99 is a usage error", args: []string{"fleet", "init", "--agents", "99", "--apply"}, flags: []string{"--agents"},
-		code: ending.Code(ending.Usage), stderr: []string{"--team 99: a team here is 1 to 6 agents"}},
+		code: ending.Code(ending.Usage), stderr: []string{"--agents 99: a team here is 1 to 6 agents"}},
 }
 
 // Each of init's refusals holds through the binary, in parallel.
@@ -55,7 +55,7 @@ func initApplied(t *testing.T, name string, args ...string) string {
 	return string(b)
 }
 
-// --team 1, 3 and 4 write the roster the starter's goldens hold, byte for byte.
+// --agents 1, 3 and 4 write the roster the starter's goldens hold, byte for byte.
 //
 // What it costs when this fails: a team init writes drifts from the shape the
 // docs and the check are held to, and nothing says so until a person reads it.
@@ -84,7 +84,7 @@ func TestInitsTeamWritesTheGoldenRoster(t *testing.T) {
 func TestInitsDefaultsAreTheFolderAndPinOnePointOne(t *testing.T) {
 	t.Parallel()
 	got := initApplied(t, "acme-site")
-	for _, w := range []string{`project  = "acme-site"`, `skein    = "0.1"`, `repo = "me/acme-site"`} {
+	for _, w := range []string{`fleet    = "acme-site"`, `skein    = "0.1"`, `repo = "me/acme-site"`} {
 		if !strings.Contains(got, w) {
 			t.Errorf("init with no flags lacks %q:\n%s", w, got)
 		}

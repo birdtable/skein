@@ -341,13 +341,19 @@ func Run(m *Model) error {
 	if !term.IsTerminal(os.Stdin.Fd()) || !term.IsTerminal(os.Stdout.Fd()) { //nolint:forbidigo // cli.errors.3: asks whether the stream is a terminal and writes nothing; the program draws through bubbletea
 		return ErrNoTerminal
 	}
-	_, err := tea.NewProgram(program{m}).Run()
-	if errors.Is(err, tea.ErrInterrupted) {
-		// a SIGINT leaves as q does, the terminal restored by bubbletea:
-		// nil, so no line lands under the prompt after the app
-		return nil
-	}
+	_, err := tea.NewProgram(program{m}, tea.WithFilter(interruptQuits)).Run()
 	return err
+}
+
+// interruptQuits has a SIGINT leave as q does, with nil, so no line lands
+// under the prompt after the app. Bubbletea's own way out of an interrupt is
+// its kill path, which closes the input and restores the terminal without
+// waiting for the goroutine still reading it: a data race.
+func interruptQuits(_ tea.Model, msg tea.Msg) tea.Msg {
+	if _, ok := msg.(tea.InterruptMsg); ok {
+		return tea.QuitMsg{}
+	}
+	return msg
 }
 
 // program is m as bubbletea's own model, its view on the alternate screen.

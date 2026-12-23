@@ -59,19 +59,19 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: skein.toml:49: widgets is not a key skein knows. Did you mean budgets?
+warning: skein.toml:50: widgets is not a key skein knows. Did you mean budgets?
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
 === 9. a repeated agent (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:48: key hub is already defined
+error: $ROOT/skein.toml:49: key hub is already defined
 reason: failed · retry: no
 === 10. a bad name (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:48: agent name "Builder 3!" is not a name skein can give a session
+error: $ROOT/skein.toml:49: agent name "Builder 3!" is not a name skein can give a session
 reason: failed · retry: no
 === 11. a missing file (no file)
 exit 1
@@ -84,5 +84,5 @@ reason: failed · retry: no
 exit 1
 --- stdout
 --- stderr
-error: skein.toml: 1049758 bytes, more than the 1048576 a config file may hold
+error: skein.toml: 1049792 bytes, more than the 1048576 a config file may hold
 reason: failed · retry: no

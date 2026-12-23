@@ -108,7 +108,8 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, not kept up at login") {
 		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
 	}
-	if s := run("engine", "stop", "--apply"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
+	// builder runs, so a bare stop is refused: --with-agents stops the Engine and leaves it
+	if s := run("engine", "stop", "--with-agents", "--apply"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
 		t.Fatalf("engine stop with no unit: exit %d:\n%s", s.Code, s.Out())
 	}
 	s := run("engine", "start", "--apply")
