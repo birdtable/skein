@@ -11,6 +11,9 @@ import (
 // actions; above them, the start of the Engine while it is down, or the fleet's
 // own where nothing runs. overPicks is its rows that select, in this order.
 func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
+	if m.follows() {
+		return m.followRows(f)
+	}
 	on, _ := m.overOn()
 	top := m.engineRows(on.kind == overTop && m.act == 0)
 	if s, ok := m.fleetStart(); ok {

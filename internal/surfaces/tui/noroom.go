@@ -438,7 +438,8 @@ func (m *Model) sawRun() {
 		if m.screen != ScreenStart {
 			m.sawDeed()
 		}
-	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents, ScreenAgent: // none says how
+	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents, ScreenAgent,
+		ScreenCommands, ScreenSettings, ScreenRunLog: // none says how
 	}
 }
 

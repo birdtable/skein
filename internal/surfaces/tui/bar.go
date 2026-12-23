@@ -36,6 +36,8 @@ func (m *Model) typed() string {
 		return m.findTyped()
 	case m.screen == ScreenNewFleet:
 		return m.newFleetTyped()
+	case m.follows():
+		return m.fleetTyped(names.Up)
 	case m.onEngine() && m.screen == ScreenFleet && m.topRow() == 1 && m.engineRow() == 0:
 		return m.fleetTyped(names.Up)
 	case m.onEngine():
@@ -163,6 +165,8 @@ func (m *Model) barKeys() []widgets.Key {
 		out = append(out, m.agentKeys()...)
 	case m.reads():
 		out = append(out, widgets.Key{Cap: capEsc, Words: wordBack}, widgets.Key{Cap: "↑↓", Words: wordMove})
+	case m.follows():
+		out = append(out, m.fleetKeys()...)
 	case m.screen == ScreenFleet:
 		out = append(append(out, m.fleetKeys()...), find)
 	default:

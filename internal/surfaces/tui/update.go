@@ -61,6 +61,7 @@ func (m *Model) Init() tea.Cmd {
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	was, on := m.Fleet(), m.screen
 	cmd := m.update(msg)
+	m.follow()
 	if was != "" && (m.Fleet() != was || m.quitting) {
 		if mark := m.mark(was); m.quitting && mark != nil {
 			return tea.Sequence(mark, cmd)

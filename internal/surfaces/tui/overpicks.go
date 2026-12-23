@@ -30,7 +30,7 @@ const (
 // are drawn. Every other answer about the selection is read from it.
 func (m *Model) overPicks() []overPick {
 	f, ok := m.world.find(m.fleet)
-	if !ok {
+	if !ok || m.follows() { // a start under way has nothing to choose
 		return nil
 	}
 	var top, agents, acts []overPick

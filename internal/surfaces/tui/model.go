@@ -84,7 +84,8 @@ type Model struct {
 	commands        []Command           // what skein does when typed, as Every command lists it
 	commandsTop     int                 // how many of its rows are scrolled past
 	soonSrc         SoonSource
-	soon            soonRead // who a start of the fleet on show brings up
+	soon            soonRead  // who a start of the fleet on show brings up
+	following       following // the fleet's start under way
 	logSrc          LogSource
 	runLog          runLogRead // the run log on show
 	readTop         int        // how many rows of it, or of the settings, are scrolled past

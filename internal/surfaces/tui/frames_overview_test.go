@@ -194,3 +194,52 @@ func TestAStoppedQueueIsThePages(t *testing.T) {
 	m.openFleet("shop")
 	has(t, inLine(pageDraws(m)), "None of shop's 30 agents is running.", "No agent will start by itself", "▌› Start shop Open the Engine …")
 }
+
+// A fleet's start under way is the agreed page's: the Engine where the start
+// brings it up, then each agent of the plan, resuming, starting or waiting for
+// its lead, with nothing to choose. Those that are up say so, and an agent the
+// plan did not name is there too.
+//
+// What it costs when this fails: a person watches one line for a minute and
+// can't tell which agent is slow.
+func TestAFleetsStartUnderWayIsThePages(t *testing.T) {
+	t.Parallel()
+	w := pageWorld()
+	w.Engine = EngineNeverRan
+	off := false
+	h := &recordingHand{dids: []Did{{OK: true, Says: "started 3"}}}
+	m := planned(pageApp(t, w).Acting(h).OpenHere(), Soon{Now: []string{"hub", "steward"}, Resumes: []string{"hub"}, Then: []Behind{{"e2e", "hub"}}, Later: 25, AtLogin: &off})
+	m.Reading(t.Context(), func(context.Context, bool) World { return w })
+	m.Showing(w)
+	m.Update(m.readSoonNow(t))
+	if pageDraws(m); pressed(m) == nil {
+		t.Fatal("↵ does not start the fleet")
+	}
+	has(t, inLine(pageDraws(m)), "Engine ◐ starting", "hub · waits its turn")
+	tick := func(s int) {
+		m.Update(tickMsg{began: m.engine.ran.began, at: m.engine.ran.began.Add(time.Duration(s) * time.Second)})
+	}
+	read := func(runs ...AtWork) {
+		w = pageWorld()
+		w.Fleets[0].Running, w.Fleets[0].Off, w.Fleets[0].Runs = len(runs), 28-len(runs), runs
+		m.Update(worldMsg{world: w, counts: true})
+	}
+	tick(1)
+	read(AtWork{Agent: "hub", State: "starting"})
+	tick(3)
+	read(AtWork{Agent: "hub", State: "starting"}, AtWork{Agent: "steward", State: "starting"})
+	tick(5)
+	m.following.engineUp = 900 * time.Millisecond
+	frame := pageDraws(m)
+	uitest.Golden(t, "frame-1.3-80", frame)
+	pageframe.Same(t, "1.3", frame)
+	if pressed(m) != nil || m.Screen() != ScreenFleet {
+		t.Error("a start under way has a row to choose")
+	}
+	read(AtWork{Agent: "hub", State: "working"}, AtWork{Agent: "steward", State: "idle"}, AtWork{Agent: "e2e", State: "starting"}, AtWork{Agent: "web", State: "idle"})
+	has(t, inLine(pageDraws(m)), "hub ✓ up steward ✓ up e2e ◐ starting web ✓ up")
+	m.Update(engineMsg{of: "acme", did: Did{OK: true, Says: "started 3"}})
+	if f := pageDraws(m); strings.Contains(f, "Starting acme") || strings.Contains(f, "Engine starting") {
+		t.Errorf("a start that ended is still under way:\n%s", f)
+	}
+}

@@ -20,7 +20,7 @@ import (
 //
 // What it costs when this fails: the first screen shows an account with room
 // that has none, or every reading of it starts claude again.
-func TestTheMachineInOneRow(t *testing.T) { //nolint:paralleltest // serial: it sets the environment and swaps the runtime's version
+func TestTheMachineInOneRow(t *testing.T) {
 	newProject(t, reviewerRoster)
 	now := time.Now()
 	sw := switcherAt(t, now, now.Add(24*time.Hour), 10)

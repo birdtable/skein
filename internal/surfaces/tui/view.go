@@ -31,6 +31,9 @@ func (m *Model) View() string {
 	if m.seen {
 		engine = m.world.engineWord()
 	}
+	if m.following.engine {
+		engine = markDoing + " Engine starting"
+	}
 	if m.world.Engine == EngineOther {
 		fix = m.world.EngineWhy
 	}

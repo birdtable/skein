@@ -52,7 +52,8 @@ func spread(left, right string, width int) string {
 // Brand is the brand line: the mark, the name and the version, dim, and on
 // the right engine where it is not "", in the attention tone where fault says
 // so, else dim: the Engine is named only when it is not up. fix is the command
-// that mends it, after it where the whole line has room, "" for none.
+// that mends it, after it where the whole line has room, "" for none. One under
+// way comes with its own mark, ◐.
 func Brand(l Look, version, engine, fix string, fault bool, width int) string {
 	left := " " + l.markStyle(0).Render(markPair) + l.markStyle(1).Render(markLead) + " " +
 		l.style(ui.ToneStrong).Render("skein") + "  " + l.style(ui.ToneMuted).Render(version)
@@ -62,8 +63,11 @@ func Brand(l Look, version, engine, fix string, fault bool, width int) string {
 		if fault {
 			tone = ui.ToneAttn
 		}
-		right = l.style(tone).Render("○ "+engine) + " "
-		if with := l.style(tone).Render("○ "+engine+" · "+fix) + " "; fix != "" && barWidth(left, with) <= width {
+		if !strings.HasPrefix(engine, "◐ ") {
+			engine = "○ " + engine
+		}
+		right = l.style(tone).Render(engine) + " "
+		if with := l.style(tone).Render(engine+" · "+fix) + " "; fix != "" && barWidth(left, with) <= width {
 			right = with
 		}
 	}

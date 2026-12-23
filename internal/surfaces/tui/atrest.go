@@ -15,10 +15,14 @@ import (
 )
 
 // A Soon is what starting a fleet that is at rest does, as its own dry run
-// plans it: who starts now, who follows once a lead is ready, how many wait for
-// room, and how many a note alone starts.
+// plans it: who starts now, and which of them resume a conversation, who follows
+// once a lead is ready, how many wait for room, and how many a note alone starts.
+// AtLogin is whether the Engine that start brings up starts at login, nil where
+// that was not read.
 type Soon struct {
 	Now         []string
+	Resumes     []string
+	AtLogin     *bool
 	Then        []Behind
 	Room, Later int
 }

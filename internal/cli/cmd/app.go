@@ -40,7 +40,7 @@ func App(roster string, commands []tui.Command) int {
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
 	// nothing is read here: the frame is drawn first, whatever a read takes,
 	// and turns to this folder's fleet once the fleets are read
-	return ShowApp(tui.New(appLook()).Naming(thisBuild.Version).OpenHere().Reading(ctx, src.read).Listing(commands).Warning(src.warnings).ReadingMac(src.mac).Picking(src.roster).Opening(appAgents{&src}).Looking(src.looks(agentEnv())).Planning(planner(runSelf)).Logging(src.runLog).
+	return ShowApp(tui.New(appLook()).Naming(thisBuild.Version).OpenHere().Reading(ctx, src.read).Listing(commands).Warning(src.warnings).ReadingMac(src.mac).Picking(src.roster).Opening(appAgents{&src}).Looking(src.looks(agentEnv())).Planning(planner(runSelf, startsAtLogin)).Logging(src.runLog).
 		Making(makerFor(d, runSelf)).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 

@@ -22,8 +22,9 @@ import (
 const planFleetWithin = time.Minute
 
 // planner is who a start of a fleet brings up, from the dry run of it by run:
-// false where that made no plan, or one that could not read what runs.
-func planner(run ranSelf) tui.SoonSource {
+// false where that made no plan, or one that could not read what runs. atLogin
+// is whether the Engine starts at login.
+func planner(run ranSelf, atLogin func(context.Context) (bool, error)) tui.SoonSource {
 	return func(ctx context.Context, fleet string) (tui.Soon, bool) {
 		out, errs, _, err := run(ctx, names.Argv(names.Up, "--fleet", fleet, "--dry-run", "--json"), planFleetWithin)
 		if err != nil && out == "" {
@@ -33,7 +34,11 @@ func planner(run ranSelf) tui.SoonSource {
 		if err != nil || p.Blind() {
 			return tui.Soon{}, false
 		}
-		return soonOf(p)
+		s, ok := soonOf(p)
+		if on, err := atLogin(ctx); err == nil {
+			s.AtLogin = &on
+		}
+		return s, ok
 	}
 }
 
@@ -46,6 +51,9 @@ func soonOf(p plan.Plan) (tui.Soon, bool) {
 		switch {
 		case a.Starts():
 			s.Now = append(s.Now, a.Agent)
+			if a.Do == plan.Resume || a.Then == plan.Resume {
+				s.Resumes = append(s.Resumes, a.Agent)
+			}
 		case a.Behind() != "":
 			s.Then = append(s.Then, tui.Behind{Agent: a.Agent, Lead: a.Behind()})
 		case a.Do == plan.Queued:

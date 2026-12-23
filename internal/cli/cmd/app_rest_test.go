@@ -29,6 +29,7 @@ func TestWhoAFleetsStartBringsUpIsItsDryRuns(t *testing.T) {
 	answer := func(actions ...string) string {
 		return `{"plan":{"project":"acme","actions":[` + strings.Join(actions, ",") + `]}}`
 	}
+	off := false
 	for name, c := range map[string]struct {
 		out  string
 		want tui.Soon
@@ -38,7 +39,7 @@ func TestWhoAFleetsStartBringsUpIsItsDryRuns(t *testing.T) {
 			answer(action("start", "hub", "declared, not running"), action("resume", "steward", "paused"),
 				action("wait", "e2e", "waits for its parent hub to be at its prompt"), action("queued", "web", "the cap is full"),
 				action("leave", "ops", "on-demand: skein agent start starts it, or a note sent to it"), action("leave", "old", "its process exited")),
-			tui.Soon{Now: []string{"hub", "steward"}, Then: []tui.Behind{{Agent: "e2e", Lead: "hub"}}, Room: 1, Later: 1}, true,
+			tui.Soon{Now: []string{"hub", "steward"}, Resumes: []string{"steward"}, AtLogin: &off, Then: []tui.Behind{{Agent: "e2e", Lead: "hub"}}, Room: 1, Later: 1}, true,
 		},
 		"the Engine is not up": {answer(action("wait", "hub", "its start is checked once the Engine answers, which this command starts first")), tui.Soon{}, false},
 		"refused":              {answer(action("refused", "hub", "the ledger is unread")), tui.Soon{}, false},
@@ -49,7 +50,10 @@ func TestWhoAFleetsStartBringsUpIsItsDryRuns(t *testing.T) {
 		got, ok := planner(func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
 			ran = args
 			return c.out, "", 0, nil
-		})(t.Context(), "acme")
+		}, func(context.Context) (bool, error) { return false, nil })(t.Context(), "acme")
+		if !ok {
+			got.AtLogin = nil
+		}
 		if ok != c.ok || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %+v, %v, not %+v, %v", name, got, ok, c.want, c.ok)
 		}
