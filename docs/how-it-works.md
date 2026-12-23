@@ -95,8 +95,9 @@ Engine's lock, which it holds for as long as it runs, never from how fast it ans
 call's hook waits for the Engine's answer for a second, a closed guard's until half a second
 before its own limit. If no
 answer comes and the Engine is not down, the plain tool-call hook answers alone from local
-files: the kill guard, the GUI guard and the heavy-job slot still deny, and the messages' rate
-and held guards let the call through, since they need the Engine's counts. The same holds when
+files: the line-ends check, the check that a shell line can be read, the kill guard, the GUI
+guard and the heavy-job slot still deny, and
+the messages' rate and held guards let the call through, since they need the Engine's counts. The same holds when
 the Engine answers that it speaks another release's door, as it does for a moment while a new
 skein is installed, or that it doesn't answer hook questions at all, and when the call to it
 fails some other way. Its record is kept as an unsent file, marked `answered_alone_ms` with how
