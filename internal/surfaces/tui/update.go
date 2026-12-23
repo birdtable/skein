@@ -76,6 +76,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
+// sawWorld takes a world read, then reads the counts where it came without
+// them, or the next world in a while, and the fleets' warnings beside it.
+func (m *Model) sawWorld(msg worldMsg) tea.Cmd {
+	m.see(msg.world)
+	if !msg.counts {
+		return tea.Batch(m.read(true), m.readWarnings())
+	}
+	return tea.Batch(tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} }), m.readWarnings())
+}
+
 // update is Update on the screen on show.
 func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
@@ -84,11 +94,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.BackgroundColorMsg:
 		m.look.Dark = msg.IsDark()
 	case worldMsg:
-		m.see(msg.world)
-		if !msg.counts {
-			return tea.Batch(m.read(true), m.readWarnings())
-		}
-		return tea.Batch(tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} }), m.readWarnings())
+		return m.sawWorld(msg)
 	case slowStartMsg:
 		m.slow = !m.seen
 	case warnedMsg:
