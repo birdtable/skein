@@ -46,6 +46,23 @@ func newPluginMachine(t *testing.T) pluginMachine {
 	return m
 }
 
+// A skein named through a link, as the Engine names the one beside it, is
+// taken by its real path, as fleet init takes its own.
+//
+// What it costs when this fails: fleet init writes the plugin in one folder
+// and the Engine looks in another, so no agent starts.
+func TestSetSkeinTakesALinkByItsRealPath(t *testing.T) { //nolint:paralleltest // serial: newPluginMachine sets the environment
+	m := newPluginMachine(t)
+	link := filepath.Join(isolate.TempDir(t), "via")
+	if err := os.Symlink(m.installed, link); err != nil {
+		t.Fatal(err)
+	}
+	SetSkein(link)
+	if got := skeinPath(); got != m.installed {
+		t.Errorf("skein is %q, want %q", got, m.installed)
+	}
+}
+
 // runAs makes p the binary that is running.
 func runAs(p string) { skeinPath = func() string { return p } }
 
