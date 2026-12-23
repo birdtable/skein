@@ -84,7 +84,7 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 	}
 }
 
-// up --apply --watch lives through a round whose list is unread,
+// The Engine's worker lives through a round whose list is unread,
 // starting nothing, and starts the hub on the first round that reads it.
 //
 // What it costs when this fails: one slow claude ends the overnight watch,

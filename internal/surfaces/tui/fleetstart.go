@@ -29,8 +29,8 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 	if !ok || !f.Read || m.engineRow() == 1 || m.engine.of == f.Name {
 		return fleetStart{}, false
 	}
-	up := func(flags ...string) []string {
-		line := names.Argv(names.Up, flags...)
+	up := func() []string {
+		line := names.Argv(names.Up)
 		if !f.Here { // in the fleet's own folder skein names that fleet already
 			line = append(line, "--fleet", f.Name)
 		}
@@ -50,7 +50,7 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 	case f.Queued > 0 && f.Keeps == KeepsNot:
 		return fleetStart{
 			why:  "Queued agents won't start by themselves: skein was never told to start this fleet's.",
-			line: up("--watch"),
+			line: up(),
 			also: "From then on skein starts them by itself.",
 		}, true
 	case f.Agents > 0 && f.Running == 0 && f.Unread == 0:

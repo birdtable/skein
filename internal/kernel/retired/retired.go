@@ -110,7 +110,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 	// Flags: the approved names of the 0.6 command line's fixed meanings.
 	{Kind: Flag, Old: "--project", New: "--fleet"},
 	{Kind: Flag, Old: "--apply", New: "", Note: "a command acts, and -n previews", Warns: true},
-	{Kind: Flag, Old: "up --watch", New: fleetStart + " --watch"},
+	{Kind: Flag, Old: "up --watch", New: fleetStart, Note: "which starts what waits or falls from then on"},
 	{Kind: Flag, Old: "up --once", New: fleetStart, Note: "one round is what it makes"},
 	{Kind: Flag, Old: "up --watch-binary", New: "", Note: "a candidate binary never runs the rounds"},
 	{Kind: Flag, Old: "plan --capacity", New: "doctor --capacity"},

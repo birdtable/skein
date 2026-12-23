@@ -18,6 +18,9 @@ import (
 // whom, or held by a person's stop.
 func HoldNote(h Stop, name string) string {
 	switch {
+	case h.For == NotAsked:
+		return fmt.Sprintf("off: %s started another agent, and nobody asked for this one; %s starts it, or a note sent to it, and %s starts the whole fleet",
+			names.Tool+" "+names.FromVerb(h.By), names.Expand(names.Tool+" {start} "+name), names.Expand(names.Tool+" {up}"))
 	case h.Reason == Asleep:
 		return AsleepNote
 	case h.Reason == Parked && h.For != "":

@@ -190,7 +190,7 @@ func TestTheRunnerNeverRunsTheMachinesToolInATest(t *testing.T) {
 // before the install, which go-proc/service otherwise refuses; one already
 // the owner's is left, and a missing one is go-proc/service's to make.
 //
-// What it costs when this fails: the first up --watch after an
+// What it costs when this fails: the first engine enable after an
 // upgrade refuses the Engine's unit over a log the system wrote at 0644.
 func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 	t.Parallel()

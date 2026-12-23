@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// heldRound is one round of up --watch over p: the plan, printed,
+// heldRound is one round of the Engine's worker over p: the plan, printed,
 // then applied, with a person's stop left held as the watch leaves it.
 func heldRound(t *testing.T, p *project) string {
 	t.Helper()

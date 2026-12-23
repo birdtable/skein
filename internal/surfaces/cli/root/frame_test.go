@@ -414,8 +414,8 @@ func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:parallelt
 // closed once clean and pushed, and never an adopted agent; and neither help
 // keeps the old loose promise of standing down "what is idle".
 //
-// What it costs when this fails: a person sets idle_timeout, runs up --apply
-// --watch, and cannot tell from the help what will be stood down, or when.
+// What it costs when this fails: a person sets idle_timeout, starts the
+// fleet, and cannot tell from the help what will be stood down, or when.
 func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 	r := newRoot("", "")
 	up, _, err := r.Find(names.Argv(names.Up))

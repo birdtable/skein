@@ -82,6 +82,12 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 			p.Actions = slices.DeleteFunc(p.Actions, func(x plan.Action) bool { return x.Do == plan.Park })
 		}
 	}
+	var own owning
+	if !o.JSON && !heldBack(a) {
+		if own, code = ownsWith(ctx, fl, o.Name); code != 0 {
+			return code
+		}
+	}
 	keep := stepsFor(p, o.Name)
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
 	if o.JSON {
@@ -89,13 +95,13 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	}
 	switch {
 	case a.Do == plan.Leave:
-		return ui.End(ui.Done(leftLine(o.Name, a.Reason)))
+		return own.after(ctx, fl, o.Name, ui.End(ui.Done(leftLine(o.Name, a.Reason))))
 	case heldBack(a) && con.DryRun():
 		return dryRan(fmt.Sprintf("nothing started: %s would be refused: %s", o.Name, a.Reason))
 	case heldBack(a):
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))
 	case !a.Starts():
-		return queuedStart(ctx, fl, a, room)
+		return own.after(ctx, fl, o.Name, queuedStart(ctx, fl, a, room))
 	}
 	printPlan(keep)
 	if err := pluginFor(fl, keep); err != nil {
@@ -104,7 +110,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	if con.DryRun() {
 		return dryRan("nothing started")
 	}
-	return handOrApply(ctx, fl, names.VerbStart, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) })
+	return own.after(ctx, fl, o.Name, handOrApply(ctx, fl, names.VerbStart, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) }))
 }
 
 // queuedStart is start's answer for a start a guard holds, a: its queue

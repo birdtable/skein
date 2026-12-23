@@ -281,7 +281,7 @@ func unheldFlags(t *testing.T, rows []flagRow, held map[string]map[string]string
 // shrinks. And a pending command that gains a row is told to leave the pending list.
 //
 // What it costs when this fails: a flag a refactor moves keeps its help line and loses what it
-// did, and nothing reds, as fleet start --watch-binary and agent send --body-file were held only by their help.
+// did, and nothing reds, as agent send --body-file was held only by their help.
 func TestEveryFirstHalfFlagIsHeld(t *testing.T) {
 	t.Parallel()
 	unheld, wrong := unheldFlags(t, allFlagRows(), heldBy, knownUnheld)

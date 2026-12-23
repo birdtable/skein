@@ -34,7 +34,7 @@ func TestStatusSaysAFleetIsNotKept(t *testing.T) { //nolint:paralleltest // seri
 		return r.NotKept
 	}
 	for _, up := range []string{"idle", "queued"} {
-		if got := says(up); !strings.Contains(got, "isn't keeping acme") || !strings.Contains(got, "skein fleet start --watch") {
+		if got := says(up); !strings.Contains(got, "isn't looking after acme") || !strings.Contains(got, "skein fleet start") {
 			t.Errorf("with an agent %s status says %q", up, got)
 		}
 	}
@@ -42,7 +42,7 @@ func TestStatusSaysAFleetIsNotKept(t *testing.T) { //nolint:paralleltest // seri
 		t.Errorf("with nothing up status says %q", got)
 	}
 	door.refused = map[string]string{"acme": "the disk is away"}
-	if got := says("idle"); !strings.Contains(got, "can't keep acme") || !strings.Contains(got, "the disk is away") {
+	if got := says("idle"); !strings.Contains(got, "can't look after acme") || !strings.Contains(got, "the disk is away") {
 		t.Errorf("a fleet the Engine can't own: status says %q", got)
 	}
 	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {

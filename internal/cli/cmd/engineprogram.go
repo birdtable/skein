@@ -3,7 +3,7 @@ package cmd
 // The Engine's program: skein-engine, in the folder of the running skein
 // and never looked up on PATH, which the Engine's login unit runs. Where it
 // is not there, as after go install, which gives skein alone, setup says
-// so and up --watch refuses before it changes anything.
+// so, and a command that needs the Engine refuses, naming it.
 
 import (
 	"context"
@@ -28,30 +28,6 @@ var EngineBeside = engine.Beside //nolint:gochecknoglobals // test seam: a test 
 // engineProgram is the Engine's program beside this skein, and the error
 // that says it is not there.
 func engineProgram() (string, error) { return engine.ProgramAt(EngineBeside(skeinPath()), Runnable) }
-
-// watchReady is 0 where up --watch may go on: under a login
-// service this binary is the one the Engine runs (watchBinary), and the
-// Engine's program is beside it. Its refusal comes before anything changes.
-func watchReady(d paths.Dirs, this bool) int {
-	if launchdHere {
-		if code := watchBinary(d, this); code != 0 {
-			return code
-		}
-	}
-	if _, err := engineProgram(); err != nil {
-		return ending.As(ending.NotReady, ui.Die("%v", err))
-	}
-	return 0
-}
-
-// sayHand is up --watch's dry run's note of what it would do with the
-// fleet, and its refusal where the Engine's program is not there.
-func sayHand(d paths.Dirs) {
-	con.Info("%s", con.Note(handNote(d)))
-	if _, err := engineProgram(); err != nil {
-		con.Info("%s", con.Attn("it would refuse: "+err.Error()))
-	}
-}
 
 // installedEngine is the Engine's program beside the installed skein, that
 // skein, and what named it, for doctor.
@@ -82,7 +58,7 @@ func unitFailed(err error) int {
 // binary, skein's folders, its own folder and this shell's git's on PATH,
 // and machine.toml's [engine] for the start again. A fleet's settings, its PATH and config
 // home among them, are its worker's (launchdEnv, handed over with the
-// fleet), so one fleet's up never moves another's watch.
+// fleet), so one fleet's start never moves another's.
 func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
 	program, missing := engineProgram()
 	mc, unread := thisMachineConfig(d)
@@ -118,7 +94,7 @@ func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	case move && con.DryRun():
 		con.Change("write %s  runs %s, the Engine's program beside skein, %s", ui.Name(path), unit.Skein, engine.When(unit))
 	case move:
-		return ensureEngine(ctx, d, project, false) != 0
+		return ensureEngine(ctx, d, project) != 0
 	}
 	return false
 }

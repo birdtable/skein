@@ -223,7 +223,7 @@ func Execute(stamped, commit string) int {
 // process, as they had under fang. go-console's Execute listens for both, to
 // cancel the context its commands get, and so would keep a command that
 // never reads that context running past a Ctrl-C. A command that wants the
-// signal (view, up --watch, run --wait, job) asks for it itself, after this.
+// signal (view, run --wait, job) asks for it itself, after this.
 // Reset names no signal: go-console's two are the only ones registered by
 // then, and naming SIGTERM would take syscall, which no folder imports.
 func keepInterrupt() { signal.Reset() }

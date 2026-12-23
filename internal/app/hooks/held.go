@@ -85,8 +85,7 @@ func heldFor(ctx context.Context, in spec.Event, s spec.Send, d Deps) (string, e
 	}
 	n := len(s.Message)
 	start := names.Expand(names.Tool + " {start} " + agent + " --apply")
-	why := "held for " + agent + "; skein wakes it and delivers this as its first prompt. Nothing more to do: a running " +
-		names.Expand(names.Tool+" {up} --apply --watch") + " wakes it, and without one, " + names.Expand(names.Tool+" {send} "+agent+" --held --apply") + " does"
+	why := "held for " + agent + "; skein wakes it and delivers this as its first prompt. Nothing more to do: a round of the Engine's wakes it, and where the Engine doesn't look after the fleet, " + names.Expand(names.Tool+" {send} "+agent+" --held --apply") + " does"
 	if h, ok := holds[agent]; ok && !plan.Wakes(h.Reason) {
 		why = "held for " + agent + ", which a person stopped (" + names.Tool + " " + names.FromVerb(h.By) + ", " + clock.HM(h.At) +
 			"): nothing wakes it, and the message waits in its inbox until " + start + ", which its lead or the operator runs"

@@ -36,8 +36,8 @@ type Crew struct {
 	World  plan.World
 	// Reads is what each home's session list read.
 	Reads []spec.SessionRead
-	// Watching is up --watch's crew: what releases a stop's hold
-	// is then a person's up, never the command that is running.
+	// Watching is the crew of the Engine's rounds: what releases a stop's
+	// hold is then a person's up, never the round that is running.
 	Watching bool
 	// NotesOnce is a command that reads the fleet again while it waits, as
 	// stop does for a stand-down (Settled sets it): each agent's held notes

@@ -13,18 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// leftRunning is whether an Engine that runs is left as it is though its unit
-// differs from the one this shell would write: it serves every fleet's hooks,
-// and this shell's PATH and git folder are no reason to take it down. It says
-// so, and that skein engine restart, a person's, loads the new one.
-func leftRunning(l spec.Service, label, path string, unit spec.ServiceUnit, job spec.ServiceJob) bool {
-	if !job.Installed || job.PID == 0 || (job.Path == path && l.UnitHolds(path, l.Unit(unit))) {
-		return false
-	}
-	con.Info("%s", con.Attn(fmt.Sprintf("%s runs, and the unit this shell would write for it differs from the one the host holds: left as it is, so no fleet goes down; %s loads the new one", label, names.Tool+" engine restart")))
-	return true
-}
-
 // unloadElsewhere boots out the Engine's label where it is loaded from
 // another file, one Engine per user, and returns the job as it is then.
 func unloadElsewhere(ctx context.Context, l spec.Service, label, path string, job spec.ServiceJob) (spec.ServiceJob, int) {
@@ -53,16 +41,15 @@ func notAnAgents(label string) int {
 	return ending.As(ending.Refused, ui.End(ui.Refused(label+" was not changed: "+who+" is an agent, and only a person loads, unloads or runs the Engine again: "+names.Tool+" engine restart, from a terminal outside any agent session")))
 }
 
-// runDisabled runs a unit a person turned off at login, as up and setup
-// need the Engine now. One that differs from this shell's is installed and
-// turned off again, so an upgrade does not start the old program; a running
-// one only where keep is false, as leftRunning has it.
-func runDisabled(ctx context.Context, d paths.Dirs, path string, unit spec.ServiceUnit, job spec.ServiceJob, keep bool) int {
+// runDisabled runs a unit a person turned off at login, as setup needs the
+// Engine now. One that differs from this shell's is installed and
+// turned off again, so an upgrade does not start the old program.
+func runDisabled(ctx context.Context, d paths.Dirs, path string, unit spec.ServiceUnit, job spec.ServiceJob) int {
 	l, label := launchd(), unit.Label
 	con.Info("%s", con.Note(label+" does not start at login, and is left so"))
 	differs := job.Path != path || !l.UnitHolds(path, l.Unit(unit))
 	held := heldOff(d) // on macOS what runs is left alone, its file gone
-	if job.PID != 0 && (held || !differs || keep && leftRunning(l, label, path, unit, job)) {
+	if job.PID != 0 && (held || !differs) {
 		return 0
 	}
 	if held && !job.Installed && EngineDoor != nil && EngineDoor(d.State).Up(ctx) == nil {
@@ -115,10 +102,8 @@ func loadUnit(ctx context.Context, d paths.Dirs, l spec.Service, unit spec.Servi
 
 // ensureEngine installs the Engine's unit where the host holds none or it
 // changed, and runs it again when project's watch is stale, as after an
-// upgrade. keep leaves an Engine that runs as it is, saying so where its unit
-// differs: up's, which any shell may run; setup's is a person's and moves it.
-// 0 when the Engine is installed and runs.
-func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) int {
+// upgrade: setup's, a person's. 0 when the Engine is installed and runs.
+func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 	path, unit, err := engineUnit(d)
 	if err != nil {
 		return unitFailed(err)
@@ -130,10 +115,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) 
 		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
 	}
 	if job.Installed && !job.Enabled || heldOff(d) {
-		return runDisabled(ctx, d, path, unit, job, keep)
-	}
-	if keep && leftRunning(l, label, path, unit, job) {
-		return 0
+		return runDisabled(ctx, d, path, unit, job)
 	}
 	job, code := unloadElsewhere(ctx, l, label, path, job)
 	if code != 0 {
