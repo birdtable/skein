@@ -131,6 +131,9 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+".", false
 		}
 	}
+	if strings.HasPrefix(says, "the Engine was not stopped") { // a refusal, whatever its code
+		unsure = false
+	}
 	queued := ""
 	if len(args) > len(command) {
 		queued = queuedWords(out, args[len(command)])
