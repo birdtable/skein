@@ -31,7 +31,8 @@ func (s *appSource) diskPage(edge string) *tui.MacPage {
 	case len(folders) == 0:
 		return nil
 	default:
-		page.Lines = []tui.MacLine{{Text: "The folders machine.toml's [disk] watch lists. skein never cleans them.", Dim: true}, {}}
+		page.Lines = []tui.MacLine{{Text: "machine.toml lists these in [disk] watch. skein never cleans them.", Dim: true}, {}}
+		page.Meanwhile = []tui.MacLine{{Text: "Measuring each folder…", Dim: true}}
 		page.Slow = func(ctx context.Context) []tui.MacLine {
 			return watchedLines(ctx, folders, prune.WatchedSize, s.d.Tilde)
 		}
@@ -113,9 +114,9 @@ func historyWords(rep ledgercheck.Report) (says string, bad bool) {
 	}
 	switch {
 	case len(broken) > 0:
-		return strings.Join(broken, ", ") + " · " + names.Tool + " " + names.Verify + " says more", true
+		return strings.Join(broken, ", ") + " · " + names.Tool + " " + names.Verify + " --fleet " + rep.Project + " says more", true
 	case lines == 0:
-		return "no line yet", false
+		return "no lines yet", false
 	}
 	return "whole, " + plural(lines, "line", "lines"), false
 }

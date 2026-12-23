@@ -39,7 +39,7 @@ func (s *appSource) dataRow(ctx context.Context, now time.Time) tui.MacRow {
 	}
 	r := dataRowOf(spec.GrowthOf(rows), s.backups(ctx), now)
 	if r.Page != nil {
-		r.Page.Slow = s.histories
+		r.Page.Slow, r.Page.Meanwhile = s.histories, []tui.MacLine{{}, {Text: "Checking each fleet's history…", Dim: true}}
 	}
 	return r
 }

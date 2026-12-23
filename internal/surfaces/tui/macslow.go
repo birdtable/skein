@@ -52,5 +52,8 @@ func (m *Model) slowLines(p *MacPage) []MacLine {
 	if r, ok := m.macSlow[m.macPage]; ok && !r.doing {
 		return r.lines
 	}
+	if len(p.Meanwhile) > 0 {
+		return p.Meanwhile
+	}
 	return []MacLine{{Text: wordReading, Dim: true}}
 }

@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"strconv"
+
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -31,14 +33,22 @@ func overviewActions() []action {
 			verb:  names.Start + " …",
 		},
 		{
-			label: func(Fleet) string { return "Agents" },
-			says:  func(Fleet) string { return "who leads whom, and how each one is" },
+			label: func(Fleet) string { return "Agents …" },
+			says:  agentsSays,
 			show:  func(f Fleet) bool { return f.Read && f.Agents > 0 },
 			opens: ScreenAgents,
 			verb:  wordOpen,
 		},
 		{label: func(f Fleet) string { return "Stop " + f.Name }}, // stub: the stand-down's
 	}
+}
+
+// agentsSays is how many agents f declares, and that they are drawn by team.
+func agentsSays(f Fleet) string {
+	if f.Agents == 1 {
+		return "1"
+	}
+	return strconv.Itoa(f.Agents) + ", by team"
 }
 
 // shownActions is f's overview actions the overview shows, in order.

@@ -83,34 +83,53 @@ func (r Roster) tree(folds map[string]bool) []branch {
 // branches is the tree of the fleet on show in n lines: what a person folded
 // or opened stays so, and past n lines it folds one team more at a time, the
 // deepest and last first, and one with an agent down or needing you after the
-// others. The top's own teams stay open.
+// others. The top's own teams stay open, and so does every lead above a team a
+// person opened, which folding it would hide.
 func (m *Model) branches(n int) []branch {
 	folds := map[string]bool{}
 	maps.Copy(folds, m.agents.folds)
-	needs := m.needing()
+	needs, keep := m.needing(), m.above()
 	for {
 		tree := m.roster.tree(folds)
 		if len(tree) <= n {
 			return tree
 		}
-		at, best := -1, 0
-		for i, b := range tree {
-			if _, said := m.agents.folds[b.Name]; said || b.folded || b.depth == 0 || len(b.under) == 0 {
-				continue
-			}
-			rank := b.depth
-			if !slices.ContainsFunc(b.under, func(a Member) bool { return a.Status == StatusDown || needs[a.Name] != nil }) {
-				rank += len(tree)
-			}
-			if rank >= best {
-				at, best = i, rank
-			}
-		}
+		at := m.foldNext(tree, needs, keep)
 		if at < 0 {
 			return tree
 		}
 		folds[tree[at].Name] = true
 	}
+}
+
+// above is every lead above a team a person opened.
+func (m *Model) above() map[string]bool {
+	lead, out := m.leads(), map[string]bool{}
+	for name, shut := range m.agents.folds {
+		for up := lead[name]; !shut && up != "" && !out[up]; up = lead[up] {
+			out[up] = true
+		}
+	}
+	return out
+}
+
+// foldNext is the row of tree whose team is folded next for room, -1 for none:
+// never one in keep, or one a person folded or opened.
+func (m *Model) foldNext(tree []branch, needs map[string]*Need, keep map[string]bool) int {
+	at, best := -1, 0
+	for i, b := range tree {
+		if _, said := m.agents.folds[b.Name]; said || keep[b.Name] || b.folded || b.depth == 0 || len(b.under) == 0 {
+			continue
+		}
+		rank := b.depth
+		if !slices.ContainsFunc(b.under, func(a Member) bool { return a.Status == StatusDown || needs[a.Name] != nil }) {
+			rank += len(tree)
+		}
+		if rank >= best {
+			at, best = i, rank
+		}
+	}
+	return at
 }
 
 // needing is each agent of the fleet on show that needs a person, by name,
@@ -128,17 +147,24 @@ func (m *Model) needing() map[string]*Need {
 // treeLines is how many lines the tree has.
 func (m *Model) treeLines() int { return max(m.height-frameRows, 1) }
 
+// leads is each agent of the roster on show with its lead.
+func (m *Model) leads() map[string]string {
+	out := map[string]string{}
+	for _, a := range m.roster.Members {
+		out[a.Name] = a.Lead
+	}
+	return out
+}
+
 // treeAt is the row of tree selected: the agent chosen, or the lead it is
 // folded under; before a choice, the agent that has needed you longest, else
 // the first. It is -1 for an empty tree.
 func (m *Model) treeAt(tree []branch) int {
-	lead := map[string]string{}
-	for _, a := range m.roster.Members {
-		lead[a.Name] = a.Lead
-	}
-	name := m.agents.sel
-	if needs := m.world.needsOf(m.fleet); name == "" && len(needs) > 0 {
-		name = needs[0].Agent
+	lead, name := m.leads(), m.agents.sel
+	for _, n := range m.world.needsOf(m.fleet) {
+		if _, ok := lead[n.Agent]; ok && name == "" { // a need may name no agent of the roster
+			name = n.Agent
+		}
 	}
 	for range lead { // as many steps up as there are agents, so a ring ends
 		if at := slices.IndexFunc(tree, func(b branch) bool { return b.Name == name }); at >= 0 {
@@ -223,7 +249,7 @@ func (m *Model) fact(b branch, needs map[string]*Need) string {
 	case StatusDown:
 		word = wordDown
 		if b.Last != nil && !m.world.At.IsZero() {
-			if says = "last call " + age(m.world.At.Sub(*b.Last)); m.world.At.Sub(*b.Last) >= time.Minute {
+			if says = "last active " + age(m.world.At.Sub(*b.Last)); m.world.At.Sub(*b.Last) >= time.Minute {
 				says += " ago"
 			}
 		}
@@ -248,7 +274,7 @@ func (m *Model) fact(b branch, needs map[string]*Need) string {
 		}
 	}
 	if b.folded { // before the reason, the one part a narrow row may cut
-		word += " · " + strconv.Itoa(len(b.under)) + " below: " + counted(b.under, needs)
+		word += " · " + strconv.Itoa(len(b.under)) + " in its team" + counted(b.under, needs)
 	}
 	if says != "" {
 		word += " · " + says
@@ -256,8 +282,9 @@ func (m *Model) fact(b branch, needs map[string]*Need) string {
 	return word
 }
 
-// counted is where as stand, what a person must look at first, each left out
-// at zero: "1 needs you, 1 down, 2 running, 3 off".
+// counted is how many of as need you, in brackets since they are counted again
+// by where they stand, what a person must look at first, each left out at
+// zero: " (1 needs you): 1 down, 2 running, 3 off".
 func counted(as []Member, needs map[string]*Need) string {
 	n, needing := map[Status]int{}, 0
 	for _, a := range as {
@@ -270,12 +297,12 @@ func counted(as []Member, needs map[string]*Need) string {
 			needing++
 		}
 	}
-	var parts []string
+	need, parts := "", []string(nil)
 	switch {
 	case needing == 1:
-		parts = append(parts, "1 needs you")
+		need = " (1 needs you)"
 	case needing > 1:
-		parts = append(parts, strconv.Itoa(needing)+" need you")
+		need = " (" + strconv.Itoa(needing) + " need you)"
 	}
 	for _, c := range []struct {
 		s    Status
@@ -285,7 +312,7 @@ func counted(as []Member, needs map[string]*Need) string {
 			parts = append(parts, strconv.Itoa(n[c.s])+" "+c.word)
 		}
 	}
-	return strings.Join(parts, ", ")
+	return need + ": " + strings.Join(parts, ", ")
 }
 
 // treeEdge is the Agents screen's words on the panel's top edge.

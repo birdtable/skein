@@ -47,6 +47,9 @@ type MacPage struct {
 	// Slow reads the lines after Lines, once each time the page is opened,
 	// since they take long. Nil reads none.
 	Slow func(ctx context.Context) []MacLine
+	// Meanwhile is what stands in their place until they are read: "reading…"
+	// where it is empty.
+	Meanwhile []MacLine
 }
 
 // A MacLine is one line of a page: Head heads a group, Attn is drawn in the

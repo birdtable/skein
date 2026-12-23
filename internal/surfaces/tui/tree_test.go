@@ -44,7 +44,7 @@ func TestTheAgentsRowOpensTheTreeByLead(t *testing.T) {
 	uitest.Golden(t, "agents-80", f)
 	has(t, f, "acme › Agents", "› ├─ tester", "running · needs you, 12 min: asks which port to use",
 		"├─ web-lead ", "│  ├─ web-builder-1", "queued · waits for web-lead", "off · a note wakes it",
-		"down · last call 8 min ago", "off · you stopped it", "└─ ops-builder-2      unread", "$ skein status --tree")
+		"down · last active 8 min ago", "off · you stopped it", "└─ ops-builder-2      unread", "$ skein status --tree")
 	if f = uitest.Run(uitest.ModelScreen(m), 80, 24, "esc").Frame; m.Screen() != ScreenFleet {
 		t.Errorf("esc opens %v, not the overview:\n%s", m.Screen(), f)
 	}
@@ -93,12 +93,14 @@ func TestATreeTooLongFoldsATeamIntoOneCountedRow(t *testing.T) {
 	m := treeModel(acmeRoster())
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 17).Frame
-	has(t, f, "off · 3 below: 1 queued, 2 off", "api-fixer-2")
+	has(t, f, "off · 3 in its team: 1 queued, 2 off", "api-fixer-2")
 	if strings.Contains(f, "web-builder-1") || strings.Contains(f, "more") {
 		t.Errorf("web-lead's team is not one row:\n%s", f)
 	}
 	f = uitest.Run(s, 80, 17, "down", "down", "right").Frame
-	has(t, f, "› ├─ web-lead", "web-builder-1", "off · 3 below: 1 needs you, 1 down, 1 queued, 1 off", "←")
+	// at 80 the end may be cut, and says so: the total and who needs you come first
+	has(t, f, "› ├─ web-lead", "web-builder-1", "off · 3 in its team (1 needs you): 1 down, 1 queued", "…", "←")
+	has(t, uitest.Run(s, 100, 17).Frame, "off · 3 in its team (1 needs you): 1 down, 1 queued, 1 off")
 	f = uitest.Run(s, 80, 17, "down", "left", "left").Frame
 	if b, _ := m.onAgent(); b.Name != "web-lead" || !b.folded {
 		t.Errorf("← on a member, then its lead, is on %q, folded %v:\n%s", b.Name, b.folded, f)
@@ -160,4 +162,43 @@ func TestTheTreeLeavesNoAgentOut(t *testing.T) {
 	}
 	f := uitest.Run(uitest.ModelScreen(treeModel(Roster{Fleet: "acme", Why: "the disk said no"})), 80, 24).Frame
 	has(t, f, "unread", "Couldn't read acme's agents: the disk said no")
+}
+
+// A team a person opened stays in view: a tree still too long folds another,
+// never a lead above it.
+//
+// What it costs when this fails: → on a team hides it with its lead's, and the
+// selection jumps to a row the person did not choose.
+func TestATeamAPersonOpenedIsNotFoldedAwayWithItsLeads(t *testing.T) {
+	t.Parallel()
+	r := Roster{Fleet: "acme", Read: true, Members: []Member{{Name: "hub"}, {Name: "web-lead", Lead: "hub"}, {Name: "web-builder-1", Lead: "web-lead"}}}
+	for i := range 12 {
+		r.Members = append(r.Members, Member{Name: fmt.Sprintf("helper-%02d", i+1), Lead: "web-builder-1"})
+	}
+	m := treeModel(r)
+	s := uitest.ModelScreen(m)
+	uitest.Run(s, 80, 17, "down", "down")
+	if b, _ := m.onAgent(); b.Name != "web-builder-1" || !b.folded {
+		t.Fatalf("the tree opens with %q selected, folded %v", b.Name, b.folded)
+	}
+	f := uitest.Run(s, 80, 17, "right").Frame
+	if b, _ := m.onAgent(); b.Name != "web-builder-1" || b.folded {
+		t.Errorf("→ on web-builder-1 is on %q, folded %v:\n%s", b.Name, b.folded, f)
+	}
+	has(t, f, "helper-01", "more")
+}
+
+// The tree opens on the agent that has needed you longest, past a need that
+// names none of the fleet's agents.
+//
+// What it costs when this fails: the tree opens on the top agent, and the one
+// that waits for a person is not where they look.
+func TestTheTreeOpensOnTheFirstNeedOfAnAgent(t *testing.T) {
+	t.Parallel()
+	m := treeModel(acmeRoster())
+	m.world.Needs = append([]Need{{Fleet: "acme", Agent: "The nightly check", Reason: "failed", Since: at(-30)}}, m.world.Needs...)
+	uitest.Run(uitest.ModelScreen(m), 80, 24)
+	if b, _ := m.onAgent(); b.Name != "tester" {
+		t.Errorf("the tree opens on %q, not tester", b.Name)
+	}
 }

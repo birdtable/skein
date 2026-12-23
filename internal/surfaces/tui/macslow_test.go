@@ -19,7 +19,7 @@ func TestAPageReadsItsSlowLinesOnceOpened(t *testing.T) {
 	t.Parallel()
 	reads := 0
 	rows := func(context.Context) []MacRow {
-		return []MacRow{{Name: "Disk", Text: "212 GiB free", Page: &MacPage{Edge: "212 GiB free", Lines: []MacLine{{Text: "watched folders"}},
+		return []MacRow{{Name: "Disk", Text: "212 GiB free", Page: &MacPage{Edge: "212 GiB free", Lines: []MacLine{{Text: "watched folders"}}, Meanwhile: []MacLine{{Text: "Measuring each folder…"}},
 			Slow: func(context.Context) []MacLine { reads++; return []MacLine{{Text: "3.1 GiB   ~/cache"}} }}}}
 	}
 	m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return fourFleets() }).ReadingMac(rows).Showing(fourFleets())
@@ -33,7 +33,7 @@ func TestAPageReadsItsSlowLinesOnceOpened(t *testing.T) {
 		if read == nil {
 			t.Fatalf("opening the page reads nothing:\n%s", m.View())
 		}
-		has(t, m.View(), "watched folders", "reading")
+		has(t, m.View(), "watched folders", "Measuring each folder…")
 		if m.readSlow() != nil {
 			t.Error("a reading under way is started again")
 		}

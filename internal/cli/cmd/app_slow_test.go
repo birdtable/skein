@@ -27,7 +27,7 @@ func TestAHistorySaysWholeOnlyWhereItHolds(t *testing.T) { //nolint:paralleltest
 		says string
 	}{
 		{engineLedger{lines: whole}, "whole, 3 lines"},
-		{engineLedger{}, "no line yet"},
+		{engineLedger{}, "no lines yet"},
 		{engineLedger{err: spec.ErrEngineDown}, "unread: the Engine isn't running"},
 		{engineLedger{err: context.DeadlineExceeded}, "unread: it took too long"},
 		{engineLedger{err: errors.New("the door closed")}, "unread: the door closed"},
@@ -42,10 +42,10 @@ func TestAHistorySaysWholeOnlyWhereItHolds(t *testing.T) { //nolint:paralleltest
 		chains []ledgercheck.ChainReport
 		says   string
 	}{
-		{[]ledgercheck.ChainReport{{Machine: "box", Lines: 9, Breaks: &ledgercheck.Break{Line: 4}}, {Machine: "mac", Lines: 2}}, "changed at line 4 on box · skein verify says more"},
-		{[]ledgercheck.ChainReport{{Machine: "box", Lines: 9, Anchors: []ledgercheck.Anchor{{At: at, Holds: true}, {At: at}}}}, "changed since 7 Dec 10:00 on box · skein verify says more"},
+		{[]ledgercheck.ChainReport{{Machine: "box", Lines: 9, Breaks: &ledgercheck.Break{Line: 4}}, {Machine: "mac", Lines: 2}}, "changed at line 4 on box · skein verify --fleet acme says more"},
+		{[]ledgercheck.ChainReport{{Machine: "box", Lines: 9, Anchors: []ledgercheck.Anchor{{At: at, Holds: true}, {At: at}}}}, "changed since 7 Dec 10:00 on box · skein verify --fleet acme says more"},
 	} {
-		if got, bad := historyWords(ledgercheck.Report{Chains: c.chains}); got != c.says || !bad {
+		if got, bad := historyWords(ledgercheck.Report{Project: "acme", Chains: c.chains}); got != c.says || !bad {
 			t.Errorf("it says %q, a fault %v, not %q", got, bad, c.says)
 		}
 	}

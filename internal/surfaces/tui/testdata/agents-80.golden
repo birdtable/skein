@@ -10,7 +10,7 @@
 │   │  └─ web-fixer-1     off · a note wakes it                                │
 │   ├─ api-lead           off                                                  │
 │   │  ├─ api-fixer-1     queued · needs you: the account is at its limit      │
-│   │  ├─ api-fixer-2     down · last call 8 min ago                           │
+│   │  ├─ api-fixer-2     down · last active 8 min ago                         │
 │   │  └─ api-builder-1   off                                                  │
 │   ├─ ops-fixer-1        off                                                  │
 │   ├─ ops-fixer-2        off · you stopped it                                 │

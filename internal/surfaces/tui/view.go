@@ -142,7 +142,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 
 // newRow is the row that makes a new fleet.
 func (m *Model) newRow() widgets.PanelRow {
-	return widgets.PanelRow{Text: "+ New fleet", Sel: m.onNew()}
+	return widgets.PanelRow{Text: "+ New fleet …", Sel: m.onNew()}
 }
 
 // unreadForEngine is whether no fleet was read and the row that starts the
