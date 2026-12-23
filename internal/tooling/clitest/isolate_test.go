@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/birdtable/go-files/appdirs"
 )
 
 // A runCase is one acceptance case as hold and caseHome see it: a name of
@@ -118,5 +120,27 @@ func TestTwoCasesGivenOneHomeAreToldItsName(t *testing.T) {
 	}
 	for _, c := range own {
 		c.end()
+	}
+}
+
+// Each run has a run folder of its own, where an Engine it starts puts its
+// socket, unless the case names one, an empty one too.
+//
+// What it costs when this fails: the first case's Engine holds the one
+// socket of the whole package, and every other case's ends as it starts.
+func TestEachRunHasARunFolderOfItsOwn(t *testing.T) {
+	t.Parallel()
+	if appdirs.HomeVar != "HOME" {
+		if d := Dirs(t, map[string]string{"XDG_STATE_HOME": t.TempDir()}); d.Run == Dirs(t, map[string]string{"XDG_STATE_HOME": t.TempDir()}).Run {
+			t.Errorf("two cases' runs share the run folder %s", d.Run)
+		}
+		return
+	}
+	one, two := Dirs(t, nil).Run, Dirs(t, nil).Run
+	if one == "" || one == two {
+		t.Errorf("two runs' run folders: %q and %q, want one each", one, two)
+	}
+	if none := Dirs(t, map[string]string{"XDG_RUNTIME_DIR": ""}).Run; none != "" {
+		t.Errorf("a case that names no run folder got %s", none)
 	}
 }

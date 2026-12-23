@@ -166,9 +166,7 @@ func TestEveryCommandThatActsWritesNothingInADryRun(t *testing.T) {
 		"CLAUDE_CONFIG_DIR": claude,
 	}
 	run := func(args ...string) clitest.Result { return clitest.RunIn(t, dir, env, args...) }
-	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
-		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
-	}
+	writtenFleet(t, dir, "acme", "me/acme") // fleet init starts an Engine, whose own writes the sweep would take for a dry run's
 	for _, args := range [][]string{
 		{"agent", "add", "builder-2", "--kind", "builder", "--apply"},
 		{"agent", "add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},

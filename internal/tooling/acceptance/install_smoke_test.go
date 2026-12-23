@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -183,15 +184,19 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	engine, err := os.ReadFile(enginetest.Beside(t)) // which fleet init starts, and a release carries
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Run("the whole skein passes", func(t *testing.T) {
 		t.Parallel()
-		if err := smoke(t, pack(t, whole)); err != nil {
+		if err := smoke(t, pack(t, whole, engine)); err != nil {
 			t.Errorf("the smoke over the whole skein: %v", err)
 		}
 	})
 	t.Run("a truncated skein fails at version", func(t *testing.T) {
 		t.Parallel()
-		err := smoke(t, pack(t, whole[:len(whole)/2]))
+		err := smoke(t, pack(t, whole[:len(whole)/2], engine))
 		if err == nil || !strings.HasPrefix(err.Error(), "step version:") {
 			t.Errorf("the smoke over a truncated skein: %v", err)
 		}
@@ -204,8 +209,11 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 		if err := os.WriteFile(inner, whole, 0o700); err != nil {
 			t.Fatal(err)
 		}
+		if err := os.WriteFile(filepath.Join(filepath.Dir(inner), "skein-engine"), engine, 0o700); err != nil { // beside the skein that runs
+			t.Fatal(err)
+		}
 		wrapper := "#!/bin/sh\nif [ \"$1\" = hook ]; then echo 'unknown command \"hook\" for \"skein\"' >&2; exit 64; fi\nexec '" + inner + "' \"$@\"\n"
-		err := smoke(t, pack(t, []byte(wrapper)))
+		err := smoke(t, pack(t, []byte(wrapper), engine))
 		if err == nil || !strings.HasPrefix(err.Error(), "step hook:") {
 			t.Errorf("the smoke over a skein with no hook: %v", err)
 		}
@@ -222,8 +230,9 @@ func repoRoot(t *testing.T) string {
 	return root
 }
 
-// pack is a .tar.gz in t's temp folder that holds skein, with body.
-func pack(t *testing.T, body []byte) string {
+// pack is a .tar.gz in t's temp folder that holds skein and skein-engine, as
+// a release does.
+func pack(t *testing.T, skein, engine []byte) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "skein.tar.gz")
 	f, err := os.Create(p)
@@ -232,11 +241,16 @@ func pack(t *testing.T, body []byte) string {
 	}
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: "skein", Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tw.Write(body); err != nil {
-		t.Fatal(err)
+	for _, p := range []struct {
+		name string
+		body []byte
+	}{{"skein", skein}, {"skein-engine", engine}} {
+		if err := tw.WriteHeader(&tar.Header{Name: p.name, Mode: 0o755, Size: int64(len(p.body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(p.body); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := errors.Join(tw.Close(), gz.Close(), f.Close()); err != nil {
 		t.Fatal(err)
