@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -46,7 +47,7 @@ func TestAStopWaitsForTheEnginesLock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the lock: %v", err)
 	}
-	if _, err := engine.Stop(t.Context(), goneDoor{}, nil, state, 200*time.Millisecond, engine.Workers{Left: ends()}); err == nil || !strings.Contains(err.Error(), "still holds") {
+	if _, err := engine.Stop(t.Context(), goneDoor{}, nil, state, 200*time.Millisecond, engine.Workers{Left: ends()}); err == nil || !errors.Is(err, engine.ErrStillEnding) || !strings.Contains(err.Error(), "still holds") {
 		t.Errorf("a stop with the lock held: %v, want it said as still held", err)
 	}
 	if err := held.Release(); err != nil {

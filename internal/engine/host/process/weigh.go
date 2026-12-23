@@ -35,7 +35,7 @@ func (f *Fleets) weighing(ctx context.Context, c Config) {
 			if ctx.Err() != nil {
 				return
 			}
-			weigh(c, name, last)
+			weigh(ctx, c, name, last)
 		}
 		select {
 		case <-ctx.Done():
@@ -51,9 +51,9 @@ func (f *Fleets) weighing(ctx context.Context, c Config) {
 // weigh has c.Weigh weigh name's agents' folders, and says why it could
 // not, once until why changes; last is each fleet's why from its last
 // weigh, "" for none.
-func weigh(c Config, name string, last map[string]string) {
+func weigh(ctx context.Context, c Config, name string, last map[string]string) {
 	why := ""
-	if err := c.Weigh(name); err != nil {
+	if err := c.Weigh(ctx, name); err != nil && ctx.Err() == nil {
 		why = err.Error()
 	}
 	if was, ok := last[name]; why != "" && (!ok || why != was) {

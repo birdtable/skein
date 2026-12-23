@@ -51,13 +51,11 @@ internal/adapters/service/retry.go name-launchd 2 - go-proc's service answers fo
 internal/adapters/service/retry.go prog-launchctl 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/adapters/service/service.go prog-launchctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/adapters/service/service.go prog-systemctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/app/doctor/hostfacts/hostfacts.go path-etc 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/app/doctor/ssh.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go env-HOME 1 - stays: words for a person about one system, or another program's own script
-internal/app/doctor/wsl.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/app/doctor/wsl.go path-etc 2 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/app/doctor/wsl.go name-systemd 1 - stays: words for a person about one system, or another program's own script
+internal/app/doctor/wsl.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go path-home 1 - stays: words for a person about one system, or another program's own script
-internal/app/doctor/wsl.go path-mnt 1 - go-files' trust and appdirs.Volume answer it
 internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about one system, or another program's own script
 internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script
 internal/app/engine/engine.go end-exe 1 - go-proc's proc says which program a file name means
@@ -99,18 +97,12 @@ internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - go-testkit gives a chil
 internal/tooling/clitest/clitest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' names, which go-proc's service would give
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' names, which go-proc's service would give
-internal/tooling/gate/baseline.go path-private 1 - a platform library gives the temp folders' roots
-internal/tooling/gate/baseline.go path-tmp 1 - a platform library gives the temp folders' roots
-internal/tooling/gate/baseline.go path-var 1 - a platform library gives the temp folders' roots
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
 internal/tooling/gate/osreach.go path-dev 2 - stays: git's own words in a diff
 internal/tooling/isolate/home.go env-HOME 1 - stays: the one place a test's home is set, for every system
 internal/tooling/isolate/home.go env-USERPROFILE 1 - stays: the one place a test's home is set, for every system
-internal/tooling/isolate/program.go import-syscall 1 - go-testkit's WriteProgram takes its place
-internal/tooling/readtest/readtest.go name-launchd 1 - the made-up process takes a name of no system's
 internal/tooling/standin/claude.go env-HOME 1 - stays: the stand-in reads its folders as the program does
 internal/tooling/standin/codex.go env-HOME 1 - stays: the stand-in reads its folders as the program does
-internal/tooling/standin/hatch.go import-signal 1 - go-proc's proc.StopContext takes its place
 internal/tooling/standin/orca.go path-bin 1 - stays: the stand-in prints or runs what the program does
 internal/tooling/standin/standin.go prog-launchctl 1 - stays: the stand-in is that program
 internal/tooling/standin/standin.go prog-systemctl 1 - stays: the stand-in is that program

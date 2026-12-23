@@ -58,6 +58,9 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	if ends != nil {
 		triggers = append(triggers, ends.Trigger)
 	}
+	// when this loop began, at a hand-over or a restart: its rounds tell no
+	// red run from before it
+	looping := fl.Now()
 	// the lines the round before printed, which this one does not print again
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
@@ -108,13 +111,13 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		if len(fl.of) == 0 {
 			markDrift(ctx, fl.Roster, &st)
 		}
-		_, found, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
+		_, found, err := watchRound(ctx, fl.Roster, roundStatus{report: st, ok: true, from: looping}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
 		untold.Say(err, fl.warn, to.Info)
 		contexts.say(fl, st.Unread)
 		clocks.set(ctx, fl, wake, p, found, began)
 		cost.Audit(clocks.found())
 	}
-	w := &plan.Watcher{Triggers: triggers, Rests: func(context.Context) bool { return fl.rests(cost) }, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
+	w := &plan.Watcher{Triggers: triggers, Rests: func(context.Context) bool { return fl.rests(cost) }, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, AtOnce: func(ctx context.Context, e plan.Event) bool { return fl.atOnce(ctx, e) }, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
 			onMemory.Store(p.OnMemory())
 			onRoom.Store(p.OnMachineRoom())

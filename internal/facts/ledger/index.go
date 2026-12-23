@@ -235,13 +235,19 @@ func (x *Index) failed(p *step.Panic) {
 
 // addAll reads lines into agents, and is how many it read.
 func addAll(agents map[string]*folds, lines []Line) int64 {
-	for _, l := range lines {
-		f := agents[l.Agent]
+	of := func(agent string) *folds {
+		f := agents[agent]
 		if f == nil {
 			f = newFolds()
-			agents[l.Agent] = f
+			agents[agent] = f
 		}
-		f.add(l)
+		return f
+	}
+	for _, l := range lines {
+		of(l.Agent).add(l)
+		if l.Action == JobTaken { // it names its agent as By alone (TakeLine)
+			of(l.By).JobEnded = l.At
+		}
 	}
 	return int64(len(lines))
 }
@@ -306,6 +312,9 @@ func (x *Index) Holding(agent string) (string, bool) {
 	}
 	return "", false
 }
+
+// JobEnded is JobEnded of the lines fed.
+func (x *Index) JobEnded(agent string) time.Time { return x.of(agent).JobEnded }
 
 // LastStart is when the lines fed last started, resumed or adopted agent.
 func (x *Index) LastStart(agent string) time.Time { return x.of(agent).LastStart }

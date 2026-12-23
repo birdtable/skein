@@ -228,6 +228,12 @@ func Now(ctx context.Context, src Source, files []string, agent string) (Line, b
 	return Line{}, false, nil
 }
 
+// Until is the logs of files dated no later than at's day, and those with no date.
+func Until(files []string, at time.Time) []string {
+	day := at.UTC().Format(time.DateOnly)
+	return slices.DeleteFunc(slices.Clone(files), func(f string) bool { return dated.FindString(path.Base(f)) > day })
+}
+
 func scanNow(text, file, agent string) (named, own *Line) {
 	under := false
 	for i, l := range strings.Split(text, "\n") {

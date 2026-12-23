@@ -4,7 +4,6 @@
 # and rows of their own there, in the next step.
 2 cmd/internal/wire/wire_ledger_test.go
 6 cmd/internal/wire/wire_shim_test.go
-1 cmd/internal/wire/wire_test.go
 12 cmd/skein-engine/binary_test.go
 3 cmd/skein-engine/clock_test.go
 11 cmd/skein-engine/decide_env_test.go
@@ -125,7 +124,7 @@
 1 internal/adapters/source/ciforge/runs_test.go
 2 internal/app/doctor/shared_test.go
 1 internal/app/doctor/ssh_test.go
-30 internal/app/doctor/wsl_test.go
+22 internal/app/doctor/wsl_test.go
 1 internal/app/edges/recorder_test.go
 1 internal/app/edges/wrap_factrows_test.go
 5 internal/app/edges/wrap_git_test.go
@@ -167,7 +166,7 @@
 4 internal/cli/cmd/doctor_engines_test.go
 3 internal/cli/cmd/doctor_floor_test.go
 7 internal/cli/cmd/doctor_hooks_test.go
-3 internal/cli/cmd/doctor_host_test.go
+2 internal/cli/cmd/doctor_host_test.go
 6 internal/cli/cmd/doctor_test.go
 1 internal/cli/cmd/enginedoor_test.go
 2 internal/cli/cmd/enginewake_test.go

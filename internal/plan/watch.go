@@ -48,7 +48,10 @@ const NoFloor time.Duration = -1
 // starts: the fleet's agents write the ledger all the time, and a round
 // started by each line ran rounds back to back, holding the fleet's turn
 // that the worker's Commands wait on. Triggers within it are one round.
-const Gap = 5 * time.Second
+//
+// It is the least: a round that took long is followed by a longer one
+// (spec.GapAfter), which an event of AtOnce ends.
+const Gap = spec.RoundGap
 
 // A Watcher runs a round, then waits for a trigger or the floor, and runs
 // the next. A time the plan comes due on its own (Plan.Clocks) is a trigger's
@@ -68,9 +71,12 @@ type Watcher struct {
 	// NoFloor turns the floor off; 0 keeps it as it was.
 	Every func() time.Duration
 	// Gap, when set, is the least time from a round's end to the next
-	// round a trigger starts (Gap, the const); the floor is not held
-	// back by it.
+	// round a trigger starts (Gap, the const), longer after a long round;
+	// the floor is not held back by it.
 	Gap time.Duration
+	// AtOnce, when set, is whether an event ends the gap: the next round
+	// runs then, with the events that came by it, however long the last took.
+	AtOnce func(ctx context.Context, e Event) bool
 	// Rests, when set, is asked once, the triggers followed by then, whether
 	// the first round is left to the first event or the floor: nothing moved
 	// since a round that left nothing to do. Else a round runs at once.
@@ -100,16 +106,18 @@ func (w *Watcher) Run(ctx context.Context) error {
 	}
 	wake := Wake{Why: "the watch started"}
 	for rests := w.Rests != nil && w.Rests(ctx); ; rests = false {
+		began := time.Now()
 		if !rests {
 			w.round(ctx, wake)
 		}
+		ended := time.Now()
 		if w.Every != nil {
 			if d := w.Every(); d != 0 {
 				floor = d
 			}
 		}
 		var ok bool
-		if wake, ok = w.wait(ctx, ch, time.Now(), floor); !ok {
+		if wake, ok = w.wait(ctx, ch, ended.Add(spec.GapAfter(w.Gap, ended.Sub(began))), floor); !ok {
 			return nil
 		}
 	}
@@ -128,10 +136,10 @@ func (w *Watcher) round(ctx context.Context, wake Wake) {
 	done()
 }
 
-// wait is what wakes the next round after one that ended at ended: an event
-// no Aside took, with those that came within the gap, or the floor, 0 or less
-// for none. false when ctx ends first.
-func (w *Watcher) wait(ctx context.Context, ch <-chan Event, ended time.Time, floor time.Duration) (Wake, bool) {
+// wait is what wakes the next round: an event no Aside took, with those that
+// came until the gap ends at until, or the floor, 0 or less for none. false
+// when ctx ends first.
+func (w *Watcher) wait(ctx context.Context, ch <-chan Event, until time.Time, floor time.Duration) (Wake, bool) {
 	var safety <-chan time.Time
 	if floor > 0 {
 		safety = time.After(floor)
@@ -144,7 +152,7 @@ func (w *Watcher) wait(ctx context.Context, ch <-chan Event, ended time.Time, fl
 			if w.aside(ctx, first) {
 				continue
 			}
-			rest, ok := w.gap(ctx, ch, ended)
+			rest, ok := w.gap(ctx, ch, first, until)
 			if !ok {
 				return Wake{}, false
 			}
@@ -158,16 +166,23 @@ func (w *Watcher) wait(ctx context.Context, ch <-chan Event, ended time.Time, fl
 // aside is whether e was w.Aside's, and done.
 func (w *Watcher) aside(ctx context.Context, e Event) bool { return w.Aside != nil && w.Aside(ctx, e) }
 
-// gap waits until w.Gap has passed since ended, then takes the events the
-// triggers sent meanwhile, for the round about to run. false when ctx ends
-// first.
-func (w *Watcher) gap(ctx context.Context, ch <-chan Event, ended time.Time) (rest []Event, ok bool) {
-	if left := w.Gap - time.Since(ended); left > 0 {
+// gap takes the events the triggers send until until, or until AtOnce takes
+// one, first among them, and those sent by then, for the round about to run.
+// It takes each as it comes: ch holds few, and a
+// trigger that waits for room in it would send the rest after the round began,
+// for a round more. false when ctx ends first.
+func (w *Watcher) gap(ctx context.Context, ch <-chan Event, first Event, until time.Time) (rest []Event, ok bool) {
+	over := time.After(time.Until(until))
+	for last := first; !w.atOnce(ctx, last); {
 		select {
 		case <-ctx.Done():
 			return nil, false
-		case <-time.After(left):
+		case e := <-ch:
+			rest, last = append(rest, e), e
+			continue
+		case <-over:
 		}
+		break
 	}
 	for {
 		select {
@@ -177,6 +192,11 @@ func (w *Watcher) gap(ctx context.Context, ch <-chan Event, ended time.Time) (re
 			return rest, true
 		}
 	}
+}
+
+// atOnce is whether e ends the gap.
+func (w *Watcher) atOnce(ctx context.Context, e Event) bool {
+	return w.AtOnce != nil && w.AtOnce(ctx, e)
 }
 
 // Changed is a trigger that fires when any of paths changes size or time:

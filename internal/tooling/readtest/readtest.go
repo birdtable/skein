@@ -74,7 +74,7 @@ const runtimeName = "claude"
 // session no roster declares.
 func Table() proc.Table {
 	return proc.Table{
-		1:    {PID: 1, Name: "launchd", Start: "Sat Oct 17 18:53:10 2026"},
+		1:    {PID: 1, Name: "first", Start: "Sat Oct 17 18:53:10 2026"},
 		4101: {PID: 4101, PPID: 1, Name: runtimeName, Start: "Wed Oct 21 11:00:00 2026", RSS: 520 << 20, CPU: 4.2},
 		4188: {PID: 4188, PPID: 4101, Name: "node", Start: "Wed Oct 21 11:00:02 2026", RSS: 60 << 20, CPU: 0.1},
 		4190: {PID: 4190, PPID: 4101, Name: "zsh", Start: "Wed Oct 21 12:50:00 2026", RSS: 3 << 20, CPU: 0},

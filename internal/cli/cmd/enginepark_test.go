@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -329,4 +330,33 @@ func (p *project) lists(t *testing.T, agent, folder string, n int) {
 			"cwd": folder, "name": agent, "kind": "interactive", "status": "idle", "startedAt": 1792500000000,
 		})
 	})
+}
+
+// A pause the worker refuses ends in the caller's terminal on the worker's reason: an agent
+// that went back to work, and a read of what runs that failed. Nothing is said to be applied.
+//
+// What it costs when this fails: a lead that pauses its idle agents reads "it ended refused"
+// for each, and stops them instead, a stand-down for each.
+func TestARefusedPauseSaysTheWorkersReason(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
+	p := newProject(t, parkRoster)
+	p.worktree(t, "builder")
+	p.fake.Hold("acme", "builder")
+	p.session(t, map[string]string{"builder": "busy"})
+	dryRun(t, false)
+	noGates(t)
+	c := spec.EngineCommand{Command: names.VerbPark, Fleet: "acme", Plan: parkPlan("acme", "builder").Digest(), Args: map[string]string{argAgent: "builder"}}
+	pause := func() (string, int) {
+		t.Helper()
+		var a spec.EngineApplied
+		capture(t, func() int { a = doCommand(t.Context(), p.file, c); return 0 })
+		return capture(t, func() int { return applied(a) })
+	}
+	if out, code := pause(); code != ending.Code(ending.Refused) || !strings.Contains(out, "not idle at its prompt") || strings.Contains(out, "it ended") || strings.Contains(out, "applied it") {
+		t.Errorf("mid turn: exit %d\n%s", code, out)
+	}
+	gone := errors.New("the socket is gone")
+	p.fake.Fail = map[string]error{"listall": gone, "list": gone}
+	if out, code := pause(); code != ending.Code(ending.Failed) || !strings.Contains(out, "the socket is gone") || strings.Contains(out, "it ended") {
+		t.Errorf("what runs unread: exit %d\n%s", code, out)
+	}
 }

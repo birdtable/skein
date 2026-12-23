@@ -73,6 +73,9 @@ func TestEachOfThePlansClocksNamesItsAgentAndTime(t *testing.T) {
 	}{
 		"an idle agent": {World{Agents: []Agent{hub, b1}, Observed: map[string]Observed{"hub": idle(time.Hour), "builder-1": idle(5 * time.Minute)},
 			Fleet: contract.Fleet{Running: 2, Machine: 2}}, 9, []string{"builder-1 stand_down 40m0s"}},
+		"idle since its job ended": {World{Agents: []Agent{hub, b1}, Observed: map[string]Observed{"hub": idle(time.Hour),
+			"builder-1": {Held: true, State: statecontract.Idle, Session: "s", IdleSince: t0.Add(-time.Hour), JobEnded: t0.Add(-5 * time.Minute)}},
+			Fleet: contract.Fleet{Running: 2, Machine: 2}}, 9, []string{"builder-1 stand_down 40m0s"}},
 		"a park for a waiting start": {World{Agents: []Agent{hub, b1, b2}, Observed: map[string]Observed{"hub": idle(time.Hour), "builder-1": idle(10 * time.Second)},
 			Fleet: contract.Fleet{Running: 2, Machine: 2}}, 2, []string{"builder-1 park 20s", "builder-1 stand_down 44m50s"}},
 		"down with live work": {World{Sweep: Sweep{Restart: true, After: 30 * time.Minute}, Agents: []Agent{down},
@@ -107,6 +110,7 @@ func TestAnAgentKeptUpHasNoStandDownClock(t *testing.T) {
 		"timeout never":    func(a *Agent, _ *Observed) { a.Effective.IdleTimeout = formation.Never },
 		"timeout unset":    func(*Agent, *Observed) {},
 		"already asked":    func(a *Agent, _ *Observed) { a.Effective.IdleTimeout, a.Asleep = "45m", true },
+		"a job in hand":    func(a *Agent, o *Observed) { a.Effective.IdleTimeout, o.Job = "45m", "it holds a slot" },
 		"past its timeout": func(a *Agent, o *Observed) { a.Effective.IdleTimeout, o.IdleSince = "45m", t0.Add(-time.Hour) },
 	} {
 		a, ao := b1, o

@@ -26,6 +26,9 @@ import (
 const (
 	Core    = "core"
 	GraphQL = "graphql"
+	// Creates is what a login makes, comments, issues and pull requests, which the
+	// forge limits apart from both.
+	Creates = "creates"
 )
 
 // Longest is how far off a reset is believed: the forge counts by the hour,

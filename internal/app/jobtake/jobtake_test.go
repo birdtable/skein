@@ -58,9 +58,9 @@ func TestATakeKeepsItsRunAtTheTakeAndTheRelease(t *testing.T) {
 	}
 }
 
-// A red run whose mean load went above the machine's cores is kept as
-// load-suspect and says so to its caller; a green one, or a red one under a
-// load within the cores, is neither.
+// A run whose mean load went above the machine's cores and that ended timed
+// out or killed is kept as load-suspect and says so to its caller; any other
+// red one, as a compile error, is not: its load is no evidence of its cause.
 func TestARedRunUnderALoadAboveTheCoresIsLoadSuspect(t *testing.T) {
 	t.Parallel()
 	one := func(v float64) *float64 { return &v }
@@ -70,7 +70,10 @@ func TestARedRunUnderALoadAboveTheCoresIsLoadSuspect(t *testing.T) {
 		mean    *float64
 		suspect bool
 	}{
-		{"red above the cores", 1, one(62), true},
+		{"timed out above the cores", 124, one(62), true},
+		{"killed above the cores", 137, one(62), true},
+		{"a compile error above the cores", 2, one(17), false},
+		{"timed out within the cores", 124, one(8), false},
 		{"red within the cores", 1, one(8), false},
 		{"green above the cores", 0, one(62), false},
 		{"red with the load unread", 1, nil, false},

@@ -31,20 +31,26 @@ events do not arrive from it either.
 
 `skein doctor` checks this and warns, with the fix beside each warning:
 
-- `state folder is on a Windows drive (<path>): its locks are slow and unreliable, and it
-  has no inotify`. Set `XDG_STATE_HOME="$HOME/.local/state"` in `~/.profile`, with `HOME`
-  under `/home`, and start skein again.
-- `clone is on a Windows drive (<path>): git and its locks run slow there, and file events
-  do not arrive`. Clone it again under `~` and point `skein.toml` at the new folder.
+- `state folder is not on the distro's own disk but on <file system> (<path>), such as a
+  Windows drive or a network share: its locks are slow and unreliable, and it has no
+  inotify`. Set `XDG_STATE_HOME="$HOME/.local/state"` in `~/.profile`, with `HOME` under
+  `/home`, and start skein again.
+- `clone is not on the distro's own disk but on <file system> (<path>), such as a Windows
+  drive or a network share: git and its locks run slow there, and file events do not
+  arrive`. Clone it again under `~` and point `skein.toml` at the new folder.
+
+doctor asks the system what holds each folder, so a drive mounted anywhere is found. Where
+the system names a file system skein can't place, as WSL 1 does, doctor says that the
+folder was not read and warns of nothing.
 
 Nothing is refused: doctor warns, and a start goes ahead.
 
 ## Turn systemd on
 
 The Engine, `skein-engine`, starts at login as a systemd user unit, which `skein engine enable`
-installs, and WSL has systemd off until you ask. `skein doctor` says `systemd is off: the
-Engine's user unit cannot be installed` until you add this to `/etc/wsl.conf`, a file only
-root may edit:
+installs, and WSL has systemd off until you ask. `skein doctor` asks whether
+systemd runs, and says `systemd is off: the Engine's user unit cannot be installed` until you
+add this to `/etc/wsl.conf`, a file only root may edit, and start WSL again:
 
 ```ini
 [boot]
@@ -52,6 +58,10 @@ systemd=true
 ```
 
 Then run `wsl.exe --shutdown` in Windows and open the distro's shell again.
+
+Where systemd runs and does not run for your account, as in a shell opened through `su`, doctor
+says that instead: open the distro's shell as that account (`wsl.exe -u <account>`). An answer it
+could not read is said as unread, with why, and never as off.
 
 Without systemd there is no login service to keep the Engine up. `skein fleet start`, `skein agent start`, `skein agent run`,
 `skein agent pause` and `skein agent send` start the `skein-engine` beside `skein` where the Engine does not answer, as
