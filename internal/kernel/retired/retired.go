@@ -118,7 +118,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 	{Kind: Flag, Old: "init --team", New: "fleet init --agents"},
 	{Kind: Flag, Old: "export --name", New: "", Note: "an export names its own folder, and skein data export --to says where that goes"},
 	{Kind: Flag, Old: "restore --machine", New: "data restore --machine-db"},
-	{Kind: Flag, Old: "engine stop --park-first", New: "engine stop --with-agents"},
+	{Kind: Flag, Old: "engine stop --park-first", New: "engine stop --pause-first"},
 	{Kind: Flag, Old: "start --all", New: fleetStart},
 	{Kind: Flag, Old: "stop --all", New: fleetStop},
 

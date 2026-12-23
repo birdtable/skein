@@ -318,7 +318,7 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 			"the Engine was not stopped: tidy's skein.toml can't be read, and agents run there: builder",
 			"skein fleet check --fleet tidy", "skein engine stop --with-agents",
 		}},
-		{name: "an agent runs, --park-first", held: true, o: EngineStopOptions{Park: true}, code: ending.Code(ending.Refused), say: []string{"skein fleet check --fleet tidy"}},
+		{name: "an agent runs, --pause-first", held: true, o: EngineStopOptions{Park: true}, code: ending.Code(ending.Refused), say: []string{"skein fleet check --fleet tidy"}},
 		{name: "an agent runs, --with-agents", held: true, o: EngineStopOptions{WithAgents: true, Yes: true}, stops: 1, say: []string{"tidy's agents open, every tool call of theirs refused", "the Engine is stopped"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

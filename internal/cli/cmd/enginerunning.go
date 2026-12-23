@@ -138,7 +138,7 @@ func stillRuns(why string) int {
 // Engine stops.
 func agentsFirst(ctx context.Context, d paths.Dirs, o EngineStopOptions, owned []spec.EngineFleet) int {
 	if o.Park && o.WithAgents {
-		return ending.As(ending.Usage, ui.Die("engine stop takes --park-first or --with-agents, not both"))
+		return ending.As(ending.Usage, ui.Die("engine stop takes --pause-first or --with-agents, not both"))
 	}
 	fleets, code := machineFleets(d, owned) //nolint:contextcheck // the registry reads files under no context
 	if code != 0 {

@@ -116,7 +116,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 // than the open agents, those it lists no park of are read by name: a fleet
 // never handed to the Engine is none of the stop's.
 func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
-	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--park-first", "--dry-run"), time.Minute)
+	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--pause-first", "--dry-run"), time.Minute)
 	if err != nil && code <= 0 {
 		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
 	}
