@@ -31,6 +31,7 @@ import (
 //	SKEIN_FAKE_ORCA_DOWN    set: Orca is not running, runtime_unavailable
 //	SKEIN_FAKE_ORCA_HOST    the terminal host's verdict, live when unset
 //	SKEIN_FAKE_ORCA_FAIL    a word: any call naming it is runtime_error
+//	SKEIN_FAKE_ORCA_SOURCE  what terminal read says it read, screen when unset
 //	SKEIN_FAKE_ORCA_CUT     set: terminal list says it is truncated
 //	SKEIN_FAKE_ORCA_MUTE    set: terminal create makes its terminal and prints
 //	                        nothing, as one cut off before its answer
@@ -75,19 +76,20 @@ func orca(s sys, args []string) (int, bool) {
 
 // What more than one answer or terminal folder names.
 const (
-	orcaFolder = "worktree"
-	orcaHandle = "handle"
-	orcaHere   = "local"
-	orcaTab    = "tab"
-	orcaLeaf   = "leaf"
-	orcaTitle  = "title"
-	orcaFake   = "fake" // the id of whatever the stand-in made up
+	orcaFolder   = "worktree"
+	orcaHandle   = "handle"
+	orcaTerminal = "terminal"
+	orcaHere     = "local"
+	orcaTab      = "tab"
+	orcaLeaf     = "leaf"
+	orcaTitle    = "title"
+	orcaFake     = "fake" // the id of whatever the stand-in made up
 )
 
 // The flags the stand-in takes: any other is refused, so a call the real
 // orca was never seen to take is red.
 var (
-	orcaSwitches = []string{"--json", "--enter"}                                                                                                          //nolint:gochecknoglobals // a table, never written
+	orcaSwitches = []string{"--json", "--enter", "--screen"}                                                                                              //nolint:gochecknoglobals // a table, never written
 	orcaValues   = []string{"--worktree", "--title", "--command", "--shell", "--terminal", "--text", "--limit", "--for", "--timeout-ms", "--environment"} //nolint:gochecknoglobals // a table, never written
 )
 
@@ -98,6 +100,7 @@ var orcaCalls = map[string]func(orcaCall) (int, bool){ //nolint:gochecknoglobals
 	"terminal list":          orcaCall.list,
 	"terminal show":          orcaCall.show,
 	"terminal send":          orcaCall.send,
+	"terminal read":          orcaCall.read,
 	"terminal wait":          orcaCall.wait,
 	"terminal close":         orcaCall.close,
 	"diagnostics memory":     orcaCall.memory,
@@ -177,7 +180,7 @@ func (c orcaCall) create() (int, bool) {
 	}
 	row := c.row(t)
 	row["processId"], row["surface"], row["paneKey"] = pidIn(t), "background", paneKey(t)
-	return c.answer(map[string]any{"terminal": row})
+	return c.answer(map[string]any{orcaTerminal: row})
 }
 
 // run plays the command of the terminal in t: the start file it names is
@@ -312,7 +315,7 @@ func (c orcaCall) show() (int, bool) {
 	if t == "" {
 		return c.stale()
 	}
-	return c.answer(map[string]any{"terminal": c.row(t)})
+	return c.answer(map[string]any{orcaTerminal: c.row(t)})
 }
 
 func (c orcaCall) send() (int, bool) {
@@ -324,6 +327,24 @@ func (c orcaCall) send() (int, bool) {
 		return failed(c.sys, err)
 	}
 	return c.answer(map[string]any{"send": map[string]any{orcaHandle: filepath.Base(t), "accepted": true, "bytesWritten": len(c.flags["--text"])}})
+}
+
+// read is terminal read --screen: the lines typed stand for what the pane shows.
+func (c orcaCall) read() (int, bool) {
+	t := c.term()
+	if t == "" {
+		return c.stale()
+	}
+	source := c.env("SKEIN_FAKE_ORCA_SOURCE")
+	if source == "" {
+		source = "screen"
+	}
+	b, err := os.ReadFile(filepath.Join(t, "typed")) //nolint:gosec // G304: a file of the stand-in's own folder
+	if err != nil && !os.IsNotExist(err) {
+		return failed(c.sys, err)
+	}
+	return c.answer(map[string]any{orcaTerminal: map[string]any{orcaHandle: filepath.Base(t),
+		"source": source, "tail": strings.Split(strings.TrimRight(string(b), "\n"), "\n"), "truncated": false, "nextCursor": nil}})
 }
 
 func (c orcaCall) wait() (int, bool) {
