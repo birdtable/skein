@@ -94,6 +94,25 @@ func TestAnOldTabInUseIsLeft(t *testing.T) {
 	}
 }
 
+// Every shell a person may have chosen is one, those skein writes no line for
+// among them, and a program is none.
+//
+// What it costs when this fails: the empty tab a restart brought back is left
+// open at every start, or one with a program in it is closed.
+func TestAShellWaitsForALine(t *testing.T) {
+	t.Parallel()
+	for _, n := range []string{"bash", "sh", "zsh", "dash", "ksh", "fish", "nu"} {
+		if !waits(n) {
+			t.Errorf("%s is no shell", n)
+		}
+	}
+	for _, n := range []string{"node", "claude", "vim", ""} {
+		if waits(n) {
+			t.Errorf("%q is a shell", n)
+		}
+	}
+}
+
 // A start that closed the old tab has nothing to name.
 func TestAClosedTabIsNotNamed(t *testing.T) { //nolint:paralleltest // serial: it sets the fake's folder in the environment
 	l, dir := restarted(t)

@@ -4,12 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -66,6 +71,32 @@ func count(n int) *int { return &n }
 // settled is an agent stood down clean and pushed: what a Retire needs.
 var settled = spec.Settled{Agent: "e2e", Dirty: count(0), Unpushed: count(0), StoodDown: true}
 
+// moved is a variable that moves a folder of skein's on this system.
+var moved = appdirs.Vars()[1] //nolint:gochecknoglobals // read only
+
+// envWords is what a line gives env: -u for each of unset and each variable
+// that moves a folder of skein's and is not in set, then set, by name.
+func envWords(t *testing.T, set map[string]string, unset ...string) string {
+	t.Helper()
+	for _, k := range appdirs.Vars() {
+		if _, ok := set[k]; !ok {
+			unset = append(unset, k)
+		}
+	}
+	var words []string
+	for _, k := range slices.Sorted(slices.Values(unset)) {
+		words = append(words, "-u", k)
+	}
+	for _, k := range slices.Sorted(maps.Keys(set)) {
+		words = append(words, k+"="+set[k])
+	}
+	line, err := shell.Quote(shell.POSIX, words)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return line
+}
+
 // The Superset launcher against the fake: a start makes one tagged
 // workspace on the project's checkout and records it, its session runs in
 // a terminal of it with skein's line, List and State read it back, a close
@@ -78,7 +109,7 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 	dir := fakeSuperset(t)
 	ctx := context.Background()
 	s := &Launcher{Run: Exec, Records: t.TempDir(), Env: func(k string) string {
-		return map[string]string{"PATH": "/opt/bin:/usr/bin", "XDG_STATE_HOME": "/s"}[k]
+		return map[string]string{"PATH": "/opt/bin:/usr/bin", moved: "/s"}[k]
 	}}
 	h, err := s.Start(ctx, "acme", "builder-2", cmd)
 	if err != nil {
@@ -91,7 +122,7 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 	for _, want := range []string{
 		"projects list --local --json",
 		"workspaces create --local --project a0000000-0000-4000-8000-000000000001 --name acme-builder-2 --tag skein:acme --checkout local --json",
-		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env -u CLAUDE_CONFIG_DIR -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_DATA_HOME PATH=/opt/bin:/usr/bin SKEIN_AGENT=builder-2 SKEIN_PROJECT=acme XDG_STATE_HOME=/s sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
+		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env " + envWords(t, map[string]string{"PATH": "/opt/bin:/usr/bin", "SKEIN_AGENT": "builder-2", "SKEIN_PROJECT": "acme", moved: "/s"}, "CLAUDE_CONFIG_DIR") + " sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
 	} {
 		if !strings.Contains(c, want) {
 			t.Errorf("no %q in:\n%s", want, c)
@@ -415,13 +446,13 @@ func TestSupersetFindsItsProject(t *testing.T) {
 // account's home.
 func TestSupersetsLineCarriesSkeinsEnvironment(t *testing.T) {
 	s := &Launcher{Env: func(k string) string {
-		return map[string]string{"PATH": "/a b/bin", "XDG_DATA_HOME": "/d", "HOME": "/h"}[k]
+		return map[string]string{"PATH": "/a b/bin", moved: "/d", "OTHER": "/h"}[k]
 	}}
 	got, err := s.line(t.Context(), spec.Command{Argv: []string{"claude", "--name", "hub"}, Env: map[string]string{"SKEIN_AGENT": "hub"}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "exec env -u CLAUDE_CONFIG_DIR -u PARADEV_PANE_ID -u PARADEV_TAB_ID -u PARADEV_TERMINAL_ID -u SUPERSET_PANE_ID -u SUPERSET_TAB_ID -u SUPERSET_TERMINAL_ID -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME 'PATH=/a b/bin' SKEIN_AGENT=hub XDG_DATA_HOME=/d sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --name hub"
+	want := "exec env " + envWords(t, map[string]string{"PATH": "/a b/bin", "SKEIN_AGENT": "hub", moved: "/d"}, "CLAUDE_CONFIG_DIR", "PARADEV_PANE_ID", "PARADEV_TAB_ID", "PARADEV_TERMINAL_ID", "SUPERSET_PANE_ID", "SUPERSET_TAB_ID", "SUPERSET_TERMINAL_ID") + " sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --name hub"
 	if got != want {
 		t.Errorf("line:\n%s\nwant:\n%s", got, want)
 	}
