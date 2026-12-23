@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+
+	"github.com/birdtable/skein/internal/tooling/pageframe"
 )
 
 // afterSetup is the app on Fleets with none listed, and the world its source
@@ -63,6 +65,19 @@ func TestANewFleetsOverviewSaysItIsReady(t *testing.T) {
 	if got = uitest.Run(s, 80, 24, "enter").Frame; m.Screen() != ScreenFleets || !strings.Contains(got, "acme is set up in ~/Code/acme") {
 		t.Errorf("a fleet not listed yet is not said on Fleets:\n%s", got)
 	}
+}
+
+// A new fleet's overview is the page's 2.6.
+//
+// What it costs when this fails: the last step of setting a fleet up is not
+// the agreed one.
+func TestANewFleetsOverviewIsThePages(t *testing.T) {
+	t.Parallel()
+	m, _, _ := afterSetup(t, newFleetOf(), true)
+	m.Acting(&recordingHand{})
+	got := pageDraws(m, "n", "enter", "enter", "enter", "enter")
+	pageframe.Same(t, "2.6", got)
+	uitest.Golden(t, "frame-2.6-80", got)
 }
 
 // Setting a fleet up reads the fleets once more, and that reading asks for no
