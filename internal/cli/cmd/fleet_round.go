@@ -39,6 +39,9 @@ func (fl *crew) readKept(ctx context.Context) {
 	past, end := fl.ledgerOnce()
 	defer end()
 	fl.AgentRows = fl.sendsRows(ctx)
+	if fl.AgentRows != nil {
+		fl.Given = takeCounted(fl.Dirs, fl.Roster.Project)
+	}
 	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading(), past))
 }
 
