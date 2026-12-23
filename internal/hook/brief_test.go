@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/runlog"
@@ -275,7 +275,7 @@ func TestEachTeamsBriefReadsItsOwnRepo(t *testing.T) {
 	}
 	x := newFixture(t, "builder-2", "building")
 	x.d.Load = func(string) (*Project, error) {
-		tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
+		tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
 		if err != nil {
 			return nil, err
 		}
@@ -319,7 +319,7 @@ func TestTheBriefNamesTheAddDirsTheLaunchPassed(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Dirs.Home = person
 	x.d.Load = func(string) (*Project, error) {
-		tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
+		tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
 		if err != nil {
 			return nil, err
 		}

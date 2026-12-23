@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -60,7 +60,7 @@ func TestAHandedErrorIsTheSentinelItWas(t *testing.T) {
 // config, and the Engine answers from another config than the session's.
 func TestTheConfigVariableIsConfigs(t *testing.T) {
 	t.Parallel()
-	if EnvConfig != config.EnvVar {
-		t.Errorf("hookask reads %q, config writes %q", EnvConfig, config.EnvVar)
+	if EnvConfig != roster.ConfigEnv {
+		t.Errorf("hookask reads %q, config writes %q", EnvConfig, roster.ConfigEnv)
 	}
 }

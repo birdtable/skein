@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/confine"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -135,12 +136,12 @@ func TestGoldenJSONForms(t *testing.T) {
 	jsonForm(t, "job.json", 0, func() int { return Job(envDirs(t), JobOptions{JSON: true}) }, dirs...)
 	jsonForm(t, "version.json", 0, func() int { return Version("v0.1.0", "6b0dd94", true) })
 	detailForm(t, "config-diff-unread.json", ending.Code(ending.Failed), func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder"}) }, dirs...)
-	tr, err := config.Load(config.Paths{Roster: p.file})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: p.file})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e, _ := tr.Resolve("builder")
-	if err := config.Record(t.Context(), envDirs(t), e); err != nil {
+	if err := startconfig.Record(t.Context(), envDirs(t), e); err != nil {
 		t.Fatal(err)
 	}
 	detailForm(t, "config-diff-same.json", 0, func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder"}) }, dirs...)

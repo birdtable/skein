@@ -41,7 +41,7 @@ func TestReportTokensUnreadWithoutEngine(t *testing.T) { //nolint:paralleltest /
 	run := func() string {
 		t.Helper()
 		out, code := capture(t, func() int {
-			return MorningReport(envDirs(t), ReportOptions{File: "../../formation/testdata/acme.toml", Since: "12h"})
+			return MorningReport(envDirs(t), ReportOptions{File: "../../app/rostertree/testdata/acme.toml", Since: "12h"})
 		})
 		if code != 0 {
 			t.Fatalf("exit %d\n%s", code, out)

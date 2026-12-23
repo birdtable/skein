@@ -3,7 +3,7 @@ package watch
 import (
 	"fmt"
 
-	"github.com/birdtable/skein/internal/formation"
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 

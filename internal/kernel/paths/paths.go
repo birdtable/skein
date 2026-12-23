@@ -35,6 +35,19 @@ func AgentIn(state, project, agent string) (string, error) {
 	return filepath.Join(state, project, "agents", agent), nil
 }
 
+// errNoConfig is a Dirs whose config folder was not read: the home and
+// XDG_CONFIG_HOME name none.
+var errNoConfig = errors.New("skein's config folder is not known")
+
+// MachineFile is machine.toml in skein's config folder, and an error where
+// no config folder is known.
+func (d Dirs) MachineFile() (string, error) {
+	if d.Config == "" {
+		return "", errNoConfig
+	}
+	return filepath.Join(d.Config, "machine.toml"), nil
+}
+
 // MachineScope is the folder under the state folder that is the machine's
 // and no project's: the spool and the registry name it through this.
 const MachineScope = "_machine"

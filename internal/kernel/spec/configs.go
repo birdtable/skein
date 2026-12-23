@@ -43,7 +43,7 @@ type ConfigRow struct {
 // gives every config of agent from to agent to, refused where to has one. A
 // row the record would not keep is ErrRefusedRow, and leaves nothing
 // written.
-type ConfigRows interface { //nolint:iface // port: the store implements it and the door and internal/config call it, outside this package
+type ConfigRows interface { //nolint:iface // port: the store implements it and the door and facts/configrecord call it, outside this package
 	PutConfig(ctx context.Context, c ConfigRow) error
 	Config(ctx context.Context, project, agent, kind, key string) (ConfigRow, error)
 	StartedConfig(ctx context.Context, project, agent string) (ConfigRow, error)

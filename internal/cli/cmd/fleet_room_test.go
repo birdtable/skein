@@ -4,11 +4,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
+
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -27,13 +28,13 @@ func TestACommandsCrewBuildsTheMachinesTurn(t *testing.T) { //nolint:paralleltes
 	was := RoomLocker
 	t.Cleanup(func() { RoomLocker = was })
 	RoomLocker = nowhereLocker{}
-	m, err := machine.ParseConfig("machine.toml", nil)
+	m, err := rostertree.ParseMachine("machine.toml", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := &formation.Formation{Project: "acme", Cap: 2}
 	dir := isolate.TempDir(t)
-	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &config.Tree{Formation: f, Machine: m}, Roster: f, Now: time.Now}
+	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &roster.Tree{Formation: f, Machine: &m}, Roster: f, Now: time.Now}
 	if fl.Rows != nil {
 		t.Fatal("the crew has a row sender: it is not a command's")
 	}

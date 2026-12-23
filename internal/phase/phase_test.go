@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -21,7 +22,7 @@ var now = time.Date(2026, 10, 21, 8, 0, 0, 0, time.UTC)
 // where none was given.
 func acme(t *testing.T) *formation.Formation {
 	t.Helper()
-	f, err := formation.Load(paths.Dirs{}, "testdata/acme.toml")
+	f, err := rostertree.LoadRoster(paths.Dirs{}, "testdata/acme.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +109,7 @@ func TestAPausedPhaseAndItsCache(t *testing.T) {
 // A project with no [phase] is always building: nothing is gated and any
 // agent may ask.
 func TestNoPhaseIsAlwaysBuilding(t *testing.T) {
-	f, err := formation.Parse("skein.toml", []byte("project = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/tidy\" }\n"))
+	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/tidy\" }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

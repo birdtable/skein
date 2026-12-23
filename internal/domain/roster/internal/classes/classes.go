@@ -1,16 +1,12 @@
 // Package classes holds the roster's key classes, how a key merges across
 // the levels: override, strictest, deny, grant, accumulate
-// and locked. internal/config's key table still declares its own, under
-// the older names Scalar and Ceiling;
-// Legacy reads those names in these words, so the key table's
-// golden already prints them.
+// and locked. The key table (roster's keys.go) gives each key one.
 package classes
 
 import "strconv"
 
-// A Class is how a key merges across the levels. The first five hold the
-// values internal/config's Class gives them today, so the zero class is
-// still the one a key without a class has.
+// A Class is how a key merges across the levels. The zero class is the one a
+// key of the table that names none has.
 type Class int
 
 const (
@@ -52,14 +48,4 @@ func Parse(word string) (Class, bool) {
 		}
 	}
 	return 0, false
-}
-
-// legacy are internal/config's class names, each the class it is now.
-var legacy = map[string]Class{"Scalar": Override, "Ceiling": Strictest, "Grant": Grant, "Deny": Deny, "Accumulate": Accumulate}
-
-// Legacy is the class an internal/config class name is, and false for a
-// name config does not declare.
-func Legacy(name string) (Class, bool) {
-	c, ok := legacy[name]
-	return c, ok
 }

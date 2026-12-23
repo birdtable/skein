@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // heldBy is a slot of job name, held by this process for command.
-func heldBy(t *testing.T, d paths.Dirs, all map[string]machine.Job, name, command string) *Held {
+func heldBy(t *testing.T, d paths.Dirs, all map[string]roster.Job, name, command string) *Held {
 	t.Helper()
 	dir, err := DirOf(d, name, all[name])
 	if err != nil {
@@ -39,7 +39,7 @@ func heldBy(t *testing.T, d paths.Dirs, all map[string]machine.Job, name, comman
 func TestARunInsideItsOwnQueueNamesTheLineToAdd(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	all := map[string]machine.Job{"check": {Slots: 1, Commands: []string{"Bash(npm run *)"}}}
+	all := map[string]roster.Job{"check": {Slots: 1, Commands: []string{"Bash(npm run *)"}}}
 	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	if got := OwnMissing(d, all, now); len(got) != 0 {
 		t.Fatalf("before any run doctor said %q", got)
@@ -55,7 +55,7 @@ func TestARunInsideItsOwnQueueNamesTheLineToAdd(t *testing.T) {
 	if got := OwnMissing(d, all, now.Add(keepOwnNote+time.Hour)); len(got) != 0 {
 		t.Errorf("a month on doctor said %q", got)
 	}
-	named := map[string]machine.Job{"check": {Slots: 1, Commands: all["check"].Commands, Own: []string{"Bash(npm run verify *)"}}}
+	named := map[string]roster.Job{"check": {Slots: 1, Commands: all["check"].Commands, Own: []string{"Bash(npm run verify *)"}}}
 	if got := OwnMissing(d, named, now.Add(time.Hour)); len(got) != 0 {
 		t.Errorf("with the line added doctor said %q", got)
 	}
@@ -72,7 +72,7 @@ func TestARunInsideItsOwnQueueNamesTheLineToAdd(t *testing.T) {
 func TestAWrappedShellIsToldWhichRuleToAdd(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	all := map[string]machine.Job{"check": {Slots: 1}}
+	all := map[string]roster.Job{"check": {Slots: 1}}
 	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	h := heldBy(t, d, all, "check", "sh -c cd x && npm run verify")
 	const line = "add to own of [jobs.check] in machine.toml a Bash(...) rule for the command in it that takes the slot"
@@ -93,7 +93,7 @@ func TestAWrappedShellIsToldWhichRuleToAdd(t *testing.T) {
 func TestARunOutsideItsQueueIsToldNothing(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	all := map[string]machine.Job{"push": {Slots: 1}, "check": {Slots: 1}, "lint": {Slots: 2, Pool: "small"}, "build": {Slots: 2, Pool: "small"}}
+	all := map[string]roster.Job{"push": {Slots: 1}, "check": {Slots: 1}, "lint": {Slots: 2, Pool: "small"}, "build": {Slots: 2, Pool: "small"}}
 	now := time.Now()
 	push := heldBy(t, d, all, "push", "git push")
 	for name, mark := range map[string]string{

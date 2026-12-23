@@ -44,7 +44,7 @@ func (s *appSource) roster(ctx context.Context, fleet string) tui.Roster {
 		r.Why = err.Error()
 		return r
 	}
-	if projects, err := s.projects(); err == nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
+	if projects, err := s.projects(); err == nil {
 		for _, p := range projects {
 			if p.Name == fleet && p.Formation != nil {
 				r.Cap = p.Formation.Cap

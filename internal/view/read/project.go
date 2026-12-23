@@ -16,8 +16,8 @@ import (
 
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/config"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -65,7 +65,7 @@ type project struct {
 	asleep map[string]time.Time
 
 	cfgOnce sync.Once
-	cfg     *config.Tree
+	cfg     *domainroster.Tree
 	cfgErr  error
 }
 

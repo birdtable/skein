@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	state "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,7 +28,7 @@ func TestTheWorkersRoundSaysWhatItsAgentsHold(t *testing.T) { //nolint:parallelt
 		return nil
 	}
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	c := &crew{Roster: &formation.Formation{Project: "acme"}, Tree: &config.Tree{}, Rows: &noRows{},
+	c := &crew{Roster: &formation.Formation{Project: "acme"}, Tree: &roster.Tree{}, Rows: &noRows{},
 		Agents: []plan.Agent{{Name: "hub"}}, Now: func() time.Time { return at }}
 	after := rowsAfter(t.Context(), &c, anchorsWith(t.Context(), nil))
 	after("timer", plan.Plan{Project: "acme"}, errors.New("not applied"))
@@ -55,7 +55,7 @@ func TestTheWorkersRoundKeepsTheClaimOfAnAgentItStarted(t *testing.T) { //nolint
 		rounds = append(rounds, r)
 		return nil
 	}
-	c := &crew{Roster: &formation.Formation{Project: "acme"}, Tree: &config.Tree{}, Rows: &noRows{},
+	c := &crew{Roster: &formation.Formation{Project: "acme"}, Tree: &roster.Tree{}, Rows: &noRows{},
 		Agents: []plan.Agent{{Name: "hub"}, {Name: "builder"}}, Now: time.Now}
 	c.World.Observed = map[string]plan.Observed{"hub": {State: state.Exited}, "builder": {State: state.Exited}}
 	after := rowsAfter(t.Context(), &c, anchorsWith(t.Context(), nil))

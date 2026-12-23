@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // An agent whose context stands past its warning's share is one finding

@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/formation"
@@ -78,7 +78,7 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 			if x.loadErr != nil {
 				return nil, x.loadErr
 			}
-			tr, err := config.Load(config.Paths{Roster: "testdata/acme/skein.toml", Machine: "testdata/machine.toml"})
+			tr, err := rostertree.Load(rostertree.Paths{Roster: "testdata/acme/skein.toml", Machine: "testdata/machine.toml"})
 			if err != nil {
 				return nil, err
 			}

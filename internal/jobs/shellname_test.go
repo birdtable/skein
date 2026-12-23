@@ -3,7 +3,7 @@ package jobs
 import (
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A shell is one however it is named, as the push gate knows it: one that
@@ -14,7 +14,7 @@ import (
 // BASH.exe, or waits for ever inside a job on the slot its wrapper holds.
 func TestAShellIsKnownByAnyNameToTheJobs(t *testing.T) {
 	t.Parallel()
-	js := map[string]machine.Job{"tests": {Slots: 1, Commands: []string{"Bash(go test *)"}, Own: []string{"Bash(go tool -modfile=tools/task.mod task verify)"}}}
+	js := map[string]roster.Job{"tests": {Slots: 1, Commands: []string{"Bash(go test *)"}, Own: []string{"Bash(go tool -modfile=tools/task.mod task verify)"}}}
 	for line, unseen := range map[string]bool{
 		"cat run.sh | bash":                  true,
 		"cat run.sh | BASH.exe":              true,

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -22,7 +22,7 @@ func harnessRules(t *testing.T, file string) (allow, deny []string) {
 	dir := isolate.TempDir(t)
 	writeFile(t, filepath.Join(dir, "skein.toml"), asleepRoster)
 	writeFile(t, filepath.Join(dir, "agents", "builder.toml"), file)
-	tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "skein.toml")})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(dir, "skein.toml")})
 	if err != nil {
 		t.Fatalf("%s: %v", file, err)
 	}

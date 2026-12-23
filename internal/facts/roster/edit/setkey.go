@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 	tomledit "github.com/npikall/toml-edit"
 )
@@ -84,7 +83,7 @@ func SetKey(roster, level, name, key string, value any, check Check) (Change, er
 	if err := os.MkdirAll(filepath.Dir(c.Path), 0o750); err != nil {
 		return Change{}, err
 	}
-	if err := write.File(c.Path, c.After, write.KeepMode()); err != nil {
+	if err := Save(c.Path, c.After); err != nil {
 		return Change{}, err
 	}
 	return c, nil

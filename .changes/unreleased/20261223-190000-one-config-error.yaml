@@ -1,0 +1,4 @@
+body: |-
+  - A key skein does not know and a value of the wrong kind are told one way in every config file: the file, the line, the key, what was expected, and the known key nearest a misspelt one. A key set twice and an agent's name skein can't use say what was expected too.
+  - Every value machine.toml's checks refuse is told with its line, as skein.toml's are, so an invalid `keep_days` is found at once.
+time: 2026-12-23T19:00:00.000000Z

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	formation "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A project cap below the machine cap is said in plan and doctor as a fact,

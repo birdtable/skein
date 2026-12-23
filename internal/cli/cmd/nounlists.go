@@ -9,7 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -91,7 +92,7 @@ func Kinds(d paths.Dirs, file string, asJSON bool) int {
 	return 0
 }
 
-func kindRows(t *config.Tree) []KindRow {
+func kindRows(t *roster.Tree) []KindRow {
 	of := map[string][]string{}
 	for _, a := range t.Formation.Agents {
 		of[a.Role] = append(of[a.Role], a.Name)
@@ -99,7 +100,7 @@ func kindRows(t *config.Tree) []KindRow {
 	rows := make([]KindRow, 0, len(t.Kinds()))
 	for _, name := range t.Kinds() {
 		from, _, filed := t.KindFile(name)
-		if _, starter := config.Starter(name); !filed && starter {
+		if _, starter := rostertree.Starter(name); !filed && starter {
 			from = names.Tool + "'s starter"
 		}
 		rows = append(rows, KindRow{Kind: name, From: cmp.Or(from, formation.FileName), Agents: named(of[name])})
@@ -121,7 +122,7 @@ func agentList(agents []string) string {
 // wrongNoun is the refusal of a kind where an agent is named, or an agent
 // where a kind is, with the command that shows it; "" for the right one, and
 // for a name that is neither, which the config's own reading says.
-func wrongNoun(t *config.Tree, name string, kind bool) string {
+func wrongNoun(t *roster.Tree, name string, kind bool) string {
 	_, agent := t.Formation.Agent(name)
 	isKind := slices.Contains(t.Kinds(), name)
 	switch {
@@ -134,7 +135,7 @@ func wrongNoun(t *config.Tree, name string, kind bool) string {
 }
 
 // refuseNoun ends a command given the wrong one of the two, 0 for the right.
-func refuseNoun(t *config.Tree, name string, kind bool) int {
+func refuseNoun(t *roster.Tree, name string, kind bool) int {
 	if why := wrongNoun(t, name, kind); why != "" {
 		return ending.As(ending.Usage, ui.End(ui.Refused(why)))
 	}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -161,7 +162,7 @@ func TestTheEngineWithItsLoopsInsideStopsByItself(t *testing.T) {
 	}
 	file := filepath.Join(home, "skein.toml")
 	for path, body := range map[string]string{
-		conf: fmt.Sprintf("[engine]\nrest_after = %q\n", machine.MinRestAfter),
+		conf: fmt.Sprintf("[engine]\nrest_after = %q\n", roster.MinRestAfter),
 		file: noAgents(home),
 	} {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {

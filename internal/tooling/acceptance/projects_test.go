@@ -57,6 +57,19 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 		}
 	}
 
+	// The roster names another fleet: the list marks it and says which.
+	b, err := os.ReadFile(roster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := strings.Replace(string(b), `"tidy"`, `"shop"`, 1)
+	if err := os.WriteFile(roster, []byte(other), 0o600); err != nil || other == string(b) {
+		t.Fatalf("the roster still names tidy (%v):\n%s", err, b)
+	}
+	if r := from("fleet", "list"); !strings.Contains(r.Out(), "renamed") || !strings.Contains(flat(r.Out()), "names the fleet shop now") {
+		t.Errorf("a renamed roster: exit %d:\n%s", r.Code, r.Out())
+	}
+
 	// The roster goes: the list marks it, doctor names it, forget drops it.
 	if err := os.Remove(roster); err != nil {
 		t.Fatal(err)

@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -26,7 +26,7 @@ func TestStatusNeedsAreNeedFors(t *testing.T) { //nolint:paralleltest // serial:
 	if err := ledger.Append(d, ledger.Line{At: time.Now(), Project: "acme", Agent: "capped", Action: ledger.Queued, Reason: "cap 2 reached"}); err != nil {
 		t.Fatal(err)
 	}
-	swap(t, &stalledRead, func(paths.Dirs, string, map[string]machine.Job, time.Time) ([]spec.StalledSlot, []spec.UnreadSlot, string) {
+	swap(t, &stalledRead, func(paths.Dirs, string, map[string]roster.Job, time.Time) ([]spec.StalledSlot, []spec.UnreadSlot, string) {
 		return []spec.StalledSlot{{Holder: spec.SlotHolder{Project: "acme", Agent: "stuck"}}}, nil, ""
 	})
 	for _, c := range []struct {

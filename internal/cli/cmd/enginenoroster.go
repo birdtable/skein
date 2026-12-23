@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -26,7 +26,7 @@ type blindFleet struct {
 
 // rosterless is whether the roster at file does not load.
 func rosterless(d paths.Dirs, file string) bool {
-	_, _, err := treeOr(d, file, config.LoadKept)
+	_, _, err := treeOr(d, file, rostertree.LoadKept)
 	return err != nil
 }
 

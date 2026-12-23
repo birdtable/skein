@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -24,7 +25,7 @@ import (
 // pressure normal, and the fleet stands still for no want of memory.
 func TestTheMemoryGuardReadsThePressureFirst(t *testing.T) {
 	t.Parallel()
-	floor := (&machine.Memory{Available: "2G"}).Limits()
+	floor := (&roster.Memory{Available: "2G"}).Limits()
 	const gb = int64(1) << 30
 	read := func(avail int64, inactive *int64, pressure string) func() spec.MemoryReading {
 		return func() spec.MemoryReading {

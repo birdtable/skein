@@ -18,13 +18,13 @@ import (
 // a roster with a file left out of it and says nothing.
 func FuzzReadProject(f *testing.F) {
 	const opus = "model = \"opus\"\n"
-	rosters, _ := filepath.Glob("../../../formation/testdata/*.toml")
+	rosters, _ := filepath.Glob("../../../app/rostertree/testdata/*.toml")
 	rosters = append(rosters, filepath.Join(acme, "skein.toml"))
 	for _, p := range rosters {
 		f.Add(seed(f, p), []byte(nil), []byte(nil))
 	}
 	for _, p := range []string{"kinds/builder.toml", "kinds/reviewer.toml", "agents/web-builder.toml"} {
-		f.Add([]byte(nil), seed(f, filepath.Join("../../../config/testdata/acme", p)), []byte(opus))
+		f.Add([]byte(nil), seed(f, filepath.Join("../../../tooling/fixtures/acme", p)), []byte(opus))
 	}
 	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"ssh\"\ncap = 2\n[launcher]\nhost = \"box\"\n"), []byte(nil), []byte(nil))
 	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"+

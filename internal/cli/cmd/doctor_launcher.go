@@ -3,13 +3,13 @@ package cmd
 import (
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 // rosterLauncher is the launcher the agents of the roster at file run on
 // here, and which file named it: nil with no roster that loads.
-func rosterLauncher(d paths.Dirs, file string) *config.LauncherChoice {
+func rosterLauncher(d paths.Dirs, file string) *roster.LauncherChoice {
 	t := loadedRoster(d, file)
 	if t == nil {
 		return nil
@@ -20,7 +20,7 @@ func rosterLauncher(d paths.Dirs, file string) *config.LauncherChoice {
 
 // printLauncher is the line that says which launcher is used, where it came
 // from and the roster's own where machine.toml's is over it.
-func printLauncher(c *config.LauncherChoice) {
+func printLauncher(c *roster.LauncherChoice) {
 	if c == nil {
 		return
 	}

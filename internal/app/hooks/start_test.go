@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -42,7 +42,7 @@ func newStart(agent string) *start {
 	s.d = Deps{
 		Env:      Env{Project: "acme", Agent: agent, Config: "3f2a9c1d0e4b"},
 		Now:      func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) },
-		Load:     func(string) (*Project, error) { return &Project{Tree: &config.Tree{}}, nil },
+		Load:     func(string) (*Project, error) { return &Project{Tree: &roster.Tree{}}, nil },
 		Brief:    func(_ context.Context, _ *Project, agent string) string { return "you are          " + agent },
 		Watchers: []Watcher{inboxAt{path: "/state/agents/" + agent + "/wake"}},
 		Record:   func(_ paths.Dirs, e event.Event) error { s.events = append(s.events, e); return nil },

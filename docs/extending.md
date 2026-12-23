@@ -173,9 +173,9 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
   anything.
 
 What a launch gives the hook: the per-agent settings file carries
-`crossSessionInbound` from `config.Effective.Inbound`, and `SKEIN_CONFIG` from
+`crossSessionInbound` from `roster.Effective.Inbound`, and `SKEIN_CONFIG` from
 `Effective.Hash` in its `env`, with `SKEIN_FLEET` (and `SKEIN_PROJECT`, its old name), `SKEIN_AGENT`, `SKEIN_START_ID`,
-`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the fleet, which
+`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `startconfig.Record(e)` first, and registers the fleet, which
 the hook loads it through.
 
 ## The phase, the run logs and the watch
@@ -220,8 +220,8 @@ one against the fakes.
 ## Reading an agent's config
 
 Not an extension point, and the one place an agent's settings are read
-from: `config.Load(config.Paths{Roster, Machine})` reads every file,
-and `Tree.Resolve(name)` returns one `config.Effective` for a roster agent or an instance of
+from: `rostertree.Load(rostertree.Paths{Roster, Machine})` reads every file,
+and `Tree.Resolve(name)` returns one `roster.Effective` for a roster agent or an instance of
 a kind. Nothing else resolves a setting, and nothing should read `formation.Agent`'s
 settings, which are empty for an `[agents]` line. A zero string or number is unset:
 Claude's own default holds, and skein passes nothing.
@@ -247,11 +247,11 @@ Claude's own default holds, and skein passes nothing.
 | `StartPrompt` | one line | the prompt after `--` |
 | `Instructions` | the `.md` of each level, general first, each with `File` and `Digest` | the `SessionStart` brief, inside Claude's 10,000-character hook cap |
 | `Limits` | `Cap`, `KindMax`, `TTL`, `Worktree` | the start's guards; `run` |
-| `Hash` | 12 hex of everything above | `config.Record` at each start, `SKEIN_CONFIG` in `env` |
+| `Hash` | 12 hex of everything above | `startconfig.Record` at each start, `SKEIN_CONFIG` in `env` |
 | `Sources`, `Notes`, `Unread` | each value's file and line; what a merge did; files not read | `skein agent show` |
 
-A start calls `config.Record(e)` before it launches, so `skein agent diff` can say what
-changed since. A new key is one row in `internal/config/keys.go` (its class, type and the
+A start calls `startconfig.Record(e)` before it launches, so `skein agent diff` can say what
+changed since. A new key is one row in `internal/domain/roster/keys.go` (its class, type and the
 levels that may set it), one field here, and its row in `Fields`, which `config show` and
 `Diff` both read, so a field shown is a field compared. Copy the tests: a row in
 `precedence_test.go`, a case in `TestEveryUnknownOrMisplacedKeyIsRefused`, and `task goldens`.

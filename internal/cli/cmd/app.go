@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
@@ -112,7 +112,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		w.Unread = s.unread
 		return w
 	}
-	projects, err := s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	projects, err := s.projects()
 	if err != nil {
 		w.Unread = cause(err)
 		return w
@@ -161,7 +161,7 @@ func rosterWhy(file, why string) string {
 }
 
 // projects is every fleet skein knows, as the registry opens them.
-func (s *appSource) projects() ([]registry.Project, error) { return registry.Projects(s.d) }
+func (s *appSource) projects() ([]projectscope.Project, error) { return projectscope.Projects(s.d) }
 
 func (s *appSource) close() {
 	if s.rd != nil {

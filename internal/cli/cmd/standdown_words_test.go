@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -31,7 +31,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 	}
 	p.session(t, map[string]string{"builder": "idle"})
 	noGates(t)
-	f, err := formation.Load(envDirs(t), p.file)
+	f, err := rostertree.LoadRoster(envDirs(t), p.file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 	cfg.Dirs.State = filepath.Join(envDirs(t).State)
 	cfg.LastHooks = rowsOf(sharedHooks(t, cfg.Dirs.State))
 	path := holdsOf(envDirs(t), "acme")
-	vf, err := formation.Load(envDirs(t), filepath.Join(readtest.Root(), "acme", "skein.toml"))
+	vf, err := rostertree.LoadRoster(envDirs(t), filepath.Join(readtest.Root(), "acme", "skein.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

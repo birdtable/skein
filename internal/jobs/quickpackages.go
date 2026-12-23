@@ -1,13 +1,13 @@
 package jobs
 
 // quick_packages, a job's quick runs as v0.5 counted them: read until v0.7,
-// when this file goes with machine.Job's QuickPackages. A job's quick and
+// when this file goes with roster.Job's QuickPackages. A job's quick and
 // quick_except say the same as rules, and name no tool here.
 
 import (
 	"strings"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // goTestValueFlags are the go test flags that take their value as the next
@@ -22,7 +22,7 @@ var goTestValueFlags = map[string]bool{ //nolint:gochecknoglobals // a read-only
 // quickByCount is whether argv is a go test of at most j.QuickPackages named
 // packages, with no pattern that reaches the whole tree (./...), no -race, no
 // -fuzz and no -bench. 0 is no quick run.
-func quickByCount(j machine.Job, argv []string) bool {
+func quickByCount(j roster.Job, argv []string) bool {
 	if j.QuickPackages < 1 {
 		return false
 	}

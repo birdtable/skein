@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -33,7 +33,7 @@ func TestABashCallIsAskedOnceByTheGatesEntry(t *testing.T) { //nolint:parallelte
 		t.Fatal(err)
 	}
 	load := func(string) (*Project, error) {
-		tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
+		tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
 		if err != nil {
 			return nil, err
 		}

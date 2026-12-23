@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -40,7 +41,7 @@ func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 			if err := WriteNew(path, c.body); err != nil {
 				t.Fatal(err)
 			}
-			f, err := formation.Load(paths.Dirs{Config: filepath.Join(dir, "config")}, path)
+			f, err := rostertree.LoadRoster(paths.Dirs{Config: filepath.Join(dir, "config")}, path)
 			if err != nil {
 				t.Fatalf("the reader refuses the new file: %v", err)
 			}

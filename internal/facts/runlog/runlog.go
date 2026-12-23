@@ -16,8 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -25,8 +23,7 @@ import (
 // above the facts can name it without importing this package.
 type Source = spec.RunSource
 
-// ErrNoRemote is a Git built with no Remote to read through: SourceWith
-// builds one with it.
+// ErrNoRemote is a Git built with no Remote to read through.
 var ErrNoRemote = errors.New("the run logs' Git has no Remote to read the default branch through")
 
 // Git is the run logs on the default branch of a main clone, read through
@@ -103,17 +100,22 @@ func (g Git) Read(ctx context.Context, file string) ([]byte, error) {
 // Where is the repo and its default branch.
 func (g Git) Where() string { return g.Repo + " on its default branch" }
 
-// SourceWith opens the run logs at r, one of f's: the project's [runs] or
-// a team's (formation.RunsFor, RunLogs), read through remote from the clone
-// d places.
-func SourceWith(d paths.Dirs, remote spec.Git) func(f *formation.Formation, r formation.Runs) (Source, error) {
-	return func(f *formation.Formation, r formation.Runs) (Source, error) {
-		clone, err := f.CloneDir(d, r.Repo)
-		if err != nil {
-			return nil, err
-		}
-		return Git{Clone: clone, Repo: r.Repo, Dir: r.Folder(), Remote: remote}, nil
-	}
+// Logs is what a roster says of its run logs, as a value: this package reads
+// no roster, and its caller hands one in (app/runlogs).
+type Logs struct {
+	// Roster is its file's name, for the words that send a person to it.
+	Roster string
+	Places []Place
+	// Tiers are the tiers a train line owes, and E2E the agents whose
+	// verdicts are believed.
+	Tiers, E2E []string
+}
+
+// A Place is a repo and folder run logs are read from. Project is whether it
+// is the project's own, whose logs go by their path alone.
+type Place struct {
+	Repo, Dir string
+	Project   bool
 }
 
 // Fake is run logs a test holds, by path.
@@ -263,23 +265,22 @@ func namesAgent(h, agent string) bool {
 }
 
 // ReadAll are the run logs from the day before since on, from every place
-// f names (formation.RunLogs), by path: a team's own logs by repo:path, so
+// l names, by path: a team's own logs by repo:path, so
 // two repos' same-named files stay two. Each place that can't be
 // read is one line of why, and the rest are still read.
-func ReadAll(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (Source, error)) (map[string]string, []string) {
-	places := f.RunLogs()
-	if len(places) == 0 {
-		return nil, []string{f.Name() + " has no [runs] and no team has runs"}
+func ReadAll(ctx context.Context, l Logs, since time.Time, open func(Place) (Source, error)) (map[string]string, []string) {
+	if len(l.Places) == 0 {
+		return nil, []string{l.Roster + " has no [runs] and no team has runs"}
 	}
 	cutoff := since.UTC().AddDate(0, 0, -1).Format("2006-01-02")
 	out := map[string]string{}
 	var errs []string
-	for _, p := range places {
+	for _, p := range l.Places {
 		key := func(file string) string { return file }
 		if !p.Project {
 			key = func(file string) string { return p.Repo + ":" + file }
 		}
-		src, err := open(f, p.Runs)
+		src, err := open(p)
 		if err != nil {
 			errs = append(errs, p.Repo+": "+err.Error())
 			continue
@@ -314,14 +315,14 @@ var dated = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
 // has a verdict that proved it (ProvenTree). The run log is shared, so only an
 // agent the roster makes an e2e is believed. errs are the places that
 // could not be read.
-func Proofs(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (Source, error)) (proof func(tree string) (Verdict, bool), errs []string) {
-	vs, errs := e2eVerdicts(ctx, f, since, open)
-	return func(tree string) (Verdict, bool) { return ProvenTree(vs, tree, f.ProofTiers()) }, errs
+func Proofs(ctx context.Context, l Logs, since time.Time, open func(Place) (Source, error)) (proof func(tree string) (Verdict, bool), errs []string) {
+	vs, errs := e2eVerdicts(ctx, l, since, open)
+	return func(tree string) (Verdict, bool) { return ProvenTree(vs, tree, l.Tiers) }, errs
 }
 
 // e2eVerdicts are the verdicts of the run logs since that an e2e agent wrote, in file order.
-func e2eVerdicts(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (Source, error)) (vs []Verdict, errs []string) {
-	logs, errs := ReadAll(ctx, f, since, open)
+func e2eVerdicts(ctx context.Context, l Logs, since time.Time, open func(Place) (Source, error)) (vs []Verdict, errs []string) {
+	logs, errs := ReadAll(ctx, l, since, open)
 	files := make([]string, 0, len(logs))
 	for file := range logs {
 		files = append(files, file)
@@ -333,7 +334,7 @@ func e2eVerdicts(ctx context.Context, f *formation.Formation, since time.Time, o
 		// run log would stop them all. The morning report names it.
 		read, _ := Verdicts(logs[file], file)
 		for _, v := range read {
-			if isE2E(f, v.Agent) {
+			if slices.Contains(l.E2E, v.Agent) {
 				vs = append(vs, v)
 			}
 		}
@@ -361,10 +362,10 @@ func noProofWords(vs []Verdict, tiers []string) string {
 // the clone the tree is pushed from: a proof whose commit is not the tree its
 // note names proves nothing; one whose commit could not be read is among
 // errs.
-func ProofOf(ctx context.Context, f *formation.Formation, tree string, since time.Time, open func(*formation.Formation, formation.Runs) (Source, error), commitTree func(ctx context.Context, sha string) (string, error)) (v Verdict, ok bool, refused string, errs []string) {
-	vs, errs := e2eVerdicts(ctx, f, since, open)
-	if v, ok = ProvenTree(vs, tree, f.ProofTiers()); !ok {
-		return v, false, noProofWords(vs, f.ProofTiers()), errs
+func ProofOf(ctx context.Context, l Logs, tree string, since time.Time, open func(Place) (Source, error), commitTree func(ctx context.Context, sha string) (string, error)) (v Verdict, ok bool, refused string, errs []string) {
+	vs, errs := e2eVerdicts(ctx, l, since, open)
+	if v, ok = ProvenTree(vs, tree, l.Tiers); !ok {
+		return v, false, noProofWords(vs, l.Tiers), errs
 	}
 	if v.SHA == "" {
 		return v, false, v.Where + " names no commit, so the tree it ran on cannot be checked", errs
@@ -373,14 +374,8 @@ func ProofOf(ctx context.Context, f *formation.Formation, tree string, since tim
 	if err != nil {
 		return v, false, "its commit could not be read", append(errs, v.Where+": commit "+v.SHA+": "+err.Error())
 	}
-	if line := ProvedHash(v, tree, f.ProofTiers()); !strings.HasPrefix(got, line) {
+	if line := ProvedHash(v, tree, l.Tiers); !strings.HasPrefix(got, line) {
 		return v, false, fmt.Sprintf("%s names commit %s, whose tree is %s, not tree %s", v.Where, v.SHA, got, line), errs
 	}
 	return v, true, "", errs
-}
-
-// isE2E is whether the roster's agent name is of kind e2e.
-func isE2E(f *formation.Formation, name string) bool {
-	a, ok := f.Agent(name)
-	return ok && a.Role == "e2e"
 }

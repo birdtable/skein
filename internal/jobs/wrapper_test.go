@@ -3,8 +3,8 @@ package jobs_test
 import (
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // A fleet's own slot wrapper takes the slot itself, with its own priority,
@@ -15,7 +15,7 @@ import (
 // caller queues behind every builder, or is told to run sh -c.
 func TestASlotWrapperThatLeadsACommandNeedsNoSkeinJob(t *testing.T) {
 	t.Parallel()
-	heavy := map[string]machine.Job{"heavy-test": {Slots: 1, Commands: []string{
+	heavy := map[string]roster.Job{"heavy-test": {Slots: 1, Commands: []string{
 		"Bash(*task* pre-push*)", "Bash(*task* release*)", "Bash(*go test*-race*)",
 	}}}
 	const wrapper = "node /f/platform/bin/slot.mjs --first "

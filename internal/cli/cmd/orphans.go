@@ -13,20 +13,20 @@ import (
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // declaredIn is whether t declares an agent of that name: one of its agents,
 // or an instance of one of its kinds.
-func declaredIn(t *config.Tree) func(string) bool {
+func declaredIn(t *roster.Tree) func(string) bool {
 	return observe.Declared(t.Agents(), t.Kinds())
 }
 
 // orphansOf are what t's launchers made for agents declared says are gone,
 // and the launcher that archives them.
-func orphansOf(ctx context.Context, d paths.Dirs, t *config.Tree, declared func(string) bool) ([]spec.Orphan, spec.Launcher, error) {
+func orphansOf(ctx context.Context, d paths.Dirs, t *roster.Tree, declared func(string) bool) ([]spec.Orphan, spec.Launcher, error) {
 	l, err := projectLaunchers(d, t)
 	if err != nil {
 		return nil, nil, err
@@ -73,7 +73,7 @@ func archiveOrphans(ctx context.Context, l spec.Launcher, project string, found 
 
 // movesOf are the agents of t whose workspace stands in another layout than
 // their config now gives them, and the launcher that moves them.
-func movesOf(ctx context.Context, d paths.Dirs, t *config.Tree) ([]spec.Move, spec.Launcher, error) {
+func movesOf(ctx context.Context, d paths.Dirs, t *roster.Tree) ([]spec.Move, spec.Launcher, error) {
 	l, err := projectLaunchers(d, t)
 	if err != nil {
 		return nil, nil, err

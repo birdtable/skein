@@ -22,7 +22,7 @@ type Start struct {
 	// Kind and Team are what the share and a kind's max count; an
 	// instance's team is its parent's.
 	Kind, Team string
-	// KindMax is the kind's max, 0 for none (config.Limits).
+	// KindMax is the kind's max, 0 for none (roster.Limits).
 	KindMax int
 	// Model is the agent's model as its config writes it, "" for the
 	// runtime's own: the account guard weighs the scoped week it maps to.

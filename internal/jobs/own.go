@@ -23,8 +23,8 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/domain/gate"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // keepOwnNote is how long doctor says a note of a command own does not name:
@@ -33,7 +33,7 @@ const keepOwnNote = 30 * 24 * time.Hour
 
 // ownsSlot is whether the command words are one that takes its slot itself: a
 // rule of any job's own matches them.
-func ownsSlot(jobs map[string]machine.Job, words []string) bool {
+func ownsSlot(jobs map[string]roster.Job, words []string) bool {
 	for _, j := range jobs {
 		if anyRule(j.Own, words) {
 			return true
@@ -49,7 +49,7 @@ func slotMark(name string, slot, pid int) string { return fmt.Sprintf("%s/%d/%d"
 
 // around is the holder of the slot mark names, as the slot says it now, and
 // false where that run holds it no more.
-func around(d paths.Dirs, all map[string]machine.Job, mark string) (Holder, bool) {
+func around(d paths.Dirs, all map[string]roster.Job, mark string) (Holder, bool) {
 	f := strings.Split(mark, "/")
 	if len(f) != 3 {
 		return Holder{}, false
@@ -81,7 +81,7 @@ func around(d paths.Dirs, all map[string]machine.Job, mark string) (Holder, bool
 // holder's (Held.around). A run inside another queue's slot is no fault: a
 // push's gate takes a slot of its own while the push holds one. Where no own
 // names the wrapped command, the line to add is said, and kept for doctor.
-func Nested(d paths.Dirs, all map[string]machine.Job, name, mark string, now time.Time) (*Held, string) {
+func Nested(d paths.Dirs, all map[string]roster.Job, name, mark string, now time.Time) (*Held, string) {
 	h, ok := around(d, all, mark)
 	if !ok || all[h.Job].Queue(h.Job) != all[name].Queue(name) {
 		return nil, ""
@@ -108,9 +108,9 @@ type ownNote struct {
 // -c, whose script a rule reads by its parts, which rule it takes.
 func (n ownNote) add() string {
 	if w := commandWords(n.Command); w != nil {
-		return fmt.Sprintf("add %s = [%q] to [jobs.%s] in machine.toml", machine.KeyOwn, "Bash("+strings.Join(w, " ")+")", n.Job)
+		return fmt.Sprintf("add %s = [%q] to [jobs.%s] in machine.toml", roster.KeyOwn, "Bash("+strings.Join(w, " ")+")", n.Job)
 	}
-	return fmt.Sprintf("add to %s of [jobs.%s] in machine.toml a Bash(...) rule for the command in it that takes the slot", machine.KeyOwn, n.Job)
+	return fmt.Sprintf("add to %s of [jobs.%s] in machine.toml a Bash(...) rule for the command in it that takes the slot", roster.KeyOwn, n.Job)
 }
 
 // commandWords is the words of a holder's command, joined by spaces as a slot
@@ -147,7 +147,7 @@ func keepNote(d paths.Dirs, n ownNote) {
 
 // OwnMissing is doctor's line for each job of all with a note of a command that
 // takes its slot itself and that no own names yet, by name.
-func OwnMissing(d paths.Dirs, all map[string]machine.Job, now time.Time) []string {
+func OwnMissing(d paths.Dirs, all map[string]roster.Job, now time.Time) []string {
 	if d.State == "" {
 		return nil
 	}

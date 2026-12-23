@@ -18,7 +18,7 @@ func registerAcme(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
-	file, err := filepath.Abs("../../formation/testdata/acme.toml")
+	file, err := filepath.Abs("../../app/rostertree/testdata/acme.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestTheBriefSaysWhatTheAgentIsResponsibleFor(t *testing.T) {
 // brief, or a hook with no registry to read fails the session's start.
 func TestSessionStartPrintsTheBrief(t *testing.T) {
 	registerAcme(t)
-	roster, err := filepath.Abs("../../formation/testdata/acme.toml") // a launch hands the session its roster
+	roster, err := filepath.Abs("../../app/rostertree/testdata/acme.toml") // a launch hands the session its roster
 	if err != nil {
 		t.Fatal(err)
 	}

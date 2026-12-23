@@ -14,8 +14,8 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/domain/gate"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // shellLine is what the interactive shell runs: the caller's PATH set
@@ -42,7 +42,7 @@ func Shell(shell string) (string, error) {
 // Prepared is DirOf for a run of the job named name, and the shell the run
 // goes through where on (--shell) or the job's shell key asks for one:
 // $SHELL, read through get and checked (Shell), "" where neither asks.
-func Prepared(d paths.Dirs, name string, j machine.Job, on bool, get func(string) string) (dir, shell string, err error) {
+func Prepared(d paths.Dirs, name string, j roster.Job, on bool, get func(string) string) (dir, shell string, err error) {
 	if on || j.Shell {
 		if shell, err = Shell(get("SHELL")); err != nil {
 			return "", "", err
@@ -79,7 +79,7 @@ func ShellMark(h Holder) string {
 }
 
 // ShellJobs is doctor's line for each job of js with shell = true, by name.
-func ShellJobs(js map[string]machine.Job) []string {
+func ShellJobs(js map[string]roster.Job) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(js)) {
 		if js[name].Shell {

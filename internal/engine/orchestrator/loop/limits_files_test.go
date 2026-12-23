@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -18,7 +18,7 @@ import (
 // declares in kinds/, and instances start past it.
 func TestAKindFilesMaxIsALimit(t *testing.T) {
 	t.Parallel()
-	f, err := formation.Load(paths.Dirs{}, filepath.Join("..", "..", "..", "formation", "testdata", "acme.toml"))
+	f, err := rostertree.LoadRoster(paths.Dirs{}, filepath.Join("..", "..", "..", "app", "rostertree", "testdata", "acme.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

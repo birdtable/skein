@@ -11,15 +11,15 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -45,7 +45,7 @@ func Rename(o RenameOptions) int {
 	a, ok := f.Agent(o.Old)
 	if !ok {
 		msg := fmt.Sprintf("%s is not an agent in %s", o.Old, t.Formation.Name())
-		if s := config.Nearest(o.Old, t.Agents()); s != "" {
+		if s := nearest.Name(o.Old, t.Agents()); s != "" {
 			msg += ". Did you mean " + s + "?"
 		}
 		return ending.As(ending.Usage, ui.Die("%s", msg))
@@ -82,7 +82,7 @@ func Rename(o RenameOptions) int {
 	}
 	// Not loadNext: the agents/ files still carry the old name until they
 	// move, and the tree rejects a file for an agent the roster lacks.
-	if _, err := formation.Parse(o.File, next); err != nil {
+	if _, err := rostertree.ParseRoster(o.File, next); err != nil {
 		return ending.As(ending.Failed, ui.Die("%s as it would be does not pass check: %v", ui.Name(o.File), err))
 	}
 
@@ -100,7 +100,7 @@ func Rename(o RenameOptions) int {
 		con.Change("point %s at %s in %s", c, o.New, t.Formation.Name())
 	}
 	for _, m := range files {
-		con.Change("move %s to %s", config.AgentsDir+"/"+filepath.Base(m[0]), config.AgentsDir+"/"+filepath.Base(m[1]))
+		con.Change("move %s to %s", formation.AgentsDir+"/"+filepath.Base(m[0]), formation.AgentsDir+"/"+filepath.Base(m[1]))
 	}
 	if haveState {
 		con.Change("move its state folder %s to %s, its session kept", ui.Name(oldState), ui.Name(newState))
@@ -130,7 +130,7 @@ func Rename(o RenameOptions) int {
 			return ui.Die("could not move %s: %v", ui.Name(oldState), err)
 		}
 	}
-	if err := write.File(o.File, next, write.KeepMode()); err != nil {
+	if err := edit.Save(o.File, next); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
 	return ui.End(ui.Done(fmt.Sprintf("%s is now %s", a.Name, o.New)))
@@ -147,17 +147,17 @@ type renamePlan struct {
 
 // renamePlanFor reads what a's rename moves and refuses what it would write
 // over. An explicit dir is the person's folder, and stays where it is.
-func renamePlanFor(t *config.Tree, a formation.Agent, newName string, tg Target) (renamePlan, int) {
+func renamePlanFor(t *roster.Tree, a formation.Agent, newName string, tg Target) (renamePlan, int) {
 	f := t.Formation
 	var rp renamePlan
 	for _, ext := range []string{".toml", ".md"} {
-		from := filepath.Join(t.Dir(), config.AgentsDir, a.Name+ext)
-		to := filepath.Join(t.Dir(), config.AgentsDir, newName+ext)
+		from := filepath.Join(t.Dir(), formation.AgentsDir, a.Name+ext)
+		to := filepath.Join(t.Dir(), formation.AgentsDir, newName+ext)
 		if _, err := os.Stat(from); err != nil {
 			continue
 		}
 		if pathExists(to) {
-			return rp, ending.As(ending.Usage, ui.Die("%s is there already, and rename would write over it", config.AgentsDir+"/"+newName+ext))
+			return rp, ending.As(ending.Usage, ui.Die("%s is there already, and rename would write over it", formation.AgentsDir+"/"+newName+ext))
 		}
 		rp.files = append(rp.files, [2]string{from, to})
 	}

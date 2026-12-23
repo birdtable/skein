@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -134,7 +134,7 @@ func sayFleet(d paths.Dirs, verb, name, file string) {
 // agentNames is the agents the roster at file declares by name; the agents
 // of a roster that can't be read are unread (R9).
 func agentNames(d paths.Dirs, file string) string {
-	f, err := formation.Load(d, file)
+	f, err := rostertree.LoadRoster(d, file)
 	switch {
 	case err != nil:
 		return "its agents are unread: its skein.toml can't be read"

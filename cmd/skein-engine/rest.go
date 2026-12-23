@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -16,7 +18,7 @@ import (
 // stops itself, as the machine file under d says it now: [engine]
 // rest_after, its default without a file or where the file can't be read.
 func restAfter(d paths.Dirs) func() time.Duration {
-	return engineTime(d, machine.Engine.Rests)
+	return engineTime(d, roster.Engine.Rests)
 }
 
 // jobRuns is a job of the machine file under d that holds a slot now or
@@ -27,7 +29,7 @@ func jobRuns(d paths.Dirs) func() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		c, err := machine.ReadConfig(path)
+		c, err := rostertree.ReadMachine(path)
 		if errors.Is(err, machine.ErrNoConfig) {
 			return "", nil
 		}

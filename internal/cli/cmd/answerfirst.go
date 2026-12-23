@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -44,7 +44,7 @@ func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) 
 	if EngineReadings == nil || d.State == "" {
 		return 0
 	}
-	f, err := formation.Load(d, file)
+	f, err := rostertree.LoadRoster(d, file)
 	if err != nil {
 		return 0
 	}
@@ -179,13 +179,13 @@ func pickedLine(d paths.Dirs, ask RosterAsk, file, project string) string {
 	if by == "" {
 		return ""
 	}
-	here, err := formation.Load(d, rosterHere)
+	here, err := rostertree.LoadRoster(d, rosterHere)
 	switch {
 	case err == nil && here.Project == project:
 		return ""
 	case err == nil:
 		return "picked by " + by + " · this folder's fleet is " + here.Project
-	case errors.As(err, new(*formation.NoRosterError)):
+	case errors.As(err, new(*rostertree.NoRosterError)):
 		return "picked by " + by + " · this folder has no fleet"
 	}
 	return "picked by " + by + " · this folder's fleet is unread"

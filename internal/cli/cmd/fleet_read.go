@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/standdowns"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -36,7 +36,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 	project := r.fl.Roster.Project
 	in := r.at.Instance(context.Background(), name) //nolint:forbidigo // Instance is handed no context; the call is bounded by launchWait
 	return plan.Agent{Name: name, Kind: m[1], Team: in.Team, Parent: in.Parent, Instance: true,
-		Effective: config.Effective{Project: project, Agent: name, Kind: m[1]}}, true
+		Effective: roster.Effective{Project: project, Agent: name, Kind: m[1]}}, true
 }
 
 // Listing is the status report's reading, kept on the fleet for what asks

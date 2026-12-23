@@ -7,6 +7,7 @@ package machine
 
 import (
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Info is the machine now, as the OS reader reads it.
@@ -18,6 +19,9 @@ func Read(state string) Info { return osmachine.Read(state) }
 // PressureLevel is a pressure word as a number, mildest 0, -1 for a word
 // that is neither scale's: the OS reader's.
 func PressureLevel(s string) int { return osmachine.PressureLevel(s) }
+
+// Derive is this machine's cap and floor, by the rule: the OS reader's.
+func Derive(rule spec.DeriveRule) spec.Derived { return osmachine.Derive(rule) }
 
 // Untrusted is a config file another account can write, or that sits in a
 // folder another account can write: the OS reader's.

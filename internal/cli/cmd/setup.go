@@ -21,7 +21,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/httphook"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -184,7 +184,7 @@ func Setup(ctx context.Context, o SetupOptions) int {
 
 // readied is the machine made ready for t's fleet (readyMachine) and every
 // step left for a person, or the code of a failure it said.
-func readied(ctx context.Context, d paths.Dirs, t *config.Tree) ([]string, int) {
+func readied(ctx context.Context, d paths.Dirs, t *roster.Tree) ([]string, int) {
 	floor, err := readyMachine(d, t) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if err != nil {
 		return nil, ui.Die("%v", err)

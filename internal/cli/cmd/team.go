@@ -12,9 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/go-files/write"
-
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -114,7 +113,7 @@ func Team(o TeamOptions) int {
 	if code := writeKindFile(kindFile, leadKind); code != 0 {
 		return code
 	}
-	if err := write.File(o.File, next, write.KeepMode()); err != nil {
+	if err := edit.Save(o.File, next); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
 	if why := restart(context.Background(), after.Formation, moves); why != "" {
@@ -125,7 +124,7 @@ func Team(o TeamOptions) int {
 }
 
 // teamRefusal is the agents that become the team, or why there are none.
-func teamRefusal(t *config.Tree, o TeamOptions) ([]formation.Agent, string) {
+func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
 	f := t.Formation
 	switch {
 	case !agentName.MatchString(o.Team):
@@ -180,12 +179,12 @@ func teamLine(o TeamOptions) string {
 }
 
 // loadNext is the tree as it would be with next for its roster.
-func loadNext(d paths.Dirs, file string, next []byte) (*config.Tree, int) {
+func loadNext(d paths.Dirs, file string, next []byte) (*roster.Tree, int) {
 	mp, err := machine.ConfigPath(d)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not tell where machine.toml is: %v", err))
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Source: next, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Source: next, Dirs: d})
 	if err != nil {
 		// Every edit is skein's, so a roster it breaks is a bug, not the person's.
 		return nil, ending.As(ending.Failed, ui.Die("%s as it would be does not pass check: %v", ui.Name(file), err))
@@ -201,7 +200,7 @@ type move struct {
 
 // keeps says, for each member and each agent whose config changes, what it
 // keeps and what its change takes, and returns the agents that restart.
-func keeps(d paths.Dirs, before, after *config.Tree, members []formation.Agent) []move {
+func keeps(d paths.Dirs, before, after *roster.Tree, members []formation.Agent) []move {
 	var out []move
 	for _, a := range before.Formation.Agents {
 		member := false
@@ -213,7 +212,7 @@ func keeps(d paths.Dirs, before, after *config.Tree, members []formation.Agent) 
 		if err1 != nil || err2 != nil {
 			continue
 		}
-		changes := config.Diff(old, now)
+		changes := roster.Diff(old, now)
 		if len(changes) == 0 {
 			if member {
 				dir, _ := before.Formation.AgentDir(d, a) //nolint:errcheck // no folder is no folder to name, as on main (the line only takes the run's Dirs)
@@ -228,7 +227,7 @@ func keeps(d paths.Dirs, before, after *config.Tree, members []formation.Agent) 
 		}
 		applies := worst(changes)
 		con.Info("%s's config %s → %s (%s): %s, and it keeps %s", a.Name, old.Hash, now.Hash, strings.Join(what, "; "), applies, sessionLine(d, before.Formation, a.Name))
-		if applies != config.NextCompaction {
+		if applies != roster.NextCompaction {
 			out = append(out, move{agent: a, applies: applies})
 		}
 	}
@@ -236,16 +235,16 @@ func keeps(d paths.Dirs, before, after *config.Tree, members []formation.Agent) 
 }
 
 // worst is what the changes take together: the most a restart costs.
-func worst(changes []config.Change) string {
-	out := config.NextCompaction
+func worst(changes []roster.Change) string {
+	out := roster.NextCompaction
 	for _, c := range changes {
 		switch c.Applies {
-		case config.RestartFresh:
-			return config.RestartFresh
-		case config.RestartResume, config.RestartAccount:
+		case roster.RestartFresh:
+			return roster.RestartFresh
+		case roster.RestartResume, roster.RestartAccount:
 			// a new account restarts as a resume, and the resume rule decides
 			// whether the conversation crosses
-			out = config.RestartResume
+			out = roster.RestartResume
 		}
 	}
 	return out
@@ -281,7 +280,7 @@ func (r restarter) restart(ctx context.Context, f *formation.Formation, moves []
 			continue
 		}
 		con.Change("stop %s  stood down clean (R3)", a.Name)
-		if err := Life.Start(ctx, tg, m.applies == config.RestartResume); err != nil {
+		if err := Life.Start(ctx, tg, m.applies == roster.RestartResume); err != nil {
 			refused = append(refused, fmt.Sprintf("%s stood down and did not start again: %v", a.Name, err))
 			continue
 		}

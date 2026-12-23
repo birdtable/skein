@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 // [[verdicts]] is no longer a key: nothing reads it. A roster that still
@@ -15,14 +15,14 @@ import (
 // decide something, and nothing ever reads them.
 func TestARosterSettingVerdictsIsRefusedAndToldToDeleteIt(t *testing.T) {
 	t.Parallel()
-	if _, err := formation.Parse("skein.toml", []byte(top+rosterAgents)); err != nil {
+	if _, err := rostertree.ParseRoster("skein.toml", []byte(top+rosterAgents)); err != nil {
 		t.Fatalf("a roster without verdicts: %v", err)
 	}
 	for name, set := range map[string]string{
 		"an array of tables": "\n[[verdicts]]\nmatch = 'QA passed (?P<ticket>\\S+)'\noutcome = \"proven\"\n",
 		"an empty list":      "verdicts = []\n",
 	} {
-		_, err := formation.Parse("skein.toml", []byte(top+set+rosterAgents))
+		_, err := rostertree.ParseRoster("skein.toml", []byte(top+set+rosterAgents))
 		if err == nil || !strings.Contains(err.Error(), "verdicts is no longer a key") || !strings.Contains(err.Error(), "delete it") || !strings.Contains(err.Error(), "skein.toml:") {
 			t.Errorf("%s: %v", name, err)
 		}

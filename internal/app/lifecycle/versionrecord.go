@@ -1,7 +1,7 @@
 package lifecycle
 
 // A start keeps its configuration version: schema 2, the 16-hex id
-// over the version's parts, a row beside the 12-hex config config.Record
+// over the version's parts, a row beside the 12-hex config startconfig.Record
 // keeps. The 12-hex record, `started` and SKEIN_CONFIG stay
 // as they were (R1: what is applied is what was shown), so nothing reads as
 // drifted; SKEIN_CONFIG does not move to the id here. A runtime whose
@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -42,7 +42,7 @@ type Runtimes interface {
 	Runtime(name string) spec.RuntimeCaps
 }
 
-// A Recorder is a fleet's Record for Apply: config.Record as it was, then
+// A Recorder is a fleet's Record for Apply: startconfig.Record as it was, then
 // the configuration version. Each runtime's version and Caps are read once,
 // at the first start that names it, and kept for the rest of the run.
 // Apply's starts run one after another, so a Recorder holds no lock and is
@@ -53,7 +53,7 @@ type Recorder struct {
 	probed   map[string]probe
 	// inputs builds a start's version inputs: VersionInputs, which a test
 	// swaps to hand the recorder hooks before the hooks part has a source.
-	inputs func(config.Effective, roster.Runtime) (roster.Inputs, error)
+	inputs func(roster.Effective, roster.Runtime) (roster.Inputs, error)
 	// git and roster read the roster's commit (WithRoster), and commit is
 	// it once read, "" before.
 	git    spec.Git
@@ -73,13 +73,13 @@ func NewRecorder(rs Runtimes) *Recorder {
 	return &Recorder{runtimes: rs, wrap: WrapProbe, probed: map[string]probe{}, inputs: VersionInputs}
 }
 
-// Record keeps e by config.Record, unchanged, and then its configuration
+// Record keeps e by startconfig.Record, unchanged, and then its configuration
 // version beside it. A version that cannot be kept refuses the start as a
 // config that cannot be kept does.
-func (r *Recorder) Record(ctx context.Context, d paths.Dirs, e config.Effective, flags ...string) error {
+func (r *Recorder) Record(ctx context.Context, d paths.Dirs, e roster.Effective, flags ...string) error {
 	within, cancel := context.WithTimeout(ctx, recordWait)
 	defer cancel()
-	if err := config.Record(within, d, e, flags...); err != nil {
+	if err := startconfig.Record(within, d, e, flags...); err != nil {
 		return err
 	}
 	p := r.runtime(ctx, e.Runtime)
@@ -114,7 +114,7 @@ func (r *Recorder) runtime(ctx context.Context, name string) probe {
 // rt as its runtime part and commit as its roster's commit, and answers
 // nothing else: the id is the version package's, over VersionInputs(e, rt),
 // and the commit is beside it, never in it.
-func KeepVersion(ctx context.Context, d paths.Dirs, e config.Effective, rt roster.Runtime, commit string) error {
+func KeepVersion(ctx context.Context, d paths.Dirs, e roster.Effective, rt roster.Runtime, commit string) error {
 	in, err := VersionInputs(e, rt)
 	if err != nil {
 		return err
@@ -124,7 +124,7 @@ func KeepVersion(ctx context.Context, d paths.Dirs, e config.Effective, rt roste
 
 // keep keeps the version of in, with e as its effective config and commit
 // as its roster's commit, for e's agent under d.
-func keep(ctx context.Context, d paths.Dirs, e config.Effective, in roster.Inputs, commit string) error {
+func keep(ctx context.Context, d paths.Dirs, e roster.Effective, in roster.Inputs, commit string) error {
 	eff, err := json.Marshal(e)
 	if err != nil {
 		return err
@@ -139,7 +139,7 @@ func keep(ctx context.Context, d paths.Dirs, e config.Effective, in roster.Input
 	if err != nil {
 		return err
 	}
-	return config.KeepVersion(ctx, d, e.Project, e.Agent, c.ID, b)
+	return configrecord.KeepVersion(ctx, d, e.Project, e.Agent, c.ID, b)
 }
 
 // notConfig are the Effective's keys that are not its config part: the
@@ -153,7 +153,7 @@ func notConfig() []string { return []string{"instructions", "hash", "sources", "
 // file's digest "", never an empty file's, R5), the model, and rt. Hooks,
 // rules, the template, skein's version and the machine's profile stay
 // empty until their sources exist.
-func VersionInputs(e config.Effective, rt roster.Runtime) (roster.Inputs, error) {
+func VersionInputs(e roster.Effective, rt roster.Runtime) (roster.Inputs, error) {
 	b, err := json.Marshal(e)
 	if err != nil {
 		return roster.Inputs{}, err

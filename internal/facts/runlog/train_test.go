@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/birdtable/skein/internal/formation"
 )
 
 const trainTree = "c3332603c3332603c3332603c3332603c3332603"
@@ -158,24 +156,24 @@ func TestOldProofFormsReadOnlyBeforeTheFirstTrainLine(t *testing.T) {
 // is told its complete train line is not there.
 func TestAnUnprovenTreeNamesTheFormThatWouldProveIt(t *testing.T) {
 	t.Parallel()
-	tiers := "tiers = [\"" + strings.Join(owed(), "\", \"") + "\"]\n"
 	other := "E2E (e2e): proven #4 at b47a24b - tree e05f08e1: train " + trainFull
-	for _, c := range []struct{ name, tiers, log, want, not string }{
-		{"a log with no train line", tiers, "NOW (e2e): idle", "make verify", "train line"},
-		{"a log with a train line of another tree", tiers, other, "train line names it", "make verify"},
-		{"a train line of this tree and no tiers", "", trainLine(trainFull), "[runs] names no tiers", "make verify"},
+	for _, c := range []struct {
+		name           string
+		tiers          []string
+		log, want, not string
+	}{
+		{"a log with no train line", owed(), "NOW (e2e): idle", "make verify", "train line"},
+		{"a log with a train line of another tree", owed(), other, "train line names it", "make verify"},
+		{"a train line of this tree and no tiers", nil, trainLine(trainFull), "[runs] names no tiers", "make verify"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f, err := formation.Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n"+c.tiers+"[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			open := func(*formation.Formation, formation.Runs) (Source, error) {
+			logs := Logs{Roster: "skein.toml", Places: []Place{{Repo: "acme/hq", Project: true}}, Tiers: c.tiers, E2E: []string{"e2e"}}
+			open := func(Place) (Source, error) {
 				return Fake{Logs: map[string]string{"docs/runs/2026-11-01.md": c.log + "\n"}}, nil
 			}
 			at := time.Date(2026, 11, 1, 20, 0, 0, 0, time.UTC)
-			_, ok, refused, _ := ProofOf(context.Background(), f, trainTree, at.Add(-time.Hour), open, nil)
+			_, ok, refused, _ := ProofOf(context.Background(), logs, trainTree, at.Add(-time.Hour), open, nil)
 			if ok || !strings.Contains(refused, c.want) || strings.Contains(refused, c.not) {
 				t.Errorf("refused = %v %q, want it to say %q and not %q", ok, refused, c.want, c.not)
 			}

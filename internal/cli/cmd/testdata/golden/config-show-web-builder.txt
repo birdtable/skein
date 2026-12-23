@@ -2,7 +2,7 @@ web-builder  kind builder  config 25f0006d25a4
 
   fleet            acme                               skein.toml
   model            sonnet                             kinds/builder.toml:1
-  effort           medium                             skein.toml:19
+  effort           medium                             skein.toml:40
   context          400,000                            agents/web-builder.toml:3
   context_max      400,000                            machine.toml:13
   permission_mode  acceptEdits                        kinds/builder.toml:7
@@ -16,10 +16,11 @@ web-builder  kind builder  config 25f0006d25a4
   remote_control   true                               skein's default
   cap              8                                  machine.toml:2
   runtime          claude                             skein's default
-  skein            0.1                                skein.toml:3
+  skein            0.1                                skein.toml:4
   instructions     machine.md                         machine
                    skein.md                           project
                    kinds/builder.md                   kind
                    agents/web-builder.md              agent
+  run logs         acme/hq:docs/runs                  skein.toml [runs]
 
   unset, so Claude's own: summary, resume_max, subagent_model, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, account_dialog, priority, park_after, idle_notice_after, start_prompt, chrome, cross_session_inbound, message_max, message_window, message_ceiling

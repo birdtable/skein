@@ -5,7 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -27,10 +28,10 @@ func TestGivenNamesTheVersionARecordKeeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := config.Version(t.Context(), d, e.Project, e.Agent, got.Version); err != nil {
+	if _, err := configrecord.Version(t.Context(), d, e.Project, e.Agent, got.Version); err != nil {
 		t.Errorf("no kept version %q: %v", got.Version, err)
 	}
-	var back config.Effective
+	var back roster.Effective
 	if err := json.Unmarshal(got.Effective, &back); err != nil || back.Model != e.Model {
 		t.Errorf("effective %s: %v", got.Effective, err)
 	}

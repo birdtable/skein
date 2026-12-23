@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
@@ -127,7 +127,7 @@ func TestAPushInASkeinJobIsHeld(t *testing.T) {
 	if err := os.WriteFile(kind, append([]byte("deny = [\"Bash(git push --force*)\"]\n"), b...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tr, err := config.Load(config.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
 	if err != nil {
 		t.Fatal(err)
 	}

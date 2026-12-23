@@ -9,7 +9,7 @@ import (
 	"os"
 	"slices"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -126,7 +126,7 @@ func attach(ctx context.Context, in spec.Attacher, h spec.Handle, agent, line st
 // agent's launcher holds for it: a Superset workspace's id is not a name
 // skein can make up, so only what the list read opens it. tmux's is the
 // session's name; nil is none.
-func (sr statusRead) heldHandle(ctx context.Context, tree *config.Tree, agent, on string) (spec.Launcher, *spec.Handle) {
+func (sr statusRead) heldHandle(ctx context.Context, tree *roster.Tree, agent, on string) (spec.Launcher, *spec.Handle) {
 	l, err := projectLaunchers(sr.dirs, tree)
 	if err != nil {
 		return nil, nil

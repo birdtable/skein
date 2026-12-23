@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -29,7 +30,7 @@ func TestTheRestReadsTheMachineFile(t *testing.T) {
 			t.Errorf("%s: %s and job %q (%v), want %s and %q", when, after(), got, err, grace, job)
 		}
 	}
-	is("no file", machine.DefaultRestAfter, "")
+	is("no file", roster.DefaultRestAfter, "")
 	path, err := machine.ConfigPath(d)
 	if err != nil {
 		t.Fatal(err)

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
@@ -18,11 +18,11 @@ import (
 func TestTheWorkerSendsEachAgentsConfigurationAsGiven(t *testing.T) {
 	t.Parallel()
 	agent := func(name string) plan.Agent {
-		return plan.Agent{Name: name, Effective: config.Effective{Project: "acme", Agent: name, Runtime: "claude", Model: "opus"}}
+		return plan.Agent{Name: name, Effective: roster.Effective{Project: "acme", Agent: name, Runtime: "claude", Model: "opus"}}
 	}
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	c := &crew{
-		Roster: &formation.Formation{Project: "acme", Cap: 3}, Tree: &config.Tree{}, Now: func() time.Time { return at },
+		Roster: &formation.Formation{Project: "acme", Cap: 3}, Tree: &roster.Tree{}, Now: func() time.Time { return at },
 		Agents: []plan.Agent{agent("hub"), agent("builder-2"), {Name: "reviewer-1", Instance: true}},
 	}
 	copies := &fake.Given{}

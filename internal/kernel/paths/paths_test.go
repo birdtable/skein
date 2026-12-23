@@ -66,3 +66,18 @@ func TestEachFleetHasItsOwnDatabaseAndTheMachineOne(t *testing.T) {
 		t.Errorf("no state folder gave the machine database: %v", err)
 	}
 }
+
+// machine.toml is in skein's config folder, and with none known it is no
+// path at all, never one under the folder skein runs in.
+//
+// What it costs when this fails: a machine.toml in a project's own folder
+// sets the machine's caps and slots.
+func TestTheMachineFileIsInTheConfigFolderOrAnError(t *testing.T) {
+	t.Parallel()
+	if p, err := (Dirs{Config: "/cfg/skein"}).MachineFile(); err != nil || p != filepath.FromSlash("/cfg/skein/machine.toml") {
+		t.Errorf("MachineFile() = %q, %v", p, err)
+	}
+	if p, err := (Dirs{State: "/s"}).MachineFile(); err == nil || p != "" {
+		t.Errorf("no config folder gave %q, %v; want an error", p, err)
+	}
+}

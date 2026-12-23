@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -25,7 +26,7 @@ func fleetsRead(ctx context.Context, d paths.Dirs) tui.World {
 // then each fleet skein knows by its count line and its roster; one whose
 // roster can no longer be read says so (#185). It changes nothing.
 func Projects(ctx context.Context, d paths.Dirs) int {
-	ps, err := registry.Projects(d) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	ps, err := projectscope.Projects(d)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
@@ -40,7 +41,7 @@ func Projects(ctx context.Context, d paths.Dirs) int {
 }
 
 // sayFleets prints w's needs, then each of ps.
-func sayFleets(ps []registry.Project, w tui.World) {
+func sayFleets(ps []projectscope.Project, w tui.World) {
 	for _, n := range w.Needs {
 		who := n.Fleet
 		if n.Agent != "" {
@@ -62,9 +63,9 @@ func sayFleets(ps []registry.Project, w tui.World) {
 
 // projectLine is p as one line: its name, its count line from read, and its
 // roster; or, where the roster does not open, its state and why.
-func projectLine(p registry.Project, read []tui.Fleet) string {
+func projectLine(p projectscope.Project, read []tui.Fleet) string {
 	name := con.Column(p.Name, 16)
-	if p.Status != registry.OK {
+	if p.Status != projectscope.OK {
 		line := fmt.Sprintf("%s %s  %s", name, p.Status, p.File)
 		if p.Err != nil {
 			line += "  " + p.Err.Error()
@@ -90,10 +91,10 @@ func projectLine(p registry.Project, read []tui.Fleet) string {
 
 // dead is how many of ps are registered and cannot be run: a roster that is
 // gone, unreadable or renamed. An unregistered spool is not one.
-func dead(ps []registry.Project) int {
+func dead(ps []projectscope.Project) int {
 	n := 0
 	for _, p := range ps {
-		if p.Status == registry.Missing || p.Status == registry.Unreadable || p.Status == registry.Renamed {
+		if p.Status == projectscope.Missing || p.Status == projectscope.Unreadable || p.Status == projectscope.Renamed {
 			n++
 		}
 	}
