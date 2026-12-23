@@ -126,7 +126,7 @@ mode = "loud"
 // event and a program. The seeds run in every go test; go test -fuzz
 // FuzzHooks looks further, as skein.toml's other readers are fuzzed.
 //
-// What it costs when this fails: skein check panics on a typo in a hook, or
+// What it costs when this fails: skein fleet check panics on a typo in a hook, or
 // the guard is handed a hook with nothing to run.
 func FuzzHooks(f *testing.F) {
 	src, err := os.ReadFile("testdata/hooks.toml")

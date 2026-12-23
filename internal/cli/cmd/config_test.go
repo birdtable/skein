@@ -62,9 +62,11 @@ func TestGoldenConfigShow(t *testing.T) {
 	file := acmeTree(t)
 	for _, c := range []struct {
 		name, agent string
-		json        bool
-	}{{"config-show-web-builder.txt", "web-builder", false}, {"config-show-reviewer.txt", "reviewer", false}, {"config-show-hub.json", "hub", true}} {
-		out, code := capture(t, func() int { return ConfigShow(envDirs(t), ConfigOptions{File: file, Agent: c.agent, JSON: c.json}) })
+		json, kind  bool
+	}{{"config-show-web-builder.txt", "web-builder", false, false}, {"config-show-reviewer.txt", "reviewer", false, true}, {"config-show-hub.json", "hub", true, false}} {
+		out, code := capture(t, func() int {
+			return ConfigShow(envDirs(t), ConfigOptions{File: file, Agent: c.agent, JSON: c.json, Kind: c.kind})
+		})
 		if code != 0 {
 			t.Fatalf("%s: exit %d:\n%s", c.agent, code, out)
 		}

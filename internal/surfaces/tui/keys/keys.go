@@ -114,7 +114,7 @@ func Table() []Binding {
 		{Keys: []string{"backspace"}, Scope: Typing, Action: Backspace, Help: "delete a letter"},
 		{Keys: []string{"ctrl+u"}, Scope: Typing, Action: Clear, Help: "delete all"},
 		{Keys: []string{"ctrl+c"}, Scope: Typing, Action: Quit, Help: "quit"},
-		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
+		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "pause"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
 		// last, after the keys of the screen the help is opened on; ? closes it
 		// too, since it opens and closes it

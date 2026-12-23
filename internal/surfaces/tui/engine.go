@@ -37,7 +37,7 @@ const flagApply = "--apply"
 
 // engineLine is the command that starts the Engine: what is shown is what is
 // run.
-func engineLine() []string { return []string{names.Engine, names.Start, flagApply} }
+func engineLine() []string { return names.Argv(names.EngineStart, flagApply) }
 
 // engineRow is 1 where the first row starts the Engine, else 0: how many rows
 // are above what needs you, on Fleets and on an overview. An Engine at rest
@@ -157,7 +157,7 @@ func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 		label = "Try again"
 	}
 	rows = append(rows, widgets.PanelRow{Text: label, Sel: sel})
-	rows = append(rows, m.wrap("$ "+asTyped(engineLine()), true)...)
+	rows = append(rows, m.typedRows(engineLine())...)
 	return append(rows, m.wrap(m.world.engineDown(), false)...)
 }
 

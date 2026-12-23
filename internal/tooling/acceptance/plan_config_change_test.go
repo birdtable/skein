@@ -23,7 +23,7 @@ import (
 func TestPlanConfigChange(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join("testdata", "config-change", "skein.toml"))
@@ -43,22 +43,22 @@ func TestPlanConfigChange(t *testing.T) {
 	for _, a := range []string{"builder-2", "builder-3"} {
 		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"builder-2", "builder-3"} {
-		if r := run("start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 			t.Fatalf("start %s --apply: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
 	const changed = "builder-2: model vendor-a -> vendor-b, applies at its next start"
-	if r := run("plan"); r.Code != 0 || strings.Contains(r.Out(), "model vendor-a") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || strings.Contains(r.Out(), "model vendor-a") {
 		t.Fatalf("plan before the edit: exit %d, want 0 and no changed key:\n%s", r.Code, r.Out())
 	}
 
 	before := enginetest.StartedConfig(t, env, "tidy", "builder-2")
 	write(filepath.Join(dir, "agents", "builder-2.toml"), "model = \"vendor-b\"\n")
-	r := run("plan")
+	r := run("fleet", "start", "-n")
 	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), changed) {
 		t.Errorf("plan after the edit: exit %d, want %d and %q:\n%s", r.Code, ending.Code(ending.Failed), changed, r.Out())
 	}

@@ -30,7 +30,7 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 	t.Parallel()
 	dir, env, run := oneBuilder(t)
 	roomForTwo(t, filepath.Join(dir, "skein.toml"))
-	if r := run("start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start builder --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	session := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""}
@@ -46,12 +46,12 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 			t.Errorf("hook claude %s: exit %d:\n%s", ev.name, r.Code, r.Out())
 		}
 	}
-	if r := run("run", "reviewer", "read the diff", "--apply"); r.Code != 0 {
+	if r := run("agent", "run", "reviewer", "read the diff", "--apply"); r.Code != 0 {
 		t.Errorf("run reviewer --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the stop holds builder down before it asks; the fake session never
 	// stands down, so the wait ends not ready, and the hold stays
-	if r := run("stop", "builder", "--apply", "--wait", "1s"); !strings.Contains(r.Out(), "is held") {
+	if r := run("agent", "stop", "builder", "--apply", "--wait", "1s"); !strings.Contains(r.Out(), "is held") {
 		t.Errorf("stop builder --apply: exit %d, want it held:\n%s", r.Code, r.Out())
 	}
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")

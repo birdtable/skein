@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// ProjectFile is the skein.toml --project names through the registry (one
+// ProjectFile is the skein.toml --fleet names through the registry (one
 // project, or the one the folder is in), or file when project is "". An
 // unregistered project is usage, and an unreadable registry failed, each said.
 func ProjectFile(d paths.Dirs, project, file string) (string, int) {
@@ -26,9 +26,9 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 	s, err := registry.Resolve(registry.Ask{Project: project, Dirs: d})
 	switch {
 	case errors.Is(err, registry.ErrUnknownProject):
-		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". skein projects lists the projects that are")))
+		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". "+names.Tool+" "+names.Fleets+" lists the fleets that are")))
 	case err != nil:
-		return "", unreadRegistry("--project "+project, err)
+		return "", unreadRegistry("--fleet "+project, err)
 	}
 	return s.File, 0
 }
@@ -39,7 +39,7 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 func unreadRegistry(asked string, err error) int {
 	hint := "--file names a skein.toml without it"
 	if errors.Is(err, spec.ErrEngineDown) {
-		hint = names.Expand(names.Tool+" engine {start}") + " starts the Engine, which keeps it; " + hint
+		hint = names.Tool + " " + names.EngineStart + " starts the Engine, which keeps it; " + hint
 	}
 	return ending.As(ending.Failed, ui.Die("could not read the project registry, so %s was not looked up and nothing ran: %v\n%s", asked, err, hint))
 }
@@ -54,13 +54,13 @@ func isFleets(d paths.Dirs, file, name string) bool {
 type RosterAsk struct {
 	File    string // --file, or its default, skein.toml
 	FileSet bool   // --file was given
-	Project string // --fleet, or --project
+	Project string // --fleet
 	Pick    bool   // a command that needs the roster is about to run: ask on a terminal
 	Spare   bool   // the command runs on no roster: an unread registry doesn't stop it
 }
 
 // ResolveRoster is the skein.toml a command runs on, first match wins
-// (#184): --file, --fleet or --project, SKEIN_FILE, SKEIN_FLEET,
+// (#184): --file, --fleet, SKEIN_FILE, SKEIN_FLEET,
 // SKEIN_PROJECT, the folder's
 // skein.toml, the one project the registry holds. None of them is a file
 // the load then says is missing, with the lines that would have named one.

@@ -82,7 +82,7 @@ func TestANoteHeldForAParkedWorkerStartsItWhileItsLeadIsDown(t *testing.T) {
 // start NAME by a person or a lead is the go for that agent: it starts
 // while its lead is down, because the parent gate is a roster's first boot.
 //
-// What it costs when this fails: skein start builder answers "waits for its
+// What it costs when this fails: skein agent start builder answers "waits for its
 // parent" and the person has to start the lead first.
 func TestStartByNameDoesNotWaitForTheLead(t *testing.T) {
 	p := newProject(t, dispatchRoster)

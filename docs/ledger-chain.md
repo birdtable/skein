@@ -24,7 +24,7 @@ makes an edit show.
 
 ## Who reads the chain
 
-`skein verify` checks the chain. It asks the Engine through its socket for the fleet's
+`skein fleet history --check` checks the chain. It asks the Engine through its socket for the fleet's
 lines, a JSON object a line, and checks each machine's chain on its own with `Verify`,
 in `internal/facts/ledger`: one line a machine, the chain whole with its head, or the
 line where it breaks and its kind from the table below. `--machine NAME` checks one
@@ -60,7 +60,7 @@ anchored, sends nothing. Today the Engine's chain gets a line when the machine t
 orchestrates the fleet is first recorded or changes, and a restore's `gap` line, not
 for the actions in the local ledger file.
 
-`skein verify` lists each anchor and gap under its machine's chain, and exits 1 when
+`skein fleet history --check` lists each anchor and gap under its machine's chain, and exits 1 when
 the chain no longer holds a line it was anchored at. It checks the line's hash against
 the anchor's row, not the receipt itself. A chain removed whole has no line to list
 its anchors under.

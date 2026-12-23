@@ -137,14 +137,14 @@ func TestTheApplyLineADryRunEndsOnDoesWhatTypingApplyDoes(t *testing.T) {
 		args []string
 		away bool
 	}{
-		{"a plain name", []string{"remove", "other"}, false},
-		{"a rename", []string{"rename", "other", "other2"}, false},
-		{"a word with a space", []string{"add", "e2e", "--kind", "e2e", "--summary", "keeps the gate green"}, false},
-		{"a word with a quote", []string{"add", "e2e", "--kind", "e2e", "--summary", "it's mine"}, false},
-		{"a word that begins with a dash", []string{"add", "e2e", "--kind", "e2e", "--summary", "-x"}, false},
-		{"a flag given twice", []string{"add", "e2e", "--kind", "e2e", "--summary", "first", "--summary", "second one"}, false},
-		{"another folder", []string{"add", "e2e", "--kind", "e2e", "--summary", "from afar"}, true},
-		{"another folder, a rename", []string{"rename", "other", "other2"}, true},
+		{"a plain name", []string{"agent", "remove", "other"}, false},
+		{"a rename", []string{"agent", "rename", "other", "other2"}, false},
+		{"a word with a space", []string{"agent", "add", "e2e", "--kind", "e2e", "--summary", "keeps the gate green"}, false},
+		{"a word with a quote", []string{"agent", "add", "e2e", "--kind", "e2e", "--summary", "it's mine"}, false},
+		{"a word that begins with a dash", []string{"agent", "add", "e2e", "--kind", "e2e", "--summary", "-x"}, false},
+		{"a flag given twice", []string{"agent", "add", "e2e", "--kind", "e2e", "--summary", "first", "--summary", "second one"}, false},
+		{"another folder", []string{"agent", "add", "e2e", "--kind", "e2e", "--summary", "from afar"}, true},
+		{"another folder, a rename", []string{"agent", "rename", "other", "other2"}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

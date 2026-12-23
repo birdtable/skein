@@ -23,7 +23,7 @@ const (
 	Watch        = spec.LedgerWatch    // a watch round's trigger
 	FailedAction = spec.LedgerFailed
 	Adopted      = spec.LedgerAdopted    // a session skein did not start, bound to an agent: its next start resumes it
-	Sent         = spec.LedgerSent       // a note posted to an agent's inbox by skein send: a watch round wakes it
+	Sent         = spec.LedgerSent       // a note posted to an agent's inbox by skein agent send: a watch round wakes it
 	WithYou      = spec.LedgerWithYou    // a park, stop or note held because the operator focused on the agent, or a held note's release
 	NoteLeft     = spec.LedgerNoteLeft   // a note posted to an agent skein did not wake, with why: it waits in the inbox for the agent's next start
 	Dropped      = spec.LedgerDropped    // a held note taken out of an agent's inbox unread: withdrawn, replaced, expired or its ticket changed

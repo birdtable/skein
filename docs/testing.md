@@ -62,7 +62,7 @@ typed. Without those jobs the runs go as before. The rows are the machine's owne
 
 A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` lets `skein job tests -- go test ./a ./b` of at most that many named packages start at once beside the queue, which still holds every whole-tree run, `-race`, `-fuzz` and `-bench`. The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT`, else `SKEIN_TEST_TIMEOUT`, which a push hook passes on (180 s unset), not the 60 s of the other test members.
 
-`skein check` warns where each queue's slots x cores pass the machine's cores less 2.
+`skein fleet check` warns where each queue's slots x cores pass the machine's cores less 2.
 
 On macOS a job's command can signal only its own processes (docs/configuration.md, "A job's
 signals"), and that holds for skein's tests too. No Mac sets `signals_outside` on `check`, `heavy-test`

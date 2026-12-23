@@ -180,7 +180,7 @@ func TestALongNoteIsRefusedOrKeptWholeNeverCutAndCalledDelivered(t *testing.T) {
 	}
 }
 
-// An agent's seventh skein send to one seat in the window is posted and
+// An agent's seventh skein agent send to one seat in the window is posted and
 // wakes nothing, its ledger line saying it was held past message_max; at the
 // ceiling a send is refused and posts nothing. The count is the one a
 // SendMessage meets.

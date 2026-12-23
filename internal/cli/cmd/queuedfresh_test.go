@@ -19,7 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 )
 
-// skein start --fresh that the memory floor queues keeps its
+// skein agent start --fresh that the memory floor queues keeps its
 // --fresh: the queue line in the run log says fresh, the plan's queue line
 // names it, and when room comes the start that runs it, a later up's, is
 // fresh, not a resume. A queue line from before, with no fresh on it, is a
@@ -57,7 +57,7 @@ func queuedFresh(t *testing.T, fresh bool, want string) {
 	} else {
 		_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Queued, Reason: "memory: below the floor"})
 	}
-	if q, ok := heldLine(t); !ok || q.Fresh != fresh {
+	if q, ok := standingLine(t); !ok || q.Fresh != fresh {
 		t.Fatalf("the queue line: %+v %v, want fresh %v", q, ok, fresh)
 	}
 	// a round still under the floor keeps it queued, and fresh
@@ -66,7 +66,7 @@ func queuedFresh(t *testing.T, fresh bool, want string) {
 	if len(p.starts()) != before || !strings.Contains(out, "queued 1st") || strings.Contains(out, "; starts fresh: asked for with --fresh") != fresh {
 		t.Fatalf("up under the floor: exit %d\n%s", code, out)
 	}
-	if q, ok := heldLine(t); !ok || q.Fresh != fresh {
+	if q, ok := standingLine(t); !ok || q.Fresh != fresh {
 		t.Fatalf("the queue line after a round: %+v %v, want fresh %v", q, ok, fresh)
 	}
 
@@ -81,7 +81,7 @@ func queuedFresh(t *testing.T, fresh bool, want string) {
 	if !strings.HasPrefix(last, wantAction+" builder: ") || !strings.Contains(last, want) {
 		t.Errorf("the start with room: %q, want %s with %q", last, wantAction, want)
 	}
-	if _, ok := heldLine(t); ok {
+	if _, ok := standingLine(t); ok {
 		t.Error("the hold stands after the start")
 	}
 	if listing.asked.Load() == 0 {
@@ -142,9 +142,9 @@ builder = { kind = "builder", repo = "me/acme" }
 	return p
 }
 
-// heldLine is the queue line on acme's builder that stands, and whether
+// standingLine is the queue line on acme's builder that stands, and whether
 // one does.
-func heldLine(t *testing.T) (ledger.Line, bool) {
+func standingLine(t *testing.T) (ledger.Line, bool) {
 	t.Helper()
 	ls, _, err := ledger.Read(envDirs(t), "acme")
 	if err != nil {
@@ -170,7 +170,7 @@ func TestAQueuedFreshStartWhoseLineIsLostSaysSo(t *testing.T) {
 	ledger.Use(noRoom{kept})
 	t.Cleanup(func() { ledger.Use(kept) })
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: true}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; its --fresh could not be written to the run log (") || !strings.Contains(out, "so the start that runs it resumes: run skein start builder --fresh again once it has room") {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; its --fresh could not be written to the run log (") || !strings.Contains(out, "so the start that runs it resumes: run skein agent start builder --fresh again once it has room") {
 		t.Errorf("start --fresh, its line lost: exit %d\n%s", code, out)
 	}
 }
@@ -187,7 +187,7 @@ func TestAPlainQueuedStartLogsItsReason(t *testing.T) { //nolint:paralleltest //
 	memoryShort(t)
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
-	if q, ok := heldLine(t); ok {
+	if q, ok := standingLine(t); ok {
 		t.Fatalf("the dry run logged %+v: a dry run writes nothing (R1)\n%s", q, out)
 	}
 	dryRun(t, false)
@@ -195,7 +195,7 @@ func TestAPlainQueuedStartLogsItsReason(t *testing.T) { //nolint:paralleltest //
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder is queued 1st: ") {
 		t.Fatalf("start under the floor: exit %d\n%s", code, out)
 	}
-	if q, ok := heldLine(t); !ok || q.Reason == "" || q.Fresh || q.Account != "" || !strings.Contains(out, "builder is queued 1st: "+q.Reason) {
+	if q, ok := standingLine(t); !ok || q.Reason == "" || q.Fresh || q.Account != "" || !strings.Contains(out, "builder is queued 1st: "+q.Reason) {
 		t.Errorf("the queue line: %+v %v, want one with the reason the start printed and no flags\n%s", q, ok, out)
 	}
 }

@@ -104,7 +104,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 		t.Errorf("e2e, asleep: %q", r)
 	}
 	holds["shop-lead"] = plan.Stop{By: "stop --team shop"}
-	if r := send("shop-lead"); !strings.Contains(r, "held for shop-lead, which a person stopped (skein stop --team shop") || !strings.Contains(r, "until skein start shop-lead --apply") {
+	if r := send("shop-lead"); !strings.Contains(r, "held for shop-lead, which a person stopped (skein agent stop --team shop") || !strings.Contains(r, "until skein agent start shop-lead --apply") {
 		t.Errorf("shop-lead, stopped: %q", r)
 	}
 

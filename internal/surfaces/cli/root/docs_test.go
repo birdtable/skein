@@ -9,7 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/birdtable/skein/internal/app/renamed"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // invocation is `skein` and what follows it on a line of code: inside
@@ -113,7 +115,12 @@ func TestTheDocsCommandsAreSkeinsOwn(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// the one section that says the old names, beside the new
+		from, to := section(string(b), "## Names 0.6 changed")
 		for at, lines := range invocations(string(b)) {
+			if at >= from && at < to {
+				continue
+			}
 			for _, l := range lines {
 				seen++
 				if why := checkLine(tree, l); why != "" {
@@ -127,22 +134,66 @@ func TestTheDocsCommandsAreSkeinsOwn(t *testing.T) {
 	}
 }
 
+// section is the lines of md from the one that is head to the next heading of
+// its level, and 0 and 0 where it has none.
+func section(md, head string) (from, to int) {
+	for i, l := range strings.Split(md, "\n") {
+		switch {
+		case from == 0 && strings.TrimSpace(l) == head:
+			from = i + 1
+		case from > 0 && strings.HasPrefix(l, "## "):
+			return from, i + 1
+		}
+	}
+	if from == 0 {
+		return 0, 0
+	}
+	return from, strings.Count(md, "\n") + 2
+}
+
+// No page of the docs types a name 0.6 retired, but the section that lists
+// them beside today's.
+//
+// What it costs when this fails: a person copies a line from the docs and is
+// refused, by the release the docs came with.
+func TestTheDocsTypeNoRetiredName(t *testing.T) {
+	t.Parallel()
+	top := filepath.Join("..", "..", "..", "..")
+	pages, err := filepath.Glob(filepath.Join(top, "docs", "*.md"))
+	if err != nil || len(pages) < 10 {
+		t.Fatalf("%d pages in docs: %v", len(pages), err)
+	}
+	for _, p := range append(pages, filepath.Join(top, "README.md"), filepath.Join(top, "AGENTS.md")) {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		from, to := section(string(b), "## Names 0.6 changed")
+		for _, f := range renamed.In(p, b) {
+			// SKEIN_PROJECT is still in every session, and the docs say so
+			if only := len(f.Names) == 1 && f.Names[0].Kind == retired.Env; !only && (f.Line < from || f.Line >= to) {
+				t.Errorf("%s:%d: %s", p, f.Line, f.Says())
+			}
+		}
+	}
+}
+
 // The checker refuses what it is for: a command that is not one, a flag a
 // command lacks, and takes placeholders and arguments.
 func TestTheDocsCheckerFindsWhatItLooksFor(t *testing.T) {
 	tree := newRoot("", "")
-	for _, bad := range []string{"skein sapwn builder", "skein stop --everyone", "skein check --explain", "skein config show --nope x"} {
+	for _, bad := range []string{"skein sapwn builder", "skein agent stop --everyone", "skein fleet check --explain", "skein agent show --nope x"} {
 		if checkLine(tree, bad) == "" {
 			t.Errorf("%q was let through", bad)
 		}
 	}
-	for _, ok := range []string{"skein", "skein status --tree", "skein add NAME --kind KIND", "skein start <name> --apply", "skein job heavy-test -- npm test --watch", "skein config show builder-2 --json", "skein check --file ../fleet/skein.toml"} {
+	for _, ok := range []string{"skein", "skein agent", "skein agent add NAME --kind KIND", "skein agent start <name> --apply", "skein job heavy-test -- npm test --watch", "skein agent show builder-2 --json", "skein fleet check --file ../fleet/skein.toml"} {
 		if why := checkLine(tree, ok); why != "" {
 			t.Errorf("%q: %s", ok, why)
 		}
 	}
-	got := invocations("run `skein up --apply` then\n\n```bash\nskein status --tree   # each skein agent\n$ skein plan | head\n```\n```toml\nskein = \"0.1\"\n```\n`skein (hub, 2m): done`\n")
-	if len(got) != 3 || got[1][0] != "skein up --apply" || got[4][0] != "skein status --tree" || got[5][0] != "skein plan" {
+	got := invocations("run `skein fleet start --apply` then\n\n```bash\nskein agent   # each skein agent\n$ skein fleet start -n | head\n```\n```toml\nskein = \"0.1\"\n```\n`skein (hub, 2m): done`\n")
+	if len(got) != 3 || got[1][0] != "skein fleet start --apply" || got[4][0] != "skein agent" || got[5][0] != "skein fleet start -n" {
 		t.Errorf("invocations: %v", got)
 	}
 }

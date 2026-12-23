@@ -62,8 +62,8 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | unsaved_work | no | the agent's work is not committed or not pushed, so it was not stopped or removed (R3) |
 | usage | no | exit 2, usage, where no step named the cause |
 
-No command ends on `renamed` or `needs_yes` yet: they are for the refusals of a
-retired name, and of a question with nobody to answer it.
+A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. No command ends on
+`needs_yes` yet: it is for a question with nobody to answer it.
 
 ## An agent's verb in `--json`
 
@@ -111,4 +111,4 @@ them reads these instead:
 | 64, usage | 2, usage |
 | 69, a reading not taken | 1, failed |
 | 75, refused | 5, refused, or 3, busy, where another run holds what this one needs |
-| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from `skein check` |
+| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from `skein fleet check` |

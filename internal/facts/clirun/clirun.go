@@ -124,7 +124,7 @@ func stopsEngine(argv []string) bool {
 			words = append(words, a)
 		}
 	}
-	return len(words) >= 2 && words[0] == names.Engine && words[1] == names.Stop
+	return len(words) >= 2 && words[0]+" "+words[1] == names.EngineStop
 }
 
 // keep writes what is held under the state folder, one file a run.

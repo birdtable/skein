@@ -64,9 +64,9 @@ func Init(o InitOptions) int {
 
 // init's flags, as AskInit names the ones it answered.
 const (
-	initProject = "project"
+	initProject = "name"
 	initRepo    = "repo"
-	initTeam    = "team"
+	initTeam    = "agents"
 )
 
 // AskInit is init's wizard, asked through a: at a terminal, the project's name, its

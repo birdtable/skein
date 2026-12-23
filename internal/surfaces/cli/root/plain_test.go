@@ -22,7 +22,7 @@ import (
 // misses what a person at a terminal is told, or the painted page drops a
 // fact the plain one keeps.
 func TestPlainOutputCarriesWhatColourDoes(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
-	for _, args := range [][]string{{"--help"}, {"stauts"}, {"start"}, {"status", "--bogus"}} {
+	for _, args := range [][]string{{"--help"}, {"stauts"}, {"agent", "start"}, {"fleet", "show", "--bogus"}} {
 		plain := run(t, look.Terminal{}, args)
 		painted := run(t, look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: 100, Unicode: true}, args)
 		if !strings.Contains(painted, "\x1b[") {

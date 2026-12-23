@@ -205,7 +205,7 @@ func render(in Input, limit int) (string, []Dropped) {
 		msg += " Questions and findings go to " + in.Lead + "."
 	}
 	line("messages", msg)
-	line("", "To reach a teammate, run `skein send <name> <text> --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named <name>, send to `<name> [ref]` with the ref ListAgents shows.")
+	line("", "To reach a teammate, run `skein agent send <name> <text> --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named <name>, send to `<name> [ref]` with the ref ListAgents shows.")
 	switch in.Inbound {
 	case "hold":
 		line("", "Your inbound messages are held: each shows as a notice and none starts a turn. Read them at your next checkpoint.")

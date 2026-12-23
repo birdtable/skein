@@ -214,7 +214,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got == nil || down != nil || unit.starts != 0 || len(*ran) != 1 {
 			t.Errorf("no unit: door %v, down %v, %d unit starts, programs run %v, want the program once", got, down, unit.starts, *ran)
 		}
-		says(t, "no unit", out, "started skein-engine as process 42, not kept up at login: skein up --apply --watch keeps it", "skein engine stop --apply stops it")
+		says(t, "no unit", out, "started skein-engine as process 42, not kept up at login: skein fleet start --apply --watch keeps it", "skein engine stop --apply stops it")
 	})
 	t.Run("unit unread", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{stateErr: errors.New("launchctl: no session")}
@@ -261,10 +261,17 @@ func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:parallelte
 	if len(door.letGo) != 0 {
 		t.Fatalf("a dry run sent let-go %v", door.letGo)
 	}
+	door.owned = []spec.EngineFleet{{Name: "acme", File: p.file}}
+	out, _ := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
+	door.owned = nil
+	if says(t, "stop --all, dry, of a fleet the Engine keeps", out, "would take", "acme off the Engine"); len(door.letGo) != 0 {
+		t.Fatalf("a dry run sent let-go %v", door.letGo)
+	}
 
 	dryRun(t, false)
 	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true } // the round's own Command, done
-	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	var code int
+	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	door.applied = nil
 	if code != 0 || len(door.own) != 0 || len(handed(t)) != 0 || strings.Contains(out, "the Engine owns") {
 		t.Fatalf("up --apply, exit %d, sent own %v, listed %v: want one round and nothing handed over:\n%s", code, door.own, handed(t), out)

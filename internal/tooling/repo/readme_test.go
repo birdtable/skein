@@ -55,7 +55,7 @@ func TestThePersonalPhrasingGuardFindsWhatItLooksFor(t *testing.T) {
 // tomlBlock is every ```toml block in a markdown file.
 var tomlBlock = regexp.MustCompile("(?s)```toml\n(.*?)```")
 
-// The roster the README shows passes skein check: an example that does not
+// The roster the README shows passes skein fleet check: an example that does not
 // is the first thing a new user copies.
 func TestTheREADMEsRosterPassesCheck(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "README.md"))
@@ -95,7 +95,7 @@ func TestTheREADMENamesTheRulesALeadInAnotherRepoNeeds(t *testing.T) {
 	if j := strings.Index(sec[3:], "\n## "); j >= 0 {
 		sec = sec[:j+3]
 	}
-	for _, want := range []string{"add_dirs = [", `"Bash(git -C `, `"Bash(git log @{u}..*)"`, "skein config show"} {
+	for _, want := range []string{"add_dirs = [", `"Bash(git -C `, `"Bash(git log @{u}..*)"`, "skein agent show"} {
 		if !strings.Contains(sec, want) {
 			t.Errorf("the Permissions section does not name %s", want)
 		}

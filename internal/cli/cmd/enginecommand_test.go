@@ -32,7 +32,7 @@ func handOff(t *testing.T, door *fakeDoor, caller string) (int, int, string) {
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
 	own := 0
 	out, code := capture(t, func() int {
-		c := spec.EngineCommand{Command: names.Start, Args: map[string]string{"agent": "hub"}, Caller: caller}
+		c := spec.EngineCommand{Command: names.VerbStart, Args: map[string]string{"agent": "hub"}, Caller: caller}
 		return handAs(t.Context(), fl, c, keep, func() int { own++; return 0 })
 	})
 	return code, own, out
@@ -62,7 +62,7 @@ func TestTheCommandSendsItsCaller(t *testing.T) { //nolint:paralleltest // seria
 			t.Fatalf("%q: ended %d, %d own rounds, %d sent", caller, code, own, len(door.sent))
 		}
 		c := door.sent[0]
-		if c.Caller != caller || c.Fleet != "acme" || c.Command != names.Start || c.Plan != keep.Digest() || c.File == "" {
+		if c.Caller != caller || c.Fleet != "acme" || c.Command != names.VerbStart || c.Plan != keep.Digest() || c.File == "" {
 			t.Errorf("%q: sent %+v", caller, c)
 		}
 	}
@@ -140,7 +140,7 @@ func TestTheCommandRefusesWhereTheEngineAnsweredAndTookNothing(t *testing.T) { /
 func TestAnAgentsPastLimitIsRefusedThroughTheEngine(t *testing.T) { //nolint:paralleltest // serial: the worker's Command is the package's
 	var got spec.EngineApplied
 	out, _ := capture(t, func() int {
-		got = doCommand(t.Context(), "", spec.EngineCommand{Fleet: "acme", Command: names.Start, Caller: "builder-2", Plan: "d",
+		got = doCommand(t.Context(), "", spec.EngineCommand{Fleet: "acme", Command: names.VerbStart, Caller: "builder-2", Plan: "d",
 			Args: map[string]string{"agent": "hub", "past-limit": "true"}})
 		return 0
 	})

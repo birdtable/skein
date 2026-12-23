@@ -36,7 +36,7 @@ func TestAHookAskWithNoEngineIsEngineDown(t *testing.T) {
 // A question the engine says is not its own, a fleet it does not own among
 // them, is told apart from an engine that is down.
 //
-// What it costs when this fails: with skein up, such a session's every tool
+// What it costs when this fails: with skein fleet start, such a session's every tool
 // call is refused.
 func TestAHookAskNotTheEnginesSaysSo(t *testing.T) {
 	t.Parallel()
@@ -86,7 +86,7 @@ func TestAHookAskPastItsDeadlineIsSlowOrDownByTheLock(t *testing.T) {
 func TestAHookAskForAFleetNeverSetUpSaysSo(t *testing.T) {
 	t.Parallel()
 	resp := &http.Response{StatusCode: http.StatusInternalServerError, Status: "500 Internal Server Error",
-		Body: io.NopCloser(strings.NewReader(`{"error":"tidy was never set up on this machine. A person sets it up with: skein setup --apply"}`))}
+		Body: io.NopCloser(strings.NewReader(`{"error":"tidy was never set up on this machine. A person sets it up with: skein fleet init --apply"}`))}
 	err := refusal(resp, http.MethodPost, spec.HookAskPath)
 	if !errors.Is(err, spec.ErrFleetNotSetUp) || errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("%v, want the fleet named not set up", err)

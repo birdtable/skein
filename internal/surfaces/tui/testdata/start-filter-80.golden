@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  type  to filter   ↑↓  move   esc  clear                $ skein start api-lead
+  type  to filter   ↑↓  move   esc  clear          $ skein agent start api-lead

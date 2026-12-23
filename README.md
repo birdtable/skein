@@ -16,7 +16,7 @@ skein runs a project's Claude Code agents from one file. You list the agents in 
 skein starts the ones that are missing, tells each session who it is and who it reports to,
 holds starts to what the machine can take, and stops an agent only once its work is pushed.
 
-<p align="center"><img width="760" alt="skein status --tree: the reporting tree from the person at the top, the hub working, the shop's lead idle, a builder not started, and a session skein did not start" src="docs/images/status.svg" /></p>
+<p align="center"><img width="760" alt="skein agent: the reporting tree from the person at the top, the hub working, the shop's lead idle, a builder not started, and a session skein did not start" src="docs/images/status.svg" /></p>
 
 ## Installation
 
@@ -58,7 +58,7 @@ usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch
 
 ## Quick start
 
-Write a `skein.toml` in a git repository of its own, or let `skein init` write a starter. Replace
+Write a `skein.toml` in a git repository of its own, or let `skein fleet init` write a starter. Replace
 `acme` with your project's name and `acme/hq` and `acme/shop` with your repos. [The roster
 page](docs/roster.md) says what each key is.
 
@@ -77,27 +77,27 @@ Every command that changes something prints its plan and does nothing until you 
 skein asks you to type no git: the first start that needs a repo clones it under skein's data
 folder, each agent's start adds its worktree off that clone, and the folders a start uses are
 marked trusted in Claude, so no trust dialog waits for you. Where a clone of a repo already sits
-beside the roster's folder, `skein setup` suggests naming it under `[clones]` in machine.toml, so
+beside the roster's folder, `skein fleet init` suggests naming it under `[clones]` in machine.toml, so
 the worktrees hang off it and nothing is cloned. With `trust_folders = false` in `skein.toml`,
-`setup` lists instead a step for each clone: `you: trust it once: claude in <clone>, accept the
+`skein fleet init` lists instead a step for each clone: `you: trust it once: claude in <clone>, accept the
 dialog, then /exit`.
 
 What a first run prints, with the roster above in `~/acme-fleet`:
 
 ```console
-$ skein check
+$ skein fleet check
 ok  2 agents, 0 teams, 2 kinds, depth 2
 
-$ skein setup                    # skein's Claude Code plugin, and the project registered
+$ skein fleet init                 # skein's Claude Code plugin, and the project registered
   would write      ~/.local/share/skein/plugins/claude-84ad0f36b21d/.claude-plugin/plugin.json
   # ... a line for each of the plugin's other files
   would register   acme  ~/acme-fleet/skein.toml, in the machine's database
   the Engine is a login item: a reboot with nobody logged in leaves every fleet down until a login; auto-login, or the Engine under a user that stays logged in, is the person's choice
 
   needs you  dry run, nothing written
-    skein setup --apply
+    skein fleet init --apply
 
-$ skein up
+$ skein fleet start
   would start      the Engine  it does not answer on its socket, as skein engine start does
 plan acme: 0 to start, 2 queued, 0 left as they are
   queued       hub                 its start is checked once the Engine answers, which --apply starts first  · home default (account unread)
@@ -105,24 +105,24 @@ plan acme: 0 to start, 2 queued, 0 left as they are
   # ... a warning while machine.toml sets no [notify] ntfy, and a note for each thing Claude Code does not do yet
 
   needs you  dry run, nothing started
-    skein up --apply
+    skein fleet start --apply
 
-$ skein up --apply --watch       # install the Engine as a login service and hand it the fleet
+$ skein fleet start --apply --watch   # install the Engine as a login service and hand it the fleet
 
-$ skein status --tree            # each agent and its state, as in the picture above
+$ skein agent                         # each agent and its state, as in the picture above
 
-$ skein stop builder-2 --apply   # it commits and pushes, then its session closes
+$ skein agent stop builder-2 --apply  # it commits and pushes, then its session closes
 ```
 
-To stop the fleet: `skein stop --all --apply` stands every running agent down, leads last, and
-refuses any that has unsaved work. `skein down --apply` takes the fleet off the Engine so it does
-not come back at login; it stops no agent. `skein engine stop --apply` stops the Engine itself,
+To stop the fleet: `skein fleet stop --apply` takes it off the Engine, so it does not come back at
+login, then stands every running agent down, leads last, and refuses any that has unsaved work.
+`skein engine stop --apply` stops the Engine itself,
 and is refused while agents run
 or a registered project can't be read.
 
 ## What it does
 
-- Checks the roster before it runs: `skein check` refuses a mistake at its file and line,
+- Checks the roster before it runs: `skein fleet check` refuses a mistake at its file and line,
   and suggests the name you meant.
 - Holds every start to the cap, the team's share, the kind's maximum, the project's phase, the
   machine's cap, free memory, free disk and the Claude account's usage. A start that doesn't
@@ -132,11 +132,11 @@ or a registered project can't be read.
 - Reads each agent's state from Claude Code itself: its hook events, `claude agents --json`,
   then its session records. What it can't read is shown as unread, never guessed.
 - Stops an agent only once it has stood down: committed, pushed and settled. A refused stop
-  says what is unsaved. `skein park` closes an idle agent and keeps its worktree and
+  says what is unsaved. `skein agent pause` closes an idle agent and keeps its worktree and
   conversation for its next start.
 - Runs one Engine per user, `skein-engine`, as a login service (launchd `dev.skein.engine` on
   macOS, a systemd user unit on Linux). It runs each fleet's rounds in a loop of its own and
-  keeps each fleet's record in a DuckDB database, with a hash-chained ledger `skein verify` checks.
+  keeps each fleet's record in a DuckDB database, with a hash-chained ledger `skein fleet history --check` checks.
   It starts at your login, not at boot; a fleet's loop applies its plan one round at a time.
 - Gates an agent's pushes: a project's phase can hold them, and a commit that skips its hooks
   is refused. A gate that can't run refuses.
@@ -148,7 +148,7 @@ model, permission mode, allow rules, MCP servers) goes in `kinds/<kind>.toml`, o
 exceptions in `agents/<name>.toml`, and the machine's own limits in
 `~/.config/skein/machine.toml`. Instructions sit beside each file as Markdown: `skein.md`,
 `kinds/<kind>.md`, `agents/<name>.md`. Every file but the roster is optional, and skein ships
-starter kinds `builder`, `e2e`, `lead` and `reviewer`. `skein config show <agent>` prints
+starter kinds `builder`, `e2e`, `lead` and `reviewer`. `skein agent show <agent>` prints
 what an agent gets and the file and line each value came from.
 
 ## Documentation
@@ -156,7 +156,7 @@ what an agent gets and the file and line each value came from.
 - [How skein works](docs/how-it-works.md): the files, the checks on a start, status,
   stand-downs and the Engine.
 - [Commands](docs/commands.md): every command, and how a command finds its roster.
-- [The roster](docs/roster.md): every key in `skein.toml`, each with an example `skein check` passes.
+- [The roster](docs/roster.md): every key in `skein.toml`, each with an example `skein fleet check` passes.
 - [Configuration](docs/configuration.md): each file's keys, permissions, notices, the record
   and the machine's limits.
 - [Exit codes](docs/exit-codes.md), [launchers](docs/launchers.md),

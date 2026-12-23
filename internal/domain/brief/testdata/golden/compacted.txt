@@ -12,7 +12,7 @@ scratch          /s/builder-2: notes, drafts and throwaway files go here, never 
 left off         NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead  (docs/runs/shop/2026-10-21.md:2)
 pickup           this brief is what you read: the pickup skill says where to start, and what not to fetch again.
 messages         batch them: one message per checkpoint, and no reply that only acknowledges. Past 6 to one agent in 10 minutes, the rest wait in its inbox; the 31st is refused. Questions and findings go to shop-lead.
-                 To reach a teammate, run `skein send <name> <text> --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named <name>, send to `<name> [ref]` with the ref ListAgents shows.
+                 To reach a teammate, run `skein agent send <name> <text> --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named <name>, send to `<name> [ref]` with the ref ListAgents shows.
 
 --- machine instructions: machine.md
 é long line of rules
@@ -384,5 +384,4 @@ messages         batch them: one message per checkpoint, and no reply that only 
 é long line of rules
 é long line of rules
 é long line of rules
-é lon
-[cut: 4888 more characters of kinds/builder.md; read /f/kinds/builder.md]
+[cut: 4894 more characters of kinds/builder.md; read /f/kinds/builder.md]

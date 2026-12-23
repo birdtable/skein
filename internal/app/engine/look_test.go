@@ -50,7 +50,7 @@ func TestLook(t *testing.T) {
 		t.Fatal(err)
 	}
 	said := strings.Join(got.Lines(), "\n")
-	for _, w := range []string{"since 13:02", "acme     last round 3 min ago, last used 45 s ago by skein hook", "ops      stopped keeping at 13:05, after it ended 5 times (see engine.log); skein up --apply --watch starts it again",
+	for _, w := range []string{"since 13:02", "acme     last round 3 min ago, last used 45 s ago by skein hook", "ops      stopped keeping at 13:05, after it ended 5 times (see engine.log); skein fleet start --apply --watch starts it again",
 		"writer         busy with a transaction since 13:04 · 2 waiting, the oldest 4 s · last took 12 ms", "intake         unread: no answer",
 		"measures acme  idle · last at 13:04", "3 starts for room since 13:04", "p99 unread"} {
 		if !strings.Contains(said, w) {

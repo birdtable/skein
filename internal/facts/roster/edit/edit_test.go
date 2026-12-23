@@ -132,7 +132,7 @@ func TestAnEntryThatIsNotOneLineIsRefused(t *testing.T) {
 // team's lead, and no other byte; a name in use, or one that is not an
 // entry, is an error.
 //
-// What it costs when this fails: skein rename leaves a roster whose
+// What it costs when this fails: skein agent rename leaves a roster whose
 // reports_to points at an agent that is no more, or edits a summary that
 // quotes the old name.
 func TestARenameChangesTheAgentAndWhoNamesIt(t *testing.T) {
@@ -240,7 +240,7 @@ func TestEachEditChangesOnlyItsBytes(t *testing.T) {
 // A rename takes the whole name: an agent whose name starts with the old
 // one, a reports_to that names it and a team it leads keep theirs.
 //
-// What it costs when this fails: skein rename of builder leaves builder-20's
+// What it costs when this fails: skein agent rename of builder leaves builder-20's
 // reports and team naming an agent that is not theirs.
 func TestRenameTakesTheWholeName(t *testing.T) {
 	t.Parallel()

@@ -238,7 +238,7 @@ func columnsOf(t *testing.T, db *sql.DB, table string) []string {
 // classes Bash as run and leaves a tool the seed does not name unclassed,
 // and a second open writes no tool twice.
 //
-// What it costs when this fails: skein usage and the view put every tool's
+// What it costs when this fails: skein fleet usage and the view put every tool's
 // tokens under unclassed, or count a tool's kind twice after a restart.
 func TestAFleetDatabaseIsMadeWithToolKindsSeed(t *testing.T) {
 	t.Parallel()

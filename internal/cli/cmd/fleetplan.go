@@ -21,7 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// PlanOptions are plan's and up's flags.
+// PlanOptions are fleet start's flags.
 type PlanOptions struct {
 	File  string
 	JSON  bool
@@ -29,9 +29,6 @@ type PlanOptions struct {
 	// WatchBinary "this" has a binary that is not the installed skein load
 	// the watch under launchd all the same.
 	WatchBinary string
-	// Capacity is plan --capacity's profile: the plan for a machine
-	// instead of the roster against what runs.
-	Capacity string
 	// PastLimit lifts the account limit's hold on up's first round.
 	PastLimit bool
 	// Account puts the agents up's rounds start on this account, a label or
@@ -230,9 +227,6 @@ var doctorLine = names.Expand(names.Tool+" {doctor}") + " checks claude"
 // Plan prints the plan and changes nothing: failed when something differs,
 // and when a start was refused unread.
 func Plan(d paths.Dirs, o PlanOptions) int {
-	if o.Capacity != "" {
-		return CapacityPlan(d, o)
-	}
 	fl, code := openFleet(d, o.File)
 	if fl == nil {
 		return code

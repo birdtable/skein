@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A turn the account's usage limit ended reads in skein status as idle with
+// A turn the account's usage limit ended reads in skein agent as idle with
 // "limit, until <reset>", the reset of its account's full window as the
 // switcher read it, and the reset is carried to the stall and wait round;
 // with no full window read, the same turn says "limit, reset unread", never

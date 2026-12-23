@@ -51,7 +51,7 @@ func TestAWorkersRepeatedReadsAskTheEngineOnceAWhile(t *testing.T) { //nolint:pa
 			t.Fatal(err)
 		}
 	}
-	who = func() string { return "skein status" }
+	who = func() string { return "skein agent" }
 	ask()
 	ask()
 	if n.Load() != 2 {

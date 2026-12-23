@@ -98,7 +98,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return code
 	}
 	if !again {
-		until := names.Expand(names.Tool + " engine {start}")
+		until := names.Tool + " " + names.EngineStart
 		if keptAtLogin(ctx) {
 			until += " or your next login"
 		}

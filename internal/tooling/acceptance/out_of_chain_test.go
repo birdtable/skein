@@ -10,13 +10,13 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// outOfChainSend runs skein send --apply from sender to agent in the
+// outOfChainSend runs skein agent send --apply from sender to agent in the
 // two-team roster of testdata/out-of-chain, and is the run and the ledger's
 // count of out-of-chain lines.
 func outOfChainSend(t *testing.T, sender, agent string) (clitest.Result, int) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join("testdata", "out-of-chain", "skein.toml"))
@@ -26,12 +26,12 @@ func outOfChainSend(t *testing.T, sender, agent string) (clitest.Result, int) {
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", agent))
 	env["SKEIN_AGENT"] = sender
-	r := run("send", agent, "see https://github.com/me/tidy/issues/1", "--apply")
+	r := run("agent", "send", agent, "see https://github.com/me/tidy/issues/1", "--apply")
 	led := enginetest.Ledger(t, env, "tidy")
 	n := strings.Count(led, `"out-of-chain"`)
 	return r, n

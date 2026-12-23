@@ -62,7 +62,7 @@ func (w *msgWorld) kinds() []string {
 }
 
 // A message to an asleep teammate is denied and held: the inbox note and
-// the sent line are the ones skein send writes, and the line is what wakes
+// the sent line are the ones skein agent send writes, and the line is what wakes
 // the agent. A message to a teammate that runs goes through as sent, and
 // the sixth to one receiver says "batch it".
 //

@@ -63,12 +63,12 @@ func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 	t.Parallel()
 	_, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	enginetest.Start(t, isolate.TempDir(t), env) // setup writes the registry, a row of its database
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := rosterOf(t, env, "tidy") // read before the count starts
@@ -83,7 +83,7 @@ func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 	if got := n.Load(); got != 0 {
 		t.Errorf("the session's start asked the Engine %d times, want never", got)
 	}
-	if r := run("up", "--apply"); r.Code != ending.Code(ending.NotReady) || n.Load() == 0 {
+	if r := run("fleet", "start", "--apply"); r.Code != ending.Code(ending.NotReady) || n.Load() == 0 {
 		t.Errorf("a person's up --apply: exit %d, the Engine asked %d times, want not ready after at least one:\n%s", r.Code, n.Load(), r.Out())
 	} else if !strings.Contains(r.Out(), "nothing was done: the Engine's answer could not be read") {
 		t.Errorf("up --apply did not refuse on the Engine whose answer it could not read:\n%s", r.Out())

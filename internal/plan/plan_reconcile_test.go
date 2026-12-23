@@ -287,7 +287,7 @@ func TestAnAdoptedParentAtItsPromptStartsItsReports(t *testing.T) {
 
 // An adopted agent belongs to whoever adopted it, so a round of
 // plan, up or the watch never starts or resumes it, whatever its state
-// reads; only skein start, which clears Adopted for the agent it names,
+// reads; only skein agent start, which clears Adopted for the agent it names,
 // does. And an agent whose bound process may still run is left even when
 // no record of it was read, never resumed beside itself.
 //
@@ -311,7 +311,7 @@ func TestAnAdoptedAgentIsNeverStartedByARound(t *testing.T) {
 			t.Errorf("%s: %s, %q", o.State, got, p.Actions[0].Reason)
 		}
 	}
-	hub.Adopted = false // skein start hub
+	hub.Adopted = false // skein agent start hub
 	for _, c := range []struct {
 		conv spec.Tri
 		want string
@@ -320,13 +320,13 @@ func TestAnAdoptedAgentIsNeverStartedByARound(t *testing.T) {
 		w := World{Project: "acme", Agents: []Agent{hub},
 			Observed: map[string]Observed{"hub": {State: statecontract.Exited, Session: "8e849c56", Conversation: c.conv, AdoptedDown: true}}}
 		if got := actions(Make(ctx, w, guards(9), t0)); got != c.want {
-			t.Errorf("skein start of the ended adopted hub, conversation %v: %s, want %s", c.conv, got, c.want)
+			t.Errorf("skein agent start of the ended adopted hub, conversation %v: %s, want %s", c.conv, got, c.want)
 		}
 	}
 	w := World{Project: "acme", Agents: []Agent{hub},
 		Observed: map[string]Observed{"hub": {State: statecontract.StoppedUnexpectedly, Session: "8e849c56", Conversation: spec.Yes}}}
 	if got := actions(Make(ctx, w, guards(9), t0)); got != "resume hub" {
-		t.Errorf("skein start of the adopted hub: %s", got)
+		t.Errorf("skein agent start of the adopted hub: %s", got)
 	}
 	for _, a := range []Agent{agent("b1", "builder", "", "", 0, 0), hub} {
 		w := World{Project: "acme", Agents: []Agent{a}, Observed: map[string]Observed{a.Name: {State: statecontract.Unknown,
@@ -418,7 +418,7 @@ func TestANoteWakesAnOnDemandAgent(t *testing.T) {
 		return a
 	}
 	stopped := od("b4", 4, 1)
-	stopped.Stopped = "held down by skein stop at 10:43"
+	stopped.Stopped = "held down by skein agent stop at 10:43"
 	unread := od("b5", 5, 0)
 	unread.HeldUnread = "permission denied"
 	w := World{Project: "acme", Agents: []Agent{od("b1", 1, 0), od("b2", 2, 2), od("b3", 3, 1), stopped, unread},

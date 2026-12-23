@@ -33,7 +33,7 @@ const r3Before, r3After = "left running: ", " (R3)"
 
 // stopPlan is step of name's stop, as its digest reads it.
 func stopPlan(project, name, step string) plan.Plan {
-	return plan.Plan{Project: project, Actions: []plan.Action{{Agent: name, Do: names.Stop + " " + step}}}
+	return plan.Plan{Project: project, Actions: []plan.Action{{Agent: name, Do: names.VerbStop + " " + step}}}
 }
 
 // tell keeps an action the worker's command said as what its Command did.
@@ -80,13 +80,13 @@ func holdOwn(ctx context.Context, fl *crew, name string, held bool) int {
 	if !held {
 		return 0
 	}
-	return holdStopped(ctx, fl, []string{name}, names.Stop)
+	return holdStopped(ctx, fl, []string{name}, names.VerbStop)
 }
 
 // handStop hands step of name's stop, with args, to the worker.
 func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, args map[string]string) (spec.EngineApplied, enginecmd.Handed, error) {
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(ctx, fl.Dirs.Home)
-	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
+	c := spec.EngineCommand{Command: names.VerbStop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
 		Plan: stopPlan(fl.Roster.Project, name, args[argStep]).Digest()}
 	return hand(ctx, door, fl, c, 1)
 }
@@ -189,7 +189,7 @@ func stopFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if a.Name == "" {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, args["agent"]))
 	}
-	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStop, a.Name); code != 0 {
 		return code
 	}
 	if args[argStep] == stepClose {

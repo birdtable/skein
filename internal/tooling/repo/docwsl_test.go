@@ -23,29 +23,14 @@ var skeinCommand = regexp.MustCompile(`\bskein ([a-z][a-z-]*)(?: ([a-z][a-z-]*))
 // shown is the text of doc's code, where a command is shown.
 func shown(doc string) string { return strings.Join(code.FindAllString(doc, -1), "\n") }
 
-// subcommands are the words a command takes after its name.
-func subcommands() map[string][]string {
-	return map[string][]string{
-		"config":   {"show", "diff"},
-		"projects": {"list", "add", "forget"},
-		"hook":     {"list"},
-	}
-}
-
-// wslCommandsMissing is each "skein <word>" in doc whose word is no command,
-// or whose second word is none of the command's subcommands.
+// wslCommandsMissing is each "skein <words>" in doc whose words start no
+// command and are no noun.
 func wslCommandsMissing(doc string) []string {
-	known := map[string]bool{}
-	for _, k := range names.Keys() {
-		known[names.Expand("{"+k+"}")] = true
-	}
+	nouns := []string{names.Fleet, names.Agent, names.Team, names.Kind, names.Engine, names.Data, names.Job, names.Log, names.Hook}
 	var bad []string
 	for _, m := range skeinCommand.FindAllStringSubmatch(shown(doc), -1) {
-		if !known[m[1]] {
-			bad = append(bad, m[0])
-			continue
-		}
-		if subs, ok := subcommands()[m[1]]; ok && m[2] != "" && !slices.Contains(subs, m[2]) {
+		words := strings.Fields(m[1] + " " + m[2])
+		if names.Typed(words) == "" && (len(words) > 1 || !slices.Contains(nouns, words[0])) {
 			bad = append(bad, m[0])
 		}
 	}
@@ -81,7 +66,7 @@ func TestTheWSLNoteIsLinkedAndNamesRealCommands(t *testing.T) {
 
 func TestTheWSLCommandCheckFindsARenamedCommand(t *testing.T) {
 	t.Parallel()
-	if got := wslCommandsMissing("run `skein docter` then\n\nskein view\nskein config show"); len(got) != 1 || !strings.Contains(got[0], "docter") {
+	if got := wslCommandsMissing("run `skein docter` then\n\nskein view\nskein agent show, and `skein agent show hub`"); len(got) != 1 || !strings.Contains(got[0], "docter") {
 		t.Errorf("got %q, want only skein docter", got)
 	}
 }

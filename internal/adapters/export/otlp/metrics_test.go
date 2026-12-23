@@ -81,7 +81,7 @@ func decodeMetrics(t *testing.T) (wire, map[string][]wirePoint) {
 // counted, cache reads and writes with the input and output, by type and in all, and the cost
 // lines' tokens, the engine's share of them, and the calls' seconds.
 //
-// What it costs when this fails: a backend's token rate disagrees with what skein usage reports
+// What it costs when this fails: a backend's token rate disagrees with what skein fleet usage reports
 // for the same period, and neither can be trusted.
 func TestMetricsEqualUsage(t *testing.T) {
 	t.Parallel()

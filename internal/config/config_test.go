@@ -238,7 +238,7 @@ func TestCheckTakesBypassPermissions(t *testing.T) {
 // roster's and the agent file's both is refused.
 //
 // What it costs when this fails: plan starts a kind's agents that were
-// meant to wait for skein start or a note, or the start a person set in a
+// meant to wait for skein agent start or a note, or the start a person set in a
 // kind file is not the one plan reads.
 func TestStartIsAKindsOrAnAgentsOwn(t *testing.T) {
 	base := map[string]string{

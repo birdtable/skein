@@ -73,7 +73,7 @@ func (c *Crew) Spec(ctx context.Context, a plan.Agent, prompt string) (spec.Star
 	// the fleet's own env first: skein's names are reserved, so none is lost
 	env := map[string]string{}
 	maps.Copy(env, e.Env)
-	maps.Copy(env, map[string]string{"SKEIN_PROJECT": f.Project, "SKEIN_AGENT": a.Name, "SKEIN_KIND": a.Kind,
+	maps.Copy(env, map[string]string{"SKEIN_FLEET": f.Project, "SKEIN_PROJECT": f.Project, "SKEIN_AGENT": a.Name, "SKEIN_KIND": a.Kind,
 		"SKEIN_START_ID": startID, config.EnvVar: e.Hash, spec.EnvCores: strconv.Itoa(spec.SessionCores)})
 	maps.Copy(env, c.Start.Env(e.SubagentModel))
 	if at.Cache != "" {

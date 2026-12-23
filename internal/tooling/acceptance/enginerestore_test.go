@@ -36,22 +36,22 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	folder := filepath.Join(isolate.TempDir(t), "backups")
 	backupFolder(t, env["XDG_CONFIG_HOME"], folder) // before the Engine starts, which reads it then
 	enginetest.Start(t, dir, env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	// The fleet's chain has its first lines once the worker's round is in.
-	for r := run("verify"); !strings.Contains(r.Stdout, "the chain whole"); r = run("verify") {
+	for r := run("fleet", "history", "--check"); !strings.Contains(r.Stdout, "the chain whole"); r = run("fleet", "history", "--check") {
 		select {
 		case <-ctx.Done():
 			t.Fatalf("verify never read a chain: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
@@ -71,13 +71,13 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		}
 	}
 	// The dry run's exit is not 0 (it needs a person), so its words are read.
-	if r := run("backup"); !strings.Contains(r.Out(), "dry run, nothing written") {
+	if r := run("data", "backup"); !strings.Contains(r.Out(), "dry run, nothing written") {
 		t.Errorf("backup's plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if found, err := os.ReadDir(folder); len(found) != 0 {
 		t.Fatalf("with no interval and no --apply the backups' folder holds %v, %v", found, err)
 	}
-	says("backup --apply", run("backup", "--apply"), "backed up 2 databases")
+	says("backup --apply", run("data", "backup", "--apply"), "backed up 2 databases")
 	machine, fleet := oneBackup(t, folder, "machine"), oneBackup(t, folder, "fleet-tidy")
 	doctor := run("doctor") // its exit is the whole machine's, not the backups'
 	for _, want := range []string{"backup of machine: ", machine, "backup of fleet-tidy: ", fleet} {
@@ -86,11 +86,11 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		}
 	}
 
-	if r := run("restore"); !strings.Contains(r.Out(), "in the place of tidy's database") ||
-		!strings.Contains(r.Out(), "written since it was taken") || !strings.Contains(r.Out(), "dry run, nothing written") {
+	if r := run("data", "restore", "--dry-run"); !strings.Contains(r.Out(), "in the place of tidy's database") ||
+		!strings.Contains(r.Out(), "written since it was taken") || !strings.Contains(r.Out(), "nothing restored") {
 		t.Errorf("restore's plan: exit %d:\n%s", r.Code, r.Out())
 	}
-	says("restore --apply", run("restore", "--apply"), "the replaced database is kept at ", "the chain whole", "restored tidy's database")
+	says("restore by name", run("data", "restore", "--backup", filepath.Base(fleet), "--yes"), "the replaced database is kept at ", "the chain whole", "restored tidy's database")
 	var chain bytes.Buffer
 	if err := client.Ledger(ctx, "tidy", "", &chain); err != nil {
 		t.Fatalf("tidy's ledger: %v\n%s", err, enginetest.Output(env))
@@ -103,21 +103,21 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	if got := chain.String(); strings.Count(got, `"action":"gap"`) != 1 || !strings.Contains(got, gap) {
 		t.Errorf("tidy's ledger has no single gap line saying %q:\n%s", gap, got)
 	}
-	says("verify", run("verify"), "the chain whole")
+	says("fleet history --check", run("fleet", "history", "--check"), "the chain whole")
 
 	says("data --json", run("data", "--json"), `"database": "machine"`, `"database": "fleet-tidy"`, `"taken"`)
 	name := filepath.Base(fleet)
 	if r := run("data", "restore", "--yes"); r.Code != 5 || !strings.Contains(r.Out(), "--backup "+name) {
 		t.Errorf("data restore --yes over newer lines: exit %d, want 5, naming the backup:\n%s", r.Code, r.Out())
 	}
-	says("data restore by name", run("data", "restore", "--backup", name, "--yes"), "the chain whole", "restored tidy's database")
+	says("a second restore by name", run("data", "restore", "--backup", name, "--yes"), "the chain whole", "restored tidy's database")
 	out := filepath.Join(isolate.TempDir(t), "exports")
 	says("data export --to", run("data", "export", "--fleet", "tidy", "--to", out, "--apply"), "rows, checked")
 	if made, err := filepath.Glob(filepath.Join(out, "tidy-*Z", "data", "manifest.json")); err != nil || len(made) != 1 {
 		t.Errorf("the export's manifest in %s: %v, %v; want one", out, made, err)
 	}
 
-	says("restore --machine --apply", run("restore", "--machine", "--apply"), "the replaced database is kept at ", "restored the machine's database")
+	says("restore --machine by name", run("data", "restore", "--machine", "--backup", filepath.Base(machine), "--yes"), "the replaced database is kept at ", "restored the machine's database")
 	enginetest.Stop(t, env)
 }
 

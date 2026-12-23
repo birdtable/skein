@@ -51,8 +51,8 @@ holds its login. One by its full path goes through a link to the same login, whi
 follows; under a Superset that puts a new file in the link's place, that one login stays in the
 agent's folder in skein's state, `<agent>.terminal/home/config.json`, and the agent's tab has no
 mark for as long as the file is there. It goes with the agent's workspace, or when you delete it.
-Where Superset has no such hook, or it has moved, the agent runs without a mark; `skein status` and
-`skein tui` show its state either way.
+Where Superset has no such hook, or it has moved, the agent runs without a mark; `skein agent` and
+the app show its state either way.
 
 A start closes an old terminal skein made for the agent only while Superset lists it as ended, asked
 again right before the close, and so does the close a round makes of an agent that died. One

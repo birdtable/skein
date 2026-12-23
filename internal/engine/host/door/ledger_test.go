@@ -25,7 +25,7 @@ func ledgerCall(t *testing.T, h http.Handler, query string) (int, string, string
 // owned is refused before any line, and an answer cut short after a line
 // has no such trailer.
 //
-// What it costs when this fails: skein verify reads a chain cut short as
+// What it costs when this fails: skein fleet history --check reads a chain cut short as
 // a whole one, or reads a fleet the engine does not keep.
 func TestTheLedgersReadSaysWhenItEndedWhole(t *testing.T) {
 	t.Parallel()

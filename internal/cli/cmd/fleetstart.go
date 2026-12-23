@@ -55,7 +55,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		}
 		return ending.As(ending.Usage, ui.Die("%s", msg))
 	}
-	if code := mayAct(ctx, fl, names.Start, o.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStart, o.Name); code != 0 {
 		return code
 	}
 	parked := parkedHold(fl, o.Name)
@@ -113,7 +113,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {start} "+o.Name+" --apply"))))
 	}
-	return handOrApply(ctx, fl, names.Start, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) })
+	return handOrApply(ctx, fl, names.VerbStart, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) })
 }
 
 // queuedStart is start's answer for a start a guard holds, a: its queue

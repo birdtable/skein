@@ -12,7 +12,7 @@ import (
 var v04 = []string{ //nolint:gochecknoglobals // the frozen names, read by one test
 	"add", "adopt", "assign", "backup", "check", "config", "doctor", "down", "engine",
 	"export", "forge", "hook", "init", "job", "log", "open", "park", "plan", "projects",
-	"proven", "prune", "ps", "release", "remove", "rename", "report", "restart", "restore",
+	"proven", "prune", "ps", "release", "remove", "rename", "report", "engine restart", "restore",
 	"run", "send", "setup", "start", "status", "stop", "team", "tui", "up", "usage",
 	"verify", "version", "warm",
 }
@@ -160,7 +160,7 @@ func TestLineNamesTheReplacement(t *testing.T) {
 		{Command, "status", "skein status: now skein agent, or skein fleet show for the overview"},
 		{Command, "tui", "skein tui: gone in 0.6, skein alone opens the app"},
 		{Flag, "--project", "skein --project: now --fleet"},
-		{Flag, "init --project", "skein init --project: now skein init --name"},
+		{Flag, "init --project", "skein init --project: now skein fleet init --name"},
 		{Flag, "--apply", "skein --apply: refused from v0.7, a command acts, and -n previews"},
 		{Env, "SKEIN_PROJECT", "SKEIN_PROJECT: now SKEIN_FLEET"},
 		{Key, "project", "skein.toml's project: now fleet, refused from v0.7"},
@@ -203,7 +203,7 @@ func TestTypedFindsTheLongestRow(t *testing.T) {
 		{[]string{"status", "--others"}, "status --others"},
 		{[]string{"status", "--others=true"}, "status --others"},
 		{[]string{"start", "builder-2"}, "start <name>"},
-		{[]string{"stop", "--all"}, ""},
+		{[]string{"stop", "--all"}, "stop"},
 		{[]string{"lead", "hub", "--team", "core"}, "lead <name> --team"},
 		{[]string{"lead", "hub"}, ""},
 		{[]string{"log", "now", "text"}, ""},

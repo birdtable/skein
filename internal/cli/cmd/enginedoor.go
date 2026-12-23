@@ -10,6 +10,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -107,7 +108,7 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_
 			con.Change("start %s  the Engine, which does not answer on its socket", label)
 			return nil, false, nil
 		}
-		con.Change("start the Engine  it does not answer on its socket, as %s does", names.Expand(names.Tool+" engine {start}"))
+		con.Change("start the Engine  it does not answer on its socket, as %s does", names.Tool+" "+names.EngineStart)
 		return nil, false, nil
 	}
 	if err := BringUp(ctx, d, door); err != nil {
@@ -117,21 +118,39 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_
 }
 
 // letFleetGo has the Engine let project go, where it answers and owns it:
-// one request, which a dry run does not send. An Engine that is down owns
+// one request, which a dry run says and does not send. An Engine that is down owns
 // nothing, so it is not started for this.
 func letFleetGo(ctx context.Context, d paths.Dirs, project string) {
 	door := personsDoor(ctx, d, project)
-	if door == nil || con.DryRun() {
+	if door == nil {
+		return
+	}
+	if con.DryRun() {
+		have, err := door.Fleets(ctx)
+		switch {
+		case errors.Is(err, spec.ErrEngineDown):
+			con.Info("%s", con.Attn(engineNotTold(project)))
+		case err == nil && slices.ContainsFunc(have.Fleets, func(f spec.EngineFleet) bool { return f.Name == project }):
+			con.Change("take %s off the Engine  its rounds end, and the Engine runs on", project)
+		}
 		return
 	}
 	_, err := door.LetGo(ctx, project)
 	switch {
 	case err == nil:
 		con.Info("%s", con.Note("the Engine let "+project+" go"))
-	case errors.Is(err, spec.ErrEngineDown), errors.Is(err, spec.ErrEngineNotOwned):
+	case errors.Is(err, spec.ErrEngineNotOwned):
+	case errors.Is(err, spec.ErrEngineDown):
+		con.Info("%s", con.Attn(engineNotTold(project)))
 	default:
 		con.Info("%s", con.Attn("the Engine was not told to let "+project+" go: "+err.Error()))
 	}
+}
+
+// engineNotTold is said of an Engine that is down as a fleet stops: where it
+// kept project it starts it again once it is up.
+func engineNotTold(project string) string {
+	return "the Engine is down, so it was not told to let " + project + " go: run this again once it is up"
 }
 
 // upWatchLine is the line that installs the Engine and hands it the fleet.

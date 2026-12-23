@@ -36,7 +36,7 @@ func TestAFleetsLoopAnswersInTheEnvironmentItsContextCarries(t *testing.T) {
 	vars := engine.WorkerEnv(os.Environ(), acme, engineFleetVar) // not a child's environment
 	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(t.Context(), envDirs(t).Home)}
 	ran := make(chan string, 1)
-	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
+	swapRun(t, names.VerbStart, func(ctx context.Context, _ string, _ map[string]string) int {
 		e, err := environ.From(ctx)
 		if err != nil {
 			t.Error(err)
@@ -44,7 +44,7 @@ func TestAFleetsLoopAnswersInTheEnvironmentItsContextCarries(t *testing.T) {
 		ran <- e.Get("TMUX_TMPDIR")
 		return 0
 	})
-	cmds := &notKept{answered: make(chan spec.EngineApplied, 1), cmds: []spec.EngineCommand{{ID: "c1", Command: names.Start, Args: args, Plan: "p"}}}
+	cmds := &notKept{answered: make(chan spec.EngineApplied, 1), cmds: []spec.EngineCommand{{ID: "c1", Command: names.VerbStart, Args: args, Plan: "p"}}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
 	swap(t, &OwnCPU, func() (time.Duration, error) {
 		t.Error("the process's CPU time was read as the fleet's")

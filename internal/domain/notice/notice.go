@@ -573,7 +573,7 @@ func (r Round) text(b []spec.Notice) (string, error) {
 			sum := sha256.Sum256([]byte(n.Text))
 			lines = append(lines, n.Agent+" "+n.Kind+" "+hex.EncodeToString(sum[:6]))
 		case contract.Pointer:
-			lines = append(lines, "a notice about "+n.Agent+": skein status says more")
+			lines = append(lines, "a notice about "+n.Agent+": skein agent says more")
 		default:
 			lines = append(lines, n.Text)
 		}

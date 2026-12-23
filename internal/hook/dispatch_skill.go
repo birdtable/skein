@@ -17,7 +17,7 @@ Hand the ticket to the agent named, and nothing more. Do this, in order:
 1. Make sure the work is a GitHub issue. Look for it with ` + "`gh issue list --search \"<words>\" --state open`" + `.
    If there is none, open one with ` + "`gh issue create --title \"<title>\" --body \"<what, for whom, the test>\"`" + `:
    it prints the issue's url. The issue holds the brief; the message carries only its url.
-2. Send the url to the agent: ` + "`skein send <agent> <issue url> --apply`" + `. Without --apply it
+2. Send the url to the agent: ` + "`skein agent send <agent> <issue url> --apply`" + `. Without --apply it
    only shows what it would do. skein starts the agent, or resumes it, with the url as its first
    prompt, and does not wait for the agent's lead. It stays within your team: an agent outside
    it is refused, and the refusal says so.
@@ -26,7 +26,7 @@ Hand the ticket to the agent named, and nothing more. Do this, in order:
 4. Say who got which issue, and carry on. Do not wait for the agent: it reports to you when the
    pull request is ready.
 
-If skein send says the agent is queued (the cap, the machine or the account), say so and
+If skein agent send says the agent is queued (the cap, the machine or the account), say so and
 carry on: the start happens when the room is there. If it refuses, report the refusal
 as it stands and do not send the same text again.
 `

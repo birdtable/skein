@@ -200,7 +200,7 @@ func (t *Tree) unusedKinds() []Warning {
 		}
 		if len(of) == 0 {
 			if _, hasMax := k.layer[keyMax]; !hasMax && len(k.layer) > 0 {
-				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no max for skein run, so nothing reads it", name)})
+				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no max for skein agent run, so nothing reads it", name)})
 			}
 			continue
 		}

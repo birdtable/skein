@@ -37,7 +37,7 @@ func fullAutoLimit(t *testing.T) {
 	}
 	retries, gap := m.Notify.RetryCount(), m.Notify.RetryGapDuration()
 	leadFleet(t, dir, env, run, "", "every = \"10s\"\n")
-	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
 	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
@@ -55,7 +55,7 @@ func fullAutoLimit(t *testing.T) {
 		for end := time.Now().Add(within); !ok(); {
 			if time.Now().After(end) {
 				t.Fatalf("%s: not within %s; builder's inbox: %s\nlead's inbox: %s\nstatus:\n%s", what, within,
-					enginetest.Inbox(t, env, "tidy", "builder"), enginetest.Inbox(t, env, "tidy", "lead"), run("status").Out())
+					enginetest.Inbox(t, env, "tidy", "builder"), enginetest.Inbox(t, env, "tidy", "lead"), run("fleet", "show").Out())
 			}
 			select {
 			case <-t.Context().Done():
@@ -86,6 +86,6 @@ func fullAutoLimit(t *testing.T) {
 	// the account's limit ends a turn: limited until the full window resets
 	failed("rate_limit")
 	until("status shows builder limited until its reset", 2*time.Minute, func() bool {
-		return strings.Contains(run("status").Out(), "limit, until ")
+		return strings.Contains(run("fleet", "show").Out(), "limit, until ")
 	})
 }

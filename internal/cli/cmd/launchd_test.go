@@ -168,7 +168,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		return out
 	}
 
-	if w := watchWarnings(context.Background(), envDirs(t), p.file); len(w) != 1 || !strings.Contains(w[0], "the Engine isn't keeping acme: ") || !strings.Contains(w[0], "In "+filepath.Dir(p.file)+", run: skein up --apply --watch") {
+	if w := watchWarnings(context.Background(), envDirs(t), p.file); len(w) != 1 || !strings.Contains(w[0], "the Engine isn't keeping acme: ") || !strings.Contains(w[0], "In "+filepath.Dir(p.file)+", run: skein fleet start --apply --watch") {
 		t.Errorf("doctor, nothing handed: %v", w)
 	}
 	up("hand acme to the Engine", "write", "load dev.skein.engine", "runs in the Engine's worker under launchd")
@@ -221,43 +221,6 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	if j, _ := launchd().State(context.Background(), "dev.skein.engine"); j.Path != plist {
 		t.Errorf("loaded from %s, not %s", j.Path, plist)
 	}
-
-	// down with another fleet handed over: acme is taken off, and the
-	// Engine stays for the other.
-	if _, err := memoryList(st).Hand(t.Context(), spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}); err != nil {
-		t.Fatal(err)
-	}
-	dryRun(t, true)
-	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !strings.Contains(strings.Join(strings.Fields(out), " "), "would take acme off the Engine") ||
-		strings.Contains(out, "would unload") || len(handed(t)) != 2 {
-		t.Fatalf("down, dry: exit %d\n%s", code, out)
-	}
-	con.SetDryRun(false)
-	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !exists(plist) {
-		t.Fatalf("down, tidy still handed: exit %d\n%s", code, out)
-	}
-	if got := handed(t); len(got) != 1 || got[0].Name != "tidy" {
-		t.Errorf("the Engine's list after down: %v", got)
-	}
-	if j, _ := launchd().State(context.Background(), "dev.skein.engine"); !j.Installed {
-		t.Error("down booted the Engine out while another fleet is handed to it")
-	}
-
-	// down of the last fleet: the Engine and its plist stay.
-	up("hand acme to the Engine")
-	if _, err := memoryList(st).Take(t.Context(), "tidy"); err != nil {
-		t.Fatal(err)
-	}
-	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !exists(plist) ||
-		strings.Contains(out, "unload") || len(handed(t)) != 0 {
-		t.Fatalf("down, the last fleet: exit %d\n%s", code, out)
-	}
-	if j, _ := launchd().State(context.Background(), "dev.skein.engine"); !j.Installed {
-		t.Error("down booted the Engine out with no fleet left")
-	}
-	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "acme is not handed to the Engine") {
-		t.Errorf("down again: exit %d\n%s", code, out)
-	}
 }
 
 // setup moves an Engine unit that runs skein's engine run to the Engine's
@@ -291,7 +254,7 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 		t.Fatal(err)
 	}
 	unmoved := "dev.skein.engine runs " + resolved(bin) + ", the installed skein, as engine run did, which skein no longer has"
-	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, unmoved) || !strings.Contains(w, "skein setup --apply moves it to "+resolved(program)) {
+	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, unmoved) || !strings.Contains(w, "skein fleet init --apply moves it to "+resolved(program)) {
 		t.Errorf("doctor does not name the unit that runs engine run with setup's line:\n%s", w)
 	}
 
@@ -431,14 +394,6 @@ func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || !strings.Contains(strings.Join(strings.Fields(out), " "), engine.Beside(bin)+" in a terminal runs every fleet handed to it") {
 		t.Errorf("up --apply --watch where no login service runs, exit %d, listed %v:\n%s", code, got, out)
-	}
-	dryRun(t, true)
-	if out, _ := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); !strings.Contains(out, "acme off the Engine") || !strings.Contains(out, "dry run, nothing taken off") || len(handed(t)) != 1 {
-		t.Errorf("down's dry run: listed %v\n%s", handed(t), out)
-	}
-	dryRun(t, false)
-	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || len(handed(t)) != 0 {
-		t.Errorf("down --apply, exit %d, listed %v:\n%s", code, handed(t), out)
 	}
 }
 

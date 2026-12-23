@@ -17,7 +17,7 @@
    building                             | starts any; pushes to any           
    paused                               | the hub's starts, no code pushes    
                                                                               
-    skein send hub "builder-2: PR #40 at 1a2b3c4d" --apply                    
+    skein agent send hub "builder-2: PR #40 at 1a2b3c4d" --apply              
                                                                               
   See the roster https://example.com/acme/skein.toml for who else is on the   
   team.                                                                       

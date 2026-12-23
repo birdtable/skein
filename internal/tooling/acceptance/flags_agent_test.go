@@ -56,16 +56,16 @@ func TestAnAgentActsOnlyOnItselfAndTheAgentsUnderIt(t *testing.T) {
 		code      int
 		words     string
 	}{
-		{"a leaf is refused a start of another", "builder", []string{"start", "other"}, ending.Code(ending.Refused), "builder may start only itself and the agents under it, and other is not one: hub (a top agent, no reports_to) or a person may start it"},
-		{"a leaf is refused a stop of another", "builder", []string{"stop", "other"}, ending.Code(ending.Refused), "builder may stop only itself and the agents under it"},
-		{"a leaf is refused a park of another", "builder", []string{"park", "other"}, ending.Code(ending.Refused), "builder may park only itself and the agents under it"},
-		{"a lead is refused an agent not under it", "lead", []string{"start", "other"}, ending.Code(ending.Refused), "lead may start only itself and the agents under it"},
-		{"a lead stops its report", "lead", []string{"stop", "builder"}, 0, "builder is not running"},
-		{"a lead starts its report", "lead", []string{"start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a lead starts an agent two levels under it", "lead", []string{"start", "deep"}, ending.Code(ending.NotReady), "deep was not started"},
-		{"a leaf starts itself", "builder", []string{"start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a top agent starts anyone", "hub", []string{"start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a person starts anyone", "", []string{"start", "other"}, ending.Code(ending.NotReady), "other was not started"},
+		{"a leaf is refused a start of another", "builder", []string{"agent", "start", "other"}, ending.Code(ending.Refused), "builder may start only itself and the agents under it, and other is not one: hub (a top agent, no reports_to) or a person may start it"},
+		{"a leaf is refused a stop of another", "builder", []string{"agent", "stop", "other"}, ending.Code(ending.Refused), "builder may stop only itself and the agents under it"},
+		{"a leaf is refused a park of another", "builder", []string{"agent", "pause", "other"}, ending.Code(ending.Refused), "builder may park only itself and the agents under it"},
+		{"a lead is refused an agent not under it", "lead", []string{"agent", "start", "other"}, ending.Code(ending.Refused), "lead may start only itself and the agents under it"},
+		{"a lead stops its report", "lead", []string{"agent", "stop", "builder"}, 0, "builder is not running"},
+		{"a lead starts its report", "lead", []string{"agent", "start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
+		{"a lead starts an agent two levels under it", "lead", []string{"agent", "start", "deep"}, ending.Code(ending.NotReady), "deep was not started"},
+		{"a leaf starts itself", "builder", []string{"agent", "start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
+		{"a top agent starts anyone", "hub", []string{"agent", "start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
+		{"a person starts anyone", "", []string{"agent", "start", "other"}, ending.Code(ending.NotReady), "other was not started"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -83,9 +83,9 @@ func TestAnAgentActsOnlyOnItselfAndTheAgentsUnderIt(t *testing.T) {
 func TestAnAgentMayNotGivePastLimitOrAccount(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"start", "builder", "--past-limit"}, {"start", "builder", "--account", "x"},
-		{"run", "builder", "--past-limit"}, {"run", "builder", "--account", "x"},
-		{"up", "--past-limit"}, {"up", "--account", "x"},
+		{"agent", "start", "builder", "--past-limit"}, {"agent", "start", "builder", "--account", "x"},
+		{"agent", "run", "builder", "--past-limit"}, {"agent", "run", "builder", "--account", "x"},
+		{"fleet", "start", "--past-limit"}, {"fleet", "start", "--account", "x"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
@@ -121,8 +121,8 @@ func runBefore(t *testing.T, args ...string) clitest.Result {
 func TestWithNoTerminalADryRunEndsOnItsApplyLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ args []string }{
-		{[]string{"add", "e2e", "--kind", "e2e"}}, {[]string{"remove", "other"}}, {[]string{"rename", "other", "other2"}},
-		{[]string{"setup"}}, {[]string{"up"}},
+		{[]string{"agent", "add", "e2e", "--kind", "e2e"}}, {[]string{"agent", "remove", "other"}}, {[]string{"agent", "rename", "other", "other2"}},
+		{[]string{"fleet", "init"}}, {[]string{"fleet", "start"}},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			t.Parallel()
@@ -133,7 +133,7 @@ func TestWithNoTerminalADryRunEndsOnItsApplyLine(t *testing.T) {
 			}
 		})
 	}
-	for _, args := range [][]string{{"up", "--json"}} {
+	for _, args := range [][]string{{"fleet", "start", "--json"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
 			if r := runBefore(t, args...); strings.Contains(r.Out(), "Apply?") || strings.Contains(r.Stdout, "--apply") {

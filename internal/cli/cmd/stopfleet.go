@@ -54,7 +54,7 @@ func StopFleet(o StopOptions) int {
 	for _, a := range agents {
 		targets = append(targets, a.Name)
 	}
-	if code := mayAct(ctx, fl, names.Stop, targets...); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStop, targets...); code != 0 {
 		return code
 	}
 	if code := fl.talkRefuses(ctx, ledger.WithYouStop, targets...); code != 0 {
@@ -67,12 +67,12 @@ func StopFleet(o StopOptions) int {
 			hold = append(hold, a.Name)
 		}
 	}
-	by := names.Stop + " --all"
+	by := names.VerbStopAll
 	if len(o.Names) > 0 {
-		by = names.Stop + " " + strings.Join(o.Names, " ")
+		by = names.VerbStop + " " + strings.Join(o.Names, " ")
 	}
 	if o.Team != "" {
-		by = names.Stop + " --team " + o.Team
+		by = names.VerbStop + " --team " + o.Team
 	}
 	tally := fleetTally{held: hold, dirs: fl.Dirs, closeBy: fl.closeOwn}
 	if code, handed := fl.teamHanded(ctx, agents, teamStop{by: by, again: again, wait: waitOr(o.Wait)}, &tally); handed {
@@ -288,7 +288,7 @@ func fleetStopLine(o StopOptions) string {
 	if o.Team != "" {
 		return applyLine(names.Expand(names.Tool + " {stop} --team " + o.Team + " --apply"))
 	}
-	return applyLine(names.Expand(names.Tool + " {stop} --all --apply"))
+	return applyLine(names.Expand(names.Tool + " {down} --apply"))
 }
 
 // holdsOf is the project's stop holds, in its fleet database.
@@ -445,7 +445,7 @@ func callerAgent(fl *crew) (name, why string) {
 			return a.Name, ""
 		}
 	}
-	return "", "stop --all runs in an agent session (" + short(sid) + ") that no agent of the roster holds, so it cannot tell whether it would stand itself down: name the agents to stop instead"
+	return "", "this fleet stop runs in an agent session (" + short(sid) + ") that no agent of the roster holds, so it cannot tell whether it would stand itself down: name the agents to stop instead"
 }
 
 // stopTargets narrows agents to the names o gives, or leaves out the caller

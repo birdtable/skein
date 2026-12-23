@@ -1,5 +1,5 @@
 action plan
-run    skein plan
+run    skein fleet start -n
 exit   1
 --- stdout
 plan tidy: 0 to start, 1 queued, 0 left as they are

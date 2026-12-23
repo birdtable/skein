@@ -291,9 +291,9 @@ func (m *Model) macKeys() []widgets.Key {
 			out = append(out, move)
 		}
 		if m.canStartEngine() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Start})
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.EngineStart)})
 		} else if m.onStop() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Stop})
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.EngineStop)})
 		}
 		return out
 	case m.macOn() != "":

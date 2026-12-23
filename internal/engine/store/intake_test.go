@@ -40,7 +40,7 @@ func longNote(calls int) spec.FactNote {
 // still writes every row.
 //
 // What it costs when this fails: on a machine with a long history the
-// Engine answers no command for minutes, every skein send and stop times
+// Engine answers no command for minutes, every skein agent send and stop times
 // out, and the hooks' events are dropped.
 func TestARequestWaitsBehindOneShortJobOfTheIntakeAtMost(t *testing.T) {
 	t.Parallel()

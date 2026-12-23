@@ -23,15 +23,15 @@ import (
 func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 	t.Parallel()
 	_, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	hadATurn(t, env, "tidy", "builder", filepath.Join(agents, "builder"))
@@ -53,7 +53,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 	// a minute, and any other answer is the test's.
 	var r clitest.Result
 	for deadline := time.Now().Add(time.Minute); ; {
-		r = run("up", "--apply")
+		r = run("fleet", "start", "--apply")
 		if r.Code == 0 || !strings.Contains(r.Out(), "the machine's claude command lines") || time.Now().After(deadline) {
 			break
 		}

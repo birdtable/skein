@@ -66,7 +66,7 @@ func TestCheckAndDoctorListWhatEachJobsGlobsCatchAmongItsExamples(t *testing.T) 
 		"jobs.heavy-test: Bash(npm run gates*) catches 2 examples: npm run gates:e2e, npm run gates:unit",
 		"npm run gates:e2e is caught by jobs check and heavy-test; a run of it waits for heavy-test",
 	}
-	r := run("check")
+	r := run("fleet", "check")
 	if r.Code != 0 {
 		t.Errorf("check with overlapping globs: exit %d, want 0 (warnings only):\n%s", r.Code, r.Out())
 	}

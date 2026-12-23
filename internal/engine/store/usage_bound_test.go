@@ -15,12 +15,12 @@ import (
 	"github.com/birdtable/skein/schema/record"
 )
 
-// skein usage's read holds its memory to what the week and the open items
+// skein fleet usage's read holds its memory to what the week and the open items
 // need, whatever the fleet's history holds: a fleet with two months of
 // calls and tool calls, every item of them merged, answers inside a
 // database bound to 64 MiB with nowhere to spill.
 //
-// What it costs when this fails: each skein usage call raises the Engine by
+// What it costs when this fails: each skein fleet usage call raises the Engine by
 // the history's hash tables, and the footprint keeps the high-water mark
 // after the call returns.
 func TestUsageReadIsBoundedByTheWeekNotTheHistory(t *testing.T) {
@@ -36,14 +36,14 @@ func TestUsageReadIsBoundedByTheWeekNotTheHistory(t *testing.T) {
 	}
 }
 
-// skein usage's read of a busy week holds DuckDB to 32 MiB: a week of 70
+// skein fleet usage's read of a busy week holds DuckDB to 32 MiB: a week of 70
 // sessions two hours apart, 1500 calls each with a tool call, every item
 // still open and every fifth session a subagent of the one before. The read
 // streams the rows in order and keeps only the totals, so what DuckDB
 // holds is a scan's, not every window and join of the record's views at
 // once, which need 128 to 256 MiB for a week this size.
 //
-// What it costs when this fails: one skein usage call on a fleet this size
+// What it costs when this fails: one skein fleet usage call on a fleet this size
 // raises the Engine's footprint by about 190 MB, which macOS keeps after
 // the call returns (DuckDB's freed blocks, 90% of the malloc zone).
 func TestUsageReadOfABusyWeekStaysUnder32MiB(t *testing.T) {

@@ -20,5 +20,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰────────────────────────────────────────────── $ skein status --project acme ─╯
+╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
   esc  fleets   ←→  fleet   ↵  start …   /  find   q  quit   ?  help

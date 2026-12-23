@@ -5,8 +5,8 @@ down: each agent declared once in `skein.toml`, started through a launcher (tmux
 Superset), briefed on who it is as it starts, and stopped when it goes idle with its work
 pushed. Claude Code is the only runtime today.
 
-**The CLI starts and stops a roster through tmux or Superset.** `plan`, `up` (and `--watch`),
-`start`, `run`, `stop`, `park`, `send`, `release`, `setup`, `job` and `prune` are built, inside R4's guards; how
+**The CLI starts and stops a roster through tmux or Superset.** `skein fleet start -n`, `skein fleet start` (and `--watch`),
+`skein agent start`, `skein agent run`, `skein agent stop`, `skein agent pause`, `skein agent send`, `skein agent send --held`, `skein fleet init`, `job` and `prune` are built, inside R4's guards; how
 to add to them is [docs/extending.md](./docs/extending.md). tmux and Superset run, one
 project can mix them (`launcher` in a kind's or an agent's file, and machine.toml's `[launcher]` over them all on its machine), `claude --bg` is a stub that runs nothing (it says what it would
 run). A tmux that reports a crashed pane as exited 0 (psmux v3.4.0, a Windows PC's) still hosts sessions: the launcher's
@@ -283,11 +283,11 @@ left alone.
 
 **R3. An agent stops only after it stands down, and after every stop hook says nothing is
 unsaved.** A stop with no stop hook says so every time (`unsaved: not checked, no stop hook`),
-and `skein init`'s git template installs the git stop hook. Never killed. A refused stop says
+and `skein fleet init`'s git template installs the git stop hook. Never killed. A refused stop says
 what is unsaved.
 Closing a settled, clean, pushed session through its launcher is a stop; a kill is ending a
 session before a verified clean stand-down.
-A park is neither: `skein park` closes a session idle at its
+A park is neither: `skein agent pause` closes a session idle at its
 prompt, never mid turn, with no stand-down, and keeps its worktree as it is and its
 conversation, which the agent's next start resumes. Nothing it holds is touched, so nothing
 is lost, and R3's stop hooks are a stand-down's, not a park's.
@@ -295,19 +295,19 @@ is lost, and R3's stop hooks are a stand-down's, not a park's.
 **R4. Every start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory, the disk and the account, then no live holder of the session it resumes, then no failed
 setup step in its worktree**, in that order, with `review_cap` counted under the cap where it is set. A check that can't be read refuses the start and says what it
-couldn't read, and while claude's session list can't be read nothing starts. A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume. The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the Engine's worker or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held. The project's room is read again there too, from the launcher's list: a start the cap, the team's share or its kind's max no longer fits launches nothing and is queued, saying so, whatever world its plan was made from (a send plans from the Engine's kept state). The machine cap and memory are read again there too, under the machine's turn (`<state>/_machine/room.lock`, waited for 30 s, else the start is queued as unread), which one start holds at a time across every fleet for its count and its claim, its row in the machine's room, and lets go before it launches: the claim holds the start's place until its session is listed and its memory for 2 minutes; a start that no longer fits is queued on that guard. A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it. Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `start`, `run` or `up` (`up`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other eight checks and an agent (refused, exit 5) are not lifted.
+couldn't read, and while claude's session list can't be read nothing starts. A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume. The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the Engine's worker or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held. The project's room is read again there too, from the launcher's list: a start the cap, the team's share or its kind's max no longer fits launches nothing and is queued, saying so, whatever world its plan was made from (a send plans from the Engine's kept state). The machine cap and memory are read again there too, under the machine's turn (`<state>/_machine/room.lock`, waited for 30 s, else the start is queued as unread), which one start holds at a time across every fleet for its count and its claim, its row in the machine's room, and lets go before it launches: the claim holds the start's place until its session is listed and its memory for 2 minutes; a start that no longer fits is queued on that guard. A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it. Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `skein agent start`, `skein agent run` or `skein fleet start` (`skein fleet start`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other eight checks and an agent (refused, exit 5) are not lifted.
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
 session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
-could not be read is unread, never 0. Today `status` and the TUI read the hook events
+could not be read is unread, never 0. Today `skein agent` and the TUI read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
 then the records, then the ledger for an agent no live record speaks for,
 and name the source. A session with an event that has no row yet has none of its
 rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
-the plan says the hook events were not read, and so does `status` while an agent runs, is queued, fell or
-is unknown; with none, `status` says in one line how the Engine last stopped, and nothing where it never ran.
+the plan says the hook events were not read, and so does `skein agent` while an agent runs, is queued, fell or
+is unknown; with none, `skein agent` says in one line how the Engine last stopped, and nothing where it never ran.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name. The one thing skein writes in a runtime's own file is a folder's trust: before a start,
@@ -346,7 +346,7 @@ the copy of the ignored files `.worktreeinclude` names into it, and `git merge -
 only when it is clean and behind, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
 logged with the commits it applied, and `git worktree remove`, never forced, of
-an agent's folder skein added under the agents folder, on `skein remove --apply` once the
+an agent's folder skein added under the agents folder, on `skein agent remove --apply` once the
 agent stood down and the folder reads clean and pushed; git's own check refuses a tree with
 a changed or untracked file, and no other folder is removed (R3),
 `git config --local core.bare false` of a fleet clone with a work tree that a repo's own hook or test wrote bare, a round's step, never while another git holds its config.lock, which it never removes,
@@ -385,7 +385,7 @@ started. An answer ready too near that limit is not given, and its record never 
 and `skein doctor` counts the last hour's tool calls answered alone and refused for want of
 an answer. The engine
 answers for any fleet that has a database or is set up on this machine, handed over or not; for
-one with neither a tool call is refused, naming `skein setup --apply`. The hook decides nothing
+one with neither a tool call is refused, naming `skein fleet init --apply`. The hook decides nothing
 it put to the engine. In what the hook answers itself (a session start, a watched file's change
 and the wait at a stop) and what the engine runs, a hook that only records fails open: it exits 0
 within its budget, whatever went wrong. The push and deploy gate fails closed, through the
@@ -401,11 +401,11 @@ whose sender and receiver are in different permission-mode classes (bypassing:
 `bypassPermissions`; prompting: `default`, `acceptEdits`, `auto`, `dontAsk`) until a person
 approves it, unless the receiver's `crossSessionInbound` says otherwise. A team under a hub
 in another class sets `cross_session_inbound = "accept"`, which skein writes into each
-agent's `--settings`; `plan` and `doctor` warn when it is missing. docs/configuration.md, "Sessions in
+agent's `--settings`; `skein fleet start -n` and `doctor` warn when it is missing. docs/configuration.md, "Sessions in
 different permission modes".
 
-**bypassPermissions is a fleet's mode.** `permission_mode = "bypassPermissions"`: `check` takes it, the launch
-passes it, and `plan` and `doctor` say which agents run in it. Allow rules are no-ops there;
+**bypassPermissions is a fleet's mode.** `permission_mode = "bypassPermissions"`: `skein fleet check` takes it, the launch
+passes it, and `skein fleet start -n` and `doctor` say which agents run in it. Allow rules are no-ops there;
 deny rules and skein's `PreToolUse` guards still hold. docs/configuration.md, "Permissions".
 
 ## Words

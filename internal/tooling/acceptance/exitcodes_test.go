@@ -21,14 +21,14 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
 
-	asks := run("init", "--project", "tidy", "--repo", "me/tidy")
+	asks := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	if asks.Code != 0 || !strings.Contains(asks.Out(), "--apply") {
 		t.Errorf("0, needs you: a dry run exits %d, want 0 with its --apply line:\n%s", asks.Code, asks.Out())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); !os.IsNotExist(err) {
 		t.Errorf("a dry run wrote skein.toml: %v", err)
 	}
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("0, done: init --apply exits %d:\n%s", r.Code, r.Out())
 	}
 
@@ -42,10 +42,10 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 			t.Errorf("%s: skein %s exits %d, want %d saying %q:\n%s", what, strings.Join(args, " "), r.Code, code, says, r.Out())
 		}
 	}
-	expect("1, failed", 1, "broken.toml", "check", "--file", broken)
+	expect("1, failed", 1, "broken.toml", "fleet", "check", "--file", broken)
 	expect("2, usage", 2, "unknown command", "nosuchcommand")
-	expect("4, not ready", 4, "broken.toml", "status", "--file", broken)
+	expect("4, not ready", 4, "broken.toml", "fleet", "show", "--file", broken)
 
 	env["SKEIN_AGENT"] = "builder"
-	expect("5, refused", 5, "a person's to give", "up", "--past-limit")
+	expect("5, refused", 5, "a person's to give", "fleet", "start", "--past-limit")
 }

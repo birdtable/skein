@@ -77,7 +77,7 @@ func toldTimes(t *testing.T, env map[string]string, run func(...string) string, 
 	deadline := time.Now().Add(2 * time.Minute)
 	for strings.Count(enginetest.Inbox(t, env, "tidy", "lead"), words) < n {
 		if time.Now().After(deadline) {
-			t.Fatalf("builder's context climbed past its warning and its lead was not told %d times; lead's inbox: %s\nbuilder inbox: %s\nledger: %s\nstatus:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Inbox(t, env, "tidy", "builder"), enginetest.Ledger(t, env, "tidy"), run("status"))
+			t.Fatalf("builder's context climbed past its warning and its lead was not told %d times; lead's inbox: %s\nbuilder inbox: %s\nledger: %s\nstatus:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Inbox(t, env, "tidy", "builder"), enginetest.Ledger(t, env, "tidy"), run("fleet", "show"))
 		}
 		pauseFor(t, 3*time.Second)
 	}
@@ -111,7 +111,7 @@ func fullAutoContext(t *testing.T) {
 	status := func(args ...string) string { return run(args...).Out() }
 	// the builder kind's limit is 300k tokens, warned at the default share of it
 	const limit = 300_000
-	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
 	cwd := filepath.Join(agents, "builder")

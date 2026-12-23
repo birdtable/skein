@@ -1,5 +1,5 @@
 action start
-run    skein start builder --apply
+run    skein agent start builder --apply
 exit   5
 --- stdout
   machine cap 0 reached (none counted)

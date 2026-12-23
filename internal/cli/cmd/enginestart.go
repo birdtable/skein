@@ -54,7 +54,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	}
 	if con.DryRun() {
 		sayResumed(ctx, d, "would resume")
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" engine {start} --apply"))))
+		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" engine start --apply"))))
 	}
 	return startEngine(ctx, d, door, label, runs)
 }

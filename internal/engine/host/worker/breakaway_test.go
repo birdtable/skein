@@ -10,7 +10,7 @@ import (
 )
 
 // The worker's command allows breakaway, so a session host it starts can leave
-// the worker's job and outlive the worker's call and skein down on Windows; and
+// the worker's job and outlive the worker's call and skein fleet stop on Windows; and
 // it sets no Limits, which go-proc refuses beside AllowBreakaway.
 //
 // What it costs when this fails: every agent session dies when the worker ends,

@@ -12,7 +12,7 @@ import (
 	acmeset "github.com/birdtable/skein/internal/tooling/fixtures"
 )
 
-// Twelve bad roster and machine files through skein check, each made from
+// Twelve bad roster and machine files through skein fleet check, each made from
 // the acme set by one change, and what a person reads back held as one
 // golden table, testdata/badroster/errors.golden: the exit code, stdout
 // less the banner and stderr, the case's temp folder written as $ROOT.
@@ -71,7 +71,7 @@ func TestBadRosterErrors(t *testing.T) {
 			}
 		}
 		env := map[string]string{"XDG_CONFIG_HOME": filepath.Join(root, "xdg"), "XDG_STATE_HOME": t.TempDir()}
-		r := clitest.Run(t, env, "check", "--file", roster)
+		r := clitest.Run(t, env, "fleet", "check", "--file", roster)
 		clean := func(s string) string { return strings.ReplaceAll(banner.ReplaceAllString(s, ""), root, "$ROOT") }
 		fmt.Fprintf(&table, "=== %d. %s (%s)\nexit %d\n--- stdout\n%s--- stderr\n%s", i+1, c.name, orNone(c.file), r.Code, clean(r.Stdout), clean(r.Stderr))
 	}

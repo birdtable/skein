@@ -15,12 +15,12 @@ var globalFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the t
 	{name: "--no-input keeps a read's answer", args: []string{"version", "--no-input"}, flags: []string{"--no-input"}, stdout: []string{"skein"}},
 	{name: "--debug says on stderr where the time went", args: []string{"version", "--debug"}, flags: []string{"--debug"},
 		stdout: []string{"skein"}, stderr: []string{"trace command version"}},
-	{name: "--version runs no command", args: []string{"up", "--apply", "--version"}, flags: []string{"--version"}, stdout: []string{"skein"}},
-	{name: "--dry-run and --apply are one or the other", args: []string{"stop", "builder", "--dry-run", "--apply"}, flags: []string{"--dry-run", "--apply"},
+	{name: "--version runs no command", args: []string{"fleet", "start", "--apply", "--version"}, flags: []string{"--version"}, stdout: []string{"skein"}},
+	{name: "--dry-run and --apply are one or the other", args: []string{"agent", "stop", "builder", "--dry-run", "--apply"}, flags: []string{"--dry-run", "--apply"},
 		code: ending.Code(ending.Usage), stderr: []string{"--dry-run changes nothing and --apply does it"}},
-	{name: "--json and --plain are one or the other", args: []string{"status", "--json", "--plain"}, flags: []string{"--json", "--plain"},
+	{name: "--json and --plain are one or the other", args: []string{"fleet", "show", "--json", "--plain"}, flags: []string{"--json", "--plain"},
 		code: ending.Code(ending.Usage), stderr: []string{"give one of them"}},
-	{name: "--fleet names a registered fleet", args: []string{"status", "--fleet", "ghost"}, flags: []string{"--fleet"},
+	{name: "--fleet names a registered fleet", args: []string{"fleet", "show", "--fleet", "ghost"}, flags: []string{"--fleet"},
 		code: ending.Code(ending.Usage), stdout: []string{"not a registered project"}},
 }
 

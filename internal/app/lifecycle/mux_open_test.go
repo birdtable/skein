@@ -9,12 +9,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// skein open asks the launcher that holds the session. A project on
+// skein agent attach asks the launcher that holds the session. A project on
 // two launchers opens each agent's session through the launcher its handle
 // names, and a handle no launcher in use holds, or one its launcher does not
 // hold, opens nothing.
 //
-// What it costs when this fails: skein open prints tmux's attach for a
+// What it costs when this fails: skein agent attach prints tmux's attach for a
 // session Superset holds, and the person's terminal attaches to nothing.
 func TestTheMuxOpensThroughTheLauncherThatHoldsIt(t *testing.T) {
 	ctx := context.Background()

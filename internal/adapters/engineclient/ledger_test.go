@@ -17,7 +17,7 @@ import (
 // where one is named; an answer cut short is an error, a fleet not owned is
 // the engine's refusal, and no engine is ErrEngineDown.
 //
-// What it costs when this fails: skein verify checks a chain cut short as
+// What it costs when this fails: skein fleet history --check checks a chain cut short as
 // whole, or says nothing of an engine that is not there.
 func TestTheClientReadsAFleetsLedger(t *testing.T) {
 	t.Parallel()

@@ -17,12 +17,12 @@ import (
 func TestAdoptClosedResumesTheTranscriptByItsPath(t *testing.T) {
 	t.Parallel()
 	_, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	const id = "0a1b2c3d-1111-4111-8111-111111111111"
@@ -34,14 +34,14 @@ func TestAdoptClosedResumesTheTranscriptByItsPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := run("adopt", id, "--as", "builder", "--closed")
+	r := run("agent", "import", id, "--as", "builder", "--closed")
 	if r.Code != 0 || !strings.Contains(r.Out(), "claude --resume "+old) || !strings.Contains(r.Out(), "the transcript is 3 B") || strings.Contains(r.Out(), "over 50") {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("adopt", id, "--as", "builder", "--closed", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", id, "--as", "builder", "--closed", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); !strings.Contains(c, "--resume "+old) {

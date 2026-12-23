@@ -84,7 +84,7 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 		hello       bool
 		run         func(t *testing.T) func() int
 	}{
-		{"status", "skein status --tree", false, func(t *testing.T) func() int {
+		{"status", "skein agent", false, func(t *testing.T) func() int {
 			t.Helper()
 			file := acme(t)
 			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
@@ -97,7 +97,7 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			}
 			return func() int { return Status(envDirs(t), StatusOptions{File: file, Tree: true}) }
 		}},
-		{"init", "skein init", true, func(t *testing.T) func() int {
+		{"init", "skein fleet init", true, func(t *testing.T) func() int {
 			t.Helper()
 			dryRun(t, true)
 			dir := filepath.Join(t.TempDir(), "tidy")

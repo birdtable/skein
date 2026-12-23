@@ -19,7 +19,7 @@ import (
 func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -28,14 +28,14 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	brief := "The view's desktop layout, ticket 156\n" + strings.Repeat("Every panel uses the width. ", 47) + "The end of the brief."
 	if n := len([]rune(brief)); n <= 1000 {
 		t.Fatalf("the brief is %d characters", n)
 	}
-	for _, args := range [][]string{{"send", "builder", brief}, {"send", "builder", brief, "--apply"}} {
+	for _, args := range [][]string{{"agent", "send", "builder", brief}, {"agent", "send", "builder", brief, "--apply"}} {
 		r := run(args...)
 		if r.Code == 0 || !strings.Contains(r.Stderr, "error: the note is") || !strings.Contains(r.Stderr, "--body-file <file> --apply") || strings.Contains(r.Out(), "done") {
 			t.Errorf("%v: exit %d:\n--- stdout\n%s--- stderr\n%s", args[len(args)-1], r.Code, r.Stdout, r.Stderr)
@@ -49,7 +49,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte(brief), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("send", "builder", "--body-file", file)
+	r := run("agent", "send", "builder", "--body-file", file)
 	if r.Code != 0 || !strings.Contains(r.Out(), "would keep the note's") {
 		t.Fatalf("a dry --body-file: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -58,7 +58,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if _, err := os.Stat(notes); err == nil {
 		t.Fatal("a dry send kept the note")
 	}
-	if r := run("send", "builder", "--body-file", file, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "send", "builder", "--body-file", file, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("send --body-file --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	kept, _ := filepath.Glob(filepath.Join(notes, "*.md"))
