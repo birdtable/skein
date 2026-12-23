@@ -200,3 +200,20 @@ func TestRunTakesAVariableOutOfTmuxsEnvironment(t *testing.T) {
 		}
 	}
 }
+
+// new-session runs with psmux's warm pool off, whatever the caller's own
+// environment says of it, and no other call of tmux is given the variable.
+//
+// What it costs when this fails: on a Windows PC every agent's session holds
+// three idle shells, and the fleet waits for the memory they hold.
+func TestOnlyNewSessionRunsWithTheWarmPoolOff(t *testing.T) {
+	t.Setenv("PSMUX_NO_WARM", "0")
+	prog := fake.Program(t, isolate.TempDir(t), "tmux", fake.PrintEnv("PSMUX_NO_WARM"))
+	t.Setenv("SKEIN_TMUX", prog)
+	for _, c := range []struct{ call, want string }{{"new-session", "1"}, {"has-session", "0"}} {
+		out, err := Exec(context.Background(), []string{"tmux", c.call})
+		if err != nil || string(out) != c.want {
+			t.Errorf("%s: tmux saw %q, %v, want %q", c.call, out, err, c.want)
+		}
+	}
+}
