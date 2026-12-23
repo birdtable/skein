@@ -41,7 +41,7 @@ func (e eventsWaiting) says(now time.Time) string {
 	case e.unread != "":
 		return "unread: " + e.unread
 	case e.n == 0:
-		return "none"
+		return noneWord
 	case e.n == 1:
 		return "1, from " + clockWords(e.oldest, now)
 	}

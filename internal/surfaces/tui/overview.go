@@ -87,7 +87,7 @@ func spaced(parts ...[]widgets.PanelRow) []widgets.PanelRow {
 func (m *Model) fleetKeys() []widgets.Key {
 	out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, {Cap: "←→", Words: "fleet"}}
 	if m.canStartEngine() {
-		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+		out = append(out, widgets.Key{Cap: "↵", Words: wordStart})
 	} else if verb := m.rowVerb(); verb != "" {
 		out = append(out, widgets.Key{Cap: "↵", Words: verb})
 	} else if _, ok := m.opens(); ok {

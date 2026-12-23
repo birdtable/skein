@@ -396,20 +396,24 @@ func (m *Model) pageLayout(p *MacPage) (rows []widgets.PanelRow, at []pageChoice
 			rows = append(rows, widgets.PanelRow{Text: l.Text + m.actWords(l), Sel: sel})
 			continue
 		}
-		if l.Text == "" || l.Head || l.Cut {
-			rows = append(rows, widgets.PanelRow{Text: l.Text, Head: l.Head, Attn: l.Attn, Dim: l.Dim})
-			continue
-		}
-		wrapped := m.wrap(l.Text, l.Dim)
-		if l.Says {
-			wrapped = m.says(l.Text, l.Dim)
-		}
-		for i := range wrapped {
-			wrapped[i].Attn = l.Attn
-		}
-		rows = append(rows, wrapped...)
+		rows = append(rows, m.lineRows(l)...)
 	}
 	return rows, at
+}
+
+// lineRows is l, a line nothing is chosen on, as the panel draws it.
+func (m *Model) lineRows(l MacLine) []widgets.PanelRow {
+	if l.Text == "" || l.Head || l.Cut {
+		return []widgets.PanelRow{{Text: l.Text, Head: l.Head, Attn: l.Attn, Dim: l.Dim}}
+	}
+	wrapped := m.wrap(l.Text, l.Dim)
+	if l.Says {
+		wrapped = m.says(l.Text, l.Dim)
+	}
+	for i := range wrapped {
+		wrapped[i].Attn = l.Attn
+	}
+	return wrapped
 }
 
 // macRows is the This computer screen: a row each topic, its name in one column.

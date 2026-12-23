@@ -19,6 +19,9 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
+// noneWord is a count of nothing, where it was read.
+const noneWord = "none"
+
 // The rows of the Engine's page that open a page of their own, its log beside
 // them, and those pages' names.
 const (
@@ -104,7 +107,7 @@ func keptWords(fleets []engine.FleetLook, now time.Time) string {
 		names = append(names, f.Name)
 	}
 	if len(fleets) == 0 {
-		return "none"
+		return noneWord
 	}
 	if len(names) > 3 {
 		names = []string{plural(len(names), "fleet", "fleets")}

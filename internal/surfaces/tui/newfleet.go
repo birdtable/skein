@@ -47,6 +47,11 @@ type FleetMaker interface {
 	// Commit commits what Apply wrote, or is why it did not. Only a person's key
 	// on the last screen calls it.
 	Commit(ctx context.Context, d initfleet.Made) error
+	FleetFinder
+}
+
+// A FleetFinder adds a fleet that is there already.
+type FleetFinder interface {
 	// Found is the name of the fleet whose skein.toml is in dir and dir as a
 	// person writes it, or why it can't be added: there is none, it can't be
 	// read, or another fleet here has its name.
@@ -386,7 +391,8 @@ func (n *newFleet) set(before, after []rune) {
 // checkWhere is whether a fleet can live in the folder chosen, the reason kept
 // where none can.
 func (m *Model) checkWhere() bool {
-	name, shown, err := "", "", error(nil)
+	var name, shown string
+	var err error
 	if m.nf.adds {
 		name, shown, err = m.maker.Found(m.nf.dir)
 	} else {
@@ -449,23 +455,7 @@ func (m *Model) stepOn() tea.Cmd {
 			return plannedMsg{ask: ask, plan: plan, err: err}
 		}
 	case stepWrites:
-		mk, ask, ctx := m.maker, m.nf.ask(), m.makerContext()
-		if m.nf.adds {
-			m.nf.step = stepWriting
-			return func() tea.Msg { return appliedMsg{err: mk.Add(ctx, ask.Dir)} }
-		}
-		if m.nf.choice == choiceBack {
-			m.stepBack()
-			return nil
-		}
-		if m.nf.no != "" || len(m.nf.plan) == 0 { // refused, or not worked out yet
-			return nil
-		}
-		m.nf.step, m.nf.choice = stepWriting, choiceCommit
-		return func() tea.Msg {
-			made, err := mk.Apply(ctx, ask)
-			return appliedMsg{made: made, err: err}
-		}
+		return m.write()
 	case stepWriting:
 		switch {
 		case m.nf.offers():
@@ -475,6 +465,28 @@ func (m *Model) stepOn() tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// write begins what the third step lists, and is nil where that is back,
+// refused or not worked out yet.
+func (m *Model) write() tea.Cmd {
+	mk, ask, ctx := m.maker, m.nf.ask(), m.makerContext()
+	if m.nf.adds {
+		m.nf.step = stepWriting
+		return func() tea.Msg { return appliedMsg{err: mk.Add(ctx, ask.Dir)} }
+	}
+	if m.nf.choice == choiceBack {
+		m.stepBack()
+		return nil
+	}
+	if m.nf.no != "" || len(m.nf.plan) == 0 { // refused, or not worked out yet
+		return nil
+	}
+	m.nf.step, m.nf.choice = stepWriting, choiceCommit
+	return func() tea.Msg {
+		made, err := mk.Apply(ctx, ask)
+		return appliedMsg{made: made, err: err}
+	}
 }
 
 // applied takes the end of the writing, and has the fleets read again, so the

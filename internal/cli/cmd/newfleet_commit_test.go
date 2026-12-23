@@ -29,7 +29,7 @@ const copied = "fleet = \"crew\"\nskein = \"0.6\"\nlauncher = \"tmux\"\ncap = 2\
 //
 // What it costs when this fails: skein commits on a branch it was not asked to,
 // or takes a person's own work with it.
-func TestTheAppCommitsOnlyWhatSetupWrote(t *testing.T) { //nolint:paralleltest // serial: it swaps GitWrite and sets SKEIN_AGENT
+func TestTheAppCommitsOnlyWhatSetupWrote(t *testing.T) { // serial: it swaps GitWrite and sets SKEIN_AGENT
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	for name, c := range map[string]struct {
 		before, after func(t *testing.T, g func(...string) string, dir string)
@@ -76,14 +76,14 @@ func TestTheAppCommitsOnlyWhatSetupWrote(t *testing.T) { //nolint:paralleltest /
 			writeFile(t, filepath.Join(dir, "skein.toml"), "mine\n")
 		}, no: "skein.toml is not as setup wrote it"},
 	} {
-		t.Run(name, func(t *testing.T) { //nolint:paralleltest // serial: as its parent
+		t.Run(name, func(t *testing.T) { // serial: as its parent
 			t.Setenv("SKEIN_AGENT", c.agent)
 			root := isolate.TempDir(t)
 			dir, origin := filepath.Join(root, "acme"), filepath.Join(root, "origin.git")
 			git := func(in string) func(...string) string {
 				return func(args ...string) string {
 					t.Helper()
-					run := exec.Command("git", append([]string{"-C", in}, args...)...) //nolint:noctx // a test's own repository
+					run := exec.Command("git", append([]string{"-C", in}, args...)...) //nolint:noctx,gosec // a test's own repository
 					run.Env = testkit.Clean(os.Environ())
 					out, err := run.CombinedOutput()
 					if err != nil {
