@@ -20,7 +20,7 @@ import (
 // a path and a step in place of the way out.
 func TestTheAppSaysWhyACommandFailed(t *testing.T) {
 	t.Parallel()
-	const step = "  start      skein-engine.exe  the Engine, which does not answer and has no plist to start it\n"
+	const step = "  start      skein-engine.exe  the Engine, which does not answer and has no login service to start it\n"
 	for name, c := range map[string]struct {
 		out, errs string
 		code      int

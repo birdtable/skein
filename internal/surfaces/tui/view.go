@@ -103,15 +103,17 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	rows = append(rows, m.needRows()...)
 	rows = append(rows, widgets.PanelRow{Text: "All fleets", Head: true})
 	switch {
+	case m.unreadForEngine():
+		return append(rows, widgets.PanelRow{Text: "Shown once the Engine is up.", Dim: true})
 	case m.world.Unread != "":
 		for _, l := range m.world.unreadWords() {
 			rows = append(rows, m.wrap(l, false)...)
 		}
-		return append(rows, m.madeRows()...)
+		return rows
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
 		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
-	case len(m.world.Fleets) == 0 && len(m.made) > 0:
-		return append(rows, m.madeRows()...)
+	case len(m.world.Fleets) == 0 && len(m.madeRows()) > 0:
+		return append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true})
 	case len(m.world.Fleets) == 0:
 		if m.maker != nil {
 			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. n makes one.", Dim: true})
@@ -125,24 +127,32 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	for i, f := range m.world.Fleets {
 		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: m.engineRow()+len(m.world.Needs)+i == m.sel})
 	}
-	return append(rows, m.madeRows()...)
+	return rows
 }
 
+// unreadForEngine is whether no fleet was read and the row that starts the
+// Engine, above them, says why and what to do: nothing under it says so again.
+func (m *Model) unreadForEngine() bool { return m.world.Unread != "" && m.engineRow() == 1 }
+
 // needRows is what needs you across every fleet, oldest first, each row a
-// pick, or the one line that says nothing does, or that nobody could tell.
-// Until the counts come it is nothing.
+// pick, then each fleet still to be set up, or the one line that says nothing
+// does, or that nobody could tell. Until the counts come, and while the
+// Engine's row says why nothing was read, it is the fleets to set up alone.
 func (m *Model) needRows() []widgets.PanelRow {
-	if !m.world.Counted && m.world.Unread == "" {
-		return nil
+	rows, made := []widgets.PanelRow{{Text: needsHead, Head: true}}, m.madeRows()
+	if !m.world.Counted && m.world.Unread == "" || m.unreadForEngine() {
+		if len(made) == 0 {
+			return nil
+		}
+		return append(append(rows, made...), widgets.PanelRow{})
 	}
-	rows := []widgets.PanelRow{{Text: needsHead, Head: true}}
-	if len(m.world.Needs) == 0 {
-		return append(append(rows, m.wrap(m.world.noNeeds(), true)...), widgets.PanelRow{})
+	if says := m.world.noNeeds(); len(m.world.Needs) == 0 && (len(made) == 0 || says != noNeed) {
+		rows = append(rows, m.wrap(says, true)...)
 	}
 	for i, l := range m.world.needLines(m.world.Needs, false) {
 		rows = append(rows, widgets.PanelRow{Text: l, Sel: m.engineRow()+i == m.sel})
 	}
-	return append(rows, widgets.PanelRow{})
+	return append(append(rows, made...), widgets.PanelRow{})
 }
 
 // The key bar's caps and words more than one screen shows.
@@ -190,8 +200,11 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if s, ok := m.fleetStart(); ok {
 		top = m.fleetStartRows(f, s, m.act == 0)
 	}
-	var rows []widgets.PanelRow
-	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, needs, m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {
+	var rows, found []widgets.PanelRow
+	if m.openedRuns {
+		found = m.wrap(m.opened.Agent+" is running.", false)
+	}
+	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, found, needs, m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}
@@ -239,6 +252,8 @@ func (m *Model) typed() string {
 			return asTyped(lines...)
 		}
 		return asTyped(m.lineOf(names.Start, m.run.agent))
+	case m.screen == ScreenStart && m.canAct():
+		return "" // the screen says it, under the agents
 	case m.screen == ScreenStart && m.picked() != "" && m.hand != nil:
 		return asTyped(m.lineOf(names.Start, m.picked()))
 	case m.screen == ScreenStart && m.picked() != "":

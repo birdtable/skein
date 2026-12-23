@@ -27,7 +27,7 @@ type MacRow struct {
 	Unread     string
 	Attn       bool // drawn in the attention colour, More where there is any: it is near its end
 	// Page is what ↵ on the row opens, nil for a row that opens nothing,
-	// which the selection skips.
+	// though the selection stops on it.
 	Page *MacPage
 	// Down is the Engine's row while it isn't running, whose words, and those
 	// its page opens on, are what of the world needs it.
@@ -173,28 +173,45 @@ func (m *Model) macOpens() []string {
 }
 
 // macOn is the selected row's name, the first that opens until a person
-// moves, "" where none does or a page is on show.
+// moves, "" where none opens or a page is on show.
 func (m *Model) macOn() string {
 	opens := m.macOpens()
 	if m.macPage != "" || len(opens) == 0 {
 		return ""
 	}
-	if slices.Contains(opens, m.macSel) {
+	if slices.Contains(m.macNames(), m.macSel) {
 		return m.macSel
 	}
 	return opens[0]
 }
 
-// moveMac moves the selection by one row that opens, and a page longer than
+// macNames is every row by name, in order.
+func (m *Model) macNames() []string {
+	rows := m.macShown()
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.Name)
+	}
+	return out
+}
+
+// macPageOn is the row ↵ opens, "" where the selected one opens nothing.
+func (m *Model) macPageOn() string {
+	if on := m.macOn(); slices.Contains(m.macOpens(), on) {
+		return on
+	}
+	return ""
+}
+
+// moveMac moves the selection by one row, and a page longer than
 // the screen by one line.
 func (m *Model) moveMac(a keys.Action) {
 	if over := m.pageOver(); over > 0 {
 		m.macTop = keys.Selection{Row: min(m.macTop, over)}.Move(a, over+1, 1).Row
 		return
 	}
-	opens := m.macOpens()
-	if on := m.macOn(); on != "" {
-		m.macSel = opens[keys.Selection{Row: slices.Index(opens, on)}.Move(a, len(opens), 1).Row]
+	if on, rows := m.macOn(), m.macNames(); on != "" {
+		m.macSel = rows[keys.Selection{Row: slices.Index(rows, on)}.Move(a, len(rows), 1).Row]
 	}
 }
 
@@ -248,7 +265,10 @@ func (m *Model) pageOver() int {
 func (m *Model) macScopes() []keys.Scope {
 	out := []keys.Scope{keys.Fleet, keys.All}
 	if m.macOn() != "" {
-		out = append(out, keys.Move, keys.Rows)
+		out = append(out, keys.Rows)
+		if m.macPageOn() != "" {
+			out = append(out, keys.Move)
+		}
 	} else if m.pageOver() > 0 {
 		out = append(out, keys.Rows)
 	}
@@ -277,7 +297,11 @@ func (m *Model) macKeys() []widgets.Key {
 		}
 		return out
 	case m.macOn() != "":
-		return []widgets.Key{{Cap: capEsc, Words: wordFleets}, move, {Cap: "↵", Words: wordOpen}}
+		out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, move}
+		if m.macPageOn() != "" {
+			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
+		}
+		return out
 	}
 	return []widgets.Key{{Cap: capEsc, Words: wordFleets}}
 }

@@ -87,6 +87,9 @@ func (w World) needsOf(fleet string) []Need {
 	return out
 }
 
+// noNeed is said only where everything was read (noNeeds).
+const noNeed = "Nothing needs you."
+
 // noNeeds is what Fleets says where it lists no need: that nothing needs you
 // only where every agent of every fleet was read, and what was not read
 // otherwise (R5).
@@ -106,7 +109,7 @@ func (w World) noNeeds() string {
 	case read < len(w.Fleets):
 		return "Nothing needs you in the fleets that were read."
 	}
-	return "Nothing needs you."
+	return noNeed
 }
 
 // age is d as a person says how long something waited.

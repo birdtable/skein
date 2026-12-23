@@ -58,6 +58,8 @@ type Model struct {
 	query         string
 	hit           int                 // the selected hit of the filter
 	opened        *Hit                // the agent the person opened from the filter
+	openedRuns    bool                // the start screen read it as running, so its fleet says so
+	pickNext      string              // the agent the start screen opens on, once read
 	warned        map[string][]string // each fleet's warnings a person has seen
 	macSrc        MacSource
 	macRead       []MacRow // the This computer screen, as last read
@@ -202,7 +204,7 @@ func (m *Model) tab(by int) {
 // start while it is down, else its oldest need, else its first action.
 func (m *Model) openFleet(name string) {
 	m.sawRun()
-	m.screen, m.fleet, m.act, m.engine.told = ScreenFleet, name, 0, ""
+	m.screen, m.fleet, m.act, m.engine.told, m.openedRuns = ScreenFleet, name, 0, "", false
 }
 
 // back is Fleets, the selection on the fleet that was on show; from a page of

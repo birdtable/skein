@@ -18,10 +18,12 @@ import (
 type fakeMaker struct {
 	dir     string
 	applied int
+	here    string
 }
 
-func (f *fakeMaker) Dir() string     { return f.dir }
-func (f *fakeMaker) Teams() []string { return []string{"a builder", "a lead, a builder"} }
+func (f *fakeMaker) Dir() string          { return f.dir }
+func (f *fakeMaker) Here() (string, bool) { return f.here, f.here != "" }
+func (f *fakeMaker) Teams() []string      { return []string{"a builder", "a lead, a builder"} }
 func (f *fakeMaker) Check(dir string) (name, shown string, err error) {
 	if dir == "/gone" {
 		return "", "", errors.New("there is no such folder")
@@ -188,5 +190,29 @@ func TestNewFleetGoldens(t *testing.T) {
 	for name, press := range map[string][]string{"newfleet-who-80": {"n", "enter", "j"}, "newfleet-writes-80": {"n", "enter", "j", "enter"}} {
 		m := New(widgets.Look{Plain: true}).Showing(fourFleets()).Making(&fakeMaker{dir: "/work/acme"})
 		uitest.Golden(t, name, uitest.Run(uitest.ModelScreen(m), 80, 16, press...).Frame)
+	}
+}
+
+// A fleet still to be set up is under Needs you, with no "Nothing needs you."
+// beside it, and one found in the folder the app was opened in is said there,
+// until skein lists it, and never where the fleets were not read (R5).
+//
+// What it costs when this fails: a person makes a fleet, quits, and the app
+// says skein knows none, or a fleet that is set up is said not to be.
+func TestAFleetToSetUpNeedsYou(t *testing.T) {
+	t.Parallel()
+	const says = "This folder's fleet, acme, isn't set up yet: run skein setup --apply."
+	show := func(w World) string {
+		w.Counted = true
+		return uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/", here: "acme"}).Showing(w)), 100, 24).Frame
+	}
+	f := show(World{Engine: EngineUp})
+	if got := rowsUnder(f, needsHead, 1); got != says || strings.Contains(f, noNeed) || !strings.Contains(f, "None is set up yet.") {
+		t.Errorf("under Needs you is %q, not %q alone:\n%s", got, says, f)
+	}
+	for name, w := range map[string]World{"listed": fourFleets(), "unread": {Unread: "no Engine", Engine: EngineUp}, "Engine down": {Unread: "no Engine", Engine: EngineDown}} {
+		if f := show(w); strings.Contains(f, "set up yet") {
+			t.Errorf("%s: the fleet is said to be still to set up:\n%s", name, f)
+		}
 	}
 }

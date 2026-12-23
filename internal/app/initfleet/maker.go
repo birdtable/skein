@@ -36,6 +36,16 @@ func (Maker) Dir() string {
 	return d
 }
 
+// Here is the fleet whose skein.toml is in Dir, and false where there is none
+// or it can't be read: skein check says why, and no fleet is guessed.
+func (m Maker) Here() (string, bool) {
+	f, err := formation.Load(paths.Dirs{Home: m.Home}, filepath.Join(m.Dir(), formation.FileName))
+	if err != nil {
+		return "", false
+	}
+	return f.Project, true
+}
+
 // Teams are who each team holds, in the order --team numbers them.
 func (Maker) Teams() []string {
 	var out []string
@@ -95,8 +105,16 @@ func (m Maker) plan(dir string, team int) (Plan, error) {
 	return p, err
 }
 
-// folder is the whole path of the folder typed, a leading ~ the home.
+// notInNames is what no Windows name holds: a path with one of these that
+// can't be read names no folder. Elsewhere such a path reads as any other.
+const notInNames = "\"<>|?*"
+
+// folder is the whole path of the folder typed, a leading ~ the home, and the
+// quotes Windows puts around a copied path taken off.
 func (m Maker) folder(dir string) (string, error) {
+	if in, ok := strings.CutPrefix(dir, `"`); ok && strings.HasSuffix(in, `"`) {
+		dir = strings.TrimSuffix(in, `"`)
+	}
 	if rest, ok := strings.CutPrefix(filepath.ToSlash(dir), "~"); ok && m.Home != "" && (rest == "" || rest[0] == '/') {
 		dir = filepath.Join(m.Home, rest)
 	}
@@ -105,7 +123,7 @@ func (m Maker) folder(dir string) (string, error) {
 		return "", &Failure{Kind: FailDir, Cause: err}
 	}
 	there, err := starterfile.Exists(dir)
-	if err == nil && !there {
+	if err == nil && !there || err != nil && strings.ContainsAny(dir, notInNames) {
 		return "", errNoFolder
 	}
 	folder := false

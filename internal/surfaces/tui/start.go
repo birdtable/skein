@@ -29,7 +29,12 @@ type rosterMsg struct{ roster Roster }
 // openStart is the Start screen on fleet, reading its roster.
 func (m *Model) openStart(fleet string) tea.Cmd {
 	m.leave(fleet) // its overview named its warnings
-	m.screen, m.fleet, m.filter, m.pickSel = ScreenStart, fleet, "", -1
+	return m.startOn(fleet)
+}
+
+// startOn is openStart from a screen that named none of fleet's warnings.
+func (m *Model) startOn(fleet string) tea.Cmd {
+	m.screen, m.fleet, m.filter, m.pickSel, m.pickNext = ScreenStart, fleet, "", -1, ""
 	m.roster = Roster{Fleet: fleet}
 	return m.readRoster()
 }
@@ -61,6 +66,14 @@ func (m *Model) seeRoster(r Roster) {
 	}
 	was := m.picked()
 	m.roster = r
+	if want := m.pickNext; want != "" && r.Read {
+		was, m.pickNext = want, ""
+		if slices.ContainsFunc(r.Members, func(a Member) bool { return a.Name == want && a.Status == StatusRunning }) {
+			m.openFleet(r.Fleet)
+			m.openedRuns = true
+			return
+		}
+	}
 	shown := m.shown()
 	m.pickSel = -1
 	for i, c := range shown {
@@ -98,6 +111,8 @@ func (m *Model) startKey(a keys.Action, msg tea.KeyPressMsg) bool {
 			m.screen = ScreenFleet
 			return true
 		}
+		m.setFilter("")
+	case keys.Clear:
 		m.setFilter("")
 	case keys.Backspace:
 		if r := []rune(m.filter); len(r) > 0 {

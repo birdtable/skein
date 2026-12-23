@@ -236,7 +236,7 @@ func (m *Model) open() tea.Cmd {
 		if m.onStop() {
 			return m.openStop()
 		}
-		if on := m.macOn(); on != "" {
+		if on := m.macPageOn(); on != "" {
 			m.macPage, m.macTop = on, 0
 		}
 	case ScreenNewFleet:
