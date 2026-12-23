@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/go-console/ui"
@@ -66,7 +68,11 @@ func (m *Model) View() string {
 	if m.help {
 		title, rows = "Keys", helpRows(append(m.screenScopes(), keys.Help))
 	}
-	rows = window(rows, m.height-frameRows)
+	if m.screen == ScreenFleet && !m.help && !m.finding {
+		rows = marked(rows, m.height-frameRows)
+	} else {
+		rows = window(rows, m.height-frameRows)
+	}
 	out = append(out, widgets.Panel(m.look, widgets.Rim{Title: title, Edge: edge, Foot: m.panelFoot(rows)}, rows, m.width, m.height-3)...)
 	foot := widgets.KeyBar(m.look, m.barKeys(), m.typed(), m.width)
 	if m.err != "" {
@@ -235,7 +241,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if m.openedRuns {
 		found = m.wrap(m.opened.Agent+" is running.", false)
 	}
-	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, found, needs, m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, found, needs, m.world.runRows(f), m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}
@@ -257,6 +263,36 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 	}
 	from := max(at-n+1, 0)
 	return rows[from : from+n]
+}
+
+// marked is rows cut to n around the selected one, the rows left above and
+// below counted on the end rows: never cut silently.
+func marked(rows []widgets.PanelRow, n int) []widgets.PanelRow {
+	for len(rows) > 0 && rows[len(rows)-1].Text == "" {
+		rows = rows[:len(rows)-1]
+	}
+	if len(rows) <= n || n < 3 {
+		return window(rows, n)
+	}
+	at := max(slices.IndexFunc(rows, func(r widgets.PanelRow) bool { return r.Sel }), 0)
+	from := min(max(at-n+2, 0), len(rows)-n)
+	out := slices.Clone(rows[from : from+n])
+	left := func(arrow string, cut []widgets.PanelRow) widgets.PanelRow {
+		count := 0
+		for _, r := range cut {
+			if r.Text != "" {
+				count++
+			}
+		}
+		return widgets.PanelRow{Text: arrow + " " + strconv.Itoa(count) + " more", Dim: true}
+	}
+	if from > 0 {
+		out[0] = left("↑", rows[:from+1])
+	}
+	if from+n < len(rows) {
+		out[n-1] = left("↓", rows[from+n-1:])
+	}
+	return out
 }
 
 // typed is the command a person types for what the selection is on: the
