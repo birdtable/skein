@@ -115,7 +115,7 @@ func (c *Crew) oneAsk() bool {
 func (c *Crew) CountMachine(ctx context.Context, w *plan.World) {
 	al, ok := spec.RoleOf[spec.AllLister](c.Launcher)
 	if !ok {
-		w.Fleet.MachineUnread = fmt.Sprintf("the %s launcher cannot list other projects' sessions", c.Launcher.Name())
+		w.Fleet.MachineUnread = fmt.Sprintf("the %s launcher cannot list other fleets' sessions", c.Launcher.Name())
 		return
 	}
 	all, err := al.ListAll(ctx)

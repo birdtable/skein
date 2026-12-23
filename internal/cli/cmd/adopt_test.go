@@ -97,7 +97,7 @@ func TestGoldenAdoptBindsASessionFromAnyHome(t *testing.T) {
 	}
 
 	out, code = capture(t, func() int { return Adopt(AdoptOptions{File: roster, Session: "spike", As: "spike"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "outside the project's home") || !strings.Contains(out, "skein agent import spike --as spike --dir") {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "outside the fleet's home") || !strings.Contains(out, "skein agent import spike --as spike --dir") {
 		t.Errorf("outside the home: exit %d:\n%s", code, out)
 	}
 	if out, code := capture(t, func() int {
@@ -141,7 +141,7 @@ func TestAdoptRefusesWhatItCannotTell(t *testing.T) {
 		{AdoptOptions{Session: "nobody", As: "x"}, ending.Code(ending.Usage), "no session has the id or the name nobody"},
 		{AdoptOptions{Session: "dup", As: "x"}, ending.Code(ending.Usage), "dup is 2 sessions"},
 		{AdoptOptions{Session: "clone", As: "x"}, ending.Code(ending.Refused), "a main clone, which no agent works in"},
-		{AdoptOptions{Session: "ghost", As: "x"}, ending.Code(ending.Refused), "the folder of an agent called ghost, so it is adopted --as ghost"},
+		{AdoptOptions{Session: "ghost", As: "x"}, ending.Code(ending.Refused), "the folder of an agent called ghost, so it is imported --as ghost"},
 		{AdoptOptions{Session: "squat", As: "x"}, ending.Code(ending.Usage), "is builder's already"},
 		{AdoptOptions{Session: "squat", As: "builder"}, 0, "builder is in skein.toml already, and its line stays as it is"},
 		{AdoptOptions{Session: "nested", As: "nest"}, 0, "dir = " + strconv.Quote(filepath.Join(home, "agents", "nest", "sub"))},
@@ -242,7 +242,7 @@ func TestAdoptBindsAnAgentTheRosterDeclares(t *testing.T) {
 		code int
 		want string
 	}{
-		{AdoptOptions{Session: "ops", As: "hub"}, ending.Code(ending.Refused), "outside the project's home"},
+		{AdoptOptions{Session: "ops", As: "hub"}, ending.Code(ending.Refused), "outside the fleet's home"},
 		{AdoptOptions{Session: "ops", As: "hub", Kind: "builder", Dir: true}, ending.Code(ending.Usage), "hub is in skein.toml already with --kind lead, not builder"},
 		{AdoptOptions{Session: "ops", As: "hub", Repo: "me/other", Dir: true}, ending.Code(ending.Usage), "with --repo me/tidy, not me/other"},
 		{AdoptOptions{Session: "ops", As: "hub", Kind: "lead", Repo: "me/tidy", Dir: true}, 0, "dry run, nothing written"},

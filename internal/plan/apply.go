@@ -590,7 +590,7 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			if full, ok := errors.AsType[*RoomRefusal](err); ok {
 				return "", full
 			}
-			return "", fmt.Errorf("could not read the project's room as %s launched, so it was not launched: %w", a.Name, err)
+			return "", fmt.Errorf("could not read the fleet's room as %s launched, so it was not launched: %w", a.Name, err)
 		}
 	}
 	launched := func(bool) {}

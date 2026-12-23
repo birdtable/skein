@@ -41,8 +41,8 @@ func Bounds() []Bound {
 	)
 	return []Bound{
 		{Route: RouteHealth, None: "the server's name, version and schema: one fixed answer"},
-		{Route: RouteProjects, None: "the machine now, one row per known project"},
-		{Route: RouteRegistry, None: "the registry's projects, read from its one file"},
+		{Route: RouteProjects, None: "the machine now, one row per known fleet"},
+		{Route: RouteRegistry, None: "the listed fleets, read from its one file"},
 		{Route: RouteSnapshot, None: "one moment; its feed is the 24 hours before it, at most 50 events, which the server holds"},
 		{Route: RouteAgent, Window: window},
 		{Route: RouteHistory, Window: window, Page: "2000 buckets"},

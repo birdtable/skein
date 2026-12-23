@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-testkit/fake"
 	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
@@ -356,7 +357,17 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 	}
 	clitest.Pushed(t, filepath.Join(home, "fleet", "agents", "hub"))
 	// skein's own plugin, as its setup writes it: this engine's, by its own path, is nowhere
-	skein := beside(program.Path())
+	// The Engine names it by its real path where the file is there, and by
+	// the path as given where it is not: so it is there, whichever tests ran
+	// before, and the sum is of the real path, which on a Mac is not the
+	// temp folder's own.
+	standIn.Do(func() {
+		fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.When("*ends-at-once*"), fake.Sleep(10*time.Minute))
+	})
+	skein, err := filepath.EvalSymlinks(beside(program.Path()))
+	if err != nil {
+		t.Fatal(err)
+	}
 	sum := sha256.Sum256([]byte(skein))
 	files, err := claude.Plugin{}.PluginFiles(hook.Plugin(skein))
 	if err != nil {

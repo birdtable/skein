@@ -1,3 +1,0 @@
-body: |-
-  - `skein agent`, `skein fleet show` and their `--json` now say which agents need you, and why, by the same rule the app, the report and the count line use.
-time: 2026-12-23T04:10:00.000000Z

@@ -139,7 +139,7 @@ func named(w World, a Agent, o Observed, act Action, u unnamed) Action {
 		act.nameDue = due
 	default:
 		act.Do, act.Acct, act.Relinks = Park, u.at, true
-		act.Reason = "idle, " + u.why + ": parks it, and the next round resumes its conversation under its full name"
+		act.Reason = "idle, " + u.why + ": pauses it, and the next round resumes its conversation under its full name"
 	}
 	return act
 }
@@ -151,7 +151,7 @@ func unresumable(w World, a Agent, o Observed) string {
 		return "only a new start gives it its full name"
 	}
 	if !w.Rounds {
-		return "a round of the Engine's worker restarts it for its full name"
+		return "a round of the Engine restarts it for its full name"
 	}
 	a.Relinking = true
 	do, how := how(w, a, o)
@@ -180,7 +180,7 @@ func relinksFit(ctx context.Context, p *Plan, w World, byName map[string]Agent, 
 		}
 		held := ""
 		if waits != "" {
-			held = waits + " waits to start, and would take its seat"
+			held = waits + " waits to start, and would take its room"
 		} else {
 			a := byName[act.Agent]
 			fleet := without(w.Fleet, w.Project, a)
@@ -190,7 +190,7 @@ func relinksFit(ctx context.Context, p *Plan, w World, byName map[string]Agent, 
 		}
 		if held != "" {
 			p.Actions[i].Do, p.Actions[i].Relinks = Leave, false
-			p.Actions[i].Reason = "running, " + strings.TrimSuffix(act.Reason, ": parks it, and the next round resumes its conversation under its full name") + "; " + held
+			p.Actions[i].Reason = "running, " + strings.TrimSuffix(act.Reason, ": pauses it, and the next round resumes its conversation under its full name") + "; " + held
 		}
 	}
 }

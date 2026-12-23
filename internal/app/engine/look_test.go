@@ -64,7 +64,7 @@ func TestLook(t *testing.T) {
 	if !strings.HasPrefix(said, "Engine   up since 13:02 · started by hand\n\n  this computer\n    Saves changes      busy since 13:04 · 2 waiting, the oldest 4 s\n    Takes in events    unread: no answer\n  acme\n    Tidies its data    last at 13:04, took 2 s\n    measures           last at 13:04\n  ops\n    Saves changes      idle\n    Tidies its data    failed at 13:04: disk full. The data is as it was.\nFleets\n") {
 		t.Errorf("it opens on:\n%s", said)
 	}
-	for _, w := range []string{"Fleets", "acme     6 running (2 need you) · 10 queued · 11 off · 1 down", "ops      nothing running · 1 queued · its queue stopped at 13:05, after its worker ended 5 times (see engine.log); skein fleet start starts it again",
+	for _, w := range []string{"Fleets", "acme     6 running (2 need you) · 10 queued · 11 off · 1 down", "ops      nothing running · 1 queued · its queue stopped at 13:05, after its loop ended 5 times (see engine.log); skein fleet start starts it again",
 		"tidy     nothing running · 1 queued · its queue stopped at 13:05: something its last loop began still runs, and it starts again by itself once that ends",
 		"3 starts for room since 13:04", "p99 unread"} {
 		if !strings.Contains(said, w) {

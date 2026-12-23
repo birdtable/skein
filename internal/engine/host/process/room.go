@@ -38,7 +38,7 @@ func (f *Fleets) ProjectRows() (spec.ProjectRows, error) {
 	p, ok := f.machine.(spec.ProjectRows)
 	f.mu.Unlock()
 	if !ok {
-		return nil, errors.New("this engine has no machine's database open, so no project is kept")
+		return nil, errors.New("this engine has no machine's database open, so no fleet is kept")
 	}
 	return p, nil
 }

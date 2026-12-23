@@ -21,7 +21,8 @@ import (
 var golden = map[ReasonCode][]string{
 	ReasonCap: {
 		"cap 4 reached (4 running)",
-		"the project's cap is 0, and skein.toml must give one of at least 1",
+		"the fleet's cap is 0, and skein.toml must give one of at least 1",
+		"the project's cap is 0, and skein.toml must give one of at least 1", // as rows before 0.6 say it
 		"what runs was not counted",
 		"what runs could not be counted: claude agents --json: exit status 1",
 	},

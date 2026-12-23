@@ -33,7 +33,7 @@ func (r *Reader) HomeAndAgents(ctx context.Context) (api.Home, map[string][]api.
 	if w.projErr != nil {
 		// the registry is the Engine's: with it unread the projects are
 		// unread, not none, and the page still answers (R5)
-		h.Unread = append(h.Unread, unread("the project registry", api.FromRegistry, w.projErr.Error()))
+		h.Unread = append(h.Unread, unread("the list of fleets", api.FromRegistry, w.projErr.Error()))
 		h.Machine = w.machine(0, &h.Unread)
 		return h, agents, nil //nolint:nilerr // the unread registry is the answer, in h
 	}
@@ -45,7 +45,7 @@ func (r *Reader) HomeAndAgents(ctx context.Context) (api.Home, map[string][]api.
 		f := formationOf(rp)
 		if f == nil {
 			if rp.Err != nil {
-				h.Unread = append(h.Unread, unread("project "+rp.Name, api.FromRegistry, rp.Err.Error()))
+				h.Unread = append(h.Unread, unread("fleet "+rp.Name, api.FromRegistry, rp.Err.Error()))
 			}
 			h.Projects = append(h.Projects, s)
 			continue
@@ -179,7 +179,7 @@ func (r *Reader) Registry() (api.Registry, error) {
 	}
 	ps, err := r.cfg.Projects()
 	if err != nil {
-		g.Unread = append(g.Unread, unread("the project registry", api.FromRegistry, err.Error()))
+		g.Unread = append(g.Unread, unread("the list of fleets", api.FromRegistry, err.Error()))
 		return g, nil
 	}
 	for _, p := range ps {
@@ -311,7 +311,7 @@ func (r *Reader) Capacity(ctx context.Context, profile string) (api.Capacity, er
 	out.Usable = int64(float64(out.Profile.RAM-out.Profile.Reserve) * (1 - pr.Headroom))
 	if w.projErr != nil {
 		// No roster, no roles: the plan says why rather than fitting none.
-		out.Unread = append(out.Unread, unread("the roles", api.FromRegistry, "the project registry could not be read: "+w.projErr.Error()))
+		out.Unread = append(out.Unread, unread("the roles", api.FromRegistry, "the list of fleets could not be read: "+w.projErr.Error()))
 	}
 	roles, order := w.roleCosts()
 	for _, name := range order {

@@ -307,7 +307,7 @@ func TestAnAdoptedAgentIsNeverStartedByARound(t *testing.T) {
 	} {
 		w := World{Project: "acme", Agents: []Agent{hub}, Observed: map[string]Observed{"hub": o}}
 		p := Make(ctx, w, guards(9), t0)
-		if got := actions(p); got != "leave hub" || !strings.Contains(p.Actions[0].Reason, "adopted") {
+		if got := actions(p); got != "leave hub" || !strings.Contains(p.Actions[0].Reason, "imported") {
 			t.Errorf("%s: %s, %q", o.State, got, p.Actions[0].Reason)
 		}
 	}

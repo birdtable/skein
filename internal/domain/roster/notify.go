@@ -135,7 +135,7 @@ func (f *Formation) checkNotify(byName map[string]*Agent) []error {
 	var errs []error
 	bad := func(key string, format string, a ...any) { errs = append(errs, f.errAt(f.line(key), format, a...)) }
 	if why := oneOf("value of operator", n.Operator, []string{OperatorNone}); n.Operator != "" && why != "" {
-		bad("notify.operator", "[notify] operator: %s, or unset for a project that tells one", why)
+		bad("notify.operator", "[notify] operator: %s, or unset for a fleet that tells one", why)
 	}
 	if err := checkDuration(n.Digest); err != nil {
 		bad("notify.digest", "[notify] digest %v", err)

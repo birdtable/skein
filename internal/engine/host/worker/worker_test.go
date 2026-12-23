@@ -218,19 +218,19 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	stop := inBackground(t, c)
 
 	until(t, s, nil, "fleet a's error, its panic and its third start, and c's start again", func() bool {
-		return s.has("a's worker ended: a fault") && s.has("a's worker ended: panicked") && s.count("a's worker starts") >= 3 && s.count("c's worker starts") >= 2
+		return s.has("a's loop ended: a fault") && s.has("a's loop ended: panicked") && s.count("a's loop starts") >= 3 && s.count("c's loop starts") >= 2
 	})
-	if !s.has("c's worker ended: its start panicked") {
+	if !s.has("c's loop ended: its start panicked") {
 		t.Errorf("fleet c's panic in the Engine is not said:\n%s", s)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "logs", "a.log")); !strings.Contains(string(b), "fleet a's worker panics") {
 		t.Errorf("fleet a's panic is not in its log:\n%s", b)
 	}
-	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
+	if s.count("b's loop starts") != 1 || s.has("b's loop ended") {
 		t.Fatalf("fleet b's worker was ended or run again:\n%s", s)
 	}
 	stop()
-	if !s.has("b's worker is ended") {
+	if !s.has("b's loop is ended") {
 		t.Errorf("Run's end did not end fleet b's worker:\n%s", s)
 	}
 }
@@ -242,7 +242,7 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 // stop, and be ended twice.
 //
 // What it costs when this fails: an engine's stop starts a fleet's worker
-// once more as it ends, and says that fleet's worker ended twice.
+// once more as it ends, and says that fleet's loop ended twice.
 func TestAStopStartsNoWorkerAgain(t *testing.T) {
 	t.Parallel()
 	s := newSaid()
@@ -257,7 +257,7 @@ func TestAStopStartsNoWorkerAgain(t *testing.T) {
 	c.match(ctx, workers, []spec.Fleet{acme}, make(chan struct{}, 1))
 	if w, ok := workers["acme"]; ok {
 		<-w.done
-		t.Errorf("a stopped Run started acme's worker again:\n%s", s)
+		t.Errorf("a stopped Run started acme's loop again:\n%s", s)
 	}
 }
 
@@ -296,7 +296,7 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 		mu.Lock()
 		n := readings
 		mu.Unlock()
-		return ran.of("d") == 1 && s.has("b's worker is ended") && n >= 5
+		return ran.of("d") == 1 && s.has("b's loop is ended") && n >= 5
 	})
 	if got := ran.of("b"); got != 1 {
 		t.Errorf("fleet b's worker ran again off the list: %d runs\n%s", got, s)
@@ -341,7 +341,7 @@ func TestAFleetKeepsItsWorkerAsItIsKeptAndNot(t *testing.T) {
 		listed, readings = f, 0
 		mu.Unlock()
 		until(t, s, read, "five readings of the list", func() bool { mu.Lock(); defer mu.Unlock(); return readings >= 5 })
-		if got := ran.of("tidy"); got != 1 || s.has("its worker ends") {
+		if got := ran.of("tidy"); got != 1 || s.has("its loop ends") {
 			t.Fatalf("%s: %d workers of tidy ran, want the one it had:\n%s", what, got, s)
 		}
 	}
@@ -442,7 +442,7 @@ func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T
 		t.Errorf("engine.log does not say what the call does, %q:\n%s", line, s)
 	}
 	stop() // a held worker waits only for its end: nothing more runs before it
-	if s.count("held since") != 1 || !s.has("d's worker ended: a fault; held") || s.has("runs again in 160ms") || s.count("d's worker starts") != 4 || ran.of("d") != 4 {
+	if s.count("held since") != 1 || !s.has("d's loop ended: a fault; held") || s.has("runs again in 160ms") || s.count("d's loop starts") != 4 || ran.of("d") != 4 {
 		t.Errorf("held once after 4 runs, and %d runs:\n%s", ran.of("d"), s)
 	}
 }
@@ -470,18 +470,18 @@ func TestAFleetLetGoWhileItsFailedLoopWaits(t *testing.T) {
 	}, func() ([]spec.Fleet, error) { return *list.Load(), nil }, s)
 	c.Keeping, c.Again = book, time.Hour // only a let-go ends the wait
 	inBackground(t, c)
-	until(t, s, nil, "a's loop waiting after its fault", func() bool { return s.has("a's worker ended: a fault; it runs again in 1h0m0s") })
+	until(t, s, nil, "a's loop waiting after its fault", func() bool { return s.has("a's loop ended: a fault; it runs again in 1h0m0s") })
 
 	list.Store(&[]spec.Fleet{b})
 	until(t, s, nil, "a let go and b started", func() bool {
-		return s.has("a is off the list, or listed anew: its worker ends") && s.has("b's worker starts")
+		return s.has("a is off the list, or listed anew: its loop ends") && s.has("b's loop starts")
 	})
 	if got := book.All(); ran.of("a") != 1 || slices.ContainsFunc(got, func(k spec.Keeping) bool { return k.Fleet == "a" }) {
 		t.Errorf("a ran %d times, want once and none after its let-go, and it is not kept: %+v\n%s", ran.of("a"), got, s)
 	}
 
 	list.Store(&[]spec.Fleet{b, a})
-	until(t, s, nil, "a, listed again, started at once", func() bool { return s.count("a's worker starts") == 2 })
+	until(t, s, nil, "a, listed again, started at once", func() bool { return s.count("a's loop starts") == 2 })
 }
 
 // A fleet whose worker runs is kept since it started, with the ends it has
@@ -535,7 +535,7 @@ func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
 		ends = append(ends, f.Name+": "+why)
 	}
 	stop := inBackground(t, c)
-	until(t, s, nil, "acme's worker run three times", func() bool { return s.count("acme's worker starts") >= 3 })
+	until(t, s, nil, "acme's worker run three times", func() bool { return s.count("acme's loop starts") >= 3 })
 	stop()
 	mu.Lock()
 	defer mu.Unlock()

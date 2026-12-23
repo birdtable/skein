@@ -58,7 +58,7 @@ const (
 	BgDone    = "done"
 	BgFailed  = "failed"
 	BgStopped = "stopped"
-	Parked    = "parked"
+	Parked    = "paused"
 	// NoPrompt is the note on a session started with no prompt, which has
 	// had no turn yet; NoPromptYet is what Claude's list says of one.
 	NoPrompt = "no prompt yet"

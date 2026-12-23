@@ -190,6 +190,6 @@ func TestAStopLeavesWhichWorkerItWaitsFor(t *testing.T) {
 			t.Errorf("the ended run's record still waits for %v", s.Ending)
 		}
 	case <-time.After(time.Minute):
-		t.Fatal("the engine did not end within a minute of its worker")
+		t.Fatal("the engine did not end within a minute of its loop")
 	}
 }

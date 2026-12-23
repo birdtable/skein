@@ -78,7 +78,7 @@ func printPlanSince(to *look.Session, p plan.Plan, before map[string]bool) map[s
 		counts += fmt.Sprintf(", %d to stand down", n)
 	}
 	if n := p.Count(plan.Park); n > 0 {
-		counts += fmt.Sprintf(", %d to park", n)
+		counts += fmt.Sprintf(", %d to pause", n)
 	}
 	if n := p.Count(plan.Refused); n > 0 {
 		counts += fmt.Sprintf(", %d refused", n)
@@ -134,9 +134,21 @@ func printActs(to *look.Session, p plan.Plan, told func(string) bool) {
 				to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
 			}
 		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park || a.Do == plan.Relink: // an arm named by the start it goes ahead of, as the JSON names it
-			to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
+			to.Change("%s %s  %s", shownDo(a.Do), a.Agent, a.Reason)
 		}
 	}
+}
+
+// pauseVerb is the word people read for plan.Park and names.VerbPark, whose
+// values stay: they are what the Engine is asked and the JSON says.
+const pauseVerb = "pause"
+
+// shownDo is an action's verb on a plan's line.
+func shownDo(do string) string {
+	if do == plan.Park {
+		return pauseVerb
+	}
+	return do
 }
 
 // where is the home and account a start or a queued one runs on, for its

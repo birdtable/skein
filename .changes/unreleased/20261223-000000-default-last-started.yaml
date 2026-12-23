@@ -1,3 +1,0 @@
-body: |-
-  - In the app, with no agent down, "Start one agent" opens on the agent skein last started, not the one with the newest call.
-time: 2026-12-23T00:00:00Z

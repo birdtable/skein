@@ -40,7 +40,7 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 func standDown(ctx context.Context, fl *crew, t Target) error {
 	if t.Hold {
 		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.VerbRemove); code != 0 {
-			return fmt.Errorf("could not hold %s down from the worker's rounds (exit %d)", t.Agent.Name, code)
+			return fmt.Errorf("could not hold %s down from the Engine's rounds (exit %d)", t.Agent.Name, code)
 		}
 	}
 	fl.read(ctx)
@@ -129,7 +129,7 @@ func handLife(ctx context.Context, fl *crew, command string, args map[string]str
 		return 0
 	})
 	if err == nil && code != 0 {
-		err = fmt.Errorf("the Engine's worker did not finish the %s of %s (exit %d)", command, agent, code)
+		err = fmt.Errorf("the Engine did not finish the %s of %s (exit %d)", command, agent, code)
 	}
 	return err
 }

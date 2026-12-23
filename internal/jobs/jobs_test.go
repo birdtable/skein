@@ -241,7 +241,7 @@ func TestE2EGoesFirstFromAnyProjectAsThePrintedRuleSays(t *testing.T) {
 		t.Errorf("the e2e's priority %d is not above the lead's %d", e2e.Priority, lead.Priority)
 	}
 
-	if o := Order(j); o != "e2e first, from any project; then whoever asked first, across every project" {
+	if o := Order(j); o != "e2e first, from any fleet; then whoever asked first, across every fleet" {
 		t.Errorf("the printed rule: %q", o)
 	}
 	for _, c := range []struct {
@@ -261,10 +261,10 @@ func TestE2EGoesFirstFromAnyProjectAsThePrintedRuleSays(t *testing.T) {
 			t.Errorf("%+v in %v: %q, want %q", h, c.j.First, got, c.want)
 		}
 	}
-	if o := Order(machine.Job{First: []string{"hub", "lead"}}); o != "hub, lead first, from any project; then whoever asked first, across every project" {
+	if o := Order(machine.Job{First: []string{"hub", "lead"}}); o != "hub, lead first, from any fleet; then whoever asked first, across every fleet" {
 		t.Errorf("a job that names its own first: %q", o)
 	}
-	if o := Order(machine.Job{First: []string{}}); o != "whoever asked first, across every project" {
+	if o := Order(machine.Job{First: []string{}}); o != "whoever asked first, across every fleet" {
 		t.Errorf("a job that names no first: %q", o)
 	}
 }

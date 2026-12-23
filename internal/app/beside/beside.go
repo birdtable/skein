@@ -70,7 +70,7 @@ func New(ctx context.Context, d paths.Dirs, fleet string, now func() time.Time, 
 	for _, p := range held {
 		if p.Running() {
 			at := now()
-			p.Ended, p.Cut, p.Failed = &at, true, "its worker ended before it did"
+			p.Ended, p.Cut, p.Failed = &at, true, "its loop ended before it did"
 		}
 		r.pieces[p.Name] = p
 	}

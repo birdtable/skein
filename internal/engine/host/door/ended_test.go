@@ -46,7 +46,7 @@ func TestACommandInHandIsAnsweredWhenItsWorkerEnds(t *testing.T) {
 		t.Helper()
 		var got spec.EngineCommand
 		if code := served(t, s, http.MethodGet, PendingPath+"?fleet="+fleet+"&wait=1s", nil, &got); code != http.StatusOK || got.ID != want {
-			t.Fatalf("%s's worker took %d %+v, want %s", fleet, code, got, want)
+			t.Fatalf("%s's loop took %d %+v, want %s", fleet, code, got, want)
 		}
 	}
 	read := func(id string) (int, spec.EngineApplied) {
@@ -73,10 +73,10 @@ func TestACommandInHandIsAnsweredWhenItsWorkerEnds(t *testing.T) {
 	c.ended("acme", "exit 0")
 
 	if code, a := read(inHand); !notAnswered(code, a) {
-		t.Errorf("the Command in hand when its worker ended: %d %+v, still open after its worker ended, want not answered, not ready's code", code, a)
+		t.Errorf("the Command in hand when its loop ended: %d %+v, still open after its loop ended, want not answered, not ready's code", code, a)
 	}
 	if code, a := read(finished); code != http.StatusOK || a.Code != 0 || len(a.Actions) != 0 {
-		t.Errorf("the Command its worker answered: %d %+v, want the answer it was given", code, a)
+		t.Errorf("the Command its loop answered: %d %+v, want the answer it was given", code, a)
 	}
 	for name, id := range map[string]string{"tidy's worker's Command in hand": tidys, "the Command no worker took": queued} {
 		if code, _ := read(id); code != http.StatusAccepted {
@@ -85,7 +85,7 @@ func TestACommandInHandIsAnsweredWhenItsWorkerEnds(t *testing.T) {
 	}
 	c.ended("tidy", "killed by terminated")
 	if code, a := read(tidys); !notAnswered(code, a) {
-		t.Errorf("tidy's Command in hand when its worker ended: %d %+v, want not answered, not ready's code", code, a)
+		t.Errorf("tidy's Command in hand when its loop ended: %d %+v, want not answered, not ready's code", code, a)
 	}
 	if code, _ := read(queued); code != http.StatusAccepted {
 		t.Errorf("the Command no worker took, after both ends: %d, want 202: the bound answers it", code)

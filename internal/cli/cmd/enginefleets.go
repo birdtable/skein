@@ -27,7 +27,7 @@ func countFleets(ctx context.Context, d paths.Dirs, got *engine.Looked) {
 func tallyFleet(ctx context.Context, d paths.Dirs, name string) (contract.Count, error) {
 	projects, err := registry.Registered(d) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if err != nil {
-		return contract.Count{}, fmt.Errorf("the projects on this machine could not be read: %w", err)
+		return contract.Count{}, fmt.Errorf("the fleets on this machine could not be read: %w", err)
 	}
 	for _, p := range projects {
 		if p.Name != name {
@@ -44,5 +44,5 @@ func tallyFleet(ctx context.Context, d paths.Dirs, name string) (contract.Count,
 		count, _ := st.countNeeds(d) // a count line has no room for what was not read; status says it
 		return count, nil
 	}
-	return contract.Count{}, errors.New("no project of that name is registered on this machine")
+	return contract.Count{}, errors.New("no fleet of that name is registered on this machine")
 }

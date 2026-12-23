@@ -58,8 +58,8 @@ func TestSendsToASleepingFleetAreDeliveredWithNoChangeOfWorker(t *testing.T) {
 			t.Errorf("%s was not started once with %q:\n%s", agent, note, c)
 		}
 	}
-	if said := enginetest.Output(env); strings.Count(said, "tidy's worker starts") != 1 {
-		t.Errorf("the Engine started tidy's worker %d times, want one worker for both sends:\n%s", strings.Count(said, "tidy's worker starts"), said)
+	if said := enginetest.Output(env); strings.Count(said, "tidy's loop starts") != 1 {
+		t.Errorf("the Engine started tidy's worker %d times, want one worker for both sends:\n%s", strings.Count(said, "tidy's loop starts"), said)
 	}
 }
 

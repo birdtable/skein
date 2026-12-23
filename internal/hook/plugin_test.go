@@ -183,6 +183,7 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 // What it costs when this fails: an agent works from the comments, or from a title, and never sees
 // what the issue asks for.
 func TestNoSkillReadsAnIssueByItsCommentsAlone(t *testing.T) {
+	t.Parallel()
 	seen := false
 	for name, skill := range Plugin("/usr/local/bin/skein").Skills {
 		cmds := quoted(skill)

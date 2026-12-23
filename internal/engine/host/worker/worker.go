@@ -72,10 +72,10 @@ type running struct {
 func Run(ctx context.Context, w spec.Workers) error {
 	c := pool{Workers: w, stuck: map[string]<-chan struct{}{}}
 	if c.Loop == nil {
-		return errors.New("the workers have no loop to run")
+		return errors.New("no loop is wired, so no fleet can run")
 	}
 	if c.Every <= 0 || c.Again <= 0 {
-		return errors.New("the list's reading and a worker's pause must each be more than zero")
+		return errors.New("the list's reading and a loop's pause must each be more than zero")
 	}
 	if say := c.Say; say != nil {
 		var mu sync.Mutex // two workers' lines, one at a time
@@ -92,7 +92,7 @@ func Run(ctx context.Context, w spec.Workers) error {
 	defer tick.Stop()
 	for {
 		if fleets, err := c.Fleets(); err != nil {
-			c.say("could not read the fleets: %v; every worker runs on as it was", err)
+			c.say("could not read the fleets: %v; every loop runs on as it was", err)
 		} else {
 			c.match(ctx, workers, fleets, done)
 		}
@@ -163,9 +163,9 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 				continue
 			}
 			if ok && held {
-				c.say("%s is handed over again: its worker is held no more", name)
+				c.say("%s is handed over again: its loop is held no more", name)
 			} else {
-				c.say("%s is off the list, or listed anew: its worker ends", name)
+				c.say("%s is off the list, or listed anew: its loop ends", name)
 			}
 			w.end()
 			<-w.done
@@ -243,7 +243,7 @@ func (c pool) ended(workers map[string]*running, name string) {
 // said held meanwhile, with an act under way (spec.Keeping.Acting).
 func (c pool) quiets(ctx context.Context, f spec.Fleet, ends int, quiet <-chan struct{}) bool {
 	c.keeping(spec.Keeping{Fleet: f.Name, State: spec.KeepingHeld, Since: time.Now(), Ends: ends, Acting: true})
-	c.say("%s has no worker until what its last one had begun has ended, or the Engine starts again", f.Name)
+	c.say("%s has no loop until what its last one had begun has ended, or the Engine starts again", f.Name)
 	select {
 	case <-ctx.Done():
 		c.gone(f, quiet)
@@ -259,10 +259,10 @@ func (c pool) quiets(ctx context.Context, f spec.Fleet, ends int, quiet <-chan s
 func (c pool) gone(f spec.Fleet, quiet <-chan struct{}) {
 	c.forget(f.Name) // before the line, so whoever waits on the line reads it gone
 	if quiet != nil {
-		c.say("%s's worker is ended, and something it had begun has not", f.Name)
+		c.say("%s's loop is ended, and something it had begun has not", f.Name)
 		return
 	}
-	c.say("%s's worker is ended", f.Name)
+	c.say("%s's loop is ended", f.Name)
 }
 
 // keep runs f's worker, and again after each end while f is listed, until
@@ -279,7 +279,7 @@ func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool, after <
 	since := time.Now()
 	c.keeping(spec.Keeping{Fleet: f.Name, State: spec.KeepingKept, Since: since})
 	for {
-		c.say("%s's worker starts", f.Name)
+		c.say("%s's loop starts", f.Name)
 		why, quiet := c.once(ctx, f)
 		f.RestedAt = time.Time{} // what this one did is not known
 		if c.Ended != nil {
@@ -303,14 +303,14 @@ func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool, after <
 		}
 		c.keeping(spec.Keeping{Fleet: f.Name, State: spec.KeepingKept, Since: since, Ends: len(ends)})
 		pause := c.Again << min(len(ends)-1, 20)
-		c.say("%s's worker ended: %s; it runs again in %s", f.Name, why, pause)
+		c.say("%s's loop ended: %s; it runs again in %s", f.Name, why, pause)
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-time.After(pause):
 		}
 		if !c.listed(f) {
-			c.say("%s is off the list: its worker does not run again", f.Name)
+			c.say("%s is off the list: its loop does not run again", f.Name)
 			return nil
 		}
 	}
@@ -390,7 +390,7 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, quiet <-chan 
 	err := step.Run(environ.With(ctx, filepath.Dir(f.File), c.Env(f)), step.Limits{
 		Grace: c.Grace, Stuck: stuckWait(c.Grace),
 		After: func(p *step.Panic) {
-			c.say("%s's worker panicked again: %v", f.Name, p)
+			c.say("%s's loop panicked again: %v", f.Name, p)
 			trace(p)
 		},
 	}, func(ctx context.Context) error { return c.Loop(ctx, f) })
@@ -401,7 +401,7 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, quiet <-chan 
 		quiet = s.Quiet
 	}
 	if ctx.Err() != nil && errors.Is(err, step.ErrLeft) {
-		c.say("%s's worker had not returned %s after it was told to end, and is left behind", f.Name, c.Grace)
+		c.say("%s's loop had not returned %s after it was told to end, and is left behind", f.Name, c.Grace)
 	}
 	if err != nil {
 		return strings.ReplaceAll(err.Error(), "\n", "; "), quiet

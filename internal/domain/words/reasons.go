@@ -91,7 +91,7 @@ var wordings = slices.Concat(
 	worded(ReasonHeld, `^held for \S+[;:,] `),
 	// noFleet's two are the cap's: the cap is asked first, and the plan
 	// records the first refusal.
-	worded(ReasonCap, `^cap \d+ reached \(\d+ running\)$`, `^the project's cap is -?\d+, and skein\.toml must give one of at least 1$`,
+	worded(ReasonCap, `^cap \d+ reached \(\d+ running\)$`, `^the (?:project|fleet)'s cap is -?\d+, and skein\.toml must give one of at least 1$`,
 		`^what runs was not counted$`, `^what runs could not be counted: .+$`),
 	worded(ReasonShare, `^team .+ is not in skein\.toml's \[teams\]$`, `^team .+'s share \S+ of cap \d+ is \d+, and \d+ run$`),
 	worded(ReasonKindMax, `^kind .+ runs \d+ of its max \d+$`),

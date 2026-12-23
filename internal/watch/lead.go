@@ -18,7 +18,7 @@ const IdleLead = "idle with a team standing down"
 // A Member is one of a lead's direct reports, as the finding reads it.
 type Member struct {
 	Name string
-	// Standing is how it stands down: "parked", "asleep" or "idle". It is
+	// Standing is how it stands down: "paused", "off" or "idle". It is
 	// "" for one that runs, waits on a person or has not started.
 	Standing string
 	// Held is the notes waiting in its inbox, and HeldUnread says the inbox

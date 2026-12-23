@@ -84,7 +84,7 @@ func handedTry(a spec.EngineApplied) (bool, string, bool, error) {
 	case len(a.Replan) > 0:
 		return false, a.Replan[0], true, nil
 	case ending.KindOf(a.Code) == ending.Failed:
-		return false, "", true, fmt.Errorf("the Engine's worker: %s", reason)
+		return false, "", true, fmt.Errorf("the Engine: %s", reason)
 	}
 	return false, reason, true, nil
 }

@@ -43,7 +43,7 @@ func TestKeptAnswersWithinTheirP50(t *testing.T) {
 			began := time.Now()
 			r := run(args...)
 			took = append(took, time.Since(began))
-			if args[1] == "send" && !strings.Contains(r.Out(), "as the Engine's worker read it") {
+			if args[1] == "send" && !strings.Contains(r.Out(), "as the Engine read it") {
 				t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
 			}
 		}

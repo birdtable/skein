@@ -64,9 +64,9 @@ func (w Worker) HeldLine(again string) []string {
 		return nil
 	}
 	if w.Held.Acting {
-		return []string{"the fleet's worker is " + HeldWords(spec.Keeping{Since: w.Held.Since, Acting: true}) + ", so no round runs: it starts again by itself then"}
+		return []string{"the fleet's loop is " + HeldWords(spec.Keeping{Since: w.Held.Since, Acting: true}) + ", so no round runs: it starts again by itself then"}
 	}
-	return []string{"the fleet's worker is " + HeldWords(spec.Keeping{Since: w.Held.Since, Ends: w.Held.Ends}) + ", so no round runs: " + again + " starts it again; the Engine's log says why it ended"}
+	return []string{"the fleet's loop is " + HeldWords(spec.Keeping{Since: w.Held.Since, Ends: w.Held.Ends}) + ", so no round runs: " + again + " starts it again; the Engine's log says why it ended"}
 }
 
 // CostLine is the worker's cost as status says it, none where it is unknown.
@@ -74,7 +74,7 @@ func (w Worker) CostLine() []string {
 	if w.Cost == nil {
 		return nil
 	}
-	return []string{"worker " + w.Cost.Said()}
+	return []string{"loop " + w.Cost.Said()}
 }
 
 // Running is the line of each piece of background work that runs now.

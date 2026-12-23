@@ -34,15 +34,15 @@ const maxFeed = 50
 
 func (w *world) open(name string, since time.Time) (*project, error) {
 	if w.projErr != nil {
-		return nil, fmt.Errorf("the project registry could not be read: %w", w.projErr)
+		return nil, fmt.Errorf("the list of fleets could not be read: %w", w.projErr)
 	}
 	rp, ok := w.project(name)
 	if !ok {
-		return nil, Fail(ErrNotServed, "no project %s is served here", name)
+		return nil, Fail(ErrNotServed, "no fleet %s is served here", name)
 	}
 	f := formationOf(rp)
 	if f == nil {
-		return nil, Fail(ErrNotServed, "project %s is %s (%v)", name, rp.Status, rp.Err)
+		return nil, Fail(ErrNotServed, "fleet %s is %s (%v)", name, rp.Status, rp.Err)
 	}
 	return w.gather(f, since, true), nil
 }
@@ -128,7 +128,7 @@ func phaseOf(r spec.PhaseSight) (*api.Phase, []api.Unread) {
 	}
 	out := &api.Phase{Name: r.Name, Since: dateOf(r.Since), Source: api.FromGit}
 	if r.Stale {
-		return out, []api.Unread{unread("the phase", api.FromGit, "as of the clone's last fetch: the cached read is older than max_age, and the view does not fetch")}
+		return out, []api.Unread{unread("the phase", api.FromGit, "as of the clone's last fetch: the cached read is older than max_age, and this read does not fetch")}
 	}
 	return out, nil
 }
@@ -187,7 +187,7 @@ func (p *project) sources(live bool) []api.Source {
 func (p *project) common(live bool) []api.Unread {
 	var out []api.Unread
 	if !p.rows {
-		out = append(out, unread("the hook events", api.FromHook, "no data: the view reads no hook events"))
+		out = append(out, unread("the hook events", api.FromHook, "no data: no hook events are read here"))
 	}
 	switch {
 	case live && p.hooksErr != nil:

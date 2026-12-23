@@ -46,7 +46,7 @@ type Keeping struct {
 // Say is the one line engine.log gives k's held state, so the log and the
 // door's answer carry the same words.
 func (k Keeping) Say(why string, window time.Duration) string {
-	return fmt.Sprintf("%s's worker ended: %s; held since %s after %d ends in %s, and runs again once its fleet is handed over again or the Engine starts again",
+	return fmt.Sprintf("%s's loop ended: %s; held since %s after %d ends in %s, and runs again once its fleet is handed over again or the Engine starts again",
 		k.Fleet, why, k.Since.UTC().Format(time.RFC3339), k.Ends, window)
 }
 

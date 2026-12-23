@@ -48,7 +48,7 @@ type EngineAppLooked struct {
 // CheckAppLook is what a last look lacks to be recorded, nil when nothing.
 func CheckAppLook(project string, at time.Time) error {
 	if project == "" || at.IsZero() {
-		return fmt.Errorf("a last look names a project and a time: %q at %v", project, at)
+		return fmt.Errorf("a last look names a fleet and a time: %q at %v", project, at)
 	}
 	return nil
 }

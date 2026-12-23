@@ -122,7 +122,7 @@ func TestAServedUpAsksTheLedgerNothingWhole(t *testing.T) { //nolint:paralleltes
 	if code != 0 || len(p.starts()) != 1 {
 		t.Fatalf("up: exit %d, starts %v\n%s", code, p.starts(), out)
 	}
-	if !strings.Contains(out, "as the Engine's worker read it") {
+	if !strings.Contains(out, "as the Engine read it") {
 		t.Errorf("up did not plan from the world the worker kept:\n%s", out)
 	}
 	if n := whole.Load(); n != 0 || past.Load() == 0 {

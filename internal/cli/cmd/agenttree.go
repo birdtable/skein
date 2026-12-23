@@ -31,11 +31,7 @@ const typedRows = 2
 // runtime notes of it, else since when it is down, else its context where it
 // needs nothing of a person, which needText says after it.
 func (a AgentStatus) fact() string {
-	held := a.holding()
-	if held != "" {
-		held = "held by " + held
-	}
-	says := strings.Trim(held+", "+a.Note, ", ")
+	says := strings.Trim(a.holding()+", "+a.Note, ", ") // the reason as it stands: the state beside it says queued
 	if says == "" {
 		says = a.downSince()
 	}

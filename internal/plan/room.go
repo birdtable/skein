@@ -66,7 +66,7 @@ func kept(a Agent, live map[string]string) string {
 	case live[a.Name] != "":
 		return live[a.Name]
 	case a.Adopted:
-		return "adopted"
+		return "imported"
 	}
 	return ""
 }
@@ -193,13 +193,13 @@ func room(p *Plan, w World, byName map[string]Agent, now time.Time) {
 		if j := slices.IndexFunc(cands, func(i int) bool { _, past := pastAfter(i); return past && in(i) }); j >= 0 {
 			i := cands[j]
 			after, _ := pastAfter(i)
-			park(i, fmt.Sprintf("idle %s at its prompt, past its park_after of %s, and %s waits on %s: parks it to make room",
+			park(i, fmt.Sprintf("idle %s at its prompt, past its park_after of %s, and %s waits on %s: pauses it to make room",
 				idle(i).Round(time.Second), after, wt.agent.Name, waitWords[wt.guard]))
 			continue
 		}
 		if j := slices.IndexFunc(cands, func(i int) bool { return idle(i) >= ParkFloor && in(i) }); j >= 0 {
 			i := cands[j]
-			park(i, fmt.Sprintf("idle %s at its prompt, the longest, and %s waits on %s: parks it to make room",
+			park(i, fmt.Sprintf("idle %s at its prompt, the longest, and %s waits on %s: pauses it to make room",
 				idle(i).Round(time.Second), wt.agent.Name, waitWords[wt.guard]))
 			continue
 		}

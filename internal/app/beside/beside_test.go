@@ -99,7 +99,7 @@ func TestAPieceLeftRunningEndsWithItsWorker(t *testing.T) {
 	New(t.Context(), d, "acme", time.Now, nil)
 	ps, err := Kept(d, "acme")
 	if err != nil || len(ps) != 1 || ps[0].Running() || ps[0].Failed == "" {
-		t.Fatalf("kept after a new worker: %+v, %v; want prune ended with its worker", ps, err)
+		t.Fatalf("kept after a new worker: %+v, %v; want prune ended with its loop", ps, err)
 	}
 	close(stop)
 	first.Wait()

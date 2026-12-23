@@ -33,7 +33,7 @@ import (
 var Terminals func(context.Context) (map[string]string, error)
 
 // ErrClosed is why a transcript was not read: the reader was closed.
-var ErrClosed = errors.New("the view is shutting down")
+var ErrClosed = errors.New("skein is shutting down")
 
 func (r *Reader) isClosed() bool {
 	r.bg.Lock()
@@ -202,7 +202,7 @@ func Default(d paths.Dirs, machineFiles MachineFiles) (Config, error) {
 		missing = append(missing, "machine.toml")
 	}
 	if len(missing) > 0 {
-		return Config{}, fmt.Errorf("the view's readers of %s: %w", strings.Join(missing, ", "), spec.ErrNotRegistered)
+		return Config{}, fmt.Errorf("the readers of %s: %w", strings.Join(missing, ", "), spec.ErrNotRegistered)
 	}
 	claude := os.Getenv("CLAUDE_CONFIG_DIR") //nolint:forbidigo // the runtime's own variable, as on main (the line only takes the run's Dirs)
 	if claude == "" {

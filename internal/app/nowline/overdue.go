@@ -17,7 +17,7 @@ import (
 )
 
 // noWriter is why a line waits where nothing else is known of it.
-const noWriter = "no worker of the fleet has written it"
+const noWriter = "the fleet's loop has not written it"
 
 // Overdue is project's lines under state held for LeadAfter or more at now,
 // oldest first, those told to their writer among them.

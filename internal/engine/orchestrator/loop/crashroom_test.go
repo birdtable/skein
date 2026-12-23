@@ -23,7 +23,7 @@ func TestACrashedAgentsRestartRefusedAtItsLaunchIsMadeByALaterRound(t *testing.T
 	t.Parallel()
 	boot := time.Unix(1_800_000_000, 0).UTC()
 	refused := &plan.RoomRefusal{Guard: spec.GuardMemory, Reason: "no room"}
-	for _, by := range []string{"the project's room", "the machine's room"} {
+	for _, by := range []string{"the fleet's room", "the machine's room"} {
 		t.Run(by, func(t *testing.T) {
 			t.Parallel()
 			l := fakelauncher.New()
@@ -42,7 +42,7 @@ func TestACrashedAgentsRestartRefusedAtItsLaunchIsMadeByALaterRound(t *testing.T
 				p := plan.Make(t.Context(), w, new(contract.Registry), boot.Add(time.Minute))
 				var lines []spec.LedgerLine
 				d := launchingOn(l, nil, &lines)
-				if full && by == "the project's room" {
+				if full && by == "the fleet's room" {
 					d.Seats = func(context.Context, plan.Agent, plan.Action) error { return refused }
 				} else if full {
 					d.Room = func(context.Context, plan.Agent, plan.Action) (func(bool), error) { return nil, refused }

@@ -40,7 +40,7 @@ const EngineCommandHeld = 15 * time.Minute
 // not own, one whose worker is not asking, another contract, a Command it
 // could not read, or an engine that does not serve the call. Nothing was
 // handed on, so the command refuses.
-var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
+var ErrEngineNoWorker = errors.New("the Engine runs no loop for that fleet")
 
 // EngineCommand is one acting command of a person or an agent, for the
 // worker of Fleet to plan again and apply. Plan is the digest of the

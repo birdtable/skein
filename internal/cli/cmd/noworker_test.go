@@ -43,10 +43,10 @@ func TestASendSaysInOneEndingThatItsNoteIsPosted(t *testing.T) { //nolint:parall
 		word string
 		says string
 	}{
-		{"no worker", &fakeDoor{upAt: 1}, 4, "needs you", "builder is not woken: skein-engine has no worker for that fleet"},
+		{"no worker", &fakeDoor{upAt: 1}, 4, "needs you", "builder is not woken: the Engine runs no loop for that fleet"},
 		{"the worker refuses", did(5, spec.EngineAction{Action: "refused builder", Outcome: spec.EngineActionRefused, Reason: "the cap"}), 5, "needs you", "refused builder: the cap"},
 		{"the Engine went down after the post, and can't be started", &fakeDoor{upAt: 1, applyErr: spec.ErrEngineDown}, 4, "needs you", "skein engine start"},
-		{"woken", did(0, spec.EngineAction{Action: "started builder", Outcome: spec.EngineActionDone}), 0, "done", "the Engine's worker applied it"},
+		{"woken", did(0, spec.EngineAction{Action: "started builder", Outcome: spec.EngineActionDone}), 0, "done", "the Engine applied it"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Cleanup(inbox.Register())

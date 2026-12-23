@@ -1,3 +1,0 @@
-body: |-
-  - `skein fleet start` and `skein agent start` with `--dry-run --json`, and `skein agent diff --json`, answer as every agent's verb does: the fleet, each agent with its result, reason and retry, and the ending. A dry run says `planned` for an agent it would start. A diff says `differs` or `same`. What they printed before, the plan and the changes, is in the same object under `plan` and `diff`, so a script that read either at the top reads it there now.
-time: 2026-12-23T03:35:00.000000Z

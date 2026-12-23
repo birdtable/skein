@@ -101,7 +101,7 @@ No row of its own: the suite starts sessions and does not resume them.
 
 > Close ends h, waiting up to grace. Closing a closed session is not an error. Whether it is safe to close is the caller's, never this: an agent stops only after it stands down.
 
-Suite row `close`, its park half: a close with no stand-down ends the session, and a second
+Suite row `close`, its pause half: a close with no stand-down ends the session, and a second
 close is no error.
 
 ## Send

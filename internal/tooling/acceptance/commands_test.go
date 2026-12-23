@@ -45,7 +45,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		code int
 		says string
 	}{
-		{nil, 0, "A project writes its agents down once"},
+		{nil, 0, "A fleet writes its agents down once"},
 		{[]string{"--help"}, 0, "skein fleet start"},
 		{[]string{"fleet", "show", "--help"}, 0, "skein fleet show --json"},
 		{[]string{"fleet", "check", "--file", acme(t)}, 0, "ok  3 agents, 2 teams, 2 kinds, depth 3"},

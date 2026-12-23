@@ -43,8 +43,8 @@ func TestKindCannotDropHook(t *testing.T) {
 	kind := declared(t, read.Kind, "testdata/drop.toml", "kinds/reviewer.toml")
 	got, finds := Resolve(project, kind, nil)
 	want := []Finding{
-		{At: "kinds/reviewer.toml:5", Text: "hook ticket-scope is refused: skein.toml:4 declares it for every agent, and a kind file can't drop or change a project hook; give this one a name of its own"},
-		{At: "kinds/reviewer.toml:16", Text: "hook push-gate is refused: skein.toml:10 declares it for every agent, and a kind file can't drop or change a project hook; give this one a name of its own"},
+		{At: "kinds/reviewer.toml:5", Text: "hook ticket-scope is refused: skein.toml:4 declares it for every agent, and a kind file can't drop or change a hook of the fleet's; give this one a name of its own"},
+		{At: "kinds/reviewer.toml:16", Text: "hook push-gate is refused: skein.toml:10 declares it for every agent, and a kind file can't drop or change a hook of the fleet's; give this one a name of its own"},
 	}
 	if !slices.Equal(finds, want) {
 		t.Errorf("findings:\n got %v\nwant %v", finds, want)

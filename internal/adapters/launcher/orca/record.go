@@ -56,7 +56,7 @@ func (l *Launcher) folder(project string) (string, error) {
 	case l.Records == "":
 		return "", errors.New("the orca launcher has no state folder to keep its terminals in")
 	case !safeLabel.MatchString(project):
-		return "", fmt.Errorf("%q is not a project name", project)
+		return "", fmt.Errorf("%q is not a fleet's name", project)
 	}
 	return filepath.Join(l.Records, project, program), nil
 }

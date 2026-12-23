@@ -77,7 +77,7 @@ type GivenCopies interface { //nolint:iface // a port: the engine's store fills 
 func (g Given) Check(project, machine string) error {
 	var errs []error
 	if project == "" {
-		errs = append(errs, errors.New("a put names no project"))
+		errs = append(errs, errors.New("a put names no fleet"))
 	}
 	if machine == "" {
 		errs = append(errs, errors.New("a put names no machine"))

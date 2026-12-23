@@ -274,7 +274,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", Tree: true})
 	})
 	says(t, "status --tree", out, "operator", "`- hub", "`- builder-2", "may be this agent's", "1 session here that skein did not start",
-		"2 other sessions on this machine, outside the project's folders")
+		"2 other sessions on this machine, outside the fleet's folders")
 
 	bindings.Of(envDirs(t).State).Break(errors.New("the binding's row could not be read"))
 	out, _ = capture(t, func() int {

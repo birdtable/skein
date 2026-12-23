@@ -1,6 +1,0 @@
-body: |-
-  - In the app, a fleet's count line also says how many agents are queued and off: "6 running (2 need you) · 10 queued · 11 off · 1 down".
-  - A fleet's screen lists its agents that don't run by state, each with what to do about it, or that there is nothing to do.
-  - A fleet's screen says what happened since you last looked at it: what skein failed at or refused, and which agents exited. Only opening the fleet in the app moves that time; a typed command never does.
-  - In the app, a wait or a stalled job says what to do about it.
-time: 2026-12-22T22:45:00.000000Z
