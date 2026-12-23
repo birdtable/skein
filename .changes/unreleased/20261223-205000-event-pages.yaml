@@ -1,0 +1,3 @@
+body: |-
+  - The Engine reads a long history of events with less work: the rows of an earlier page are left out as the table is scanned, and a row's data is no longer encoded a second time to learn its size.
+time: 2026-12-23T20:50:00.000000Z

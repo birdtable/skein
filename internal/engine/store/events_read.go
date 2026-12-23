@@ -82,6 +82,12 @@ func (w *Writer) rowPage(ctx context.Context, project, kind string, from, to tim
 	var last spec.EventCursor
 	if after != nil {
 		last = *after
+		// No row before the cursor's time is the page's. The scan itself leaves
+		// rows out by a plain bound on "at"; the cursor's OR below is asked
+		// after it, of every row of each block the scan read.
+		if last.At.After(from) {
+			from = last.At
+		}
 	}
 	// The page's rows are picked by their keys, then read: a window over the
 	// wide columns holds every row of the range to pick them.
@@ -111,17 +117,34 @@ func (w *Writer) rowPage(ctx context.Context, project, kind string, from, to tim
 				return nil, false, fmt.Errorf("the data of the event %s: %w", e.ID, err)
 			}
 		}
-		line, err := json.Marshal(e)
+		line, err := lineSize(e, fields.String)
 		if err != nil {
-			return nil, false, fmt.Errorf("the size of the event %s: %w", e.ID, err)
+			return nil, false, err
 		}
-		size += len(line) + 1
+		size += line + 1
 		if len(out) == eventPageRows || len(out) > 0 && size > spec.EventPageBytes {
 			return out, true, nil
 		}
 		out = append(out, e)
 	}
 	return out, false, rows.Err()
+}
+
+// lineSize is how many bytes e takes as the door answers it, fields the text
+// its row holds of its data. That text is json.Marshal's own (eventFields), so
+// its length is the data's, and only the rest of e is encoded to be counted:
+// the data is most of a row, and a page holds up to eventPageRows of them.
+func lineSize(e spec.SpoolEvent, fields string) (int, error) {
+	n := 0
+	if len(e.Data) > 0 {
+		n = len(`,"data":`) + len(fields)
+	}
+	e.Data = nil
+	b, err := json.Marshal(e)
+	if err != nil {
+		return 0, fmt.Errorf("the size of the event %s: %w", e.ID, err)
+	}
+	return n + len(b), nil
 }
 
 var _ spec.MachineEventSums = (*Writer)(nil)
