@@ -728,6 +728,8 @@ deny, with the file and line to change
 One old name can be two commands now, or two old names one, and a deny then holds more than it
 did ([commands.md](./commands.md#names-06-changed) has the example). A deny of the old status command holds the list
 `skein agent` gives with any flags by skein's hook, and never `skein agent --json send`.
+Claude's own list holds it bare or with `--json` or `--unmanaged` alone, and misses
+`skein agent --fleet acme`, which only the hook refuses.
 Only `Bash` and `PowerShell` rules are read as commands.
 
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file
