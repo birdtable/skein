@@ -40,6 +40,7 @@ func TestCompanions(t *testing.T) {
 	}
 
 	locked := filepath.Join(dir, KindsDir, "lead.md")
+	trusttest.Held(t)
 	trusttest.Deny(t, locked)
 	for _, c := range Companions(f) {
 		if c.Path != "kinds/lead.md" {
