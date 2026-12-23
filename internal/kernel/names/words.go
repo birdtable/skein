@@ -18,7 +18,8 @@ type Word struct {
 }
 
 // Words is the one list of skein's words. It holds what is true of this
-// commit: a word still in use that is due to go is not on it yet.
+// commit: a word still in use that is due to go is not on it yet. A command,
+// a flag or a key that was renamed is a row of kernel/retired, not a word here.
 func Words() []Word {
 	return []Word{
 		{"controller", Retired},
@@ -26,5 +27,6 @@ func Words() []Word {
 		{"desktop server", Retired},
 		{"overview app", Retired},
 		{"one binary, three modes", Retired},
+		{"on-call", Retired},
 	}
 }

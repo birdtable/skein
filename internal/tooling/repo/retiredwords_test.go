@@ -11,7 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/renamed"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // wordsFile holds the list, so it is the one file that may spell the words.
@@ -34,7 +36,7 @@ func refusedWord() *regexp.Regexp {
 	return regexp.MustCompile(`(?i)\b(?:` + strings.Join(alts, "|") + `)s?\b`)
 }
 
-// readWhole is a file a person reads as it is. The changelog, the register
+// readWhole is a file a person reads as it is, a figure among them. The changelog, the register
 // and the run logs are history, and keep the words of their day.
 func readWhole(p string) bool {
 	switch {
@@ -45,7 +47,7 @@ func readWhole(p string) bool {
 	case strings.HasPrefix(p, "internal/kernel/starter/starters/"):
 		return true
 	}
-	return path.Ext(p) == ".md"
+	return path.Ext(p) == ".md" || strings.HasPrefix(p, "docs/") && path.Ext(p) == ".svg"
 }
 
 // shipsStrings is a Go file whose strings a person can meet: the program's
@@ -57,6 +59,50 @@ func shipsStrings(p string) bool {
 		p != wordsFile
 }
 
+// A passage is text a person reads: a whole file, or one string of the
+// program, and the line of path it starts on.
+type passage struct {
+	path string
+	line int
+	text string
+}
+
+// passages is everything people read: the docs, the change notes, the starter
+// files and the program's strings.
+func passages(t *testing.T) []passage {
+	t.Helper()
+	tree, err := treeOnce()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []passage
+	fset, docs := token.NewFileSet(), 0
+	for p, f := range tree {
+		switch {
+		case readWhole(p):
+			docs++
+			out = append(out, passage{p, 1, string(f.Data)})
+		case shipsStrings(p):
+			file, err := parser.ParseFile(fset, p, f.Data, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(file, func(n ast.Node) bool {
+				if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+					if s, err := strconv.Unquote(lit.Value); err == nil {
+						out = append(out, passage{p, fset.Position(lit.Pos()).Line, s})
+					}
+				}
+				return true
+			})
+		}
+	}
+	if literals := len(out) - docs; docs < 20 || literals < 1000 {
+		t.Fatalf("read %d documents and %d strings, too few to be the repository's", docs, literals)
+	}
+	return out
+}
+
 // No retired word is in the docs, the change notes, the starter files or a
 // string of the program. names.Words is the list.
 //
@@ -64,40 +110,93 @@ func shipsStrings(p string) bool {
 // and looks for a part of it that is not there.
 func TestNoRetiredWordInWhatPeopleRead(t *testing.T) {
 	t.Parallel()
-	tree, err := treeOnce()
-	if err != nil {
-		t.Fatal(err)
-	}
-	refused, fset := refusedWord(), token.NewFileSet()
-	docs, literals := 0, 0
-	for p, f := range tree {
-		switch {
-		case readWhole(p):
-			docs++
-			text := string(f.Data)
-			for _, at := range refused.FindAllStringIndex(text, -1) {
-				t.Errorf("%s:%d: %q is a retired word (%s)", p, 1+strings.Count(text[:at[0]], "\n"), text[at[0]:at[1]], wordsFile)
-			}
-		case shipsStrings(p):
-			file, err := parser.ParseFile(fset, p, f.Data, parser.SkipObjectResolution)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ast.Inspect(file, func(n ast.Node) bool {
-				lit, ok := n.(*ast.BasicLit)
-				if !ok || lit.Kind != token.STRING {
-					return true
-				}
-				literals++
-				if s, err := strconv.Unquote(lit.Value); err == nil && refused.MatchString(s) {
-					t.Errorf("%s: %q is a retired word (%s)", fset.Position(lit.Pos()), refused.FindString(s), wordsFile)
-				}
-				return true
-			})
+	refused := refusedWord()
+	for _, p := range passages(t) {
+		for _, at := range refused.FindAllStringIndex(p.text, -1) {
+			t.Errorf("%s:%d: %q is a retired word (%s)", p.path, p.line+strings.Count(p.text[:at[0]], "\n"), p.text[at[0]:at[1]], wordsFile)
 		}
 	}
-	if docs < 20 || literals < 1000 {
-		t.Fatalf("read %d documents and %d strings, too few to be the repository's", docs, literals)
+}
+
+// renames is the one section of a doc that types the old names, beside
+// today's.
+const renames = "## Names 0.6 changed"
+
+// oldNames is each line of p that types a command or a flag kernel/retired
+// holds, as "path:line: what to type". A page's own list of the renames is
+// left out, and so is a change note's old name beside today's. SKEIN_PROJECT
+// is in every session of this release, so the program and its docs still say it.
+func oldNames(p passage) []string {
+	as := p.path
+	if shipsStrings(p.path) || path.Ext(p.path) == ".svg" {
+		as = "" // any text of a string or a figure may be a command
+	}
+	lines := strings.Split(p.text, "\n")
+	from := slices.Index(lines, renames)
+	to := len(lines)
+	if from >= 0 {
+		if n := slices.IndexFunc(lines[from+1:], func(l string) bool { return strings.HasPrefix(l, "## ") }); n >= 0 {
+			to = from + 1 + n
+		}
+	}
+	var out []string
+	for _, f := range renamed.In(as, []byte(p.text)) {
+		if from >= 0 && f.Line > from && f.Line <= to {
+			continue
+		}
+		f.Names = slices.DeleteFunc(f.Names, func(n retired.Name) bool {
+			return n.Kind == retired.Env || strings.HasPrefix(p.path, ".changes/") && saysTodays(lines[f.Line-1], n)
+		})
+		if len(f.Names) > 0 {
+			out = append(out, p.path+":"+strconv.Itoa(p.line+f.Line-1)+": "+f.Says())
+		}
+	}
+	return out
+}
+
+// saysTodays is whether line types what replaced n, or the line n is refused
+// with.
+func saysTodays(line string, n retired.Name) bool {
+	return n.New != "" && strings.Contains(line, "`"+names.Tool+" "+n.New+"`") || strings.Contains(line, n.Line())
+}
+
+// No command or flag that kernel/retired holds is typed in what people read.
+//
+// What it costs when this fails: a person types the line skein or its docs
+// gave them, and is refused by the release it came with.
+func TestNoRetiredCommandInWhatPeopleRead(t *testing.T) {
+	t.Parallel()
+	for _, p := range passages(t) {
+		for _, old := range oldNames(p) {
+			t.Error(old)
+		}
+	}
+}
+
+// An old name is found in a doc, a figure, a change note and a string of the
+// program, and passes where it is said beside today's.
+//
+// What it costs when this fails: the test above reads everything and refuses
+// nothing, or refuses the page that tells a person what changed.
+func TestARetiredCommandIsFound(t *testing.T) {
+	t.Parallel()
+	const note, str = ".changes/unreleased/a.yaml", "internal/cli/cmd/a.go"
+	for _, c := range []struct{ path, text, want string }{
+		{"docs/a.md", "One\n`skein park hub`\n", "docs/a.md:8: skein park: now skein agent pause"},
+		{"docs/a.md", renames + "\n`skein park`\n## Next\n`skein up`\n", "docs/a.md:10: skein up: now skein fleet start"},
+		{"docs/a.svg", "<text>skein config show</text>", "docs/a.svg:7: skein config: now skein agent show, or skein kind show of a kind"},
+		{str, "run skein stop --all", str + ":7: skein stop --all: now skein fleet stop"},
+		{str, "skein agent start hub --project acme", str + ":7: skein --project: now --fleet"},
+		{note, "`skein park` waits", note + ":7: skein park: now skein agent pause"},
+		{note, "`skein park` is `skein agent pause`", ""},
+		{note, "`skein status` is not `skein agent send`", note + ":7: skein status: now skein agent, or skein fleet show for the overview"},
+		{str, "`skein park` is `skein agent pause`", str + ":7: skein park: now skein agent pause"},
+		{str, "SKEIN_PROJECT", ""},
+		{"docs/a.md", "`skein agent pause hub`", ""},
+	} {
+		if got := strings.Join(oldNames(passage{c.path, 7, c.text}), "|"); got != c.want {
+			t.Errorf("%s %q: %q, want %q", c.path, c.text, got, c.want)
+		}
 	}
 }
 
