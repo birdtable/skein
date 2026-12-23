@@ -43,7 +43,7 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 | `skein agent brief NAME` | an agent's start context part by part, in tokens: skein's brief and skills, the plugins and skills Claude lists, its tool definitions and system prompt, and the keys that cut each |
 | `skein agent start NAME` | start one agent, or say why it is queued; in a fleet the Engine doesn't look after yet, the others stay off until `skein fleet start` |
 | `skein agent run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
-| `skein agent stop NAME` | stand an agent down once its work is pushed |
+| `skein agent stop NAME` | stand an agent down once its work is pushed; refused over unsaved work, exit 5, it says what the check answered and the two ways on: pause it with its work as it is, or have it save |
 | `skein agent stop A B C` | stand several agents down, each checked on its own |
 | `skein agent stop --team T` | stand a team's running agents down, its lead last |
 | `skein agent pause NAME` | close an idle agent now, keeping its worktree and conversation; `--wait 3m` gives it longer than its 20 s on a loaded machine, and a park the Engine took and did not answer goes on in the Engine |

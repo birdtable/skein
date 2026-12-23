@@ -511,7 +511,8 @@ func stopCmd() *cobra.Command {
 		Short: "Stand an agent, several or a team down, refusing unsaved work",
 		Long: names.Expand(`Asks the session to stand down through its runtime, waits until it is settled,
 then checks its worktree. A dirty tree or unpushed commits are refused, with
-what is unsaved, and the agent is left running (R3). Only a clean, pushed,
+what the check answered and the line that pauses it with its work as it is, and
+the agent is left running (R3). Only a clean, pushed,
 settled session is closed through its launcher, and its scratch and tmp
 untouched for [disk] scratch_days goes as {prune} takes it. Nothing is typed into it, and
 it is never killed. A session that runs where no launcher of skein's holds it

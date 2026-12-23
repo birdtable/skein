@@ -58,15 +58,6 @@ func sentCause(err error) reasons.Token {
 	return ""
 }
 
-// stopCause is the cause of a stop the worker refused, from its last action:
-// unsaved work, where its reason is R3's, and "" for any other.
-func stopCause(last spec.EngineAction) reasons.Token {
-	if strings.HasPrefix(last.Reason, r3Before) && strings.HasSuffix(last.Reason, r3After) {
-		return reasons.CauseUnsavedWork
-	}
-	return ""
-}
-
 // parkCause is the cause of a refused park of a, as fl last read it: an
 // agent that is not idle, and "" for any other.
 func parkCause(fl *crew, a plan.Agent) reasons.Token {

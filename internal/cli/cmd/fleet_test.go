@@ -375,7 +375,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	// G-624: a command chose its home; a refused stop leaves that as it is
 	commandBinding(t, r.Session)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "left running: 1 changed path not committed (R3)") || closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not stopped: unsaved work\n            1 changed path not committed\n") || closes() != 0 {
 		t.Fatalf("dirty: exit %d closes %d\n%s", code, closes(), out)
 	}
 	wantAccountBy(t, bound.AccountByCommand)
