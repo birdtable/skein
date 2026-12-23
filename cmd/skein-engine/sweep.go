@@ -9,11 +9,11 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/retain"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // sweepRule is a fleet's rule for its database's detail, read as the Engine

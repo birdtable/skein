@@ -450,7 +450,7 @@ funny. The CLI can't.
                            drawn by go-console
     internal/formation/    domain/roster's names, forwarded until their last reader takes them there
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
-    internal/registry/     the fleets on the machine: a name and a file each
+    internal/facts/registry/  the fleets on the machine: a name and a file each
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
                            kind's max, the phase, the machine cap, memory, the disk, the account
     internal/domain/words/ a missing access as one finding text, for doctor and the plan

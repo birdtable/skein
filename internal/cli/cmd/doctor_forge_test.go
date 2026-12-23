@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // doctor counts the agents' calls of the forge in the last hour, REST, GraphQL and what
