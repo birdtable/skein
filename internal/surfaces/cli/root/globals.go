@@ -36,7 +36,7 @@ const (
 // globalFlags gives root the flags every command takes, but for --help.
 func globalFlags(root *cobra.Command) {
 	f := root.PersistentFlags()
-	f.String("file", rosterName, "The formation file (env: SKEIN_FILE)")
+	f.String("file", rosterName, "The fleet's skein.toml (env: SKEIN_FILE)")
 	f.String(flagFleet, "", "A registered fleet, wherever this runs (env: SKEIN_FLEET)")
 	f.BoolP(flagDryRun, "n", false, "Say what would happen, and change nothing")
 	f.BoolP(flagQuiet, "q", false, "Leave out the lines on the way: a run that did it all says how it ended")

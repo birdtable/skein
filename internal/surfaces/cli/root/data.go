@@ -13,7 +13,7 @@ func dataCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   names.Data,
-		Short: "The record's health: its size, its last backup and whether it answers",
+		Short: "The record's size, last backup and whether it answers",
 		Long: names.Expand(`Says each database the Engine holds, its size and how old its newest backup
 is. It asks nothing and changes nothing. Only the Engine opens the databases,
 so a person's command starts a stopped Engine and says so; an agent's says the

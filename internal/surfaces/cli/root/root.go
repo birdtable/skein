@@ -317,8 +317,9 @@ func exitLine() string { return "Exit codes, docs/exit-codes.md:\n" + ending.Sum
 
 // The groups help lists: what a person comes for, then the rest.
 const (
-	groupMain = "main"
-	groupMore = "more"
+	groupMain   = "main"
+	groupMac    = "mac"
+	groupAgents = "agents"
 )
 
 func newRoot(version, commit string) *cobra.Command {
@@ -336,9 +337,9 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
   skein {status}                 every agent and its state
-  skein {up}             start what is missing or crashed
+  skein {up}           start what is missing or crashed
 
-`) + exitLine(),
+`) + verbsMark + "\n\n" + renamedBlock() + "\n\n" + exitLine(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          unknownCommand,
@@ -390,23 +391,27 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 		}
 		return resolveRoster(c)
 	}
-	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"}, &cobra.Group{ID: groupMore, Title: "more"})
+	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"},
+		&cobra.Group{ID: groupMac, Title: "this computer"}, &cobra.Group{ID: groupAgents, Title: "for agents"})
 	globalFlags(root)
 	addCommands(root, version, commit)
 	wireAgentJSON(root)
 	wireRunJSON(root)
-	root.CompletionOptions.HiddenDefaultCmd = true
 	// The help flag, the help command and completion are the tree's own, made
 	// here before Execute's WithoutBuiltins turns cobra's off: the help
-	// command hidden, completion hidden and answered as it always was.
+	// command hidden, completion shown with what is this machine's.
 	root.InitDefaultHelpFlag()
 	root.InitDefaultCompletionCmd()
 	root.InitDefaultHelpCmd()
 	for _, c := range root.Commands() {
-		if c.Name() == "help" {
+		switch c.Name() {
+		case "help":
 			c.Hidden = true
+		case "completion":
+			c.GroupID = groupMac
 		}
 	}
+	root.Long = strings.Replace(root.Long, verbsMark, verbsBlock(root), 1)
 	return root
 }
 

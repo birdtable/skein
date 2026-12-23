@@ -50,7 +50,7 @@ func commandOf(args []string) string {
 	return args[0]
 }
 
-// helpCommands are the commands skein's help lists: those of skein --help, under COMMANDS and MORE,
+// helpCommands are the commands skein's help lists: those of skein --help, under their groups,
 // and the verbs each of them lists in its own.
 func helpCommands(t *testing.T) []string {
 	t.Helper()
@@ -128,8 +128,8 @@ var heldBy = map[string]map[string]string{
 	"": {"--file": "TestTheRosterIsChosenInTheOrderTheCodeSays", "--fleet": "TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69"},
 	"agent start": {
 		"--account": "TestAccountFlagPutsAStartOnThatHome", "--apply": "TestAStartIsListedWithItsHomeThenStartedByApply",
-		"--branch": "TestStartRefusesWhatItCannotDoWithTheCodeThatSaysSo", "--fresh": "TestFreshStartsANewSessionThoughAConversationExists",
-		"--json": "TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt", "--past-limit": "TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo",
+		"--fresh": "TestFreshStartsANewSessionThoughAConversationExists",
+		"--json":  "TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt", "--past-limit": "TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo",
 	},
 	"agent run": {
 		"--account": "TestAnAgentMayNotGivePastLimitOrAccount", "--apply": "TestRunStartsAnInstanceOfAKindToldItsTask",
@@ -147,11 +147,10 @@ var heldBy = map[string]map[string]string{
 // knownUnheld are the first-half flags no row and no test holds, each with why. The list
 // only shrinks: knownUnheldMax is how long it may be.
 var knownUnheld = map[string]string{
-	"agent run --branch": "run refuses it, and no row holds the refusal",
-	"fleet init --pin":   "no row or test runs init with --pin",
+	"fleet init --pin": "no row or test runs init with --pin",
 }
 
-const knownUnheldMax = 2
+const knownUnheldMax = 1
 
 // testLiterals is each function of the package's tests by name and the string literals in its
 // body, and, for each function, the Test functions whose bodies refer to it by name.

@@ -11,7 +11,7 @@ import (
 )
 
 // readsFlagRows are the flags and variables of the commands that only read:
-// status, report, usage, version, hook list, config show and diff, and check,
+// status, report, usage, version, config show and diff, and check,
 // each with its default and its effect, held through the binary in a folder and
 // a home of its own. None writes a file, so none names one. A person's report
 // or usage starts a stopped Engine, so those rows have one of their own, which
@@ -46,16 +46,11 @@ var readsFlagRows = []flagRow{
 		stdout: []string{"tokens over the last 24h and 7d", "ceiling", "unread"}, stderr: []string{"tokens unread: skein-engine's rows"}},
 	{name: "usage --json is the report", engine: true, args: []string{"fleet", "usage", "--json", "--file", "skein.toml"}, flags: []string{"--json"}, files: roster(),
 		stdout: []string{`"day_window": "24h"`, `"week_window": "7d"`, `"day": {`, `"tokens": 0`}},
-	{name: "usage --resources is not built", args: []string{"fleet", "usage", "--resources"}, flags: []string{"--resources"},
-		code: 1, stdout: []string{"skein fleet usage --resources is not built"}},
 
 	{name: "version prints the version", args: []string{"version", "--file", "skein.toml"}, flags: []string{"--file"},
 		stdout: []string{"skein  v"}},
 	{name: "version --json is the machine-readable form", args: []string{"version", "--json"}, flags: []string{"--json"},
 		stdout: []string{`"schema": 1`, `"version": "v`, `"commit"`}},
-
-	{name: "hook list is not built", args: []string{"hook", "list", "--file", "skein.toml"}, flags: []string{"--file"},
-		code: 1, stdout: []string{"skein hook list is not built"}},
 
 	{name: "config show prints the effective config", args: []string{"agent", "show", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"builder  kind builder", "account"}},
@@ -105,9 +100,7 @@ func readsEnvRows() []flagRow {
 	}
 	rows = append(rows,
 		flagRow{name: "version ignores SKEIN_FLEET", args: []string{"version", "--json"}, flags: []string{"--json"},
-			env: map[string]string{"SKEIN_FLEET": "ghost"}, stdout: []string{`"commit"`}},
-		flagRow{name: "hook list ignores SKEIN_FLEET", args: []string{"hook", "list", "--file", "skein.toml"}, flags: []string{"--file"},
-			env: map[string]string{"SKEIN_FLEET": "ghost"}, code: 1, stdout: []string{"not built"}})
+			env: map[string]string{"SKEIN_FLEET": "ghost"}, stdout: []string{`"commit"`}})
 	return rows
 }
 

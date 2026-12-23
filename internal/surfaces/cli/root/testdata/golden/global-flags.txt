@@ -1,6 +1,6 @@
 --debug                                         Say on stderr how long each read and call took
 -n --dry-run                                    Say what would happen, and change nothing
---file                                          The formation file (env: SKEIN_FILE) (skein.toml)
+--file                                          The fleet's skein.toml (env: SKEIN_FILE) (skein.toml)
 --fleet                                         A registered fleet, wherever this runs (env: SKEIN_FLEET)
 -h --help                                       Help for skein
 --no-color                                      Print no color (env: NO_COLOR)

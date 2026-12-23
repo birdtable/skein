@@ -19,12 +19,14 @@ import (
 // noun gives c, which lists, its list said in full and its verbs.
 func noun(c *cobra.Command, verbs ...*cobra.Command) *cobra.Command {
 	list := &cobra.Command{
-		Use:    names.List,
-		Short:  "The list, as " + names.Tool + " " + c.Name() + " alone gives it",
-		Long:   strings.Replace(c.Long, "\n  "+names.Tool+" "+c.Name()+"\n", "\n  "+names.Tool+" "+c.Name()+" "+names.List+"\n", 1),
-		Hidden: c.Name() != names.Fleet, // fleet list is the name projects has now
-		Args:   cobra.NoArgs,
-		RunE:   c.RunE,
+		Use:   names.List,
+		Short: "The list, as " + names.Tool + " " + c.Name() + " alone gives it",
+		Long:  strings.Replace(c.Long, "\n  "+names.Tool+" "+c.Name()+"\n", "\n  "+names.Tool+" "+c.Name()+" "+names.List+"\n", 1),
+		Args:  cobra.NoArgs,
+		RunE:  c.RunE,
+	}
+	if c.Name() == names.Fleet {
+		list.Short = "The fleets on this computer"
 	}
 	c.Flags().VisitAll(func(f *pflag.Flag) { list.Flags().AddFlag(f) })
 	c.Args = verbOf
@@ -104,7 +106,7 @@ func kindsCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   names.Kind,
-		Short: "The kinds of agent the fleet can run, and where each is declared",
+		Short: "The kinds of agent, and where each is declared",
 		Long: names.Expand(`Each kind an agent can be of: the fleet's own, a file under kinds, and skein's
 starters. It only reads.
 
@@ -156,7 +158,7 @@ func overviewCmd() *cobra.Command {
 	var o cmd.StatusOptions
 	c := &cobra.Command{
 		Use:   names.Last(names.Overview),
-		Short: "The fleet's agents and their states, and the machine they run on",
+		Short: "The fleet's agents, their states and their machine",
 		Long: names.Expand(`Each agent in the roster's order with its state, as {status} says it, then the
 machine the fleet runs on. It only reads.
 
@@ -174,7 +176,7 @@ func downCmd() *cobra.Command {
 	var o cmd.StopOptions
 	c := acts(&cobra.Command{
 		Use:   names.Last(names.Down),
-		Short: "Stand every agent down, refusing unsaved work",
+		Short: "Close every agent once its work is saved and pushed",
 		Long: names.Expand(`Asks every running agent at once to stand down, except the one that ran the
 command, then closes each as {stop} NAME does, the agents that report to a lead
 before the lead. An agent with unsaved work is refused, with what the stop check
@@ -204,7 +206,7 @@ so no round starts it again. The next {up} releases every hold.
 func forgetCmd() *cobra.Command {
 	return asks(&cobra.Command{
 		Use:   names.Last(names.Forget) + " <fleet>",
-		Short: "Drop a fleet from the list, leaving its files and state",
+		Short: "Take a fleet off this computer's list; files stay",
 		Long: names.Expand(`Removes the fleet's entry in the machine's registry and nothing else: its
 skein.toml, its state folder and its worktrees stay. {init} in its folder
 brings it back. It asks first; with no terminal and no --yes it exits 2.
@@ -226,7 +228,7 @@ func historyCmd() *cobra.Command {
 	var check bool
 	c := &cobra.Command{
 		Use:   names.Last(names.History),
-		Short: "Check the fleet's ledger as the Engine keeps it, with --check",
+		Short: "Check the ledger the Engine keeps, with --check",
 		Long: names.Expand(`With --check it asks skein-engine for the fleet's ledger, as the Engine keeps it
 in the fleet's database, and checks each machine's chain on its own: every
 line's digest is its payload's, and every line is chained to the one before it.
@@ -263,7 +265,7 @@ func showCmd(kind bool) *cobra.Command {
 	o := cmd.ConfigOptions{Kind: kind}
 	c := &cobra.Command{
 		Use:   names.Last(path) + " <" + of + ">",
-		Short: "Its effective config, each value with the file and line it came from",
+		Short: "Its config, each value with its file and line",
 		Long: `An agent's settings come from machine.toml, skein.toml's [defaults], its
 kind's kinds/<kind>.toml and its own agents/<name>.toml, the most specific
 winning and the strictest limit holding. This is every value set for the ` + of + `,
@@ -288,7 +290,7 @@ func diffCmd() *cobra.Command {
 	var o cmd.ConfigOptions
 	c := &cobra.Command{
 		Use:   names.Last(names.Diff) + " <agent>",
-		Short: "The effective config against the one the agent started with",
+		Short: "Its settings against the ones it started with",
 		Long: names.Expand(`Each field that changed since the agent's last start, by the hash the start
 recorded, and what it takes: the next compaction, a restart and resume, or a
 fresh start, the next round, for idle_timeout, or the next
@@ -311,7 +313,7 @@ func floorCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   names.Last(names.Floor) + " <agent>",
-		Short: "What a start puts in the agent's context before any work, by part",
+		Short: "What a start tells it",
 		Long: names.Expand(`The agent's start context, part by part: skein's brief and skills, the
 plugins and the config home's skills the runtime lists, and the runtime's own
 tool definitions and system prompt, each in tokens, estimated as the bytes over

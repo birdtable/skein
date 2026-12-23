@@ -2,26 +2,12 @@ package usage
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// usage --resources answers that it is not built, as a typed value naming
-// the command.
-//
-// What it costs when this fails: skein fleet usage --resources prints an empty
-// table and exits 0, and a person reads it as nothing used.
-func TestResourcesSaysItIsNotBuilt(t *testing.T) {
-	t.Parallel()
-	var nb *NotBuiltError
-	if err := Resources(context.Background()); !errors.As(err, &nb) || nb.Command != "fleet usage --resources" || err.Error() != "fleet usage --resources is not built" {
-		t.Errorf("%v", err)
-	}
-}
 
 // engine answers with the rows it holds, and remembers what it was asked.
 type engine struct {

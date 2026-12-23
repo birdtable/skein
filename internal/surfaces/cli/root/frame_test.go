@@ -120,25 +120,28 @@ func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:parallel
 	}
 }
 
-// Help lists what a person comes for, then the rest, and never help or
-// completion.
+// Help lists what a person comes for, then this machine's, then what agents
+// run, and never help.
 func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
-	var main, more []string
+	var main, mac, agents []string
 	for _, c := range newRoot("", "").Commands() {
 		switch c.GroupID {
 		case groupMain:
 			main = append(main, c.Name())
-		case groupMore:
-			more = append(more, c.Name())
+		case groupMac:
+			mac = append(mac, c.Name())
+		case groupAgents:
+			agents = append(agents, c.Name())
 		}
 		if c.Name() == "help" && !c.Hidden {
 			t.Errorf("`%s` is listed in help", c.Name())
 		}
 	}
 	wantMain := []string{names.Fleet, names.Team, names.Agent, names.Kind, names.Engine}
-	wantMore := []string{names.Doctor, names.Prune, names.Data, names.Job, names.Log, names.Warm, names.Assign, names.Version}
-	if !sameSet(main, wantMain) || !sameSet(more, wantMore) {
-		t.Errorf("help lists %v, then %v", main, more)
+	wantMac := []string{names.Doctor, names.Prune, names.Data, names.Version, "completion"}
+	wantAgents := []string{names.Job, names.Log, names.Warm, names.Assign} // warm and assign hidden
+	if !sameSet(main, wantMain) || !sameSet(mac, wantMac) || !sameSet(agents, wantAgents) {
+		t.Errorf("help lists %v, then %v, then %v", main, mac, agents)
 	}
 }
 
@@ -341,7 +344,7 @@ func TestEverySubcommandsHelpIsItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	walk(hook, []string{names.Hook})
-	for _, want := range [][]string{names.Argv(names.Show), names.Argv(names.KindShow), names.Argv(names.Up), {names.Hook, names.HookList}, {names.Hook, "claude"}} {
+	for _, want := range [][]string{names.Argv(names.Show), names.Argv(names.KindShow), names.Argv(names.Up), {names.Hook, "claude"}} {
 		if !slices.ContainsFunc(paths, func(p []string) bool { return slices.Equal(p, want) }) {
 			t.Errorf("no `skein %s` to ask for help", strings.Join(want, " "))
 		}
@@ -447,7 +450,7 @@ func TestTheEnginesHelpLine(t *testing.T) { //nolint:paralleltest // builds the 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "Engine: skein's background service; it runs while your agents do"; engine.Short != want {
+	if want := "skein's background service; runs while your agents do"; engine.Short != want {
 		t.Errorf("skein engine's help line is %q, want %q", engine.Short, want)
 	}
 }
@@ -528,7 +531,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 // would do, and every `skein assign` refuses.
 func TestANotBuiltCommandsHelpSaysSoFirst(t *testing.T) {
 	r := newRoot("", "")
-	for _, at := range [][]string{{names.Assign}, {names.Hook, names.HookList}} {
+	for _, at := range [][]string{{names.Assign}} {
 		c, _, err := r.Find(at)
 		if err != nil {
 			t.Fatal(err)
