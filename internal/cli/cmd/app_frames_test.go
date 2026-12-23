@@ -121,7 +121,7 @@ func TestThisComputerIsThePages(t *testing.T) {
 		dataRowOf([]spec.DatabaseGrowth{{Database: "fleet-acme", Bytes: 1_200_000_000, At: now}},
 			backupsRead{found: map[string]spec.DatabaseBackup{"fleet-acme": {Taken: now.Add(-2 * time.Hour)}}}, now),
 		permissionsRow([]modeFleet{{name: "acme", agents: map[string][]string{"bypassPermissions": make([]string, 28)}}}),
-		floorRow(&DoctorFloor{Path: "/etc/claude-code/managed-settings.json"}, 28, fs.ErrNotExist),
+		floorRow(&DoctorFloor{Path: "settings.json"}, 28, fs.ErrNotExist),
 	}
 	f := drawFrame(t, 0, rows)
 	pageframe.Same(t, "7.3", f)
