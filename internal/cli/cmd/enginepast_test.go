@@ -44,7 +44,7 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps Engin
 		t.Fatal(err)
 	}
 	d := paths.Dirs{Home: p.home, State: isolate.TempDir(t), Config: isolate.TempDir(t)}
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	was := ui.Run
 	t.Cleanup(func() { ui.Run = was })
 	for _, c := range []struct {
@@ -112,7 +112,7 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps Engin
 // What it costs when this fails: a person waits out a start with no word of
 // what the wait was.
 func TestAnActingCommandSaysTheEngineStarted(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and launchd
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
 	engineHere(t, &fakeDoor{}, unit)
 	dryRun(t, false)
@@ -199,7 +199,7 @@ func TestAReadGoesOnWhereTheEngineCantBeStarted(t *testing.T) { //nolint:paralle
 		t.Fatal(err)
 	}
 	d := paths.Dirs{Home: p.home, State: isolate.TempDir(t), Config: isolate.TempDir(t)}
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	engineHere(t, &fakeDoor{}, &fakeEngineUnit{stateErr: errors.New("no session")})
 	swap(t, &EngineJobHistory, func(string) spec.JobHistory { return wakeJobs{unit: &fakeEngineUnit{}} })
 	for _, c := range []struct {

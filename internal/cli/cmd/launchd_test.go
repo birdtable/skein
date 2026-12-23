@@ -164,7 +164,7 @@ func ownsAcme(t *testing.T, file string) {
 // wakes an agent on a message or restarts one, and doctor doesn't say so.
 func TestDoctorReadsTheEnginesLaunchdAgent(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	bin := filepath.Join(isolate.TempDir(t), "skein")
 	if err := os.WriteFile(bin, []byte("old"), 0o700); err != nil {
@@ -222,9 +222,9 @@ func TestDoctorReadsTheEnginesLaunchdAgent(t *testing.T) {
 // skein engine run, which skein no longer has, and ends at every start, so
 // no fleet's watch runs and nothing says why; or a unit is pointed at a
 // program that is not there and dies at every login.
-func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
+func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere, skeinPath and con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	bin := aBinary(t)
 	runsAs(t, bin)
@@ -296,9 +296,9 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 //
 // What it costs when this fails: the owner's say never reaches the unit the
 // service manager reads.
-func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
+func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere, skeinPath and con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	bin := aBinary(t)
 	runsAs(t, bin)
@@ -352,7 +352,7 @@ func onlyLoginItem(w []string) bool {
 // rounds, every login and after every crash, and nothing says so.
 func TestDoctorNamesAUnitThatRunsACandidate(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	dryRun(t, false)
 	dirs := map[string]string{"installed": realOf(t, t.TempDir()), "candidate": realOf(t, t.TempDir())} // /var is /private/var on a Mac
@@ -382,7 +382,7 @@ func TestDoctorNamesAUnitThatRunsACandidate(t *testing.T) {
 // "spawn scheduled", while every sign but launchctl print says it runs.
 func TestAWatchRefusedByCodeSigningIsKickstartedOnceMore(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	dryRun(t, false)
 	bin := filepath.Join(isolate.TempDir(t), "skein")
@@ -433,7 +433,7 @@ func TestAWatchRefusedByCodeSigningIsKickstartedOnceMore(t *testing.T) {
 // the refusal warns for good, and every up kickstarts a running watch.
 func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	dryRun(t, false)
 	bin := filepath.Join(isolate.TempDir(t), "skein")
@@ -480,7 +480,7 @@ func TestAFleetStartNeverTouchesTheEnginesUnit(t *testing.T) {
 	}{{"", true}, {"builder-2", true}, {"", false}} {
 		t.Run(fmt.Sprintf("by %q, loaded %t", c.who, c.loaded), func(t *testing.T) {
 			p := newProject(t, fmt.Sprintf(twoAgents, 2))
-			swap(t, &launchdHere, true)
+			swap(t, &loginServiceHere, true)
 			onlyTheFake(t)
 			bin := filepath.Join(isolate.TempDir(t), "skein")
 			if err := os.WriteFile(bin, []byte("old"), 0o700); err != nil {

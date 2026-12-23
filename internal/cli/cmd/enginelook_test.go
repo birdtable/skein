@@ -42,7 +42,7 @@ func (l engineLooks) Jobs(context.Context) (spec.EngineJobs, error) {
 func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineLooks and the clock
 	now := time.Date(2026, 12, 10, 13, 5, 0, 0, time.Local)
 	swap(t, &engineLookClock, func() time.Time { return now })
-	swap(t, &launchdHere, false) // no login service: start at login is off, whatever system this is
+	swap(t, &loginServiceHere, false) // no login service: start at login is off, whatever system this is
 	swap(t, &countFleet, func(_ context.Context, _ paths.Dirs, name string) (contract.Count, error) {
 		if name == "ops" {
 			return contract.Count{}, errors.New("its file does not open: ops.toml")

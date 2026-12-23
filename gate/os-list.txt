@@ -87,24 +87,15 @@ internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
 internal/cli/cmd/doctor_floor.go name-darwin 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/doctor_floor.go name-linux 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/doctor_floor.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/doctor_floor.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/engineatlogin.go value-ManagerLaunchd 3 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/engineatlogin.go value-launchdHere 2 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/enginelog.go import-signal 1 - proc.StopContext takes its place, or go-console leaves an interrupt alone
-internal/cli/cmd/engineprogram.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/engineprogram.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/engineself.go value-launchdHere 3 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/enginestart.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/launchd.go value-ManagerSystemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/launchd.go value-launchdHere 3 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/launchd.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/launchd_down.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/launchd_down.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/machinesteps.go end-exe 1 - go-proc's proc says which program a file name means
-internal/cli/cmd/machinesteps.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
-internal/cli/cmd/status_down.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/watchhost.go value-systemdHere 4 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/domain/gate/dir/cd.go value-SystemWindows 1 - go-shell answers whether a path is from a root in its System
 internal/domain/gate/dir/dir.go value-SystemWindows 2 - go-shell gives this machine's System and Dialect, and what runs a line in it

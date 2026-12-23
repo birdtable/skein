@@ -146,7 +146,7 @@ func (o *oldUnits) Remove(_ context.Context, label string) error {
 func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment, and it swaps the login service
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	d := envDirs(t)
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	dryRun(t, false)
 	unit := "dev.skein.acme"
 	units := &oldUnits{runs: map[string]string{unit: "/opt/skein/bin/skein"}}
@@ -190,7 +190,7 @@ func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:parall
 // init, is not told the floor is missing.
 func TestAStartsDryRunSaysTheFloorAsInitDoes(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment, and it swaps the system and the dry run
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	swap(t, &systemdHere, false)
 	swap(t, &launchd, func() spec.Service { return &oldUnits{} })
 	fl, code := startFleet(t.Context(), p.file)

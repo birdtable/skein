@@ -82,7 +82,7 @@ func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	if errors.Is(err, engine.ErrNoProgram) {
 		con.Info("%s", con.Attn(err.Error()))
 	}
-	if !launchdHere {
+	if !loginServiceHere {
 		return false
 	}
 	con.Info("%s", con.Note(loginItemLine())) // starting at boot is off, and turning it on is a person's step (R6)

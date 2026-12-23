@@ -124,7 +124,7 @@ func nameTaken(e registry.Entry, file string) error {
 // longer has at every login. Only a unit that runs skein is one, one that
 // can't be read is left, and a failure is said and stops no start.
 func dropOldUnit(ctx context.Context, project string) {
-	if !launchdHere {
+	if !loginServiceHere {
 		return
 	}
 	l := launchd()

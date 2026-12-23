@@ -26,7 +26,7 @@ func (unreadUnit) UnitProgram(string) (string, error) { return "", errors.New("n
 func TestACommandThatNeedsNoEngineNeverStartsIt(t *testing.T) { // serial: it swaps EngineDoor, launchd and the Engine's readers
 	p := newProject(t, asleepRoster)
 	d := paths.Dirs{Home: p.home, State: isolate.TempDir(t), Config: isolate.TempDir(t)}
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	swap(t, &EngineLooks, func(string) spec.EngineLook { return engineLooks{err: spec.ErrEngineDown} })
 	swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{} })
 	for _, c := range []struct {

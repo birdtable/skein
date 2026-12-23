@@ -31,12 +31,12 @@ func (w *waitDoor) Await(ctx context.Context, by time.Time) error {
 // engine start has the service manager start a stopped Engine, waits for
 // its socket up to the contract's limit and lists what it resumed; a dry
 // run starts nothing (R1), and an agent is refused.
-func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
+func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, loginServiceHere and con.DryRun()
 	p := newProject(t, asleepRoster)
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	list := &memoryFleets{have: []spec.Fleet{{Name: "acme", File: p.file}}}
 	swap(t, &Engine.List, func(string) spec.FleetList { return list })
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	run := func(t *testing.T, door *waitDoor, unit *fakeEngineUnit, dry bool, who string) (string, int) {
 		t.Helper()
 		engineHere(t, door.fakeDoor, unit)

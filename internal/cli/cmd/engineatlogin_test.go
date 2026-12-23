@@ -42,7 +42,7 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 			door := &fakeDoor{}
 			engineHere(t, door, unit)
 			programHere(t, door, nil)
-			swap(t, &launchdHere, true)
+			swap(t, &loginServiceHere, true)
 			dryRun(t, c.dry)
 			d := paths.Dirs{State: t.TempDir(), Config: t.TempDir()}
 			out, code := capture(t, func() int { return engineAtLogin(t.Context(), d, c.who, c.on) })

@@ -65,7 +65,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 // read it.
 func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 	l := launchd()
-	if !launchdHere || l == nil {
+	if !loginServiceHere || l == nil {
 		return "", spec.ServiceJob{}, 0
 	}
 	label := l.EngineLabel()

@@ -17,10 +17,9 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 )
 
-// launchdHere is whether this machine runs a watch under a login service:
-// launchd on macOS, systemd's user manager on Linux (watchhost.go), as
-// UseService reads it from the Service.
-var launchdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
+// loginServiceHere is whether this machine has a login service that skein's
+// Engine can run under, whichever it is, as UseService reads it from the Service.
+var loginServiceHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
 // Service is the Engine's host, launchd here, as cmd/skein wires it.
 var Service spec.Service
@@ -30,7 +29,7 @@ var Service spec.Service
 func UseService(s spec.Service) {
 	Service = s
 	m := s.Manager()
-	launchdHere, systemdHere = m != spec.ManagerNone, m == spec.ManagerSystemd
+	loginServiceHere, systemdHere = m != spec.ManagerNone, m == spec.ManagerSystemd
 }
 
 var launchd = func() spec.Service { return Service } //nolint:gochecknoglobals // a test swaps the Engine's host
@@ -39,7 +38,7 @@ var launchd = func() spec.Service { return Service } //nolint:gochecknoglobals /
 // not handed to the Engine, or the Engine not loaded or not running, while
 // the roster has agents.
 func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
-	if !launchdHere || file == "" {
+	if !loginServiceHere || file == "" {
 		return nil
 	}
 	if _, err := os.Stat(file); err != nil {
