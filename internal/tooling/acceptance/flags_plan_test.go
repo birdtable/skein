@@ -104,14 +104,24 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 
 // dropRounds takes out of a state folder's tree what the Engine's rounds of
 // tidy write beside any command: its database, its watch's log and when its
-// last round ran.
+// last round ran, with the temp file that is written through.
 func dropRounds(files map[string]string) {
 	for p := range files {
-		switch filepath.ToSlash(p) {
+		rel := filepath.ToSlash(p)
+		switch rel {
 		case "skein/tidy/fleet.duckdb", "skein/tidy/fleet.duckdb.wal", "skein/tidy/watch.log", "skein/tidy/last-round":
 			delete(files, p)
 		}
+		if name, ok := strings.CutPrefix(rel, "skein/tidy/"); ok && lastRoundTemp(name) {
+			delete(files, p)
+		}
 	}
+}
+
+// lastRoundTemp is whether base is the temp file a round writes last-round
+// through, there for a moment before it takes that name.
+func lastRoundTemp(base string) bool {
+	return strings.HasPrefix(base, ".last-round.") && strings.HasSuffix(base, ".tmp") && !strings.Contains(base, "/")
 }
 
 // --capacity with a profile in machine.toml prints the profile's table, and a
