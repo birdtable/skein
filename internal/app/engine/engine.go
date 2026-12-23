@@ -51,13 +51,14 @@ func ProgramAt(program string, runnable func(string) bool) (string, error) {
 // Moving is whether setup writes the Engine's unit again: svc has it
 // installed, and its file at path is not unit. unread is what telling the
 // unit failed on: with ErrNoProgram an installed unit is left as it is,
-// said in the error, and with no unit installed nothing is moved.
+// said in the error, and with no unit installed nothing is moved. Where no
+// login service runs the error is spec.ErrNoLoginService: no unit runs there.
 func Moving(ctx context.Context, svc spec.Service, path string, unit spec.ServiceUnit, unread error) (bool, error) {
 	label := svc.EngineLabel()
 	job, err := svc.State(ctx, label)
 	switch {
-	case errors.Is(err, spec.ErrNoLoginService): // no unit runs where none does
-		return false, nil
+	case errors.Is(err, spec.ErrNoLoginService):
+		return false, err
 	case err != nil:
 		return false, fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
 	case !job.Installed:
