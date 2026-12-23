@@ -17,7 +17,7 @@ const configSetBuilt = false
 
 // setRoster is one builder whose own file, testdata/config-set's, sets
 // its model and effort.
-const setRoster = `project  = "tidy"
+const setRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2

@@ -97,7 +97,7 @@ func TestATwiceClaimedFolderIsWarnedOfAndRemoveKeepsIt(t *testing.T) {
 		t.Helper()
 		return clitest.RunIn(t, copied, env, args...)
 	}
-	if out := fromCopy("doctor").Out(); !strings.Contains(out, "is claimed by 2 rosters, "+theirs+" and "+ours) || !strings.Contains(out, "give each of them a project name of its own") {
+	if out := fromCopy("doctor").Out(); !strings.Contains(out, "is claimed by 2 rosters, "+theirs+" and "+ours) || !strings.Contains(out, "give each of them a name of its own (fleet = in its skein.toml)") {
 		t.Errorf("doctor from the copy does not warn of the folder both claim:\n%s", out)
 	}
 	r := fromCopy("remove", "scout", "--apply")

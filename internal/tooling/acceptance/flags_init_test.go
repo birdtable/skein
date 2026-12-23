@@ -23,7 +23,7 @@ var initFlagRows = []flagRow{
 	{name: "init --apply refuses over a skein.toml", args: []string{"init", "--project", "tidy", "--apply"}, flags: []string{"--apply"},
 		files: map[string]string{"skein.toml": "kept\n"}, code: 1, stdout: []string{"is there already, and init writes only a new one"}},
 	{name: "init --project with capitals is refused by the check", args: []string{"init", "--project", "Tidy", "--apply"}, flags: []string{"--project"},
-		code: ending.Code(ending.Usage), stderr: []string{`project "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
+		code: ending.Code(ending.Usage), stderr: []string{`fleet "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
 	{name: "init --team 99 is a usage error", args: []string{"init", "--team", "99", "--apply"}, flags: []string{"--team"},
 		code: ending.Code(ending.Usage), stderr: []string{"--team 99: a team here is 1 to 6 agents"}},
 }
@@ -84,7 +84,7 @@ func TestInitsTeamWritesTheGoldenRoster(t *testing.T) {
 func TestInitsDefaultsAreTheFolderAndPinOnePointOne(t *testing.T) {
 	t.Parallel()
 	got := initApplied(t, "acme-site")
-	for _, w := range []string{`project  = "acme-site"`, `skein    = "0.1"`, `repo = "me/acme-site"`} {
+	for _, w := range []string{`fleet    = "acme-site"`, `skein    = "0.1"`, `repo = "me/acme-site"`} {
 		if !strings.Contains(got, w) {
 			t.Errorf("init with no flags lacks %q:\n%s", w, got)
 		}
