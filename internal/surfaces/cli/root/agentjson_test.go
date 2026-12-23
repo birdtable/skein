@@ -99,7 +99,9 @@ func TestARunNamesTheAgentItIsOf(t *testing.T) { //nolint:paralleltest // builds
 		"agent stop hub":                      "hub",
 		"agent stop hub builder-2":            "",
 		"agent pause hub":                     "hub",
-		"agent send hub hello":                "hub",
+		"agent send hub":                      "hub",
+		"agent send hub hello":                "", // the send tells it, once it has read the roster
+		"agent send hub builder-2":            "",
 		"agent send hub --body-file brief.md": "hub",
 		"agent send hub builder-2 noon":       "",
 		"agent send hub builder-2 --held":     "",

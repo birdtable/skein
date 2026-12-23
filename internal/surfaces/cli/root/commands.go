@@ -892,6 +892,8 @@ hold the others, each has its line, and the exit is the first one's that got no
 note, else the first one's that was not woken for it. The last word is the
 text, unless it is an agent of the roster: with names alone, the text is read
 from stdin, which has 10s to end. --body-file - waits for as long as it takes.
+With --body-file or --held every word is a name, and a last one that is no agent
+of the roster is refused, with nothing sent.
 
   skein {send} builder-2 designer "the freeze is at noon"
   git log -1 | skein {send} builder-2 designer

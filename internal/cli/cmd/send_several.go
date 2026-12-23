@@ -32,13 +32,18 @@ func sendWords(ctx context.Context, o SendOptions) int {
 	}
 	if len(to) == 1 {
 		o.Name = to[0]
+		if !o.Held && o.Withdraw == "" { // the one the answer to --json is of
+			ui.Agent.Store(o.Name)
+		}
 		return sendIn(ctx, o)
 	}
 	if o.Decides != "" {
 		return ending.As(ending.Usage, ui.Die("--decides answers the question of one agent: name that agent alone"))
 	}
 	if !o.Held { // the one read of a file or of stdin, for every agent
-		text, _, code := noteText(o)
+		all := o
+		all.Name = strings.Join(to, " ") // the line a refusal gives is for them all
+		text, _, code := noteText(all)
 		if code != 0 {
 			return code
 		}
@@ -48,33 +53,39 @@ func sendWords(ctx context.Context, o SendOptions) int {
 }
 
 // addressed is the agents o.Words names, each once, and o with its text. The
-// last word is the text, except where the send has it from elsewhere or that
-// word is an agent of the roster: the text then comes on stdin.
+// last word is the text, except where that word is an agent of the roster: the
+// text then comes on stdin. Under a flag that leaves no text to type every
+// word is a name, and a last one that is no agent is refused before anything
+// is posted or delivered: it is a text typed beside the flag.
 func addressed(d paths.Dirs, o SendOptions) (to []string, with SendOptions, code int) {
 	to, o.Words = o.Words, nil
-	if !o.Held && o.Withdraw == "" && o.BodyFile == "" {
-		last := to[len(to)-1]
-		named := len(to) == 1
-		if !named && last != "" && !strings.ContainsAny(last, " \t\r\n") && !inbox.Long(last) {
-			t, code := keptTree(d, o.File)
-			if t == nil {
-				return nil, o, code
-			}
-			_, named = t.Formation.Agent(last)
+	last, named := to[len(to)-1], len(to) == 1
+	if !named {
+		if named, code = isAgent(d, o.File, last); code != 0 {
+			return nil, o, code
 		}
-		switch {
-		case !named:
-			to, o.Text = to[:len(to)-1], last
-		case !piped(os.Stdin):
-			return nil, o, ending.As(ending.Usage, ui.Die("the note has no text, %s being an agent's name: %s, or pipe the text in", last,
-				names.Expand(names.Tool+" {send} "+strings.Join(to, " ")+" \"<text>\"")))
-		default:
-			text, err := pipedText(os.Stdin)
-			if err != nil {
-				return nil, o, ending.As(ending.Usage, ui.Die("%v", err))
-			}
-			o.BodyFile, o.read = "-", &text
+	}
+	flag := ""
+	switch {
+	case o.Held:
+		flag = "--held sends no text"
+	case o.BodyFile != "":
+		flag = "--body-file gives the note's text"
+	case o.Withdraw != "":
+		flag = "--withdraw sends no text"
+	}
+	switch {
+	case flag != "" && !named:
+		return nil, o, ending.As(ending.Usage, ui.Die("%s, so every word is an agent's name, and the roster declares no agent called %.40q: nothing was sent", flag, last))
+	case flag != "":
+	case !named:
+		to, o.Text = to[:len(to)-1], last
+	default:
+		text, code := typedOnStdin(to)
+		if code != 0 {
+			return nil, o, code
 		}
+		o.BodyFile, o.read = "-", &text
 	}
 	var once []string
 	for _, n := range to {
@@ -83,6 +94,37 @@ func addressed(d paths.Dirs, o SendOptions) (to []string, with SendOptions, code
 		}
 	}
 	return once, o, 0
+}
+
+// isAgent is whether word is an agent of the roster at file, which a word no
+// name could be is not, with no roster read.
+func isAgent(d paths.Dirs, file, word string) (is bool, code int) {
+	if word == "" || strings.ContainsAny(word, " \t\r\n") || inbox.Long(word) {
+		return false, 0
+	}
+	t, code := keptTree(d, file)
+	if t == nil {
+		return false, code
+	}
+	_, is = t.Formation.Agent(word)
+	return is, 0
+}
+
+// typedOnStdin is the text of a send to the agents of to that was typed none:
+// what stdin holds. A stdin with nothing in it is no text, as a terminal is,
+// and code is the exit the refusal takes.
+func typedOnStdin(to []string) (text string, code int) {
+	if piped(os.Stdin) {
+		var err error
+		if text, err = pipedText(os.Stdin); err != nil {
+			return "", ending.As(ending.Usage, ui.Die("%v", err))
+		}
+	}
+	if text == "" {
+		return "", ending.As(ending.Usage, ui.Die("the note has no text, %s being an agent's name: %s, or pipe the text in", to[len(to)-1],
+			names.Expand(names.Tool+" {send} "+strings.Join(to, " ")+" \"<text>\"")))
+	}
+	return text, 0
 }
 
 // piped is whether f, the run's stdin, is a file or a pipe: a terminal, or no

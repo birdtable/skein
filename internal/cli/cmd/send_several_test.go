@@ -108,10 +108,12 @@ func TestASendWithNoTextReadsStdin(t *testing.T) { //nolint:paralleltest // seri
 	send := func(words ...string) (string, int) {
 		return capture(t, func() int { return Send(SendOptions{File: p.file, Words: words}) })
 	}
-	stdin(t, "")
-	for _, words := range [][]string{{"builder-1"}, {"builder-1", "builder-2"}} {
-		if out, code := send(words...); code != ending.Code(ending.Usage) || !strings.Contains(out, "the note has no text") {
-			t.Errorf("send %v with no input: exit %d, want usage:\n%s", words, code, out)
+	for _, in := range []string{"", "\n"} { // no input at all, and a pipe with nothing in it
+		for _, words := range [][]string{{"builder-1"}, {"builder-1", "builder-2"}} {
+			stdin(t, in)
+			if out, code := send(words...); code != ending.Code(ending.Usage) || !strings.Contains(out, "the note has no text") {
+				t.Errorf("send %v with %q on stdin: exit %d, want usage:\n%s", words, in, code, out)
+			}
 		}
 	}
 	send("builder-1", "rebase")
@@ -119,6 +121,67 @@ func TestASendWithNoTextReadsStdin(t *testing.T) { //nolint:paralleltest // seri
 	send("builder-1", "builder-2")
 	if one, two := heldTexts(t, "builder-1"), heldTexts(t, "builder-2"); one != "rebase|the freeze is at noon" || two != "the freeze is at noon" {
 		t.Errorf("held: builder-1 %q, builder-2 %q", one, two)
+	}
+}
+
+// Under --body-file and --held every word is a name: a text typed beside them,
+// or a last name the roster does not hold, is refused with nothing posted and
+// nobody woken.
+//
+// What it costs when this fails: the file is posted, or the held notes are
+// delivered, to the agents before the stray word, and only then is it refused.
+func TestASendRefusesATextBesideAFlagThatLeavesNone(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, the package's own
+	p := landed(t)
+	n := inbox.Note{ID: "send-0001", At: fleetNow().Add(-time.Minute), From: "hub", Text: "the held one"}
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder-2", n); err != nil {
+		t.Fatal(err)
+	}
+	body := isolate.TempDir(t) + "/brief.md"
+	if err := os.WriteFile(body, []byte("the brief"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, word := range []string{"take the next", "ghost"} {
+		for flag, o := range map[string]SendOptions{"--body-file": {BodyFile: body}, "--held": {Held: true}} {
+			o.File, o.Words = p.file, []string{"builder-2", word}
+			out, code := capture(t, func() int { return Send(o) })
+			if code != ending.Code(ending.Usage) {
+				t.Errorf("send builder-2 %q %s: exit %d, want usage", word, flag, code)
+			}
+			says(t, flag, strings.Join(strings.Fields(out), " "), flag, "no agent called \""+word+"\"", "nothing was sent")
+			if got := heldTexts(t, "builder-2"); got != "the held one" || len(p.starts()) != 0 {
+				t.Errorf("send builder-2 %q %s: held %q, starts %v, want the note left and nobody woken", word, flag, got, p.starts())
+			}
+		}
+	}
+}
+
+// A note too long for one, sent to several, is refused with the line that
+// sends it to them all; and a send tells the one agent it is of, which the
+// answer to --json names, and none where it is of several.
+//
+// What it costs when this fails: the line to run instead names no agent, or a
+// script reads that one agent was refused what was meant for two.
+func TestASendOfSeveralNamesThemAllAndOfOneTellsIt(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run and ui.Agent, the package's own
+	p := stopped(t, "builder-1", "builder-2")
+	was := ui.Agent.Load()
+	t.Cleanup(func() { ui.Agent.Store(was) })
+	for _, c := range []struct {
+		words []string
+		of    string
+		says  string
+	}{
+		{[]string{"builder-1", "builder-2", strings.Repeat("x", 1001)}, "", "agent send builder-1 builder-2 --body-file <file>"},
+		{[]string{"builder-1", strings.Repeat("x", 1001)}, "builder-1", "agent send builder-1 --body-file <file>"},
+		{[]string{"builder-1", "rebase"}, "builder-1", ""},
+	} {
+		ui.Agent.Store("")
+		out, _ := capture(t, func() int { return Send(SendOptions{File: p.file, Words: c.words}) })
+		if got := ui.Agent.Load(); got != c.of {
+			t.Errorf("a send to %v tells it is of %q, want %q", c.words[:len(c.words)-1], got, c.of)
+		}
+		if !strings.Contains(strings.Join(strings.Fields(out), " "), c.says) {
+			t.Errorf("a send to %v does not say %q:\n%s", c.words[:len(c.words)-1], c.says, out)
+		}
 	}
 }
 
