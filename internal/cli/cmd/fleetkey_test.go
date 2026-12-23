@@ -13,7 +13,7 @@ import (
 //
 // What it costs when this fails: a fleet meets the refusal in 0.7 with no
 // word of it before, or every new roster is warned of.
-func TestCheckWarnsOfTheOldProjectKey(t *testing.T) {
+func TestCheckWarnsOfTheOldProjectKey(t *testing.T) { //nolint:paralleltest // serial: capture swaps the session
 	for key, warned := range map[string]bool{"project": true, "fleet": false} {
 		file := filepath.Join(t.TempDir(), "skein.toml")
 		body := key + " = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/tidy\" }\n"
