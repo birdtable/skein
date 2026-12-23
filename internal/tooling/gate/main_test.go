@@ -1,15 +1,20 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/machine"
@@ -17,6 +22,11 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	// a caller gives the name as it asked for it, with Windows's .exe or without
+	if as := filepath.Base(os.Args[0]); as == "skein" || as == proc.LocalFileName("skein") {
+		_, _ = os.Stderr.WriteString(noSkein + "\n") //nolint:forbidigo // the stand-in's own stderr, before any test runs
+		os.Exit(1)
+	}
 	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	code, err := testkit.Main(tests(func() int {
 		var err error
@@ -30,6 +40,27 @@ func TestMain(m *testing.M) {
 		panic(err) // the isolation could not be made or taken down
 	}
 	os.Exit(code)
+}
+
+// noSkein is what this test binary says under the name skein, where testkit.SelfOnPath links it. The
+// Taskfile asks that name for the machine's jobs (skein job --json), and testkit only makes the link:
+// with no answer here, before Main, each ask ran the whole suite again in a plant's folder.
+const noSkein = "the tests' stand-in for skein: it has no jobs and does nothing"
+
+// The program tests find as skein answers at once and runs no test, so the Taskfile reads a machine
+// with no jobs, as on a hosted runner.
+//
+// What it costs when this fails: every task a test runs starts the package's tests over again.
+func TestTheLinkedSkeinRunsNoTest(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
+	defer stop()
+	c := exec.CommandContext(ctx, "skein", "job", "--json")
+	c.Dir, c.Env = isolate.TempDir(t), testkit.Clean(os.Environ())
+	out, err := c.CombinedOutput()
+	if x, ok := errors.AsType[*exec.ExitError](err); !ok || x.ExitCode() != 1 || strings.TrimSpace(string(out)) != noSkein {
+		t.Errorf("skein job --json: %v\n%.600s\nwant exit 1 and %q", err, out, noSkein)
+	}
 }
 
 // tests is the package's own setup and then its tests, run inside Main's

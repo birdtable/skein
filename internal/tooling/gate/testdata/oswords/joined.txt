@@ -1,0 +1,28 @@
+-- p/a.go | path-etc | a constant that holds a word by itself
+package p
+
+const dir = "/et"
+
+const whole = "/etc"
+-- p/b.go | path-etc | a join over another file's constant
+package p
+
+var v = dir + "c/x"
+-- p/c.go | prog-launchctl | a join of literals
+package p
+
+var w = "launch" + ("c" + "tl")
+-- p/d.go | - | a join whose constant is the hit
+package p
+
+var x = whole + "/x"
+-- p/e.go | - | a parameter over the constant's name
+package p
+
+func f(dir string) string { return dir + "c/x" }
+-- p/f_test.go | - | a variable of another package
+package p_test
+
+var dir = "a"
+
+var y = dir + "c/x"
