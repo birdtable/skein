@@ -57,20 +57,45 @@ func (s *told) count(part string) int {
 }
 
 // until waits for ok, read again at each line told, failing t with what
-// was told after a minute.
+// was told after a minute. The signal of the next line is taken before ok is
+// read, so a line told while ok reads wakes it: taken after, it is the signal
+// of the line after that one.
 func (s *told) until(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	deadline := time.After(time.Minute)
-	for !ok() {
+	for {
 		s.mu.Lock()
 		next := s.changed
 		s.mu.Unlock()
+		if ok() {
+			return
+		}
 		select {
 		case <-next:
 		case <-deadline:
 			t.Fatalf("%s did not come within a minute; told:\n%s", what, s)
 		}
 	}
+}
+
+// A line told after until reads what it waits for, and before it waits,
+// wakes it to read again.
+//
+// What it costs when this fails: a test of the workers waits its whole
+// minute and fails for a line it was not woken by (a fleet held, and nothing
+// told after), though the workers did right.
+func TestToldUntilWakesForALineToldWhileItReads(t *testing.T) {
+	t.Parallel()
+	s := newTold()
+	reads := 0
+	s.until(t, "the read after a line told while it read", func() bool {
+		reads++
+		if reads == 1 {
+			s.say("told after the read, before the wait")
+			return false
+		}
+		return true
+	})
 }
 
 // engine runs an engine with c in a short folder of its own until the
