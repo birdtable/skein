@@ -160,8 +160,8 @@ func TestAnInterpreterThatIsNotThereAndAHookThatDoesNothingAreFound(t *testing.T
 }
 
 // On Windows git runs a hook by the last part of its first line's path, with
-// the sh Git for Windows ships, and a program has no executable bit: a
-// wrapper or an .exe on the PATH is the program.
+// the sh Git for Windows ships. A script on the PATH is the program, and a
+// .cmd alone is not: that sh does not run it by the bare name.
 //
 // What it costs when this fails: every seat on Windows is told its hooks
 // can't run for want of /bin/sh while git runs them.
@@ -184,12 +184,18 @@ func TestOnWindowsAHookRunsByItsInterpretersName(t *testing.T) {
 	if got := kinds(h.findings(bare, '\\')); got != want {
 		t.Errorf("nothing on the PATH: %s, want %s", got, want)
 	}
-	full := isolate.TempDir(t)
-	write(t, filepath.Join(full, "node.exe"), "x", 0o644)
-	write(t, filepath.Join(full, "lefthook.cmd"), "x", 0o644)
+	// Elsewhere the same interpreter is looked for by the path its line names.
+	if got := kinds(h.findings(bare, '/')); !strings.Contains(got, "commit-msg:interpreter:/nowhere/nosuchsh") {
+		t.Errorf("with another separator: %s, want the absent interpreter found", got)
+	}
+	cmd := isolate.TempDir(t)
+	write(t, filepath.Join(cmd, "lefthook.cmd"), "x", 0o644)
+	if got := kinds(h.findings(cmd, '\\')); !strings.Contains(got, "pre-commit:needs-program:lefthook") {
+		t.Errorf("with lefthook.cmd alone: %s, want lefthook still needed", got)
+	}
 	want = "commit-msg:interpreter:/nowhere/nosuchsh"
-	if got := kinds(h.findings(full, '\\')); got != want {
-		t.Errorf("with node.exe and lefthook.cmd: %s, want %s", got, want)
+	if got := kinds(h.findings(pathWith(t, "node", "lefthook"), '\\')); got != want {
+		t.Errorf("with node and lefthook on the PATH: %s, want %s", got, want)
 	}
 }
 

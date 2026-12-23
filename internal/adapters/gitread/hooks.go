@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-files/nowait"
 	"github.com/birdtable/go-gitrun/gitrun"
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -263,7 +264,7 @@ func (h Hooks) findings(path string, sep rune) []HookFinding {
 			out = append(out, f)
 		case hk.Manager != "":
 			for _, m := range managers {
-				if m.name == hk.Manager && m.bin != "" && !onPath(m.bin, path, sep) {
+				if m.name == hk.Manager && m.bin != "" && !OnPath(m.bin, path) {
 					f.Kind, f.Need = HookNeedsProgram, m.bin
 					out = append(out, f)
 				}
@@ -281,44 +282,26 @@ func (h Hooks) findings(path string, sep rune) []HookFinding {
 // is its own sh and /usr/local/bin/node is the node on the PATH.
 func interpreterFound(interpreter, path string, sep rune) bool {
 	if sep != '\\' {
-		return onPath(interpreter, path, sep)
+		return OnPath(interpreter, path)
 	}
 	switch name := pathpkg.Base(interpreter); name {
 	case "bash", "dash", "perl", "sh": // Git for Windows ships these and finds them itself
 		return true
 	default:
-		return onPath(name, path, sep)
+		return OnPath(name, path)
 	}
 }
 
-// OnPath is whether name resolves to a program: a path as it is, a name in a
-// folder of path (a list as the OS writes it).
-func OnPath(name, path string) bool { return onPath(name, path, filepath.Separator) }
-
-func onPath(name, path string, sep rune) bool {
+// OnPath is whether name resolves to a program: a full path in its own
+// folder, a name in a folder of path (a list as the OS writes it), each as
+// go-proc's OnPath finds one: what the system starts itself, and on Windows
+// a script that starts with #!, which Git's sh starts.
+func OnPath(name, path string) bool {
 	if strings.Contains(name, "/") {
-		return program(name, sep)
+		name, path = filepath.Base(name), filepath.Dir(name)
 	}
-	for _, d := range filepath.SplitList(path) {
-		if d != "" && program(filepath.Join(d, name), sep) {
-			return true
-		}
-	}
-	return false
-}
-
-// program is whether p is a file a session can run. Windows keeps no
-// executable bit: there a program is a file, under its own name or with the
-// ending a program or a package manager's wrapper has.
-func program(p string, sep rune) bool {
-	if sep == '\\' {
-		return slices.ContainsFunc([]string{"", ".exe", ".cmd", ".bat"}, func(end string) bool {
-			st, err := os.Stat(p + end)
-			return err == nil && st.Mode().IsRegular()
-		})
-	}
-	st, err := os.Stat(p)
-	return err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0
+	hit, err := proc.OnPath(name, path)
+	return err == nil && (hit.Program != "" || hit.Script != "")
 }
 
 // HookPort is spec.HookReader: ReadHooks, then Findings on path. Home is

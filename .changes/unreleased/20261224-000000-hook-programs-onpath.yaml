@@ -1,0 +1,3 @@
+body: |-
+  - A hook's program or interpreter is now said to be missing in three more cases: on Windows when it is there only as a `.cmd` or `.bat` file, or as a file with no ending that does not start with `#!`; when it is found only through a relative `PATH` entry; and on macOS and Linux when your user may not run the file.
+time: 2026-12-24T00:00:00Z
