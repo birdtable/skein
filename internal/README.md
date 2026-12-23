@@ -63,6 +63,8 @@ If you're looking for something, start here.
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
+    kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
+                 folder: the forge asks nothing before it, status and doctor say it (B-732)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
     kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its

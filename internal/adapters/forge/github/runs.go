@@ -54,7 +54,8 @@ func (n runNode) run(repo string) (spec.CIRun, error) {
 // newest first. An answer cut short, with fewer runs than it counts or past
 // runPages pages, or gh could not read, is an error, never fewer runs or
 // none (R5).
-func (Reader) Runs(ctx context.Context, repo string, since time.Time) ([]spec.CIRun, error) {
+func (r Reader) Runs(ctx context.Context, repo string, since time.Time) ([]spec.CIRun, error) {
+	ctx = r.within(ctx)
 	if !repoRef.MatchString(repo) {
 		return nil, fmt.Errorf("%q is not a repo like owner/name", repo)
 	}
@@ -98,7 +99,8 @@ func (Reader) Runs(ctx context.Context, repo string, since time.Time) ([]spec.CI
 }
 
 // Run is run id of repo, owner/name, as the forge says it now.
-func (Reader) Run(ctx context.Context, repo, id string) (spec.CIRun, error) {
+func (r Reader) Run(ctx context.Context, repo, id string) (spec.CIRun, error) {
+	ctx = r.within(ctx)
 	if !repoRef.MatchString(repo) {
 		return spec.CIRun{}, fmt.Errorf("%q is not a repo like owner/name", repo)
 	}
@@ -113,12 +115,12 @@ func (Reader) Run(ctx context.Context, repo, id string) (spec.CIRun, error) {
 	if err := json.Unmarshal(b, &n); err != nil {
 		return spec.CIRun{}, fmt.Errorf("gh answered for %s's CI run %s with no run", repo, id)
 	}
-	r, err := n.run(repo)
+	got, err := n.run(repo)
 	if err != nil {
 		return spec.CIRun{}, err
 	}
-	if r.ID != id {
-		return spec.CIRun{}, fmt.Errorf("gh answered for %s's CI run %s with run %s", repo, id, r.ID)
+	if got.ID != id {
+		return spec.CIRun{}, fmt.Errorf("gh answered for %s's CI run %s with run %s", repo, id, got.ID)
 	}
-	return r, nil
+	return got, nil
 }

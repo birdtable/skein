@@ -63,7 +63,9 @@ type StatusReport struct {
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	NotKept string `json:"notKept,omitempty"` // that the Engine does not keep the fleet while an agent runs or is queued, and why
 	RunLog  string `json:"runLog,omitempty"`  // the run-log lines held too long and why; "" while they go
-	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
+	// ForgeLimit is that GitHub's limit for the login is used up, and until when skein asks nothing; "" while it may.
+	ForgeLimit string `json:"forgeLimit,omitempty"`
+	Channel    string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
 	// Engine is whether the Engine starts at login and why it is up or down,
 	// "" where none ran here.
 	Engine string `json:"engine,omitempty"`
