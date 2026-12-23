@@ -144,28 +144,36 @@ func putAway(ctx context.Context, d paths.Dirs, door spec.EngineDoor, o EngineSt
 }
 
 // stayPaused is what a stop that paused the agents of fleets first adds to its
-// last line: how many are paused, which the Engine's start leaves so, and what
-// starts one. It is "" for any other stop, and with none paused.
+// last line: how many it paused, which the Engine's start leaves so and the
+// fleet's start brings back, and how many were paused before, which only their
+// own start does. It is "" for any other stop, and with none paused.
 func stayPaused(ctx context.Context, d paths.Dirs, o EngineStopOptions, fleets []spec.EngineFleet) string {
 	if !o.Park || con.DryRun() {
 		return ""
 	}
-	n := 0
+	n, before := 0, 0
 	for _, f := range fleets {
 		holds, err := holdsOf(d, f.Name).ReadStoppedIn(ctx)
 		if err != nil {
 			return "; any agent paused stays paused"
 		}
 		for _, h := range holds {
-			if h.Reason == plan.Parked {
+			switch {
+			case h.For == plan.EngineStop:
 				n++
+			case h.Reason == plan.Parked:
+				before++
 			}
 		}
 	}
-	if n == 0 {
-		return ""
+	var says string
+	if n > 0 {
+		says = "; " + plural(n, "agent is", "agents are") + " paused; " + names.Expand(names.Tool+" {up}") + " starts what this paused"
 	}
-	return "; " + pausedStay(n)
+	if before > 0 {
+		says += "; before it, " + pausedStay(before)
+	}
+	return says
 }
 
 // saysStopped ends a stop on what starts the Engine again, and on stay.

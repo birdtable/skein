@@ -72,7 +72,7 @@ func TestStoppingTheEngineAsksByTypingTheCount(t *testing.T) {
 		t.Fatalf("half the words ran %q", h.ran)
 	}
 	f = uitest.Run(s, 80, 24, "space", "6", "enter").Frame
-	has(t, f, "6 agents are paused and the Engine is stopped.", "They stay paused when it is up again.", "skein agent start NAME")
+	has(t, f, "6 agents are paused and the Engine is stopped.", "They stay paused when it is up again.", "Starting a fleet brings back the ones this stop paused.")
 	if want := []string{"engine stop --pause-first"}; !slices.Equal(h.ran, want) {
 		t.Errorf("it ran %q, not %q", h.ran, want)
 	}

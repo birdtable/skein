@@ -19,6 +19,9 @@ import (
 // argWait is a park's wait, in the Command's args, as a duration's text.
 const argWait = "wait"
 
+// argFor is what a park Command is for, ParkOptions.For.
+const argFor = "for"
+
 // within is how long o's park may take before it leaves the agent as it was.
 func (o ParkOptions) within() time.Duration {
 	if o.Wait > 0 {
@@ -53,7 +56,7 @@ func parkWaitArg(wait time.Duration) string {
 // not read is none, and parkWithin stands.
 func parkOptionsFrom(file string, args map[string]string) ParkOptions {
 	wait, _ := time.ParseDuration(args[argWait]) //nolint:errcheck // absent or unreadable is no wait
-	return ParkOptions{File: file, Name: args["agent"], Wait: max(wait, 0)}
+	return ParkOptions{File: file, Name: args["agent"], Wait: max(wait, 0), For: args[argFor]}
 }
 
 // floorKey is the context's hand-off floor.

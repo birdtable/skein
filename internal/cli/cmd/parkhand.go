@@ -7,7 +7,6 @@ package cmd
 
 import (
 	"context"
-	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -26,7 +25,8 @@ func parkPlan(project, name string) plan.Plan {
 // parkHanded is park's end where the command ends here: a dry run's, or
 // the Engine's worker's park, unsaid where quiet; false where the command
 // parks name itself, in the worker.
-func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait time.Duration) (int, bool) {
+func parkHanded(ctx context.Context, fl *crew, o ParkOptions) (int, bool) {
+	name, wait := o.Name, o.Wait
 	if con.DryRun() {
 		fl.letGo(ctx, []string{name})
 		return dryRan("nothing closed"), true
@@ -44,7 +44,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		return 0, false
 	}
 	c := spec.EngineCommand{Command: names.VerbPark, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{"agent": name, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
+		Args: map[string]string{"agent": name, argFor: o.For, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:
@@ -58,7 +58,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done, and the fleet's loop goes on: it pauses "+name+" once it is idle at its prompt, or leaves it running and says why. "+names.Expand(names.Tool+" {status}")+" shows whether it is paused; --wait 5m waits for the answer").Because(sentCause(err)))), true
 	case enginecmd.Done:
 	}
-	return quietApplied(quiet, done), true
+	return quietApplied(o.Quiet, done), true
 }
 
 // parkFromArgs is park's options from a Command's args.

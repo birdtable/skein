@@ -57,7 +57,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	}
 	parked := parkedHold(fl, o.Name)
 	if !con.DryRun() {
-		if code := liftHolds(ctx, fl, []string{o.Name}); code != 0 {
+		if code := liftHolds(ctx, fl, []string{o.Name}, false); code != 0 {
 			return code
 		}
 		defer fl.round(ctx)()

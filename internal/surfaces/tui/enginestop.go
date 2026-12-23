@@ -251,7 +251,7 @@ func (m *Model) ranStop(msg stoppedMsg) tea.Cmd {
 	case msg.did.OK && s.n == 0:
 		s.stopped, s.told = true, []string{"The Engine is stopped. The next command that needs it starts it."}
 	case msg.did.OK:
-		s.stopped, s.told = true, []string{openCount(s.n) + " paused and the Engine is stopped.", "They stay paused when it is up again. " + startsOne}
+		s.stopped, s.told = true, []string{openCount(s.n) + " paused and the Engine is stopped.", "They stay paused when it is up again. Starting a fleet brings back the ones this stop paused."}
 	case none:
 		s.told = []string{"Nothing was stopped, and nobody was paused. " + sentence(why)}
 	case msg.did.Unsure:

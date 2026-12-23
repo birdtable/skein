@@ -59,6 +59,8 @@ func onlyPaused(agents []api.Agent, holds map[string]plan.Stop) int {
 	for _, a := range agents {
 		h := holds[a.Name]
 		switch {
+		case h.For == plan.EngineStop, h.For == plan.AskedBack:
+			return 0 // the fleet's start brings it back
 		case a.Standing() == api.StandingOff && h.Reason == plan.Parked:
 			n++
 		case a.Standing() == api.StandingOff && (a.Desired == "on demand" || h.Reason == plan.Asleep && h.For != plan.NotAsked):

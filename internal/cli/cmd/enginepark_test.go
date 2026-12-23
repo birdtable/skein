@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -96,8 +97,8 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			if code != c.code || p.closes() != c.closes || parks != c.closes || stops != c.stops || !strings.Contains(out, c.say) {
 				t.Errorf("exit %d, %d closes by %d park Commands, %d stops; want %d, %d, %d, saying %q:\n%s", code, p.closes(), parks, stops, c.code, c.closes, c.stops, c.say, out)
 			}
-			if _, held := heldParked(t); held != (c.closes == 1) {
-				t.Errorf("held parked %v after %d closes", held, p.closes())
+			if h, held := heldParked(t); held != (c.closes == 1) || held && h.For != plan.EngineStop {
+				t.Errorf("held parked %v, %+v, after %d closes", held, h, p.closes())
 			}
 			if c.park && c.code == 0 && !c.down && (strings.Count(out, "builder  acme's") != 1 || strings.Contains(out, "the Engine applied it") ||
 				strings.Index(out, "pause      builder") > strings.Index(out, "stop       the Engine")) {
@@ -229,8 +230,8 @@ func TestEngineStopParkFirstPlansAgainAfterItsParks(t *testing.T) { //nolint:par
 		stops  int
 		says   string
 	}{
-		{name: "one fleet", parks: 1, stops: 1, says: "the Engine is stopped until skein engine start; 1 agent is paused; skein agent start NAME starts one"},
-		{name: "two fleets", two: true, parks: 2, stops: 1, says: "the Engine is stopped until skein engine start; 2 agents are paused; skein agent start NAME starts one"},
+		{name: "one fleet", parks: 1, stops: 1, says: "the Engine is stopped until skein engine start; 1 agent is paused; skein fleet start starts what this paused"},
+		{name: "two fleets", two: true, parks: 2, stops: 1, says: "the Engine is stopped until skein engine start; 2 agents are paused; skein fleet start starts what this paused"},
 		{name: "one won't be paused", two: true, wont: "clerk", code: ending.Code(ending.Refused), parks: 1, says: "the Engine was not stopped: clerk was not paused; the agents paused before it stay paused"},
 		{name: "one starts in between", starts: "late", code: ending.Code(ending.Refused), parks: 1, says: "the Engine was not stopped: after the pause, acme's late runs"},
 	} {

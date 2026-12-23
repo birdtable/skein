@@ -101,10 +101,53 @@ func TestTheAppKnowsWhereAStartStartsNone(t *testing.T) {
 		"the rest on demand, asleep": {[]api.Agent{off("a", ""), off("b", "on demand"), off("c", "")}, map[string]plan.Stop{"a": paused, "c": {Reason: plan.Asleep}}, 1},
 		"one never started":          {[]api.Agent{off("a", ""), off("b", "")}, map[string]plan.Stop{"a": paused}, 0},
 		"one off until asked for":    {[]api.Agent{off("a", ""), off("b", "")}, map[string]plan.Stop{"a": paused, "b": {Reason: plan.Asleep, For: plan.NotAsked}}, 0},
+		"an Engine stop paused one":  {[]api.Agent{off("a", ""), off("b", "on demand")}, map[string]plan.Stop{"a": paused, "b": {Reason: plan.Parked, For: plan.EngineStop}}, 0},
+		"one asked back":             {[]api.Agent{off("a", ""), off("b", "")}, map[string]plan.Stop{"a": paused, "b": {Reason: plan.Parked, For: plan.AskedBack}}, 0},
 		"one a person stopped":       {[]api.Agent{off("a", ""), off("b", "")}, map[string]plan.Stop{"a": paused, "b": {}}, 0},
 	} {
 		if got := onlyPaused(c.agents, c.holds); got != c.want {
 			t.Errorf("%s: %d, not %d", name, got, c.want)
 		}
+	}
+}
+
+// After a stop of the Engine that paused its agents first, one start of the
+// fleet starts those, one on demand among them, and lets their holds go. An
+// agent paused for anything else stays, and a dry run says so and writes
+// nothing.
+//
+// What it costs when this fails: a person who stopped the Engine for a moment
+// starts every agent again by name, or the start runs one a lead put away.
+func TestAFleetStartBringsBackWhatAnEngineStopPaused(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	const onDemand = "start    = \"on-demand\"\n"
+	const second = "\n[[agent]]\nname = \"tester\"\nrole = \"builder\"\nrepo = \"me/acme\"\nworktree = \"tester\"\n"
+	for name, roster := range map[string]string{"declared": parkRoster + second, "on demand": parkRoster + onDemand + second} { //nolint:paralleltest // serial, as the test
+		t.Run(name, func(t *testing.T) {
+			p, _ := enginedOver(t, roster, nil)
+			p.worktree(t, "tester")
+			holds := holdsOf(envDirs(t), "acme")
+			for a, whom := range map[string]string{"builder": plan.EngineStop, "tester": ""} {
+				if err := holds.HoldParked(t.Context(), a, "operator", whom, fleetNow()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			up := func() (string, int) {
+				return capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+			}
+			con.SetDryRun(true)
+			out, _ := up()
+			if h, err := holds.ReadStopped(); err != nil || h["builder"].For != plan.EngineStop || len(p.starts()) != 0 {
+				t.Fatalf("the dry run left %+v, %v, and started %v:\n%s", h, err, p.starts(), out)
+			}
+			con.SetDryRun(false)
+			out, code := up()
+			if code != 0 || len(p.starts()) != 1 || !strings.Contains(out, "started 1; 1 agent is paused; skein agent start NAME starts one") {
+				t.Errorf("exit %d, starts %v:\n%s", code, p.starts(), out)
+			}
+			h, err := holds.ReadStopped()
+			if _, held := h["builder"]; err != nil || held || h["tester"].Reason != plan.Parked {
+				t.Errorf("after the start the holds are %+v, %v, want tester's alone", h, err)
+			}
+		})
 	}
 }

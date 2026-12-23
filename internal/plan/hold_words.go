@@ -23,6 +23,10 @@ func HoldNote(h Stop, name string) string {
 			names.Tool+" "+names.FromVerb(h.By), names.Expand(names.Tool+" {start} "+name), names.Expand(names.Tool+" {up}"))
 	case h.Reason == Asleep:
 		return AsleepNote
+	case h.For == EngineStop:
+		return ParkedNote + "; a stop of the Engine paused it, and " + names.Expand(names.Tool+" {up}") + " starts it with its fleet"
+	case h.For == AskedBack:
+		return ParkedNote + "; its fleet was started again, so it starts by itself once it can"
 	case h.Reason == Parked && h.For != "":
 		return ParkedNote + "; " + h.For
 	case h.Reason == Parked:

@@ -95,7 +95,7 @@ func parkFirst(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFle
 		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was paused: "+strings.Join(refused, "; ")).Because(reasons.CauseAgentsRunning)))
 	}
 	for _, p := range parks { // each said as it is parked, the order they are done
-		if !con.DryRun() && Park(ctx, ParkOptions{File: p.file, Name: p.name, Quiet: true}) != 0 {
+		if !con.DryRun() && Park(ctx, ParkOptions{File: p.file, Name: p.name, Quiet: true, For: plan.EngineStop}) != 0 {
 			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not paused; the agents paused before it stay paused").Because(reasons.CauseAgentsRunning)))
 		}
 		con.Change("pause %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", p.name, p.fleet)
