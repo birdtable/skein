@@ -76,7 +76,7 @@ func TestATableThisBuildDoesNotReadIsWarnedAndOpensNothing(t *testing.T) {
 	for _, u := range c.Unknown {
 		said = append(said, fmt.Sprintf("%d: %s", u.Line, u.Msg))
 	}
-	if want := []string{"2: runner is not a key skein knows"}; !slices.Equal(said, want) {
+	if want := []string{"2: runner is not a key skein knows (expected a top-level key)"}; !slices.Equal(said, want) {
 		t.Errorf("warnings: %q, want %q", said, want)
 	}
 	plain, err := parseMachine("machine.toml", []byte("cap = 4\n"))
@@ -97,26 +97,26 @@ func TestATableThisBuildDoesNotReadIsWarnedAndOpensNothing(t *testing.T) {
 func TestAnUnknownMachineKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]string{
-		"capp = 2\n":                    "1: capp is not a key skein knows. Did you mean cap?",
-		"[memory]\nswap_usd = \"4G\"\n": "2: memory.swap_usd is not a key skein knows. Did you mean swap_used?",
-		"[jobs.t]\nslots = 1\nslot = 1\ncommands = [\"Bash(x)\"]\n":                 "3: jobs.t.slot is not a key skein knows. Did you mean slots?",
-		"[jobs.t]\nslots = 1\ncommands = [\"Bash(x*)\"]\nexcepts = [\"Bash(x)\"]\n": "4: jobs.t.excepts is not a key skein knows. Did you mean except?",
+		"capp = 2\n":                    "1: capp is not a key skein knows (expected a top-level key). Did you mean cap?",
+		"[memory]\nswap_usd = \"4G\"\n": "2: memory.swap_usd is not a key skein knows (expected a key of [memory]). Did you mean swap_used?",
+		"[jobs.t]\nslots = 1\nslot = 1\ncommands = [\"Bash(x)\"]\n":                 "3: jobs.t.slot is not a key skein knows (expected a key of [jobs.t]). Did you mean slots?",
+		"[jobs.t]\nslots = 1\ncommands = [\"Bash(x*)\"]\nexcepts = [\"Bash(x)\"]\n": "4: jobs.t.excepts is not a key skein knows (expected a key of [jobs.t]). Did you mean except?",
 		// go-toml leaves an inline table's key out of the path it names:
 		// the whole path, and its nearest.
-		"[jobs]\nheavy = { slots = 1, commands = [\"Bash(x)\"], slotz = 1 }\n": "2: jobs.heavy.slotz is not a key skein knows. Did you mean slots?",
-		"[disk]\nfree = \"9G\"\n":         "2: disk.free is not a key skein knows",
-		"[notify]\nstal_after = \"1m\"\n": "2: notify.stal_after is not a key skein knows. Did you mean stall_after?",
+		"[jobs]\nheavy = { slots = 1, commands = [\"Bash(x)\"], slotz = 1 }\n": "2: jobs.heavy.slotz is not a key skein knows (expected a key of [jobs.heavy]). Did you mean slots?",
+		"[disk]\nfree = \"9G\"\n":         "2: disk.free is not a key skein knows (expected a key of [disk])",
+		"[notify]\nstal_after = \"1m\"\n": "2: notify.stal_after is not a key skein knows (expected a key of [notify]). Did you mean stall_after?",
 		// a misspelt table: the nearest is for the table, not the key under it
-		"[jbos.t]\nslots = 1\n": "1: jbos.t is not a key skein knows. Did you mean jobs?",
+		"[jbos.t]\nslots = 1\n": "1: jbos.t is not a key skein knows (expected a top-level key). Did you mean jobs?",
 		// a dotted key is told whole, and its class read from its last part:
 		// store alone is a letter from scope, which is refused
-		"[engine]\nstore.keep_days = 3\n": "2: engine.store.keep_days is not a key skein knows",
-		"[engine]\nnewer = { a = 1 }\n":   "2: engine.newer is not a key skein knows",
+		"[engine]\nstore.keep_days = 3\n": "2: engine.store.keep_days is not a key skein knows (expected a key of [engine])",
+		"[engine]\nnewer = { a = 1 }\n":   "2: engine.newer is not a key skein knows (expected a key of [engine])",
 		// a whole table of a newer skein's, near nothing this one knows
-		"cap = 3\n[future]\nx = 1\n": "2: future is not a key skein knows",
+		"cap = 3\n[future]\nx = 1\n": "2: future is not a key skein knows (expected a top-level key)",
 		// a runtime's name is no misspelt claude_ai_skills
-		"[runtimes.claude]\nversion = \"2.1\"\n": "1: runtimes.claude is not a key skein knows",
-		"runtimes.claude = \"2.1\"\n":            "1: runtimes.claude is not a key skein knows",
+		"[runtimes.claude]\nversion = \"2.1\"\n": "1: runtimes.claude is not a key skein knows (expected a top-level key)",
+		"runtimes.claude = \"2.1\"\n":            "1: runtimes.claude is not a key skein knows (expected a top-level key)",
 	} {
 		c, err := parseMachine("machine.toml", []byte(body))
 		if err != nil {
@@ -128,14 +128,14 @@ func TestAnUnknownMachineKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		}
 	}
 	for body, want := range map[string]string{
-		"lockd = [\"cap\"]\n":                     "machine.toml:1: lockd is not a key skein knows",
-		"[guards]\naccount_reserv = 90\n":         "machine.toml:2: guards.account_reserv is not a key skein knows. Did you mean account_reserve?",
-		"[accounts]\nhomes = []\nthreshold = 9\n": "machine.toml:3: accounts.threshold is not a key skein knows",
+		"lockd = [\"cap\"]\n":                     "machine.toml:1: lockd is not a key skein knows (expected a top-level key)",
+		"[guards]\naccount_reserv = 90\n":         "machine.toml:2: guards.account_reserv is not a key skein knows (expected a key of [guards]). Did you mean account_reserve?",
+		"[accounts]\nhomes = []\nthreshold = 9\n": "machine.toml:3: accounts.threshold is not a key skein knows (expected a key of [accounts])",
 		// A warned key beside a refused one: the refusal names only its own.
-		"capp = 2\nlockd = [\"cap\"]\n": "machine.toml:2: lockd is not a key skein knows",
+		"capp = 2\nlockd = [\"cap\"]\n": "machine.toml:2: lockd is not a key skein knows (expected a top-level key)",
 		// under [runtimes] too, a guard's name is not read past
-		"runtimes.deny = [\"x\"]\n":  "machine.toml:1: runtimes.deny is not a key skein knows",
-		"runtimes.claud = \"2.1\"\n": "machine.toml:1: runtimes.claud is not a key skein knows",
+		"runtimes.deny = [\"x\"]\n":  "machine.toml:1: runtimes.deny is not a key skein knows (expected a top-level key)",
+		"runtimes.claud = \"2.1\"\n": "machine.toml:1: runtimes.claud is not a key skein knows (expected a top-level key)",
 	} {
 		if _, err := parseMachine("machine.toml", []byte(body)); err == nil || err.Error() != want {
 			t.Errorf("%q: got %v, want %q", body, err, want)
@@ -159,7 +159,7 @@ func TestAMachineFileOfALaterShapeLoads(t *testing.T) {
 	for _, u := range c.Unknown {
 		said = append(said, fmt.Sprintf("%d: %s", u.Line, u.Msg))
 	}
-	if want := []string{"2: region is not a key skein knows", "3: tenant is not a key skein knows", "4: runtimes.claude is not a key skein knows"}; !slices.Equal(said, want) {
+	if want := []string{"2: region is not a key skein knows (expected a top-level key)", "3: tenant is not a key skein knows (expected a top-level key)", "4: runtimes.claude is not a key skein knows (expected a top-level key)"}; !slices.Equal(said, want) {
 		t.Errorf("warned %q, want %q", said, want)
 	}
 	if c.Cap == nil || *c.Cap != 4 || c.Store.KeepDays == nil || *c.Store.KeepDays != 9 {
@@ -172,10 +172,10 @@ func TestAMachineFileOfALaterShapeLoads(t *testing.T) {
 func TestAMachineValueOfTheWrongKindIsRefusedByItsKey(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]string{
-		"cap = \"two\"\n":                      "machine.toml:1: cap: a string given for an integer",
-		"[guards]\naccount = 1\n":              "machine.toml:2: guards.account: an integer given for a boolean",
-		"launcher = \"ssh\"\n":                 "machine.toml:1: launcher: a string given for a table",
-		"cap = \"two\"\n[disk]\nwatch = [3]\n": "machine.toml:1: cap: a string given for an integer\nmachine.toml:3: disk.watch: an integer given for a string",
+		"cap = \"two\"\n":                      "machine.toml:1: cap is a string here, an integer was expected",
+		"[guards]\naccount = 1\n":              "machine.toml:2: guards.account is an integer here, a boolean was expected (true or false)",
+		"launcher = \"ssh\"\n":                 "machine.toml:1: launcher is a string here, a table was expected",
+		"cap = \"two\"\n[disk]\nwatch = [3]\n": "machine.toml:1: cap is a string here, an integer was expected\nmachine.toml:3: disk.watch is an integer here, a string was expected",
 	} {
 		if _, err := parseMachine("machine.toml", []byte(body)); err == nil || err.Error() != want {
 			t.Errorf("%q: got %v, want %q", body, err, want)
@@ -188,11 +188,11 @@ func TestAMachineValueOfTheWrongKindIsRefusedByItsKey(t *testing.T) {
 func TestAMachineThresholdOrHomeThatIsNoneIsRefused(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]string{
-		"[memory]\nswap_used = \"lots\"\n":                                                         "machine.toml: memory.swap_used: ",
-		"[memory]\navailable = \"lots\"\n":                                                         "machine.toml: memory.available: ",
-		"[accounts]\nhomes = [{ dir = \"/x\" }]\n":                                                 "machine.toml: accounts.homes[0] needs a label and a dir",
-		"[accounts]\nhomes = [{ label = \"w\" }]\n":                                                "machine.toml: accounts.homes[0] needs a label and a dir",
-		"[accounts]\nhomes = [{ label = \"w\", dir = \"/x\" }, { label = \"w\", dir = \"/y\" }]\n": "machine.toml: accounts.homes label \"w\" is there twice",
+		"[memory]\nswap_used = \"lots\"\n":                                                         "machine.toml:2: memory.swap_used: ",
+		"[memory]\navailable = \"lots\"\n":                                                         "machine.toml:2: memory.available: ",
+		"[accounts]\nhomes = [{ dir = \"/x\" }]\n":                                                 "machine.toml:2: accounts.homes[0] needs a label and a dir",
+		"[accounts]\nhomes = [{ label = \"w\" }]\n":                                                "machine.toml:2: accounts.homes[0] needs a label and a dir",
+		"[accounts]\nhomes = [{ label = \"w\", dir = \"/x\" }, { label = \"w\", dir = \"/y\" }]\n": "machine.toml:2: accounts.homes label \"w\" is there twice",
 	} {
 		if _, err := parseMachine("machine.toml", []byte(body)); err == nil || !strings.HasPrefix(err.Error(), want) {
 			t.Errorf("%q: got %v, want %q", body, err, want)

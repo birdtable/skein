@@ -36,7 +36,7 @@ func TestARemovedRecordKeyIsRefused(t *testing.T) {
 		{`classes = { prompts = "hash" }`, `skein.toml:6: record.classes was removed in v0.4.0: nothing kept content by its class, so delete it`},
 		{`retention = { full = { for = "400d", then = "nothing" } }`, `skein.toml:6: record.retention was removed in v0.4.0: nothing dropped content by its retention, so delete it`},
 		{`keep_days = -1`, `[record] keep_days is -1`},
-		{`retenton = { full = { for = "1y", then = "nothing" } }`, `record.retenton is not a key skein knows`},
+		{`retenton = { full = { for = "1y", then = "nothing" } }`, `record.retenton is not a key skein knows (expected a key of [record])`},
 	} {
 		_, err := Parse("skein.toml", []byte(recordBase+"[record]\n"+c.record+"\n"))
 		if err == nil || !strings.Contains(err.Error(), c.want) {

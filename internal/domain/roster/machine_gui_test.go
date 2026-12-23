@@ -41,7 +41,7 @@ func TestTheGUIGuardsTableReadsAndChecks(t *testing.T) {
 		"[guards.gui]\ntools = [\"mcp__*_x\"]\n": `guards.gui.tools "mcp__*_x"`,
 		"[guards.gui]\ncommands = [\"(open\"]\n": `guards.gui.commands "(open" is not a regular expression`,
 		"[guards.gui]\nidle = \"a minute\"\n":    `guards.gui.idle "a minute" is not a time like 60s`,
-		"[guards.gui]\nidel = \"60s\"\n":         "guards.gui.idel is not a key skein knows. Did you mean idle?",
+		"[guards.gui]\nidel = \"60s\"\n":         "guards.gui.idel is not a key skein knows (expected a key of [guards.gui]). Did you mean idle?",
 	} {
 		if _, err := parseMachine("machine.toml", []byte(in)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", in, err, want)

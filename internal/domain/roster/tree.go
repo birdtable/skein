@@ -420,7 +420,7 @@ func (t *Tree) placed(k string, s *File, prefix string, line int) (def Key, read
 		return Key{}, false, ""
 	}
 	if !ok || !slices.Contains(def.Levels, s.Level) {
-		return Key{}, false, t.misplaced(k, def, ok, s.Level, s.Name)
+		return Key{}, false, t.misplaced(k, tableAt(prefix), def, ok, s.Level, s.Name)
 	}
 	return def, true, ""
 }
@@ -451,7 +451,7 @@ func (t *Tree) unknownKey(k string, known bool, lv Level, s *File, prefix string
 	if keyclass.Refused(strings.Split(prefix+k, "."), nearKey(k, lv)) {
 		return Warning{}, false
 	}
-	return Warning{File: s.Show, Line: line, Msg: t.misplaced(k, Key{}, false, lv, "")}, true
+	return Warning{File: s.Show, Line: line, Msg: t.misplaced(k, tableAt(prefix), Key{}, false, lv, "")}, true
 }
 
 // nearKey is the key k likely meant at level lv, "" for none: a setting,
@@ -468,9 +468,18 @@ func nearKey(k string, lv Level) string {
 	return nearest.Name(k, names)
 }
 
-// misplaced says what is wrong with a key a level does not take, and where
-// it goes.
-func (t *Tree) misplaced(k string, def Key, known bool, lv Level, owner string) string {
+// tableAt is the header of the table whose keys' paths begin with prefix, ""
+// for a file's top level.
+func tableAt(prefix string) string {
+	if prefix == "" {
+		return ""
+	}
+	return header(strings.TrimSuffix(prefix, "."), false)
+}
+
+// misplaced says what is wrong with a key of table, its header, that a level
+// does not take, and where it goes.
+func (t *Tree) misplaced(k, table string, def Key, known bool, lv Level, owner string) string {
 	kindFile := KindsDir + "/<kind>.toml"
 	if a, ok := t.Formation.Agent(owner); ok && lv == LevelAgent && a.Role != "" {
 		kindFile = KindsDir + "/" + a.Role + ".toml"
@@ -481,11 +490,7 @@ func (t *Tree) misplaced(k string, def Key, known bool, lv Level, owner string) 
 	case !known && RenamedKey(k) != "":
 		return fmt.Sprintf("%s is now %s, Claude's own crossSessionInbound by its name: rename it", k, RenamedKey(k))
 	case !known:
-		msg := k + " is not a key skein knows"
-		if s := nearKey(k, lv); s != "" {
-			msg += ". Did you mean " + s + "?"
-		}
-		return msg
+		return unknownKey(k, table, nearKey(k, lv))
 	case lv == LevelMachine:
 		return fmt.Sprintf("%s is not this machine's to set: machine.toml holds limits and denies. Set it in %s [defaults] or %s", k, t.rosterShow(), kindFile)
 	case def.KindOnly() && lv == LevelAgent && slices.Contains(EntryKeys(), k):

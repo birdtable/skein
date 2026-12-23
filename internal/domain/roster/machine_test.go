@@ -422,7 +422,7 @@ func TestTheForgeTableReadsAndChecks(t *testing.T) {
 	for body, want := range map[string]string{
 		"[forge]\nshare = -1\n":       "forge.share is -1",
 		"[forge]\ncache = \"soon\"\n": `forge.cache "soon" is not a duration`,
-		"[forge]\nshares = 9\n":       "forge.shares is not a key skein knows. Did you mean share?",
+		"[forge]\nshares = 9\n":       "forge.shares is not a key skein knows (expected a key of [forge]). Did you mean share?",
 	} {
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)

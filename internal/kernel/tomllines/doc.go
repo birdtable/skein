@@ -48,11 +48,21 @@ func Tree(show string, src []byte) (map[string]any, error) {
 	if err := toml.Unmarshal(src, &t); err != nil {
 		if de, ok := errors.AsType[*toml.DecodeError](err); ok {
 			row, _ := de.Position()
-			return nil, fmt.Errorf("%s:%d: %s", show, row, strings.TrimPrefix(de.Error(), "toml: "))
+			return nil, fmt.Errorf("%s:%d: %s", show, row, Said(de))
 		}
 		return nil, fmt.Errorf("%s: %w", show, err)
 	}
 	return t, nil
+}
+
+// Said is what de says is wrong, without the library's name, and of a key
+// the file sets twice also what was expected.
+func Said(de *toml.DecodeError) string {
+	msg := strings.TrimPrefix(de.Error(), "toml: ")
+	if strings.HasPrefix(msg, "key ") && strings.HasSuffix(msg, " is already defined") {
+		msg += ", and a key is set once"
+	}
+	return msg
 }
 
 // A builder turns go-toml's generic tree into a Doc's tables, with lines

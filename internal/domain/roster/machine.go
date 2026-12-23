@@ -515,7 +515,7 @@ type Profile struct {
 }
 
 // check is what is wrong with the file's tables, nil for nothing.
-func (c Machine) check() error {
+func (c Machine) check() []error {
 	var errs []error
 	errs = append(errs, c.Memory.check()...)
 	errs = append(errs, c.Disk.check()...)
@@ -547,8 +547,7 @@ func (c Machine) check() error {
 	errs = append(errs, c.checkJobs()...)
 	errs = append(errs, c.checkProbes()...)
 	errs = append(errs, c.checkFleets()...)
-	slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
-	return errors.Join(errs...)
+	return errs
 }
 
 // check is what is wrong with [memory], nil for none written.

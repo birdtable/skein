@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/tomllines"
 )
 
 // The folders beside skein.toml that hold a kind's and an agent's files.
@@ -168,7 +169,7 @@ func (r reader) parse(f *domainroster.File, b []byte, err error) {
 		f.Err = fmt.Errorf("%s: %w", f.Show, err)
 		if de, ok := errors.AsType[*toml.DecodeError](err); ok {
 			row, _ := de.Position()
-			f.Err = fmt.Errorf("%s:%d: %s", f.Show, row, strings.TrimPrefix(de.Error(), "toml: "))
+			f.Err = fmt.Errorf("%s:%d: %s", f.Show, row, tomllines.Said(de))
 		}
 		return
 	}

@@ -1,3 +1,3 @@
 body: |-
-  - A value of the wrong kind in machine.toml is told in the words skein.toml's is, "cap: a string given for an integer", and every one in the file is told at once.
+  - A value of the wrong kind in machine.toml is told in the words skein.toml's is, "cap is a string here, an integer was expected", and every one in the file is told at once.
 time: 2026-12-23T15:00:00.000000Z

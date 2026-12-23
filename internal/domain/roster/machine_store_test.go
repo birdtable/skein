@@ -61,7 +61,7 @@ func TestKeepDaysInvalidIsConfigError(t *testing.T) {
 		t.Errorf("keep_days = 0: %d, %v, want 0, kept for good", c.KeepDays(), err)
 	}
 	for body, want := range map[string]string{
-		"[store]\nkeep_days = -1\n":        "store.keep_days is -1",
+		"[store]\nkeep_days = -1\n":        "machine.toml:2: store.keep_days is -1: a day or more is kept, or 0 for good",
 		"[store]\nkeep_days = -3\n":        "store.keep_days is -3",
 		"[store]\nsweep_every = \"5m\"\n":  `sweep_every "5m"`,
 		"[store]\nsweep_every = \"day\"\n": `sweep_every "day"`,

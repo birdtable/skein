@@ -5,6 +5,7 @@ package roster
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -67,6 +68,7 @@ type Key struct {
 	Class  Class
 	Type   KeyType
 	Levels []Level
+	oneOf  []string // the values a string takes, none where any will do
 	check  func(v any) string
 }
 
@@ -191,12 +193,12 @@ const DefaultMessageCeiling = 30
 // keys is every setting, in the order config show prints them.
 var keys = []Key{ //nolint:gochecknoglobals // the one table, built once: every resolve reads it, and Keys hands out a copy
 	{Name: keyModel, Type: TypeString, Levels: pka()},
-	{Name: keyEffort, Type: TypeString, Levels: pka(), check: typed(among(Efforts()))},
+	{Name: keyEffort, Type: TypeString, Levels: pka(), oneOf: Efforts()},
 	{Name: keyContext, Type: TypeInt, Levels: pka(), check: typed(contextRange)},
 	{Name: keyContextMax, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(contextRange)},
 	{Name: keyResumeMax, Type: TypeInt, Levels: pka(), check: typed(positive)},
 	{Name: "subagent_model", Type: TypeString, Levels: pka()},
-	{Name: keyMode, Type: TypeString, Levels: pka(), check: typed(among(Modes()))},
+	{Name: keyMode, Type: TypeString, Levels: pka(), oneOf: Modes()},
 	{Name: keyAllow, Class: Grant, Type: TypeList, Levels: pka()},
 	{Name: "deny", Class: Deny, Type: TypeList, Levels: mpka()},
 	{Name: keyMCP, Class: Grant, Type: TypeList, Levels: pka()},
@@ -228,7 +230,7 @@ var keys = []Key{ //nolint:gochecknoglobals // the one table, built once: every 
 	{Name: keyAccountResume, Type: TypeBool, Levels: pka()},
 	// What a start does where its account is not the one that wrote the
 	// session it would resume: fresh (DefaultAccountDialog) or report.
-	{Name: keyAccountDialog, Type: TypeString, Levels: pka(), check: typed(among(AccountDialogs()))},
+	{Name: keyAccountDialog, Type: TypeString, Levels: pka(), oneOf: AccountDialogs()},
 	{Name: "priority", Type: TypeInt, Levels: pka()},
 	{Name: keyIdle, Type: TypeString, Levels: pka(), check: typed(duration)},
 	// How long an agent idles at its prompt before it is parked for a start
@@ -256,16 +258,16 @@ var keys = []Key{ //nolint:gochecknoglobals // the one table, built once: every 
 	// Whether plan starts an agent or only skein start and a note do: a
 	// kind of agents that wait for work sets it once, and the roster's own
 	// line for an agent wins over its kind's.
-	{Name: keyStart, Type: TypeString, Levels: ka(), check: typed(among(Starts))},
+	{Name: keyStart, Type: TypeString, Levels: ka(), oneOf: Starts},
 	// What a question to a person does in an unattended state, for an
 	// agent or a kind: record (go on) or block, over the state's ask_mode.
-	{Name: keyAskMode, Type: TypeString, Levels: ka(), check: typed(among(AskModes()))},
+	{Name: keyAskMode, Type: TypeString, Levels: ka(), oneOf: AskModes()},
 	// Message hygiene: what Claude does with
 	// cross-session messages, and how many one agent may send one receiver
 	// in message_window: up to message_max go as sent, the rest up to
 	// message_ceiling join one digest in the receiver's inbox, and past the
 	// ceiling a message is refused.
-	{Name: keyInbound, Type: TypeString, Levels: pka(), check: typed(among(Inbounds()))},
+	{Name: keyInbound, Type: TypeString, Levels: pka(), oneOf: Inbounds()},
 	{Name: keyMessageMax, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(positive)},
 	{Name: keyMessageWindow, Type: TypeString, Levels: mpka(), check: typed(window)},
 	{Name: keyMessageCeiling, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(positive)},
@@ -312,6 +314,9 @@ func (k Key) KindOnly() bool { return slices.Equal(k.Levels, kOnly()) }
 // wrong: TOML's int64 as int, an array as []string.
 func (k Key) Value(v any) (any, string) {
 	out, why := k.convert(v)
+	if why == "" && len(k.oneOf) > 0 {
+		why = typed(among(k.oneOf))(out)
+	}
 	if why == "" && k.check != nil {
 		why = k.check(out)
 	}
@@ -471,57 +476,71 @@ func oneLine(s string) string {
 	return ""
 }
 
-// convert is v as k's type, not yet checked.
+// convert is v as k's type, not yet checked, or what it is and what was
+// expected.
 func (k Key) convert(v any) (any, string) {
 	switch k.Type {
 	case TypeString:
 		if s, ok := v.(string); ok {
 			return s, ""
 		}
-		return nil, "is a string"
+		return nil, wrongKind(kindOf(v), "string", k.oneOf...)
 	case TypeInt:
-		if n, ok := v.(int64); ok && n >= -1<<31 && n < 1<<31 {
-			return int(n), ""
+		n, ok := v.(int64)
+		switch {
+		case !ok:
+			return nil, wrongKind(kindOf(v), "integer")
+		case n < math.MinInt32 || n > math.MaxInt32:
+			return nil, wrongKind(fmt.Sprintf("integer %d", n), fmt.Sprintf("integer from %d to %d", math.MinInt32, math.MaxInt32))
 		}
-		return nil, "is a whole number"
+		return int(n), ""
 	case TypeBool:
 		if b, ok := v.(bool); ok {
 			return b, ""
 		}
-		return nil, "is true or false"
+		return nil, wrongKind(kindOf(v), "boolean")
 	case TypeTable:
-		tbl, ok := v.(map[string]any)
-		if !ok {
-			return nil, "is a table of strings, like { NAME = \"value\" }"
-		}
-		out := make(map[string]string, len(tbl))
-		for name, e := range tbl {
-			s, ok := e.(string)
-			if !ok {
-				return nil, fmt.Sprintf("is a table of strings, and %s is not one", name)
-			}
-			out[name] = s
-		}
-		return out, ""
+		return stringTable(v)
 	case TypeList:
 		return stringList(v)
 	}
 	return nil, "is of a type no key takes"
 }
 
+// stringTable is v, a TOML table, as strings by name, or why it is not one.
+func stringTable(v any) (any, string) {
+	const want = "table of strings, like { NAME = \"value\" },"
+	tbl, ok := v.(map[string]any)
+	if !ok {
+		return nil, wrongKind(kindOf(v), want)
+	}
+	out := make(map[string]string, len(tbl))
+	for _, name := range sortedKeys(tbl) {
+		s, ok := tbl[name].(string)
+		if !ok {
+			return nil, fmt.Sprintf("holds %s at %s, a %s was expected", article(kindOf(tbl[name])), name, want)
+		}
+		out[name] = s
+	}
+	return out, ""
+}
+
 // stringList is v, a TOML array, as strings, or why it is not one of them.
 func stringList(v any) (any, string) {
 	arr, ok := v.([]any)
 	if !ok {
-		return nil, "is a list of strings"
+		return nil, wrongKind(kindOf(v), "list of strings")
 	}
 	out := make([]string, 0, len(arr))
 	for _, e := range arr {
-		s, ok := e.(string)
-		if !ok || s == "" {
-			return nil, "is a list of strings, none empty"
+		switch s, ok := e.(string); {
+		case !ok:
+			return nil, fmt.Sprintf("holds %s, a list of strings was expected", article(kindOf(e)))
+		case s == "":
+			return nil, "holds an empty string, a list of strings with none empty was expected"
+		default:
+			out = append(out, s)
 		}
-		out = append(out, s)
 	}
 	return out, ""
 }

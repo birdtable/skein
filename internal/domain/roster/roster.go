@@ -742,7 +742,7 @@ func (f *Formation) checkAgents() (map[string]*Agent, []error) {
 			bad(at, "agent %d has no name", i+1)
 			continue
 		case !names.MatchString(a.Name) || a.Name == Operator:
-			bad(at, "agent name %q is not a name skein can give a session", a.Name)
+			bad(at, "agent name %q is not a name skein can give a session: lower case letters, digits and -", a.Name)
 		case byName[a.Name] != nil:
 			bad(at, "agent %s is declared twice", a.Name)
 		}

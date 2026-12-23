@@ -120,11 +120,8 @@ func (f *Formation) tell(found []spec.Finding) error {
 			}
 			continue
 		}
-		msg := strings.Join(t.key, ".") + " is not a key skein knows"
 		near := nearest.Key(Formation{}, t.key)
-		if near != "" {
-			msg += ". Did you mean " + near + "?"
-		}
+		msg := unknownKey(strings.Join(t.key, "."), tableOf(f.doc, Formation{}, t.key), near)
 		if keyclass.Refused(t.key, near) {
 			errs = append(errs, f.errAt(t.line, "%s", msg))
 			continue
@@ -151,9 +148,9 @@ func toldOf(doc spec.Doc, x spec.Finding) []told {
 		}
 		return out
 	}
-	x.Path = strings.Join(key, ".")
-	msg := x.String()
-	if x.Path == "launcher" && v.Kind == spec.ValueTable {
+	path := strings.Join(key, ".")
+	msg := path + " " + wrongKind(x.Got, x.Want)
+	if path == keyLauncher && v.Kind == spec.ValueTable {
 		msg = LauncherIsTheMachines()
 	}
 	return []told{{row: row{key, x.Line}, wrong: msg}}

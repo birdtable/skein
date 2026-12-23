@@ -141,10 +141,10 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 	cases := []struct {
 		file, body, want string
 	}{
-		{"kinds/builder.toml", "denny = [\"Bash(rm*)\"]\n", "kinds/builder.toml:1: denny is not a key skein knows. Did you mean deny?"},
-		{"skein.toml", roster + "[defaults]\nalow = [\"Bash(go*)\"]\n", "skein.toml:11: alow is not a key skein knows. Did you mean allow?"},
+		{"kinds/builder.toml", "denny = [\"Bash(rm*)\"]\n", "kinds/builder.toml:1: denny is not a key skein knows (expected a top-level key). Did you mean deny?"},
+		{"skein.toml", roster + "[defaults]\nalow = [\"Bash(go*)\"]\n", "skein.toml:11: alow is not a key skein knows (expected a key of [defaults]). Did you mean allow?"},
 		{"kinds/builder.toml", "[runtime.claude]\nsandbox_mod = \"x\"\n", "kinds/builder.toml:2: sandbox_mod is not a key of [runtime.claude]"},
-		{"machine.toml", "[defaults]\nmcp_dney = [\"x\"]\n", "machine.toml:2: mcp_dney is not a key skein knows. Did you mean mcp_deny?"},
+		{"machine.toml", "[defaults]\nmcp_dney = [\"x\"]\n", "machine.toml:2: mcp_dney is not a key skein knows (expected a key of [defaults]). Did you mean mcp_deny?"},
 		{"machine.toml", "[defaults]\nmodel = \"opus\"\n", "machine.toml:2: model is not this machine's to set: machine.toml holds limits and denies. Set it in skein.toml [defaults] or kinds/<kind>.toml"},
 		{"agents/builder-2.toml", "max = 3\n", "agents/builder-2.toml:1: max is a kind's: set it in kinds/builder.toml"},
 		{"agents/builder-2.toml", "reports_to = \"hub\"\n", "agents/builder-2.toml:1: reports_to is the roster's: set it on builder-2 in skein.toml [agents]"},
@@ -153,9 +153,12 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 		{"kinds/builder.toml", "account_dialog = \"ask\"\n", `kinds/builder.toml:1: account_dialog "ask" is not one of fresh, resume, report`},
 		{"agents/builder-2.toml", "ask_mode = \"wait\"\n", `agents/builder-2.toml:1: ask_mode "wait" is not one of record, block`},
 		{"kinds/builder.toml", "context = 50_000\n", "context 50000 is outside 100000 to 1000000"},
-		{"kinds/builder.toml", "context = \"big\"\n", "context is a whole number"},
-		{"kinds/builder.toml", "mcp = \"github\"\n", "mcp is a list of strings"},
-		{"kinds/builder.toml", "[runtime.claude]\nremote_control = \"yes\"\n", "kinds/builder.toml:2: remote_control is true or false"},
+		{"kinds/builder.toml", "effort = 3\n", "kinds/builder.toml:1: effort is an integer here, a string was expected (one of low, medium, high, xhigh, max)"},
+		{"kinds/builder.toml", "context = 9_000_000_000\n", "context is an integer 9000000000 here, an integer from -2147483648 to 2147483647 was expected"},
+		{"kinds/builder.toml", "mcp = [\"a\", 2]\n", "mcp holds an integer, a list of strings was expected"},
+		{"kinds/builder.toml", "context = \"big\"\n", "kinds/builder.toml:1: context is a string here, an integer was expected"},
+		{"kinds/builder.toml", "mcp = \"github\"\n", "kinds/builder.toml:1: mcp is a string here, a list of strings was expected"},
+		{"kinds/builder.toml", "[runtime.claude]\nremote_control = \"yes\"\n", "kinds/builder.toml:2: remote_control is a string here, a boolean was expected (true or false)"},
 		{"kinds/builder.toml", "idle_timeout = \"soon\"\n", `idle_timeout "soon" is not a time`},
 		{"kinds/builder.toml", "account = \"sam@example.com\"\n", "never a path or an email"},
 		{"kinds/builder.toml", "summary = \"" + strings.Repeat("x", 201) + "\"\n", "summary is 201 characters"},
@@ -188,12 +191,12 @@ func TestAnUnknownKeyIsAWarningOutsideTheSecurityClass(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"}
 	for _, c := range []struct{ file, body, want string }{
-		{"kinds/builder.toml", "moddel = \"opus\"\n", "kinds/builder.toml:1: moddel is not a key skein knows. Did you mean model?"},
-		{"agents/builder-2.toml", "\ncontxt = 200_000\n", "agents/builder-2.toml:2: contxt is not a key skein knows. Did you mean context?"},
-		{"skein.toml", roster + "[defaults]\nmoddel = \"opus\"\n", "skein.toml:11: moddel is not a key skein knows. Did you mean model?"},
+		{"kinds/builder.toml", "moddel = \"opus\"\n", "kinds/builder.toml:1: moddel is not a key skein knows (expected a top-level key). Did you mean model?"},
+		{"agents/builder-2.toml", "\ncontxt = 200_000\n", "agents/builder-2.toml:2: contxt is not a key skein knows (expected a top-level key). Did you mean context?"},
+		{"skein.toml", roster + "[defaults]\nmoddel = \"opus\"\n", "skein.toml:11: moddel is not a key skein knows (expected a key of [defaults]). Did you mean model?"},
 		{"kinds/builder.toml", "[runtime.claude]\nremote_contrl = true\n", "kinds/builder.toml:2: remote_contrl is not a key of [runtime.claude]. Did you mean remote_control?"},
-		{"skein.toml", "capp = 3\n" + roster, "skein.toml:1: capp is not a key skein knows. Did you mean cap?"},
-		{"machine.toml", "[disk]\nfree = \"9G\"\n", "machine.toml:2: disk.free is not a key skein knows"},
+		{"skein.toml", "capp = 3\n" + roster, "skein.toml:1: capp is not a key skein knows (expected a top-level key). Did you mean cap?"},
+		{"machine.toml", "[disk]\nfree = \"9G\"\n", "machine.toml:2: disk.free is not a key skein knows (expected a key of [disk])"},
 	} {
 		files := map[string]string{c.file: c.body}
 		for k, v := range base {

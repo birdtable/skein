@@ -77,8 +77,8 @@ func TestEnvRefusesWhatSkeinSetsAndWhatNoShellTakes(t *testing.T) {
 		{"[env]\nSKEIN_AGENT = \"x\"\n", "SKEIN_AGENT is skein's own"},
 		{"[env]\nCLAUDE_CODE_SUBAGENT_MODEL = \"x\"\n", "subagent_model's"},
 		{"[env]\n\"A-B\" = \"x\"\n", "is not a variable name"},
-		{"[env]\nN = 3\n", "is a table of strings, and N is not one"},
-		{"env = \"AWS_PROFILE=x\"\n", "is a table of strings"},
+		{"[env]\nN = 3\n", "env holds an integer at N, a table of strings"},
+		{"env = \"AWS_PROFILE=x\"\n", "env is a string here, a table of strings, like { NAME = \"value\" }, was expected"},
 	} {
 		_, err := tree(t, map[string]string{"skein.toml": smallRoster, "kinds/builder.toml": c.body, "kinds/orchestrator.md": "x\n"})
 		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "kinds/builder.toml:") {

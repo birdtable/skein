@@ -60,7 +60,7 @@ func TestSSHIsChosenByTheMachineOnly(t *testing.T) {
 		t.Parallel()
 		for _, c := range []struct{ name, toml, want string }{
 			{"a misspelled key is refused with the one it meant", "[launcher]\nkind = \"ssh\"\nhots = \"box\"\n",
-				"machine.toml:3: launcher.hots is not a key skein knows. Did you mean host?"},
+				"machine.toml:3: launcher.hots is not a key skein knows (expected a key of [launcher]). Did you mean host?"},
 			{"a kind that is no launcher", "[launcher]\nkind = \"tmx\"\n",
 				`launcher.kind "tmx" is not one of tmux, superset, orca, claude, ssh`},
 			{"a host beside this machine's own launcher", "[launcher]\nkind = \"tmux\"\nhost = \"box\"\n",

@@ -84,14 +84,14 @@ func TestBuildMakesTheRosterOfADoc(t *testing.T) {
 func TestBuildTellsEachUnknownKeyByItsLine(t *testing.T) {
 	t.Parallel()
 	for src, want := range map[string][]string{
-		"capp = 3\n":                                              {"5: capp is not a key skein knows. Did you mean cap?"},
-		"[teamz.core]\nshare = 1\n":                               {"5: teamz.core is not a key skein knows. Did you mean teams?"},
-		"[x]\na = 1\n[x.y]\nb = 1\n":                              {"5: x is not a key skein knows", "7: x.y is not a key skein knows"},
-		"[[widget]]\na = 1\n[[widget]]\nb = 1\n":                  {"5: widget is not a key skein knows", "7: widget is not a key skein knows"},
-		"x = { y = 1 }\n":                                         {"5: x is not a key skein knows"},
-		"[teams.a]\nzz = 1\n[qq]\n[teams.b]\nyy = 1\n":            {"6: teams.a.zz is not a key skein knows", "7: qq is not a key skein knows", "9: teams.b.yy is not a key skein knows"},
-		"[[agent]]\nname = \"a\"\nidel_timeout = \"30m\"\n":       {"7: agent.idel_timeout is not a key skein knows. Did you mean idle_timeout?"},
-		"[repos.\"a.b/c\"]\nfoo = 1\n[agents]\n\"é\" = {q = 1}\n": {"6: repos.a.b/c.foo is not a key skein knows", "8: agents.é.q is not a key skein knows"},
+		"capp = 3\n":                                              {"5: capp is not a key skein knows (expected a top-level key). Did you mean cap?"},
+		"[teamz.core]\nshare = 1\n":                               {"5: teamz.core is not a key skein knows (expected a top-level key). Did you mean teams?"},
+		"[x]\na = 1\n[x.y]\nb = 1\n":                              {"5: x is not a key skein knows (expected a top-level key)", "7: x.y is not a key skein knows (expected a top-level key)"},
+		"[[widget]]\na = 1\n[[widget]]\nb = 1\n":                  {"5: widget is not a key skein knows (expected a top-level key)", "7: widget is not a key skein knows (expected a top-level key)"},
+		"x = { y = 1 }\n":                                         {"5: x is not a key skein knows (expected a top-level key)"},
+		"[teams.a]\nzz = 1\n[qq]\n[teams.b]\nyy = 1\n":            {"6: teams.a.zz is not a key skein knows (expected a key of [teams.a])", "7: qq is not a key skein knows (expected a top-level key)", "9: teams.b.yy is not a key skein knows (expected a key of [teams.b])"},
+		"[[agent]]\nname = \"a\"\nidel_timeout = \"30m\"\n":       {"7: agent.idel_timeout is not a key skein knows (expected a key of [[agent]]). Did you mean idle_timeout?"},
+		"[repos.\"a.b/c\"]\nfoo = 1\n[agents]\n\"é\" = {q = 1}\n": {"6: repos.a.b/c.foo is not a key skein knows (expected a key of [repos.a.b/c])", "8: agents.é.q is not a key skein knows (expected a key of [agents.é])"},
 	} {
 		doc, err := tomllines.Doc("skein.toml", "project", []byte(buildHead+src))
 		if err != nil {
@@ -113,7 +113,7 @@ func TestBuildTellsEachUnknownKeyByItsLine(t *testing.T) {
 			t.Errorf("%q:\n got %q\nwant %q", src, got, want)
 		}
 	}
-	if _, err := build(t, buildHead+"[agents]\nhub = { kind = \"b\", repo = \"a/b\", scop = [\"x\"] }\n", nil); err == nil || err.Error() != "skein.toml:6: agents.hub.scop is not a key skein knows" {
+	if _, err := build(t, buildHead+"[agents]\nhub = { kind = \"b\", repo = \"a/b\", scop = [\"x\"] }\n", nil); err == nil || err.Error() != "skein.toml:6: agents.hub.scop is not a key skein knows (expected a key of [agents.hub])" {
 		t.Errorf("the security class: %v", err)
 	}
 }
@@ -123,7 +123,7 @@ func TestBuildTellsEachUnknownKeyByItsLine(t *testing.T) {
 func TestBuildTellsEveryWrongKind(t *testing.T) {
 	t.Parallel()
 	_, err := build(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = \"two\"\n[[agent]]\nname = \"a\"\ncontext = 1.5\n[lanes]\nx = [\"a\", 2]\n", nil)
-	want := "skein.toml:4: cap: a string given for an integer\nskein.toml:7: agent.context: a float given for an integer\nskein.toml:9: lanes.x: an integer given for a string"
+	want := "skein.toml:4: cap is a string here, an integer was expected\nskein.toml:7: agent.context is a float here, an integer was expected\nskein.toml:9: lanes.x is an integer here, a string was expected"
 	if err == nil || err.Error() != want {
 		t.Errorf("got:\n%v\nwant:\n%s", err, want)
 	}

@@ -32,7 +32,7 @@ func TestADocKnowsTheTablesAHeaderOpened(t *testing.T) {
 			t.Errorf("%s: %+v, want inline %v", path, v.Table, want)
 		}
 	}
-	if _, err := Doc("skein.toml", "project", []byte("cap = 1\ncap = 2\n")); err == nil || err.Error() != "skein.toml:2: key cap is already defined" {
+	if _, err := Doc("skein.toml", "project", []byte("cap = 1\ncap = 2\n")); err == nil || err.Error() != "skein.toml:2: key cap is already defined, and a key is set once" {
 		t.Errorf("a syntax error: %v", err)
 	}
 }

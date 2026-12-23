@@ -65,12 +65,12 @@ worktree = "builder"
 func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 	t.Parallel()
 	warned := map[string]string{
-		"capp = 3\n" + base + builder:                                    "1: capp is not a key skein knows. Did you mean cap?",
-		base + builder + "idel_timeout = \"30m\"\n":                      "11: agent.idel_timeout is not a key skein knows. Did you mean idle_timeout?",
-		base + builder + "context_limit = 200_000\n":                     "11: agent.context_limit is not a key skein knows",
-		base + builder + "\n[teams.core]\nshare = 0.5\nlaed = \"hub\"\n": "14: teams.core.laed is not a key skein knows. Did you mean lead?",
+		"capp = 3\n" + base + builder:                                    "1: capp is not a key skein knows (expected a top-level key). Did you mean cap?",
+		base + builder + "idel_timeout = \"30m\"\n":                      "11: agent.idel_timeout is not a key skein knows (expected a key of [[agent]]). Did you mean idle_timeout?",
+		base + builder + "context_limit = 200_000\n":                     "11: agent.context_limit is not a key skein knows (expected a key of [[agent]])",
+		base + builder + "\n[teams.core]\nshare = 0.5\nlaed = \"hub\"\n": "14: teams.core.laed is not a key skein knows (expected a key of [teams.core]). Did you mean lead?",
 		// a misspelt table: the nearest is for the table, not the key under it
-		base + builder + "\n[teamz.core]\nshare = 0.5\n": "12: teamz.core is not a key skein knows. Did you mean teams?",
+		base + builder + "\n[teamz.core]\nshare = 0.5\n": "12: teamz.core is not a key skein knows (expected a top-level key). Did you mean teams?",
 	}
 	for src, want := range warned {
 		f, err := formation.Parse("skein.toml", []byte(src))
@@ -83,10 +83,10 @@ func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		}
 	}
 	refused := map[string]string{
-		base + builder + "\n[rules.irreversible]\ntagz = [\"x\"]\n": "rules.irreversible.tagz is not a key skein knows",
-		"protected_path = [\"x\"]\n" + base + builder:               "skein.toml:1: protected_path is not a key skein knows",
+		base + builder + "\n[rules.irreversible]\ntagz = [\"x\"]\n": "rules.irreversible.tagz is not a key skein knows (expected a key of [rules.irreversible])",
+		"protected_path = [\"x\"]\n" + base + builder:               "skein.toml:1: protected_path is not a key skein knows (expected a top-level key)",
 		// a misspelt security table is refused as its keys are
-		base + builder + "\n[rulez.irreversible]\ntags = [\"x\"]\n": "skein.toml:12: rulez.irreversible is not a key skein knows. Did you mean rules?",
+		base + builder + "\n[rulez.irreversible]\ntags = [\"x\"]\n": "skein.toml:12: rulez.irreversible is not a key skein knows (expected a top-level key). Did you mean rules?",
 	}
 	for src, want := range refused {
 		if _, err := formation.Parse("skein.toml", []byte(src)); err == nil || !strings.Contains(err.Error(), want) {
@@ -282,7 +282,7 @@ func TestAnAgentsLineIsAnAgent(t *testing.T) {
 		{"[agents]\nhub = { repo = \"acme/hq\" }\n", "skein.toml:13: agent hub has no kind"},
 		{"[agents]\nbuilder = { kind = \"b\", repo = \"acme/x\", worktree = \"y\" }\n", "agent builder is declared twice"},
 		{"[agents]\n\nweb = { kind = \"b\", reports_to = \"nobody\", repo = \"acme/x\" }\n", "reports to nobody"},
-		{"[agents]\nhub = { kind = \"b\", repo = \"acme/x\", denny = [\"x\"] }\n", "skein.toml:13: agents.hub.denny is not a key skein knows"},
+		{"[agents]\nhub = { kind = \"b\", repo = \"acme/x\", denny = [\"x\"] }\n", "skein.toml:13: agents.hub.denny is not a key skein knows (expected a key of [agents.hub])"},
 		{"[agents]\nhub = { kind = \"b\", repo = \"acme/x\" }\ncapp = 3\n", "skein.toml:14: agents.capp is not an agent's line: [agents] holds one per agent, such as builder = { kind = \"builder\", repo = \"owner/name\" }, and a key written below [agents] lands in it. Move capp above [agents]. Did you mean cap?"},
 	} {
 		if _, err := formation.Parse("skein.toml", []byte(base+builder+"\n"+c.toml)); err == nil || !strings.Contains(err.Error(), c.want) {

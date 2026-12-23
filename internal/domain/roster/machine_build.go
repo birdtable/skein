@@ -36,17 +36,17 @@ func BuildMachine(doc spec.Doc) (Machine, error) {
 		return Machine{}, err
 	}
 	if err := c.checkHomes(); err != nil {
-		return Machine{}, fmt.Errorf("%s: %w", doc.Path, err)
+		return Machine{}, atLines(doc, err)
 	}
-	if err := c.check(); err != nil {
-		return Machine{}, fmt.Errorf("%s: %w", doc.Path, err)
+	if errs := c.check(); len(errs) > 0 {
+		return Machine{}, atLines(doc, errs...)
 	}
 	c.pool()
 	if err := c.Launcher.check(); err != nil {
-		return Machine{}, fmt.Errorf("%s: %w", doc.Path, err)
+		return Machine{}, atLines(doc, err)
 	}
 	if c.Skein.Path != "" && !filepath.IsAbs(c.Skein.Path) {
-		return Machine{}, fmt.Errorf("%s: [skein] path %q is not an absolute path", doc.Path, c.Skein.Path)
+		return Machine{}, atLines(doc, fmt.Errorf("skein.path %q is not an absolute path", c.Skein.Path))
 	}
 	c.Unknown = append(c.Unknown, goingKeys(doc)...)
 	return c, nil
@@ -77,11 +77,8 @@ func tellMachine(doc spec.Doc, found []spec.Finding) ([]keyclass.Unknown, error)
 			unknown = append(unknown, keyclass.Unknown{Line: t.line, Msg: key + " does nothing any more: a fleet's rounds run inside the Engine. Delete the line."})
 			continue
 		}
-		msg := key + " is not a key skein knows"
 		near := nearest.Key(Machine{}, t.key)
-		if near != "" {
-			msg += ". Did you mean " + near + "?"
-		}
+		msg := unknownKey(key, tableOf(doc, Machine{}, t.key), near)
 		if !namesRuntime(t.key) && keyclass.Refused(t.key, near) {
 			refuse(t.line, msg)
 			continue
