@@ -236,7 +236,7 @@ A system's own folders, programs, environment variables and name belong to a pla
 product code and in tests (arch.ports.24). `/etc`, `launchctl`, `LOCALAPPDATA` or `linux` written in
 skein is a fact skein has to keep right by itself, on systems the writer may not have.
 
-`gate oswords` reads every tracked Go file on every branch push. It parses each file, so a comment
+`gate oswords` reads every tracked Go file, and the Taskfile and scripts, on every branch push. It parses each file, so a comment
 is not a hit, and a word split over a `+` is read whole, through constants too. Three files hold it:
 - `gate/os-words.txt` is the table: each word, how it matches, why it is there and what to use instead. It grows.
 - `gate/os-list.txt` has a row for each product and tooling file and word, with its count and what removes it. It only falls.
@@ -251,9 +251,14 @@ itself. These may still bring one:
 - **A new test file** is allowed none, except for a word the table lists as waiting, today XDG's variables. Another
   test that went or fell gives it nothing.
 
-Two rows of the table are for tests alone:
+These rows of the table are for tests alone:
 - **HOME set without USERPROFILE.** Windows reads the second. `isolate.Home(t, dir)` sets both.
+- **An XDG folder set without LOCALAPPDATA**, for the test's own process. Take the folder `dirs.ReadHere` gives: it
+  is the tests' own already. This one does not wait in a new test file, though the variable's name does.
 - **A path compared with text written with `/`.** Turn the path over with `filepath.ToSlash` first.
+
+The check also reads each Taskfile and shell script. A program that `go build -o` names there ends in
+`{{exeExt}}` (`$(go env GOEXE)` in a script), since Windows starts no file without `.exe`.
 
 `filepath.Separator` is a hit only where it is compared with a fixed character, since that asks which
 system this is. Splitting, joining and trimming a path with it are fine. The check follows it one
@@ -262,7 +267,7 @@ with a count of 0, which allows nothing and says why the check can't see it.
 
 In a test, take `clitest`'s environment for a run of skein, `enginetest` for one with an Engine, and
 put a path or a line that is only read under `testdata`, which the scan skips. After a merge, `git
-ls-files '*.go' | go run ./internal/tooling/gate oswords -write` counts both lists again. It leaves
+ls-files | go run ./internal/tooling/gate oswords -write` counts both lists again. It leaves
 a new row for you to word.
 
 ## Adding a member

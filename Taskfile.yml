@@ -542,7 +542,7 @@ tasks:
             {{if not .FULL}}[ -n "$(git diff -U0 --no-renames {{.BASE}}...HEAD -- '*.go' gate/exemptions.yaml go.mod go.sum | {{.GATE}} osreach)" ] || { echo "os-files: no Go file added or removed, no build constraint changed"; exit 0; };{{end}}
             {{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows
   os-words:
-    desc: No Go file names what a system alone knows, a folder, a program, a variable or a name of its own, past its row in gate/os-list.txt or its test file's count, and both only fall (arch.ports.24)
+    desc: No Go file names what a system alone knows, a folder, a program, a variable or a name of its own, and no recipe builds a program with no .exe, past its row in gate/os-list.txt or its test file's count, and both only fall (arch.ports.24)
     # The lists are held to the ones at the fork point; a fork point from before them holds none.
     vars:
       FORK: {sh: 'git merge-base {{.BASE}} HEAD'}
@@ -554,8 +554,8 @@ tasks:
             l=$(git ls-tree --name-only {{.FORK}} gate/) || exit 1;
             for f in os-words os-list os-list-tests; do : > {{.OUT}}/base-$f.txt;
             case "$l" in *"gate/$f.txt"*) git show {{.FORK}}:"gate/$f.txt" > {{.OUT}}/base-$f.txt || exit 1;; esac; done;
-            git diff -M -l0 --diff-filter=AR --name-status {{.FORK}} -- '*.go' > {{.OUT}}/base-os-changes.txt || exit 1;
-            git ls-files '*.go' | {{.GATE}} oswords {{.OUT}}
+            git diff -M -l0 --diff-filter=AR --name-status {{.FORK}} > {{.OUT}}/base-os-changes.txt || exit 1;
+            git ls-files | {{.GATE}} oswords {{.OUT}}
   budget-rise:
     desc: A limit in gate/budgets.yaml that rose carries its reason in the change file
     vars:

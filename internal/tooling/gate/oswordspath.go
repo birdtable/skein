@@ -165,18 +165,26 @@ func (r *osReader) separatorSwitch(x *ast.SwitchStmt) {
 	}
 }
 
-// homeAlone adds a hit where fn sets a home's variable for the process and not its twin, which the
-// other system reads: there the code under test keeps the home of whoever runs it. The table's row
-// names the two.
+// homeAlone adds a hit where fn sets a folder's variable for the process, by name or in a loop over a
+// list of names, and not its twin, which the other system reads: there the code under test keeps the
+// folder of whoever runs it. The table's row names the two. A child's variables, "NAME=" in a list or
+// a map, are not judged: many a map is clitest's, which gives the twin itself.
 func (r *osReader) homeAlone(fn *ast.FuncDecl) {
 	if fn.Body == nil || !r.test() {
 		return
 	}
 	set := map[string]ast.Node{}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok && calledName(call) == "Setenv" && len(call.Args) == 2 {
-			if s, ok := r.fold(call.Args[0], nil); ok {
-				set[s] = call
+		switch x := n.(type) {
+		case *ast.CallExpr:
+			if calledName(x) == "Setenv" && len(x.Args) == 2 {
+				if s, ok := r.fold(x.Args[0], nil); ok {
+					set[s] = x
+				}
+			}
+		case *ast.RangeStmt:
+			for _, s := range r.setInTurn(x) {
+				set[s] = x
 			}
 		}
 		return true
@@ -186,6 +194,41 @@ func (r *osReader) homeAlone(fn *ast.FuncDecl) {
 			r.add(w, set[home], home)
 		}
 	}
+}
+
+// setInTurn is the names a loop over a list written in the code sets, each in its turn: the list's
+// values or its keys, whichever the loop hands to Setenv.
+func (r *osReader) setInTurn(x *ast.RangeStmt) []string {
+	list, ok := x.X.(*ast.CompositeLit)
+	if !ok {
+		return nil
+	}
+	sets := func(e ast.Expr) bool {
+		id, ok := e.(*ast.Ident)
+		found := false
+		ast.Inspect(x.Body, func(n ast.Node) bool {
+			if call, is := n.(*ast.CallExpr); is && ok && calledName(call) == "Setenv" && len(call.Args) == 2 {
+				a, is := call.Args[0].(*ast.Ident)
+				found = found || is && a.Obj != nil && a.Obj == id.Obj
+			}
+			return true
+		})
+		return found
+	}
+	keys, values := sets(x.Key), sets(x.Value)
+	var out []string
+	for _, e := range list.Elts {
+		kv, pair := e.(*ast.KeyValueExpr)
+		if pair && keys {
+			e = kv.Key
+		} else if pair {
+			e = kv.Value
+		}
+		if s, ok := r.fold(e, nil); ok && (keys && pair || values) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // test is whether the file is a test's, where homeAlone and slashPath look.

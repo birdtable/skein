@@ -292,7 +292,8 @@ func clipped(s string) string {
 	return s
 }
 
-// osPaths are the Go files the scan reads, from a list a line each: none under a testdata folder.
+// osPaths are the files the scan reads, Go's and the recipes, from a list a line each: none under a
+// testdata folder.
 func osPaths(in io.Reader) ([]string, error) {
 	b, err := io.ReadAll(in)
 	if err != nil {
@@ -300,7 +301,7 @@ func osPaths(in io.Reader) ([]string, error) {
 	}
 	var out []string
 	for p := range strings.Lines(string(b)) {
-		if p = strings.TrimSpace(p); strings.HasSuffix(p, ".go") && !strings.Contains("/"+p, "/testdata/") {
+		if p = strings.TrimSpace(p); (strings.HasSuffix(p, ".go") || recipeFile(p)) && !strings.Contains("/"+p, "/testdata/") {
 			out = append(out, p)
 		}
 	}
@@ -357,7 +358,7 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 		return fail(err)
 	}
 	if len(files) == 0 {
-		return fail(fmt.Errorf("no Go file was handed in, so nothing was read"))
+		return fail(fmt.Errorf("no file was handed in, so nothing was read"))
 	}
 	read := func(p string) ([]byte, error) { return readFile(filepath.Join(root, filepath.FromSlash(p))) }
 	hits, err := osScan(g.table, files, read)

@@ -6,6 +6,7 @@
 # in the table brings its rows, and a file that moves takes its own. Nothing here is a permission;
 # A count of 0 is a place a person found and the check can't see: it allows nothing, and goes with it.
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
+Taskfile.yml build-exe 2 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
 internal/adapters/account/cswap/accounts.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
 internal/adapters/disk/disk.go code-mode 1 - go-files' trust and appdirs.Volume answer it

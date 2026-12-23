@@ -2,7 +2,7 @@
 # together: "<count> <test file>", in the order gate oswords -write gives. The count is exact and only
 # falls, as gate/os-list.txt's do, and a test file with no row is allowed none. Its words get reasons,
 # and rows of their own there, in the next step.
-1 cmd/internal/wire/wire_ledger_test.go
+2 cmd/internal/wire/wire_ledger_test.go
 6 cmd/internal/wire/wire_shim_test.go
 1 cmd/internal/wire/wire_test.go
 12 cmd/skein-engine/binary_test.go
@@ -32,11 +32,11 @@
 3 cmd/skein-engine/runs_test.go
 6 cmd/skein-engine/workers_test.go
 3 cmd/skein-hook/main_test.go
-9 internal/adapters/account/cswap/accounts_test.go
+10 internal/adapters/account/cswap/accounts_test.go
 1 internal/adapters/account/cswap/home_test.go
 1 internal/adapters/account/cswap/nowait_test.go
 3 internal/adapters/anchor/file/file_test.go
-71 internal/adapters/dirs/folders_test.go
+73 internal/adapters/dirs/folders_test.go
 6 internal/adapters/dirs/group_test.go
 2 internal/adapters/dirs/sockets_test.go
 5 internal/adapters/disk/disk_test.go
@@ -46,7 +46,7 @@
 6 internal/adapters/engineclient/proven_test.go
 1 internal/adapters/export/otlp/metrics_test.go
 1 internal/adapters/export/otlp/post_test.go
-1 internal/adapters/forge/github/github_test.go
+2 internal/adapters/forge/github/github_test.go
 6 internal/adapters/forge/github/run_test.go
 11 internal/adapters/forge/github/shim/shim_test.go
 3 internal/adapters/git/accounthooks_test.go
@@ -115,14 +115,14 @@
 1 internal/adapters/runtime/claude/trustname_test.go
 6 internal/adapters/runtime/claude/trustwrite_test.go
 1 internal/adapters/runtime/codex/exec_test.go
-4 internal/adapters/secret/oskeychain/keychain_test.go
+5 internal/adapters/secret/oskeychain/keychain_test.go
 4 internal/adapters/service/contract_test.go
 12 internal/adapters/service/plist_test.go
 9 internal/adapters/service/retry_test.go
 25 internal/adapters/service/service_test.go
-21 internal/adapters/service/systemd_test.go
+23 internal/adapters/service/systemd_test.go
 2 internal/adapters/service/unit_golden_test.go
-3 internal/adapters/service/units_test.go
+4 internal/adapters/service/units_test.go
 3 internal/adapters/signalblock/signalblock_test.go
 1 internal/adapters/source/ciforge/runs_test.go
 2 internal/app/doctor/shared_test.go
@@ -177,7 +177,7 @@
 1 internal/cli/cmd/enginestart_test.go
 2 internal/cli/cmd/enginestop_test.go
 4 internal/cli/cmd/enginewake_test.go
-5 internal/cli/cmd/engineworker_notkept_test.go
+6 internal/cli/cmd/engineworker_notkept_test.go
 7 internal/cli/cmd/fleet_helpers_test.go
 1 internal/cli/cmd/fleet_kept_test.go
 12 internal/cli/cmd/fleet_test.go
@@ -193,9 +193,9 @@
 1 internal/cli/cmd/lognow_bench_test.go
 2 internal/cli/cmd/lookafter_test.go
 5 internal/cli/cmd/machinesteps_test.go
-1 internal/cli/cmd/main_test.go
+2 internal/cli/cmd/main_test.go
 2 internal/cli/cmd/openline_test.go
-5 internal/cli/cmd/pick_test.go
+6 internal/cli/cmd/pick_test.go
 4 internal/cli/cmd/plugin_test.go
 7 internal/cli/cmd/report_test.go
 2 internal/cli/cmd/rosteredit_test.go
@@ -204,12 +204,12 @@
 2 internal/cli/cmd/rosterstuck_test.go
 2 internal/cli/cmd/runs_test.go
 1 internal/cli/cmd/screen_goldens_test.go
-4 internal/cli/cmd/screens_test.go
+5 internal/cli/cmd/screens_test.go
 1 internal/cli/cmd/setupboot_test.go
 1 internal/cli/cmd/status_down_test.go
 3 internal/cli/cmd/status_held_test.go
 8 internal/cli/cmd/status_homes_test.go
-3 internal/cli/cmd/stillheld_test.go
+6 internal/cli/cmd/stillheld_test.go
 6 internal/cli/cmd/takenname_test.go
 13 internal/cli/cmd/watchhost_test.go
 2 internal/cli/cmd/withyou_test.go
@@ -269,7 +269,7 @@
 1 internal/hook/gui_test.go
 1 internal/hook/held_bind_test.go
 12 internal/hook/held_test.go
-4 internal/hook/helpers_test.go
+6 internal/hook/helpers_test.go
 2 internal/hook/network_test.go
 5 internal/hook/plugin_test.go
 1 internal/hook/record_test.go
@@ -317,10 +317,10 @@
 3 internal/surfaces/api/socket/listen_test.go
 3 internal/surfaces/cli/root/agentjson_test.go
 2 internal/surfaces/cli/root/app_test.go
-11 internal/surfaces/cli/root/ask_test.go
+12 internal/surfaces/cli/root/ask_test.go
 3 internal/surfaces/cli/root/job_test.go
-2 internal/surfaces/cli/root/main_test.go
-1 internal/surfaces/cli/root/runlog_test.go
+4 internal/surfaces/cli/root/main_test.go
+2 internal/surfaces/cli/root/runlog_test.go
 1 internal/surfaces/cli/root/screens_test.go
 3 internal/surfaces/cli/ui/nextstep_test.go
 2 internal/surfaces/tui/layout_test.go
@@ -428,7 +428,7 @@
 1 internal/tooling/acceptance/warm_test.go
 1 internal/tooling/acceptance/withyou_test.go
 1 internal/tooling/acceptance/woken_by_test.go
-9 internal/tooling/clitest/clitest_test.go
+10 internal/tooling/clitest/clitest_test.go
 10 internal/tooling/clitest/isolate_test.go
 3 internal/tooling/clitest/leftover_test.go
 5 internal/tooling/clitest/onthisos_test.go
@@ -449,7 +449,7 @@
 13 internal/tooling/gate/release_test.go
 1 internal/tooling/gate/releasedry_test.go
 6 internal/tooling/gate/taskfile_test.go
-3 internal/tooling/gate/tools_test.go
+4 internal/tooling/gate/tools_test.go
 8 internal/tooling/gate/weight_test.go
 3 internal/tooling/isolate/isolate_test.go
 1 internal/tooling/isolate/tempdir_test.go
@@ -480,6 +480,6 @@
 20 internal/tooling/standin/ported_test.go
 3 internal/tooling/standin/standin_test.go
 6 internal/view/read/internal_test.go
-1 internal/view/read/machinefile_test.go
+2 internal/view/read/machinefile_test.go
 5 internal/view/read/work_test.go
 2 internal/watch/delivering_test.go

@@ -109,3 +109,59 @@ import (
 func f() {
 	_ = filepath.Join(a, b) != "docs/x.md"
 }
+-- p/a_test.go | env-XDG test-XDG-state | skein's folder set for Unix alone
+package p
+
+func TestA(t *testing.T) { t.Setenv("XDG_STATE_HOME", t.TempDir()) }
+-- p/a_test.go | env-LOCALAPPDATA env-XDG | skein's folder and its twin
+package p
+
+func TestA(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+}
+-- p/a_test.go | env-XDG env-XDG test-XDG-config test-XDG-data | two of them in a loop
+package p
+
+func TestA(t *testing.T) {
+	for _, name := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME"} {
+		t.Setenv(name, t.TempDir())
+	}
+}
+-- p/a_test.go | env-XDG test-XDG-cache | a loop over a map's names
+package p
+
+func TestA(t *testing.T) {
+	for name, dir := range map[string]string{"XDG_CACHE_HOME": t.TempDir()} {
+		t.Setenv(name, dir)
+	}
+}
+-- p/a_test.go | env-XDG | a child's, which is not judged
+package p
+
+func TestA(t *testing.T) { run(map[string]string{"XDG_STATE_HOME": t.TempDir()}) }
+-- p/a_test.go | code-mode | a file's mode through a name
+package p
+
+func TestA(t *testing.T) {
+	m := fi.Mode()
+	if m.Perm() != want {
+		t.Fail()
+	}
+}
+-- p/a_test.go | code-os.ModePerm | a file's mode under the mask
+package p
+
+import "os"
+
+func TestA(t *testing.T) {
+	if m := fi.Mode(); m&os.ModePerm != want {
+		t.Fail()
+	}
+}
+-- p/a_test.go | - | a mode made of a number
+package p
+
+import "os"
+
+var m = os.FileMode(n).Perm()

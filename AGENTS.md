@@ -57,7 +57,7 @@ probe finds it at the first start, each session is marked, and its exit status i
     docs/testing.md), no Go file built on some systems and not on others without its row in
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
     compile and no test), no Go file naming what a system alone knows (its folders, programs, variables or
-    name) past its row in `gate/os-list.txt`, or past a test file's count in `gate/os-list-tests.txt`
+    name) and no Taskfile building a program with no `{{exeExt}}`, past its row in `gate/os-list.txt`, or past a test file's count in `gate/os-list-tests.txt`
     (`gate oswords`, the words in `gate/os-words.txt`, docs/testing.md), secrets, gofmt and golangci-lint over the changed packages whole, against the preset's pinned revision as the full push lints (dupl compares a new file with its old siblings)
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
     counts every line), with no `skein job` slot (a full push's lint takes a `lint` job's slots where machine.toml declares one, docs/testing.md, Slots), and

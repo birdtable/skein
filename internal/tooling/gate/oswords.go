@@ -107,6 +107,7 @@ func sameWord(a, b osWord) bool {
 //	mode      it asks a file's mode for its bits
 //	octal     it writes an octal number where no permission is asked for
 //	home      a test sets the first of the row's two variables and not the second (homeAlone)
+//	output    a Taskfile or a script builds a program under a name with no .exe (recipeHits)
 //	slash     a test compares a path with one written with / (slashPath)
 //	id        no hit of its own: the word is an id that a new test file may still be listed with
 func osMatch(match, word string) (*regexp.Regexp, bool) {
@@ -135,7 +136,7 @@ func osMatch(match, word string) (*regexp.Regexp, bool) {
 		return re, err == nil
 	case "file", "build":
 		return anchored(word)
-	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "id":
+	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "output", "id":
 		return nil, true
 	}
 	return nil, false
@@ -201,12 +202,16 @@ func (f osFile) named(e ast.Expr) string {
 // osScan is every hit of table in files, by file, a file with none left out. read gives a file's
 // bytes. A file that does not parse is an error, never a pass.
 func osScan(table []osWord, files []string, read func(string) ([]byte, error)) (map[string][]osHit, error) {
-	parsed := make([]osFile, len(files))
+	parsed, hits := make([]osFile, len(files)), make([][]osHit, len(files))
 	errs := make([]error, len(files))
 	each(len(files), func(i int) {
 		b, err := read(files[i])
 		if err != nil {
 			errs[i] = err
+			return
+		}
+		if recipeFile(files[i]) {
+			hits[i] = recipeHits(table, string(b))
 			return
 		}
 		parsed[i], errs[i] = parseOSFile(files[i], b)
@@ -218,6 +223,9 @@ func osScan(table []osWord, files []string, read func(string) ([]byte, error)) (
 	}
 	pkgs := map[string]*osPackage{}
 	for _, f := range parsed {
+		if f.ast == nil {
+			continue // a recipe, read already
+		}
 		p := pkgs[f.pkg()]
 		if p == nil {
 			p = &osPackage{consts: map[string]ast.Expr{}}
@@ -228,8 +236,10 @@ func osScan(table []osWord, files []string, read func(string) ([]byte, error)) (
 	}
 	all := slices.Collect(maps.Values(pkgs))
 	each(len(all), func(i int) { all[i].seps = separators(all[i].files) })
-	hits := make([][]osHit, len(files))
 	each(len(files), func(i int) {
+		if parsed[i].ast == nil {
+			return
+		}
 		r := &osReader{table: table, osFile: parsed[i], pkg: pkgs[parsed[i].pkg()], skip: map[ast.Node]bool{}}
 		hits[i] = r.read()
 	})
@@ -358,10 +368,10 @@ func (r *osReader) node(n ast.Node) bool {
 		r.homeAlone(x)
 	case *ast.SelectorExpr:
 		r.byMatch("selector", r.named(x), x)
-		if x.Sel.Name == "Perm" && modeCall(x.X) {
-			r.byMatch("mode", "Mode", x)
-		}
 	case *ast.CallExpr:
+		if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Perm" && len(x.Args) == 0 && !r.permOf(sel.X) {
+			r.byMatch("mode", "Mode", x) // a file's mode, asked at once or through a name it was given
+		}
 		if i, ok := r.permArg(x); ok {
 			if lit, ok := x.Args[i].(*ast.BasicLit); ok && octalLiteral(lit) {
 				r.skip[lit] = true // the permission a call is given
@@ -506,6 +516,16 @@ func modeCall(e ast.Expr) bool {
 	}
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	return ok && sel.Sel.Name == "Mode" && len(call.Args) == 0
+}
+
+// permOf is whether e makes a mode of a number, os.FileMode(n): one the code holds, not a file's.
+func (r *osReader) permOf(e ast.Expr) bool {
+	call, ok := e.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	name := r.named(call.Fun)
+	return name == "os.FileMode" || name == "io/fs.FileMode"
 }
 
 // permAt is where a call takes its permission: the index of the argument, of a call of so many.

@@ -70,15 +70,16 @@ func osPlants(t *testing.T, file string) []osPlant {
 // Each plant is red by its own ids and no other: a word of each kind, matched each way, with the near
 // miss beside it (words.txt); a path separator, a hit where it is compared with a fixed one, one step
 // into a function it is given to included, and none where it splits, joins or trims (separators.txt,
-// as the rule's owner has it); a test that sets HOME alone, or compares a path with one written with
-// / (tests.txt).
+// as the rule's owner has it); a test that sets a folder's variable without its twin, reads a file's
+// mode, or compares a path with one written with / (tests.txt); a program a Taskfile or a script
+// builds with no .exe (recipes.txt).
 //
 // What it costs when this fails: a system's folder, program or name goes into skein with no row, or
 // a file that knows no system is refused.
 func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
 	t.Parallel()
 	table := osRealTable(t)
-	for _, file := range []string{"words.txt", "separators.txt", "tests.txt"} {
+	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
 		for _, p := range osPlants(t, file) {
 			if got := strings.Join(osIDs(t, table, map[string]string{p.rel: p.src})[p.rel], " "); got != p.want {
 				t.Errorf("%s, %s: the scan reads %q, want %q in\n%s", file, p.name, got, p.want, p.src)
@@ -91,7 +92,7 @@ func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
 func TestEveryOSKindAndMatchHasARedPlant(t *testing.T) {
 	t.Parallel()
 	red := map[string]bool{}
-	for _, file := range []string{"words.txt", "separators.txt", "tests.txt"} {
+	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
 		for _, p := range osPlants(t, file) {
 			for id := range strings.FieldsSeq(p.want) {
 				red[id] = true
@@ -231,6 +232,9 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		{"a new test file whose word waits", map[string]string{"p/a_test.go": other}, lists(linux+wait, "", "1 p/a_test.go\n"), lists(linux+wait, "", ""), "", "A\tp/a_test.go\n"},
 		{"a new test file with another word too", map[string]string{"p/a_test.go": other + "\nvar b = \"/zz\"\n"}, lists(etc+linux+wait, "", "2 p/a_test.go\n"), lists(etc+linux+wait, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
 		{"an old test file whose word waits", map[string]string{"p/a_test.go": other + "\nvar b = \"yy\"\n"}, lists(linux+wait, "", "2 p/a_test.go\n"), lists(linux+wait, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
+		{"a new test file that sets a word that waits for itself", map[string]string{"p/a_test.go": "package p\n\nfunc TestA(t *testing.T) { t.Setenv(\"yy\", \"\") }\n"}, lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", "2 p/a_test.go\n"), lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
+		{"a new test file that asks a mode", map[string]string{"p/a_test.go": "package p\n\nvar m = fi.Mode()\n\nvar b = m.Perm()\n"}, lists("code-mode | code | Mode | mode | - | why | use\n", "", "1 p/a_test.go\n"), lists("code-mode | code | Mode | mode | - | why | use\n", "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a Taskfile's program with no row", map[string]string{"Taskfile.yml": "tasks:\n  a:\n    cmds: [go build -o x ./x]\n"}, lists("build-exe | program | go build -o | output | - | why | {{exeExt}}\n", "", ""), nil, `line 3, build-exe "x": why. Use {{exeExt}}`, ""},
 		{"a word new to the table", map[string]string{"p/a.go": other}, lists(etc+linux, "p/a.go name-linux 1 - x\n", ""), lists(etc, "", ""), "", ""},
 		{"a word new to the table, in a test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "", ""},
 		{"a word new to the table, in a new test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
@@ -256,7 +260,7 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 	if code, out := osRun(t, map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), "")); code != 1 || !strings.Contains(out, "base-os-changes.txt") {
 		t.Errorf("a base with lists and nothing of git's reads as a pass: %d %s", code, out)
 	}
-	if code, out := osRun(t, nil, lists(etc, "", ""), nil); code != 1 || !strings.Contains(out, "no Go file was handed in") {
+	if code, out := osRun(t, nil, lists(etc, "", ""), nil); code != 1 || !strings.Contains(out, "no file was handed in") {
 		t.Errorf("a run handed no file reads as a pass: %d %s", code, out)
 	}
 }
@@ -265,13 +269,13 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 // read by the drain's go test too, where two branches' counts meet.
 func TestTheTreeIsWithinItsOSLists(t *testing.T) {
 	t.Parallel()
-	files, code := isolate.Exec(t, osTree(), testkit.Clean(os.Environ()), "", "git", "ls-files", "*.go")
+	files, code := isolate.Exec(t, osTree(), testkit.Clean(os.Environ()), "", "git", "ls-files")
 	if code != 0 {
 		t.Fatalf("git ls-files: %s", files)
 	}
 	var out bytes.Buffer
 	if code := oswords(osTree(), isolate.TempDir(t), "", strings.NewReader(files), &lines{w: &out}, &lines{w: &out}); code != 0 {
-		t.Errorf("%s\nafter a merge: git ls-files '*.go' | go run ./internal/tooling/gate oswords -write", out.String())
+		t.Errorf("%s\nafter a merge: git ls-files | go run ./internal/tooling/gate oswords -write", out.String())
 	}
 }
 

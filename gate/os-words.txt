@@ -15,7 +15,9 @@
 #          compared   a separator of paths, or of a list of them, held against a fixed one: the
 #                     system's name under another. One that splits, joins or trims a path is no hit
 #          id   no hit: a new test file may be listed with that id's hits, until the row goes
-#          home, slash   a test's own faults: HOME set alone, a path compared with one written with /
+#          home, slash   a test's own faults: a folder's variable set without its twin, which the other
+#                     system reads, and a path compared with one written with /
+#          output     a program a Taskfile, or a script a task runs, builds under a name with no .exe
 #   home   the packages a value belongs to, where naming it is no hit; - for none
 #   instead  the call that answers it, printed when a file is refused
 # A hit is a row of gate/os-list.txt or it is red. This table grows; that list only falls. A match
@@ -122,6 +124,11 @@ code-os.ModePerm | code | os.ModePerm | selector | - | a mode's bits, which Wind
 code-fs.ModePerm | code | io/fs.ModePerm | selector | - | a mode's bits, which Windows does not keep | go-files write.Mode, trust
 code-separator | code | separator | compared | - | which system this is, asked by its path separator | go-shell's System for whose paths these are; the capability asked for, from the library that has it
 test-home | code | HOME USERPROFILE | home | - | the person's home on Unix alone, so on Windows the test reads the home of whoever runs it | isolate.Home(t, dir), which sets every system's
+test-XDG-state | code | XDG_STATE_HOME LOCALAPPDATA | home | - | a folder of skein's on Unix alone, so on Windows the test reads another | clitest's environment for a run of skein; in this process the folder dirs.ReadHere gives, which is the tests' own
+test-XDG-config | code | XDG_CONFIG_HOME LOCALAPPDATA | home | - | a folder of skein's on Unix alone, so on Windows the test reads another | clitest's environment for a run of skein; in this process the folder dirs.ReadHere gives, which is the tests' own
+test-XDG-data | code | XDG_DATA_HOME LOCALAPPDATA | home | - | a folder of skein's on Unix alone, so on Windows the test reads another | clitest's environment for a run of skein; in this process the folder dirs.ReadHere gives, which is the tests' own
+test-XDG-cache | code | XDG_CACHE_HOME LOCALAPPDATA | home | - | a folder of skein's on Unix alone, so on Windows the test reads another | clitest's environment for a run of skein; in this process the folder dirs.ReadHere gives, which is the tests' own
+build-exe | program | go build -o | output | - | a program with no .exe, which Windows does not start | {{exeExt}} at the end of its name, or a folder ending in / for go to name it in
 new-test-XDG | waits | env-XDG | id | - | a test gives a child its folders by hand, as nothing shared gives it a short runtime folder yet | go-testkit's child environment with a short runtime folder of the test's own, once it has one: then this row goes
 test-slash | code | / | slash | - | a path as Unix writes it, which is never the same on Windows | filepath.FromSlash of the one written, or filepath.ToSlash of the other
 file-system | code | .*_(aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix|other)(_[a-z0-9]+)?(_test)?\.go | file | - | a file for one system | the platform library that holds what differs

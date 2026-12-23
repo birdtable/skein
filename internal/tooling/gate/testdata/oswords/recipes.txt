@@ -1,0 +1,63 @@
+-- Taskfile.yml | build-exe | a program with no .exe
+tasks:
+  a:
+    cmds:
+      - go build -trimpath -o {{.OUT}}/prog ./cmd/prog && {{.OUT}}/prog
+-- Taskfile.yml | - | one with it
+tasks:
+  a:
+    cmds:
+      - go build -trimpath -o {{.OUT}}/prog{{exeExt}} ./cmd/prog && {{.OUT}}/prog{{exeExt}}
+-- Taskfile.yml | build-exe | through a variable of the shell, as skein-gtaselect was
+tasks:
+  a:
+    cmds:
+      - >-
+        g=$(git rev-parse --git-path prog) && go -C {{.ROOT}} build -modfile=tools/x.mod
+        -o "$g" tools/x.go && "$g"
+-- Taskfile.yml | - | through a variable with it
+tasks:
+  a:
+    cmds:
+      - >-
+        g=$(git rev-parse --git-path prog{{exeExt}}) && go -C {{.ROOT}} build -modfile=tools/x.mod
+        -o "$g" tools/x.go && "$g"
+-- Taskfile.yml | - | through a variable of the Taskfile with it
+vars:
+  PROG: '{{.ROOT}}/prog{{exeExt}}'
+tasks:
+  a:
+    cmds: ['go build -o {{.PROG}} ./cmd/prog']
+-- Taskfile.yml | build-exe | a variable with no value here
+tasks:
+  a:
+    cmds: ['go build -o {{.PROG}} ./cmd/prog']
+-- Taskfile.yml | build-exe | a template in its flags, and the name on the next line
+tasks:
+  a:
+    cmds:
+      - >-
+        go build -ldflags "-s{{if eq .OS "linux"}} -static{{end}}"
+        -o {{shellQuote (default ".tools" .INTO)}}/prog ./cmd/prog
+-- Taskfile.yml | build-exe | the tests of a package as a program
+tasks:
+  a:
+    cmds:
+      - go test -c -o p.test ./p
+-- Taskfile.yml | - | a folder, no name and a comment
+tasks:
+  a:
+    cmds:
+      # go build -o prog ./cmd/prog
+      - go build -o bin/ ./...
+      - go build ./...
+      - gcc -o prog prog.c
+-- p/run.sh | build-exe | a script's
+#!/bin/sh
+go build -o "$1/prog" ./cmd/prog
+"$1/prog"
+-- scripts/run | - | a script's with go's word for it
+#!/bin/sh
+exe=$(go env GOEXE)
+go build -o "$1/prog$exe" ./cmd/prog
+"$1/prog$exe"
