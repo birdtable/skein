@@ -1,0 +1,4 @@
+body: |-
+  - Fixed: `skein agent` and `skein fleet show` no longer answer from a reading the Engine took before your last command. After a start or a stop that the Engine applied, or a round that could not read the fleet, they read it live. An answer from the Engine's reading now also says which notes wait for an agent and why an agent is off, as they are when you ask.
+  - Fixed: `skein fleet stop` and `skein agent stop` on a machine where the Engine never ran end done when nothing is running. They no longer fail because there is no Engine to hold the agents down.
+time: 2026-12-23T10:30:00Z
