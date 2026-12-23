@@ -104,6 +104,8 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			// a systemd machine's, so every system draws one picture
 			swap(t, &systemdHere, true)
 			swap(t, &launchdHere, true)
+			// and a release's, with skein-engine beside skein, so the fleet is registered
+			swap(t, &Runnable, func(string) bool { return true })
 			fresh = [2]string{freshMachine(t), isolate.TempDir(t)}
 			dir := filepath.Join(fresh[1], "tidy")
 			o := InitOptions{Dir: dir, Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
