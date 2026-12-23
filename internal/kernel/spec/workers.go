@@ -22,8 +22,8 @@ type Fleet struct {
 	// alive, where this fleet's worker is its first since then: its first
 	// round waits for something to move. Zero for every other worker.
 	RestedAt time.Time
-	// Handed counts the times the fleet was handed to this Engine: a worker
-	// held after its ends runs again once it moves.
+	// Handed counts the times the fleet was handed to this Engine while its
+	// worker was held: one held after its ends runs again once it moves.
 	Handed int
 }
 

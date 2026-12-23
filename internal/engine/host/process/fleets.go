@@ -51,7 +51,8 @@ type Fleets struct {
 	// restedAt is when the run before this one stopped by itself, zero
 	// where it ended in another way (runs.go).
 	restedAt time.Time
-	// handed counts each fleet's hand-overs at the door (spec.Fleet.Handed).
+	// handed counts each fleet's hand-overs at the door while its worker was
+	// held (spec.Fleet.Handed).
 	handed map[string]int
 	// leavesEnding leaves which workers a stop still waits for (runs.go).
 	leavesEnding func(fleets []string, within time.Duration)
@@ -233,7 +234,7 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 		f.env[fl.Name] = maps.Clone(fl.Env)
 		f.listMoved()
 	}
-	if listing && ok {
+	if listing && ok && f.keeping.Held(fl.Name) { // one that runs has nothing to start, and a later hold is not lifted by it
 		f.handed[fl.Name]++
 		f.listMoved()
 	}

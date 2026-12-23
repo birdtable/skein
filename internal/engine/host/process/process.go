@@ -413,6 +413,9 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 // at once where c runs no worker.
 func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, why string)) <-chan error {
 	w := c.Workers
+	if w.Keeping == nil {
+		w.Keeping = &spec.KeepingBook{} // a hand-over reads which worker is held (own)
+	}
 	fl.keeping = w.Keeping
 	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
 	w.Ending = fl.leavesEnding
