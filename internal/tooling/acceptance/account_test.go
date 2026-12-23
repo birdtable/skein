@@ -82,7 +82,7 @@ func TestAPinnedAgentStartsInItsHome(t *testing.T) {
 			t.Errorf("a home's folder is printed:\n%s", out)
 		}
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if e := sessionEnv(t, env, "tidy_builder"); !strings.Contains(e, "CLAUDE_CONFIG_DIR="+office+"\n") {
@@ -109,7 +109,7 @@ func TestAnAutoAgentStartsInTheDefaultHome(t *testing.T) {
 	if r := run("agent", "show", "builder"); r.Code != 0 || !strings.Contains(r.Stdout, "auto → default (work)") || !strings.Contains(r.Stdout, "cswap active") {
 		t.Errorf("config show:\n%s", r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if e := sessionEnv(t, env, "tidy_builder"); strings.Contains(e, "CLAUDE_CONFIG_DIR") {

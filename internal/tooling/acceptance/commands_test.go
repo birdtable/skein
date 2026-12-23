@@ -61,7 +61,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"sta"}, ending.Code(ending.Usage), " or agent start or "},
 		{[]string{"stauts"}, ending.Code(ending.Usage), "Did you mean agent or "},
 		{[]string{"roster"}, ending.Code(ending.Usage), "Did you mean fleet check?"},
-		{[]string{"agent", "start", "--dry-run"}, ending.Code(ending.Usage), "skein agent start: name an agent. The whole fleet: skein fleet start"},
+		{[]string{"agent", "start", "--dry-run"}, ending.Code(ending.Usage), "skein agent start: name an agent. The whole fleet is: skein fleet start"},
 		{[]string{"fleet", "show", "--nope"}, ending.Code(ending.Usage), "unknown flag: --nope"},
 		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release
 	}

@@ -31,7 +31,7 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), "cap      = 1", "cap      = 3", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 3") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "3 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"e2e", "hub"} {

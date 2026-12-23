@@ -57,7 +57,7 @@ func noName(c *cobra.Command, whole string, a []string) string {
 	}
 	switch path := pathOf(c); {
 	case len(a) == 0 && whole != "":
-		return "name an agent. The whole fleet: " + names.Tool + " " + whole
+		return "name an agent. The whole fleet is: " + names.Tool + " " + whole
 	case len(a) == 0:
 		return "name an agent"
 	case blank(a[0]), path == names.Stop && slices.ContainsFunc(a, blank):

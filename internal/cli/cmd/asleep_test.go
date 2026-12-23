@@ -235,7 +235,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 	dryRun(t, false)
 	_ = os.WriteFile(filepath.Join(dir, "wip.txt"), []byte("x"), 0o600)
 
-	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 || !strings.Contains(out, "builder   already running, idle.  talk to it: skein agent attach builder") {
+	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 || !strings.Contains(out, "builder   already running, idle 31 min.  talk to it: skein agent attach builder") {
 		t.Fatalf("start builder, idle: exit %d\n%s", code, out)
 	}
 	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
@@ -555,7 +555,7 @@ reports_to = "hub"
 	}
 	dryRun(t, true)
 	out, code := start()
-	if code != 0 || !strings.Contains(out, "newbie   would be queued: cap 2 reached") || !strings.Contains(out, "room would be made by pausing builder. It would start by itself when room frees.") || !strings.Contains(out, "make room now    skein agent pause builder") || strings.Contains(out, "skein agent pause hub") || p.closes() != 0 {
+	if code != 0 || !strings.Contains(out, "newbie   would be queued: acme's share of this computer is 2 agents, and 2 are running") || !strings.Contains(out, "room would be made by pausing builder. It would start by itself when room frees.") || !strings.Contains(out, "make room now    skein agent pause builder") || strings.Contains(out, "skein agent pause hub") || p.closes() != 0 {
 		t.Fatalf("dry run: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	golden(t, "screen-start-queued.txt", idleRow.ReplaceAllString(out, "idle for 1 min"))
@@ -572,7 +572,7 @@ reports_to = "hub"
 	}
 	// the fake spends a failure on its first call, the refused close above
 	out, code = start()
-	if code != 0 || !strings.Contains(out, "newbie   queued 1st: cap 2 reached") || !strings.Contains(out, "room is being made by pausing builder. It starts by itself when room frees.") || p.closes() != 2 {
+	if code != 0 || !strings.Contains(out, "newbie   queued: acme's share of this computer is 2 agents, and 2 are running") || !strings.Contains(out, "room is being made by pausing builder. It starts by itself when room frees.") || p.closes() != 2 {
 		t.Fatalf("apply: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 }

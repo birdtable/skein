@@ -1,22 +1,15 @@
 
-  core-builder   not stopped: unsaved work
-                 1 changed path and 2 commits not pushed on main
-                 Nothing was touched.
+  core-builder   not stopped: 1 changed path and 2 commits not pushed on main. Nothing was touched.
 
   keep it all, close it  skein agent pause core-builder
-  or let it finish       skein agent send core-builder "save your work and stand down"
+  or let it finish       skein agent send core-builder "push and stand down"
 
-  core-builder   not stopped: unsaved work
-                 2 changed paths not committed
-                 1 file the hook names
-                 Nothing was touched.
+  core-builder   not stopped: 2 changed paths not committed; 1 file the hook names. Nothing was touched.
 
   keep it all, close it  skein agent pause core-builder
-  or let it finish       skein agent send core-builder "save your work and stand down"
+  or let it finish       skein agent send core-builder "push and stand down"
 
-  core-builder   not stopped: its work couldn't be checked
-                 the worktree's changes could not be read
-                 Nothing was touched.
+  core-builder   not stopped: its work couldn't be checked; the worktree's changes could not be read. Nothing was touched.
 
   keep it all, close it  skein agent pause core-builder
-  or let it finish       skein agent send core-builder "save your work and stand down"
+  or let it finish       skein agent send core-builder "push and stand down"

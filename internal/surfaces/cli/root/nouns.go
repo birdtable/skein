@@ -201,13 +201,15 @@ func overviewCmd() *cobra.Command {
 		Use:   names.Last(names.Overview) + " [fleet]",
 		Short: "The fleet's agents, their states and their machine",
 		Long: names.Expand(`Each agent in the roster's order with its state, as {status} says it, then the
-machine the fleet runs on. A name after it is --fleet's. It only reads.
+machine the fleet runs on. A fleet with nothing running is one line, and the
+command that starts it. A name after it is --fleet's. It only reads.
 
   skein {overview}
   skein {overview} acme
   skein {overview} --json`),
 		Args: fleetAfter,
 	}
+	o.Fleet = true
 	saysStates(c, &o, file)
 	return c
 }

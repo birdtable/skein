@@ -42,7 +42,10 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	const capReason = "cap 1 reached (1 running)"
+	const (
+		capReason = "cap 1 reached (1 running)"
+		capSaid   = "tidy's share of this computer is 1 agent, and 1 is running"
+	)
 
 	// the start: held by the cap, which its dry run names as its guard
 	if r := run("agent", "start", "hub", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"guard": "cap"`) {
@@ -52,21 +55,21 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 		t.Errorf("start hub's dry run logged %+v: a dry run writes nothing (R1)", l)
 	}
 	r := run("agent", "start", "hub", "--apply")
-	if r.Code != 0 || !strings.Contains(r.Out(), "hub   queued 1st: "+capReason) {
-		t.Errorf("start hub --apply: exit %d, want 0 with %q:\n%s", r.Code, capReason, r.Out())
+	if r.Code != 0 || !strings.Contains(r.Out(), "hub   queued: "+capSaid) {
+		t.Errorf("start hub --apply: exit %d, want 0 with %q:\n%s", r.Code, capSaid, r.Out())
 	}
-	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || l.Reason != capReason || !strings.Contains(r.Out(), l.Reason) {
-		t.Errorf("the ledger's queued line for the plain start of hub: %+v (found %v), want the reason it printed, %q", l, ok, capReason)
+	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || l.Reason != capReason {
+		t.Errorf("the ledger's queued line for the plain start of hub: %+v (found %v), want the cap as its reason, %q", l, ok, capReason)
 	}
 	r = run("fleet", "start", "--apply")
-	if !strings.Contains(r.Out(), capReason) {
-		t.Errorf("up --apply: exit %d, want the cap's reason:\n%s", r.Code, r.Out())
+	if !strings.Contains(r.Out(), "0 started, 1 queued") {
+		t.Errorf("up --apply: exit %d, want hub counted as queued:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
 		t.Fatalf("%d sessions started, want builder's alone: the cap let hub through:\n%s", n, calls(t, env))
 	}
-	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || !strings.HasPrefix(l.Reason, "cap 1 reached") || !strings.Contains(r.Out(), l.Reason) {
-		t.Errorf("the ledger's queued line for hub: %+v (found %v), want a reason led by \"cap 1 reached\" and the one up said", l, ok)
+	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || !strings.HasPrefix(l.Reason, "cap 1 reached") {
+		t.Errorf("the ledger's queued line for hub: %+v (found %v), want a reason led by \"cap 1 reached\"", l, ok)
 	}
 
 	// the stop: refused over a commit no remote has, naming what is unsaved
@@ -77,7 +80,7 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r = run("agent", "stop", "builder", "--apply", "--wait", "20s")
 	done()
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder   not stopped: unsaved work\n            "+unsaved+"\n") {
+	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder   not stopped: "+unsaved+". Nothing was touched.\n") {
 		t.Errorf("stop builder --apply: exit %d, want refused naming %q:\n%s", r.Code, unsaved, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {

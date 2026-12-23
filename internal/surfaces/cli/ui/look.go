@@ -13,6 +13,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 	look "github.com/birdtable/go-console/ui"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
 // Theme is skein's colours, as its own ui drew them before go-console: the
@@ -51,7 +53,14 @@ func DarkGround(interactive bool, in, out *os.File) bool {
 // ending never reaches it. go-console's own refusal is a closing word with a
 // line to type, which is not how skein words a usage error (the page
 // stays skein's).
+//
+// A verb that was given no name says so in its own words, with no badge: it is
+// a sentence that names the verb already.
 func ErrorPage(w io.Writer, err error, t look.Terminal) {
+	if Cause.Load() == reasons.CauseNoName {
+		_, _ = fmt.Fprintf(w, "%v\n", err) //nolint:errcheck // stderr is the last place a failure is said
+		return
+	}
 	if !t.ErrColour {
 		_, _ = fmt.Fprintf(w, "error: %v\n", err) //nolint:errcheck // stderr is the last place a failure is said
 		return

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -90,11 +91,37 @@ func countLine(ctx context.Context, d paths.Dirs, project string) string {
 		return countsUnread
 	}
 	keepCounted(d, project, k.Reading)
-	line := contract.Tally(countedOf(d, project, r.Agents, k.World), false).Line()
+	c := contract.Tally(countedOf(d, project, r.Agents, k.World), false)
+	line := c.Line()
+	if atRest(c) && !k.Older {
+		return restingLine(project, con.Width())
+	}
 	if k.Older {
 		line += " · read " + fleetNow().Sub(k.Reading.At).Round(time.Second).String() + " ago"
 	}
 	return line
+}
+
+// atRest is a fleet with every agent off: none up, queued, down, unread or
+// waiting on a person.
+func atRest(c contract.Count) bool {
+	return c.Off > 0 && c == contract.Count{Off: c.Off}
+}
+
+// restingWide is the cell the Engine's state ends at on a resting fleet's line,
+// where the screen is that wide.
+const restingWide = 70
+
+// restingLine is project's count line after its name when it is at rest: the
+// Engine answered, so it is up, said at the right of a screen width cells wide,
+// 0 where that is unknown.
+func restingLine(project string, width int) string {
+	const rests, up, gap = "nothing running", "Engine up", 3
+	to := restingWide
+	if width > 0 {
+		to = min(to, width)
+	}
+	return rests + strings.Repeat(" ", max(to-len(project)-gap-len(rests)-len(up), gap)) + up
 }
 
 // countedOf is seenOf with the guards that hold a start as world, the reading's

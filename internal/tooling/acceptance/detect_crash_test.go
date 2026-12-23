@@ -85,7 +85,7 @@ restart = false
 	if !strings.Contains(dry.Out(), crashNotExit) {
 		t.Errorf("plan: exit %d:\n%s", dry.Code, dry.Out())
 	}
-	if up.Code != 0 || !strings.Contains(up.Out(), crashNotExit) {
+	if up.Code != 0 || !strings.Contains(up.Out(), "1 started") {
 		t.Errorf("up --apply: exit %d:\n%s", up.Code, up.Out())
 	}
 }

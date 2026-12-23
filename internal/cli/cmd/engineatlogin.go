@@ -20,11 +20,20 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
+// loginService is what starts a unit at login here, nil on a machine with no
+// login service skein drives.
+func loginService() spec.Service {
+	if l := launchd(); launchdHere && l != nil {
+		return l
+	}
+	return nil
+}
+
 // startsAtLogin is whether the Engine starts at login, and whether that
 // could be read. A machine with no login service never does.
 func startsAtLogin(ctx context.Context) (bool, error) {
-	l := launchd()
-	if !launchdHere || l == nil {
+	l := loginService()
+	if l == nil {
 		return false, nil
 	}
 	job, err := l.State(ctx, l.EngineLabel())
@@ -78,8 +87,11 @@ func atLoginLine(ctx context.Context) string {
 	case on:
 		return "Start at login: on"
 	}
-	return "Start at login: off"
+	return loginOff
 }
+
+// loginOff is atLoginLine's where it is off.
+const loginOff = "Start at login: off"
 
 // EngineEnable makes the Engine start at login.
 func EngineEnable(ctx context.Context, d paths.Dirs) int {
@@ -101,8 +113,8 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	if who != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused("start at login was not changed: "+who+" is an agent, and only a person runs the Engine")))
 	}
-	l := launchd()
-	if !launchdHere || l == nil {
+	l := loginService()
+	if l == nil {
 		if !on {
 			return ui.End(ui.Done("start at login is already off"))
 		}

@@ -45,17 +45,30 @@ func endUnsaved(name string, out stopOutcome) int {
 	}
 	e := ui.Refused(name + " was not stopped: " + what).Because(reasons.CauseUnsavedWork)
 	ui.Ended.Store(&e) // the run log's word: the lines below are the ending's
-	width := len(name) + 3
 	con.Log("")
-	con.Info("%s%s", con.Column(name, width), con.Bad("not stopped: "+what))
-	for l := range strings.Lines(out.Why) {
-		con.Info("%s%s", con.Column("", width), strings.TrimRight(l, "\r\n"))
-	}
-	con.Info("%sNothing was touched.", con.Column("", width))
+	sayUnder(name, con.Bad("not stopped:")+" "+unsavedWords(out)+". Nothing was touched.")
 	con.Log("")
 	con.Info("%s%s", con.Column("keep it all, close it", 23), con.Action(nextLine(names.Tool+" "+names.Park+" "+name)))
-	con.Info("%s%s", con.Column("or let it finish", 23), con.Action(nextLine(names.Tool+" "+names.Send+" "+name+` "save your work and stand down"`)))
+	con.Info("%s%s", con.Column("or let it finish", 23), con.Action(nextLine(names.Tool+" "+names.Send+" "+name+` "push and stand down"`)))
 	return ending.Code(ending.Refused)
+}
+
+// unsavedWords is what the stop check answered, its lines joined, after why
+// it is not known where the work could not be checked.
+func unsavedWords(out stopOutcome) string {
+	var says []string
+	if out.Unchecked {
+		says = append(says, "its work couldn't be checked")
+	}
+	for l := range strings.Lines(out.Why) {
+		if l = strings.TrimSuffix(strings.TrimSpace(l), "."); l != "" {
+			says = append(says, l)
+		}
+	}
+	if len(says) == 0 {
+		return "unsaved work"
+	}
+	return strings.Join(says, "; ")
 }
 
 // nextLine is line, one that acts, as whoever runs this types it: an agent's

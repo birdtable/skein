@@ -1,1 +1,1 @@
-  builder   already running, idle.  talk to it: skein agent attach builder
+  builder   already running, idle 1 min.  talk to it: skein agent attach builder

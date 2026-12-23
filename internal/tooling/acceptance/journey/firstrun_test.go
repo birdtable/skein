@@ -33,7 +33,7 @@ func TestFirstRun(t *testing.T) {
 	j.Part("start",
 		Cmd("fleet", "init", "--apply").Exits(0),
 		Cmd("fleet", "start", "--dry-run").Exits(0).Says("would start      builder", "dry run, nothing started"),
-		Cmd("fleet", "start", "--apply").Exits(0).Says("started 1").Ledgers(`"action":"started"`),
+		Cmd("fleet", "start", "--apply").Exits(0).Says("1 started").Ledgers(`"action":"started"`),
 		Cmd("fleet", "show").Exits(0).Says("idle"),
 	)
 	j.Part("working",
@@ -60,7 +60,7 @@ func TestFirstRun(t *testing.T) {
 		Cmd("agent", "add", "scout", "--kind", "builder", "--apply").Exits(0),
 		Cmd("agent", "add", "second", "--kind", "builder", "--apply").Exits(0),
 		Cmd("agent", "add", "reviewer", "--kind", "reviewer", "--apply").Exits(0),
-		Cmd("fleet", "start", "--apply").Exits(0).Says("started 4"),
+		Cmd("fleet", "start", "--apply").Exits(0).Says("4 started"),
 	)
 }
 

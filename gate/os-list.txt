@@ -93,7 +93,7 @@ internal/cli/cmd/doctor_floor.go name-linux 1 - go-proc's service says what the 
 internal/cli/cmd/doctor_floor.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/doctor_floor.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/engineatlogin.go value-ManagerLaunchd 3 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/engineatlogin.go value-launchdHere 2 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/cli/cmd/engineatlogin.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/enginelog.go import-signal 1 - proc.StopContext takes its place, or go-console leaves an interrupt alone
 internal/cli/cmd/engineprogram.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/engineprogram.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is

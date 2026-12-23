@@ -28,9 +28,9 @@ func TestAFleetStartSaysWhoStaysPaused(t *testing.T) { //nolint:paralleltest // 
 		starts       int
 		says         string
 	}{
-		{"all paused", parkRoster + second, []string{"builder", "tester"}, 0, "nothing was started: 2 agents are paused; skein agent start NAME starts one"},
-		{"one paused, one started", parkRoster + second, []string{"tester"}, 1, "started 1; 1 agent is paused; skein agent start NAME starts one"},
-		{"none paused", parkRoster, nil, 1, "started 1; the roster runs"},
+		{"all paused", parkRoster + second, []string{"builder", "tester"}, 0, "nothing was started: 2 agents are paused; skein agent start NAME starts one.  1 warning"},
+		{"one paused, one started", parkRoster + second, []string{"tester"}, 1, "1 started. 1 agent is paused; skein agent start NAME starts one.  4 warnings"},
+		{"none paused", parkRoster, nil, 1, "1 started.  4 warnings"},
 	} {
 		for _, byApp := range []bool{false, true} {
 			name := c.name

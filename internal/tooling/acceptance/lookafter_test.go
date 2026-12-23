@@ -62,7 +62,7 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 		t.Errorf("status does not say why builder and e2e are off:\n%s", s.Out())
 	}
 
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || strings.Count(r.Out(), "Start at login: ") != 1 {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || strings.Count(r.Out(), "start at login: ") != 1 {
 		t.Fatalf("fleet start: exit %d, want one line on start at login:\n%s", r.Code, r.Out())
 	}
 	for end := time.Now().Add(time.Minute); starts() < 3 && time.Now().Before(end); {
