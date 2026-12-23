@@ -250,7 +250,8 @@ the total, and the mean and longest time; askers past 32 for a route count as `o
 
 **The loops' Go memory.** Every fleet's loop shares the Engine's Go heap, and skein sets no limit on it.
 `[engine]` `worker_memory`, `worker_gc` and `worker_profile` in machine.toml set what no fleet
-has any more, so a machine.toml that names one is refused by name: delete the key. `GOMEMLIMIT` and `GOGC`
+has any more: each is read past with a warning that names its line, the rest of the file stands,
+and the line can go. `GOMEMLIMIT` and `GOGC`
 in the Engine's environment are the Go runtime's own, for the whole Engine.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
