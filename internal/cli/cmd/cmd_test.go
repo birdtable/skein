@@ -175,7 +175,7 @@ func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
 	}
 	says(t, "roster", out, "ok  3 agents, 2 teams, 2 kinds, depth 3")
 
-	bad := filepath.Join(t.TempDir(), "skein.toml")
+	bad := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(bad, []byte("launcher = \"screen\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

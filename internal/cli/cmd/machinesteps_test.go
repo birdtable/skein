@@ -89,7 +89,7 @@ func TestAStartRemovesItsFleetsOldWatchUnitAlone(t *testing.T) { //nolint:parall
 	l := launchd()
 	own, other := l.Label("acme"), l.Label("tidy")
 	for _, label := range []string{own, other, l.EngineLabel()} {
-		u := spec.ServiceUnit{Label: label, Skein: bin, Dir: t.TempDir(), Log: filepath.Join(t.TempDir(), "unit.log"), Args: []string{}}
+		u := spec.ServiceUnit{Label: label, Skein: bin, Dir: isolate.TempDir(t), Log: filepath.Join(isolate.TempDir(t), "unit.log"), Args: []string{}}
 		if err := l.Install(t.Context(), u); err != nil {
 			t.Fatal(err)
 		}
