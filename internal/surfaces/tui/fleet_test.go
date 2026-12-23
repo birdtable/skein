@@ -94,7 +94,7 @@ func TestTabsMoveBetweenFleets(t *testing.T) {
 		t.Errorf("right onto +1 more did not open Fleets, which lists the folded fleet:\n%s", f)
 	}
 	f := uitest.Run(s, 80, 24, "down", "down", "enter").Frame
-	if m.Fleet() != "docs" || !strings.Contains(tabsLine(f), "[docs]") || !strings.Contains(f, "Its one agent isn't running.") {
+	if m.Fleet() != "docs" || !strings.Contains(tabsLine(f), "[docs]") || !strings.Contains(f, "Start docs") {
 		t.Errorf("enter on docs, a quiet fleet, did not open it with its tab lit:\n%s", f)
 	}
 }

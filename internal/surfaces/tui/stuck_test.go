@@ -155,6 +155,9 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
 		m.openFleet("acme")
 		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
+		if strings.Contains(f, "won't start by themselves: skein was never") || strings.Contains(f, "is running.") {
+			t.Errorf("%s: the overview says more than its rows do:\n%s", c.name, f)
+		}
 		if !strings.Contains(f, c.want) || strings.Contains(f, "▌› Start acme") != (c.line != "") {
 			t.Errorf("%s: the overview lacks %q, or selects acme's start where it should not:\n%s", c.name, c.want, f)
 		}
