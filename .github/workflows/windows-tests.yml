@@ -1,0 +1,45 @@
+# skein's tests on a Windows runner, by hand: every package gate/windows.txt lists, each under its own
+# time limit, or the packages named in the run, to see whether they can join the list. birdtable/ci's
+# go-flake-hunt.yml runs the task windows-tests once (docs/go-flake-hunt.md there) and its test-counts
+# judges the events: red on a failed or a skipped test, and on a package none of whose tests passed. So
+# a test that skips because a runner lacks a program (psmux, a Unix socket) is red here, never green.
+# The task is red on a package that never ran. The job has 10 minutes. It holds no secret, its token
+# reads the contents alone, and nothing waits on it: test.yml's proof is Linux.
+name: windows-tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: packages to try, ./ paths with a space between (empty is every row of gate/windows.txt)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# birdtable/ci's standard concurrency block (actions/verdict/concurrency.yml; docs/own-ci.md, "The
+# concurrency block"): a newer run of a drain's ready pull request, or of one labelled ci:full, cancels
+# the older, and no other run is cancelled. A label that is not ci:full, ci:os or ci:race-all, a push, a
+# schedule, the merge queue and a dispatch each have a group of their own run.
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('windows-tests-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('windows-tests-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('windows-tests-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('windows-tests-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('windows-tests-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('windows-tests-ci-full-{0}', github.ref)
+    || format('windows-tests-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
+jobs:
+  windows:
+    if: ${{ !github.event.repository.private }}
+    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@main
+    with:
+      task: windows-tests
+      packages: ${{ inputs.packages }}
+      every-package: true
+      systems: '["windows-latest"]'
+      prepare: .github/ci/prepare.sh

@@ -1294,6 +1294,15 @@ tasks:
       - >-
         {{if .REACHED}}{{.CHILD}} linked-tmp {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1 TESTALL=1 && {{.G}} judge linked-tmp{{else}}echo
         "ci-linked-tmp: CI_PKGS holds no package of LINKED_PKGS and CI_FULL is not true: nothing to run"{{end}}
+  windows-tests:
+    desc: The tests on Windows, by hand (windows-tests.yml, through go-flake-hunt's task) - each package of gate/windows.txt under its row's limit, or CI_PKGS; red on a package with no result
+    # The call hands CI_PKGS, CI_TEST_JSON, which its test-counts reads, and CI_TEST_TIMEOUT, a named package's limit.
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    cmds:
+      - >-
+        {{.GATE}} windows-tests -events {{shellQuote (default (print .ROOT "/.tools/windows-tests.json") .CI_TEST_JSON)}}
+        -packages {{shellQuote (default "" .CI_PKGS)}} -limit {{shellQuote (default "300s" .CI_TEST_TIMEOUT)}} gate/windows.txt
   ci-hook-gate:
     desc: test.yml's hook gate (a go-lib extra-check, its paths the selection) - hook-gate
     cmds:
