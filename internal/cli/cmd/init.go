@@ -54,7 +54,7 @@ func Init(ctx context.Context, o InitOptions) int {
 	if err != nil {
 		return ending.As(kind, ui.Die("%v", err))
 	}
-	if err := nameFree(d, t.Formation.Project, rosterPath(t.Formation)); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
+	if err := nameFree(d, t.Formation.Project, rosterPath(t.Formation)); err != nil {
 		return ui.End(ui.Refused(err.Error()))
 	}
 	con.Change("write %s  %s", formation.FileName, p.What)

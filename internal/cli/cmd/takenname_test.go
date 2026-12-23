@@ -65,7 +65,7 @@ func TestATakenNameIsRefusedBeforeAWrite(t *testing.T) { //nolint:paralleltest /
 	rows := projectfake.Wire(t, d.State)
 	ready := func(context.Context, []string, time.Duration) (string, string, int, error) {
 		t.Error("the machine is made ready for a fleet that was refused")
-		return "", "", 0, nil
+		return "", "", 0, errors.New("made ready for a refused fleet")
 	}
 	refused := func(t *testing.T, want string) {
 		t.Helper()
