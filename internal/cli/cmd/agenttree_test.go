@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // treeReport is a fleet of three teams under a hub of none: core, the largest,
@@ -274,7 +275,7 @@ func TestAllFleetsSaysEachAndTheOneItCouldNotRead(t *testing.T) { //nolint:paral
 	if out, code := status(StatusOptions{}); code != 0 || !strings.HasPrefix(out, "acme\n") || !strings.Contains(out, "`- hub") {
 		t.Errorf("one fleet: exit %d, want its name and its tree:\n%s", code, out)
 	}
-	register("aaa-gone", filepath.Join(t.TempDir(), "skein.toml"))
+	register("aaa-gone", filepath.Join(isolate.TempDir(t), "skein.toml"))
 	out, code := status(StatusOptions{})
 	if code != ending.Code(ending.Failed) || !strings.Contains(out, "aaa-gone is not read, ") || !strings.Contains(out, "`- hub") {
 		t.Errorf("one fleet unread: exit %d, want it said and acme's tree after it:\n%s", code, out)
