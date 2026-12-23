@@ -2,7 +2,7 @@ package cmd
 
 // The notes held for an agent: send --held --dry-run lists them all, and send
 // --withdraw takes one back, or all, while they are held: the caller's own, and
-// any held for an agent under it.
+// any an agent sent to one under it.
 
 import (
 	"context"
@@ -82,13 +82,16 @@ func heldFor(ctx context.Context, d paths.Dirs, o SendOptions) (*crew, []inbox.N
 const withdrawAll = "all"
 
 // withdrawer is whether the caller may take back a note held for agent: its sender,
-// skein's notes in its name too, a lead over agent any, as it may stop it (under), and
-// the operator any. An agent of another project leads nobody here.
+// skein's notes in its name too, a lead over agent (under) any but a person's, whose
+// words are gone once it is, and the operator any. An agent of another project leads
+// nobody here.
 func withdrawer(ctx context.Context, fl *crew, agent string) func(inbox.Note) bool {
 	from := callerOf(ctx)
 	project, _, err := asker(ctx)
 	leads := err == nil && (project == "" || project == fl.Roster.Project) && under(parents(fl), agent, from)
-	return func(n inbox.Note) bool { return leads || n.From == from || from == formation.Operator }
+	return func(n inbox.Note) bool {
+		return n.From == from || from == formation.Operator || leads && n.From != formation.Operator
+	}
 }
 
 // withdraw takes back the note o.Withdraw held for o.Name, or each the caller may take
@@ -113,6 +116,9 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 	may := withdrawer(ctx, fl, o.Name)
 	take := slices.DeleteFunc(slices.Clone(asked), func(n inbox.Note) bool { return !may(n) })
 	if len(take) == 0 {
+		if asked[0].From == formation.Operator {
+			return ending.As(ending.Refused, ui.Die("the note %s was sent by a person, and only its sender withdraws it: ask a person to", asked[0].ID))
+		}
 		return ending.As(ending.Refused, ui.Die("the note %s was sent by %s, and only its sender, a lead over %s or a person withdraws it", asked[0].ID, asked[0].From, o.Name))
 	}
 	what, left := "the note "+take[0].ID, ""
@@ -120,7 +126,10 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 		what = plural(len(take), "note", "notes")
 	}
 	if n := len(asked) - len(take); n > 0 {
-		left = fmt.Sprintf("; %s of other senders stay held", plural(n, "note", "notes"))
+		left = fmt.Sprintf("; still held, not yours to withdraw: %s", plural(n, "note", "notes"))
+		if slices.ContainsFunc(asked, func(n inbox.Note) bool { return n.From == formation.Operator }) {
+			left += ", a person's among them"
+		}
 	}
 	if con.DryRun() {
 		return dryRan(fmt.Sprintf("nothing withdrawn: it would take back %s held for %s%s", what, o.Name, left))

@@ -116,11 +116,10 @@ func withdrawals(t *testing.T, env map[string]string, run func(args ...string) c
 	if r := run("agent", "send", "builder", "--held", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "send-aaaa0004") || !strings.Contains(r.Out(), "send-aaaa0005") {
 		t.Fatalf("the operator's list: exit %d:\n%s", r.Code, r.Out())
 	}
-	env["SKEIN_AGENT"] = "builder" // under the lead, and over nobody
+	env["SKEIN_AGENT"] = "lead"
 	if r := run("agent", "send", "builder", "--withdraw", "send-aaaa0004", "--apply"); r.Code == 0 || !strings.Contains(r.Out(), "only its sender") {
 		t.Errorf("a withdrawal of another's note: exit %d:\n%s", r.Code, r.Out())
 	}
-	env["SKEIN_AGENT"] = "lead"
 	if r := run("agent", "send", "builder", "--withdraw", "send-aaaa0005", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "withdrew the note send-aaaa0005") {
 		t.Fatalf("the sender's withdrawal: exit %d:\n%s", r.Code, r.Out())
 	}
