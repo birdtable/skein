@@ -60,7 +60,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
 	uitest.Golden(t, "stuck-80", f)
-	for _, want := range []string{"Queued agents won't start by themselves: this fleet's ended 5 times.", "▌› Start acme", "$ skein fleet start", "↵  start"} {
+	for _, want := range []string{"Queued agents won't start by themselves: skein stopped trying", "loop failed 5 times.", "▌› Start acme", "$ skein fleet start", "↵  start"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the overview lacks %q:\n%s", want, f)
 		}
@@ -108,7 +108,7 @@ func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 		return uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
 	}
 	same := func(*World) {}
-	if f := draw(func(*Fleet) {}, same); !strings.Contains(f, "this fleet's ended once.") {
+	if f := draw(func(*Fleet) {}, same); !strings.Contains(f, "loop failed once.") {
 		t.Errorf("one end is not said as once:\n%s", f)
 	}
 	for name, c := range map[string]struct {
@@ -116,7 +116,6 @@ func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 		look   func(*World)
 		want   string
 	}{
-		"none queued": {func(f *Fleet) { f.Queued = 0 }, same, ""},
 		"kept":        {func(f *Fleet) { f.Keeps = KeepsYes }, same, "start by themselves, nothing for you to do"},
 		"unread":      {func(f *Fleet) { f.Keeps = KeepsUnread }, same, "by itself is unread"},
 		"Engine down": {func(*Fleet) {}, func(w *World) { w.Engine = EngineDown }, "Start the Engine"},

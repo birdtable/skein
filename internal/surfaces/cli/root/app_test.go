@@ -93,17 +93,27 @@ func (r *silentRows) Projects(ctx context.Context) ([]spec.ProjectEntry, error) 
 	return nil, errors.New("the Engine gave no answer")
 }
 
-// Bare skein at a terminal, in a fleet's folder, opens the app on that
-// fleet's Overview, not on Fleets and not on another fleet's.
+// Bare skein at a terminal, in a fleet's folder or one inside it, opens the
+// app on that fleet's Overview, not on Fleets and not on another fleet's.
 //
 // What it costs when this fails: a person in their fleet's folder has to find
 // the fleet again before they see any of it.
-func TestBareSkeinInAFleetsFolderOpensItsOverview(t *testing.T) { // serial: it changes the folder, the environment and the session's console
+func TestBareSkeinInAFleetsFolderOpensItsOverview(t *testing.T) { //nolint:paralleltest // it changes the folder, the environment and the session's console
+	t.Run("its folder", func(t *testing.T) { opensAcme(t, ".") })      //nolint:paralleltest // as above
+	t.Run("a subfolder", func(t *testing.T) { opensAcme(t, "kinds") }) //nolint:paralleltest // as above
+}
+
+// opensAcme is bare skein run in sub of acme's folder.
+func opensAcme(t *testing.T, sub string) {
+	t.Helper()
 	state, dir := isolate.TempDir(t), isolate.TempDir(t)
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
 	t.Setenv("SKEIN_AGENT", "")
-	t.Chdir(dir)
+	if err := os.MkdirAll(filepath.Join(dir, sub), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Join(dir, sub))
 	d, unread := cmd.FoldersOrUnread()
 	if unread != "" {
 		t.Fatal(unread)

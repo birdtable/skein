@@ -1,6 +1,6 @@
  :● skein  v0.5.0
  [Fleets] ╎  acme   shop   tidy   docs
-╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
+╭─ Fleets ──────────────────────────────────────────────────────── 10 running ─╮
 │   A fleet is all the coding agents one skein.toml lists.                     │
 │                                                                              │
 │ Needs you                                                                    │
@@ -12,7 +12,7 @@
 │   tidy   3 agents     nothing running                                        │
 │   docs   1 agent      nothing running                                        │
 │▌› + New fleet …                                                              │
-│                                                                              │
+│   + Add a fleet …   one that already has a skein.toml                        │
 │                                                                              │
 │                                                                              │
 │                                                                              │

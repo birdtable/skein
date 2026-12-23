@@ -53,6 +53,8 @@ Engine's priority and in its memory. The stop or pause that
 leaves no agent running or queued takes the fleet off the list; one agent left up, over unsaved work
 too, keeps it there. An agent's start that puts a fleet on the list leaves the agents nobody asked
 for off, and `skein agent` says why; `skein fleet start` starts them.
+It also starts the agents `skein engine stop --pause-first` paused, on demand or not. An agent
+paused for anything else stays down until its own start or a note.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein fleet init` and `skein fleet start` say so by name.

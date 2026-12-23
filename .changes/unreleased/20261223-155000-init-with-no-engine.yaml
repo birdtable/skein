@@ -1,0 +1,3 @@
+body: |-
+    - **`skein fleet init` no longer ends in an error where `skein-engine` is missing**, as after `go install`, which gives `skein` alone. It writes `skein.toml`, says where `skein-engine` goes, and exits 0; the next `skein fleet start` registers the fleet.
+time: 2026-12-23T15:50:00Z

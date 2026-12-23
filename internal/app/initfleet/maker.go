@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -17,7 +18,8 @@ import (
 var (
 	errNoFolder = errors.New("there is no such folder")
 	errFile     = errors.New("that's a file, not a folder")
-	errTaken    = errors.New("this folder already has a " + formation.FileName)
+	errTaken    = errors.New("this folder already has a " + formation.FileName + ": Add a fleet takes it as it is")
+	errNoRoster = errors.New("this folder has no " + formation.FileName + ": New fleet writes one")
 	errName     = errors.New("the folder's name becomes the fleet's name, and it must start with a letter, a to z")
 )
 
@@ -92,8 +94,60 @@ func (m Maker) Plan(dir string, team int) ([]string, error) {
 		fmt.Sprintf("%s  %s, run in %s, at most %d at once", formation.FileName, plainTeam(p.Agents), p.Launcher, p.Cap),
 		p.Runlog + "  the run log",
 		fmt.Sprintf("Its agents work in the repo %q, which stands in for yours: put your repo's owner/name in %s before you start it.", p.Repo, formation.FileName),
-		"And on this computer: skein's plugin where it is missing, and the fleet in skein's own list.",
+		"And on this computer, by " + names.Tool + " " + names.Init + ", which the app runs: skein's plugin where it is missing, and the fleet in skein's own list.",
+		"Not written here: Claude's trust for the folders its agents work in. " + names.Expand(names.Tool+" {up}") + " writes that, before each agent starts.",
 	}, nil
+}
+
+// Found is the name of the fleet whose skein.toml is in dir and dir from ~, or
+// why it can't be added: no such file, one that can't be read, or a name
+// another fleet here has. dir may name the file itself. It writes nothing.
+func (m Maker) Found(dir string) (name, shown string, err error) {
+	dir, roster, err := m.roster(dir)
+	if err != nil {
+		return "", "", err
+	}
+	f, err := rostertree.LoadRoster(paths.Dirs{Home: m.Home}, roster)
+	if err != nil {
+		return "", "", fmt.Errorf("its %s can't be used: %w", formation.FileName, err)
+	}
+	if m.Free != nil {
+		if err := m.Free(f.Project, roster); err != nil {
+			return "", "", err
+		}
+	}
+	return f.Project, paths.Dirs{Home: m.Home}.Tilde(dir), nil
+}
+
+// Add makes this machine ready for the fleet in dir, as skein fleet init does
+// in a folder that has one, once Found takes it. It writes nothing in dir.
+func (m Maker) Add(ctx context.Context, dir string) error {
+	if _, _, err := m.Found(dir); err != nil || m.Ready == nil {
+		return err
+	}
+	_, roster, err := m.roster(dir)
+	if err != nil {
+		return err
+	}
+	return m.Ready(ctx, roster)
+}
+
+// roster is the folder typed and the skein.toml in it, or why there is none.
+func (m Maker) roster(typed string) (dir, roster string, err error) {
+	if in := strings.Trim(typed, `"`); filepath.Base(in) == formation.FileName {
+		typed = filepath.Dir(in)
+	}
+	if dir, err = m.folder(typed); err != nil {
+		return "", "", err
+	}
+	roster = filepath.Join(dir, formation.FileName)
+	switch there, err := starterfile.Exists(roster); {
+	case err != nil:
+		return "", "", &Failure{Kind: FailRead, Path: roster, Cause: err}
+	case !there:
+		return "", "", errNoRoster
+	}
+	return dir, roster, nil
 }
 
 func (m Maker) plan(dir string, team int) (Plan, error) {

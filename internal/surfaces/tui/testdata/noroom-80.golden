@@ -1,6 +1,7 @@
  :● skein  v0.5.0
   Fleets  ╎ [acme]  shop   tidy   docs
 ╭─ Start api-fixer-2 ──────────────────────────────── no room: 6 of 6 running ─╮
+│   acme: 6 running                                                            │
 │   acme runs at most 6 agents at once, and 6 are running.                     │
 │   This computer has room: 9 of 20 running.                                   │
 │                                                                              │
@@ -16,7 +17,6 @@
 │   enough.                                                                    │
 │                                                                              │
 │   $ skein agent pause tester && skein agent start api-fixer-2                │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

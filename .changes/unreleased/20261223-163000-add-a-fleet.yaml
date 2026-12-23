@@ -1,0 +1,4 @@
+body: |-
+  - The app adds a fleet a folder has already: Fleets ends on "Add a fleet …", which asks for the folder, says what it does, and puts the fleet on skein's list without changing its skein.toml. A name another fleet here has is refused first.
+  - New fleet's third step names skein's plugin and Claude's trust for the agents' folders, with the command that writes each.
+time: 2026-12-23T16:30:00Z

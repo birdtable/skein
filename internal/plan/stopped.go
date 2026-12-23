@@ -97,6 +97,17 @@ const IdleTimeout = "idle_timeout"
 // does, for its own start or a note, and a start of the whole fleet lifts it.
 const NotAsked = "not_asked"
 
+// EngineStop is the For of the park a stop of the Engine made first: nobody
+// put that one agent away, so a start of the fleet asks for it back, where a
+// park made for anything else stays.
+const EngineStop = "engine_stop"
+
+// AskedBack is the For of an EngineStop park once a start of the fleet asked
+// for its agent: every round starts it, on demand or not, until a start goes
+// through and lets the hold go, so one that waits for its lead or for room
+// still comes back.
+const AskedBack = "asked_back"
+
 // Asleep is the hold of an agent stood down idle: past its idle_timeout, or
 // the longest idle while a start waits on memory.
 const Asleep = "asleep"
@@ -191,12 +202,34 @@ func (h Holds) put(ctx context.Context, rows []spec.StopHold, overStops bool) er
 	return h.within(ctx, func(ctx context.Context, held spec.HoldRows) error { return held.PutHolds(ctx, rows, overStops) })
 }
 
-// fleets is whether a start of the whole fleet lifts s: a person's stop, and
-// an agent left off since nobody had asked for it.
-func (s Stop) fleets() bool { return !Wakes(s.Reason) || s.For == NotAsked }
+// fleets is whether a start of the whole fleet lifts s: a person's stop, an
+// agent left off since nobody had asked for it, and one an Engine stop parked.
+func (s Stop) fleets() bool { return !Wakes(s.Reason) || s.For == NotAsked || s.For == EngineStop }
 
-// Liftable is who of the holds ReleaseStopped would release for agents,
-// sorted.
+// AskBack turns the EngineStop parks of agents, every one when nil, into
+// AskedBack ones, and returns whose, sorted.
+func (h Holds) AskBack(ctx context.Context, agents []string) ([]string, error) {
+	holds, err := h.ReadStoppedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	var rows []spec.StopHold
+	for a, s := range holds {
+		if s.For == EngineStop && (agents == nil || slices.Contains(agents, a)) {
+			out = append(out, a)
+			rows = append(rows, spec.StopHold{Project: h.project, Agent: a, By: s.By, At: s.At, Reason: s.Reason, For: AskedBack})
+		}
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	sort.Strings(out)
+	return out, h.put(ctx, rows, false)
+}
+
+// Liftable is who of the holds a start of agents would release or ask back,
+// sorted: of the whole fleet when nil.
 func (h Holds) Liftable(agents []string) ([]string, error) {
 	holds, err := h.ReadStopped()
 	if err != nil {
@@ -216,6 +249,7 @@ func (h Holds) Liftable(agents []string) ([]string, error) {
 // released, sorted. agents nil is every person's stop and every agent left
 // off as NotAsked, and no other agent asleep or parked: a start of the fleet
 // asks for the fleet back, and an idle agent stays down until something wakes it.
+// The ones an Engine stop parked are AskBack's.
 func (h Holds) ReleaseStopped(ctx context.Context, agents []string) (out []string, err error) {
 	scope := spec.ReleaseNamed
 	if agents == nil {

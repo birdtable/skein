@@ -97,6 +97,7 @@ type starting struct {
 	retry        bool     // a step failed, so it can be tried again
 	refused      bool     // the pause was refused: esc offers the rows again
 	paused       string   // the agent paused for a start that then failed
+	from         Screen   // the screen esc goes back to: the Start screen, or the agent's own
 }
 
 // ended is whether every step of s has ended.
@@ -152,7 +153,12 @@ func (m *Model) canAct() bool {
 
 // ask opens the starting panel on name and reads what its start would meet.
 func (m *Model) ask(name string) tea.Cmd {
-	m.run = starting{fleet: m.fleet, agent: name, asked: m.run.asked + 1, checking: true, doing: "Checking for room…"}
+	from := m.run.from // tried again
+	if m.screen != ScreenStarting {
+		from = m.screen
+	}
+	m.dropTold()
+	m.run = starting{fleet: m.fleet, agent: name, asked: m.run.asked + 1, checking: true, doing: "Checking for room…", from: from}
 	m.screen = ScreenStarting
 	hand, parent, fleet, asked := m.hand, m.ctx, m.fleet, m.run.asked
 	return func() tea.Msg {
@@ -291,14 +297,39 @@ func (m *Model) choose() tea.Cmd {
 // so nothing starts after it; a command that runs goes on, and the Start
 // screen says how it ends.
 func (m *Model) leaveRun() tea.Cmd {
+	from := m.run.from
 	if m.run.checking {
 		m.run = starting{asked: m.run.asked}
 	}
 	if m.run.ended() && m.run.refused {
 		return m.ask(m.run.agent)
 	}
+	if from == ScreenAgent {
+		m.screen = ScreenAgent
+		return tea.Batch(m.readRoster(), m.readAgent())
+	}
 	m.screen = ScreenStart
 	return m.readRoster()
+}
+
+// ranAnyway takes back that an agent wasn't started, or is queued, once it is
+// read as running.
+func (m *Model) ranAnyway() {
+	r := &m.run
+	if !r.ended() || r.sent || !m.world.runs(r.fleet, r.agent) {
+		return
+	}
+	told := []string{""} // startedWords says it
+	if r.paused != "" {
+		told = []string{r.told[0], ""}
+	}
+	r.told, r.sent, r.retry, r.refused, r.sel, r.paused, r.hold.Starts = told, true, false, false, 0, "", false
+}
+
+// runs is whether agent of fleet was read as running.
+func (w World) runs(fleet, agent string) bool {
+	f, _ := w.find(fleet)
+	return slices.ContainsFunc(f.Runs, func(a AtWork) bool { return a.Agent == agent })
 }
 
 // runKeys is the starting panel's keys: ↵ and the arrows only where a row
@@ -327,6 +358,9 @@ func (m *Model) chooseWord() string {
 func (m *Model) startedWords() []string {
 	r := m.run
 	word := " is starting."
+	if m.world.runs(r.fleet, r.agent) {
+		word = " is running."
+	}
 	for _, a := range m.roster.Members {
 		if m.roster.Fleet == r.fleet && a.Name == r.agent && a.Status == StatusRunning {
 			word = " is running."

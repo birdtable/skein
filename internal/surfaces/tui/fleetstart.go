@@ -41,15 +41,14 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 		return line
 	}
 	switch {
-	case f.Queued > 0 && f.Keeps == KeepsStopped:
-		times := strconv.Itoa(f.Ends) + " times"
-		if f.Ends == 1 {
-			times = "once"
+	case m.engine.doing && m.engine.starts == f.Name: // said until it ends, whatever is read meanwhile
+		return fleetStart{line: up()}, true
+	case f.Keeps == KeepsStopped:
+		who := "No agent will start by itself"
+		if f.Queued > 0 {
+			who = "Queued agents won't start by themselves"
 		}
-		return fleetStart{
-			why:  "Queued agents won't start by themselves: this fleet's ended " + times + ".",
-			line: up(),
-		}, true
+		return fleetStart{why: who + ": skein stopped trying after " + f.loopFailed(), line: up(), paused: f.OnlyPaused}, true
 	case f.Queued > 0 && f.Keeps == KeepsNot:
 		return fleetStart{
 			line: up(),
@@ -59,6 +58,16 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 		return fleetStart{line: up(), paused: f.OnlyPaused}, true
 	}
 	return fleetStart{}, false
+}
+
+// loopFailed is how many times what starts f's agents failed, and where the
+// reason is.
+func (f Fleet) loopFailed() string {
+	times := "once"
+	if f.Ends != 1 {
+		times = strconv.Itoa(f.Ends) + " times"
+	}
+	return f.Name + "'s loop failed " + times + ". Its Engine log says why."
 }
 
 // startsOne is what brings a paused agent back.
@@ -86,19 +95,26 @@ func (m *Model) topLine() []string {
 // does.
 func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
-	if m.engine.told != "" {
+	// a start that went through said what starts by itself; why says none does now
+	if m.engine.told != "" && (s.why == "" || !m.engine.up) {
 		rows = m.wrap(m.engine.told, false)
+	}
+	if m.engine.doing {
+		rows = append(rows, widgets.PanelRow{Text: "Starting " + f.Name + "…" + m.engine.ran.words()})
+		if m.engine.failing {
+			rows = append(rows, m.wrap(f.loopFailed(), false)...)
+		}
+		return rows
 	}
 	if s.why != "" {
 		rows = append(rows, m.wrap(s.why, false)...)
 	}
-	if m.engine.doing {
-		return append(rows, widgets.PanelRow{Text: "Starting " + f.Name + "…" + m.engine.ran.words()})
-	}
 	text := "Start " + f.Name
 	if s.paused > 0 {
 		text += ", which starts no paused agent"
-		rows = append(rows, m.wrap(openCount(s.paused)+" paused. "+startsOne, false)...)
+		if !strings.Contains(m.engine.told, strings.TrimSuffix(startsOne, ".")) { // the start that just ended said it
+			rows = append(rows, m.wrap(openCount(s.paused)+" paused. "+startsOne, false)...)
+		}
 	}
 	rows = append(rows, widgets.PanelRow{Text: text, Sel: sel})
 	rows = append(rows, m.typedRows(s.line)...)
@@ -117,7 +133,7 @@ func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
 		m.engine = engineStart{told: "skein can't tell yet whether " + msg.of + " started: " + msg.did.Says}
 		return m.read(true)
 	case !msg.did.OK:
-		m.engine = engineStart{told: msg.of + " didn't start: " + msg.did.Says}
+		m.engine = engineStart{told: msg.of + " didn't start: " + msg.did.Says, failed: msg.of}
 		return m.read(true)
 	}
 	m.engine = engineStart{up: true, told: sentence(msg.did.Says), of: msg.of}
@@ -133,6 +149,38 @@ func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
 		}
 	}
 	return m.read(true)
+}
+
+// seeLoop takes how often the loop of the fleet being started has failed: a
+// count that moved while the start runs is this start's own failure.
+func (m *Model) seeLoop() {
+	f, ok := m.world.find(m.engine.starts)
+	if !m.engine.doing || !ok || f.Keeps != KeepsYes && f.Keeps != KeepsStopped {
+		return // an unread count is no count (R5)
+	}
+	if f.Ends != m.engine.ends {
+		m.engine.ends, m.engine.failing = f.Ends, f.Ends > 0
+	}
+}
+
+// dropFailed takes back that a fleet didn't start once it runs and skein
+// starts its agents.
+func (m *Model) dropFailed() {
+	if f, ok := m.world.find(m.engine.failed); ok && f.Read && f.Running > 0 && f.Keeps == KeepsYes {
+		m.engine.told, m.engine.failed = "", ""
+	}
+}
+
+// dropTold forgets how the acts before this one ended: their words are about
+// agents as they were then. One still under way is kept.
+func (m *Model) dropTold() {
+	if !m.engine.doing {
+		m.engine = engineStart{of: m.engine.of}
+	}
+	if m.run.ended() {
+		m.run = starting{asked: m.run.asked}
+	}
+	m.sawDeed()
 }
 
 // dropRunning takes back that a started fleet is running once a reading has

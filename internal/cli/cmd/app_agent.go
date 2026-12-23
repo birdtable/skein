@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 	"github.com/birdtable/skein/internal/view/read"
 	"github.com/birdtable/skein/internal/watch"
@@ -56,6 +57,9 @@ func (a appAgents) Agent(ctx context.Context, fleet, name string) tui.AgentRead 
 	}
 	readOf(&out, snap.Agents[at], snap)
 	if out.Status != tui.StatusRunning {
+		if holds, err := holdsOf(a.s.d, fleet).ReadStoppedIn(ctx); err == nil { // unread, its screen says off alone
+			out.RoomFor = plan.RoomFor(holds[name])
+		}
 		return out
 	}
 	if up := statusread.LastStart(a.s.starts(fleet), name); !up.IsZero() {

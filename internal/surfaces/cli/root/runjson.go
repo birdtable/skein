@@ -6,6 +6,7 @@ package root
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"slices"
 	"strings"
@@ -24,25 +25,80 @@ import (
 // ends (answering), and not by the command itself.
 const annotationAnswers = "skein.json.answers"
 
-// noAnswer are the commands that take no --json, by path under the root, and
-// why.
-func noAnswer() map[string]string {
-	return map[string]string{
-		names.Hook:             "its stdout is the runtime's",
-		names.Hook + " claude": "its stdout is the runtime's",
+// annotationOwnJSON marks a command that prints its --json itself.
+const annotationOwnJSON = "skein.json.own"
+
+// ownJSON has c print its --json itself: each run finds in to whether it was
+// asked for. c's run is set before.
+func ownJSON(c *cobra.Command, to *bool) {
+	marked(c, annotationOwnJSON)
+	run := c.RunE
+	c.RunE = func(c *cobra.Command, args []string) error {
+		*to = is(c, flagJSON)
+		return run(c, args)
 	}
 }
 
-// wireRunJSON gives every command under root that has no --json its one, but
-// for noAnswer's, the shell's completion and a command whose flags are
-// another program's.
+// hasJSON is whether c answers --json, itself or once its run ends.
+func hasJSON(c *cobra.Command) bool {
+	return c.Annotations[annotationOwnJSON] != "" || c.Annotations[annotationAnswers] != ""
+}
+
+// The commands cobra adds by itself.
+const (
+	nameCompletion = "completion"
+	nameHelp       = "help"
+)
+
+// noAnswer are the commands that refuse --json, by path under the root, and
+// why. A command under one of them refuses it too, on the same words.
+func noAnswer() map[string]string {
+	return map[string]string{
+		"":             "it opens the app or prints the help; " + names.Tool + " " + names.Agent + " --json is every agent's state",
+		names.Hook:     "its stdout is the runtime's",
+		names.Log:      "it only lists what is under it",
+		nameCompletion: "it prints a shell's script",
+		nameHelp:       "it prints a page for a person",
+	}
+}
+
+// refuseJSON is the refusal of a --json given to c, nil where c answers one.
+func refuseJSON(c *cobra.Command) error {
+	if hasJSON(c) {
+		return nil
+	}
+	path := pathOf(c)
+	why, ok := noAnswer()[path]
+	if noun, _, under := strings.Cut(path, " "); !ok && under {
+		why, ok = noAnswer()[noun]
+	}
+	if !ok {
+		return errors.New(c.CommandPath() + " has no --json")
+	}
+	return errors.New(c.CommandPath() + " has no --json: " + why)
+}
+
+// refuseGroupJSON has the command args name refuse --json where it runs
+// nothing: cobra prints the help of such a one before any check of its flags.
+func refuseGroupJSON(tree *cobra.Command, args []string) {
+	c, _, err := tree.Find(args)
+	if err != nil || c.Runnable() {
+		return
+	}
+	c.PersistentPreRunE = func(*cobra.Command, []string) error { return nil }
+	c.RunE = func(c *cobra.Command, _ []string) error { return refuseJSON(c) }
+}
+
+// wireRunJSON gives every command under root with no answer to --json its
+// one, but for noAnswer's and a command whose flags are another program's.
 func wireRunJSON(root *cobra.Command) {
 	var walk func(c *cobra.Command, path string)
 	walk = func(c *cobra.Command, path string) {
 		for _, sub := range c.Commands() {
 			walk(sub, strings.TrimSpace(path+" "+sub.Name()))
 		}
-		if _, none := noAnswer()[path]; none || path == "" || c.RunE == nil || c.DisableFlagParsing || c.Flags().Lookup("json") != nil {
+		noun, _, _ := strings.Cut(path, " ")
+		if _, none := noAnswer()[path]; none || noun == names.Hook || c.RunE == nil || c.DisableFlagParsing || hasJSON(c) {
 			return
 		}
 		runJSON(c)
@@ -53,11 +109,10 @@ func wireRunJSON(root *cobra.Command) {
 // runJSON wraps c's run: with --json the person's lines go to stderr, and the
 // run's end prints them on stdout in runDoc (sayAnswer).
 func runJSON(c *cobra.Command) {
-	c.Flags().Bool("json", false, "Emit what the run said and changed in the machine-readable form, once it ends")
 	answersJSON(c)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, args []string) error {
-		if !is(c, "json") {
+		if !is(c, flagJSON) {
 			return run(c, args)
 		}
 		answering = asking{on: true, dry: is(c, flagDryRun), verb: pathOf(c), lines: true, named: changedBy(c, args)}

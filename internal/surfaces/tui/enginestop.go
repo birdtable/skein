@@ -142,7 +142,10 @@ func (m *Model) stopWords() string {
 	case m.world.openUnread() != "":
 		says = "not while what runs is unread"
 	case n > 0:
-		says = "not while agents run: " + strconv.Itoa(n) + " " + doVerb(n)
+		says = "1 agent runs: pauses it first"
+		if n > 1 {
+			says = strconv.Itoa(n) + " agents run: pauses them first"
+		}
 	}
 	if m.hand == nil {
 		says += " · " + names.Tool + " " + names.EngineStop
@@ -251,7 +254,7 @@ func (m *Model) ranStop(msg stoppedMsg) tea.Cmd {
 	case msg.did.OK && s.n == 0:
 		s.stopped, s.told = true, []string{"The Engine is stopped. The next command that needs it starts it."}
 	case msg.did.OK:
-		s.stopped, s.told = true, []string{openCount(s.n) + " paused and the Engine is stopped.", "They stay paused when it is up again. " + startsOne}
+		s.stopped, s.told = true, []string{openCount(s.n) + " paused and the Engine is stopped.", "They stay paused when it is up again. Starting a fleet brings back the ones this stop paused."}
 	case none:
 		s.told = []string{"Nothing was stopped, and nobody was paused. " + sentence(why)}
 	case msg.did.Unsure:
@@ -352,8 +355,9 @@ func (m *Model) leaveStop() tea.Cmd {
 // stopTitle is the stop screen's title and its top edge.
 func (m *Model) stopTitle() (title, edge string) {
 	s := m.stop
-	if s.n > 0 && len(s.told) == 0 {
-		edge = strconv.Itoa(s.n) + " running"
+	edge = m.world.total()
+	if s.n != m.world.open() && s.n > 0 && len(s.told) == 0 {
+		edge = strconv.Itoa(s.n) + " running" // read since the fleets were
 	}
 	if s.typing {
 		return m.stopAll(), edge

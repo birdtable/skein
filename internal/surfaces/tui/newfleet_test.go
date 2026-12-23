@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,6 +19,7 @@ import (
 type fakeMaker struct {
 	dir     string
 	applied int
+	added   []string // the folders whose fleet was added
 	here    string
 }
 
@@ -39,6 +41,61 @@ func (f *fakeMaker) Plan(dir string, team int) ([]string, error) {
 func (f *fakeMaker) Apply(_ context.Context, dir string, _ int) error {
 	f.applied++
 	return os.WriteFile(dir+"/skein.toml", []byte("x"), 0o600)
+}
+
+func (f *fakeMaker) Found(dir string) (name, shown string, err error) {
+	if dir == "/gone" {
+		return "", "", errors.New("this folder has no skein.toml")
+	}
+	return "crew", "~/src/crew", nil
+}
+
+func (f *fakeMaker) Add(_ context.Context, dir string) error {
+	f.added = append(f.added, dir)
+	return nil
+}
+
+// Add a fleet asks for the folder, says what it does before it does it, and
+// adds the fleet once, writing no roster. Fleets then says it is set up, and
+// no longer that this folder's fleet waits for it. A folder with none, or
+// whose fleet is listed, is refused on the first step.
+//
+// What it costs when this fails: a person with a roster can't add it from the
+// app, or the one they have is written over.
+func TestAddAFleetTakesTheOneAFolderHas(t *testing.T) {
+	t.Parallel()
+	mk := &fakeMaker{dir: "/src/crew", here: "crew"}
+	m := New(widgets.Look{Plain: true}).Making(mk).Showing(World{Counted: true, Engine: EngineUp})
+	s := uitest.ModelScreen(m)
+	f := uitest.Run(s, 80, 24, "down", "enter").Frame
+	has(t, f, "Add a fleet", "step 1 of 3", "/src/crew", "$ skein fleet init")
+	f = uitest.Run(s, 80, 24, "enter").Frame
+	has(t, f, "step 2 of 3", "Puts crew, from ~/src/crew, on skein's own list", "never changed", "↵  add it")
+	if len(mk.added) != 0 || strings.Contains(f, "--agents") {
+		t.Errorf("it added %v before it was asked to, or names a new fleet's command:\n%s", mk.added, f)
+	}
+	f = uitest.Run(s, 80, 24, "enter").Frame
+	has(t, f, "step 3 of 3", "crew is on skein's list", "run skein fleet start in")
+	if !slices.Equal(mk.added, []string{"/src/crew"}) || mk.applied != 0 {
+		t.Errorf("it added %v and wrote %d fleets", mk.added, mk.applied)
+	}
+	if f = uitest.Run(s, 80, 24, "enter").Frame; !strings.Contains(f, "crew is set up in ~/src/crew") || strings.Contains(f, "isn't set up yet") {
+		t.Errorf("Fleets does not say crew is set up, or says it isn't too:\n%s", f)
+	}
+	for why, c := range map[string]struct {
+		dir string
+		w   World
+	}{
+		"This folder has no skein.toml.": {"/gone", World{Counted: true, Engine: EngineUp}},
+		"Skein's list has crew already.": {"/src/crew", World{Counted: true, Engine: EngineUp, Fleets: []Fleet{{Name: "crew", Read: true}}}},
+	} {
+		mk := &fakeMaker{dir: c.dir}
+		m := New(widgets.Look{Plain: true}).Making(mk).Showing(c.w)
+		m.openAddFleet()
+		if f := uitest.Run(uitest.ModelScreen(m), 80, 24, "enter").Frame; !strings.Contains(f, why) || !strings.Contains(f, "step 1 of 3") || len(mk.added) != 0 {
+			t.Errorf("%s is not said on the first step, or it added %v:\n%s", why, mk.added, f)
+		}
+	}
 }
 
 // Nothing is written until "write it" is chosen: the folder stays empty through

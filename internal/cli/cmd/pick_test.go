@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -141,5 +143,70 @@ func TestAnAgentsSessionIsNeverAskedWhichProject(t *testing.T) {
 	atTerminal(t, p)
 	if f, _ := ResolveRoster(envDirs(t), RosterAsk{File: "skein.toml", Pick: true}); f != "skein.toml" || len(p.Asked()) != 0 {
 		t.Errorf("an agent's session got %q after %v, want the missing skein.toml the load explains", f, p.Asked())
+	}
+}
+
+// In a folder with no skein.toml a command takes the first in the folders
+// above, and says which: the nearer of two fleets one inside the other, and
+// none above the home folder. The folder's own, --file and SKEIN_FLEET win
+// over it.
+//
+// What it costs when this fails: skein knows no fleet in a fleet's own
+// subfolder, or acts on another fleet than the one a person stands in.
+func TestTheRosterIsFoundFromASubfolder(t *testing.T) { // serial: it changes the folder and the environment
+	state, root := isolate.TempDir(t), isolate.TempDir(t)
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("LOCALAPPDATA", state) // where Windows has it
+	t.Setenv("SKEIN_FILE", "")
+	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
+	home := filepath.Join(root, "me")
+	outer := filepath.Join(home, "acme")
+	inner := filepath.Join(outer, "shop")
+	for _, dir := range []string{filepath.Join(outer, "kinds"), filepath.Join(inner, "kinds", "deep"), filepath.Join(home, "none")} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for dir, name := range map[string]string{root: "above", outer: "acme", inner: "shop"} {
+		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte("project = \""+name+"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := envDirs(t)
+	d.Home = home
+	away := filepath.Join(state, "tidy", "skein.toml")
+	if _, err := registry.Register(d, "tidy", away, time.Unix(1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Register(d, "zeta", filepath.Join(state, "zeta", "skein.toml"), time.Unix(1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, in, fleet string
+		ask             RosterAsk
+		want            string
+		said            bool
+	}{
+		{name: "a subfolder", in: filepath.Join(outer, "kinds"), want: filepath.Join(outer, "skein.toml"), said: true},
+		{name: "a fleet inside another", in: filepath.Join(inner, "kinds", "deep"), want: filepath.Join(inner, "skein.toml"), said: true},
+		{name: "the folder's own", in: inner, want: "skein.toml"},
+		{name: "none up to home", in: filepath.Join(home, "none"), want: "skein.toml"},
+		{name: "home itself", in: home, want: "skein.toml"},
+		{name: "SKEIN_FLEET", in: filepath.Join(outer, "kinds"), fleet: "tidy", want: away},
+		{name: "--file", in: filepath.Join(outer, "kinds"), ask: RosterAsk{File: "other.toml", FileSet: true}, want: "other.toml"},
+		{name: "--fleet", in: filepath.Join(outer, "kinds"), ask: RosterAsk{File: "skein.toml", Project: "tidy"}, want: away},
+		{name: "a command on no roster", in: filepath.Join(outer, "kinds"), ask: RosterAsk{File: "skein.toml", Spare: true}, want: filepath.Join(outer, "skein.toml")},
+	} {
+		t.Chdir(c.in)
+		t.Setenv("SKEIN_FLEET", c.fleet)
+		if c.ask.File == "" {
+			c.ask.File = "skein.toml"
+		}
+		got, code := "", 0
+		said, _ := capture(t, func() int { got, code = ResolveRoster(d, c.ask); return code })
+		if got != c.want || code != 0 || strings.Contains(said, "no skein.toml in this folder: using "+c.want) != c.said {
+			t.Errorf("%s: %q, exit %d, saying %q, want %q, said %v", c.name, got, code, said, c.want, c.said)
+		}
 	}
 }
