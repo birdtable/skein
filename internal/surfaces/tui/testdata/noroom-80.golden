@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  back   ↑↓  move   ↵  open   q  quit           $ skein agent pause tester
+  esc  back   ↵  pause and start   q  quit           $ skein agent pause tester

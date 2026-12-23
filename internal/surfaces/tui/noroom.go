@@ -285,7 +285,7 @@ func (m *Model) picksNow() []runPick {
 	}
 	var out []runPick
 	for _, a := range r.hold.Idle {
-		p := runPick{kind: runPause, text: "Pause " + a.Name + " and start " + r.agent, verb: wordOpen}
+		p := runPick{kind: runPause, text: "Pause " + a.Name + " and start " + r.agent, verb: "pause and start"}
 		if a.Since != nil {
 			p.says = a.Name + " is idle " + age(r.hold.At.Sub(*a.Since))
 		}
