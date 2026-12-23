@@ -17,8 +17,9 @@ import (
 
 // firstHalfCommands are the commands whose every flag a row names, each by all that is typed for it:
 // the ones that change what runs, and the root's own flags beside them, and prune, which deletes, and
-// fleet history, log, warm and data, which came after the pending list closed and so are owed their rows.
-var firstHalfCommands = []string{"fleet init", "fleet start", "fleet stop", "fleet history", "agent start", "agent run", "agent stop", "agent pause", "agent send", "agent attach", "assign", "prune", "log", "warm", "data"} //nolint:gochecknoglobals // a fixed list the tests read
+// fleet history, log, warm and data, which came after the pending list closed and so are owed their rows,
+// as are the lists of agent, team and kind, which help shows since.
+var firstHalfCommands = []string{"fleet init", "fleet start", "fleet stop", "fleet history", "agent start", "agent run", "agent stop", "agent pause", "agent send", "agent attach", "agent list", "team list", "kind list", "assign", "prune", "log", "warm", "data"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).
@@ -31,13 +32,11 @@ var pendingRowsAllowed = []string{"agent", "agent show", "agent diff", "doctor",
 
 // pendingAtV06 is the pending list as it began, by the names 0.6 gave: a command may leave it, and none
 // may join. The verbs under a noun are named one by one since then, so log now and job's are in it,
-// whose flags the list by first word never read. The lists of agent, team and kind are in it as well:
-// they were there and hidden, and each is its noun said in full, with the noun's own flags, which are
-// pending too.
+// whose flags the list by first word never read.
 var pendingAtV06 = []string{ //nolint:gochecknoglobals // a fixed list the tests read
-	"agent", "agent add", "agent brief", "agent diff", "agent import", "agent list", "agent remove", "agent rename", "agent show",
+	"agent", "agent add", "agent brief", "agent diff", "agent import", "agent remove", "agent rename", "agent show",
 	"fleet", "fleet check", "fleet list", "fleet remove", "fleet report", "fleet show", "fleet usage",
-	"team", "team list", "team update", "kind", "kind list", "kind show", "data backup", "data export", "data restore",
+	"team", "team update", "kind", "kind show", "data backup", "data export", "data restore",
 	"engine", "engine disable", "engine enable", "engine logs", "engine restart", "engine start", "engine status", "engine stop",
 	"job", "job history", "job stop", "job wait", "log now", "doctor", "hook", "proven", "version",
 }
@@ -112,7 +111,8 @@ func TestThePendingListIsTheSecondHalf(t *testing.T) {
 }
 
 // allFlagRows is every flagRow slice of the package, by name, so a new slice is
-// one more line here. readsFlagRows is the reads (status, report), pending commands.
+// one more line here. readsFlagRows is the reads: status and report, pending
+// commands, and the lists of agent, team and kind, which are not.
 func allFlagRows() []flagRow {
 	return slices.Concat(flagRows, globalFlagRows, runJSONFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, tuiFlagRows, verifyFlagRows)
 }
