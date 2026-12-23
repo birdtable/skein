@@ -138,7 +138,7 @@ func TestAnUnreadCheckIsNeverRoom(t *testing.T) {
 	if got.Starts || got.Queues || got.Unread != "nothing can be planned: claude's list is unread" {
 		t.Errorf("an unread check reads as %+v", got)
 	}
-	if want := []string{"start", "web-lead", "--project", "acme", "--json"}; !slices.Equal(asked, want) {
+	if want := []string{"start", "web-lead", "--fleet", "acme", "--json"}; !slices.Equal(asked, want) {
 		t.Errorf("the check ran %q, not %q", asked, want)
 	}
 }

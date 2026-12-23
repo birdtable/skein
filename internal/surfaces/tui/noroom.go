@@ -126,7 +126,7 @@ func (m *Model) lineOf(verb, name string) []string {
 	line := []string{verb, name}
 	// in the fleet's own folder skein names that fleet already
 	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
-		line = append(line, "--project", m.fleet)
+		line = append(line, "--fleet", m.fleet)
 	}
 	return append(line, flagApply)
 }
@@ -388,7 +388,7 @@ func (m *Model) sawRun() {
 		if m.run.ended() {
 			m.run = starting{asked: m.run.asked}
 		}
-	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop:
+	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents: // none says how
 	}
 }
 

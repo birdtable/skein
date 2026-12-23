@@ -140,5 +140,5 @@ func (m *Model) findTyped() string {
 	if len(hs) == 0 {
 		return "skein projects"
 	}
-	return "skein status --project " + hs[min(m.hit, len(hs)-1)].Fleet
+	return "skein status --fleet " + hs[min(m.hit, len(hs)-1)].Fleet
 }

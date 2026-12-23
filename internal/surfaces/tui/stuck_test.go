@@ -130,7 +130,7 @@ func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 
 // A fleet skein was never told to start, with agents queued, and one with
 // nothing running each open on the row that starts them, by the one command
-// that does it, with --project outside the fleet's folder. A fleet with an
+// that does it, with --fleet outside the fleet's folder. A fleet with an
 // agent unread is not said to run none (R5).
 //
 // What it costs when this fails: queued agents wait on a fleet nothing starts,
@@ -144,7 +144,7 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 	}{
 		{"never handed over", "up --watch --apply", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
 		{"nothing runs", "up --apply", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
-		{"nothing runs, from elsewhere", "up --project acme --apply", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
+		{"nothing runs, from elsewhere", "up --fleet acme --apply", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
 		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "3 queued   start by themselves"},
 		{"one unread", "", func(f *Fleet) { f.Running, f.Unread = 0, 1 }, "Start one agent …"},
 	} {

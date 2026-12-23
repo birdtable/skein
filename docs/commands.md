@@ -98,8 +98,8 @@ group or others can write, with one `chmod` line that mends them all.
 **Folders to watch.** `skein doctor` names no tool's cache; `watch` under `[disk]` in machine.toml
 lists the absolute paths of the folders that fill this machine's disk (a Go build cache, a
 browser download folder), and doctor's disk lines size each one, "none at" where it is not
-there and "not read" where it could not be walked, and say skein never cleans it. `skein check`
-refuses a path that is not absolute.
+there and "not read" where it could not be walked, and say skein never cleans it. The app's
+Disk row (`m`, then ↵) opens the same folders. `skein check` refuses a path that is not absolute.
 
 **How fast the databases grow.** Every hour the Engine measures the machine's database and each
 owned fleet's, its file with its write-ahead log, into a row a day in the machine's database.

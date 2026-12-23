@@ -1,0 +1,24 @@
+ :● skein  v0.5.0
+  Fleets  ╎ [acme]  shop   tidy   docs
+╭─ acme › Agents ────────────────────────────────────────────────── 6 running ─╮
+│   hub                   running                                              │
+│▌› ├─ tester             running · needs you, 12 min: asks which port to use  │
+│   ├─ scribe             running                                              │
+│   ├─ web-lead           off                                                  │
+│   │  ├─ web-builder-1   off                                                  │
+│   │  ├─ web-builder-2   queued · waits for web-lead                          │
+│   │  └─ web-fixer-1     off · a note wakes it                                │
+│   ├─ api-lead           off                                                  │
+│   │  ├─ api-fixer-1     queued · needs you: the account is at its limit      │
+│   │  ├─ api-fixer-2     down · last active 8 min ago                         │
+│   │  └─ api-builder-1   off                                                  │
+│   ├─ ops-fixer-1        off                                                  │
+│   ├─ ops-fixer-2        off · you stopped it                                 │
+│   └─ ops-builder-2      unread                                               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  back   /  find   q  quit   ?  help    $ skein status --tree --fleet acme

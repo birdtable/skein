@@ -8,7 +8,7 @@
 │   ~/src/acme                                                                 │
 │                                                                              │
 │   Start one agent …                                                          │
-│                                                                              │
+│   Agents …   28, by team                                                     │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   /  find   q  quit   ?  help       $ skein status --project acme
+  esc  fleets   /  find   q  quit   ?  help         $ skein status --fleet acme
