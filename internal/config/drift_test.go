@@ -13,7 +13,7 @@ import (
 func TestDriftNamesTheChangedFields(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
 	tr := acme(t)
-	tr.dirs = d
+	tr.docs.Dirs = d
 	now, err := tr.Resolve("web-builder")
 	if err != nil {
 		t.Fatal(err)

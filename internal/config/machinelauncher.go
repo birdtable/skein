@@ -18,7 +18,7 @@ type LauncherChoice struct {
 // LauncherChoice is t's.
 func (t *Tree) LauncherChoice() LauncherChoice {
 	f := t.Formation
-	own := Source{File: t.rosterShow(), Line: formation.LineOf(t.project.lines, keyLauncher)}.String()
+	own := Source{File: t.rosterShow(), Line: formation.LineOf(t.project.Lines, keyLauncher)}.String()
 	c := LauncherChoice{Name: f.Launcher, From: own, Also: t.Launchers().Names[1:]}
 	if src, ok := t.machineLauncher(); ok {
 		c.From, c.Over, c.OverFrom = src.String(), f.RosterLauncher, own
@@ -34,7 +34,7 @@ func (t *Tree) machineLauncher() (Source, bool) {
 	}
 	src := Source{Level: Machine.String(), File: "machine.toml"}
 	if t.machine != nil {
-		src.Line = formation.LineOf(t.machine.lines, "launcher.kind")
+		src.Line = formation.LineOf(t.machine.Lines, "launcher.kind")
 	}
 	return src, true
 }

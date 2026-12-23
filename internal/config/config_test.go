@@ -80,8 +80,8 @@ func resolve(t *testing.T, tr *Tree, name string) Effective {
 func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
 	tr := acme(t)
 	for _, s := range tr.files {
-		if n := keyCount(s.raw); n > 25 {
-			t.Errorf("%s holds %d lines of keys: the example is meant to be a handful", s.show, n)
+		if n := keyCount(s.Raw); n > 25 {
+			t.Errorf("%s holds %d lines of keys: the example is meant to be a handful", s.Show, n)
 		}
 	}
 	if w := slices.DeleteFunc(tr.Warnings(), func(w Warning) bool { return w.Inert }); len(w) > 0 { // an inert key is named until its release

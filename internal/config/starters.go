@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pelletier/go-toml/v2"
-
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -31,21 +29,19 @@ func Starter(name string) ([]byte, bool) {
 // starterShow is how config show names a starter: it is in no file.
 func starterShow(name string) string { return "skein's starter " + name }
 
-// readStarters puts each starter kind in the tree, below any file.
-func (t *Tree) readStarters() []error {
+// takeStarters puts each starter kind in the tree, below any file.
+func (t *Tree) takeStarters() []error {
 	var errs []error
-	for _, name := range t.reader.Starters() {
-		b, _ := t.reader.Starter(name)
-		m := map[string]any{}
-		if err := toml.Unmarshal(b, &m); err != nil {
-			errs = append(errs, fmt.Errorf("the starter kind %s does not read, which is a bug in skein: %w", name, err))
+	for i := range t.docs.Starters {
+		f := &t.docs.Starters[i]
+		if f.Err != nil {
+			errs = append(errs, f.Err)
 			continue
 		}
-		s := &source{show: starterShow(name), raw: b, lines: t.reader.KeyLines(b), level: Kind, name: name}
-		l, more := t.settings(m, Kind, s, "", name, blockSkip(m)...)
+		l, more := t.settings(f.Keys, f, "", blockSkip(f.Keys)...)
 		errs = append(errs, more...)
-		errs = append(errs, t.runtimeBlock(l, m, Kind, s, name)...)
-		t.kinds[name] = &kindDef{name: name, layer: l, file: s.show, builtin: true}
+		errs = append(errs, t.runtimeBlock(l, f)...)
+		t.kinds[f.Name] = &kindDef{name: f.Name, layer: l, file: f.Show, builtin: true}
 	}
 	return errs
 }

@@ -35,17 +35,17 @@ func blockSkip(m map[string]any) []string {
 }
 
 // runtimeBlock adds to into the keys of the [runtime.<name>] tables at the
-// top of m, one file's. Only a runtime skein knows has a table, and in a
+// top of s, one file. Only a runtime skein knows has a table, and in a
 // kind's or an agent's file the table holds nothing else: which runtime runs
 // is the roster's.
-func (t *Tree) runtimeBlock(into layer, m map[string]any, lv Level, s *source, owner string) []error {
-	rt := table(m, keyRuntime)
+func (t *Tree) runtimeBlock(into layer, s *File) []error {
+	rt := table(s.Keys, keyRuntime)
 	var errs []error
 	for _, name := range sortedKeys(rt) {
 		block, ok := rt[name].(map[string]any)
-		if lv != Project && (!ok || !slices.Contains(formation.Runtimes, name)) {
+		if s.Level != Project && (!ok || !slices.Contains(formation.Runtimes, name)) {
 			errs = append(errs, fmt.Errorf("%s:%d: [runtime] in this file holds [runtime.%s] only: which runtime runs is %s's",
-				s.show, formation.LineOf(s.lines, keyRuntime+"."+name), strings.Join(formation.Runtimes, "], [runtime."), t.rosterShow()))
+				s.Show, formation.LineOf(s.Lines, keyRuntime+"."+name), strings.Join(formation.Runtimes, "], [runtime."), t.rosterShow()))
 			continue
 		}
 		if !ok {
@@ -60,19 +60,19 @@ func (t *Tree) runtimeBlock(into layer, m map[string]any, lv Level, s *source, o
 		}
 		slices.Sort(others)
 		for _, k := range others {
-			line := formation.LineOf(s.lines, prefix+k)
+			line := formation.LineOf(s.Lines, prefix+k)
 			msg := fmt.Sprintf("%s is not a key of [runtime.%s]", k, name)
 			near := suggest(k, runtimeKeys())
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}
 			if keyclass.Refused([]string{keyRuntime, name, k}, near) {
-				errs = append(errs, fmt.Errorf("%s:%d: %s", s.show, line, msg))
+				errs = append(errs, fmt.Errorf("%s:%d: %s", s.Show, line, msg))
 				continue
 			}
-			t.unknown = append(t.unknown, Warning{File: s.show, Line: line, Msg: msg}) // read past
+			t.unknown = append(t.unknown, Warning{File: s.Show, Line: line, Msg: msg}) // read past
 		}
-		l, more := t.settings(block, lv, s, prefix, owner, others...)
+		l, more := t.settings(block, s, prefix, others...)
 		errs = append(errs, more...)
 		maps.Copy(into, l)
 	}

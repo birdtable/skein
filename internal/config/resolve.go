@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
@@ -168,7 +167,7 @@ func (m merged) into(e *Effective) {
 // fleet's values with where each is set.
 func (t *Tree) fromRoster(e *Effective, summary string) {
 	at := func(lv Level, path string) []Source {
-		return []Source{{Level: lv.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, path)}}
+		return []Source{{Level: lv.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.Lines, path)}}
 	}
 	if a, ok := t.Formation.Agent(e.Agent); ok && t.rosterStart[e.Agent] {
 		e.Start, e.Sources[keyStart] = a.Start, at(Agent, "agents."+e.Agent+".start")
@@ -184,7 +183,7 @@ func (t *Tree) fromRoster(e *Effective, summary string) {
 	}
 	if c := t.machineCap(); c != nil && *c < e.Limits.Cap {
 		e.Limits.Cap = *c
-		e.Sources["cap"] = []Source{{Level: Machine.String(), File: t.machine.show, Line: formation.LineOf(t.machine.lines, "cap")}}
+		e.Sources["cap"] = []Source{{Level: Machine.String(), File: t.machine.Show, Line: formation.LineOf(t.machine.Lines, "cap")}}
 	}
 }
 
@@ -248,36 +247,25 @@ func (t *Tree) machineCap() *int {
 }
 
 // instructions are the Markdown files of each level that has one, general
-// first, each read for its digest: once on a kept tree (digestOf).
+// first: an agent's own before the card its [[agent]] block names.
 func (t *Tree) instructions(e *Effective) {
-	add := func(lv Level, show, path string) {
-		in := Instruction{Level: lv.String(), Path: show, File: path}
-		if d := t.digestOf(path); d.err != nil {
-			e.Unread = append(e.Unread, show)
-		} else {
-			in.Digest, in.Bytes = d.sum, d.bytes
-		}
-		e.Instructions = append(e.Instructions, in)
-	}
-	if t.machineMD != "" {
-		add(Machine, filepath.Join(filepath.Dir(t.machine.show), MachineMD), t.machineMD)
-	}
-	if t.projectMD != "" {
-		add(Project, ProjectMD, t.projectMD)
-	}
+	cards := []*Card{t.docs.MachineCard, t.docs.ProjectCard}
 	if k := t.kinds[e.Kind]; k != nil {
-		if k.md != "" {
-			add(Kind, k.md, filepath.Join(t.dir, k.md))
+		cards = append(cards, k.card)
+	}
+	if own := t.agentCards[e.Agent]; own != nil {
+		cards = append(cards, own)
+	} else if c, ok := t.docs.Cards[e.Agent]; ok {
+		cards = append(cards, &c)
+	}
+	for _, c := range cards {
+		if c == nil {
+			continue
 		}
-	}
-	if e.Agent == "" {
-		return
-	}
-	switch {
-	case t.agentMD[e.Agent] != "":
-		add(Agent, t.agentMD[e.Agent], filepath.Join(t.dir, t.agentMD[e.Agent]))
-	case t.cards[e.Agent] != "":
-		add(Agent, t.cards[e.Agent], filepath.Join(t.dir, t.cards[e.Agent]))
+		if c.Unread {
+			e.Unread = append(e.Unread, c.Path)
+		}
+		e.Instructions = append(e.Instructions, c.Instruction)
 	}
 }
 

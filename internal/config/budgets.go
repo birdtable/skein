@@ -10,7 +10,7 @@ func (t *Tree) ProjectFile() (show string, raw []byte, ok bool) {
 	if t.project == nil {
 		return "", nil, false
 	}
-	return t.project.show, t.project.raw, true
+	return t.project.Show, t.project.Raw, true
 }
 
 // KindFile is kind's own file as it was read, kinds/<kind>.toml: shown as a
@@ -21,7 +21,7 @@ func (t *Tree) KindFile(kind string) (show string, raw []byte, ok bool) {
 	if k == nil || k.src == nil {
 		return "", nil, false
 	}
-	return k.src.show, k.src.raw, true
+	return k.src.Show, k.src.Raw, true
 }
 
 // KindFiles are the kinds with a file of their own, each once.

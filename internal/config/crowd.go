@@ -78,12 +78,12 @@ func (t *Tree) unknownKeys() []Warning {
 	out := slices.Clone(t.unknown)
 	if t.project != nil {
 		for _, u := range t.Formation.Unknown() {
-			out = append(out, Warning{File: t.project.show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
+			out = append(out, Warning{File: t.project.Show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
 		}
 	}
 	if t.machine != nil && t.Machine != nil {
 		for _, u := range t.Machine.MachineUnknown() {
-			out = append(out, Warning{File: t.machine.show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
+			out = append(out, Warning{File: t.machine.Show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
 		}
 	}
 	return out
@@ -103,7 +103,7 @@ func (t *Tree) noTiers() []Warning {
 	if t.Formation.Runs == nil {
 		at = "gate.land_requires"
 	}
-	return []Warning{{File: t.project.show, Line: formation.LineOf(t.project.lines, at), Msg: said}}
+	return []Warning{{File: t.project.Show, Line: formation.LineOf(t.project.Lines, at), Msg: said}}
 }
 
 // pastMax is a machine.toml [git] status_timeout longer than a status read
@@ -116,7 +116,7 @@ func (t *Tree) pastMax() []Warning {
 	if d <= longest {
 		return nil
 	}
-	return []Warning{{File: t.machine.show, Line: formation.LineOf(t.machine.lines, "git.status_timeout"),
+	return []Warning{{File: t.machine.Show, Line: formation.LineOf(t.machine.Lines, "git.status_timeout"),
 		Msg: fmt.Sprintf("git.status_timeout is %s, and a git status read is ended at %s: it is read as %s", said, longest, longest)}}
 }
 
@@ -125,7 +125,7 @@ func (t *Tree) pastMax() []Warning {
 func (t *Tree) long() []Warning {
 	var out []Warning
 	for _, s := range t.files {
-		n, what := keyCount(s.raw), "keys"
+		n, what := keyCount(s.Raw), "keys"
 		if s == t.project {
 			n, what = t.projectSettings(), "settings"
 		}
@@ -136,14 +136,14 @@ func (t *Tree) long() []Warning {
 		switch {
 		case s == t.project:
 			msg += fmt.Sprintf(": [defaults] is what every agent takes, and the rest belongs in its kind, %s/<kind>.toml", KindsDir)
-		case s.level == Kind:
+		case s.Level == Kind:
 			msg += ": a kind this long is two kinds"
-		case s.level == Machine:
+		case s.Level == Machine:
 			msg += ": machine.toml holds this machine's limits only"
 		default:
 			msg += fmt.Sprintf(": what more than one agent shares belongs in its kind, %s/<kind>.toml", KindsDir)
 		}
-		out = append(out, Warning{File: s.show, Msg: msg})
+		out = append(out, Warning{File: s.Show, Msg: msg})
 	}
 	return out
 }
@@ -390,7 +390,7 @@ func (t *Tree) chains() [][]layer {
 
 // projectSettings is skein.toml's lines of keys in its movable table.
 func (t *Tree) projectSettings() int {
-	return t.reader.TableLines(t.project.raw)[movable]
+	return t.project.Tables[movable]
 }
 
 // keyCount is the lines of src that hold a key or a table, not a comment or

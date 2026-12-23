@@ -1,24 +1,24 @@
 package config
 
+// The reading half: every file of a project's config off the disk, once
+// each, into the Docs BuildTree makes a tree of. No rule is here.
+
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
-	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
-	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -40,6 +40,9 @@ const (
 	ProjectMD = "skein.md"
 )
 
+// machineShow is machine.toml as a person reads it.
+const machineShow = "machine.toml"
+
 // MaxFile is the most of any one config file read: a person's file of a
 // few dozen lines, as machine.toml's reader holds it.
 const MaxFile = 1 << 20
@@ -58,541 +61,230 @@ type Paths struct {
 	Dirs paths.Dirs
 }
 
-// A Tree is every config file of one project on this machine, read and
-// checked: the roster, the machine's, each kind's and each agent's.
-type Tree struct {
-	Formation *formation.Formation
-	// Machine is machine.toml as the tree read it, nil when there is none;
-	// machine.Of gives the machine file's own type.
-	Machine spec.MachineFile
-
-	dir     string
-	machine *source // nil when there is no machine.toml
-	reader  spec.ConfigFiles
-	project *source
-	files   []*source
-
-	machineL, projectL layer
-	kinds              map[string]*kindDef
-	agents             map[string]layer // each agent's own: agents/<name>.toml
-	agentMD            map[string]string
-	rosterStart        map[string]bool   // agents whose start is the roster's own line
-	cards              map[string]string // an [[agent]]'s card
-	machineMD          string
-	projectMD          string
-	// source is Paths.Source, the roster read in place of its file.
-	source []byte
-	// dirs is Paths.Dirs.
-	dirs paths.Dirs
-	// unknown are the settings keys skein does not know, outside the
-	// security class: read past, and warned (#1780).
-	unknown []Warning
-	// launchers is Launchers, resolved the first time it is asked.
-	launchers func() Launchers
-	// print is the stats of every path the load read or looked for, taken
-	// as it ended (Fingerprint).
-	print Fingerprint
-	// memo is a kept tree's agents resolved, nil for a tree of a caller's
-	// own, which it may change (LoadKept).
-	memo *memo
-}
-
-// source is one file read: where, what it held, and each key's line.
-type source struct {
-	path  string // on disk
-	show  string // as a person reads it: relative to the roster's repo, or machine.toml
-	raw   []byte
-	lines map[string]int
-	level Level
-	name  string // the kind's or the agent's, for kinds/ and agents/
-}
-
-// A value is one key as one file sets it.
-type value struct {
-	v     any // string, int, bool, []string or, for env, map[string]string
-	file  string
-	line  int
-	level Level
-	// lines are a table's keys' own lines (env's variables).
-	lines map[string]int
-	// why is each deny rule's why, where one is written.
-	why map[string]string
-}
-
-func (v value) num() int    { return as[int](v.v) }
-func (v value) str() string { return as[string](v.v) }
-
-// layer is one level's values by key.
-type layer map[string]value
-
-type kindDef struct {
-	name  string
-	layer layer
-	file  string // kinds/x.toml
-	md    string // kinds/x.md, "" when there is none
-	// builtin is a starter kind no kinds/<kind>.toml has replaced. It is
-	// the kind of an [agents] line only: an [[agent]] block's role never
-	// took a starter's values, and still doesn't.
-	builtin bool
-	line    int
-	// src is the kind's own file, nil for a starter or an [[kind]] block.
-	src *source
-}
-
-var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
-
 // Load reads and checks every file of the tree. Every problem is returned,
 // each with its file and line, never the defaults in its place. Each call
 // reads the files again and hands back a tree of its own, which the caller
 // may change; LoadKept hands back one shared tree.
 func Load(p Paths) (*Tree, error) {
+	d, err := read(p)
+	if err != nil {
+		return nil, err
+	}
+	return BuildTree(d)
+}
+
+// read is every file p's tree is built from, each read once, with the print
+// of every path read or looked for, taken as the read ends. A file's own
+// error is in its place; the error is the roster's, with which nothing else
+// can be judged.
+func read(p Paths) (Docs, error) {
 	began := time.Now()
-	reader, err := spec.WiredConfigFiles()
+	files, err := spec.WiredConfigFiles()
 	if err != nil {
-		return nil, err
+		return Docs{}, err
 	}
-	var f *formation.Formation
+	r := reader{files}
+	d := Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
 	if p.Source != nil {
-		f, err = formation.Parse(p.Roster, p.Source)
+		d.Roster, err = formation.Parse(p.Roster, p.Source)
 	} else {
-		f, err = formation.Load(p.Dirs, p.Roster)
+		d.Roster, err = formation.Load(p.Dirs, p.Roster)
 	}
 	if err != nil {
-		return nil, err
+		return Docs{}, err
 	}
-	t := &Tree{
-		Formation: f, dir: filepath.Dir(p.Roster), source: p.Source, dirs: p.Dirs, reader: reader,
-		kinds: map[string]*kindDef{}, agents: map[string]layer{},
-		agentMD: map[string]string{}, cards: map[string]string{}, rosterStart: map[string]bool{},
+	for _, name := range files.Starters() {
+		d.Starters = append(d.Starters, r.starter(name))
 	}
-	t.launchers = sync.OnceValue(t.pickLaunchers)
-	errs := t.readStarters()
-	errs = append(errs, t.readMachine(p.Machine)...)
-	errs = append(errs, t.readProject(p.Roster)...)
-	errs = append(errs, t.readKinds()...)
-	errs = append(errs, t.readAgents()...)
-	errs = append(errs, t.checkKindsNamed()...)
-	errs = append(errs, t.starts()...)
-	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
+	r.machine(&d, p.Machine)
+	d.Project = File{Path: p.Roster, Show: filepath.Base(p.Roster), Level: Project}
+	if p.Source != nil {
+		r.parse(&d.Project, p.Source, capped(d.Project.Show, int64(len(p.Source))))
+	} else {
+		r.file(&d.Project)
 	}
-	t.print = fingerprint.Take(reader.Stat, began, t.watched(p))
-	return t, nil
-}
-
-// Dir is the roster repo's folder: skein.toml's.
-func (t *Tree) Dir() string { return t.dir }
-
-// Dirs is skein's folders, as Load was handed them.
-func (t *Tree) Dirs() paths.Dirs { return t.dirs }
-
-func (t *Tree) read(path, show string, level Level, name string) (*source, map[string]any, error) {
-	b, err := t.bytes(path, show, level)
-	if err != nil {
-		return nil, nil, err
-	}
-	m := map[string]any{}
-	if err := toml.Unmarshal(b, &m); err != nil {
-		if de, ok := errors.AsType[*toml.DecodeError](err); ok {
-			row, _ := de.Position()
-			return nil, nil, fmt.Errorf("%s:%d: %s", show, row, strings.TrimPrefix(de.Error(), "toml: "))
+	d.ProjectCard = r.cardAt(Project, ProjectMD, filepath.Join(d.Dir, ProjectMD))
+	d.Kinds = r.folder(d.Dir, KindsDir, Kind)
+	d.Agents = r.folder(d.Dir, AgentsDir, Agent)
+	d.Cards = map[string]Card{}
+	for _, a := range d.Roster.Agents {
+		if a.Card != "" {
+			d.Cards[a.Name] = r.card(Agent, a.Card, filepath.Join(d.Dir, a.Card))
 		}
-		return nil, nil, fmt.Errorf("%s: %w", show, err)
 	}
-	s := &source{path: path, show: show, raw: b, lines: t.reader.KeyLines(b), level: level, name: name}
-	t.files = append(t.files, s)
-	return s, m, nil
+	d.Print = fingerprint.Take(files.Stat, began, watched(p, d))
+	return d, nil
 }
 
-// bytes is the file at path, or the roster a plan holds in its place.
-func (t *Tree) bytes(path, show string, level Level) ([]byte, error) {
-	if level == Project && t.source != nil {
-		if len(t.source) > MaxFile {
-			return nil, fmt.Errorf("%s: %d bytes, more than the %d a config file may hold", show, len(t.source), MaxFile)
-		}
-		return t.source, nil
-	}
-	st, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if st.Size() > MaxFile {
-		return nil, fmt.Errorf("%s: %d bytes, more than the %d a config file may hold", show, st.Size(), MaxFile)
-	}
-	return t.reader.Read(path, MaxFile)
-}
+// reader reads config files into values through the wired reader.
+type reader struct{ spec.ConfigFiles }
 
-func (t *Tree) readMachine(path string) []error {
+// machine reads machine.toml at path into d, with the machine.md beside it:
+// neither where the file is not there.
+func (r reader) machine(d *Docs, path string) {
 	if path == "" {
-		return nil
+		return
 	}
-	c, err := t.reader.Machine(path)
+	c, err := r.Machine(path)
 	if errors.Is(err, spec.ErrNoMachineFile) {
-		return nil
+		return
 	}
 	if err == nil {
 		err = c.FloorsFit()
 	}
+	f := &File{Path: path, Show: machineShow, Level: Machine, Err: err}
+	d.MachineFile = f
 	if err != nil {
-		return []error{err}
+		return
 	}
-	t.Machine = c
-	t.Formation.Clones = c.MachineClones()
-	t.Formation.TakeLauncher(c.MachineLauncher())
-	s, m, err := t.read(path, "machine.toml", Machine, "")
+	d.Machine = c
+	r.file(f)
+	d.MachineCard = r.cardAt(Machine, MachineMD, filepath.Join(filepath.Dir(path), MachineMD))
+}
+
+// file reads f from its path.
+func (r reader) file(f *File) {
+	st, err := os.Stat(f.Path)
+	if err == nil {
+		err = capped(f.Show, st.Size())
+	}
+	var b []byte
+	if err == nil {
+		b, err = r.Read(f.Path, MaxFile)
+	}
+	r.parse(f, b, err)
+}
+
+// parse makes b, f's bytes, its keys and their lines, or keeps err.
+func (r reader) parse(f *File, b []byte, err error) {
 	if err != nil {
-		return []error{err}
+		f.Err = err
+		return
 	}
-	t.machine = s
-	if md := filepath.Join(filepath.Dir(path), MachineMD); exists(md) {
-		t.machineMD = md
+	f.Raw, f.Keys = b, map[string]any{}
+	if err := toml.Unmarshal(b, &f.Keys); err != nil {
+		f.Err = fmt.Errorf("%s: %w", f.Show, err)
+		if de, ok := errors.AsType[*toml.DecodeError](err); ok {
+			row, _ := de.Position()
+			f.Err = fmt.Errorf("%s:%d: %s", f.Show, row, strings.TrimPrefix(de.Error(), "toml: "))
+		}
+		return
 	}
-	var errs []error
-	t.machineL, errs = t.settings(table(m, "defaults"), Machine, s, "defaults.", "")
-	return errs
+	f.Lines, f.Tables = r.KeyLines(b), r.TableLines(b)
 }
 
-func (t *Tree) readProject(path string) []error {
-	s, m, err := t.read(path, filepath.Base(path), Project, "")
-	if err != nil {
-		return []error{err}
+// starter is the starter kind called name, built into the binary.
+func (r reader) starter(name string) File {
+	f := File{Show: starterShow(name), Level: Kind, Name: name}
+	b, _ := r.Starter(name) // its name is one Starters gave
+	r.parse(&f, b, nil)
+	if f.Err != nil {
+		f.Err = fmt.Errorf("the starter kind %s does not read, which is a bug in skein: %w", name, f.Err)
 	}
-	t.project = s
-	if md := filepath.Join(t.dir, ProjectMD); exists(md) {
-		t.projectMD = md
-	}
-	var errs []error
-	var more []error
-	t.projectL, more = t.settings(table(m, "defaults"), Project, s, "defaults.", "")
-	errs = append(errs, more...)
-	errs = append(errs, t.runtimeBlock(t.projectL, m, Project, s, "")...)
-	for i, b := range blocks(m, "agent") {
-		name, _ := b["name"].(string)
-		if card, ok := b["card"].(string); ok {
-			t.cards[name] = card
-		}
-		for _, k := range sortedKeys(b) {
-			if slices.Contains(domainroster.EntryKeys(), k) {
-				continue
-			}
-			at := formation.LineOf(s.lines, fmt.Sprintf("agent[%d].%s", i, k))
-			errs = append(errs, fmt.Errorf("%s:%d: %s in agent %s's [[agent]] block: an agent's settings go in %s/%s.toml, and what its kind shares in %s/<kind>.toml",
-				s.show, at, k, name, AgentsDir, name, KindsDir))
-		}
-	}
-	for i, b := range blocks(m, "kind") {
-		name, _ := b["name"].(string)
-		errs = append(errs, fmt.Errorf("%s:%d: [[kind]] %s: a kind goes in %s/%s.toml, its card in %s/%s.md",
-			s.show, s.lines[fmt.Sprintf("kind[%d]", i)], name, KindsDir, name, KindsDir, name))
-	}
-	return errs
+	return f
 }
 
-func (t *Tree) readKinds() []error {
-	var errs []error
-	for _, e := range t.entries(KindsDir) {
-		name, ext := e.name, e.ext
-		show := KindsDir + "/" + name + ext
-		if !nameOK.MatchString(name) {
-			errs = append(errs, fmt.Errorf("%s: %q is not a kind's name: lower case letters, digits and -", show, name))
-			continue
-		}
-		k := t.kinds[name]
-		if k == nil || (k.builtin && ext == extTOML) {
-			k = &kindDef{name: name, file: KindsDir + "/" + name + ".toml"}
-			t.kinds[name] = k
-		}
-		if ext == extMD {
-			k.md = show
-			continue
-		}
-		s, m, err := t.read(filepath.Join(t.dir, KindsDir, name+ext), show, Kind, name)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		var more []error
-		k.src = s
-		k.layer, more = t.settings(m, Kind, s, "", name, append(blockSkip(m), keyBudget)...)
-		errs = append(errs, more...)
-		errs = append(errs, t.runtimeBlock(k.layer, m, Kind, s, name)...)
-	}
-	return errs
-}
-
-func (t *Tree) readAgents() []error {
-	var errs []error
-	declared := make([]string, len(t.Formation.Agents))
-	for i, a := range t.Formation.Agents {
-		declared[i] = a.Name
-	}
-	for _, e := range t.entries(AgentsDir) {
-		name, ext := e.name, e.ext
-		show := AgentsDir + "/" + name + ext
-		if !slices.Contains(declared, name) {
-			msg := fmt.Sprintf("%s: %s is not an agent in %s", show, name, t.project.show)
-			if s := suggest(name, declared); s != "" {
-				msg += ". Did you mean " + s + "?"
-			}
-			errs = append(errs, errors.New(msg))
-			continue
-		}
-		if ext == extMD {
-			t.agentMD[name] = show
-			continue
-		}
-		s, m, err := t.read(filepath.Join(t.dir, AgentsDir, name+ext), show, Agent, name)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		l, more := t.settings(m, Agent, s, "", name, blockSkip(m)...)
-		errs = append(errs, more...)
-		errs = append(errs, t.runtimeBlock(l, m, Agent, s, name)...)
-		t.agents[name] = l
-	}
-	return errs
-}
-
-// starts gives each agent the start its kind's or its own file sets where
-// the roster's line sets none, so everything that reads the roster's agents
-// reads it. The roster's and the agent file's both is refused: keep one.
-func (t *Tree) starts() []error {
-	var errs []error
-	def, _ := keyNamed(keyStart)
-	for i, a := range t.Formation.Agents {
-		if a.Start != "" {
-			t.rosterStart[a.Name] = true
-			if v, ok := t.agents[a.Name][keyStart]; ok {
-				errs = append(errs, fmt.Errorf("%s:%d: start is set for %s in %s:%d too: keep one",
-					v.file, v.line, a.Name, t.rosterShow(), formation.LineOf(t.project.lines, "agents."+a.Name+".start")))
-			}
-			continue
-		}
-		if v, _, ok := merge(def, t.levels(a.Name, a.Role)); ok {
-			t.Formation.Agents[i].Start, _ = v.(string)
-		}
-	}
-	return errs
-}
-
-// checkKindsNamed holds an [agents] entry to a declared kind: the rule "an
-// instance of a declared kind", and a typo here would start an agent with
-// no kind's settings at all.
-func (t *Tree) checkKindsNamed() []error {
-	var errs []error
-	known := sortedKeys(t.kinds)
-	for _, a := range t.Formation.Agents {
-		if !a.Entry() || t.kinds[a.Role] != nil {
-			continue
-		}
-		msg := fmt.Sprintf("%s:%d: agent %s is of kind %s, and there is no %s/%s.toml or .md", t.project.show,
-			formation.LineOf(t.project.lines, "agents."+a.Name), a.Name, a.Role, KindsDir, a.Role)
-		if s := suggest(a.Role, known); s != "" {
-			msg += ". Did you mean " + s + "?"
-		}
-		errs = append(errs, errors.New(msg))
-	}
-	return errs
-}
-
-type entry struct{ name, ext string }
-
-// entries are the .toml and .md files in the roster repo's folder dir, by
-// name. Anything else there is not skein's.
-func (t *Tree) entries(dir string) []entry {
-	des, err := os.ReadDir(filepath.Join(t.dir, dir))
+// folder is what the roster repo's folder dir holds, by name: each .toml and
+// each .md. Anything else there is not skein's.
+func (r reader) folder(root, dir string, level Level) []Pair {
+	des, err := os.ReadDir(filepath.Join(root, dir))
 	if err != nil {
 		return nil
 	}
-	var out []entry
+	by := map[string]*Pair{}
 	for _, de := range des {
 		ext := filepath.Ext(de.Name())
 		if de.IsDir() || (ext != extTOML && ext != extMD) {
 			continue
 		}
-		out = append(out, entry{strings.TrimSuffix(de.Name(), ext), ext})
-	}
-	// .toml before .md, so a kind's file is read before its card is set.
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].name != out[j].name {
-			return out[i].name < out[j].name
+		name := strings.TrimSuffix(de.Name(), ext)
+		p := by[name]
+		if p == nil {
+			p = &Pair{Name: name}
+			by[name] = p
 		}
-		return out[i].ext > out[j].ext
-	})
+		path, show := filepath.Join(root, dir, de.Name()), dir+"/"+de.Name()
+		if ext == extMD {
+			c := r.card(level, show, path)
+			p.Card = &c
+			continue
+		}
+		p.File = &File{Path: path, Show: show, Level: level, Name: name}
+		r.file(p.File)
+	}
+	out := make([]Pair, 0, len(by))
+	for _, name := range sortedKeys(by) {
+		out = append(out, *by[name])
+	}
 	return out
 }
 
-// settings reads m's keys as level lv's settings. skip are keys that are
-// not settings where m is (an [[agent]] block's roster keys). Every key is
-// checked: unknown is an error with the nearest name, one set at a level
-// that may not set it is an error naming the file it belongs in.
-func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner string, skip ...string) (layer, []error) {
-	out := layer{}
-	var errs []error
-	names := sortedKeys(m)
-	sort.SliceStable(names, func(i, j int) bool {
-		return formation.LineOf(s.lines, prefix+names[i]) < formation.LineOf(s.lines, prefix+names[j])
-	})
-	for _, k := range names {
-		if slices.Contains(skip, k) {
-			continue
-		}
-		line := formation.LineOf(s.lines, prefix+k)
-		at := fmt.Sprintf("%s:%d", s.show, line)
-		if isRuntimeKey(k) && !strings.HasPrefix(prefix, keyRuntime+".") {
-			errs = append(errs, fmt.Errorf("%s: %s", at, t.moved(k, lv, owner)))
-			continue
-		}
-		if msg, gone := keyclass.Removed(k); gone {
-			errs = append(errs, fmt.Errorf("%s: %s", at, msg))
-			continue
-		}
-		def, ok := keyNamed(k)
-		if w, warned := t.unknownKey(k, ok, lv, s, prefix, line); warned {
-			t.unknown = append(t.unknown, w)
-			continue
-		}
-		if !ok || !slices.Contains(def.Levels, lv) {
-			errs = append(errs, fmt.Errorf("%s: %s", at, t.misplaced(k, def, ok, lv, owner)))
-			continue
-		}
-		raw, whys, why := m[k], map[string]string(nil), ""
-		if k == denyKey {
-			raw, whys, why = denyEntries(raw)
-		}
-		if _, ok := raw.(map[string]any); ok && k == keyLauncher {
-			why = "is a table of machine.toml's: " + formation.SSHIsTheMachines() // [launcher], the ssh launcher's shape (#4422)
-		}
-		var v any
-		if why == "" {
-			v, why = def.Value(raw)
-		}
-		if why != "" {
-			errs = append(errs, fmt.Errorf("%s: %s %s", at, k, why))
-			continue
-		}
-		val := value{v: v, file: s.show, line: line, level: lv, why: whys}
-		if m, ok := v.(map[string]string); ok {
-			val.lines = make(map[string]int, len(m))
-			for name := range m {
-				val.lines[name] = formation.LineOf(s.lines, prefix+k+"."+name)
-			}
-		}
-		out[k] = val
-		if msg, inert := keyclass.Inert(k); inert && lv == Kind && s.show != starterShow(s.name) {
-			t.unknown = append(t.unknown, Warning{File: s.show, Line: line, Msg: msg, Inert: true}) // a kind's key read and not acted on; a starter's is skein's own
-		}
+// cardAt is the instruction file at path, nil where none is there.
+func (r reader) cardAt(level Level, show, path string) *Card {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
 	}
-	return out, errs
+	c := r.card(level, show, path)
+	return &c
 }
 
-// unknownKey is the warning for k, a key no level takes, at line of s,
-// where it is outside the security class: read past, so a file written for
-// a newer skein still reads (#1780). warned is false for a known key, one
-// misplaced's other cases name, and one in the class, which is refused.
-func (t *Tree) unknownKey(k string, known bool, lv Level, s *source, prefix string, line int) (Warning, bool) {
-	if known || domainroster.RenamedKey(k) != "" || (lv == Agent && slices.Contains(domainroster.EntryKeys(), k)) {
-		return Warning{}, false
+// card is the instruction file at path with its contents' digest, Unread
+// where it can't be read.
+func (r reader) card(level Level, show, path string) Card {
+	c := Card{Level: level.String(), Path: show, File: path}
+	b, err := r.Read(path, MaxFile)
+	if err != nil {
+		c.Unread = true
+		return c
 	}
-	if keyclass.Refused(strings.Split(prefix+k, "."), nearKey(k, lv)) {
-		return Warning{}, false
-	}
-	return Warning{File: s.show, Line: line, Msg: t.misplaced(k, key{}, false, lv, "")}, true
+	sum := sha256.Sum256(b)
+	c.Digest, c.Bytes = hex.EncodeToString(sum[:]), len(b)
+	return c
 }
 
-// nearKey is the key k likely meant at level lv, "" for none: a setting,
-// or in a kind's or an agent's file one of the roster's keys.
-func nearKey(k string, lv Level) string {
-	keys := domainroster.Keys()
-	names := make([]string, 0, len(keys)+len(domainroster.EntryKeys()))
-	for _, d := range keys {
-		names = append(names, d.Name)
-	}
-	if lv == Agent || lv == Kind {
-		names = append(names, domainroster.EntryKeys()...)
-	}
-	return suggest(k, names)
-}
-
-// misplaced says what is wrong with a key a level does not take, and where
-// it goes.
-func (t *Tree) misplaced(k string, def key, known bool, lv Level, owner string) string {
-	kindFile := KindsDir + "/<kind>.toml"
-	if a, ok := t.Formation.Agent(owner); ok && lv == Agent && a.Role != "" {
-		kindFile = KindsDir + "/" + a.Role + ".toml"
-	}
-	switch {
-	case !known && lv == Agent && slices.Contains(domainroster.EntryKeys(), k):
-		return fmt.Sprintf("%s is the roster's: set it on %s in %s [agents]", k, owner, t.rosterShow())
-	case !known && domainroster.RenamedKey(k) != "":
-		return fmt.Sprintf("%s is now %s, Claude's own crossSessionInbound by its name: rename it", k, domainroster.RenamedKey(k))
-	case !known:
-		msg := k + " is not a key skein knows"
-		if s := nearKey(k, lv); s != "" {
-			msg += ". Did you mean " + s + "?"
-		}
-		return msg
-	case lv == Machine:
-		return fmt.Sprintf("%s is not this machine's to set: machine.toml holds limits and denies. Set it in %s [defaults] or %s", k, t.rosterShow(), kindFile)
-	case def.KindOnly() && lv == Agent && slices.Contains(domainroster.EntryKeys(), k):
-		return fmt.Sprintf("%s is the roster's: set it on %s in %s [agents]", k, owner, t.rosterShow())
-	case def.KindOnly():
-		return fmt.Sprintf("%s is a kind's: set it in %s", k, kindFile)
-	}
-	return fmt.Sprintf("%s is not set at the %s level", k, lv)
-}
-
-func (t *Tree) rosterShow() string {
-	if t.project != nil {
-		return t.project.show
-	}
-	return formation.FileName
-}
-
-func table(m map[string]any, name string) map[string]any {
-	if t, ok := m[name].(map[string]any); ok {
-		return t
+// capped is why a file of size bytes is not read, nil when it is.
+func capped(show string, size int64) error {
+	if size > MaxFile {
+		return fmt.Errorf("%s: %d bytes, more than the %d a config file may hold", show, size, MaxFile)
 	}
 	return nil
 }
 
-func blocks(m map[string]any, name string) []map[string]any {
-	switch b := m[name].(type) {
-	case []map[string]any:
-		return b
-	case []any:
-		var out []map[string]any
-		for _, e := range b {
-			if t, ok := e.(map[string]any); ok {
-				out = append(out, t)
-			}
+// watched is every path the read of d from p read or looked for: each file
+// it read, each instruction file beside them, machine.toml where it is and
+// where formation reads its clones from and the machine.md beside it, there
+// or not, and the roster's folders, whose listing it read or in which it
+// looked for a file, so a file added or taken away there is a change.
+func watched(p Paths, d Docs) []string {
+	var out, cards []string
+	if d.MachineFile != nil {
+		out = append(out, d.MachineFile.Path)
+	}
+	for _, c := range []*Card{d.MachineCard, d.ProjectCard} {
+		if c != nil {
+			cards = append(cards, c.File)
 		}
-		return out
 	}
-	return nil
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return !errors.Is(err, fs.ErrNotExist)
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
+	for _, e := range slices.Concat(d.Kinds, d.Agents) {
+		if e.File != nil {
+			out = append(out, e.File.Path)
+		}
+		if e.Card != nil {
+			cards = append(cards, e.Card.File)
+		}
 	}
-	slices.Sort(out)
+	for _, a := range sortedKeys(d.Cards) {
+		cards = append(cards, d.Cards[a].File)
+	}
+	out = append(out, p.Roster, d.Dir, filepath.Join(d.Dir, KindsDir), filepath.Join(d.Dir, AgentsDir))
+	out = append(out, cards...)
+	// the two files by name, never their folder: on Windows it holds skein's
+	// state, cache and plugins too, so skein's own writes would move it
+	if p.Machine != "" {
+		out = append(out, p.Machine, filepath.Join(filepath.Dir(p.Machine), MachineMD))
+	}
+	if p.Dirs.Config != "" {
+		out = append(out, filepath.Join(p.Dirs.Config, "machine.toml"))
+	}
 	return out
-}
-
-// RunsWarn is the project of the roster t and the lines an hour of
-// the ledger doctor warns above: "" and the default for a roster that
-// did not load (nil), whose reading is then the zero one.
-func (t *Tree) RunsWarn() (project string, limit int) {
-	if t == nil || t.Formation == nil {
-		return "", formation.DefaultRunsWarnPerHour
-	}
-	return t.Formation.Project, t.Formation.RunsWarnLimit()
 }

@@ -46,7 +46,7 @@ func DriftOf(ctx context.Context, t *Tree, agent, started string) Drift {
 	if started == now.Hash {
 		return d
 	}
-	old, err := Stored(ctx, t.dirs, t.Formation.Project, agent, started)
+	old, err := Stored(ctx, t.Dirs(), t.Formation.Project, agent, started)
 	if err != nil {
 		d.Unread = "the config it started with is not stored: " + err.Error()
 		return d

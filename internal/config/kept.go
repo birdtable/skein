@@ -1,7 +1,6 @@
 package config
 
 import (
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -43,61 +42,21 @@ func (k *keeper) load(p Paths) (*Tree, error) {
 		return Load(p)
 	}
 	return k.Get(keptKey{roster: p.Roster, machine: p.Machine, dirs: p.Dirs}, func(time.Time) (*Tree, fingerprint.Print, error) {
-		t, err := Load(p)
+		d, err := read(p)
 		if err != nil {
 			return nil, fingerprint.Print{}, err
 		}
-		t.keep()
-		return t, t.print, nil
+		d.Kept = true
+		t, err := BuildTree(d)
+		if err != nil {
+			return nil, fingerprint.Print{}, err
+		}
+		return t, d.Print, nil
 	})
 }
 
-// Fingerprint is the print of every path the load of t read or looked for,
-// taken as the load ended: Moved names the first that no longer reads as it
-// did, and a print of a file changed within fingerprint.Settle of the load
-// has moved until it is read again. A round's watch starts a round on it, and
-// LoadKept reads the tree again on it.
-func (t *Tree) Fingerprint() Fingerprint { return t.print }
-
 // Fingerprint is a tree's print: fingerprint.Print, under the config's name.
 type Fingerprint = fingerprint.Print
-
-// watched is every path the load of t from p read or looked for: each file
-// it read, each instruction file beside them, machine.toml where it is and
-// where formation reads its clones from and the machine.md beside it, there
-// or not, and the roster's folders, whose listing it read or in which it
-// looked for a file, so a file added or taken away there is a change.
-func (t *Tree) watched(p Paths) []string {
-	out := make([]string, 0, len(t.files)+len(t.kinds)+len(t.agentMD)+len(t.cards)+10)
-	for _, s := range t.files {
-		out = append(out, s.path)
-	}
-	out = append(out, p.Roster, t.dir, filepath.Join(t.dir, KindsDir), filepath.Join(t.dir, AgentsDir))
-	for _, md := range []string{t.machineMD, t.projectMD} {
-		if md != "" {
-			out = append(out, md)
-		}
-	}
-	for _, k := range sortedKeys(t.kinds) {
-		if md := t.kinds[k].md; md != "" {
-			out = append(out, filepath.Join(t.dir, md))
-		}
-	}
-	for _, set := range []map[string]string{t.agentMD, t.cards} {
-		for _, a := range sortedKeys(set) {
-			out = append(out, filepath.Join(t.dir, set[a]))
-		}
-	}
-	// the two files by name, never their folder: on Windows it holds skein's
-	// state, cache and plugins too, so skein's own writes would move it
-	if p.Machine != "" {
-		out = append(out, p.Machine, filepath.Join(filepath.Dir(p.Machine), MachineMD))
-	}
-	if p.Dirs.Config != "" {
-		out = append(out, filepath.Join(p.Dirs.Config, "machine.toml"))
-	}
-	return out
-}
 
 // Launchers is which launcher each agent and each kind's instances name,
 // and every name, the project's first. Read only.
