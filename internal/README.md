@@ -25,6 +25,8 @@ If you're looking for something, start here.
                  doctor prints and the plan blocks with, its readings handed in (G-603)
                  host/, the machine's own faults that take the controls down with them: a
                  failing user lookup and a launchd that does not answer;
+                 startconfig/, the config each start records, kept by facts/configrecord as
+                 bytes under its hash, and what changed since;
                  agentrows/, a fleet's loop's rows: the fleet's Orchestrator row until
                  the engine commits it as it is, then each agent's agent_state, what moved
                  sent whole and a running agent's sign of life once a minute, to the socket

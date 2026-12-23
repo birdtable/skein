@@ -1,7 +1,7 @@
 package lifecycle
 
 // A start keeps its configuration version: schema 2, the 16-hex id
-// over the version's parts, a row beside the 12-hex config config.Record
+// over the version's parts, a row beside the 12-hex config startconfig.Record
 // keeps. The 12-hex record, `started` and SKEIN_CONFIG stay
 // as they were (R1: what is applied is what was shown), so nothing reads as
 // drifted; SKEIN_CONFIG does not move to the id here. A runtime whose
@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/configrecord"
@@ -42,7 +43,7 @@ type Runtimes interface {
 	Runtime(name string) spec.RuntimeCaps
 }
 
-// A Recorder is a fleet's Record for Apply: config.Record as it was, then
+// A Recorder is a fleet's Record for Apply: startconfig.Record as it was, then
 // the configuration version. Each runtime's version and Caps are read once,
 // at the first start that names it, and kept for the rest of the run.
 // Apply's starts run one after another, so a Recorder holds no lock and is
@@ -73,13 +74,13 @@ func NewRecorder(rs Runtimes) *Recorder {
 	return &Recorder{runtimes: rs, wrap: WrapProbe, probed: map[string]probe{}, inputs: VersionInputs}
 }
 
-// Record keeps e by config.Record, unchanged, and then its configuration
+// Record keeps e by startconfig.Record, unchanged, and then its configuration
 // version beside it. A version that cannot be kept refuses the start as a
 // config that cannot be kept does.
 func (r *Recorder) Record(ctx context.Context, d paths.Dirs, e config.Effective, flags ...string) error {
 	within, cancel := context.WithTimeout(ctx, recordWait)
 	defer cancel()
-	if err := config.Record(within, d, e, flags...); err != nil {
+	if err := startconfig.Record(within, d, e, flags...); err != nil {
 		return err
 	}
 	p := r.runtime(ctx, e.Runtime)
@@ -139,7 +140,7 @@ func keep(ctx context.Context, d paths.Dirs, e config.Effective, in roster.Input
 	if err != nil {
 		return err
 	}
-	return config.KeepVersion(ctx, d, e.Project, e.Agent, c.ID, b)
+	return configrecord.KeepVersion(ctx, d, e.Project, e.Agent, c.ID, b)
 }
 
 // notConfig are the Effective's keys that are not its config part: the

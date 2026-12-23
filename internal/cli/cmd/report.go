@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/runlogs"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
@@ -404,8 +405,8 @@ func machineConfig(d paths.Dirs) (roster.Machine, error) {
 // fieldsOf is the changed fields between two stored configs of an agent.
 func fieldsOf(ctx context.Context, d paths.Dirs, project string) func(agent, from, to string) []string {
 	return func(agent, from, to string) []string {
-		old, err1 := config.Stored(ctx, d, project, agent, from)
-		now, err2 := config.Stored(ctx, d, project, agent, to)
+		old, err1 := startconfig.Stored(ctx, d, project, agent, from)
+		now, err2 := startconfig.Stored(ctx, d, project, agent, to)
 		if err1 != nil || err2 != nil {
 			return nil
 		}

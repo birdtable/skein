@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -13,7 +14,7 @@ import (
 func started(t *testing.T, d paths.Dirs, name, model, hash string) config.Effective {
 	t.Helper()
 	e := config.Effective{Schema: config.Schema, Project: "acme", Agent: name, Model: model, Hash: hash}
-	if err := config.Record(t.Context(), d, e); err != nil {
+	if err := startconfig.Record(t.Context(), d, e); err != nil {
 		t.Fatal(err)
 	}
 	return e

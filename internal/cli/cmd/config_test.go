@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -103,7 +104,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, _ := tr.Resolve("builder")
-	if err := config.Record(t.Context(), envDirs(t), e); err != nil {
+	if err := startconfig.Record(t.Context(), envDirs(t), e); err != nil {
 		t.Fatal(err)
 	}
 	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != 0 || !strings.Contains(out, "as it started") {

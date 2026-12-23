@@ -22,9 +22,9 @@ import (
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -123,7 +123,7 @@ func TestMain(m *testing.M) {
 	gitread.SetTimeout(2 * time.Minute)
 	// the agent or lander this runs under is not the one under test
 	bound.Use(bindings.Rows) // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)
-	config.Use(configs.Rows)
+	configrecord.Use(configs.Rows)
 	code, err := testkit.Main(tests(func() int {
 		// the tests run in child processes side by side, each with its own env and globals
 		flag.Parse() // Shard reads the run's flags, and m.Run parses them once

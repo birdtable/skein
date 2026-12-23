@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -56,9 +57,9 @@ func ConfigChanges(ctx context.Context, w World, d paths.Dirs) ([]KeyChange, []s
 		if o := w.Observed[a.Name]; !o.Held || o.Dead {
 			continue
 		}
-		was, err := config.Started(ctx, d, w.Project, a.Name)
+		was, err := startconfig.Started(ctx, d, w.Project, a.Name)
 		switch {
-		case errors.Is(err, config.ErrNotStarted):
+		case errors.Is(err, startconfig.ErrNotStarted):
 			continue
 		case err != nil:
 			unread = append(unread, fmt.Sprintf("%s: the config its start recorded is unread, so a key that changed since is not shown: %v", a.Name, err))

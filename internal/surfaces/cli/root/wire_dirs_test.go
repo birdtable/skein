@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
@@ -32,5 +32,5 @@ func init() { //nolint:gochecknoinits // wires the adapter as cmd/skein does (X-
 	cmd.ReadDirs = func() (paths.Dirs, error) { return dirs.ReadHere(os.Getenv) }
 	spec.RegisterSameFolder(dirs.SameFolder)
 	bound.Use(bindings.Rows)
-	config.Use(configs.Rows)
+	configrecord.Use(configs.Rows)
 }

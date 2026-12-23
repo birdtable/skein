@@ -51,6 +51,9 @@ type (
 	LauncherChoice = domainroster.LauncherChoice
 )
 
+// EnvVar is domainroster.ConfigEnv.
+const EnvVar = domainroster.ConfigEnv
+
 // Schema is domainroster.EffectiveSchema.
 const Schema = domainroster.EffectiveSchema
 

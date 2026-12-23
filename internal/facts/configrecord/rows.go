@@ -1,4 +1,4 @@
-package config
+package configrecord
 
 // Where a start's configs are kept: rows of the fleet's database, which the
 // Engine's one writer keeps (spec.ConfigRows), never a file. The runtime is
@@ -8,6 +8,8 @@ package config
 import (
 	"context"
 	"errors"
+	"fmt"
+	"regexp"
 	"sync/atomic"
 	"time"
 
@@ -25,7 +27,7 @@ var wired atomic.Pointer[Rows] //nolint:gochecknoglobals // wired once at start,
 func Use(r Rows) { wired.Store(&r) }
 
 // errUnwired is every call of a program that wired no configs.
-var errUnwired = errors.New("the configs have no store: the program wired none (config.Use)")
+var errUnwired = errors.New("the configs have no store: the program wired none (configrecord.Use)")
 
 // errNoState is a Dirs with no state folder.
 var errNoState = errors.New("skein's state folder is not known")
@@ -79,6 +81,64 @@ func kept(ctx context.Context, d paths.Dirs, project, agent, kind, key string) (
 		return spec.ConfigRow{}, spec.ErrNoConfig
 	}
 	return c, err
+}
+
+// ErrNotStarted is an agent no start recorded a config for: unread, never
+// "the same".
+var ErrNotStarted = errors.New("no start recorded a config")
+
+// hashOK is the hash an effective config is kept under.
+var hashOK = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+// flagOK is a flag's name: a dash or two and a lowercase word, with no
+// room for a value.
+var flagOK = regexp.MustCompile(`^--?[a-z][a-z0-9-]*$`)
+
+// A Start is the effective config an agent is started with.
+type Start struct {
+	Project, Agent string
+	// Hash is the config's, which it is kept under, and Body its JSON.
+	Hash string
+	Body []byte
+	// Flags are the names of the flags the runtime passed, where it says
+	// them (G-052).
+	Flags []string
+}
+
+// Record keeps s, a row of the fleet's database, kept by the Engine. A
+// flag's name is never a value (R6), and a word that is not a flag's name
+// is refused.
+func Record(ctx context.Context, d paths.Dirs, s Start) error {
+	if s.Agent == "" {
+		return errors.New("an instance's config is recorded under its own name, which run gives it")
+	}
+	for _, f := range s.Flags {
+		if !flagOK.MatchString(f) {
+			return fmt.Errorf("%q is not a flag's name, and a start keeps names alone", f)
+		}
+	}
+	return put(ctx, d, spec.ConfigRow{Project: s.Project, Agent: s.Agent, Kind: spec.ConfigEffective, Key: s.Hash, Body: s.Body,
+		At: time.Now().UTC(), Started: true, Flags: s.Flags})
+}
+
+// Started is the hash and the JSON of the config project's agent was last
+// started with. ErrNotStarted where no start kept one; any other error is
+// unread.
+func Started(ctx context.Context, d paths.Dirs, project, agent string) (hash string, body []byte, err error) {
+	c, err := kept(ctx, d, project, agent, "", "")
+	if errors.Is(err, spec.ErrNoConfig) {
+		return "", nil, fmt.Errorf("%w for %s: nothing started it through skein yet", ErrNotStarted, agent)
+	}
+	return c.Key, c.Body, err
+}
+
+// Stored is the JSON of the config kept under hash for project's agent.
+func Stored(ctx context.Context, d paths.Dirs, project, agent, hash string) ([]byte, error) {
+	if !hashOK.MatchString(hash) {
+		return nil, fmt.Errorf("%q is not a config hash", hash)
+	}
+	c, err := kept(ctx, d, project, agent, spec.ConfigEffective, hash)
+	return c.Body, err
 }
 
 // KeepVersion keeps body, a configuration version's record, as project's

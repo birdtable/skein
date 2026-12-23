@@ -19,6 +19,10 @@ import (
 // each stored config/<hash>.json. A field removed or retyped raises it.
 const EffectiveSchema = 1
 
+// ConfigEnv carries the hash of a session's config into it, in the settings
+// file's env, so the binding records it at SessionStart.
+const ConfigEnv = "SKEIN_CONFIG"
+
 // Effective is one agent's config, every level merged: what the
 // launch line, the brief and the guards are built from. Nothing else resolves a setting. A zero string or number is
 // unset: Claude's own default applies, and skein passes nothing for it.
@@ -321,4 +325,20 @@ func clonePtr[T any](p *T) *T {
 	}
 	v := *p
 	return &v
+}
+
+// Encode is e's JSON, as a start keeps it.
+func (e Effective) Encode() ([]byte, error) { return json.Marshal(e) }
+
+// DecodeEffective is the config b holds, kept under hash. One of another
+// schema is refused.
+func DecodeEffective(hash string, b []byte) (Effective, error) {
+	var e Effective
+	if err := json.Unmarshal(b, &e); err != nil {
+		return Effective{}, fmt.Errorf("config %s: %w", hash, err)
+	}
+	if e.Schema != EffectiveSchema {
+		return Effective{}, fmt.Errorf("config %s is schema %d, and this build reads %d", hash, e.Schema, EffectiveSchema)
+	}
+	return e, nil
 }

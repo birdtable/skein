@@ -16,6 +16,7 @@ import (
 	nfake "github.com/birdtable/skein/internal/adapters/notify/fake"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -52,7 +53,7 @@ func fleetAt(t *testing.T, now time.Time) string {
 	old, _ := tr.Resolve("hub")
 	old.Summary = "an older line"
 	old.Hash = "0123456789ab"
-	if err := config.Record(t.Context(), envDirs(t), old); err != nil {
+	if err := startconfig.Record(t.Context(), envDirs(t), old); err != nil {
 		t.Fatal(err)
 	}
 	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "s-hub", Config: old.Hash, At: now}); err != nil {

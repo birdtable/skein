@@ -13,6 +13,7 @@ import (
 	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
@@ -336,7 +337,7 @@ func (p *project) drift(ag *agent) *api.ConfigDrift {
 	if _, err := p.config(); err != nil {
 		return &api.ConfigDrift{Started: ag.binding.Config, Fields: []string{}, Unread: p.cfgErr.Error()}
 	}
-	d := config.DriftOf(p.w.ctx, p.cfg, ag.a.Name, ag.binding.Config)
+	d := startconfig.DriftOf(p.w.ctx, p.cfg, ag.a.Name, ag.binding.Config)
 	return &api.ConfigDrift{Started: d.Started, Now: d.Now, Changed: d.Changed(), Fields: d.Fields(), Unread: d.Unread}
 }
 

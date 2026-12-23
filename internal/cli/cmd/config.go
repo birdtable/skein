@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -255,11 +256,11 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 		return ending.As(ending.Usage, ui.Die("%s is a kind: diff an instance by the name run gave it", o.Agent))
 	}
 	ui.Fleet.Store(t.Formation.Project)
-	was, err := config.Started(rootCtx(), d, t.Formation.Project, o.Agent)
+	was, err := startconfig.Started(rootCtx(), d, t.Formation.Project, o.Agent)
 	if err != nil {
 		ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()}})
 	}
-	if errors.Is(err, config.ErrNotStarted) {
+	if errors.Is(err, startconfig.ErrNotStarted) {
 		return ending.As(ending.Failed, ui.Die("%s: config %s now, and %v", o.Agent, now.Hash, err))
 	}
 	if err != nil {

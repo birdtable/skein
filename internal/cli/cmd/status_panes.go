@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -148,7 +149,7 @@ func markDrift(ctx context.Context, f *formation.Formation, r *StatusReport) {
 		case terr != nil:
 			a.Config = &config.Drift{Started: b.Config, Unread: terr.Error()}
 		default:
-			d := config.DriftOf(ctx, t, a.Name, b.Config)
+			d := startconfig.DriftOf(ctx, t, a.Name, b.Config)
 			a.Config = &d
 		}
 	}

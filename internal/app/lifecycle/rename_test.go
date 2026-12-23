@@ -4,7 +4,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -26,17 +28,17 @@ func TestARenameMovesTheConfigsItsStartsKept(t *testing.T) {
 	if err := RenameAgent(t.Context(), d, "acme", "builder-2", "builder-3"); err != nil {
 		t.Fatalf("RenameAgent: %v", err)
 	}
-	if got, err := config.Started(t.Context(), d, "acme", "builder-3"); err != nil || got.Hash != e.Hash {
+	if got, err := startconfig.Started(t.Context(), d, "acme", "builder-3"); err != nil || got.Hash != e.Hash {
 		t.Errorf("builder-3 started with %q (%v), want %q", got.Hash, err, e.Hash)
 	}
-	if _, err := config.Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, config.ErrNotStarted) {
+	if _, err := startconfig.Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, startconfig.ErrNotStarted) {
 		t.Errorf("builder-2 after the rename: %v, want none", err)
 	}
 	vs := versions(t, d)
 	if len(vs) != 1 {
 		t.Fatalf("%d versions kept, want 1", len(vs))
 	}
-	if _, err := config.Version(t.Context(), d, "acme", "builder-3", vs[0].ID); err != nil {
+	if _, err := configrecord.Version(t.Context(), d, "acme", "builder-3", vs[0].ID); err != nil {
 		t.Errorf("builder-3's version %s: %v", vs[0].ID, err)
 	}
 }

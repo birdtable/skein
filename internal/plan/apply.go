@@ -42,7 +42,7 @@ type Deps struct {
 	// MCP files, the plugin, the config home (internal/cli/cmd's).
 	Spec func(ctx context.Context, a Agent) (spec.StartSpec, error)
 	// Record keeps the config the start runs with under Dirs' state folder,
-	// with the names of the flags its command passes (config.Record).
+	// with the names of the flags its command passes (startconfig.Record).
 	Record func(ctx context.Context, d paths.Dirs, e config.Effective, flags ...string) error
 	Dirs   paths.Dirs
 	// Launched keeps the session id minted for a, so a later resume finds

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/configrecord"
@@ -66,7 +67,7 @@ func started(agent string) config.Effective {
 var hex16 = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // A start's recorder keeps the 12-hex config and the start it marks byte for
-// byte as config.Record does, and beside them a version: the 16-hex id of
+// byte as startconfig.Record does, and beside them a version: the 16-hex id of
 // the Inputs it built, schema 2, its parts and the effective config, which
 // configrecord.Decode reads back. The runtime is probed once for the run.
 //
@@ -83,13 +84,13 @@ func TestAStartKeepsItsConfigVersion(t *testing.T) {
 		t.Fatalf("Record: %v", err)
 	}
 	plain := paths.Dirs{State: isolate.TempDir(t)}
-	if err := config.Record(t.Context(), plain, e, "--model"); err != nil {
+	if err := startconfig.Record(t.Context(), plain, e, "--model"); err != nil {
 		t.Fatal(err)
 	}
 	got, gerr := configs.Of(d.State).StartedConfig(t.Context(), "acme", "builder-2")
 	want, werr := configs.Of(plain.State).StartedConfig(t.Context(), "acme", "builder-2")
 	if gerr != nil || werr != nil || got.Key != want.Key || string(got.Body) != string(want.Body) || !slices.Equal(got.Flags, want.Flags) {
-		t.Errorf("the start kept %s %s %v (%v), config.Record keeps %s %s %v (%v)", got.Key, got.Body, got.Flags, gerr, want.Key, want.Body, want.Flags, werr)
+		t.Errorf("the start kept %s %s %v (%v), startconfig.Record keeps %s %s %v (%v)", got.Key, got.Body, got.Flags, gerr, want.Key, want.Body, want.Flags, werr)
 	}
 
 	in, err := VersionInputs(e, roster.Runtime{Name: "claude", Version: "2.1.330"})
@@ -149,7 +150,7 @@ func TestAStartKeepsItsVersionWithTheRuntimeUnread(t *testing.T) {
 		t.Fatalf("Record: %v", err)
 	}
 	in, _ := VersionInputs(e, roster.Runtime{Name: "claude", Version: Unread})
-	if _, err := config.Version(t.Context(), d, "acme", "builder-2", roster.VersionID(in)); err != nil {
+	if _, err := configrecord.Version(t.Context(), d, "acme", "builder-2", roster.VersionID(in)); err != nil {
 		t.Errorf("the version with the runtime unread: %v", err)
 	}
 
