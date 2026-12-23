@@ -181,7 +181,7 @@ func TestAReplyIsSentAsTheAnswer(t *testing.T) {
 	has(t, m.View(), "“-yes, q? now▏")
 	ends(t, m, pressed(m))
 	has(t, m.View(), "hub has your note: the note is posted")
-	want := "agent send hub --apply --decides hub|asked|1 -- -yes, q? now"
+	want := "agent send hub --decides hub|asked|1 -- -yes, q? now"
 	if len(h.ran) != 2 || h.ran[0] != want || h.ran[1] != want || m.one.text != "" {
 		t.Errorf("ran %q and kept %q, want %q twice", h.ran, m.one.text, want)
 	}
@@ -208,7 +208,7 @@ func TestANudgeIsShownBeforeItIsSent(t *testing.T) {
 	}
 	has(t, m.View(), "say where you are.▏")
 	ends(t, m, pressed(m))
-	if len(h.ran) != 1 || h.ran[0] != "agent send hub --apply -- "+nudge {
+	if len(h.ran) != 1 || h.ran[0] != "agent send hub -- "+nudge {
 		t.Errorf("ran %q", h.ran)
 	}
 }
@@ -263,7 +263,7 @@ func TestAnActSaysHowItEndedWhereverThePersonIs(t *testing.T) {
 	m := agentModel(t, hubAt(WaitPrompt, nil), h)
 	s := uitest.ModelScreen(m)
 	uitest.Run(s, 80, 24, "down", "down", "down")
-	has(t, m.View(), "$ skein agent pause hub --apply")
+	has(t, m.View(), "$ skein agent pause hub")
 	cmd := pressed(m)
 	has(t, m.View(), "Pausing hub…")
 	if again := pressed(m); again != nil {
@@ -284,7 +284,7 @@ func TestAnActSaysHowItEndedWhereverThePersonIs(t *testing.T) {
 	if strings.Contains(m.View(), "unsaved") {
 		t.Errorf("a stop said once is said again:\n%s", m.View())
 	}
-	if want := []string{"agent pause hub --apply", "agent stop hub --apply"}; !slices.Equal(h.ran, want) {
+	if want := []string{"agent pause hub", "agent stop hub"}; !slices.Equal(h.ran, want) {
 		t.Errorf("ran %q, want %q", h.ran, want)
 	}
 	m.didDeed(deedMsg{deed: deed{fleet: "acme", name: "hub", act: actStop}, did: h.dids[0]})

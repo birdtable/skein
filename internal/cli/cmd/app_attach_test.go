@@ -14,7 +14,7 @@ func TestANeedOfAnAgentHasAVerb(t *testing.T) {
 	t.Parallel()
 	for kind, want := range map[contract.Need]string{
 		contract.NeedPermission: tui.VerbAnswer, contract.NeedQuestion: tui.VerbAnswer, contract.NeedLogin: tui.VerbAnswer,
-		contract.NeedStandDown: tui.VerbTalk, contract.NeedStalled: tui.VerbTalk, contract.NeedGuard: tui.VerbStart,
+		contract.NeedStandDown: tui.VerbTalk, contract.NeedStalled: tui.VerbOpen, contract.NeedGuard: tui.VerbStart,
 		contract.NeedNotices: "",
 	} {
 		if got := needOf(api.NeedsYou{Project: "acme", Agent: "hub", Kind: string(kind)}).Verb; got != want {

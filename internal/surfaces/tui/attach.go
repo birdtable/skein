@@ -42,7 +42,10 @@ func (m *Model) needVerb() string {
 	if !ok {
 		return ""
 	}
-	if _, can := m.hand.(Enterer); !can && n.Verb != VerbStart {
+	_, can := m.hand.(Enterer)
+	switch {
+	case n.Verb == VerbOpen && m.agentSrc == nil,
+		!can && (n.Verb == VerbAnswer || n.Verb == VerbTalk):
 		return ""
 	}
 	return n.Verb
@@ -71,6 +74,8 @@ func (m *Model) openNeed() tea.Cmd {
 		cmd := m.startOn(m.fleet)
 		m.pickNext = n.Agent
 		return cmd
+	case VerbOpen:
+		return m.openAgent(n.Agent)
 	case VerbAnswer, VerbTalk:
 		in, ok := m.hand.(Enterer)
 		if !ok {
@@ -80,4 +85,17 @@ func (m *Model) openNeed() tea.Cmd {
 		return tea.Exec(in.Enter(m.ctx, m.fleet, n.Agent), func(err error) tea.Msg { return enteredMsg{err: err} })
 	}
 	return nil
+}
+
+// openNeedsAgent is ↵ on a need of Fleets: straight on to its agent's screen,
+// which esc leaves for Fleets. A need of no agent has no verb, and stays on
+// its fleet's overview.
+func (m *Model) openNeedsAgent() tea.Cmd {
+	n, ok := m.needAt()
+	if !ok || n.Verb == "" || m.agentSrc == nil {
+		return nil
+	}
+	cmd := m.openAgent(n.Agent)
+	m.one.from = ScreenFleets
+	return cmd
 }

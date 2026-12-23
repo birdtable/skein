@@ -239,9 +239,12 @@ func (m *Model) open() tea.Cmd {
 			return nil
 		}
 		if f, ok := m.selected(); ok {
-			on := m.selKey()
+			on, need := m.selKey(), m.picks()[m.sel].need >= 0
 			m.openFleet(f.Name)
 			m.actOnNeed(on)
+			if need {
+				return m.openNeedsAgent()
+			}
 		} else if len(m.picks()) > 0 {
 			return m.openMac()
 		}

@@ -6,8 +6,6 @@ package tui
 // person left it for.
 
 import (
-	"slices"
-
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -217,8 +215,7 @@ func (m *Model) byHand() string { return "In another terminal, run " + asTyped(m
 
 // enterLine is the command that takes a person into the agent on show.
 func (m *Model) enterLine() []string {
-	line := m.lineOf(names.Open, m.one.name)
-	return slices.DeleteFunc(line, func(a string) bool { return a == flagApply }) // it changes nothing
+	return m.lineOf(names.Open, m.one.name)
 }
 
 // agentSaid takes what an agent's screen asked for: the agent as read, its

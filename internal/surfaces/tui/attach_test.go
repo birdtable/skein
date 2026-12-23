@@ -85,3 +85,37 @@ func TestANeedRowWithNoHandShowsTheCommandOnly(t *testing.T) {
 		t.Errorf("an app with no hand:\n%s", frame)
 	}
 }
+
+// A stalled agent's row opens its screen, where it can be nudged or paused,
+// and ↵ on any agent's need of Fleets goes straight there, esc back to Fleets.
+//
+// What it costs when this fails: a person is taken into a session that hangs,
+// or stops a screen short of the agent they picked.
+func TestANeedOpensItsAgentsScreen(t *testing.T) {
+	t.Parallel()
+	w := threeNeeds()
+	w.Needs = []Need{{Fleet: "shop", Agent: "hub", Reason: "stalled", Verb: VerbOpen}}
+	m := handModel(&enteringHand{}).Opening(&oneAgent{}).Showing(w)
+	uitest.Run(uitest.ModelScreen(m), 100, 24)
+	m.openFleet("shop")
+	m.actOnNeed(w.Needs[0].key())
+	if frame := m.View(); !strings.Contains(frame, "↵  open") {
+		t.Errorf("the key bar does not name open:\n%s", frame)
+	}
+	pressed(m)
+	if m.Screen() != ScreenAgent {
+		t.Errorf("↵ on a stalled agent is on screen %d, not the agent's", m.Screen())
+	}
+
+	w.Needs[0].Verb = VerbAnswer
+	m = fleetsModel(w).Opening(&oneAgent{}).Acting(&enteringHand{})
+	s := uitest.ModelScreen(m)
+	uitest.Run(s, 100, 24, "enter")
+	if m.Screen() != ScreenAgent {
+		t.Errorf("↵ on a need of Fleets is on screen %d, not the agent's", m.Screen())
+	}
+	uitest.Run(s, 100, 24, "esc")
+	if m.Screen() != ScreenFleets {
+		t.Errorf("esc from it is on screen %d, not Fleets", m.Screen())
+	}
+}

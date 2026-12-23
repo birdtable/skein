@@ -1,0 +1,3 @@
+kind: Changed
+body: In the app, Enter on something that needs you on the Fleets screen opens that agent's screen. On a fleet's screen, Enter on a stalled agent opens its screen too, where you can nudge or pause it.
+time: 2026-12-23T10:50:00.000000Z
