@@ -69,7 +69,7 @@ func TestAdoptionStep1(t *testing.T) {
 			t.Fatalf("%s: exit %d:\n%s", strings.Join(args, " "), r.Code, r.Out())
 		}
 	}
-	if !strings.Contains(outs[1], "started 1") {
+	if !strings.Contains(outs[1], "1 started") {
 		t.Fatalf("up --apply started no agent:\n%s", outs[1])
 	}
 	for _, out := range outs {

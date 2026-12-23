@@ -41,8 +41,17 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 	}
 	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply")
+	if r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	// init starts an Engine to register the fleet; the case starts with none
+	for _, m := range startedEngine.FindAllStringSubmatch(r.Out(), -1) {
+		pid, err := strconv.Atoi(m[1])
+		if err != nil {
+			t.Fatalf("the Engine's process %q: %v", m[1], err)
+		}
+		endEngine(t, standin.Note(pid))
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	if beside {
