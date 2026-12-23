@@ -87,12 +87,15 @@ func TestNoCallIsMadeBeforeTheResetGitHubNames(t *testing.T) { //nolint:parallel
 	state := isolate.TempDir(t)
 	for i, r := range []Reader{New(state), New(state), {StateDir: state}} {
 		_, err := r.RunLog(t.Context(), "acme/hq", testDayLog, "")
+		after := time.Now()
 		var used *forgelimit.UsedUp
 		if !errors.As(err, &used) || !errors.Is(err, spec.ErrRunLogTransient) {
 			t.Fatalf("read %d: %v, want the limit, as a failure that passes", i, err)
 		}
-		if d := used.Until.Sub(now); d < 19*time.Minute || d > 21*time.Minute {
-			t.Errorf("read %d waits %s, want 20 minutes", i, d)
+		// The reset is 20 minutes after the first answer, in whole seconds, and
+		// the later reads keep it, so the earliest it can be is counted from now.
+		if used.Until.Before(now.Add(20*time.Minute-time.Second)) || used.Until.After(after.Add(20*time.Minute+time.Second)) {
+			t.Errorf("read %d waits until %s, want 20 minutes after the answer, asked between %s and %s", i, used.Until, now, after)
 		}
 	}
 	if got := asked(); len(got) != 1 {
