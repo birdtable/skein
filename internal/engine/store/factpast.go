@@ -45,7 +45,7 @@ const (
 	  FROM k LEFT JOIN cm USING (m) LEFT JOIN t USING (m) LEFT JOIN x USING (m) LEFT JOIN p USING (m) ORDER BY k.m`
 	pastSteps = `SELECT id, at_ms, tool, target, ok, ended_ms FROM (
 	  SELECT a.id, epoch_ms(a."at") AS at_ms, a.tool, a.target, a.ok, epoch_ms(a.ended_at) AS ended_ms, a.at_offset, a.rowid AS r
-	    FROM ` + mainCalls + ` ORDER BY a.at_offset DESC, a.rowid DESC LIMIT $2)
+	    FROM ` + mainCalls + ` QUALIFY row_number() OVER (ORDER BY a.at_offset DESC, a.rowid DESC) <= $2)
 	 ORDER BY at_offset, r`
 	pastSent = `SELECT action_id, to_name, summary, text_sum, msg_id, ok, line_bytes, at_ms, at_offset FROM (
 	  SELECT m.action_id, json_extract_string(m.native, '$.to_name') AS to_name, json_extract_string(m.native, '$.summary') AS summary,
@@ -53,10 +53,10 @@ const (
 	         CAST(json_extract(m.native, '$.ok') AS BOOLEAN) AS ok, CAST(json_extract(m.native, '$.line_bytes') AS BIGINT) AS line_bytes,
 	         epoch_ms(a."at") AS at_ms, a.at_offset, a.rowid AS r
 	    FROM ` + mainJoin + ` JOIN messages m ON m.action_id = a.id` + mainWhere + `
-	   ORDER BY a.at_offset DESC, a.rowid DESC LIMIT $2)
+	   QUALIFY row_number() OVER (ORDER BY a.at_offset DESC, a.rowid DESC) <= $2)
 	 ORDER BY at_offset, r`
 	pastReceived = `SELECT session_id, from_name, text_sum, msg_id, seq, epoch_ms("at"), line_bytes, at_offset FROM (
-	  SELECT * FROM received WHERE source_id = $1 ORDER BY at_offset DESC, seq DESC LIMIT $2) ORDER BY at_offset, seq`
+	  SELECT * FROM received WHERE source_id = $1 QUALIFY row_number() OVER (ORDER BY at_offset DESC, seq DESC) <= $2) ORDER BY at_offset, seq`
 	pastCompactions = `SELECT epoch_ms("at") FROM compactions WHERE source_id = $1 ORDER BY at_offset`
 	pastStarts      = `SELECT epoch_ms("at") FROM starts WHERE source_id = $1 ORDER BY at_offset`
 	pastMCP         = `SELECT epoch_ms(a."at") // 3600000 * 3600000, a.tool, count(*), count(*) FILTER (WHERE NOT a.ok), max(epoch_ms(a."at"))
@@ -94,7 +94,7 @@ func pastOf(ctx context.Context, tx *sql.Tx, source int64, read spec.FactRead) (
 	return p, nil
 }
 
-// limitOf is n as a LIMIT, every row for 0 or less.
+// limitOf is n as a row_number bound, every row for 0 or less.
 func limitOf(n int) int64 {
 	if n <= 0 {
 		return 1 << 62

@@ -185,9 +185,9 @@ func appendWrite(line []byte, head *spec.Head) write {
 // contentRow keeps a payload by its digest, and ledgerInsert is a ledger line's
 // row, both hot (hot.go): every decision a hook records writes one of each.
 var (
-	contentRow   = hot(`INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-	ledgerInsert = hot(ledgerRowText())                                                            //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-	headRead     = hot(`SELECT seq, hash FROM ledger WHERE machine = ? ORDER BY seq DESC LIMIT 1`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	contentRow   = hot(`INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`)                                   //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	ledgerInsert = hot(ledgerRowText())                                                                                              //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	headRead     = hot(`SELECT seq, hash FROM ledger WHERE machine = $1 AND seq = (SELECT max(seq) FROM ledger WHERE machine = $1)`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
 )
 
 // ledgerRowText is the insert of a ledger row: the columns putRow's values
@@ -293,7 +293,7 @@ const joinedBatch = 1000
 // or every machine's, in machine and seq order, without their payloads.
 func (s *Store) ledgerRows(ctx context.Context, machine string, after uint64, limit int) (_ []ledgerRow, err error) {
 	q := `SELECT seq, machine, "at", action, class, payload_digest, prev_hash, hash, ` + strings.Join(textColumnsOf(""), ", ") + //nolint:gosec // column names from this file; the machine bound
-		` FROM ledger WHERE (? = '' OR machine = ?) AND seq > ? ORDER BY machine, seq LIMIT ?`
+		` FROM ledger WHERE (? = '' OR machine = ?) AND seq > ? QUALIFY row_number() OVER (ORDER BY machine, seq) <= ? ORDER BY machine, seq`
 	rs, err := s.db.QueryContext(ctx, q, machine, machine, after, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's ledger: %w", machine, err)
