@@ -18,8 +18,8 @@ import (
 // Through the binary, over a roster of 31 agents each with a folder in
 // skein's state: while the Engine's worker runs, a send plans from the
 // world its last round kept and says how old it is, and a status says the
-// agents' folders as the Engine weighed them. With the kept world gone the
-// send reads everything itself and plans the same. The test judges which
+// agents' folders as the Engine weighed them. With the kept world stale or
+// gone the send reads everything itself. The test judges which
 // world each command read, said in its output, and never how long it took:
 // the time of a send from the kept world is held by the gate member
 // kept-p50 (keptp50_test.go), where a bar can be measured.
@@ -67,15 +67,21 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	// past the 2 minutes the Engine's agent rows can vouch for a world
 	// (loop.KeptStill), however long the case took to get here
 	stale(t, kept, 3*time.Minute)
-	if r := run("agent", "send", "agent07", "the tests are green", "--dry-run"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
-		t.Errorf("a send with the world kept 3 minutes ago planned\n%s\nwant it read live:\n%s", r.Out(), fromKept)
+	const held = "held down by skein fleet stop" // the stop's, which the world kept before it lacks
+	if strings.Contains(fromKept, held) {
+		t.Fatalf("the plan from the kept world already says %q:\n%s", held, fromKept)
 	}
+	r = run("agent", "send", "agent07", "the tests are green", "--dry-run")
+	if strings.Contains(r.Out(), "as the Engine's worker read it") || !strings.Contains(r.Out(), held) {
+		t.Errorf("a send with the world kept 3 minutes ago planned\n%s\nwant it read live, saying %q", r.Out(), held)
+	}
+	live := withoutAge(r.Out())
 	if err := os.Remove(kept); err != nil {
 		t.Fatal(err)
 	}
 	r = run("agent", "send", "agent07", "the tests are green", "--dry-run")
-	if strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
-		t.Errorf("a send with no world kept planned\n%s\nwant it read live and planned as from the kept world:\n%s", r.Out(), fromKept)
+	if strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != live {
+		t.Errorf("a send with no world kept planned\n%s\nwant it read live and planned as with the stale world:\n%s", r.Out(), live)
 	}
 }
 

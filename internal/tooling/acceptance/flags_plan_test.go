@@ -70,14 +70,25 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	for i, w := range watched {
 		before[i] = tree(t, w)
 	}
+	ledger := len(lines(enginetest.Ledger(t, env, "tidy")))
 	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start", "-n", "--json"}} {
 		r := run(args...)
 		if r.Code != 0 || !strings.Contains(r.Out(), "0 to start") && !strings.Contains(r.Out(), `"schema": 1`) {
 			t.Errorf("%v: exit %d, want 0 for a roster that matches what runs:\n%s", args, r.Code, r.Out())
 		}
 	}
+	// a dry run's line would be its person's: the Engine's rounds write their own
+	for _, l := range lines(enginetest.Ledger(t, env, "tidy"))[ledger:] {
+		if strings.Contains(l, `"by":"operator"`) {
+			t.Errorf("a plan wrote a ledger line: %s", l)
+		}
+	}
 	for i, w := range watched {
 		after := tree(t, w)
+		if w == env["XDG_STATE_HOME"] {
+			dropRounds(before[i])
+			dropRounds(after)
+		}
 		for p, sum := range after {
 			if before[i][p] != sum {
 				t.Errorf("a plan changed %s", filepath.Join(w, p))
@@ -87,6 +98,18 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 			if _, ok := after[p]; !ok {
 				t.Errorf("a plan removed %s", filepath.Join(w, p))
 			}
+		}
+	}
+}
+
+// dropRounds takes out of a state folder's tree what the Engine's rounds of
+// tidy write beside any command: its database, its watch's log and when its
+// last round ran.
+func dropRounds(files map[string]string) {
+	for p := range files {
+		switch filepath.ToSlash(p) {
+		case "skein/tidy/fleet.duckdb", "skein/tidy/fleet.duckdb.wal", "skein/tidy/watch.log", "skein/tidy/last-round":
+			delete(files, p)
 		}
 	}
 }

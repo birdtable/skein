@@ -100,8 +100,15 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		t.Fatalf("when %s was taken: %v", fleet, err)
 	}
 	gap := "restored from the backup of " + taken.Format(time.RFC3339)
-	if got := chain.String(); strings.Count(got, `"action":"gap"`) != 1 || !strings.Contains(got, gap) {
-		t.Errorf("tidy's ledger has no single gap line saying %q:\n%s", gap, got)
+	// the Engine's restart before the backup leaves a gap line of its own
+	restores := 0
+	for l := range strings.SplitSeq(chain.String(), "\n") {
+		if strings.Contains(l, `"action":"gap"`) && strings.Contains(l, gap) {
+			restores++
+		}
+	}
+	if restores != 1 {
+		t.Errorf("tidy's ledger has %d gap lines saying %q, want 1:\n%s", restores, gap, chain.String())
 	}
 	says("fleet history --check", run("fleet", "history", "--check"), "the chain whole")
 
