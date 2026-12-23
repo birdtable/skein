@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -41,7 +42,8 @@ type FleetLook struct {
 	line string
 }
 
-// Says is f's count line, and what stopped its queue where it did.
+// Says is f's count line, and where its queue stopped, when, after how many
+// ends, and the line that starts it again.
 func (f FleetLook) Says() string {
 	s := f.line
 	switch {
@@ -53,7 +55,7 @@ func (f FleetLook) Says() string {
 	if f.QueueStoppedAt != "" {
 		at, err := time.Parse(time.RFC3339, f.QueueStoppedAt)
 		if err == nil {
-			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log)", at.Local().Format("15:04"), f.Ends)
+			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up} --apply --watch"))
 		}
 	}
 	return s

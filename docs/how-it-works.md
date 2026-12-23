@@ -293,7 +293,7 @@ hook timings yet, so the answer does not say 0.
 and its background jobs from its socket and prints the Engine's state in plain words: since when
 it runs (hh:mm local), how long it took to answer, one line a fleet (its count line, `6 running
 (2 need you) · 10 queued · 11 off · 1 down`, a part at zero left out, and where the Engine stopped
-starting its worker, when its queue stopped and after how many ends), one line a background job (busy
+starting its worker, when its queue stopped, after how many ends and the line that starts it again), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
 took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
