@@ -206,7 +206,8 @@ label `ci:full`, given once to a change of `.github/`, packaging or OS-only code
 A draft runs no test, `ci:full` or not, and its `verdict` is red with `ci:full` (`draft: no test ran`).
 A drain's pull request (and one labelled `ci:full`) once it is not a draft runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
-modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree;
+its `ci-engine-link` links `skein-engine` on an arm64 runner in `release.yml`'s `engine-image`, as the release does, and says how many entries its table of addresses holds; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
 `gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
 `static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
