@@ -1,2 +1,3 @@
 body: |-
-  The push gate reads more lines the way a shell runs them. Where it can't tell what a line that may push will run, or which folder it runs in, it holds the line and says how to write it.
+  - The push gate reads more lines the way a shell runs them. Where it can't tell what a line that may push will run, or which folder it runs in, it holds the line and says how to write it.
+time: 2026-12-22T23:15:00Z
