@@ -152,7 +152,7 @@ func (m *Model) newFleetKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) 
 func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 	switch a {
 	case keys.Open:
-		d := strings.TrimSpace(m.nf.draft)
+		d := unquoted(strings.TrimSpace(m.nf.draft))
 		if d == "" {
 			return true // no folder to keep: the step says so
 		}
@@ -179,6 +179,17 @@ func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 		return false
 	}
 	return true
+}
+
+// unquoted is path without the one pair of quotes round it, as a file manager
+// copies one.
+func unquoted(path string) string {
+	for _, q := range []string{`"`, "'"} {
+		if len(path) > 1 && strings.HasPrefix(path, q) && strings.HasSuffix(path, q) {
+			return path[1 : len(path)-1]
+		}
+	}
+	return path
 }
 
 // typeFolder adds typed or pasted text to the folder being edited.

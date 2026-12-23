@@ -184,6 +184,21 @@ func TestNewFleetTakesAPastedFolder(t *testing.T) {
 	}
 }
 
+// A folder pasted as a file manager copies it, quotes and all, is kept and shown
+// without them.
+func TestNewFleetDropsTheQuotesRoundAPastedFolder(t *testing.T) {
+	t.Parallel()
+	for _, q := range []string{`"`, "'"} {
+		m := New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/"})
+		s := uitest.ModelScreen(m)
+		uitest.Run(s, 80, 20, "n", "e", "backspace")
+		m.Update(tea.PasteMsg{Content: q + "/code/acme" + q})
+		if f := uitest.Run(s, 80, 20, "enter").Frame; !strings.Contains(f, "│   /code/acme ") || strings.Contains(f, q+"code") {
+			t.Errorf("the folder pasted in %s is shown with its quotes:\n%s", q, f)
+		}
+	}
+}
+
 // The steps at 80 columns: who is on it, and what it writes.
 func TestNewFleetGoldens(t *testing.T) {
 	t.Parallel()
