@@ -162,6 +162,7 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestTheWatchIsAUserUnitOnLinux","system":"darwin","why":"go-proc/service drives \"launchd\" here, not systemd"},
         {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestTheWatchIsInstalledRestartedAndRemoved","system":"linux","why":"go-proc/service drives \"systemd\" here, not launchd"},
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestAFleetStartNeverTouchesTheEnginesUnit","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
+        {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestAStartRemovesItsFleetsOldWatchUnitAlone","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestARunningWatchWithAnOldRefusalIsLeftAlone","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestAWatchRefusedByCodeSigningIsKickstartedOnceMore","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestDoctorNamesAHostFault","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
