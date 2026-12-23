@@ -72,13 +72,13 @@ func count(n int) *int { return &n }
 var settled = spec.Settled{Agent: "e2e", Dirty: count(0), Unpushed: count(0), StoodDown: true}
 
 // moved is a variable that moves a folder of skein's on this system.
-var moved = appdirs.Vars()[1] //nolint:gochecknoglobals // read only
+var moved = inherited()[1] //nolint:gochecknoglobals // read only
 
 // envWords is what a line gives env: -u for each of unset and each variable
 // that moves a folder of skein's and is not in set, then set, by name.
 func envWords(t *testing.T, set map[string]string, unset ...string) string {
 	t.Helper()
-	for _, k := range appdirs.Vars() {
+	for _, k := range inherited()[1:] { // after PATH
 		if _, ok := set[k]; !ok {
 			unset = append(unset, k)
 		}
@@ -95,6 +95,35 @@ func envWords(t *testing.T, set map[string]string, unset ...string) string {
 		t.Fatal(err)
 	}
 	return line
+}
+
+// A start whose own environment has none of the folders' variables unsets those
+// that move skein's folders, and leaves the session the login's home, run
+// folder and temporary folder.
+//
+// What it costs when this fails: an Engine that a service started, with no HOME
+// or no TMPDIR, starts agents that have none either, and nothing in them finds
+// its files.
+func TestAStartLeavesTheLoginsHomeAndTemp(t *testing.T) {
+	t.Parallel()
+	l := &Launcher{Env: func(string) string { return "" }}
+	line, err := l.line(t.Context(), spec.Command{Argv: []string{"claude"}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	words := strings.Fields(line)
+	unset := func(k string) bool {
+		i := slices.Index(words, k)
+		return i > 0 && words[i-1] == "-u"
+	}
+	for _, k := range appdirs.Vars() {
+		if moves := slices.Contains(inherited(), k); unset(k) != moves {
+			t.Errorf("%s: unset is %v, and it moves a folder skein keeps: %v\n%s", k, unset(k), moves, line)
+		}
+	}
+	if slices.Contains(inherited(), appdirs.HomeVar) || unset(appdirs.HomeVar) {
+		t.Errorf("a start takes the home from the session: %s", line)
+	}
 }
 
 // The Superset launcher against the fake: a start makes one tagged
