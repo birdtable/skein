@@ -299,7 +299,7 @@ couldn't read, and while claude's session list can't be read nothing starts. A r
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
-session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
+session records when neither can be read, whichever launcher started the session; a record idle since the last hook event outranks events that still read working. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the TUI read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
