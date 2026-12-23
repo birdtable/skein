@@ -11,8 +11,7 @@ import (
 // notRefusedYet are the rows whose old name still works, and why.
 func notRefusedYet() map[string]string {
 	return map[string]string{
-		"--apply":                  "the bridge of 0.6: it is refused from v0.7",
-		"engine stop --park-first": "the app types it until its own stop takes --with-agents",
+		"--apply": "the bridge of 0.6: it is refused from v0.7",
 	}
 }
 

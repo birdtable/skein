@@ -1,11 +1,10 @@
 action start
 run    skein agent start builder --apply
-exit   5
+exit   0
 --- stdout
-  machine cap 0 reached (none counted)
-
-  refused    builder is queued 1st: machine cap 0 reached (none counted); nobody is idle past its park_after yet
+  builder   queued 1st: machine cap 0 reached (none counted). It starts by itself when room frees.
 --- stderr
+--apply isn't needed: skein acts without it. From v0.7 it's refused.
 reason: queued · retry: no
 --- ledger
 {"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"queued","reason":"machine cap 0 reached (none counted)","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}

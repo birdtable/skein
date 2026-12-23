@@ -52,8 +52,8 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 		t.Errorf("start hub's dry run logged %+v: a dry run writes nothing (R1)", l)
 	}
 	r := run("agent", "start", "hub", "--apply")
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "hub is queued 1st: "+capReason) {
-		t.Errorf("start hub --apply: exit %d, want refused with %q:\n%s", r.Code, capReason, r.Out())
+	if r.Code != 0 || !strings.Contains(r.Out(), "hub   queued 1st: "+capReason) {
+		t.Errorf("start hub --apply: exit %d, want 0 with %q:\n%s", r.Code, capReason, r.Out())
 	}
 	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || l.Reason != capReason || !strings.Contains(r.Out(), l.Reason) {
 		t.Errorf("the ledger's queued line for the plain start of hub: %+v (found %v), want the reason it printed, %q", l, ok, capReason)
@@ -77,7 +77,7 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r = run("agent", "stop", "builder", "--apply", "--wait", "20s")
 	done()
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder is left running: "+unsaved+" (R3)") {
+	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder   not stopped: unsaved work\n            "+unsaved+"\n") {
 		t.Errorf("stop builder --apply: exit %d, want refused naming %q:\n%s", r.Code, unsaved, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {

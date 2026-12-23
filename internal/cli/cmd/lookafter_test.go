@@ -146,6 +146,32 @@ func TestAnAgentsStartLeavesTheOthersOff(t *testing.T) { //nolint:paralleltest /
 	}
 }
 
+// The start of an agent that runs already has the Engine own the fleet as any
+// start does, and tells --json that the agent is started.
+//
+// What it costs when this fails: a person starts an agent that runs in a fleet
+// the Engine does not own, is told it runs, and it stays down once it falls;
+// and a script that asked for JSON reads of no agent.
+func TestAStartOfAnAgentThatRunsHasTheEngineOwnTheFleet(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	p, _ := ownedHere(t)
+	p.worktree(t, "hub")
+	p.fake.Hold("acme", "hub")
+	p.session(t, map[string]string{"hub": "idle"})
+	dryRun(t, false)
+	was := ui.SwapOutcomes(nil)
+	t.Cleanup(func() { ui.SwapOutcomes(was) })
+	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) })
+	if code != 0 || !strings.Contains(out, "hub   already running, idle.") || len(p.starts()) != 0 {
+		t.Fatalf("start hub, which runs: exit %d, started %v\n%s", code, p.starts(), out)
+	}
+	if got := handed(t); len(got) != 1 || got[0].Name != "acme" {
+		t.Errorf("the Engine owns %v, want acme\n%s", got, out)
+	}
+	if told := ui.Outcomes(); !slices.Contains(told, ui.Outcome{Name: "hub", Result: ui.ResultStarted}) {
+		t.Errorf("--json is told %+v, want hub started", told)
+	}
+}
+
 // An agent is meant to run where it runs, may run, waits for its start, fell
 // or is declared to run and nothing holds it. One stopped, paused, asleep or
 // started on demand alone is not, and one this command just put down is not,

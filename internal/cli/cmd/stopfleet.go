@@ -46,7 +46,7 @@ func StopFleet(o StopOptions) int {
 			agents = append(agents, a)
 		}
 	}
-	agents, code = stopTargets(fl, o, agents)
+	agents, code = stopTargets(ctx, fl, o, agents)
 	if code != 0 {
 		return code
 	}
@@ -466,8 +466,8 @@ func callerAgent(fl *crew) (name, why string) {
 }
 
 // stopTargets narrows agents to the names o gives, or leaves out the caller
-// of --all.
-func stopTargets(fl *crew, o StopOptions, agents []plan.Agent) ([]plan.Agent, int) {
+// of --all, and of an agent's --all every agent outside its own tree.
+func stopTargets(ctx context.Context, fl *crew, o StopOptions, agents []plan.Agent) ([]plan.Agent, int) {
 	if len(o.Names) > 0 {
 		picked, err := pickNamed(fl, o.Names)
 		if err != "" {
@@ -488,5 +488,10 @@ func stopTargets(fl *crew, o StopOptions, agents []plan.Agent) ([]plan.Agent, in
 		con.Info("%s", con.Note("left out: "+me+", the session that asked for this stop; stop "+me+" by name from another session"))
 		agents = slices.DeleteFunc(agents, func(a plan.Agent) bool { return a.Name == me })
 	}
-	return agents, 0
+	note, code := keepToTree(ctx, fl, names.VerbStop)
+	if fl.tree.of != nil {
+		con.Info("%s", con.Note(note))
+		agents = slices.DeleteFunc(agents, func(a plan.Agent) bool { return !fl.tree.of(a.Name) })
+	}
+	return agents, code
 }

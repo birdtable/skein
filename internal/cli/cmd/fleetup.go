@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -42,8 +41,11 @@ func upIn(ctx context.Context, o PlanOptions) int {
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases, fl.Handed = true, commandOf(ctx) != nil
+	if fl.treeNote, code = keepToTree(ctx, fl, names.VerbStart); code != 0 {
+		return code
+	}
 	if !con.DryRun() {
-		if code := liftHolds(ctx, fl, nil); code != 0 {
+		if code := liftTree(ctx, fl); code != 0 {
 			return code
 		}
 		defer fl.round(ctx)()
@@ -83,16 +85,20 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	if !again {
 		fl.sayAfter(ctx)
 	}
+	// before the Engine owns the fleet, so a name another fleet has is refused first
 	if err := readyFor(ctx, fl, p); err != nil {
 		return ui.Die("%v", err), false
+	}
+	settled, code := ownsUp(ctx, fl, p.Blind())
+	if code != 0 {
+		return code, false
 	}
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 		}
-		code := blindEnd()
-		return cmp.Or(ownFleet(ctx, fl), code), false
+		return settled(blindEnd()), false
 	}
 	if con.DryRun() {
 		return dryRan("nothing started"), false
@@ -114,7 +120,7 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	if untaken(code) {
 		return code, false
 	}
-	return cmp.Or(ownFleet(ctx, fl), code), false
+	return settled(code), false
 }
 
 // upPlan is up's plan. One the Engine's worker will apply is planned from
@@ -189,29 +195,31 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	for _, a := range p.Actions {
 		sleeps[a.Agent] = a.Do == plan.Sleep || a.Do == plan.Park
 	}
-	failed, started, notStarted := 0, 0, 0
+	started, kept := 0, 0
+	var warned, fell []string
 	for _, r := range res {
 		switch {
 		case r.Err != "" && sleeps[r.Agent]:
-			failed++
-			ui.Warn("%s was not put down: %s", r.Agent, r.Err)
+			kept++
+			warned = append(warned, fmt.Sprintf("%s was not put down: %s", r.Agent, r.Err))
 		case r.Err != "":
-			failed, notStarted = failed+1, notStarted+1
-			ui.Warn("%s did not start: %s", r.Agent, r.Err)
+			fell = append(fell, r.Agent)
+			warned = append(warned, fmt.Sprintf("%s did not start: %s", r.Agent, r.Err))
 		case sleeps[r.Agent]:
 			con.Info("%s", con.Note(r.Agent+": "+r.Did))
 		default:
 			started++
 		}
 	}
+	ui.Warns(warned)
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
-	case failed > 0:
-		return closed(ctx, applyFailed(failed, notStarted, len(res)))
+	case len(warned) > 0:
+		return closed(ctx, applyFailed(started, held, kept, fell))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set
-		return ending.As(ending.NotReady, closed(ctx, ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
+		return ending.As(ending.NotReady, closed(ctx, ui.Refused(fmt.Sprintf("%d started, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
 	case held > 0:
 		return closed(ctx, heldEnding(started, held))
 	}
@@ -224,7 +232,7 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 // lifts is in Needs you (state.NeedFor), and each queued agent says what
 // holds it.
 func heldEnding(started, held int) ui.Ending {
-	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {status}")+" shows them: each starts by itself as room frees").Because(reasons.CauseQueued)
+	return ui.StoppedAt(startedWords(started, held), names.Expand(names.Tool+" {status}")+" shows them: each starts by itself as room frees").Because(reasons.CauseQueued)
 }
 
 // projectFile is name in project's folder of skein's state: the fleet worker's log,

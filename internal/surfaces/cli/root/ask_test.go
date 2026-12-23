@@ -342,7 +342,7 @@ var reads = func() map[string]bool {
 		"completion bash", "completion fish", "completion powershell", "completion zsh", "confine",
 		"data", "doctor", "engine", "engine logs", "engine status",
 		"fleet", "fleet check", "fleet history", "fleet list", "fleet report", "fleet show", "fleet usage",
-		"forge", "help", "hook", "hook claude", "hook list", "job", "job history", "job wait",
+		"forge", "help", "hook", "hook claude", "job", "job history", "job wait",
 		"kind", "kind list", "kind show", "open", "proven", "team", "team list", "version",
 		"data restore", // it writes, on the backup's name typed out or --yes, and never took --apply
 	} {
@@ -432,7 +432,7 @@ func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
 		if !want {
 			continue // data restore would go on to wake an Engine
 		}
-		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
+		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine-db", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
 			t.Errorf("data restore --json %s: exit %d, want its --yes refused beside the plan's form\n%s", flag, code, errOut)
 		}
 	}

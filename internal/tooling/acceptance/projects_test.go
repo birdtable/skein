@@ -41,7 +41,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("fleet", "init", dir, "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := from("fleet", "list"); r.Code != 0 || !strings.Contains(r.Out(), "tidy") || !strings.Contains(r.Out(), "ok") || !strings.Contains(r.Out(), roster) {
+	if r := from("fleet", "list"); r.Code != 0 || !strings.Contains(r.Out(), "tidy") || !strings.Contains(r.Out(), roster) {
 		t.Errorf("list: exit %d:\n%s", r.Code, r.Out())
 	}
 

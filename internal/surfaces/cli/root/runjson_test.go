@@ -55,8 +55,10 @@ func TestACommandWithNoJSONOfItsOwnAnswersItsRun(t *testing.T) { //nolint:parall
 	if code == 0 || doc.DryRun || doc.Ending.Code != code || doc.Error == nil || !strings.Contains(*doc.Error, "skein.toml") || doc.Reason == nil || !strings.Contains(errOut, "reason: "+*doc.Reason) {
 		t.Errorf("check with no roster answers %+v, exit %d\n%s", doc, code, errOut)
 	}
-	if doc, _, code := answered(t, look.Terminal{}, "agent remove --json"); code != 2 || doc.Reason == nil || *doc.Reason != string(reasons.CauseUsage) || doc.Changes == nil || doc.Lines == nil {
-		t.Errorf("a line the tree refuses answers %+v, exit %d", doc, code)
+	for line, want := range map[string]reasons.Token{"agent remove a b --json": reasons.CauseUsage, "agent remove --json": reasons.CauseNoName} {
+		if doc, _, code := answered(t, look.Terminal{}, line); code != 2 || doc.Reason == nil || *doc.Reason != string(want) || doc.Changes == nil || doc.Lines == nil {
+			t.Errorf("%s, which the tree refuses, answers %+v, exit %d, want the reason %s", line, doc, code, want)
+		}
 	}
 }
 

@@ -5,7 +5,11 @@ package cmd
 // other lists.
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/birdtable/skein/internal/app/doctor"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // SSHProbe asks an ssh host one read-only question and SSHNeeds names the programs it must
@@ -24,25 +28,29 @@ func printHostLists(r DoctorReport) {
 	printDirs(r.Dirs)
 	printUnseen(r.Unseen)
 	printFloor(r.Floor)
-	printEach(con.Note, "disk: ", r.Disk)
+	printEach(con.Note, "disk: ", ui.Fold(r.Disk))
 	printSSH(r.SSH)
 }
 
 // printSSH lists each host's checks, a failure with the line a person runs.
 func printSSH(hosts []doctor.SSHHost) {
 	for _, h := range hosts {
-		con.Log("%s %s", con.Column("ssh", 14), h.Host)
+		good, parts := 0, []string{}
 		for _, c := range h.Checks {
-			text := con.Good(c.Detail)
 			switch {
 			case c.Skipped:
-				text = con.Note(c.Detail)
+				parts = append(parts, con.Note(c.Name+": "+c.Detail))
 			case c.Unread:
-				text = con.Bad("not read: " + c.Detail)
+				parts = append(parts, con.Bad(c.Name+": not read: "+c.Detail))
 			case !c.OK:
-				text = con.Bad(c.Detail + "; " + c.Fix)
+				parts = append(parts, con.Bad(c.Name+": "+c.Detail+"; "+c.Fix))
+			default:
+				good++
 			}
-			con.Info("  %s %s", con.Column(c.Name, 12), text)
 		}
+		if good > 0 {
+			parts = append([]string{con.Good(fmt.Sprintf("%d of %d checks pass", good, len(h.Checks)))}, parts...)
+		}
+		con.Log("%s %s  %s", con.Column("ssh", 14), h.Host, strings.Join(parts, " · "))
 	}
 }

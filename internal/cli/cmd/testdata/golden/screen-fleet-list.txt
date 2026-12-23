@@ -1,0 +1,8 @@
+acme/hub                 waiting on an answer: answer in its session  1 h 35 min
+acme/builder-2           waiting on a permission prompt: answer in its session  12 min
+this computer/tests      holds a slot of tests and does nothing: nudge it or look  since when is unread
+
+acme             6 running (2 need you) · 10 queued · 11 off · 1 down  /code/acme/skein.toml
+gone             missing  /code/gone/skein.toml
+ops              counts unread: its agents' records did not open  /code/ops/skein.toml
+shop             nothing running · 2 queued · its queued agents don't start: what starts them ended 5 times  /code/shop/skein.toml

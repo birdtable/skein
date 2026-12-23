@@ -19,7 +19,8 @@ func TestEveryCommandTakesJSON(t *testing.T) { //nolint:paralleltest // builds t
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {
-			if sub.Hidden || sub.Name() == "help" {
+			// completion's stdout is a shell's script
+			if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
 				continue
 			}
 			if sub.Runnable() && sub.Flags().Lookup("json") == nil {

@@ -1,6 +1,6 @@
 package cmd
 
-// restore: a fleet's database, or with --machine the machine's, put back from its newest backup, by
+// restore: a fleet's database, or with --machine-db the machine's, put back from its newest backup, by
 // skein-engine, which alone has it open. It names the backup, its age and
 // what was written since, and goes on once the backup's name is given (R1).
 // Only a person restores: the lines written since leave the record.

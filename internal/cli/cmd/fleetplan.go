@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"slices"
 
 	look "github.com/birdtable/go-console/ui"
 
@@ -34,12 +34,9 @@ type PlanOptions struct {
 // runningMark opens the plan's reason for leaving an agent that runs.
 const runningMark = "running, "
 
-// leftLine is start's word on an agent its plan leaves: "is" and its state
-// where it runs, else its reason as the plan says it.
+// leftLine is start's word on an agent its plan leaves that is not known to
+// run: its reason as the plan says it.
 func leftLine(name, reason string) string {
-	if state, ok := strings.CutPrefix(reason, runningMark); ok {
-		return name + " is " + state
-	}
 	return name + ": " + reason
 }
 
@@ -111,7 +108,7 @@ func printPlanSince(to *look.Session, p plan.Plan, before map[string]bool) map[s
 			}
 		}
 	}
-	for _, w := range p.Warnings {
+	for _, w := range ui.Fold(p.Warnings) {
 		if told("warning: " + w) {
 			to.Info("%s", to.Attn("warning: "+w))
 		}
@@ -166,7 +163,9 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 // With the trace on, each of its steps is a line, "trace step plan <what>".
 func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	end := runcost.Trace("step plan make")
-	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
+	world := fl.World
+	world.Only = fl.tree.of
+	p := plan.Make(ctx, world, fl.guards(), fl.Now())
 	end()
 	if p.Unread != "" {
 		if fl.Watching {
@@ -186,6 +185,10 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("changes", func() {
 		p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
 	})
+	if fl.tree.of != nil {
+		p.Changes = slices.DeleteFunc(p.Changes, func(c plan.KeyChange) bool { return !fl.tree.of(c.Agent) })
+		p.Notes = append(p.Notes, fl.treeNote)
+	}
 	return p, 0
 }
 
@@ -232,6 +235,9 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 		return code
 	}
 	fl.Releases = true
+	if fl.treeNote, code = keepToTree(rootCtx(), fl, names.VerbStart); code != 0 {
+		return code
+	}
 	p, code := planFor(context.Background(), fl)
 	if code != 0 {
 		return code
@@ -241,7 +247,11 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	con.SetDryRun(true)
 	fl.moves(rootCtx())
 	printPlan(p)
+	_, code = ownsUp(rootCtx(), fl, p.Blind()) // says who the start leaves off
 	con.SetDryRun(was)
+	if code != 0 {
+		return code
+	}
 	if p.Blind() {
 		return blindEnd()
 	}

@@ -103,6 +103,10 @@ const (
 	rosterName = "skein.toml"
 )
 
+// flagParkFirst is the old name of engine stop's --pause-first, a hidden flag
+// kept so it is refused by its new name and not as an unknown one.
+const flagParkFirst = "park-first"
+
 // asksJSON is whether c was given --json.
 func asksJSON(c *cobra.Command) bool {
 	f := c.Flags().Lookup("json")
@@ -117,6 +121,8 @@ func refuseFlags(c *cobra.Command) error {
 		old = "init --project"
 	case c.Flags().Changed(flagProject):
 		old = "--project"
+	case c.Flags().Changed(flagParkFirst):
+		old = "engine stop --park-first"
 	}
 	if n, ok := retired.Find(retired.Flag, old); ok {
 		return refuseName(n, pathOf(c), asksJSON(c))

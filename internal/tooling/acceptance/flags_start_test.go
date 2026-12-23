@@ -93,9 +93,9 @@ func TestFreshStartsANewSessionThoughAConversationExists(t *testing.T) {
 	}
 }
 
-// Start's refusals, each before anything is touched: --branch waits for
-// worktrees, --account names a label no home matches, and an agent the
-// roster does not declare is a usage error that says when the name is a kind.
+// Start's refusals, each before anything is touched: --account names a label
+// no home matches, and an agent the roster does not declare is a usage error
+// that says when the name is a kind.
 //
 // What it costs when this fails: a script reads a start that did not happen
 // as one that did, or a typo starts the wrong agent.
@@ -108,7 +108,6 @@ func TestStartRefusesWhatItCannotDoWithTheCodeThatSaysSo(t *testing.T) {
 		code int
 		out  []string
 	}{
-		{"--branch is not built", []string{"agent", "start", "builder", "--branch", "x", "--dry-run"}, 1, []string{"--branch waits for skein to make worktrees"}},
 		{"--account no home matches", []string{"agent", "start", "builder", "--account", "nope", "--dry-run"}, ending.Code(ending.Refused), []string{`no config home is that account: "nope"`}},
 		{"an agent the roster does not declare", []string{"agent", "start", "ghost", "--dry-run"}, ending.Code(ending.Usage), []string{"tidy declares no agent called ghost"}},
 	} {
@@ -151,10 +150,10 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "hub"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "hub is queued 1st: cap 1 reached (1 running)") {
-		t.Errorf("start hub: exit %d, want refused and the cap's place:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "hub"); r.Code != 0 || !strings.Contains(r.Out(), "hub   queued 1st: cap 1 reached (1 running)") {
+		t.Errorf("start hub: exit %d, want 0 and the cap's place:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "hub", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "nothing started: hub would be queued: cap 1 reached (1 running)") {
+	if r := run("agent", "start", "hub", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "hub   would be queued: cap 1 reached (1 running)") {
 		t.Errorf("start hub --dry-run: exit %d, want 0 and the cap:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "start", "hub", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"guard": "cap"`) {

@@ -89,7 +89,7 @@ func stopLine(n int) []string {
 	if n == 0 {
 		return names.Argv(names.EngineStop)
 	}
-	return names.Argv(names.EngineStop, "--park-first")
+	return names.Argv(names.EngineStop, "--pause-first")
 }
 
 // openUnread is why how many agents are open can't be told, "" where every

@@ -69,10 +69,23 @@ func printFloor(f *DoctorFloor) {
 	if f == nil {
 		return
 	}
-	con.Log("%s %s", con.Column("floor", 14), con.Note(f.Where(names.Expand(names.Tool+" {init}"))))
-	if len(f.Bypass) > 0 {
-		con.Info("%s", con.Note("bypassPermissions stays allowed: "+strings.Join(f.Bypass, ", ")+" runs in it"))
+	line := f.Where(names.Expand(names.Tool + " {init}"))
+	switch n := len(f.Bypass); {
+	case n == 1:
+		line += " · bypassPermissions stays allowed: " + f.Bypass[0] + " runs in it"
+	case n > 1:
+		line += " · bypassPermissions stays allowed: " + someAgents(f.Bypass) + " run in it"
 	}
+	con.Log("%s %s", con.Column("floor", 14), con.Note(line))
+}
+
+// printFloorFile is the policy file itself, which printFloor's line says is
+// below.
+func printFloorFile(f *DoctorFloor) {
+	if f == nil {
+		return
+	}
+	con.Log("")
 	for l := range strings.SplitSeq(strings.TrimSuffix(f.Content, "\n"), "\n") {
 		con.Info("%s", l)
 	}

@@ -6,6 +6,7 @@ package cmd
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -55,6 +56,23 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 		con.Change("%s", x.Action)
 	}
 	return 0
+}
+
+// liftTree is liftHolds for a fleet start: every person's stop, or where
+// it keeps to a tree, the ones of its agents.
+func liftTree(ctx context.Context, fl *crew) int {
+	if fl.tree.of == nil || commandOf(ctx) != nil {
+		return liftHolds(ctx, fl, nil)
+	}
+	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(nil) //nolint:contextcheck // the holds' calls bound their own wait
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read the stops that hold agents down: %v", err))
+	}
+	held = slices.DeleteFunc(held, func(name string) bool { return !fl.tree.of(name) })
+	if len(held) == 0 {
+		return 0 // no name is every one
+	}
+	return liftHolds(ctx, fl, held)
 }
 
 // undone is a command's end where its Command is not done, as handed

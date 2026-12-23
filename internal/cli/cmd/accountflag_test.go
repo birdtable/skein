@@ -83,7 +83,7 @@ func TestAQueuedAccountStartKeepsItsAccount(t *testing.T) {
 	work := withWorkHome(t, true)
 	dryRun(t, false)
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Account: "work"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; starts on work: asked for with --account") {
+	if code != 0 || !strings.Contains(out, "; starts on work: asked for with --account") {
 		t.Fatalf("start --account under the floor: exit %d\n%s", code, out)
 	}
 	if q, ok := standingLine(t); !ok || q.Account != "work" {
