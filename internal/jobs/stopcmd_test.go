@@ -69,7 +69,10 @@ func TestStopRunsAnAgentsOwnAndAPersonsAnyAfterThePlan(t *testing.T) {
 	}
 
 	own := startHelper(t, "hold", dir, "builder-2", marked())
-	if lines, err := stopRuns(ctx, dirs, all, "", Owner{Project: "acme", Agent: "builder-2"}, false); err != nil || len(lines) != 1 || !strings.HasPrefix(lines[0], "stopped heavy-test slot 0: acme/builder-2's") {
+	if lines, err := stopRuns(ctx, dirs, all, "", Owner{Project: "acme", Agent: "builder-2"}, false); err != nil || len(lines) != 1 || !strings.HasPrefix(lines[0], "would stop heavy-test slot 0: acme/builder-2's") || !running(own) {
+		t.Errorf("an agent's dry run: %v %v, its run goes on %t", lines, err, running(own))
+	}
+	if lines, err := stopRuns(ctx, dirs, all, "", Owner{Project: "acme", Agent: "builder-2"}, true); err != nil || len(lines) != 1 || !strings.HasPrefix(lines[0], "stopped heavy-test slot 0: acme/builder-2's") {
 		t.Errorf("an agent's own: %v %v", lines, err)
 	}
 	_ = own.Wait()

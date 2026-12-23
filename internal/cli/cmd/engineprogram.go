@@ -3,7 +3,7 @@ package cmd
 // The Engine's program: skein-engine, in the folder of the running skein
 // and never looked up on PATH, which the Engine's login unit runs. Where it
 // is not there, as after go install, which gives skein alone, setup says
-// so and up --apply --watch refuses before it changes anything.
+// so and up --watch refuses before it changes anything.
 
 import (
 	"context"
@@ -29,7 +29,7 @@ var EngineBeside = engine.Beside //nolint:gochecknoglobals // test seam: a test 
 // that says it is not there.
 func engineProgram() (string, error) { return engine.ProgramAt(EngineBeside(skeinPath()), Runnable) }
 
-// watchReady is 0 where up --apply --watch may go on: under a login
+// watchReady is 0 where up --watch may go on: under a login
 // service this binary is the one the Engine runs (watchBinary), and the
 // Engine's program is beside it. Its refusal comes before anything changes.
 func watchReady(d paths.Dirs, this bool) int {
@@ -44,12 +44,12 @@ func watchReady(d paths.Dirs, this bool) int {
 	return 0
 }
 
-// sayHand is up --watch's dry run's note of what --apply does with the
+// sayHand is up --watch's dry run's note of what it would do with the
 // fleet, and its refusal where the Engine's program is not there.
 func sayHand(d paths.Dirs) {
 	con.Info("%s", con.Note(handNote(d)))
 	if _, err := engineProgram(); err != nil {
-		con.Info("%s", con.Attn("--apply would refuse: "+err.Error()))
+		con.Info("%s", con.Attn("it would refuse: "+err.Error()))
 	}
 }
 

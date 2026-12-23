@@ -110,7 +110,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		}
 	}
 	dryRun(t, true)
-	pl, code := planned(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: fresh}) })
+	pl, code := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: fresh}) })
 	if code != 0 || len(pl.Actions) != 1 {
 		t.Fatalf("second start: exit %d\n%+v", code, pl)
 	}
@@ -150,7 +150,7 @@ builder = { kind = "builder", repo = "me/acme" }
 			t.Fatalf("exit %d: stop of the dead pane: %d\n%s", c.exit, code, out)
 		}
 		dryRun(t, true)
-		pl, _ := planned(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+		pl, _ := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
 		if len(pl.Actions) != 1 || !strings.Contains(pl.Actions[0].Reason, c.want) {
 			t.Errorf("exit %d: want %q:\n%+v", c.exit, c.want, pl)
 		}

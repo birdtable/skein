@@ -138,10 +138,10 @@ func files(t *testing.T, dirs ...string) map[string]string {
 
 // Folders made by the start (#561): a roster with three agents on one
 // repo and no folders runs at once. The dry run names each worktree, the
-// commit it starts from, and writes nothing. up --apply adds two worktrees
+// commit it starts from, and writes nothing. up adds two worktrees
 // on two branches and starts both, and the third agent's folder, there and
 // not a checkout, blocks its start and is left as it was. A second up
-// --apply adds nothing (the control).
+// adds nothing (the control).
 //
 // What it costs when this fails: a second agent on a repo waits for a person
 // to type a git line, or skein writes into a folder it does not own.

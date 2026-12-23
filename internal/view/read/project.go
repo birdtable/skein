@@ -504,7 +504,7 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 		return d
 	}
 	if h, ok := p.stops[ag.a.Name]; ok && d.State == contract.Held {
-		d.Why = fmt.Sprintf("stopped with skein %s; skein agent start %s --apply or skein fleet start --apply brings it back", names.FromVerb(h.By), ag.a.Name)
+		d.Why = fmt.Sprintf("stopped with skein %s; skein agent start %s or skein fleet start brings it back", names.FromVerb(h.By), ag.a.Name)
 		return d
 	}
 	l, ok := p.holding(ag)

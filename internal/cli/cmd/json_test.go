@@ -74,9 +74,9 @@ func jsonForm(t *testing.T, name string, want int, f func() int, paths ...string
 	return got
 }
 
-// planned is the plan f, a start's dry run, keeps for its --json answer, and
+// keptPlan is the plan f, a start's dry run, keeps for its --json answer, and
 // f's exit code; the zero plan where it kept none.
-func planned(t *testing.T, f func() int) (plan.Plan, int) {
+func keptPlan(t *testing.T, f func() int) (plan.Plan, int) {
 	t.Helper()
 	d, code := detailed(t, f)
 	p, _ := d.Plan.(plan.Plan)
@@ -128,7 +128,7 @@ func TestGoldenJSONForms(t *testing.T) {
 			t.Errorf("status --json with %+v differs from status --json: exit %d\n%s", o, code, out)
 		}
 	}
-	detailForm(t, "plan.json", ending.Code(ending.Failed), func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }, dirs...)
+	detailForm(t, "plan.json", 0, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }, dirs...)
 	detailForm(t, "up-dry-run.json", 0, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }, dirs...)
 	detailForm(t, "start-hub.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }, dirs...)
 	detailForm(t, "start-builder-dispatch.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }, dirs...)

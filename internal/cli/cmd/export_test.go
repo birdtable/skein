@@ -27,12 +27,12 @@ func (f *fakeExports) Export(_ context.Context, fleet, name string) (spec.Engine
 }
 
 // export names the fleet and the export in a dry run and asks nothing (R1),
-// its --apply line carrying the name it planned, the time in UTC where none
-// was given; with --apply it asks the Engine once and says each table's
+// its plan carrying the name, the time in UTC where none
+// was given; a real one asks the Engine once and says each table's
 // rows; a name with a path in it, a fleet that is no name, and the Engine
 // down each fail and export nothing.
 //
-// What it costs when this fails: a dry run that exports, an --apply that
+// What it costs when this fails: a dry run that exports, one that
 // exports under another name than the plan showed, or a person told an
 // export was made when the Engine made none.
 func TestExportPlansThenAsksTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineExports and con.DryRun()
@@ -50,15 +50,14 @@ func TestExportPlansThenAsksTheEngine(t *testing.T) { //nolint:paralleltest // s
 	if code != 0 || len(engine.asked) != 0 {
 		t.Fatalf("a dry run: code %d, asked %v", code, engine.asked)
 	}
-	says(t, "the plan", out, "acme's database to Parquet", "--apply")
-	says(t, "the line that applies it", out, "skein data export --fleet acme --apply")
+	says(t, "the plan", out, "acme's database to Parquet", "dry run, nothing written")
 	if _, code := run(ExportOptions{Fleet: "../acme"}); code == 0 {
 		t.Error("a fleet named by a path ended 0")
 	}
 
 	dryRun(t, false)
 	if out, code = run(ExportOptions{Fleet: "acme"}); code != 0 || len(engine.asked) != 1 || !regexp.MustCompile(`^acme \d{8}T\d{6}Z$`).MatchString(engine.asked[0]) {
-		t.Fatalf("--apply: code %d, asked %v:\n%s", code, engine.asked, out)
+		t.Fatalf("the export: code %d, asked %v:\n%s", code, engine.asked, out)
 	}
 	says(t, "the export", out, "events  3 rows", "content  1 rows", "/state/acme/exports/", "2 tables, 4 rows, checked")
 
@@ -70,7 +69,7 @@ func TestExportPlansThenAsksTheEngine(t *testing.T) { //nolint:paralleltest // s
 	}
 	engine.asked = nil
 	if out, code = run(ExportOptions{Fleet: "acme", JSON: true}); code != ending.Code(ending.Usage) || len(engine.asked) != 0 {
-		t.Errorf("--json with --apply: code %d, asked %v:\n%s", code, engine.asked, out)
+		t.Errorf("--json with: code %d, asked %v:\n%s", code, engine.asked, out)
 	}
 	if out, code = run(ExportOptions{File: file, To: filepath.Join(root, "out")}); code != 0 || len(engine.asked) != 1 ||
 		!regexp.MustCompile(`^acme `+regexp.QuoteMeta(filepath.Join(root, "out", "acme-"))+`\d{8}T\d{6}Z$`).MatchString(engine.asked[0]) {

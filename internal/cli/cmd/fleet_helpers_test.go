@@ -39,8 +39,8 @@ type project struct {
 // placedLaunchctl is the launchctl stand-in newProject placed for the test.
 var placedLaunchctl string //nolint:gochecknoglobals // the tests that use it are serial: newProject swaps it
 
-// T-104, R1: plan and up without --apply start nothing, write nothing and
-// log nothing, the plan they print is a golden, plan ends failed on drift and
+// T-104, R1: the dry runs of up start nothing, write nothing and
+// log nothing, the plan they print is a golden, a dry run ends done over drift and
 
 // js is s as a JSON string, for a fixture a path goes into: a \ in a path
 // is an escape in JSON, as it is in TOML's double quotes.

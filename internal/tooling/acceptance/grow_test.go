@@ -85,7 +85,7 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 		}
 	}
 
-	unchanged("team", "update", "core")
+	unchanged("team", "update", "core", "--dry-run")
 	if r := run("team", "update", "core", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "config "+hash+" unchanged, so nothing restarts") {
 		t.Fatalf("team: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -104,12 +104,12 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 		t.Errorf("status: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	unchanged("agent", "remove", "e2e")
-	if r := run("agent", "remove", "lead"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "lead is team core's lead") {
+	unchanged("agent", "remove", "e2e", "--dry-run")
+	if r := run("agent", "remove", "lead", "--dry-run"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "lead is team core's lead") {
 		t.Errorf("the lead of three: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, name := range []string{"e2e", "lead"} {
-		if r := run("agent", "remove", name, "--apply"); r.Code != 0 {
+		if r := run("agent", "remove", name, "--yes"); r.Code != 0 {
 			t.Fatalf("remove %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 	}
@@ -140,7 +140,7 @@ func TestRemoveRefusesAWorktreeWithUnsavedWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	was, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	for _, args := range [][]string{{"agent", "remove", "e2e"}, {"agent", "remove", "e2e", "--apply"}} {
+	for _, args := range [][]string{{"agent", "remove", "e2e", "--dry-run"}, {"agent", "remove", "e2e", "--yes"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 path not committed: notes.txt") || !strings.Contains(r.Out(), "not saved, so it stays") {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())
@@ -196,7 +196,7 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if r := run("agent", "import", "poc", "--as", "poc"); r.Code != 0 || !strings.Contains(r.Out(), "in the work home") {
+	if r := run("agent", "import", "poc", "--as", "poc", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "in the work home") {
 		t.Fatalf("adopt dry run: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "import", "poc", "--as", "poc", "--apply"); r.Code != 0 {

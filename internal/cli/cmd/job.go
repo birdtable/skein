@@ -24,7 +24,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
@@ -157,8 +156,8 @@ func JobStop(d paths.Dirs, name string, apply bool) int {
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	case err != nil:
 		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
-	case who.Agent == "" && !apply:
-		return ui.End(ui.NeedsYou("dry run, nothing stopped", applyLine(strings.TrimSpace("skein job stop "+name)+" --apply")))
+	case !apply:
+		return dryRan("nothing stopped")
 	}
 	return ui.End(ui.Done(plural(len(lines), "run", "runs") + " stopped"))
 }

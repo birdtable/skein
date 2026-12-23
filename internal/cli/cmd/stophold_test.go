@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// heldRound is one round of up --apply --watch over p: the plan, printed,
+// heldRound is one round of up --watch over p: the plan, printed,
 // then applied, with a person's stop left held as the watch leaves it.
 func heldRound(t *testing.T, p *project) string {
 	t.Helper()
@@ -90,7 +90,7 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 		t.Fatalf("status: exit %d %+v", code, rep.Agents)
 	}
 	if note := rep.Agents[0].Note; !strings.Contains(note, "held down by skein fleet stop at") ||
-		!strings.Contains(note, "nothing wakes it, and its notes wait until skein agent start builder --apply") || !strings.Contains(note, "held: send-") {
+		!strings.Contains(note, "nothing wakes it, and its notes wait until skein agent start builder") || !strings.Contains(note, "held: send-") {
 		t.Errorf("status's note: %q", note)
 	}
 }
@@ -145,7 +145,7 @@ func TestAFleetStopSaysTheNotesItLeavesHeld(t *testing.T) {
 		}
 	}
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
-	if code != 0 || !strings.Contains(out, "held builder down: a running watch leaves it down until skein fleet start --apply; 2 notes held: builder 2; nothing wakes an agent a stop holds, so they wait until skein agent start <name> --apply") {
+	if code != 0 || !strings.Contains(out, "held builder down: a running watch leaves it down until skein fleet start; 2 notes held: builder 2; nothing wakes an agent a stop holds, so they wait until skein agent start <name>") {
 		t.Fatalf("stop --all: exit %d\n%s", code, out)
 	}
 }

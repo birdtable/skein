@@ -29,7 +29,7 @@ func TestTheAppSaysWhyACommandFailed(t *testing.T) {
 		"no way out": {
 			step, "warning: this run was not recorded whole yet\nerror: skein-engine does not answer, and could not be started: " + proc.NoWayOut + ", and the Engine could end with it\nwarning: it is kept\n",
 			ending.Code(ending.NotReady),
-			tui.Did{Says: "this terminal can't start it. Open a new one from the Start menu and run skein engine start --apply."},
+			tui.Did{Says: "this terminal can't start it. Open a new one from the Start menu and run skein engine start."},
 		},
 		"no answer": {
 			step, "error: skein-engine does not answer\n       within 10s\nwarning: it is kept\n", ending.Code(ending.NotReady),

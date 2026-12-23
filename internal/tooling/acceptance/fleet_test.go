@@ -115,10 +115,10 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 	if err != nil || !strings.Contains(string(hooks), `"FileChanged"`) || !strings.Contains(string(hooks), `"asyncRewake": true`) {
 		t.Fatalf("the plugin: %v\n%s", err, hooks)
 	}
-	if r := run("fleet", "start", "-n"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "would start      builder") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "would start      builder") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start"); r.Code != 0 || strings.Contains(calls(t, env), "new-session") {
+	if r := run("fleet", "start", "--dry-run"); r.Code != 0 || strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry up started something: exit %d\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
 	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
@@ -180,7 +180,7 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up starts e2e: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "remove", "e2e", "--apply"); r.Code != 0 {
+	if r := run("agent", "remove", "e2e", "--yes"); r.Code != 0 {
 		t.Fatalf("remove a running agent: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); !strings.Contains(c, "kill-session -t =tidy_e2e") {
@@ -297,7 +297,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	}
 	_ = os.WriteFile(filepath.Join(agents, "builder", "wip.txt"), []byte("x"), 0o600)
 
-	r := run("fleet", "stop")
+	r := run("fleet", "stop", "--dry-run")
 	out := r.Out()
 	if r.Code != 0 || strings.Index(out, "e2e to stand down") > strings.Index(out, "lead to stand down") || !strings.Contains(out, "builder to stand down") ||
 		!strings.Contains(out, "its worktree now: 1 changed path not committed") || !strings.Contains(out, "3 agents to stand down") {
@@ -386,7 +386,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 	if out, err := byHand.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	if r := run("fleet", "start", "-n"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "would start      builder") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "would start      builder") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
@@ -429,7 +429,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 		t.Errorf("the close:\n%s", c)
 	}
 	// the dry run counts it as the start up --apply will make (#341)
-	if r := run("fleet", "start", "-n"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "1 to start") || !strings.Contains(r.Out(), "held down by skein agent stop") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "1 to start") || !strings.Contains(r.Out(), "held down by skein agent stop") {
 		t.Errorf("after the stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	// Live on Superset 1.38: its terminals create mostly opens no

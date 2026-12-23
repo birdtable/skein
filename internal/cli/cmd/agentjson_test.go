@@ -93,7 +93,7 @@ func TestADryRunTellsWhatItWouldDo(t *testing.T) { //nolint:paralleltest // ui.O
 		{Do: plan.Clone, Agent: "hub"}, {Do: plan.Start, Agent: "hub"}, {Do: plan.Resume, Agent: "lead"}, {Do: plan.Park, Agent: "steward"},
 		{Do: plan.Wait, Agent: "builder-2"}, {Do: plan.Blocked, Agent: "builder-3"}, {Do: plan.Refused, Agent: "box"}, {Do: plan.Leave, Agent: "e2e"},
 	}}
-	kept, _ := planned(t, func() int {
+	kept, _ := keptPlan(t, func() int {
 		toldPlan(p)
 		out = ui.Outcomes()
 		return 0

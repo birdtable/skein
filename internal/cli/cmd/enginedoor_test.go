@@ -205,7 +205,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got != nil || down != nil || unit.starts != 0 {
 			t.Errorf("a dry run: door %v, down %v, %d starts, want none", got, down, unit.starts)
 		}
-		says(t, "the dry run", out, "would start", "dev.skein.engine", "the Engine, which does not answer on its socket") // the unit --apply starts it through
+		says(t, "the dry run", out, "would start", "dev.skein.engine", "the Engine, which does not answer on its socket") // the unit starts it through
 	})
 	t.Run("not installed", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		door, unit := &fakeDoor{}, &fakeEngineUnit{}
@@ -214,7 +214,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got == nil || down != nil || unit.starts != 0 || len(*ran) != 1 {
 			t.Errorf("no unit: door %v, down %v, %d unit starts, programs run %v, want the program once", got, down, unit.starts, *ran)
 		}
-		says(t, "no unit", out, "started skein-engine as process 42, not kept up at login: skein fleet start --apply --watch keeps it", "skein engine stop --apply stops it")
+		says(t, "no unit", out, "started skein-engine as process 42, not kept up at login: skein fleet start --watch keeps it", "skein engine stop stops it")
 	})
 	t.Run("unit unread", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{stateErr: errors.New("launchctl: no session")}
@@ -240,9 +240,9 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 	})
 }
 
-// A plain up --apply makes one round and hands the Engine no fleet: no own
+// A plain up makes one round and hands the Engine no fleet: no own
 // request and no line of the Engine's list, though it finds the Engine up.
-// Only up --apply --watch hands the fleet over, onto the Engine's list.
+// Only up --watch hands the fleet over, onto the Engine's list.
 // stop --all tells the Engine to let the fleet go, and its dry run sends
 // nothing.
 //
@@ -274,12 +274,12 @@ func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:parallelte
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	door.applied = nil
 	if code != 0 || len(door.own) != 0 || len(handed(t)) != 0 || strings.Contains(out, "the Engine owns") {
-		t.Fatalf("up --apply, exit %d, sent own %v, listed %v: want one round and nothing handed over:\n%s", code, door.own, handed(t), out)
+		t.Fatalf("up, exit %d, sent own %v, listed %v: want one round and nothing handed over:\n%s", code, door.own, handed(t), out)
 	}
 	swap(t, &launchd, service) // --watch reads the unit's path for the fleet's environment, which the fake unit has none of
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || got[0].File != realOf(t, p.file) {
-		t.Fatalf("up --apply --watch, exit %d, listed %v: want acme handed over:\n%s", code, got, out)
+		t.Fatalf("up --watch, exit %d, listed %v: want acme handed over:\n%s", code, got, out)
 	}
 	out, _ = capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
 	if len(door.letGo) != 1 || door.letGo[0] != "acme" {

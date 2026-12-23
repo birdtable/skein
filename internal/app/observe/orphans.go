@@ -33,7 +33,7 @@ func Declared(agents, kinds []string) func(name string) bool {
 // Orphans are what l made in project for agents declared says are gone,
 // and none for a launcher that leaves nothing behind. One whose agent
 // declared names is never an orphan, whatever the launcher answered: an
-// orphan is archived on setup's --apply, and a declared agent's
+// orphan is archived by setup, and a declared agent's
 // workspace is not skein's to take.
 func Orphans(ctx context.Context, l spec.Launcher, project string, declared func(string) bool) ([]spec.Orphan, error) {
 	o, ok := spec.RoleOf[spec.Orphaner](l)

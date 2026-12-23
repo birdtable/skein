@@ -32,9 +32,6 @@ func NewConsole(opts ...ui.SessionOption) *ui.Session {
 			Failed: ending.Failed, Usage: ending.Usage, Declined: ending.Declined,
 			Busy: ending.Busy, NotReady: ending.NotReady, Refused: ending.Refused,
 		}),
-		// --apply is the one flag go-console gives: a command marked ui.Writes
-		// takes it, and it turns the session's dry run off. --json is skein's own.
-		ui.FlagNames(ui.Flags{Apply: "apply"}),
 	}, opts...)...)
 }
 

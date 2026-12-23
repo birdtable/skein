@@ -82,8 +82,8 @@ Status row:
 
 Closing line:
 
-    before   nothing was recorded. Run it again with --apply
-    after    dry run. --apply to record
+    before   nothing was recorded, since this was only a dry run
+    after    dry run, nothing recorded
 
 Doc sentence:
 

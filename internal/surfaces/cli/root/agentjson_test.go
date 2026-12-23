@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// An agent's verb's --apply --json answer is one object: the fleet, each
+// An agent's verb's --json answer is one object: the fleet, each
 // agent's line with its result and its reason and retry, null where it has
 // none, the run's own reason and retry, and its ending, word and code.
 //
@@ -101,8 +101,8 @@ func TestARunNamesTheAgentItIsOf(t *testing.T) { //nolint:paralleltest // builds
 		"agent pause hub":                     "hub",
 		"agent send hub hello":                "hub",
 		"agent send hub --body-file brief.md": "hub",
-		"agent send hub --held":               "",
-		"agent send hub --held --apply":       "hub",
+		"agent send hub --held --dry-run":     "",
+		"agent send hub --held":               "hub",
 		"agent send hub --withdraw send-1a":   "",
 		"agent run builder":                   "",
 		"fleet stop":                          "",
@@ -195,7 +195,7 @@ func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:parallelt
 func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for _, line := range []string{
 		"agent pause hub --nope --json", "agent pause --json --nope hub", "agent pause --json", "agent send hub --json=true", "fleet start --json --nope",
-		"agent start a b c --json --account", "agent run --json --apply",
+		"agent start a b c --json --account", "agent run --json",
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
 		var d agentDoc
@@ -249,15 +249,15 @@ func TestADiffAnswersAsAnAgentsVerb(t *testing.T) { // it swaps os.Args and the 
 // What it costs when this fails: a script parses a page of a person's
 // lines, or the exit code says one thing and the object another.
 func TestAnAgentsVerbAnswersOnStdoutAlone(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
-	for _, apply := range []string{"--apply=true", "--apply=false"} {
-		out, errOut, code := runStreams(t, []string{"agent", "pause", "hub", apply, "--json", "--file", "no-such-roster.toml"})
+	for _, dry := range []string{"--dry-run=false", "--dry-run"} {
+		out, errOut, code := runStreams(t, []string{"agent", "pause", "hub", dry, "--json", "--file", "no-such-roster.toml"})
 		var d agentDoc
 		if err := json.Unmarshal([]byte(out), &d); err != nil {
 			t.Fatalf("stdout is no one object: %v\n%s\nstderr:\n%s", err, out, errOut)
 		}
 		if code == 0 || d.Ending.Code != code || len(d.Agents) != 1 || d.Agents[0].Name != "hub" || d.Agents[0].Result != ui.ResultRefused ||
 			d.Reason == nil || d.Agents[0].Reason == nil || *d.Agents[0].Reason != *d.Reason {
-			t.Errorf("%s: exit %d answered %+v\nstdout:\n%s\nstderr:\n%s", apply, code, d, out, errOut)
+			t.Errorf("%s: exit %d answered %+v\nstdout:\n%s\nstderr:\n%s", dry, code, d, out, errOut)
 		}
 		if !strings.Contains(errOut, "reason: ") {
 			t.Errorf("the person's lines and the reason line are not on stderr:\n%s", errOut)

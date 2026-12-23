@@ -2,8 +2,8 @@ package cmd
 
 // prune: what of the project's agents' folders in skein's state may go. A roster agent's scratch untouched for [disk] scratch_days goes,
 // and the whole folder of an agent no roster names; nothing that holds
-// work no remote has, nor a live agent's folder (R3). A dry run until
-// --apply (R1), naming what goes, what stays and why.
+// work no remote has, nor a live agent's folder (R3). It names
+// what goes, what stays and why, then asks.
 
 import (
 	"context"
@@ -17,20 +17,15 @@ import (
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// PruneOptions are prune's arguments. Preview lists and asks nothing.
-type PruneOptions struct {
-	File    string
-	Preview bool
-}
+// PruneOptions are prune's arguments.
+type PruneOptions struct{ File string }
 
-// Prune plans the project's agents' folders, and once a person says yes, or
-// said it with --yes or --apply, deletes what the plan says goes. An agent's
-// is refused.
+// Prune plans the project's agents' folders, and deletes what the plan says
+// goes. The root asks first (AskFirst). An agent's is refused.
 func Prune(o PruneOptions) int {
 	if code := refuseFlagForAgent(context.Background(), "a prune"); code != 0 { //nolint:forbidigo // the command has no context of its own, as below
 		return code
@@ -52,14 +47,9 @@ func Prune(o PruneOptions) int {
 	if n := planPrune(con, items); n == 0 {
 		return ui.End(ui.Done("nothing to prune"))
 	}
-	con.Info("%s would be freed", sizeOf(freed(items)))
-	switch {
-	case o.Preview:
-		return ui.End(ui.Done("nothing deleted"))
-	case con.DryRun() && !CanAsk():
-		return needsYes("a prune", yesLine("{prune}", ""))
-	case con.DryRun():
-		return ui.End(ui.NeedsYou("dry run, nothing deleted", applyLine(names.Expand(names.Tool+" {prune} --apply"))))
+	if con.DryRun() {
+		con.Info("%s would be freed", sizeOf(freed(items)))
+		return dryRan("nothing deleted")
 	}
 	return applyPrune(items)
 }

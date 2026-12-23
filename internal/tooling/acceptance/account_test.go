@@ -130,10 +130,10 @@ func TestStartAndRunNameTheHomeAsPlanDoes(t *testing.T) {
 	env["CLAUDE_CONFIG_DIR"] = ""
 	env["HOME"] = clitest.SignedIn(t, t.TempDir())
 	want := "· home default (work)"
-	if r := run("agent", "start", "builder"); !strings.Contains(r.Out(), "would start      builder  declared, not running; fresh: it has no session yet  "+want) {
+	if r := run("agent", "start", "builder", "--dry-run"); !strings.Contains(r.Out(), "would start      builder  declared, not running; fresh: it has no session yet  "+want) {
 		t.Errorf("start: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "run", "reviewer"); !strings.Contains(r.Out(), want) {
+	if r := run("agent", "run", "reviewer", "--dry-run"); !strings.Contains(r.Out(), want) {
 		t.Errorf("run: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -218,7 +218,7 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 		t.Errorf("an agent's flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_AGENT")
-	if r := run("agent", "start", "builder", "--past-limit", "--json"); r.Code != 0 || !strings.Contains(r.Stdout, "past it by --past-limit") || !strings.Contains(r.Stdout, `"past_limit": true`) {
+	if r := run("agent", "start", "builder", "--past-limit", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, "past it by --past-limit") || !strings.Contains(r.Stdout, `"past_limit": true`) {
 		t.Errorf("the dry run's plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "start", "builder", "--past-limit", "--apply"); r.Code != 0 {
@@ -256,7 +256,7 @@ func TestAccountFlagPutsAStartOnThatHome(t *testing.T) {
 		t.Errorf("an agent's flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_AGENT")
-	if r := run("agent", "start", "builder", "--account", "office"); !strings.Contains(r.Out(), "· home office (account-1)") {
+	if r := run("agent", "start", "builder", "--account", "office", "--dry-run"); !strings.Contains(r.Out(), "· home office (account-1)") {
 		t.Errorf("the dry run's plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "start", "builder", "--account", "office", "--apply"); r.Code != 0 {

@@ -110,7 +110,7 @@ func accountDialogTo(t *testing.T, dialog string) {
 	if err := os.WriteFile(seq, []byte(strings.Replace(string(body), `"activeAccountNumber": 2`, `"activeAccountNumber": 1`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "fresh: its session ran on account work and this start runs on ") {
+	if r := run("agent", "start", "builder", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "fresh: its session ran on account work and this start runs on ") {
 		t.Fatalf("the default on another account: exit %d, want a fresh start that says why:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")

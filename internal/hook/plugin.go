@@ -146,8 +146,8 @@ who may.
 4. Wake an agent you need with its ticket: ` + "`skein agent send <name> \"<the ticket, and what to do>\" --apply`" + `.
    A parked or asleep agent is resumed with the note as its first prompt, inside the
    guards. A stopped one waits for ` + "`skein agent start <name> --apply`" + `.
-5. Without ` + "`--apply`" + `, each command says what it would do and changes nothing. Run that
-   first when you are unsure.
+5. With ` + "`--dry-run`" + ` in place of ` + "`--apply`" + `, each command says what it would do and
+   changes nothing. Run that first when you are unsure.
 
 Do this whenever an agent of yours finishes a ticket, and before you ask for a new agent:
 an idle agent holds room that another start waits for.

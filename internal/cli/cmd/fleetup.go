@@ -22,7 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// Up is the plan, and with --apply does it; with --watch it hands the fleet
+// Up is the plan, and does it, or under --dry-run says it; with --watch it hands the fleet
 // to the Engine, whose worker makes its rounds, and starts no watch itself.
 func Up(d paths.Dirs, o PlanOptions) int { return upIn(rootCtx(), d, o) }
 
@@ -32,7 +32,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 		return code
 	}
 	if flag := watchFlag(o); flag != "" && o.Watch {
-		return ending.As(ending.Usage, ui.Die("%s with --watch: the Engine's worker takes no flags, so its rounds can't carry it; give it to up --apply without --watch, which makes one round", flag))
+		return ending.As(ending.Usage, ui.Die("%s with --watch: the Engine's worker takes no flags, so its rounds can't carry it; give it to fleet start without --watch, which makes one round", flag))
 	}
 	if o.WatchBinary != "" && o.WatchBinary != watchThis {
 		return ending.As(ending.Usage, ui.Die("--watch-binary=%s: the one value is this, the binary that runs now", o.WatchBinary))
@@ -81,7 +81,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 		return blindEnd()
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {up} --apply"))))
+		return dryRan("nothing started")
 	}
 	return handOrApply(ctx, fl, names.VerbUp, upArgs(o), withMoves(p, moves), func() int {
 		// The idle agents' old workspaces go first, so a start makes the new one.
@@ -203,7 +203,7 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 // lifts is in Needs you (state.NeedFor), and each queued agent says what
 // holds it.
 func heldEnding(started, held int) ui.Ending {
-	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {up} --apply --watch")+" starts them as room frees").Because(reasons.CauseQueued)
+	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {up} --watch")+" starts them as room frees").Because(reasons.CauseQueued)
 }
 
 // projectFile is name in project's folder of skein's state: the fleet worker's log,

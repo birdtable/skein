@@ -116,7 +116,7 @@ func handed(t *testing.T) []spec.Fleet {
 	return got
 }
 
-// up --apply --watch hands its fleet to the Engine and writes the Engine's
+// up --watch hands its fleet to the Engine and writes the Engine's
 // one launchd agent, the skein-engine beside the installed skein, with this shell's
 // PATH and HOME, loads it and returns; again, unchanged, it touches
 // nothing; a plist that changed is booted out and loaded again; a binary
@@ -157,18 +157,18 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		t.Helper()
 		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 		if code != 0 {
-			t.Fatalf("up --apply --watch: exit %d\n%s", code, out)
+			t.Fatalf("up --watch: exit %d\n%s", code, out)
 		}
 		flat := strings.Join(strings.Fields(out), " ")
 		for _, w := range want {
 			if !strings.Contains(flat, w) {
-				t.Errorf("up --apply --watch lacks %q:\n%s", w, out)
+				t.Errorf("up --watch lacks %q:\n%s", w, out)
 			}
 		}
 		return out
 	}
 
-	if w := watchWarnings(context.Background(), envDirs(t), p.file); len(w) != 1 || !strings.Contains(w[0], "the Engine isn't keeping acme: ") || !strings.Contains(w[0], "In "+filepath.Dir(p.file)+", run: skein fleet start --apply --watch") {
+	if w := watchWarnings(context.Background(), envDirs(t), p.file); len(w) != 1 || !strings.Contains(w[0], "the Engine isn't keeping acme: ") || !strings.Contains(w[0], "In "+filepath.Dir(p.file)+", run: skein fleet start --watch") {
 		t.Errorf("doctor, nothing handed: %v", w)
 	}
 	up("hand acme to the Engine", "write", "load dev.skein.engine", "runs in the Engine's worker under launchd")
@@ -228,7 +228,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 // unit with setup's line until it is moved; setup's dry run says the move
 // and changes nothing, and a unit that runs it already is left alone.
 // Where skein-engine is not beside skein, as after go install, setup says
-// so by name and leaves the unit as it is, and up --apply --watch is
+// so by name and leaves the unit as it is, and up --watch is
 // refused by name before it hands anything over.
 //
 // What it costs when this fails: an upgraded machine's login unit runs
@@ -254,7 +254,7 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 		t.Fatal(err)
 	}
 	unmoved := "dev.skein.engine runs " + resolved(bin) + ", the installed skein, as engine run did, which skein no longer has"
-	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, unmoved) || !strings.Contains(w, "skein fleet init --apply moves it to "+resolved(program)) {
+	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, unmoved) || !strings.Contains(w, "skein fleet init moves it to "+resolved(program)) {
 		t.Errorf("doctor does not name the unit that runs engine run with setup's line:\n%s", w)
 	}
 
@@ -303,10 +303,10 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	if flat := strings.Join(strings.Fields(out), " "); code != ending.Code(ending.NotReady) || !strings.Contains(flat, "skein-engine is not at "+program) || len(handed(t)) != 0 {
-		t.Errorf("up --apply --watch with no skein-engine: exit %d, the list %v\n%s", code, handed(t), out)
+		t.Errorf("up --watch with no skein-engine: exit %d, the list %v\n%s", code, handed(t), out)
 	}
 	dryRun(t, true)
-	if out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); !strings.Contains(strings.Join(strings.Fields(out), " "), "--apply would refuse: the Engine's program is not beside skein: skein-engine is not at "+program) {
+	if out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); !strings.Contains(strings.Join(strings.Fields(out), " "), "it would refuse: the Engine's program is not beside skein: skein-engine is not at "+program) {
 		t.Errorf("up --watch's dry run with no skein-engine:\n%s", out)
 	}
 }
@@ -360,10 +360,10 @@ func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paral
 	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key><integer>60</integer>")
 }
 
-// up --apply --watch starts no watch in its own process: a flag the
+// up --watch starts no watch in its own process: a flag the
 // worker's rounds can't carry is refused with --watch; where no login
 // service runs the Engine, the
-// fleet is handed to its list, a dry run and --apply name skein-engine,
+// fleet is handed to its list, a dry run and name skein-engine,
 // and down takes the fleet back.
 //
 // What it costs when this fails: a terminal's up runs a second watch
@@ -393,7 +393,7 @@ func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial
 	dryRun(t, false)
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || !strings.Contains(strings.Join(strings.Fields(out), " "), engine.Beside(bin)+" in a terminal runs every fleet handed to it") {
-		t.Errorf("up --apply --watch where no login service runs, exit %d, listed %v:\n%s", code, got, out)
+		t.Errorf("up --watch where no login service runs, exit %d, listed %v:\n%s", code, got, out)
 	}
 }
 
@@ -403,14 +403,14 @@ func onlyLoginItem(w []string) bool {
 	return len(w) == 1 && strings.Contains(w[0], "Engine is a login item")
 }
 
-// up --apply --watch from a binary that is not the installed skein
+// up --watch from a binary that is not the installed skein
 // refuses to write or load the watch, naming the installed skein and the
 // flag, and its dry run says so first; with --watch-binary=this it loads
 // it, and says so as an attention line, and doctor then names the plist
 // that runs another binary than the installed skein. Another value of the
 // flag is refused.
 //
-// What it costs when this fails: a candidate's up --apply --watch has
+// What it costs when this fails: a candidate's up --watch has
 // launchd run the candidate for the fleet's watch, every login and after
 // every crash, until the installed skein loads it again; deleted, the
 // watch fails.
@@ -433,7 +433,7 @@ func TestACandidateRefusesToLoadTheWatch(t *testing.T) {
 	// the dry run says the refusal before a person applies it
 	con.SetDryRun(true)
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
-	if flat := strings.Join(strings.Fields(out), " "); code != ending.Code(ending.Usage) || !strings.Contains(flat, "--apply would refuse: this binary, "+candidate+", is not the installed skein "+installed) {
+	if flat := strings.Join(strings.Fields(out), " "); code != ending.Code(ending.Usage) || !strings.Contains(flat, "it would refuse: this binary, "+candidate+", is not the installed skein "+installed) {
 		t.Fatalf("the dry run: exit %d\n%s", code, out)
 	}
 	con.SetDryRun(false)
@@ -441,7 +441,7 @@ func TestACandidateRefusesToLoadTheWatch(t *testing.T) {
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	flat := strings.Join(strings.Fields(out), " ")
 	if code != ending.Code(ending.Refused) || !strings.Contains(flat, "not the installed skein "+installed) || !strings.Contains(flat, "--watch-binary=this") {
-		t.Fatalf("a candidate's up --apply --watch: exit %d\n%s", code, out)
+		t.Fatalf("a candidate's up --watch: exit %d\n%s", code, out)
 	}
 	if exists(plist) || len(handed(t)) != 0 || strings.Contains(strings.Join(launchctlCalls(t), " "), "bootstrap") {
 		t.Fatalf("the refused watch was written or loaded: %v", launchctlCalls(t))
@@ -463,7 +463,7 @@ func TestACandidateRefusesToLoadTheWatch(t *testing.T) {
 
 // On macOS, launchd's first spawn after kickstart -k was refused by
 // code signing (last exit OS_REASON_CODESIGNING), and a plain kickstart a
-// minute later ran it. up --apply --watch restarts the watch through
+// minute later ran it. up --watch restarts the watch through
 // go-proc/service, which reads the job after its -k and kickstarts it once
 // more without -k; doctor names a watch left so as failed, its
 // reason shown, and skein decides on no word of it.
@@ -556,7 +556,7 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	}
 }
 
-// up --apply --watch for a fleet the running Engine does not keep lists the
+// up --watch for a fleet the running Engine does not keep lists the
 // fleet and nothing else, from a shell whose PATH finds another git, or
 // whose unit would otherwise differ from the one on the host: the Engine
 // every fleet shares is not unloaded, loaded or kicked, and the line says the
@@ -589,7 +589,7 @@ func TestUpWatchForANewFleetLeavesARunningEngineAlone(t *testing.T) {
 		t.Helper()
 		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 		if code != 0 {
-			t.Fatalf("up --apply --watch: exit %d\n%s", code, out)
+			t.Fatalf("up --watch: exit %d\n%s", code, out)
 		}
 		return out
 	}
@@ -621,7 +621,7 @@ func TestUpWatchForANewFleetLeavesARunningEngineAlone(t *testing.T) {
 }
 
 // An agent's session never loads, unloads or runs the shared Engine again,
-// whatever command it runs: up --apply --watch from one, with the Engine's
+// whatever command it runs: up --watch from one, with the Engine's
 // unit to be written or the Engine not running, is refused, names the
 // person's command and leaves the Engine and its list as they are.
 //

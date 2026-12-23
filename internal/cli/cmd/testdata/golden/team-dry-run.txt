@@ -5,5 +5,4 @@
   builder keeps its name, its worktree <data>/skein/tidy/agents/builder and its session 11111111: config 2f97f488d647 unchanged, so nothing restarts
 warning: 2 agents and cap 1 in skein.toml: the rest wait their turn, or raise the cap with --cap 2
 
-  needs you  dry run, nothing written
-    skein team update core --apply
+  done       dry run, nothing written

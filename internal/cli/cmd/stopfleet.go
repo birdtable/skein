@@ -114,8 +114,7 @@ func StopFleet(o StopOptions) int {
 			dryStop(ctx, s, fl.World.Observed[s.Name].State.MidTurn())
 			ui.AddOutcome(s.Name, ui.ResultPlanned, "")
 		}
-		return ui.End(ui.NeedsYou(fmt.Sprintf("dry run, nothing asked: %s to stand down, %d not running",
-			plural(len(asking), "agent", "agents"), len(gone)), again))
+		return dryRan(fmt.Sprintf("nothing asked: %s to stand down, %d not running", plural(len(asking), "agent", "agents"), len(gone)))
 	}
 	pending := map[string]stopping{}
 	for i := range asking {
@@ -283,19 +282,19 @@ func reportsPending(name string, parent map[string]string, pending map[string]st
 
 func fleetStopLine(o StopOptions) string {
 	if len(o.Names) > 0 {
-		return applyLine(names.Expand(names.Tool + " {stop} " + strings.Join(o.Names, " ") + " --apply"))
+		return typedLine(names.Expand(names.Tool + " {stop} " + strings.Join(o.Names, " ")))
 	}
 	if o.Team != "" {
-		return applyLine(names.Expand(names.Tool + " {stop} --team " + o.Team + " --apply"))
+		return typedLine(names.Expand(names.Tool + " {stop} --team " + o.Team))
 	}
-	return applyLine(names.Expand(names.Tool + " {down} --apply"))
+	return typedLine(names.Expand(names.Tool + " {down}"))
 }
 
 // holdsOf is the project's stop holds, in its fleet database.
 func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p) }
 
 // holdStopped holds agents down from the plan, by the command by, so a
-// running up --apply --watch leaves them stopped until up --apply or
+// running up --watch leaves them stopped until up or
 // start releases them. A dry run says it would; an apply says what
 // it held once the stop's outcome is known (heldNote).
 func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
@@ -343,10 +342,10 @@ func them(agents []string) string {
 	return "them"
 }
 
-func releaseLine() string { return names.Expand(names.Tool + " {up} --apply") }
+func releaseLine() string { return names.Expand(names.Tool + " {up}") }
 
 // releaseStopped lets agents go from the stop holds, every one when nil:
-// up --apply and start --apply are a person asking for them back.
+// up and start are a person asking for them back.
 func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 	h := holdsOf(fl.Dirs, fl.Roster.Project)
 	var out []string

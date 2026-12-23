@@ -9,7 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -41,9 +40,9 @@ func TestTheWorkersAnswerCarriesItsToken(t *testing.T) { //nolint:paralleltest /
 		reason string
 		want   reasons.Token
 	}{
-		{"started 0, 1 queued\nskein fleet start --apply --watch\nqueued", reasons.CauseQueued},
+		{"started 0, 1 queued\nskein fleet start --watch\nqueued", reasons.CauseQueued},
 		{"1 of 1 actions failed; each is in the ledger\n\nstart_failed", reasons.CauseStartFailed},
-		{"started 0, 1 queued\nskein fleet start --apply --watch", ""},
+		{"started 0, 1 queued\nskein fleet start --watch", ""},
 	} {
 		words := spec.EngineAction{Action: closingMark + "stopped at", Outcome: spec.EngineActionDone, Reason: c.reason}
 		if got, _, _ := causeOf(t, func() int { return applied(spec.EngineApplied{Actions: []spec.EngineAction{words}}) }); got != c.want {
@@ -66,48 +65,6 @@ func TestAQueuedStartNamesTheQueue(t *testing.T) {
 	t.Parallel()
 	if got := heldEnding(2, 1).Reason(); got != reasons.CauseQueued {
 		t.Errorf("a queue names %q, want %q", got, reasons.CauseQueued)
-	}
-}
-
-// A plan that only holds starts back exits 1 over the queue and says so, in
-// both its forms; one with a start to make, a start refused or a changed key
-// names no cause of its own.
-//
-// What it costs when this fails: a script reads "failed" of a plan nothing is
-// wrong with, or waits for room where a person has something to mend.
-func TestAPlanThatOnlyQueuesNamesTheQueue(t *testing.T) { //nolint:paralleltest // serial: capture swaps os.Stdout
-	acts := func(do ...string) plan.Plan {
-		p := plan.Plan{}
-		for _, d := range do {
-			p.Actions = append(p.Actions, plan.Action{Do: d})
-		}
-		return p
-	}
-	changed := acts(plan.Queued)
-	changed.Changes = []plan.KeyChange{{}}
-	for what, c := range map[string]struct {
-		p    plan.Plan
-		want reasons.Token
-	}{
-		"one queued":               {acts(plan.Queued), reasons.CauseQueued},
-		"queued, waiting and left": {acts(plan.Leave, plan.Queued, plan.Wait), reasons.CauseQueued},
-		"queued beside a start":    {acts(plan.Queued, plan.Start), ""},
-		"queued beside a refusal":  {acts(plan.Queued, plan.Refused), ""},
-		"queued beside a block":    {acts(plan.Queued, plan.Blocked), ""},
-		"queued, and a key moved":  {changed, ""},
-		"nothing held":             {acts(plan.Leave), ""},
-	} {
-		if got := planCause(c.p); got != c.want {
-			t.Errorf("%s names %q, want %q", what, got, c.want)
-		}
-	}
-	second := strings.Replace(parkRoster, "cap = 2", "cap = 1", 1) + "\n[[agent]]\nname     = \"builder-2\"\nrole     = \"builder\"\nrepo     = \"me/acme\"\nworktree = \"builder-2\"\n"
-	p := newProject(t, second)
-	p.worktree(t, "builder")
-	p.fake.Hold("acme", "builder")
-	p.session(t, map[string]string{"builder": "busy"})
-	if got, code, out := causeOf(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); got != reasons.CauseQueued || code != ending.Code(ending.Failed) {
-		t.Errorf("a full fleet's plan: the token %q, exit %d, want queued and 1\n%s", got, code, out)
 	}
 }
 

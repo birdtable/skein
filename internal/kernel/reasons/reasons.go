@@ -125,7 +125,7 @@ func NotKept(project, folder, refusal string) string {
 		return fmt.Sprintf("the Engine can't keep %s, so nothing restarts its agents, and tries again every minute: %s", project, refusal)
 	}
 	return fmt.Sprintf("the Engine isn't keeping %s: nothing restarts its agents or brings them back after a reboot. In %s, run: %s",
-		project, folder, names.Expand(names.Tool+" {up} --apply --watch"))
+		project, folder, names.Expand(names.Tool+" {up} --watch"))
 }
 
 // RestartEngine is the command a person types to stop the Engine and start

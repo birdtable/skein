@@ -12,5 +12,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰────────────────────────────────────── $ skein fleet init --agents 2 --apply ─╯
-  ↵  write it   esc  back   q  quit   ?  help
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↵  write it   esc  back   q  quit   ?  help     $ skein fleet init --agents 2
