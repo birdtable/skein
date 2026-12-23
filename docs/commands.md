@@ -40,7 +40,7 @@ does nothing until you add `--apply`.
 | `skein agent pause NAME` | close an idle agent now, keeping its worktree and conversation; `--wait 3m` gives it longer than its 20 s on a loaded machine, and a park the Engine took and did not answer goes on in its worker |
 | `skein agent send NAME TEXT` | a note to an agent, waking it if it sleeps. Once the note is in its inbox the last line says `the note is posted`, whatever came of the wake: where the agent could not be woken it reads `needs you`, says why and that the note waits, so don't send it again, and the exit code is the wake's. A send that posts nothing ends `refused` or `failed` |
 | `skein agent send --held NAME` | the notes held for an agent, and with `--apply` their delivery, waking it if it sleeps |
-| `skein agent attach NAME` | print the line that attaches you to an agent's session |
+| `skein agent attach NAME` | go into an agent's session, through the launcher that holds it: tmux at your own terminal, once it has said which keys bring you back, and Superset in its own window. With no terminal, with `--no-input` or `--dry-run`, in an agent's session, or for a session its launcher can't take you into, it prints the line to run and runs nothing |
 
 Inside an agent's session, `skein agent start`, `stop` and `pause` act only on that agent and the
 agents under it; a top agent and a person act on anyone.

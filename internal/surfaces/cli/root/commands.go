@@ -853,15 +853,20 @@ A job is not a session: a session id is refused.
 func openCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   names.Last(names.Open) + " <name>",
-		Short: "Print the line that opens an agent's session where a person can talk to it",
-		Long: names.Expand(`Prints the command of the first opener that holds the session: claude attach,
-in the session's own config home, for a background session, or the tmux attach
-line for one tmux holds. It runs nothing: paste it into your terminal.
+		Short: "Go into an agent's session, where you can talk to it",
+		Long: names.Expand(`Takes you into the agent's own terminal, through the launcher that holds its
+session. In tmux it says first which keys bring you back, and the agent runs on
+when you leave. Superset shows the session in its own window.
+
+With no terminal, with --no-input or --dry-run, or in an agent's session it runs
+nothing and prints the command that opens the session, to paste into a terminal.
+It does so too for a session its launcher can't take you into, a background one
+among them.
 
   skein {open} builder-2`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			return exitErr(cmd.Open(cmd.OpenOptions{File: file(c), Agent: args[0]}))
+			return exitErr(cmd.Open(c.Context(), cmd.OpenOptions{File: file(c), Agent: args[0]}))
 		},
 	}
 }

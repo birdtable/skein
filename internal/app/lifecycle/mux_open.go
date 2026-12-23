@@ -13,3 +13,6 @@ func (m *Mux) Open(h spec.Handle) (spec.Command, bool) {
 	}
 	return l.Open(h)
 }
+
+// Holder is the launcher h's handle names, for a role asked of one launcher.
+func (m *Mux) Holder(h spec.Handle) (spec.Launcher, error) { return m.of(h.Launcher) }
