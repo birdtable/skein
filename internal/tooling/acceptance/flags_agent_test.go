@@ -43,8 +43,9 @@ func asAgent(t *testing.T, who string, args ...string) clitest.Result {
 // An agent acts on itself and the agents under it; a top agent and a person
 // act on anyone. A leaf is refused on another agent, ending refused,
 // naming who may, and so is a lead on an agent that is not under it. What
-// passes the refusal goes on to the next check: start reaches the clone, which
-// the made-up machine cannot read (69), and stop finds nothing running.
+// passes the refusal goes on to the next check: start's dry run reaches the
+// clone, which the made-up machine has no access to, and says the start would
+// be refused for that, and stop finds nothing running.
 //
 // What it costs when this fails: a builder stops its lead's other agents, or
 // a lead can no longer manage its own.
@@ -61,11 +62,11 @@ func TestAnAgentActsOnlyOnItselfAndTheAgentsUnderIt(t *testing.T) {
 		{"a leaf is refused a park of another", "builder", []string{"agent", "pause", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may park only itself and the agents under it"},
 		{"a lead is refused an agent not under it", "lead", []string{"agent", "start", "other", "--dry-run"}, ending.Code(ending.Refused), "lead may start only itself and the agents under it"},
 		{"a lead stops its report", "lead", []string{"agent", "stop", "builder", "--dry-run"}, 0, "builder is not running"},
-		{"a lead starts its report", "lead", []string{"agent", "start", "builder", "--dry-run"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a lead starts an agent two levels under it", "lead", []string{"agent", "start", "deep", "--dry-run"}, ending.Code(ending.NotReady), "deep was not started"},
-		{"a leaf starts itself", "builder", []string{"agent", "start", "builder", "--dry-run"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a top agent starts anyone", "hub", []string{"agent", "start", "builder", "--dry-run"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a person starts anyone", "", []string{"agent", "start", "other", "--dry-run"}, ending.Code(ending.NotReady), "other was not started"},
+		{"a lead starts its report", "lead", []string{"agent", "start", "builder", "--dry-run"}, 0, "dry run, nothing started: builder would be refused: git: me/tidy"},
+		{"a lead starts an agent two levels under it", "lead", []string{"agent", "start", "deep", "--dry-run"}, 0, "dry run, nothing started: deep would be refused: git: me/tidy"},
+		{"a leaf starts itself", "builder", []string{"agent", "start", "builder", "--dry-run"}, 0, "dry run, nothing started: builder would be refused: git: me/tidy"},
+		{"a top agent starts anyone", "hub", []string{"agent", "start", "builder", "--dry-run"}, 0, "dry run, nothing started: builder would be refused: git: me/tidy"},
+		{"a person starts anyone", "", []string{"agent", "start", "other", "--dry-run"}, 0, "dry run, nothing started: other would be refused: git: me/tidy"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
