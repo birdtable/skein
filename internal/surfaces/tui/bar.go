@@ -61,14 +61,8 @@ func (m *Model) typed() string {
 		return asTyped(m.lineOf(names.Start, m.run.agent))
 	case m.screen == ScreenStart && m.canAct():
 		return "" // the screen says it, under the agents
-	case m.screen == ScreenStart && m.picked() != "" && m.hand != nil:
-		return asTyped(m.lineOf(names.Start, m.picked()))
 	case m.screen == ScreenStart && m.picked() != "":
-		// in the fleet's own folder skein start names that fleet already
-		if f, ok := m.world.find(m.fleet); ok && f.Here {
-			return "skein agent start " + m.picked()
-		}
-		return "skein agent start " + m.picked() + " --fleet " + m.fleet
+		return m.startTyped()
 	case m.screen == ScreenAgents:
 		return "skein agent --fleet " + m.fleet
 	case m.screen == ScreenAgent:
@@ -79,6 +73,18 @@ func (m *Model) typed() string {
 		return m.needByHand()
 	}
 	return m.fleetTyped(names.Overview)
+}
+
+// startTyped is the command that starts the agent picked.
+func (m *Model) startTyped() string {
+	if m.hand != nil {
+		return asTyped(m.lineOf(names.Start, m.picked()))
+	}
+	// in the fleet's own folder skein start names that fleet already
+	if f, ok := m.world.find(m.fleet); ok && f.Here {
+		return "skein agent start " + m.picked()
+	}
+	return "skein agent start " + m.picked() + " --fleet " + m.fleet
 }
 
 // needByHand is the command that answers the overview's selected need where ↵
@@ -126,7 +132,7 @@ func (m *Model) startKeys() []widgets.Key {
 	}
 	out := []widgets.Key{{Cap: "type", Words: "to filter"}, {Cap: "↑↓", Words: wordMove}}
 	if m.canAct() {
-		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+		out = append(out, widgets.Key{Cap: "↵", Words: wordStart})
 	}
 	return append(out, widgets.Key{Cap: capEsc, Words: esc})
 }

@@ -266,7 +266,7 @@ func TestAFleetsStartUnderWayIsThePages(t *testing.T) {
 // agents say, with what runs since.
 func startedPage(t *testing.T, w World, agents ...AgentDid) *Model {
 	t.Helper()
-	h := &enteringHand{recordingHand: recordingHand{dids: []Did{{OK: true, Says: "started", Agents: agents}}}}
+	h := &enteringHand{dids: []Did{{OK: true, Says: "started", Agents: agents}}}
 	src := &oneAgent{read: AgentRead{In: "Superset", Read: true}}
 	m := planned(pageApp(t, w).Acting(h).Opening(src).OpenHere(), Soon{Now: []string{"hub", "steward"}, Then: []Behind{{"e2e", "hub"}}})
 	m.Reading(t.Context(), func(context.Context, bool) World { return w })

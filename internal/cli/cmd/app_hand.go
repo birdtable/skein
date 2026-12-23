@@ -37,6 +37,15 @@ import (
 // may make a worktree and wait for the fleet's turn.
 const actWithin = 10 * time.Minute
 
+// within is the longest args may take: a fleet's stop waits for its agents
+// first, for as long as DefaultStopWait, and closes them after.
+func within(args []string) time.Duration {
+	if line := names.Argv(names.Down); len(args) >= len(line) && slices.Equal(args[:len(line)], line) {
+		return DefaultStopWait + actWithin
+	}
+	return actWithin
+}
+
 // ranSelf is a run of skein's own command: what it wrote and its exit.
 type ranSelf func(ctx context.Context, args []string, within time.Duration) (stdout, stderr string, code int, err error)
 
@@ -119,14 +128,10 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	if ofAFleet(args) {
 		line = append(line, "--json")
 	}
-	out, errs, code, err := h.run(ctx, line, actWithin)
+	out, errs, code, err := h.run(ctx, line, within(args))
 	var agents []tui.AgentDid
 	if ofAFleet(args) {
-		if fleet, dids, ok := startAnswer(out); ok {
-			if agents, out, errs = dids, "", wordsOf(errs); h.s != nil {
-				whysOf(agents, startedWhys(h.s)(fleet, began), began)
-			}
-		}
+		agents, out, errs = h.perAgent(out, errs, began)
 	}
 	if code < 0 || err != nil && code == 0 {
 		why := "it was ended"
@@ -154,6 +159,20 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 		return tui.Did{Queued: true, Says: queued}
 	}
 	return tui.Did{OK: code == 0, Says: says, Unsure: unsure, Agents: agents}
+}
+
+// perAgent is how each agent of a fleet's start or stop that began at began
+// ended, with what is left to say of the run: out and errs as they are where the
+// run answered with none.
+func (h appHand) perAgent(out, errs string, began time.Time) (agents []tui.AgentDid, said, failed string) {
+	fleet, agents, ok := startAnswer(out)
+	if !ok {
+		return nil, out, errs
+	}
+	if h.s != nil {
+		whysOf(agents, startedWhys(h.s)(fleet, began), began)
+	}
+	return agents, "", wordsOf(errs)
 }
 
 // Pausable is what the Engine's stop would pause first, from that stop's own

@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -383,5 +384,24 @@ func TestAFleetsStopSaysWhoStayedUpAndWhy(t *testing.T) {
 	})
 	if !reflect.DeepEqual(work, []tui.Work{{Agent: "hub", Dirty: &two}, {Agent: "web"}}) {
 		t.Errorf("the work read is %+v", work)
+	}
+}
+
+// A fleet's stop may take longer than the stop's own wait for its agents, and a
+// start as long as any other run.
+//
+// What it costs when this fails: a stop that waited for a busy agent is cut off
+// as it ends, and the app says it did not finish.
+func TestTheAppOutwaitsAFleetsStop(t *testing.T) {
+	t.Parallel()
+	took := map[string]time.Duration{}
+	h := appHand{run: func(_ context.Context, args []string, within time.Duration) (string, string, int, error) {
+		took[args[1]] = within
+		return "", "", 0, nil
+	}}
+	h.Run(t.Context(), names.Argv(names.Down, "acme"))
+	h.Run(t.Context(), names.Argv(names.Up, "acme"))
+	if took["stop"] <= DefaultStopWait || took["start"] != actWithin {
+		t.Errorf("the runs may take %v, and a stop waits %v by itself", took, DefaultStopWait)
 	}
 }

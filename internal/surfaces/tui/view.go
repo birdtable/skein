@@ -110,6 +110,7 @@ const (
 	capEsc     = "esc" // the key that leaves a screen
 	wordOpen   = "open"
 	wordMove   = "move"
+	wordStart  = "start"
 	wordBack   = "back"
 	wordFleets = "fleets"
 )

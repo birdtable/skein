@@ -105,13 +105,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case warnedMsg:
 		return m.sawWarnings(msg)
 	case readMsg:
-		if m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
-			return tea.Batch(m.read(true), m.readRoster())
-		}
-		if m.screen == ScreenAgent {
-			return tea.Batch(m.read(true), m.readAgent())
-		}
-		return tea.Batch(m.read(true), m.readSince())
+		return m.readAgain()
 	case agentMsg, agentLogMsg, deedMsg:
 		return m.agentSaid(msg)
 	case sinceMsg:
@@ -138,12 +132,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.tick(msg)
 	case rosterMsg:
 		m.seeRoster(msg.roster)
-	case macMsg:
-		return m.seeMac(msg)
-	case slowMsg:
-		m.macSlow[msg.page] = slowRead{lines: msg.lines}
-	case macTickMsg:
-		return m.readMac(msg.opening)
+	case macMsg, slowMsg, macTickMsg:
+		return m.macSaid(msg)
 	case stopReadMsg:
 		return m.seeStop(msg)
 	case stoppedMsg:
@@ -165,6 +155,31 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.did(msg)
 	case enteredMsg:
 		return m.entered(msg)
+	}
+	return nil
+}
+
+// readAgain reads the world again, and what the screen on show reads beside it.
+func (m *Model) readAgain() tea.Cmd {
+	switch m.screen {
+	case ScreenStart, ScreenStarting, ScreenAgents:
+		return tea.Batch(m.read(true), m.readRoster())
+	case ScreenAgent:
+		return tea.Batch(m.read(true), m.readAgent())
+	default:
+		return tea.Batch(m.read(true), m.readSince())
+	}
+}
+
+// macSaid takes what was read for This computer.
+func (m *Model) macSaid(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case macMsg:
+		return m.seeMac(msg)
+	case slowMsg:
+		m.macSlow[msg.page] = slowRead{lines: msg.lines}
+	case macTickMsg:
+		return m.readMac(msg.opening)
 	}
 	return nil
 }
@@ -278,28 +293,7 @@ func (m *Model) open() tea.Cmd {
 	case ScreenFleets:
 		return m.openOnFleets()
 	case ScreenFleet:
-		if m.onEngine() {
-			return m.startEngine()
-		}
-		if cmd, ok := m.openEnd(); ok {
-			return cmd
-		}
-		if _, ok := m.needAt(); ok {
-			return m.openNeed()
-		}
-		if to, ok := m.opens(); ok && to == ScreenStart {
-			return m.openStart(m.fleet)
-		} else if ok && to == ScreenAgents {
-			return m.openAgents(m.fleet)
-		} else if ok && to == ScreenSettings {
-			m.openSettings()
-		} else if ok && to == ScreenRunLog {
-			return m.openRunLog()
-		} else if ok && to == ScreenMac {
-			return m.openMacPage(macEngine)
-		} else if on, _ := m.overOn(); ok && to == ScreenAgent {
-			return m.openAgentIn(m.fleet, on.run)
-		}
+		return m.openOnFleet()
 	case ScreenAgents:
 		return m.openFromTree()
 	case ScreenAgent:
@@ -317,6 +311,40 @@ func (m *Model) open() tea.Cmd {
 	case ScreenSettings:
 		return m.openSetting()
 	case ScreenNewFleet, ScreenCommands, ScreenRunLog:
+	}
+	return nil
+}
+
+// openOnFleet is ↵ on a fleet's overview.
+func (m *Model) openOnFleet() tea.Cmd {
+	if m.onEngine() {
+		return m.startEngine()
+	}
+	if cmd, ok := m.openEnd(); ok {
+		return cmd
+	}
+	if _, ok := m.needAt(); ok {
+		return m.openNeed()
+	}
+	to, ok := m.opens()
+	if !ok {
+		return nil
+	}
+	switch to {
+	case ScreenStart:
+		return m.openStart(m.fleet)
+	case ScreenAgents:
+		return m.openAgents(m.fleet)
+	case ScreenSettings:
+		m.openSettings()
+	case ScreenRunLog:
+		return m.openRunLog()
+	case ScreenMac:
+		return m.openMacPage(macEngine)
+	case ScreenAgent:
+		on, _ := m.overOn()
+		return m.openAgentIn(m.fleet, on.run)
+	default: // no row of an overview opens another screen
 	}
 	return nil
 }

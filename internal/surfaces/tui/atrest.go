@@ -113,10 +113,7 @@ func (s Soon) says(agents int) []string {
 	if len(parts) == 0 {
 		return nil
 	}
-	line := "Start brings up " + parts[0]
-	for _, p := range parts[1:] {
-		line += ", and " + p
-	}
+	line := "Start brings up " + strings.Join(parts, ", and ")
 	if s.Room == 1 {
 		line += "; 1 waits for room"
 	} else if s.Room > 1 {

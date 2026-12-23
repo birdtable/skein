@@ -127,7 +127,7 @@ func (s Since) line() string {
 	for _, p := range []struct {
 		n           int
 		what, ended string
-	}{{starts, "start", " failed"}, {len(s.Failed) - starts, other, " failed"}, {len(s.Refused), "action", " refused"}, {len(s.Exited), "agent", " exited"}} {
+	}{{starts, wordStart, " failed"}, {len(s.Failed) - starts, other, " failed"}, {len(s.Refused), "action", " refused"}, {len(s.Exited), "agent", " exited"}} {
 		if p.n > 0 {
 			parts = append(parts, many(p.n, p.what)+p.ended)
 		}
