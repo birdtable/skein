@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -91,7 +92,10 @@ func TestEachRegisteredEventHasItsGolden(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Env.PID = 4711
 	st := os.Getenv("XDG_STATE_HOME")
-	scrub := func(s string) string { return strings.ReplaceAll(s, st, "/state") }
+	// one golden for every system: the fixture's folders, however this one writes them
+	scrub := func(s string) string {
+		return scrubPath(scrubPath(s, st, "/state"), filepath.FromSlash("/data"), "/data")
+	}
 	var answers []eventAnswer
 	for _, event := range Events {
 		row, ok := eventRows[event]
@@ -145,6 +149,23 @@ func TestEachRegisteredEventHasItsGolden(t *testing.T) {
 			t.Errorf("%s answers otherwise than the golden's row %d (make goldens writes it again):\n--- got\n%s\n--- want\n%s", a.Event, i, got, w.Bytes())
 		}
 	}
+}
+
+// scrubPath is s with each path under root written under as, with '/' between
+// its parts: root as it is, and as a JSON string holds it on Windows.
+func scrubPath(s, root, as string) string {
+	seps := []string{string(filepath.Separator)}
+	if filepath.Separator == '\\' {
+		seps = []string{`\\`, `\`} // the escaped one first
+	}
+	for _, sep := range seps {
+		from := strings.ReplaceAll(root, string(filepath.Separator), sep)
+		under := regexp.MustCompile(regexp.QuoteMeta(from) + `(?:` + regexp.QuoteMeta(sep) + `[\w.-]+)*`)
+		s = under.ReplaceAllStringFunc(s, func(p string) string {
+			return as + strings.ReplaceAll(p[len(from):], sep, "/")
+		})
+	}
+	return s
 }
 
 // scrubData is d with every string scrubbed of the test's state folder.
