@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -22,7 +22,7 @@ type HookSet struct {
 }
 
 // Add reads agent's hooks in dir, on path, the PATH its session will have
-// (the roster's env PATH, or skein's own where that is ""), and notes each
+// (the roster's env PATH, or that of ctx's environment where that is ""), and notes each
 // finding. A folder that is not there yet has no hooks, and a build that
 // wired no reader reads none; a repo whose hooks could not be read is said,
 // not assumed fine.
@@ -32,7 +32,11 @@ func (s *HookSet) Add(ctx context.Context, agent, dir, path string) (unread []st
 		return nil
 	}
 	if path == "" {
-		path = os.Getenv("PATH")
+		e, err := environ.From(ctx)
+		if err != nil {
+			return []string{fmt.Sprintf("%s: its repo's hooks could not be read: %v", agent, err)}
+		}
+		path = e.Get("PATH")
 	}
 	fs, err := r.HookFindings(ctx, dir, path)
 	if errors.Is(err, spec.ErrNoFolder) {

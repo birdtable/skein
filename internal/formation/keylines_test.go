@@ -7,7 +7,7 @@ import "testing"
 // in the security class, warned elsewhere (#1780).
 func TestAnUnknownKeyIsToldWithItsLine(t *testing.T) {
 	t.Parallel()
-	head := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n# moddel = 1\n[agents]\nhub = { kind = \"b\", repo = \"acme/x\",\n  "
+	head := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n# moddel = 1\n[agents]\nhub = { kind = \"b\", repo = \"acme/x\",\n  "
 	f, err := Parse("skein.toml", []byte(head+"moddel = \"opus\" }\n"))
 	if err != nil || len(f.Unknown()) != 1 || f.Unknown()[0].Line != 8 || f.Unknown()[0].Msg != "agents.hub.moddel is not a key skein knows" {
 		t.Errorf("warned: %v %+v", err, f)
@@ -23,7 +23,7 @@ func TestAnUnknownKeyIsToldWithItsLine(t *testing.T) {
 // person who wrote the file.
 func TestAWrongTypeNamesTheKeyNotTheGoField(t *testing.T) {
 	t.Parallel()
-	_, err := Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = \"two\"\n"))
+	_, err := Parse("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = \"two\"\n"))
 	if err == nil || err.Error() != "skein.toml:4: cap: a string given for an integer" {
 		t.Errorf("refused: %v", err)
 	}

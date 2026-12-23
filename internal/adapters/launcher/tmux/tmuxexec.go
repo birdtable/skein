@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // tmuxProgram is the one program Exec runs.
@@ -85,7 +86,7 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	argv, unset := sessionEnv(argv, func() bool { return hasEnv(e) })
+	argv, unset := sessionEnv(systemArgv(argv, filepath.Separator), func() bool { return hasEnv(e) })
 	if len(argv) > 1 && argv[1] == "new-session" {
 		// new-session is the call that brings the psmux server into being, and
 		// the server owns every pane. It starts detached and broken out of the
@@ -95,6 +96,16 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 		return startServer(ctx, path, argv, unset, execTimeout(e), ExecMaxOutput)
 	}
 	return run(ctx, path, argv, unset, execTimeout(e), ExecMaxOutput)
+}
+
+// systemArgv is argv for a system whose paths are split by sep: on Windows,
+// whose folders have no mode bits and which may have no sh, a command loses
+// the words that narrow its umask (spec.Narrowed).
+func systemArgv(argv []string, sep rune) []string {
+	if sep == '\\' {
+		return spec.Unnarrowed(argv)
+	}
+	return argv
 }
 
 // hasEnv is whether e's PATH holds the env program a session's command

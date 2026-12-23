@@ -72,7 +72,7 @@ type EngineSizes struct {
 }
 
 // A DatabaseGrowth is one database's newest size and its growth a day.
-// Bytes and At are its newest read size and its day, Unread why its newest
+// Bytes and At are its newest read size and when it was measured, Unread why its newest
 // row was not read; PerDay is what it gained a day from its oldest read
 // size to its newest, over Days days, and Days is 0 where fewer than two
 // days were read, and then PerDay is unread.
@@ -99,7 +99,7 @@ func GrowthOf(rows []DatabaseSize) []DatabaseGrowth {
 		read := slices.DeleteFunc(slices.Clone(rs), func(r DatabaseSize) bool { return r.Unread != "" })
 		if len(read) > 0 {
 			first, last := read[0], read[len(read)-1]
-			g.Bytes, g.At = last.Bytes, last.Day
+			g.Bytes, g.At = last.Bytes, last.MeasuredAt
 			if g.Days = int(last.Day.Sub(first.Day) / (24 * time.Hour)); g.Days > 0 {
 				g.PerDay = (last.Bytes - first.Bytes) / int64(g.Days)
 			}

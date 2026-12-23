@@ -25,10 +25,10 @@ import (
 // in a state folder: nil keeps none, as in a test that sets none.
 var EngineJobHistory func(state string) spec.JobHistory //nolint:gochecknoglobals // the binary's wiring, as EngineRoom
 
-// JobHistoryOptions are job history's arguments: the runs started within
-// Since, 0 for every run kept, and Agent's alone where it is set.
+// JobHistoryOptions are job history's arguments: the runs started since
+// Since, as ParseSince reads it, "" for every run kept, and Agent's alone where it is set.
 type JobHistoryOptions struct {
-	Since time.Duration
+	Since string
 	Agent string
 	JSON  bool
 }
@@ -47,19 +47,23 @@ func JobHistory(ctx context.Context, d paths.Dirs, o JobHistoryOptions) int {
 	if EngineJobHistory == nil {
 		return ending.As(ending.NotReady, ui.Die("this skein keeps no job history"))
 	}
+	ask := spec.JobRunsAsk{Machine: agentrows.Machine(), Agent: o.Agent}
+	if o.Since != "" {
+		at, err := ParseSince(o.Since, time.Now())
+		if err != nil {
+			return ending.As(ending.Usage, ui.Die("%v", err))
+		}
+		ask.Since = at
+	}
 	if code := wakeForPast(ctx, d, "to read the history", o.JSON); code != 0 {
 		return code
-	}
-	ask := spec.JobRunsAsk{Machine: agentrows.Machine(), Agent: o.Agent}
-	if o.Since > 0 {
-		ask.Since = time.Now().Add(-o.Since)
 	}
 	runs, err := EngineJobHistory(d.State).JobRuns(ctx, ask)
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return ending.As(ending.NotReady, ui.Die("the job history was not read: skein is not up. %s", reasons.StartIt()))
+		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("the job history was not read: skein is not up. %s", reasons.StartIt())))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("the job history was not read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the job history was not read: %v", err)))
 	case o.JSON:
 		out := make([]jobRunJSON, 0, len(runs))
 		for _, r := range runs {

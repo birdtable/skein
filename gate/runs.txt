@@ -16,6 +16,7 @@ hatch internal/adapters/hatch
 ioreg internal/adapters/machine
 lsappinfo internal/adapters/machine
 nvidia-smi internal/adapters/machine
+orca internal/adapters/launcher/orca
 ssh internal/adapters/launcher/ssh
 superset internal/adapters/launcher/superset
 tmux internal/adapters/launcher/tmux
@@ -29,7 +30,8 @@ tmux internal/adapters/launcher/tmux
 #   hookrun            run.go and runner.go: a team hook's run[0], an absolute path from the roster's [[hook]], through go-proc (#3463, #1841)
 #   launcher/superset  run.go: the path LookPath(supersetProgram) found
 #   launcher/tmux      run.go: the path LookPath(tmuxProgram) found; job.go: a heavy job's own command, as argv (HoldJob), which on macOS is skein confine, this program, which becomes the command
-#   proc               engine.go: the Engine's program, skein-engine beside skein by its full path, started detached through go-proc where no service runs it
+#   proc               engine.go: the Engine's program, skein-engine beside skein by its full path, started detached through go-proc where no service runs it; self.go: skein itself by its full path, a command a person asked the app for;
+#                      detached.go: skein itself by its full path (os.Executable), a heavy job's run of skein job --detach, through go-proc
 #   service            service.go: the service tool go-proc/service names, of its tools only: the path LookPath found, or its fake under go test (#3452)
 #   engine/host/worker worker.go: a fleet's worker, the program by its full path the Engine is handed (skein itself), through go-proc
 #   machine            install.go: a lookup only, of the name or path its caller passes (A-15)

@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -81,6 +82,7 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 	case commit != "" && !commitSHA.MatchString(commit):
 		return spec.RunLogFile{}, fmt.Errorf("%q is not a commit: a run log is read at a commit, never at a branch's name", commit)
 	}
+	ctx = r.within(ctx)
 	if commit == "" {
 		head, err := r.head(ctx, repo)
 		if err != nil {
@@ -88,23 +90,12 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 		}
 		commit = head
 	}
-	// What the file is, without its content: the whole answer in base64 is a
-	// third larger than the file, past what gh may write for a long day's log.
-	out, err := run(ctx, repo+" "+file, "api", contentsURL(repo, file)+"?ref="+commit, "--jq", fileShape)
-	if err != nil {
-		if strings.Contains(err.Error(), "(HTTP 404)") {
-			return spec.RunLogFile{Commit: commit}, nil
-		}
-		return spec.RunLogFile{}, transient(err)
-	}
-	var v struct {
-		Type, SHA string
-		Size      int
-	}
-	if err := json.Unmarshal(out, &v); err != nil {
-		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no file: %w", file, repo, errors.Join(spec.ErrRunLogTransient, err))
-	}
+	v, found, err := r.entry(ctx, repo, file, commit)
 	switch {
+	case err != nil:
+		return spec.RunLogFile{}, err
+	case !found:
+		return spec.RunLogFile{Commit: commit}, nil
 	case v.Type != "file":
 		return spec.RunLogFile{}, fmt.Errorf("%s in %s is a %s, not a file: a run log is written only as a file", file, repo, v.Type)
 	case v.Size > wholeMost:
@@ -112,14 +103,20 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 	case !commitSHA.MatchString(v.SHA):
 		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no version: %w", file, repo, spec.ErrRunLogTransient)
 	}
-	text, err := run(ctx, repo+" "+file, "api", "-H", rawAccept, "repos/"+repo+"/git/blobs/"+v.SHA)
-	if err != nil {
-		return spec.RunLogFile{}, transient(err)
+	text, ok := r.kept.text(v.SHA)
+	if !ok {
+		b, err := run(ctx, repo+" "+file, "api", "-H", rawAccept, "repos/"+repo+"/git/blobs/"+v.SHA)
+		if err != nil {
+			return spec.RunLogFile{}, transient(err)
+		}
+		text = string(b)
+		r.kept.keepText(v.SHA, text)
 	}
+	got := spec.RunLogFile{Text: text, Version: v.SHA, Commit: commit}
 	if v.Size > spec.RunLogMost {
-		return spec.RunLogFile{Text: string(text), Version: v.SHA, Commit: commit}, past(file, repo, v.Size)
+		return got, past(file, repo, v.Size)
 	}
-	return spec.RunLogFile{Text: string(text), Version: v.SHA, Commit: commit}, nil
+	return got, nil
 }
 
 // rawAccept asks for a blob's bytes as they are.
@@ -134,17 +131,19 @@ func past(file, repo string, size int) error {
 	return fmt.Errorf("%s in %s is %d bytes, past the %d the forge writes: %w", file, repo, size, spec.RunLogMost, spec.ErrRunLogFull)
 }
 
-// fileShape is jq's cut of the contents API's answer: a folder's is a list.
-const fileShape = `if type=="array" then {type:"dir"} else {type,sha,size} end`
-
-// head is the commit repo's default branch is at.
+// head is the commit repo's default branch is at. A kept branch name that
+// the repo no longer has is asked for again.
 func (r Reader) head(ctx context.Context, repo string) (string, error) {
-	branch, err := r.DefaultBranch(ctx, repo)
+	branch, kept, err := r.branch(ctx, repo)
 	if err != nil {
 		return "", err
 	}
 	out, err := run(ctx, repo+" "+branch, "api", "repos/"+repo+"/git/ref/heads/"+url.PathEscape(branch))
 	if err != nil {
+		if kept && strings.Contains(err.Error(), "(HTTP 404)") {
+			r.kept.forgetBranch(repo)
+			return r.head(ctx, repo)
+		}
 		return "", transient(err)
 	}
 	var v struct {
@@ -176,14 +175,17 @@ func (r Reader) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error)
 	case strings.TrimSpace(p.Message) == "":
 		return "", errors.New("a run log's commit needs a message naming whose line it is")
 	}
-	branch, err := r.DefaultBranch(ctx, p.Repo)
+	ctx = r.within(ctx)
+	branch, _, err := r.branch(ctx, p.Repo)
 	if err != nil {
 		return "", err
 	}
 	base := "repos/" + p.Repo + "/git/"
-	tree, err := baseTree(ctx, p.Repo, p.Parent)
-	if err != nil {
-		return "", err
+	tree, ok := r.kept.tree(p.Repo, p.Parent)
+	if !ok {
+		if tree, err = baseTree(ctx, p.Repo, p.Parent); err != nil {
+			return "", err
+		}
 	}
 	blob, err := sendData(ctx, p, base+"blobs", map[string]any{"content": base64.StdEncoding.EncodeToString([]byte(p.Text)), "encoding": "base64"})
 	if err != nil {
@@ -201,6 +203,8 @@ func (r Reader) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error)
 	if _, err := sendData(ctx, p, base+"refs/heads/"+url.PathEscape(branch), map[string]any{"sha": commit, "force": false}); err != nil {
 		return "", err
 	}
+	r.kept.keepText(blob, p.Text)
+	r.kept.keepTree(p.Repo, commit, made)
 	return commit, nil
 }
 
@@ -301,13 +305,14 @@ func putRefused(err error, repo, file string) error {
 }
 
 // passes is what a failure that goes away says: no answer in time, a 5xx,
-// an answer cut short.
+// an answer cut short. The login's limit used up passes too, at its reset.
 var passes = regexp.MustCompile(`\(HTTP 5[0-9][0-9]\)|no answer in|unexpected end of JSON input|unexpected EOF|connection (reset|refused)|i/o timeout|TLS handshake timeout`)
 
 // transient is err marked spec.ErrRunLogTransient where its words are one
 // that passes, and err as it was otherwise.
 func transient(err error) error {
-	if err != nil && passes.MatchString(err.Error()) {
+	var used *forgelimit.UsedUp
+	if err != nil && (passes.MatchString(err.Error()) || errors.As(err, &used)) {
 		return errors.Join(spec.ErrRunLogTransient, err)
 	}
 	return err

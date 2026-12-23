@@ -18,5 +18,5 @@ const (
 // PermissionWaits are contract's.
 var PermissionWaits = contract.PermissionWaits //nolint:gochecknoglobals // a table, read only, as contract's
 
-// NeedOf is contract's NeedOf.
-func NeedOf(s contract.State, waitingFor string) (Need, bool) { return contract.NeedOf(s, waitingFor) }
+// NeedFor is contract's NeedFor, the one rule of what needs a person.
+func NeedFor(a contract.Seen) (Need, bool) { return contract.NeedFor(a) }

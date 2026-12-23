@@ -1,0 +1,1 @@
+The unreleased note on a held fleet (20261223-000500) already says that handing it over starts it again; this keeps the Engine from reading its list again at each hand-over of a fleet whose worker runs.

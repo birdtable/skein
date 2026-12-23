@@ -1,0 +1,6 @@
+body: |-
+  - On Windows, a path pasted for a new fleet arrives whole. Find and the list of agents to start take a paste too.
+  - When the Engine can't start, the app says why, and what to do where this terminal can't start it.
+  - With the Engine down, the key bar says that ↵ starts it.
+  - This computer's Data page says the day its sizes were measured; it could say 23 hours for a size a minute old.
+time: 2026-12-23T01:00:00.000000Z

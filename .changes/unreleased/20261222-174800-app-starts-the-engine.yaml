@@ -1,0 +1,3 @@
+body: |-
+  - With the Engine down, the app's first row, on Fleets and on each fleet's overview, starts it. Under it the app says how the Engine stopped and what that stops. After the start it says how long it took, when it was down and how many fleets it resumed, or why it did not start. With no agent open the app says "Engine not running", dim, since nothing needs it then.
+time: 2026-12-22T17:48:00.000000Z

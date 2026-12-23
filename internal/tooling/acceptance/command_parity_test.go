@@ -25,13 +25,13 @@ var parityActions = []string{"plan", "apply", "start", "stop", "park", "release"
 // An action ticket that moves an action onto the Write or Approvals API
 // adds its own test against its row's golden, and never edits this table.
 var parityRows = map[string][]string{
-	"plan":    {"plan"},
-	"apply":   {"up", "--apply"},
-	"start":   {"start", "builder", "--apply"},
-	"stop":    {"stop", "builder", "--apply"},
-	"park":    {"park", "builder", "--apply"},
-	"release": {"release", "builder", "--apply"},
-	"send":    {"send", "builder", "a note", "--apply"},
+	"plan":    {"fleet", "start", "-n"},
+	"apply":   {"fleet", "start", "--apply"},
+	"start":   {"agent", "start", "builder", "--apply"},
+	"stop":    {"agent", "stop", "builder", "--apply"},
+	"park":    {"agent", "pause", "builder", "--apply"},
+	"release": {"agent", "send", "--held", "builder", "--apply"},
+	"send":    {"agent", "send", "builder", "a note", "--apply"},
 	"phase":   {"phase", "paused"},
 	"job":     {"job", "heavy-test", "--", "true"},
 	"answer":  {"answer", "d-1", "yes"},
@@ -145,7 +145,10 @@ var (
 	parityTime = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)`)
 	parityPid  = regexp.MustCompile(`"pid":\d+`)
 	parityNote = regexp.MustCompile(`\bsend-[0-9a-f]{8}\b`)
-	parityHHMM = regexp.MustCompile(`\b\d\d:\d\dZ\b`)
+	// parityCount is the count line a command opens on, whose figures wait on
+	// whether a round has put its reading yet: cmd's tests hold its words.
+	parityCount = regexp.MustCompile(`(?m)^tidy   .*\n(picked by .*\n)?\n`)
+	parityHHMM  = regexp.MustCompile(`\b\d\d:\d\dZ\b`)
 	// a chained line's digest and hashes cover its time and machine, so
 	// they move with each run; its seq is the row's own, and a first line's
 	// prev_hash, Genesis, is the same on every run: both are kept
@@ -157,7 +160,7 @@ var (
 // line's hashes named instead of their values, which move with each run.
 func parityRow(action string, args []string, r clitest.Result, ledger []string, env map[string]string) string {
 	s := fmt.Sprintf("action %s\nrun    skein %s\nexit   %d\n--- stdout\n%s--- stderr\n%s--- ledger\n", action, strings.Join(args, " "), r.Code,
-		banner.ReplaceAllString(r.Stdout, ""), r.Stderr)
+		parityCount.ReplaceAllString(banner.ReplaceAllString(r.Stdout, ""), ""), r.Stderr)
 	for _, l := range ledger {
 		s += l + "\n"
 	}

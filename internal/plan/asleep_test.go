@@ -88,10 +88,10 @@ func TestAnIdleAgentIsStoodDownAtItsIdleTimeout(t *testing.T) {
 	}
 }
 
-// An asleep hold is the watch's, not a person's: up --apply, which
+// An asleep hold is the watch's, not a person's: up, which
 // lets every person's stop go, leaves it, and start NAME lets it go.
 //
-// What it costs when this fails: the next up --apply wakes every agent the
+// What it costs when this fails: the next up wakes every agent the
 // night's watch put to sleep.
 func TestUpLeavesAnAgentAsleep(t *testing.T) {
 	holds := HoldsIn(&holdfake.Holds{}, "acme")
@@ -105,7 +105,7 @@ func TestUpLeavesAnAgentAsleep(t *testing.T) {
 		t.Fatalf("%+v %v", h, err)
 	}
 	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || !slices.Equal(out, []string{"hub"}) {
-		t.Errorf("up --apply: %v %v", out, err)
+		t.Errorf("up: %v %v", out, err)
 	}
 	if out, err := holds.ReleaseStopped(t.Context(), []string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
 		t.Errorf("start builder-1: %v %v", out, err)
@@ -148,7 +148,7 @@ func TestApplyHandsASleepToItsDep(t *testing.T) {
 
 // A dead pane of an on-demand agent, or one asleep, is closed and the
 // agent left down, however its process ended: /exit, or a kill with a
-// conversation to resume. Only skein start starts it.
+// conversation to resume. Only skein agent start starts it.
 //
 // What it costs when this fails: every round restarts an agent nobody asked
 // for, and sleep wakes it a round after it was put down.
@@ -165,9 +165,9 @@ func TestADeadPaneOfAnOnDemandAgentIsClosedNotRestarted(t *testing.T) {
 			if got := actions(p); got != "sleep builder-1" || !strings.Contains(p.Actions[0].Reason, "leaves it down") {
 				t.Errorf("exit %d, asleep %v: %s %q", *o.Exit, asleep, got, p.Actions[0].Reason)
 			}
-			a.OnDemand, a.Asleep = false, false // skein start
+			a.OnDemand, a.Asleep = false, false // skein agent start
 			if got := actions(Make(ctx, World{Project: "acme", Agents: []Agent{a}, Observed: map[string]Observed{a.Name: o}}, guards(9), t0)); got != "restart builder-1" {
-				t.Errorf("exit %d, skein start: %s", *o.Exit, got)
+				t.Errorf("exit %d, skein agent start: %s", *o.Exit, got)
 			}
 		}
 	}
@@ -196,7 +196,7 @@ func TestAStopHeldAgentThatSettledIsClosedEvenWhenKept(t *testing.T) {
 		for i, a := range c.agents {
 			obs[a.Name] = Observed{Held: true, State: contract.Working, Session: "w"}
 			if a.Name == c.stop {
-				c.agents[i].Stopped = "skein stop"
+				c.agents[i].Stopped = "skein agent stop"
 				obs[a.Name] = held
 			}
 		}

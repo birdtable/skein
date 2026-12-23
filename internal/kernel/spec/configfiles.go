@@ -56,13 +56,16 @@ type KeyLines interface {
 }
 
 // MachineFile is machine.toml as the roster's own reads take it: what the
-// config tree checks of it and its [clones]. A reader of the rest of the
-// file names the machine file's own type, which fills this.
+// config tree checks of it, its [clones] and its launcher. A reader of the
+// rest of the file names the machine file's own type, which fills this.
 type MachineFile interface {
 	// MachineCap is [cap], nil when it is not set.
 	MachineCap() *int
 	// MachineClones is [clones]: each repo's main clone on this machine.
 	MachineClones() map[string]string
+	// MachineLauncher is [launcher]'s launcher of this machine, over the
+	// roster's, "" where it names none.
+	MachineLauncher() string
 	// MachineUnknown is each key the file holds that skein does not know.
 	MachineUnknown() []keyclass.Unknown
 	// StatusTimeout is [git] status_timeout as written, the time it is

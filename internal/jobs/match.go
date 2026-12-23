@@ -7,7 +7,6 @@ package jobs
 import (
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -135,7 +134,7 @@ func Needs(jobs map[string]machine.Job, command string) []Need {
 	find := func(words []string) (string, bool) { return fewest(jobs, names, words) }
 	parts, err := gate.Commands(cmd)
 	if err != nil {
-		if wrapped(cmd) || ownsSlot(strings.Fields(cmd)) {
+		if wrapped(cmd) || ownsSlot(jobs, strings.Fields(cmd)) {
 			return nil
 		}
 		text := withoutHeredocs(cmd)
@@ -148,7 +147,7 @@ func Needs(jobs map[string]machine.Job, command string) []Need {
 	looked := lookups(cmd)
 	for _, w := range parts {
 		c := strings.Join(w, " ")
-		if wrapped(c) || ownsSlot(w) {
+		if wrapped(c) || ownsSlot(jobs, w) {
 			continue
 		}
 		if n, ok := find(w); ok {
@@ -230,11 +229,17 @@ func carried(jobs map[string]machine.Job, command string) (string, Need, bool) {
 		return "", Need{}, false
 	}
 	for _, w := range parts {
-		if !wrapped(strings.Join(w, " ")) || len(w) < 5 || w[3] != "--" {
+		dash := slices.Index(w, "--")
+		if !wrapped(strings.Join(w, " ")) || dash < 3 || dash == len(w)-1 {
 			continue
 		}
-		if n, ok := Outside(jobs, w[2], w[4:]); ok {
-			return w[2], n, true
+		at := slices.IndexFunc(w[2:dash], func(a string) bool { return !strings.HasPrefix(a, "-") })
+		if at < 0 {
+			continue // no job named, which skein job refuses itself
+		}
+		name := w[2+at] // the first word that is no flag: skein job's own may come before it
+		if n, ok := Outside(jobs, name, w[dash+1:]); ok {
+			return name, n, true
 		}
 	}
 	return "", Need{}, false
@@ -242,131 +247,12 @@ func carried(jobs map[string]machine.Job, command string) (string, Need, bool) {
 
 // excepted is whether one of j's except patterns matches the command
 // words: j takes no slot for it, whatever its commands match.
-func excepted(j machine.Job, words []string) bool {
-	for _, p := range j.Except {
-		if Rule(p, words) {
-			return true
-		}
-	}
-	return false
-}
+func excepted(j machine.Job, words []string) bool { return anyRule(j.Except, words) }
 
-// SelfTaking are the make goals whose own recipe takes the machine's slot
-// through skein job (the Makefile's $(CHECKJOB)). Wrapped in skein job, one
-// holds a slot while its gates wait behind it for another, and two wrapped
-// at once hold both, each waiting on the other. A repo test holds
-// the list to the Makefile.
-func SelfTaking() []string {
-	return []string{"check", "check-all", "verify", "release", "release-mac"}
-}
-
-// SlotFree are the make goals that take no slot at all (the operator's
-// budgets): a branch push's check-fast runs in seconds, and a job's
-// commands that match it ask no wrapper. A repo test holds that none runs
-// $(CHECKJOB).
-func SlotFree() []string {
-	return []string{"check-fast"}
-}
-
-// makeArg are make's flags that take the next word as their value.
-var makeArg = []string{"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--include-dir", "--old-file", "--new-file", "--what-if"}
-
-// TaskSelfTaking is SelfTaking for skein's Taskfile, which replaces the
-// Makefile: pre-push (the hook's), check, verify and release-mac take
-// the check slot, and heavy-test where they need it, themselves. With
-// TaskSlotFree and TaskHeavyTaking, a test of the gate's holds each to a
-// Taskfile task.
-func TaskSelfTaking() []string { return []string{"pre-push", "check", "verify", "release-mac"} }
-
-// TaskSlotFree is SlotFree for the Taskfile: pre-commit takes no slot.
-func TaskSlotFree() []string { return []string{"pre-commit"} }
-
-// TaskHeavyTaking is HeavyTaking for the Taskfile: the members that take
-// heavy-test themselves when no caller holds it. None does since the browser
-// members left; the hold is the tiers' (held).
-func TaskHeavyTaking() []string { return nil }
-
-// taskArg are go-task's flags that take the next word as their value.
-func taskArg() []string {
-	return []string{"-d", "--dir", "-t", "--taskfile", "-o", "--output", "-C", "--concurrency", "-I", "--interval", "--sort"}
-}
-
-// taskWords is what follows go-task's name in a run of it, task ... or go
-// tool [-modfile <f>] task ..., and false for any other command.
-func taskWords(words []string) ([]string, bool) {
-	if len(words) == 0 {
-		return nil, false
-	}
-	if filepath.Base(words[0]) == "task" {
-		return words[1:], true
-	}
-	if filepath.Base(words[0]) != "go" {
-		return nil, false
-	}
-	i := 1
-	if i+1 < len(words) && words[i] == "-C" {
-		i += 2
-	}
-	if i >= len(words) || words[i] != "tool" {
-		return nil, false
-	}
-	for i++; i < len(words); i++ {
-		switch w := words[i]; {
-		case w == "task":
-			return words[i+1:], true
-		case w == "-modfile":
-			i++
-		case !strings.HasPrefix(w, "-"):
-			return nil, false
-		}
-	}
-	return nil, false
-}
-
-// taskGoal is a run of go-task with a task in goals.
-func taskGoal(words, goals []string) bool {
-	rest, ok := taskWords(words)
-	if !ok {
-		return false
-	}
-	for i := 0; i < len(rest); i++ {
-		switch w := rest[i]; {
-		case slices.Contains(taskArg(), w):
-			i++
-		case strings.HasPrefix(w, "-"), strings.Contains(w, "="):
-		case slices.Contains(goals, w):
-			return true
-		}
-	}
-	return false
-}
-
-// takesOwn is a make run with a goal in SelfTaking or SlotFree, or a go-task
-// run with one in TaskSelfTaking or TaskSlotFree: it takes its slot itself,
-// or needs none, so it needs no wrapper and must not have one.
-func takesOwn(words []string) bool {
-	if taskGoal(words, TaskSelfTaking()) || taskGoal(words, TaskSlotFree()) {
-		return true
-	}
-	if len(words) == 0 || filepath.Base(words[0]) != "make" {
-		return false
-	}
-	for i := 1; i < len(words); i++ {
-		switch w := words[i]; {
-		case slices.Contains(makeArg, w):
-			i++
-		case strings.HasPrefix(w, "-"), strings.Contains(w, "="):
-		case slices.Contains(SelfTaking(), w), slices.Contains(SlotFree(), w):
-			return true
-		}
-	}
-	return false
-}
-
-// wrapsOwn is the first part of command that runs a SelfTaking make goal
-// inside skein job, "" for none: the wrapper's slot is the one its gates
-// then wait behind.
-func wrapsOwn(command string) string {
+// wrapsOwn is the first part of command that takes its slot itself (ownsSlot)
+// and runs inside skein job, "" for none: the wrapper's slot is the one its
+// gates then wait behind.
+func wrapsOwn(jobs map[string]machine.Job, command string) string {
 	parts, err := gate.Commands(strings.TrimSpace(command))
 	if err != nil {
 		return ""
@@ -384,7 +270,7 @@ func wrapsOwn(command string) string {
 			continue
 		}
 		for _, n := range nested {
-			if ownsSlot(n) {
+			if ownsSlot(jobs, n) {
 				return strings.Join(n, " ")
 			}
 		}
@@ -540,7 +426,7 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 	if in.ToolName != "Bash" {
 		return nil, false
 	}
-	if part := wrapsOwn(in.ToolInput.Command); part != "" {
+	if part := wrapsOwn(jobs, in.ToolInput.Command); part != "" {
 		return deny(fmt.Sprintf("skein: %s takes the machine's slot itself. Run it bare, without skein job: wrapped, it holds a slot while its gates wait behind it for another", part))
 	}
 	if name, n, ok := carried(jobs, in.ToolInput.Command); ok {
@@ -559,7 +445,7 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 	if !ok {
 		return nil, false
 	}
-	why := fmt.Sprintf("skein: %s needs %s. %s", part, slotOf(jobs, name), runAs(jobs, skein, in.ToolInput.Command, needs))
+	why := fmt.Sprintf("skein: %s needs %s. %s. %s", part, slotOf(jobs, name), outlasts, runAs(jobs, skein, in.ToolInput.Command, needs))
 	if n := needs[0]; n.Unread != "" {
 		why = fmt.Sprintf("skein: this line can't be read as a shell line (%s), so its text is matched, and this in it is held for %s: %s. If the line runs that, run it under %s job %s, as a command of its own; if it only names it, rewrite what can't be read",
 			n.Unread, slotOf(jobs, n.Job), n.Part, skein, n.Job)
@@ -579,6 +465,10 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 	}
 	return deny(why)
 }
+
+// outlasts is the deny's word for a run its tool call would cut: 53 gates
+// ended at Claude Code's 600 s in one night, each run again for a verdict.
+const outlasts = "A run that may outlast this call takes --detach after the job's name, and skein job wait <id> reads how it ended"
 
 // slotOf names the slot job name takes as the hook and skein job say it:
 // its own, or its pool's.
@@ -613,37 +503,4 @@ func deny(why string) ([]byte, bool) {
 		return nil, false
 	}
 	return b, true
-}
-
-// HeavyTaking are the make goals whose own recipe takes the machine's
-// heavy-test slot through skein job (the Makefile's $(HEAVY)), or runs one
-// that does. Wrapped in skein job heavy-test, the recipe's own job queues
-// behind the wrapper that holds the slot, and waits until a person stops it
-// (a drain's proof found it). verify, which runs them, is in
-// SelfTaking.
-func HeavyTaking() []string {
-	return []string{"e2e", "e2e-chromium", "e2e-chromium-run", "smoke", "smoke-run", "parity", "parity-run"}
-}
-
-// ownsSlot is a make or go-task run that needs no wrapper and must not have
-// one: a goal in SelfTaking (takesOwn) or in HeavyTaking, or their Task lists.
-func ownsSlot(words []string) bool {
-	return takesOwn(words) || makeGoal(words, HeavyTaking()) || taskGoal(words, TaskHeavyTaking())
-}
-
-// makeGoal is a make run with a goal in goals.
-func makeGoal(words, goals []string) bool {
-	if len(words) == 0 || filepath.Base(words[0]) != "make" {
-		return false
-	}
-	for i := 1; i < len(words); i++ {
-		switch w := words[i]; {
-		case slices.Contains(makeArg, w):
-			i++
-		case strings.HasPrefix(w, "-"), strings.Contains(w, "="):
-		case slices.Contains(goals, w):
-			return true
-		}
-	}
-	return false
 }

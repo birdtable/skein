@@ -32,7 +32,7 @@ const rosterFetchAge = 5 * time.Minute
 // read when a reading failed. A roster in no clone, or in one whose origin
 // sets no default branch, has nothing to be behind, and says nothing; any
 // other failure is unread, never "in step" (R5). Which clone is a roster's
-// is rosterLag's. A clean clone the round could fast-forward is named with
+// is rosterLag's. A clone the round could fast-forward is named with
 // the round's own refusal where it has one (ffRefusal), so status never
 // says the round moves a clone it refuses. f is nil for a roster
 // that does not load, read as rosterLag reads one. fetch is the watch's,
@@ -44,12 +44,36 @@ func rosterBehind(ctx context.Context, d paths.Dirs, f *formation.Formation, fil
 	if clone == "" || l.Behind == 0 {
 		return "", unread
 	}
+	return behindOrRefused(ctx, d, f, clone, l), ""
+}
+
+// rosterStated is rosterBehind's line for status, which also names a change
+// of the clone's own once the clone is in step: a fast-forward leaves one
+// where it is, and what skein runs then differs from what was pushed. check
+// and doctor do not say it, since a person runs them on the roster they are
+// writing.
+func rosterStated(ctx context.Context, d paths.Dirs, f *formation.Formation) (line, unread string) {
+	clone, l, unread := rosterLag(ctx, d, f, f.Path(), false)
+	switch {
+	case clone == "":
+		return "", unread
+	case l.Behind > 0:
+		return behindOrRefused(ctx, d, f, clone, l), ""
+	case len(l.Dirty) > 0:
+		return fmt.Sprintf("roster differs from origin/%s here: %s", l.Default, l.Edits()), ""
+	}
+	return "", ""
+}
+
+// behindOrRefused is the line for the clone behind at l: the round's own refusal of
+// one it could fast-forward, else behindLine's.
+func behindOrRefused(ctx context.Context, d paths.Dirs, f *formation.Formation, clone string, l gitread.Lag) string {
 	if f != nil && l.FastForward() {
 		if why := ffRefusal(ctx, d, f, clone); why != "" {
-			return refusedLine(clone, l, why), ""
+			return refusedLine(clone, l, why)
 		}
 	}
-	return behindLine(clone, l, ""), ""
+	return behindLine(clone, l, "")
 }
 
 // rosterLag is the roster at file's clone and its Lag, as rosterBehind
@@ -101,7 +125,8 @@ func rosterLag(ctx context.Context, d paths.Dirs, f *formation.Formation, file s
 // behindLine is the line naming l's lag and why it is not applied: a
 // diverged clone as diverged, with anything else in the way; a clone
 // behind with what is in the way, failed, what failed in the fast-forward,
-// or, clean, that the watch fast-forwards it and the line that applies it.
+// or, with nothing in the way, that the watch fast-forwards it and the line
+// that applies it.
 func behindLine(clone string, l gitread.Lag, failed string) string {
 	if failed != "" {
 		failed = "the fast-forward failed: " + failed
@@ -113,7 +138,8 @@ func behindLine(clone string, l gitread.Lag, failed string) string {
 // would not: nothing failed, since nothing ran.
 func refusedLine(clone string, l gitread.Lag, why string) string { return lagLine(clone, l, why) }
 
-// lagLine is behindLine's words, with why in place of the clean clone's.
+// lagLine is behindLine's words, with why0 in place of those for a clone with
+// nothing in the way.
 func lagLine(clone string, l gitread.Lag, why0 string) string {
 	if l.Diverged() {
 		line := fmt.Sprintf("roster has diverged from origin/%s (%d ahead, %d behind), not applied", l.Default, l.Ahead, l.Behind)
@@ -128,7 +154,11 @@ func lagLine(clone string, l gitread.Lag, why0 string) string {
 	case why0 != "":
 		why = why0
 	default:
-		why = fmt.Sprintf("its checkout is clean, and the watch fast-forwards it at its next round, or git -C %s merge --ff-only origin/%s applies them now", clone, l.Default)
+		state := "its checkout is clean"
+		if edits := l.Edits(); edits != "" {
+			state = edits + ", which the incoming commits do not touch"
+		}
+		why = fmt.Sprintf("%s, and the watch fast-forwards it at its next round, or git -C %s merge --ff-only origin/%s applies them now", state, clone, l.Default)
 	}
 	return fmt.Sprintf("roster is %s behind origin/%s, not applied: %s (%s)", plural(l.Behind, "commit", "commits"), l.Default, why, newest(l.Commits))
 }
@@ -156,7 +186,7 @@ func rosterUnread(why string) string {
 // behind, and Unread, a reading that failed. For a clone left behind, Why
 // is what kept it, without the counts and commits each round changes, so
 // rounds with one cause read alike (a changed tracked path is named in
-// it), InWay the untracked files a failed merge would have overwritten,
+// it), InWay the paths of the clone's own the merge waits on,
 // and Clone and Default the clone and origin's default branch.
 type rosterStep struct {
 	Applied, Line, Unread string
@@ -165,18 +195,20 @@ type rosterStep struct {
 }
 
 // rosterStepOf is the watch's step on f's roster clone, after its fetch
-// (#657): a clean clone behind its origin's default branch is
+// (#657): a clone behind its origin's default branch, with nothing of its
+// own where the incoming commits write (gitread.Lag.InWay), is
 // fast-forwarded through GitWrite, the roster's own clone and nothing
 // else, and what it applied is logged to runs.jsonl; the round's reread
-// then runs on the new roster. A diverged or dirty clone, one ffRefusal
-// refuses, or one whose fast-forward fails, is left as it is and named,
-// as rosterBehind names it.
+// then runs on the new roster. A change the commits do not touch stays as it
+// is. A diverged clone, one with something in the way, one ffRefusal
+// refuses, or one whose fast-forward fails, is left as it is and named, as
+// rosterBehind names it.
 func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by string) rosterStep {
 	clone, l, unread := rosterLag(ctx, d, f, f.Path(), true)
 	if clone == "" || l.Behind == 0 {
 		return rosterStep{Unread: unread}
 	}
-	s := rosterStep{Clone: clone, Default: l.Default}
+	s := rosterStep{Clone: clone, Default: l.Default, InWay: l.InWay()}
 	left := func(line, why string) rosterStep {
 		s.Line, s.Why = line, why
 		return s
@@ -195,10 +227,11 @@ func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by 
 		why := "its git folder could not be read: " + err.Error()
 		return left(behindLine(clone, l, why), "the fast-forward failed: "+why)
 	}
-	// read again just before the merge: still on its branch, clean, and an
-	// ancestor of origin's, as it was read above (#663's review)
+	// read again just before the merge: still on its branch, nothing in the
+	// way, and an ancestor of origin's, as it was read above (#663's review)
 	now, err := gitread.LagOf(ctx, clone)
 	if err == nil && now.Behind == l.Behind && !now.FastForward() {
+		s.InWay = now.InWay()
 		return left(behindLine(clone, now, ""), now.Why()) // l was kept from before a person's change, which moves no git file
 	}
 	if err != nil || !now.FastForward() || now.Behind != l.Behind {
@@ -217,7 +250,7 @@ func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by 
 		if errors.Is(err, workspace.ErrLocked) {
 			why += ", the roster is fast-forwarded at a later round"
 		}
-		s.InWay = untrackedInTheWay(why)
+		s.InWay = namedInTheWay(why)
 		first, _, _ := strings.Cut(why, "\n")
 		return left(behindLine(clone, l, why), "the fast-forward failed: "+strings.TrimSuffix(first, ":"))
 	}
@@ -225,8 +258,8 @@ func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by 
 	return s
 }
 
-// ffRefusal is why the round does not fast-forward f's roster clone, clean
-// and behind: one an agent works in (agentsClone), or one whose own config
+// ffRefusal is why the round does not fast-forward f's roster clone, behind
+// and with nothing in the way: one an agent works in (agentsClone), or one whose own config
 // names a program a checkout runs, which would run as the watch's user and
 // is refused as a fetch refuses its programs (#237; #663's proof ran a
 // filter.<name>.smudge). "" when the round moves it. The round and every

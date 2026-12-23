@@ -21,7 +21,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"code.cloudfoundry.org/bytefmt"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
@@ -83,7 +82,8 @@ type Config struct {
 	// Linux machine (systemd-inhibit) from idle sleep while any skein session
 	// on it runs; "" or "off" leaves sleep to the system.
 	HoldAwake string `toml:"hold_awake"`
-	// Unknown are the keys the file holds that skein does not know, outside
+	// Unknown are the keys the file holds that a coming release refuses
+	// (goingKeys), and those that skein does not know, outside
 	// the security class: read past, and told as warnings by check, so one
 	// written for a newer skein does not stop every project here.
 	Unknown []keyclass.Unknown `toml:"-"`
@@ -91,7 +91,7 @@ type Config struct {
 	// the forge's program, which every fleet's agents share a quota of
 	//.
 	Forge Forge `toml:"forge"`
-	// Launcher is [launcher]: the ssh launcher and the host it reaches,
+	// Launcher is [launcher]: this machine's launcher, or ssh and its host,
 	// which only the machine's owner chooses, never a roster.
 	Launcher Launcher `toml:"launcher"`
 	// Engine is [engine]: the Engine's start again after it dies.
@@ -352,7 +352,7 @@ type Disk struct {
 	// absolute path.
 	Watch []string `toml:"watch"`
 	// PruneEvery is how often the Engine prunes every project's agents'
-	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
+	// folders, as skein prune does; unset is DefaultPruneEvery.
 	PruneEvery string `toml:"prune_every"`
 	// PruneFloorEvery is how often it prunes again while the disk is below
 	// available, where a start or a job waits; unset is
@@ -477,11 +477,20 @@ type Job struct {
 	// is given, so GOMAXPROCS = "${SKEIN_CORES}" keeps go to the job's
 	// cores. skein sets no tool's variable of its own. Unset, nothing.
 	Env map[string]string `toml:"env"`
-	// QuickPackages is the most packages a go test run may name and still
-	// take no slot: skein job runs it at once, beside whatever holds the
-	// slots, since a few packages' tests are seconds of CPU. A pattern that
-	// reaches the tree (./...), -race, -fuzz and -bench are never quick.
-	// Unset (0) leaves every run in the queue.
+	// Own are the commands, as Commands are, that take a slot themselves,
+	// through a skein job of their own: one needs no wrapper from any job,
+	// and wrapped it would hold a slot while it waits for another, so the
+	// hook lets it through bare and refuses it wrapped. Unset, none does.
+	Own []string `toml:"own"`
+	// Quick are the commands, as Commands are, that skein job runs at once
+	// and with no slot, beside whatever holds them: seconds of CPU, for
+	// which a queue costs minutes. QuickExcept are those of them that wait
+	// for a slot all the same. Unset, every run waits.
+	Quick       []string `toml:"quick"`
+	QuickExcept []string `toml:"quick_except"`
+	// QuickPackages is Quick as it was, read until v0.7 where Quick is unset
+	// (goingKeys says so): the most packages a go test run may name and
+	// still take no slot.
 	QuickPackages int `toml:"quick_packages"`
 	// Shell runs every command of this job through the caller's $SHELL,
 	// interactive, so the functions and aliases its startup files define
@@ -791,6 +800,11 @@ func readKeyPaths(b []byte) keyPaths {
 	return out
 }
 
+// workerKeys are the keys that set a fleet's worker process, which is gone:
+// each is read past with a warning of its own, since refusing the file for it
+// would take the accounts, guards and jobs beside it out of force.
+var workerKeys = []string{"engine.worker_memory", "engine.worker_gc", "engine.worker_profile"} //nolint:gochecknoglobals // a constant set
+
 // ParseConfig is machine.toml's bytes, read and checked. path is for the
 // errors only.
 func ParseConfig(path string, b []byte) (Config, error) {
@@ -810,6 +824,10 @@ func ParseConfig(path string, b []byte) (Config, error) {
 			row, _ := e.Position()
 			if strings.Join(k, ".") == "guards.account_threshold" {
 				errs = append(errs, fmt.Errorf("%s:%d: guards.account_threshold was removed in v0.1.3; use account_reserve, the share of a window at which every account is full (95 unless set), and delete the old key", path, row))
+				continue
+			}
+			if key := strings.Join(k, "."); slices.Contains(workerKeys, key) {
+				unknown = append(unknown, keyclass.Unknown{Line: row, Msg: key + " does nothing any more: a fleet's rounds run inside the Engine. Delete the line."})
 				continue
 			}
 			msg := strings.Join(k, ".") + " is not a key skein knows"
@@ -860,6 +878,7 @@ func ParseConfig(path string, b []byte) (Config, error) {
 	if c.Skein.Path != "" && !filepath.IsAbs(c.Skein.Path) {
 		return Config{}, fmt.Errorf("%s: [skein] path %q is not an absolute path", path, c.Skein.Path)
 	}
+	c.Unknown = append(c.Unknown, c.goingKeys(b)...)
 	return c, nil
 }
 
@@ -990,6 +1009,7 @@ func (c Config) checkJobs() []error {
 			}
 		}
 		errs = append(errs, checkProves(name, j.Proves)...)
+		errs = append(errs, checkSlotRules(name, j)...)
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
 				if err := bashRule(r); err != nil {
@@ -1166,14 +1186,14 @@ func (n *Notify) Durations() (stall, wait time.Duration) {
 	return stall, wait
 }
 
-// LauncherSSH is the one launcher machine.toml chooses: ssh, to a machine
+// LauncherSSH is the launcher only machine.toml chooses: ssh, to a machine
 // of the person's own. It is opt-in, never a default, and skein never
 // listens (the operator, 6 Dec, #188).
 const LauncherSSH = "ssh"
 
-// Launcher is [launcher]: kind = "ssh" and the host ssh reaches, as the
-// person's own ssh config names it. Unset is no ssh launcher. A roster
-// never sets it: the roster's launcher key takes the others.
+// Launcher is [launcher]: this machine's own launcher, over the roster's
+// (launcher.go), or kind = "ssh" and the host ssh reaches, as the person's
+// own ssh config names it, which a roster never sets.
 type Launcher struct {
 	Kind string `toml:"kind"`
 	Host string `toml:"host"`
@@ -1183,25 +1203,8 @@ type Launcher struct {
 // it.
 func (l Launcher) SSH() (string, bool) { return l.Host, l.Kind == LauncherSSH }
 
-// check is what is wrong with [launcher], nil for nothing: a kind other
-// than ssh, which is the roster's to choose, an ssh launcher with no host,
-// and a host ssh would read as an option or that holds a space.
-func (l Launcher) check() error {
-	switch {
-	case l.Kind == "" && l.Host == "":
-		return nil
-	case l.Kind != LauncherSSH:
-		return fmt.Errorf("launcher.kind %q: machine.toml's [launcher] chooses ssh only; tmux, superset and claude are the roster's launcher key", l.Kind)
-	case l.Host == "":
-		return errors.New("launcher.host is not set: the ssh launcher needs the host it reaches")
-	case strings.HasPrefix(l.Host, "-") || strings.ContainsFunc(l.Host, unicode.IsSpace):
-		return fmt.Errorf("launcher.host %q is not a host: it begins with a dash or holds a space", l.Host)
-	}
-	return nil
-}
-
 // Floor is [floor], the policy floor's managed file.
-// Write lets setup --apply write it at the runtime's admin location,
+// Write lets setup write it at the runtime's admin location,
 // where the person running skein may already write (operator, 6 Dec: "build
 // the managed-settings writer OFF by default, turned on per machine by a
 // machine.toml key. Without the key, skein reports what it would write and

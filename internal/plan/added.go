@@ -7,21 +7,21 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// NoTrustLine is what the plan says --apply does about a folder the runtime
+// NoTrustLine is what the plan says a start does about a folder the runtime
 // has not trusted when skein.toml's trust_folders is false.
-const NoTrustLine = "trust_folders is false in skein.toml, so --apply writes no trust and a person answers the dialog"
+const NoTrustLine = "trust_folders is false in skein.toml, so a start writes no trust and a person answers the dialog"
 
 // UntrustedLine is the plan's line for act, a start whose folder's root its
-// home has not trusted: what --apply does about it. refusal is why the home's
+// home has not trusted: what its start does about it. refusal is why the home's
 // file would not be written, "" when it can; write names the write, as
 // ", setting ..." or ""; trusts false is trust_folders off.
 func UntrustedLine(act Action, root, refusal, write string, trusts bool) string {
-	then := "--apply trusts it first" + write + " (once per clone)"
+	then := "the start trusts it first" + write + " (once per clone)"
 	switch {
 	case !trusts:
 		then = NoTrustLine
 	case refusal != "":
-		then = "--apply refuses this start, since " + refusal
+		then = "this start is refused, since " + refusal
 	}
 	return fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: %s", act.Agent, act.Home, root, then)
 }
@@ -30,7 +30,7 @@ func UntrustedLine(act Action, root, refusal, write string, trusts bool) string 
 // the folder each start is made in (R1), as rt names the write. adds says
 // what a start of agent in home hands the runtime, and the root its folder's
 // own trust covers; refusal is why the home's file would not be written, ""
-// when it can. trusts false is trust_folders off: the line says --apply
+// when it can. trusts false is trust_folders off: the line says a start
 // leaves the dialog to a person. Each write is said once.
 func AddedTrusts(ctx context.Context, rt spec.Runtime, p Plan, adds func(agent, home string) (root string, dirs []string), refusal func(home string) string, trusts bool) []string {
 	t, ok := rt.(spec.AddedTruster)
@@ -50,12 +50,12 @@ func AddedTrusts(ctx context.Context, rt spec.Runtime, p Plan, adds func(agent, 
 				continue
 			}
 			said[write] = true
-			then := "--apply trusts it first, setting " + write
+			then := "the start trusts it first, setting " + write
 			switch why := refusal(act.Home); {
 			case !trusts:
 				then = NoTrustLine
 			case why != "":
-				then = "--apply refuses this start, since " + why
+				then = "this start is refused, since " + why
 			}
 			out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, a directory this start adds: %s", act.Agent, act.Home, key, then))
 		}
@@ -92,7 +92,7 @@ func Unaccepted(ctx context.Context, rt spec.Runtime, p Plan, agents []Agent) []
 
 // MovesOffLine is what the plan says about an account switch while the
 // machine's approve_moves is off: the runtime's dialog may appear.
-const MovesOffLine = "approve_moves is off in machine.toml, so --apply approves no account moves and a switch of account may hold a session at the account dialog until a person answers"
+const MovesOffLine = "approve_moves is off in machine.toml, so a start approves no account moves and a switch of account may hold a session at the account dialog until a person answers"
 
 // UnapprovedMoves is a line for each home a start of p runs in whose
 // runtime has account moves to approve, once per home: what an apply writes
@@ -115,7 +115,7 @@ func UnapprovedMoves(ctx context.Context, rt spec.Runtime, p Plan, approves bool
 		}
 		said[act.Home] = true
 		if n := m.UnapprovedMoves(ctx, act.Home); n > 0 {
-			out = append(out, fmt.Sprintf("%s: --apply approves %d moves between the accounts home %s has known, in the runtime's own file, so a switch of account holds no session at the account dialog", act.Agent, n, act.Home))
+			out = append(out, fmt.Sprintf("%s: its start approves %d moves between the accounts home %s has known, in the runtime's own file, so a switch of account holds no session at the account dialog", act.Agent, n, act.Home))
 		}
 	}
 	return out

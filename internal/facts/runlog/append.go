@@ -26,11 +26,18 @@ type Entry struct {
 	// Team and Who are the team whose folder the line goes to where its
 	// day's log is there, and the agent whose line it is: a held line's.
 	Team, Who string
+	// Why is what kept a held line from being written as it came, "" for one
+	// held for its writer's next turn, and Held when it was kept.
+	Why  string
+	Held time.Time
 	// Once is a kept line, met in passing: not tried again after a
 	// failure that passes, which must not spend the new line's time, and
 	// not written where its file already holds it, since the try that kept
 	// it may have landed.
 	Once bool
+	// Read, where set, is File as the caller has just read it at the
+	// branch's head: the first try writes over it and does not read again.
+	Read *spec.RunLogFile
 	// Wrote, where set, is told the file the lines went to: File, or a
 	// further file of its day where File was full.
 	Wrote func(file string)
@@ -68,7 +75,8 @@ func AppendAll(ctx context.Context, forge spec.Forge, l Entry, texts []string, r
 		if err := ctx.Err(); err != nil {
 			return "", ended(l, err, try.passed)
 		}
-		at, err := forge.RunLog(ctx, l.Repo, l.File, "")
+		at, err := l.read(ctx, forge)
+		l.Read = nil
 		missing := unwritten(at.Text, texts, sent)
 		if len(missing) == 0 {
 			wrote(l)
@@ -96,6 +104,14 @@ func AppendAll(ctx context.Context, forge spec.Forge, l Entry, texts []string, r
 		wrote(l)
 		return commit, readBack(ctx, forge, l, texts, commit)
 	}
+}
+
+// read is l's file at the branch's head, as its caller read it or read now.
+func (e Entry) read(ctx context.Context, forge spec.Forge) (spec.RunLogFile, error) {
+	if e.Read != nil {
+		return *e.Read, nil
+	}
+	return forge.RunLog(ctx, e.Repo, e.File, "")
 }
 
 // unwritten is which of texts are still to write over a file read as text:

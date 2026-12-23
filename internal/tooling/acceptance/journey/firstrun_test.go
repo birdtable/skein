@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -25,19 +26,19 @@ func TestFirstRun(t *testing.T) {
 		clitest.Pushed(t, agent(name))
 	}
 	j.Part("init",
-		Cmd("init", "--project", "tidy", "--repo", "me/tidy").Exits(0).Says("would write      skein.toml  1 agent (builder)"),
+		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run").Exits(0).Says("would write      skein.toml  1 agent (builder)"),
 		Do("the dry run wrote nothing", func(j *Journey) error { return absent(filepath.Join(j.Dir, "skein.toml")) }),
-		Cmd("init", "--project", "tidy", "--repo", "me/tidy", "--apply").Exits(0).Says("wrote skein.toml"),
+		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply").Exits(0).Says("wrote skein.toml"),
 	)
 	j.Part("start",
-		Cmd("setup", "--apply").Exits(0),
-		Cmd("up").Exits(0).Says("would start      builder", "dry run, nothing started"),
-		Cmd("up", "--apply").Exits(0).Says("started 1").Ledgers(`"action":"started"`),
-		Cmd("status").Exits(0).Says("idle"),
+		Cmd("fleet", "init", "--apply").Exits(0),
+		Cmd("fleet", "start", "--dry-run").Exits(0).Says("would start      builder", "dry run, nothing started"),
+		Cmd("fleet", "start", "--apply").Exits(0).Says("started 1").Ledgers(`"action":"started"`),
+		Cmd("fleet", "show").Exits(0).Says("idle"),
 	)
 	j.Part("working",
 		reports("idle", "busy"),
-		Cmd("status").Exits(0).Says("working"),
+		shows("working"),
 	)
 	j.Part("stand-down",
 		reports("busy", "idle"),
@@ -45,7 +46,7 @@ func TestFirstRun(t *testing.T) {
 			j.T().Cleanup(clitest.ClaudeHooks(j.T(), j.Env, "tidy"))
 			return nil
 		}),
-		Cmd("stop", "builder", "--apply", "--wait", "20s").Exits(0).Says("stood down clean").Ledgers("closed: stood down clean"),
+		Cmd("agent", "stop", "builder", "--apply", "--wait", "20s").Exits(0).Says("stood down clean").Ledgers("closed: stood down clean"),
 	)
 	j.Part("add-agents",
 		Do("the roster's cap makes room", func(j *Journey) error {
@@ -56,10 +57,10 @@ func TestFirstRun(t *testing.T) {
 			}
 			return os.WriteFile(roster, []byte(strings.Replace(string(b), "cap      = 1", "cap      = 4", 1)), 0o600)
 		}),
-		Cmd("add", "scout", "--kind", "builder", "--apply").Exits(0),
-		Cmd("add", "second", "--kind", "builder", "--apply").Exits(0),
-		Cmd("add", "reviewer", "--kind", "reviewer", "--apply").Exits(0),
-		Cmd("up", "--apply").Exits(0).Says("started 4"),
+		Cmd("agent", "add", "scout", "--kind", "builder", "--apply").Exits(0),
+		Cmd("agent", "add", "second", "--kind", "builder", "--apply").Exits(0),
+		Cmd("agent", "add", "reviewer", "--kind", "reviewer", "--apply").Exits(0),
+		Cmd("fleet", "start", "--apply").Exits(0).Says("started 4"),
 	)
 }
 
@@ -86,4 +87,23 @@ func absent(path string) error {
 		return os.ErrExist
 	}
 	return nil
+}
+
+// shows asks fleet show each 200 ms, for up to 30 s, until it says word: no
+// event tells skein the runtime's list changed, so its next round sees it.
+func shows(word string) Step {
+	return Do("fleet show says "+word, func(j *Journey) error {
+		deadline := time.After(30 * time.Second)
+		for {
+			r := clitest.RunIn(j.T(), j.Dir, j.Env, "fleet", "show")
+			if r.Code == 0 && strings.Contains(r.Out(), word) {
+				return nil
+			}
+			select {
+			case <-deadline:
+				return fmt.Errorf("exit %d, the output does not say %q:\n%s", r.Code, word, r.Out())
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+	})
 }

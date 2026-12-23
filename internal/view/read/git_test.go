@@ -35,7 +35,7 @@ func gitCounted() (func(context.Context, string) (gitread.State, error), func() 
 }
 
 // The home and the capacity plan read no worktree, a stopped agent's
-// neither, since a crash is the agent's state and no need (state.NeedOf):
+// neither, since a crash is the agent's state and no need (state.NeedFor):
 // on a machine that scans every process started, git in every project's
 // worktrees was most of /api/v1/projects.
 //

@@ -223,7 +223,7 @@ func (f Finding) told() []string {
 func (f Finding) Line(now time.Time) string {
 	s := f.Agent + " " + f.Kind
 	// Under a minute is no duration to give: a finding that new says its kind alone.
-	if d := now.Sub(f.Since); !f.Since.IsZero() && !isCI(f.Kind) && f.Kind != Question && d.Round(time.Minute) >= time.Minute {
+	if d := now.Sub(f.Since); !f.Since.IsZero() && !isCI(f.Kind) && f.Kind != Question && f.Kind != Refused && d.Round(time.Minute) >= time.Minute {
 		s += " for " + Minutes(d)
 	}
 	if f.Detail != "" {
@@ -244,7 +244,8 @@ func Minutes(d time.Duration) string {
 // Assess is a's findings now, from its state and its session's events,
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
-	return append(append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), questionFindings(a, events)...), assessState(a, events, now, th)...)
+	return slices.Concat(heldFinding(a, now, th), diskFinding(a), contextFinding(a), questionFindings(a, events),
+		refusedFindings(a, events), shareFinding(a, events, now), assessState(a, events, now, th))
 }
 
 // ClimbUnread is whether the round can't say that a's climb has ended: its

@@ -1,13 +1,15 @@
 action send
-run    skein send builder a note --apply
+run    skein agent send builder a note --apply
 exit   5
 --- stdout
-  posted to builder's inbox as send-<id>; skein send builder --withdraw send-<id> takes it back while it is held
+  posted to builder's inbox as send-<id>; skein agent send builder --withdraw send-<id> takes it back while it is held
   machine cap 0 reached (none counted)
   held: builder is queued, delivered on its next start
 
-  refused    builder is queued 1st: the note held for it waits in its inbox, and skein up --apply --watch wakes it when room frees
+  needs you  the note is posted and waits in builder's inbox, so don't send it again; builder is not woken: builder is queued 1st: the note held for it waits in its inbox, and skein fleet start wakes it when room frees
 --- stderr
+--apply isn't needed: skein acts without it. From v0.7 it's refused.
+reason: queued · retry: no
 --- ledger
 {"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"sent","reason":"a note from operator, 6 characters","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}
 {"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"note left held","reason":"machine cap 0 reached (none counted)","by":"operator","seq":2,"payload_digest":"<hash>","prev_hash":"<hash>","hash":"<hash>"}

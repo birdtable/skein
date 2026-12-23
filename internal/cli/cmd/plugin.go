@@ -157,7 +157,7 @@ func pluginWarnings(d paths.Dirs, r DoctorPlugin) []string {
 		out = append(out, err.Error())
 	}
 	if r.Machine != "" && resolved(r.Machine) != r.Installed {
-		out = append(out, fmt.Sprintf("the machine's plugin runs %s, not the installed skein %s (named by %s): skein setup --apply from %s writes it back",
+		out = append(out, fmt.Sprintf("the machine's plugin runs %s, not the installed skein %s (named by %s): skein fleet init from %s writes it back",
 			r.Machine, r.Installed, r.From, r.Installed))
 	}
 	for _, c := range r.Candidates {

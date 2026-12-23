@@ -34,7 +34,7 @@ func (fl *crew) deps(ctx context.Context, prompts map[string]string) plan.Deps {
 	}
 	return plan.Deps{Launcher: fl.Launcher, Runtime: fl.runtime(), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
 		Provide: fl.Provide, Running: fl.launchCheck, Seats: fl.seats(), Room: fl.roomTurn(), Pause: pause, Link: fl.remoteLink,
-		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
+		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, skeinPath(), warm.Marker(fl.Dirs, fleetNow)),
 		Spec: func(ctx context.Context, a plan.Agent) (spec.StartSpec, error) {
 			return fl.Spec(ctx, a, prompts[a.Name])
 		},

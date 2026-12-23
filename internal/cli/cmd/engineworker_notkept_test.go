@@ -41,6 +41,8 @@ func (o *notKept) Pending(ctx context.Context, _ string, _ bool, _ time.Duration
 	return spec.EngineCommand{}, false, nil
 }
 
+func (o *notKept) Landed(context.Context, string, []spec.EngineAction) error { return nil }
+
 func (o *notKept) Done(_ context.Context, a spec.EngineApplied) error {
 	o.answered <- a
 	return nil
@@ -82,7 +84,7 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	forge := &runlog.FakeForge{}
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
 	swap(t, &logNowForge, func() spec.Forge { return forge })
-	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
+	swapRun(t, names.VerbStart, func(ctx context.Context, _ string, _ map[string]string) int {
 		e, err := environ.From(ctx)
 		if err != nil {
 			t.Error(err)
@@ -96,32 +98,35 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	})
 	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(t.Context(), envDirs(t).Home)}
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 3), cmds: []spec.EngineCommand{
-		{ID: "c1", Command: names.Start, Args: args, Plan: "p", File: file, Env: one},
-		{ID: "c2", Command: names.Start, Args: args, Plan: "p", File: file, Env: none},
-		{ID: "c3", Command: names.Start, Args: args, Plan: "p"},
+		{ID: "c1", Command: names.VerbStart, Args: args, Plan: "p", File: file, Env: one},
+		{ID: "c2", Command: names.VerbStart, Args: args, Plan: "p", File: file, Env: none},
+		{ID: "c3", Command: names.VerbStart, Args: args, Plan: "p"},
 	}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	out, code := capture(t, func() int {
-		done := make(chan int, 1)
-		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Fleet: file}) }()
+	out, _ := capture(t, func() int {
+		done := make(chan error, 1)
+		go func() { done <- FleetLoop(loopCtx(ctx, file), spec.Fleet{Name: "acme", File: file}) }()
 		for _, id := range []string{"c1", "c2", "c3"} {
 			select {
 			case a := <-cmds.answered:
 				if a.ID != id || a.Declined != "" || a.Code != 0 {
 					t.Errorf("answered %+v, want %s done", a, id)
 				}
-			case c := <-done:
-				t.Errorf("the worker ended (%d) before it answered %s", c, id)
-				return c
+			case err := <-done:
+				t.Errorf("the loop ended (%v) before it answered %s", err, id)
+				return 0
 			}
 		}
 		cancel()
-		return <-done
+		if err := <-done; err != nil {
+			t.Errorf("a loop told to end: %v, want none", err)
+		}
+		return 0
 	})
-	if code != 0 {
-		t.Errorf("the worker ended %d, want 0:\n%s", code, out)
+	if t.Failed() {
+		t.Logf("it wrote:\n%s", out)
 	}
 	if want := []string{"/one true false", " false false", "/the/worker's true true"}; !slices.Equal(ran, want) {
 		t.Errorf("the Commands ran with TMUX_TMPDIR, whether it was set and whether XDG_CACHE_HOME was: %q, want %q: each its caller's alone, and one that carries none the worker's", ran, want)
@@ -171,13 +176,13 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 	swap(t, &logNowForge, func() spec.Forge { return forge })
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
 	var held []bool
-	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
+	swapRun(t, names.VerbStart, func(ctx context.Context, _ string, _ map[string]string) int {
 		held = append(held, nowSent(ctx, t, forge, runs) == "")
 		return 0
 	})
 	args := map[string]string{"agent": "hub", argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(t.Context(), fl.Dirs.Home)}
 	start := func(id string) spec.EngineCommand {
-		return spec.EngineCommand{ID: id, Command: names.Start, Args: args, Plan: "p"}
+		return spec.EngineCommand{ID: id, Command: names.VerbStart, Args: args, Plan: "p"}
 	}
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 3), cmds: []spec.EngineCommand{
 		start("c1"), {Command: spec.EngineSaysKept}, start("c2"), {Command: spec.EngineSaysNotKept}, start("c3"),
@@ -187,7 +192,7 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 	defer cancel()
 	done := make(chan int, 1)
 	go func() {
-		done <- withCommands(ctx, fl, file, workerRounds(fl), func(ctx context.Context) int { <-ctx.Done(); return 0 })
+		done <- withCommands(ctx, fl, file, loopCost(fl), func(ctx context.Context) int { <-ctx.Done(); return 0 })
 	}()
 	for _, id := range []string{"c1", "c2", "c3"} {
 		select {

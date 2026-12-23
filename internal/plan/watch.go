@@ -3,8 +3,8 @@ package plan
 // A fleet's rounds in the Engine's worker: the reconcile, again, whenever
 // room may have freed. Each round applies only what that round's plan
 // lists, each action logged with its reason, so nothing changes that a plan
-// did not show first. Handing the fleet to the Engine (up --apply --watch)
-// is the consent; taking it back (down) is a person's.
+// did not show first. The start that hands the fleet to the Engine is the
+// consent, and the stop of its last agent takes it back.
 
 import (
 	"context"
@@ -19,18 +19,17 @@ import (
 )
 
 // RoundWatchdog bounds a fleet's rounds by [engine] round_limit, as the binary
-// wires it: it writes every goroutine's stack to the worker's log and ends
-// the worker past that, or the one fleet's loop where ctx is a loop's step
-// inside the Engine (engine/host/worker).
-var RoundWatchdog func(ctx context.Context, state, fleet string, limit time.Duration, profile string) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
+// wires it: past that it writes every goroutine's stack to the Engine's log
+// and ends the one fleet's loop, whose step ctx is (engine/host/worker).
+var RoundWatchdog func(ctx context.Context, state, fleet string, limit time.Duration) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
 
 // Watchdog is RoundWatchdog for one fleet, nil where the binary wires none,
 // as in a test, so the Watcher runs its rounds unbounded.
-func Watchdog(ctx context.Context, state, fleet string, limit time.Duration, profile string) func(why string) (done func()) {
+func Watchdog(ctx context.Context, state, fleet string, limit time.Duration) func(why string) (done func()) {
 	if RoundWatchdog == nil {
 		return nil
 	}
-	return RoundWatchdog(ctx, state, fleet, limit, profile)
+	return RoundWatchdog(ctx, state, fleet, limit)
 }
 
 // A Trigger watches one thing and says, on ch, what happened that a round
@@ -290,7 +289,7 @@ func sinceBut(read Ledger, was where, still func(action string) bool) (where, bo
 // the watch settles. A ledger that cannot be read fires nothing.
 //
 // Its baseline is the ledger as it stands when the trigger is made, before
-// the first of the rounds of up --watch, and not when its goroutine first
+// the first of the worker's rounds, and not when its goroutine first
 // runs: on a loaded machine that read can come late, and a line that landed in
 // between (a stand-down's closes) was in the baseline and ran no round until
 // the floor.

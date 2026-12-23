@@ -4,6 +4,7 @@ package acceptance
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -43,13 +44,14 @@ type resting struct {
 }
 
 // restingEngine starts the built skein-engine over tidy's database as seed
-// left it, with more in its environment. tidy's worker is a program that
-// sleeps, so the rows stay as seeded, and the test tells the round a worker
-// would have: one done, with nothing left to do.
+// left it, with more in its environment, and hands it tidy, whose roster
+// names no agent. Where more plants no fault, it waits for the first round of
+// tidy's loop, which finds nothing to do.
 func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.Context, db *store.Writer) error) resting {
 	t.Helper()
+	_, env, _ := unkeptFleetMachine(t) // the stand-ins a round reads
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_DATA_HOME": filepath.Join(home, "d")}
+	maps.Copy(env, map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_DATA_HOME": filepath.Join(home, "d")})
 	maps.Copy(env, more)
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	conf := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
@@ -57,7 +59,7 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 		t.Fatal(err)
 	}
 	for file, body := range map[string][]byte{
-		roster: []byte("[project]\nname = \"tidy\"\n"),
+		roster: fmt.Appendf(nil, "project = \"tidy\"\nskein = \"0.1\"\nhome = '%s'\nlauncher = \"tmux\"\ncap = 1\n\n[agents]\n", filepath.Join(home, "fleet")),
 		conf:   enginetest.Machine("[engine]\nrest_after = \"" + restGrace.String() + "\"\n"),
 	} {
 		if err := os.WriteFile(file, body, 0o600); err != nil {
@@ -88,8 +90,10 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 	if _, err := r.client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, r.p.Out())
 	}
-	if err := r.client.TellWorkerMemory(ctx, spec.EngineWorkerMemory{PID: os.Getpid(), Fleet: "tidy", Rounds: []spec.EngineRound{{At: time.Now(), Why: "a test"}}}); err != nil {
-		t.Fatalf("tell tidy's round: %v\n%s", err, r.p.Out())
+	if more[loopFaultEnv] == "" {
+		if err := loopRound(ctx, r.client, "tidy", time.Time{}); err != nil {
+			t.Fatalf("%v\n%s", err, r.p.Out())
+		}
 	}
 	go func() { r.ended <- r.p.Wait() }()
 	return r
@@ -117,7 +121,7 @@ func (r resting) staysFor(t *testing.T, want string) {
 	case <-time.After(keptFor):
 	}
 	run, err := r.client.OwnRun(t.Context())
-	if err != nil || !strings.Contains(run.NeededBy, want) || run.RestsAt != nil {
+	if err != nil || !strings.Contains(run.NeededBy, want) || want == "" && run.NeededBy != "" || run.RestsAt != nil {
 		t.Errorf("why it stays up: %q, stops at %v (%v), want %q and no time", run.NeededBy, run.RestsAt, err, want)
 	}
 }
@@ -139,9 +143,12 @@ func TestAnEngineNothingNeedsStopsByItself(t *testing.T) {
 	}
 }
 
-// Each thing that needs the Engine keeps it up past its grace, named: an
-// agent that runs, a start held for an account's reset, a timer that brings
-// an agent back, and a login unit's start, which never stops by itself.
+// Each thing that needs the Engine keeps it up past its grace, and is named
+// as why: an agent that runs, a start held for an account's reset, and a
+// timer that brings an agent back. Their rounds end before they begin, so
+// none changes a seeded row. A login unit's start keeps it up too, with
+// nothing named: that Engine never stops by itself, and its round finds
+// nothing to do.
 //
 // What it costs when this fails: the Engine stops under an agent, whose
 // every tool call is then refused, or a start or a restart never comes.
@@ -166,7 +173,11 @@ func TestWhatNeedsTheEngineKeepsItUp(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			restingEngine(t, c.env, c.seed).staysFor(t, c.want)
+			env := maps.Clone(c.env)
+			if c.seed != nil {
+				env = map[string]string{loopFaultEnv: "tidy=panic"}
+			}
+			restingEngine(t, env, c.seed).staysFor(t, c.want)
 		})
 	}
 }

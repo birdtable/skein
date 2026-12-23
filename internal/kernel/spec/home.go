@@ -8,6 +8,14 @@ package spec
 // runtime today: Env sets it for a start in a home other than the default.
 const ConfigDirVar = "CLAUDE_CONFIG_DIR"
 
+// PluginDirsVar names plugin folders Claude loads beside those on its command
+// line. A host that adds its own there, as Orca does, would hand every agent a
+// plugin the roster does not name, so its launcher clears it.
+const PluginDirsVar = "CLAUDE_CODE_PLUGIN_DIRS"
+
+// EnvPrefix begins every variable of skein's own.
+const EnvPrefix = "SKEIN_"
+
 // A Home is one config home: the folder ConfigDirVar names, with everything
 // the runtime keeps per account under it ("All settings, session history,
 // and plugins are stored under this path", Claude's env-vars docs, read

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -34,18 +35,34 @@ func TestStatusIsUnknownWhenNoRungCanBeRead(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sessions, "4242.json"), []byte(strings.Repeat("x", 128<<10)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("status")
+	// no command outdates the kept reading: the worker's next round sees it
+	showUntil(run, func(out string) bool { return !strings.Contains(out, "idle") })
+	r := run("fleet", "show")
 	if r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, "idle") || !strings.Contains(r.Stdout, "unknown") {
 		t.Errorf("status: exit %d, want unknown and no idle:\n%s", r.Code, r.Out())
 	}
-	if r := run("status", "--json"); r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, `"idle"`) || !strings.Contains(r.Stdout, `"noList": "claude's session list is unread`) {
+	if r := run("fleet", "show", "--json"); r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, `"idle"`) || !strings.Contains(r.Stdout, `"noList": "claude's session list is unread`) {
 		t.Errorf("status --json: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("up", "--apply")
+	r = run("fleet", "start", "--apply")
 	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "refused      hub                 claude's session list is unread") {
 		t.Errorf("up --apply: exit %d, want the hub refused on the list:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
 		t.Errorf("%d sessions started, and the builder's was the only one:\n%s", n, calls(t, env))
+	}
+}
+
+// showUntil asks fleet show each 200 ms, for up to 30 s, until done takes
+// what it printed: what changed outside skein is seen at the worker's next
+// round.
+func showUntil(run func(args ...string) clitest.Result, done func(stdout string) bool) {
+	deadline := time.After(30 * time.Second)
+	for !done(run("fleet", "show").Stdout) {
+		select {
+		case <-deadline:
+			return
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 }

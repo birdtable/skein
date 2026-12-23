@@ -20,6 +20,7 @@ import (
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -458,7 +459,7 @@ func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]t
 	holds, err := plan.HoldsAt(d.State, project).ReadStopped()
 	asleep := map[string]time.Time{}
 	for a, h := range holds {
-		if h.Reason == plan.Asleep {
+		if h.Reason == plan.Asleep && h.For != plan.NotAsked { // one nobody asked for was asked nothing
 			asleep[a] = h.At
 		}
 		if plan.Wakes(h.Reason) {
@@ -494,7 +495,7 @@ func (p *project) heldSince(ag *agent) (time.Time, bool) {
 // plan's own words. An account's limit reads "queued until 14:40:
 // account-1 is at 100% of its 5-hour limit": the agent says what holds it,
 // and Needs you does not, since no one can lift a limit before its reset
-// (contract.NeedOf).
+// (contract.NeedFor).
 func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 	if at, ok := p.asleep[ag.a.Name]; ok && d.State == contract.Idle {
 		// asked to stand down and still at its prompt: the hook has read
@@ -503,7 +504,7 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 		return d
 	}
 	if h, ok := p.stops[ag.a.Name]; ok && d.State == contract.Held {
-		d.Why = fmt.Sprintf("stopped with skein %s; skein start %s --apply or up --apply brings it back", h.By, ag.a.Name)
+		d.Why = fmt.Sprintf("stopped with skein %s; skein agent start %s or skein fleet start brings it back", names.FromVerb(h.By), ag.a.Name)
 		return d
 	}
 	l, ok := p.holding(ag)
@@ -520,6 +521,21 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 func (p *project) heldByLimit(ag *agent) bool {
 	l, ok := p.holding(ag)
 	return ok && strings.HasPrefix(l.Reason, guardcontract.LimitMark)
+}
+
+// heldBy is the name of the guard whose refusal holds the named agent's
+// start, read from the hold's reason in the ledger, "" when none holds it
+// or the words are no guard's.
+func (p *project) heldBy(name string) string {
+	ag := p.byName[name]
+	if ag == nil {
+		return ""
+	}
+	l, ok := p.holding(ag)
+	if !ok {
+		return ""
+	}
+	return guardcontract.HoldGuard(l.Reason)
 }
 
 // ended is what the ledger says of ag's last session: both unread when the

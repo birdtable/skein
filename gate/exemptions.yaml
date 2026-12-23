@@ -46,13 +46,6 @@ exemptions:
     exit: internal/adapters/proc/table_windows_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-cmd-skein-wire-signalblock-darwin
-    rule: arch.ports.24
-    path: cmd/skein/wire_signalblock_darwin.go
-    reason: "built on macOS alone: go-proc's sandbox, the block of a job's signals, links libcap/psx on Linux, C code the client may not hold (hook-gate); retired when go-proc's sandbox links no psx, and the block is one file for every system"
-    exit: cmd/skein/wire_signalblock_darwin.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-jobs-pool-unix-test
     rule: arch.ports.24
     path: internal/jobs/pool_unix_test.go
@@ -72,13 +65,6 @@ exemptions:
     path: internal/jobs/stopcmd_test.go
     reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc"
     exit: internal/jobs/stopcmd_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-surfaces-cli-root-ask-test
-    rule: arch.ports.24
-    path: internal/surfaces/cli/root/ask_test.go
-    reason: "names an operating system; retired when the platform library runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in"
-    exit: internal/surfaces/cli/root/ask_test.go
     owner: skein
     expires: "2027-06-30"
   - id: os-surfaces-cli-ui-nextstep-test

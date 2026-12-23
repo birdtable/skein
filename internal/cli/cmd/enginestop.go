@@ -2,8 +2,9 @@ package cmd
 
 // skein engine stop and restart: a person's end of the Engine, as a machine
 // Command the Engine applies to itself, so it exits cleanly and the service
-// manager leaves it stopped. restart then starts it as engine start does. Each shows the fleets and agents it touches and does
-// nothing without --apply (R1). An agent is refused.
+// manager leaves it stopped. restart then starts it as engine start does. Each
+// shows the fleets and agents it touches, and under --dry-run does nothing
+// more (R1). An agent is refused.
 
 import (
 	"context"
@@ -19,28 +20,36 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// How long an Engine told to stop is waited for.
+// How long an Engine told to stop is waited for, past what it gives a worker
+// that is still ending.
 const engineStopWait = 10 * time.Second
 
 // What a down Engine does to an agent: its hook refuses an unanswered call.
 const toolCallsRefused = "every agent's tool call is refused"
 
-// EngineStop stops the running Engine, where park its agents first.
-func EngineStop(ctx context.Context, d paths.Dirs, park bool) int {
-	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false, park) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+// EngineStopOptions is what engine stop does about agents that run: Park
+// parks each first, WithAgents stands each down first, and Yes answers
+// that stand-down's typed question. With neither, a running agent refuses
+// the stop.
+type EngineStopOptions struct{ Park, WithAgents, Yes bool }
+
+// EngineStop stops the running Engine, as o says.
+func EngineStop(ctx context.Context, d paths.Dirs, o EngineStopOptions) int {
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false, o) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // EngineRestart stops the running Engine and starts it again.
 func EngineRestart(ctx context.Context, d paths.Dirs) int {
-	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true, false) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true, EngineStopOptions{}) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // engineStop is EngineStop, and EngineRestart where again, with who, the
 // command's SKEIN_AGENT, read. A restart is refused before anything stops
 // where the Engine's unit could not be read; with none installed it starts
-// the program beside skein again (startEngine); a stop that parks
-// first is refused where an agent can't be parked (parkFirst).
-func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool) int {
+// the program beside skein again (startEngine). A stop is refused while
+// an agent runs (standFirst), and one that parks first where an agent
+// can't be parked (parkFirst). A restart touches no agent.
+func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o EngineStopOptions) int {
 	verb, past := "stop", "stopped"
 	if again {
 		verb, past = "restart", "restarted"
@@ -57,9 +66,9 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	case errors.Is(err, spec.ErrEngineDown) && again:
 		return engineStart(ctx, d, who)
 	case errors.Is(err, spec.ErrEngineDown):
-		return ui.End(ui.Done("the Engine is not running" + noneParked(park)))
+		return ui.End(ui.Done("the Engine is not running" + noneParked(o.Park)))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
 	var label string
 	if again {
@@ -68,16 +77,22 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 			return code
 		}
 	}
-	if code := parkFirst(ctx, park, owned.Fleets); code != 0 {
-		return code
+	if !again {
+		if code := agentsFirst(ctx, d, o, owned.Fleets); code != 0 {
+			return code
+		}
 	}
 	con.Change("%s the Engine", verb)
 	for _, f := range owned.Fleets {
-		sayFleet(d, "runs", f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		sayFleet(d, "runs", f.Name, f.File)
 	}
-	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	if again {
+		con.Info("%s", con.Note("the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"))
+	} else {
+		con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, park))))
+		return dryRan("nothing " + past)
 	}
 	notBack := func() {}
 	if again {
@@ -88,11 +103,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 		return code
 	}
 	if !again {
-		until := names.Expand(names.Tool + " engine {start}")
-		if unitInstalled(ctx) {
-			until += " or your next login"
-		}
-		return ui.End(ui.Done("the Engine is stopped until " + until))
+		return saysStopped(ctx)
 	}
 	code := startEngine(ctx, d, door, label, false)
 	if code != 0 {
@@ -101,9 +112,24 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	return code
 }
 
+// saysStopped ends a stop on what starts the Engine again.
+func saysStopped(ctx context.Context) int {
+	until := names.Tool + " " + names.EngineStart
+	if keptAtLogin(ctx) {
+		until += " or your next login"
+	}
+	return ui.End(ui.Done("the Engine is stopped until " + until))
+}
+
 // stopEngine stops the running Engine and says what it refused.
 func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, state string) int {
-	a, err := engine.Stop(ctx, door, shown, state, engineStopWait)
+	left := func() (spec.EngineStop, bool, error) { return spec.EngineStop{}, false, nil }
+	if EngineTraces != nil {
+		left = EngineTraces(state).LastStop
+	}
+	a, err := engine.Stop(ctx, door, shown, state, engineStopWait, engine.Workers{Left: left, Waiting: func(fleets []string, within time.Duration) {
+		con.Info("%s", con.Note("waiting for "+engine.WorkersOf(fleets)+" to end, which the Engine gives up to "+within.String()))
+	}})
 	for _, act := range a.Actions {
 		if act.Outcome != spec.EngineActionDone {
 			con.Info("%s", con.Attn(act.Reason))

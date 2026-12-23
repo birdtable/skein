@@ -1,0 +1,11 @@
+body: |-
+  - A project names the tiers that prove a tree, as `tiers` under `[runs]` in skein.toml; they were skein's own ten, whatever the project. A train line in the run logs proves a tree only when it holds each of them. Where a roster has `[runs]` or `land_requires` and no tiers, `skein fleet check`, `skein agent` and `skein doctor` say that no train line proves a tree, with the line to add.
+
+    **Before you update**, if your project writes train lines in its run logs, add the tiers they owe to skein.toml. Until you do, `skein proven` says no and a push that `land_requires` holds is refused:
+
+    ```
+    [runs]
+    repo  = "acme/hq"                 # the line you have
+    tiers = ["race", "vuln=reused"]   # your train's own tiers
+    ```
+time: 2026-12-22T22:59:00Z

@@ -352,3 +352,23 @@ func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent
 	}
 	return nil
 }
+
+// refusing is a keeper whose list names a fleet it can't own.
+type refusing struct{ *keeper }
+
+func (refusing) Refused() map[string]string { return map[string]string{"acme": "the disk is away"} }
+
+// The read of the fleets names each one on the list that is not owned, and
+// why.
+//
+// What it costs when this fails: status says a fleet lost at a restart was
+// never handed over (B-727).
+func TestTheFleetsAnswerSaysWhyOneIsNotOwned(t *testing.T) {
+	t.Parallel()
+	w := httptest.NewRecorder()
+	Handler(refusing{&keeper{}}).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, FleetsPath, nil))
+	var got spec.EngineFleets
+	if err := json.NewDecoder(w.Body).Decode(&got); err != nil || got.Refused["acme"] != "the disk is away" {
+		t.Errorf("the answer %+v, %v; want acme's refusal", got, err)
+	}
+}

@@ -144,7 +144,7 @@ var ErrNotRecorded = errors.New("not recorded")
 type Accepter interface {
 	Accept(ctx context.Context, home, mode string) (recorded string, err error)
 	// Unaccepted is, where the home has not made mode's acceptance, what
-	// --apply does about it, ready to follow a sentence ("" where nothing is
+	// a start does about it, ready to follow a sentence ("" where nothing is
 	// missing or it cannot be told): it records it, or says why it does not.
 	Unaccepted(ctx context.Context, home, mode string) string
 }
@@ -332,6 +332,11 @@ type SessionRef struct {
 // choice. skein reads it nowhere: it is the run's to read.
 const EnvCores = "SKEIN_CORES"
 
+// EnvJob is the slot a command runs in, as skein job gives it to the run that
+// holds one (jobs.Nested reads it): a skein job of the same queue started
+// inside that run runs in this slot. Unset outside a held run.
+const EnvJob = "SKEIN_JOB"
+
 // SessionCores is EnvCores in a session, outside any job: a few, since many
 // sessions run at once and the machine's cores are its jobs'.
 const SessionCores = 2
@@ -345,9 +350,10 @@ const EnvCarried = "SKEIN_INBOX_CARRIED"
 const EnvCache = "SKEIN_CACHE_DIR"
 
 // Env is the environment every session skein starts carries, so its hooks
-// and its binding name it.
+// and its binding name it. SKEIN_PROJECT is SKEIN_FLEET's old name, which a
+// hook or a script of 0.5 still reads.
 func Env(s StartSpec) map[string]string {
-	env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
+	env := map[string]string{"SKEIN_FLEET": s.Project, "SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
 	if s.StartID != "" {
 		env["SKEIN_START_ID"] = s.StartID
 	}

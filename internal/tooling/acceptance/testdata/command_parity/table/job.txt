@@ -4,4 +4,5 @@ exit   2
 --- stdout
 --- stderr
 error: machine.toml has no [jobs.heavy-test]; it has none
+reason: usage · retry: no
 --- ledger

@@ -1,0 +1,3 @@
+body: |-
+  - A fleet's screen in the terminal app counts its settings warnings, the ones `skein fleet check` prints, and only there: `1 new warning` in yellow until you leave the screen, `1 warning, seen` dim after, for as long as the app is open.
+time: 2026-12-10T17:00:00.000000+01:00

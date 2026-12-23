@@ -17,17 +17,21 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
+
+// pastDry is what a --dry-run of a read of the past says with the Engine down.
+const pastDry = "unread: the Engine isn't running, and --dry-run starts nothing"
 
 // pastUnread is what an agent's read of the past says with the Engine down.
 const pastUnread = "unread: the Engine isn't running; a person's command starts it"
 
 // wakeForPast finds the Engine up for a read that is nothing without it, or
 // starts it for a person's, saying why in reads ("to read the history"),
-// which quiet leaves out, as --json does. These commands take no --apply, so
-// a dry run is not asked about. 0 where the read goes on: an Engine that
+// which quiet leaves out, as --json does. Under --dry-run
+// nothing is started and the read ends as the Engine down ends. 0 where the read goes on: an Engine that
 // answers, or whose answer is unread, which the read itself then says.
 func wakeForPast(ctx context.Context, d paths.Dirs, reads string, quiet bool) int {
 	code, err := wakeEngineFor(ctx, d, reads, quiet)
@@ -49,7 +53,8 @@ func wakeForPart(ctx context.Context, d paths.Dirs, reads string, quiet bool) in
 }
 
 // wakeEngineFor is wakeForPast's start, its error why the Engine could not be
-// started, and its code an agent's, which starts nothing.
+// started, and its code an agent's or a --dry-run's, which starts
+// nothing. --quiet leaves the start's line out, never why a read is unread.
 func wakeEngineFor(ctx context.Context, d paths.Dirs, reads string, quiet bool) (int, error) {
 	if EngineDoor == nil || d.State == "" {
 		return 0, nil
@@ -58,15 +63,19 @@ func wakeEngineFor(ctx context.Context, d paths.Dirs, reads string, quiet bool) 
 	if !errors.Is(door.Up(ctx), spec.ErrEngineDown) {
 		return 0, nil
 	}
-	if agentEnv() != "" {
-		ui.Aside(pastUnread)
-		return ending.Code(ending.NotReady), nil
+	if agentEnv() != "" || ui.Run.DryRun {
+		why := pastUnread
+		if ui.Run.DryRun {
+			why = pastDry
+		}
+		ui.Aside(why)
+		return because(reasons.CauseEngineDown, ending.Code(ending.NotReady)), nil
 	}
 	began := time.Now()
 	if err := bringUp(ctx, d, door, quietly{}); err != nil {
 		return 0, err
 	}
-	if !quiet {
+	if !quiet && !ui.Run.Quiet {
 		ui.Aside(startedLine(reads, time.Since(began)))
 	}
 	return 0, nil
@@ -108,13 +117,13 @@ func (r *StatusReport) settleEngineless(everRan func(agent string) spec.Tri) {
 
 // everRan is whether an agent of r has a transcript in its folder under any
 // config home, Unread where that can't be read.
-func (r *StatusReport) everRan(d paths.Dirs) func(agent string) spec.Tri {
+func (r *StatusReport) everRan(ctx context.Context, d paths.Dirs) func(agent string) spec.Tri {
 	return func(agent string) spec.Tri {
 		rd, err := spec.WiredTranscripts()
 		if err != nil {
 			return spec.Unread
 		}
-		_, homes, _, err := machineHomes(d)
+		_, homes, _, err := machineHomesIn(ctx, d)
 		if err != nil {
 			return spec.Unread
 		}

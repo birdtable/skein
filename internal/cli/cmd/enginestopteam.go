@@ -48,6 +48,9 @@ func lastAction(a spec.EngineApplied) spec.EngineAction {
 // closeOwn is the command's own close of s, settled.
 func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 	out := fl.CloseStopped(ctx, s)
+	if out.Unsaved {
+		con.Info("%s", con.Attn("unsaved: "+out.Why))
+	}
 	if out.Closed {
 		clearAccountBy(ctx, fl.Dirs, fl.Roster.Project, s.Name)
 	}
@@ -74,10 +77,10 @@ func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop,
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
-		ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked here", t.again))
+		ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked here", t.again).Because(sentCause(err)))
 		return ending.Code(ending.NotReady), true
 	case done.Code != 0:
-		return stopSaid(done), true
+		return stopSaid("", done), true // an ask's, which names each agent
 	}
 	gone, pending := askedTeam(fl, agents, done, tally)
 	tally.closeBy = fl.closeHanded(door)
@@ -94,9 +97,11 @@ func askedTeam(fl *crew, agents []plan.Agent, done spec.EngineApplied, tally *fl
 		name, rest, _ := strings.Cut(x.Reason, "\n")
 		switch {
 		case rest == askGone:
-			gone, tally.down = append(gone, name), append(tally.down, name)
+			gone = append(gone, name)
+			tally.isDown(name)
 		case rest == askPane:
-			tally.panes, tally.down = tally.panes+1, append(tally.down, name)
+			tally.panes++
+			tally.isDown(name)
 		case strings.HasPrefix(rest, askedIt+"\n"):
 			pending[name] = askedFrom(fl, plan.Named(agents, name), rest)
 		case x.Outcome == spec.EngineActionRefused:
@@ -135,7 +140,9 @@ func (fl *crew) closeHanded(door spec.EngineDoor) func(context.Context, stopping
 		case done.Code == 0:
 			return stopOutcome{Closed: true, Stood: last.Reason == closeStood}
 		case done.Code == ending.Code(ending.Refused):
-			return stopOutcome{Code: done.Code, Why: strings.TrimSuffix(strings.TrimPrefix(last.Reason, "left running: "), " (R3)")}
+			if out, ok := refusedFrom(last); ok {
+				return out
+			}
 		}
 		return stopOutcome{Code: done.Code, Why: last.Reason}
 	}
@@ -156,7 +163,7 @@ func askTeam(ctx context.Context, fl *crew, args map[string]string) int {
 			hold = append(hold, a.Name)
 		}
 	}
-	if code := mayAct(ctx, fl, names.Stop, strings.Split(args[argAgents], ",")...); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStop, strings.Split(args[argAgents], ",")...); code != 0 {
 		return code
 	}
 	if code := holdStopped(ctx, fl, hold, args["by"]); code != 0 {

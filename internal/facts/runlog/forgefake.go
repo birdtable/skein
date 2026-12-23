@@ -39,7 +39,7 @@ func (f *FakeForge) RunLog(_ context.Context, _, file, commit string) (spec.RunL
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	files := f.Files
-	if commit == "" {
+	if commit == "" || commit == commitName(f.head) {
 		commit = commitName(f.head)
 	} else if files = f.at[commit]; files == nil {
 		return spec.RunLogFile{}, fmt.Errorf("no commit %s", commit)

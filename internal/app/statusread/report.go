@@ -96,6 +96,8 @@ type Agent struct {
 	Adopted           bool
 	// Several, BoundRuns and AdoptedDown are observed.Answer's, for the plan.
 	Several, BoundRuns, AdoptedDown bool
+	// Busy is a record of a session of it that says busy, for the plan.
+	Busy bool
 	// NoSession is that no session record matched it and every record read:
 	// it runs nothing the runtime knows of, whatever else is unread.
 	NoSession bool
@@ -114,6 +116,8 @@ type Agent struct {
 	// Says is the state with no hook event in it (runtimeSays), Unknown while
 	// one of its events has no row yet.
 	Says contract.State
+	// Link is what Note says of its Remote Control link, "" for nothing.
+	Link string
 }
 
 // An Other is a session record no declared agent matched.
@@ -203,6 +207,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	if ans.AdoptedDown {
 		d.Note = in.Words.AdoptedDown
 	}
+	s.Busy = r.saysBusy(a.Records)
 	link := ""
 	if len(a.Records) == 1 {
 		rd := a.Records[0]
@@ -221,6 +226,8 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	if d.Asks != "" {
 		s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
 	}
+	s.Note = withRefused(s.Note, a.Hook, d.State)
+	s.Link = link
 	if link != "" {
 		s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
 	}
@@ -230,6 +237,14 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	s.Note = lifecycle.WithWaiting(s.Note, r.Dirs, r.Project, m.Name)
 	s.markAdopted(in.Words)
 	return s
+}
+
+// saysBusy is whether a record of records, its process not known to have
+// ended, says busy.
+func (r Reader) saysBusy(records []spec.SessionRead) bool {
+	return slices.ContainsFunc(records, func(rd spec.SessionRead) bool {
+		return rd.Err == nil && rd.Record.Status == spec.StatusBusy && observe.Alive(rd, r.Alive) != spec.No
+	})
 }
 
 // ledgerDown is whether a's binding was read and its ledger was not, for the
@@ -403,4 +418,14 @@ func (in Input) taken(r Reader) *ledger.Taken {
 	}
 	t := ledger.TakeNow(r.Dirs, r.Project)
 	return &t
+}
+
+// withRefused is note with what h says of a refused last call, for a session
+// that still runs.
+func withRefused(note string, h *contract.HookReading, st contract.State) string {
+	n := h.RefusedNote()
+	if n == "" || !st.Running() {
+		return note
+	}
+	return strings.TrimPrefix(note+"; "+n, "; ")
 }

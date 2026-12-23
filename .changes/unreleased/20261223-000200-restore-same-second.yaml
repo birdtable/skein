@@ -1,0 +1,2 @@
+body: '- Fixed: a second restore of a database in the same second is no longer refused. Each restore keeps the database it replaced under a name of its own, and writes over none.'
+time: 2026-12-23T00:02:00.000000+01:00

@@ -11,7 +11,7 @@ import (
 )
 
 func wireShim() {
-	spec.Wired.SetForgeCLI(shim.CLI{})
+	spec.Wired.SetForgeCLI(shim.CLI{Skein: program.Skein})
 }
 
 // AsShim is args as skein forge's when the binary was started through the

@@ -2,7 +2,6 @@ package lifecycle_test
 
 import (
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -40,21 +39,21 @@ func TestASetupStepRunsBesideTheSessionMarkedUnderWay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lifecycle.SetupBeside(m, mark)(t.Context(), h, s); err != nil {
+	if err := lifecycle.SetupBeside(m, "/opt/skein", mark)(t.Context(), h, s); err != nil {
 		t.Fatal(err)
 	}
 	last := tm.Calls[len(tm.Calls)-1]
-	if !strings.HasPrefix(last, "beside builder-2 in /w/builder-2: ") || !strings.HasSuffix(last, " warm --apply --again") || !filepath.IsAbs(strings.Fields(last)[4]) {
+	if last != "beside builder-2 in /w/builder-2: /opt/skein warm --apply --again" {
 		t.Errorf("the run beside: %q", last)
 	}
 	if strings.Join(marks, "; ") != "mark builder-2 acme/shop" {
 		t.Errorf("marks: %q", marks)
 	}
-	if err := lifecycle.SetupBeside(plain{tm}, mark)(t.Context(), h, s); err == nil || !strings.Contains(err.Error(), "runs nothing beside a session: run skein warm --apply in /w/builder-2") {
+	if err := lifecycle.SetupBeside(plain{tm}, "/opt/skein", mark)(t.Context(), h, s); err == nil || !strings.Contains(err.Error(), "runs nothing beside a session: run skein warm --apply in /w/builder-2") {
 		t.Errorf("a launcher with no Beside: %v", err)
 	}
 	tm.Fail["beside"] = errors.New("no server")
-	if err := lifecycle.SetupBeside(tm, mark)(t.Context(), h, s); err == nil {
+	if err := lifecycle.SetupBeside(tm, "/opt/skein", mark)(t.Context(), h, s); err == nil {
 		t.Error("a Beside that failed was not said")
 	}
 	if strings.Join(marks, "; ") != "mark builder-2 acme/shop; mark builder-2 acme/shop; undo builder-2" {

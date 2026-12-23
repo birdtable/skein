@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,13 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
-	"github.com/birdtable/go-testkit/fake"
-
-	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
-	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // said is what a Run told its Say, and a signal on each line.
@@ -108,47 +105,51 @@ func TestUntilWakesForALineSaidWhileItReads(t *testing.T) {
 	})
 }
 
-// standIn is a fake program for every fleet's worker, run with the fleet's
-// name, which notes each run in runs: fleet a exits 2 on its first run and
-// dies as a Go panic does, its trace on stderr and code 2, on its second;
-// every other run waits until it is ended.
-func standIn(t *testing.T, dir string) (program, runs string) {
-	t.Helper()
-	runs = filepath.Join(dir, "runs")
-	once, twice := filepath.Join(dir, "a.once"), filepath.Join(dir, "a.twice")
-	panics := []fake.Step{fake.AppendFile(twice, "x"), fake.Err("panic: fleet a's worker panics\n\ngoroutine 1 [running]:\n"), fake.Exit(2)}
-	program = fake.Program(t, dir, "worker", fake.AppendArgs(runs),
-		fake.When("a", fake.IfExists(once,
-			[]fake.Step{fake.IfExists(twice, []fake.Step{fake.Sleep(time.Hour)}, panics)},
-			[]fake.Step{fake.AppendFile(once, "x"), fake.Exit(2)})),
-		fake.Sleep(time.Hour))
-	return program, runs
+// runs counts each fleet's runs of a loop.
+type runs struct {
+	mu sync.Mutex
+	by map[string]int
 }
 
-// ran is how many runs of fleet name runs notes.
-func ran(runs, name string) int {
-	b, _ := os.ReadFile(runs)
-	n := 0
-	for f := range strings.FieldsSeq(string(b)) {
-		if f == name {
-			n++
-		}
+// add notes a run of fleet name and is how many it has had.
+func (r *runs) add(name string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.by == nil {
+		r.by = map[string]int{}
 	}
-	return n
+	r.by[name]++
+	return r.by[name]
 }
 
-// standIns is the Workers whose worker is the stand-in, for the fleets
-// list gives, and the file the stand-in notes its runs in.
-func standIns(t *testing.T, dir string, list func() ([]spec.Fleet, error), s *said) (spec.Workers, string) {
-	t.Helper()
-	program, runs := standIn(t, dir)
+func (r *runs) of(name string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.by[name]
+}
+
+// stays is a loop that notes its run and runs until it is ended.
+func (r *runs) stays(ctx context.Context, f spec.Fleet) error {
+	r.add(f.Name)
+	<-ctx.Done()
+	return nil
+}
+
+// dies is a loop that notes its run and ends at once with a fault.
+func (r *runs) dies(_ context.Context, f spec.Fleet) error {
+	r.add(f.Name)
+	return errors.New("a fault")
+}
+
+// looping is the Workers whose worker is loop, for the fleets list gives,
+// each run's environment naming its fleet's GEN.
+func looping(loop func(context.Context, spec.Fleet) error, list func() ([]spec.Fleet, error), s *said) spec.Workers {
 	return spec.Workers{
-		Program: program,
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Fleets:  list,
-		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-	}, runs
+		Loop:   loop,
+		Env:    func(f spec.Fleet) []string { return []string{"GEN=" + f.Env["GEN"]} },
+		Fleets: list,
+		Every:  20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+	}
 }
 
 // fleetIn is a fleet named name whose roster is in a folder of its own in dir.
@@ -184,8 +185,8 @@ func inBackground(t *testing.T, c spec.Workers) (stop func()) {
 	return stop
 }
 
-// One fleet's worker exits 2, then dies of a panic, and a third fleet's
-// start panics in the Engine itself: each is run again, and the other
+// One fleet's worker ends with an error, then of a panic, and a third fleet's
+// start panics before its loop runs: each is run again, and the other
 // fleet's worker runs on, started once and never ended.
 //
 // What it costs when this fails: one fleet's fault takes every fleet's
@@ -195,7 +196,18 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	dir := isolate.TempDir(t)
 	fleets := []spec.Fleet{fleetIn(t, dir, "a"), fleetIn(t, dir, "b"), fleetIn(t, dir, "c")}
 	s := newSaid()
-	c, runs := standIns(t, dir, func() ([]spec.Fleet, error) { return fleets, nil }, s)
+	var ran runs
+	c := looping(func(ctx context.Context, f spec.Fleet) error {
+		n := ran.add(f.Name)
+		if f.Name == "a" && n == 1 {
+			return errors.New("a fault")
+		}
+		if f.Name == "a" && n == 2 {
+			panic("fleet a's worker panics")
+		}
+		<-ctx.Done()
+		return nil
+	}, func() ([]spec.Fleet, error) { return fleets, nil }, s)
 	var panicked sync.Once
 	c.Log = func(f spec.Fleet) (string, error) {
 		if f.Name == "c" {
@@ -205,20 +217,17 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	}
 	stop := inBackground(t, c)
 
-	until(t, s, nil, "fleet a's exit, its panic and its third start, and c's start again", func() bool {
-		return s.count("a's worker ended: exit 2") >= 2 && s.count("a's worker starts") >= 3 && s.count("c's worker starts") >= 2
+	until(t, s, nil, "fleet a's error, its panic and its third start, and c's start again", func() bool {
+		return s.has("a's worker ended: a fault") && s.has("a's worker ended: panicked") && s.count("a's worker starts") >= 3 && s.count("c's worker starts") >= 2
 	})
 	if !s.has("c's worker ended: its start panicked") {
 		t.Errorf("fleet c's panic in the Engine is not said:\n%s", s)
 	}
-	if n := ran(runs, "a"); n < 2 {
-		t.Errorf("fleet a's worker ran %d times", n)
-	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "logs", "a.log")); !strings.Contains(string(b), "panic: fleet a's worker panics") {
+	if b, _ := os.ReadFile(filepath.Join(dir, "logs", "a.log")); !strings.Contains(string(b), "fleet a's worker panics") {
 		t.Errorf("fleet a's panic is not in its log:\n%s", b)
 	}
-	if s.count("b's worker starts") != 1 || s.has("b's worker ended") || ran(runs, "b") != 1 {
-		t.Fatalf("fleet b's worker was ended or run again (%d runs):\n%s", ran(runs, "b"), s)
+	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
+		t.Fatalf("fleet b's worker was ended or run again:\n%s", s)
 	}
 	stop()
 	if !s.has("b's worker is ended") {
@@ -237,8 +246,8 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 func TestAStopStartsNoWorkerAgain(t *testing.T) {
 	t.Parallel()
 	s := newSaid()
-	c := pool{Program: "/nonexistent/worker", Args: func(spec.Fleet) []string { return nil },
-		Env: func(spec.Fleet) []string { return nil }, Every: time.Minute, Again: time.Minute, Say: s.say}
+	var ran runs
+	c := pool{Workers: looping(ran.stays, nil, s)}
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
 	acme := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}
@@ -256,7 +265,7 @@ func TestAStopStartsNoWorkerAgain(t *testing.T) {
 // one added has one started.
 //
 // What it costs when this fails: down leaves a fleet's watch running, or
-// up --apply --watch's fleet gets none until the Engine starts again.
+// a started fleet gets none until the Engine starts again.
 func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
@@ -275,9 +284,9 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 		return slices.Clone(fleets), nil
 	}
 	s := newSaid()
-	c, runs := standIns(t, dir, list, s)
-	inBackground(t, c)
-	until(t, s, read, "fleet b's worker", func() bool { return ran(runs, "b") == 1 })
+	var ran runs
+	inBackground(t, looping(ran.stays, list, s))
+	until(t, s, read, "fleet b's worker", func() bool { return ran.of("b") == 1 })
 
 	d := fleetIn(t, dir, "d")
 	mu.Lock()
@@ -287,9 +296,9 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 		mu.Lock()
 		n := readings
 		mu.Unlock()
-		return ran(runs, "d") == 1 && s.has("b's worker is ended") && n >= 5
+		return ran.of("d") == 1 && s.has("b's worker is ended") && n >= 5
 	})
-	if got := ran(runs, "b"); got != 1 {
+	if got := ran.of("b"); got != 1 {
 		t.Errorf("fleet b's worker ran again off the list: %d runs\n%s", got, s)
 	}
 }
@@ -300,37 +309,29 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 // a Command from another shell has it, no worker ends and none starts. Kept
 // from another environment, it has a new one.
 //
-// What it costs when this fails: up --watch or a send changes a fleet's
+// What it costs when this fails: a start or a send changes a fleet's
 // worker for another, which cuts off the Command the first one applies.
 func TestAFleetKeepsItsWorkerAsItIsKeptAndNot(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	runs := filepath.Join(dir, "runs")
+	var ran runs
 	tidy := fleetIn(t, dir, "tidy")
 	tidy.Env = map[string]string{"GEN": "1", "SKEIN_TMUX": ""} // "" is what the caller has unset
 	var mu sync.Mutex
 	listed, readings := tidy, 0
 	read := make(chan struct{}, 1)
 	s := newSaid()
-	inBackground(t, spec.Workers{
-		Program: standin.Place(t, dir, "worker"), // runs until it is ended
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env: func(f spec.Fleet) []string {
-			return append(testkit.Clean(os.Environ()), "GEN="+f.Env["GEN"], "SKEIN_STANDIN_WORKER_RUNS="+runs, "SKEIN_STANDIN_WORKER_PID="+filepath.Join(dir, "pid"))
-		},
-		Fleets: func() ([]spec.Fleet, error) {
-			mu.Lock()
-			defer mu.Unlock()
-			readings++
-			select {
-			case read <- struct{}{}:
-			default:
-			}
-			return []spec.Fleet{listed}, nil
-		},
-		Every: 20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-	})
-	until(t, s, read, "tidy's worker", func() bool { return ran(runs, "tidy") == 1 })
+	inBackground(t, looping(ran.stays, func() ([]spec.Fleet, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		readings++
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		return []spec.Fleet{listed}, nil
+	}, s))
+	until(t, s, read, "tidy's worker", func() bool { return ran.of("tidy") == 1 })
 	kept := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"GEN": "1"}, Kept: true}
 	for what, f := range map[string]spec.Fleet{
 		"kept from the same shell":                          kept,
@@ -340,7 +341,7 @@ func TestAFleetKeepsItsWorkerAsItIsKeptAndNot(t *testing.T) {
 		listed, readings = f, 0
 		mu.Unlock()
 		until(t, s, read, "five readings of the list", func() bool { mu.Lock(); defer mu.Unlock(); return readings >= 5 })
-		if got := ran(runs, "tidy"); got != 1 || s.has("its worker ends") {
+		if got := ran.of("tidy"); got != 1 || s.has("its worker ends") {
 			t.Fatalf("%s: %d workers of tidy ran, want the one it had:\n%s", what, got, s)
 		}
 	}
@@ -348,41 +349,66 @@ func TestAFleetKeepsItsWorkerAsItIsKeptAndNot(t *testing.T) {
 	mu.Lock()
 	listed = kept
 	mu.Unlock()
-	until(t, s, read, "a worker in the new environment", func() bool { return ran(runs, "tidy") == 2 })
+	until(t, s, read, "a worker in the new environment", func() bool { return ran.of("tidy") == 2 })
 }
 
 // A worker held after its ends while its fleet was not kept runs again once
 // the fleet is kept, from the same shell too.
 //
-// What it costs when this fails: up --watch says the Engine keeps a fleet
+// What it costs when this fails: a start says the Engine keeps a fleet
 // whose worker it never starts again.
 func TestAHeldWorkerRunsAgainOnceItsFleetIsKept(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	runs := filepath.Join(dir, "runs")
+	var ran runs
 	tidy := fleetIn(t, dir, "tidy")
 	var kept atomic.Bool
 	read := make(chan struct{}, 1)
 	s := newSaid()
-	inBackground(t, spec.Workers{
-		Program: fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1)),
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Fleets: func() ([]spec.Fleet, error) {
-			select {
-			case read <- struct{}{}:
-			default:
-			}
-			f := tidy
-			f.Kept = kept.Load()
-			return []spec.Fleet{f}, nil
-		},
-		Every: 20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-		Most: 2, Window: time.Hour,
-	})
+	c := looping(ran.dies, func() ([]spec.Fleet, error) {
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		f := tidy
+		f.Kept = kept.Load()
+		return []spec.Fleet{f}, nil
+	}, s)
+	c.Most, c.Window = 2, time.Hour
+	inBackground(t, c)
 	until(t, s, read, "tidy's worker held", func() bool { return s.count("held since") == 1 })
 	kept.Store(true)
-	until(t, s, read, "tidy's worker run again, and held again", func() bool { return ran(runs, "tidy") == 4 && s.count("held since") == 2 })
+	until(t, s, read, "tidy's worker run again, and held again", func() bool { return ran.of("tidy") == 4 && s.count("held since") == 2 })
+}
+
+// A kept fleet's worker held after its ends runs again once the fleet is
+// handed over again, which skein fleet start does.
+//
+// What it costs when this fails: a person starts a stopped fleet, is told it
+// started, and its queued agents wait for good.
+func TestAHeldWorkerRunsAgainOnceItsFleetIsHandedOverAgain(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	var ran runs
+	tidy := fleetIn(t, dir, "tidy")
+	tidy.Kept = true
+	var handed atomic.Int64
+	read := make(chan struct{}, 1)
+	s := newSaid()
+	c := looping(ran.dies, func() ([]spec.Fleet, error) {
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		f := tidy
+		f.Handed = int(handed.Load())
+		return []spec.Fleet{f}, nil
+	}, s)
+	c.Most, c.Window = 2, time.Hour
+	inBackground(t, c)
+	until(t, s, read, "tidy's worker held", func() bool { return s.count("held since") == 1 })
+	handed.Add(1)
+	until(t, s, read, "tidy's worker run again, and held again", func() bool { return ran.of("tidy") == 4 && s.count("held since") == 2 })
 }
 
 // A fleet's worker that ends at every start runs again after a pause that
@@ -390,24 +416,18 @@ func TestAHeldWorkerRunsAgainOnceItsFleetIsKept(t *testing.T) {
 // in the window it is held, said once, and not run again before Run ends.
 //
 // What it costs when this fails: a worker that cannot run is started again
-// every ten seconds for as long as the Engine runs, each start a process
-// and a database open, and nobody is told it never stays up.
+// every ten seconds for as long as the Engine runs, each start a first round
+// of its fleet, and nobody is told it never stays up.
 func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	runs := filepath.Join(dir, "runs")
+	var ran runs
 	fleets := []spec.Fleet{fleetIn(t, dir, "d")}
 	s := newSaid()
 	book := &spec.KeepingBook{}
-	stop := inBackground(t, spec.Workers{
-		Keeping: book,
-		Program: fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1)),
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Fleets:  func() ([]spec.Fleet, error) { return fleets, nil },
-		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-		Most: 4, Window: time.Hour,
-	})
+	c := looping(ran.dies, func() ([]spec.Fleet, error) { return fleets, nil }, s)
+	c.Keeping, c.Most, c.Window = book, 4, time.Hour
+	stop := inBackground(t, c)
 	until(t, s, nil, "fleet d's worker held", func() bool { return s.has("held since") && s.has("after 4 ends in 1h0m0s") })
 	for _, pause := range []string{"runs again in 20ms", "runs again in 40ms", "runs again in 80ms"} {
 		if s.count(pause) != 1 {
@@ -418,13 +438,50 @@ func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T
 	if len(got) != 1 || got[0].Fleet != "d" || got[0].State != spec.KeepingHeld || got[0].Ends != 4 || got[0].Since.IsZero() {
 		t.Fatalf("the call's answer for a held fleet = %+v, want d held after 4 ends", got)
 	}
-	if line := got[0].Say("exit 1", time.Hour); !s.has(line) {
+	if line := got[0].Say("a fault", time.Hour); !s.has(line) {
 		t.Errorf("engine.log does not say what the call does, %q:\n%s", line, s)
 	}
 	stop() // a held worker waits only for its end: nothing more runs before it
-	if s.count("held since") != 1 || !s.has("d's worker ended: exit 1; held") || s.has("runs again in 160ms") || s.count("d's worker starts") != 4 || ran(runs, "d") != 4 {
-		t.Errorf("held once after 4 runs, and %d runs:\n%s", ran(runs, "d"), s)
+	if s.count("held since") != 1 || !s.has("d's worker ended: a fault; held") || s.has("runs again in 160ms") || s.count("d's worker starts") != 4 || ran.of("d") != 4 {
+		t.Errorf("held once after 4 runs, and %d runs:\n%s", ran.of("d"), s)
 	}
+}
+
+// A fleet let go while its failed loop waits its pause is gone at once: the
+// let-go is said, its loop does not run again, and the pause holds nothing, so
+// another fleet starts and this one, listed again, does too.
+//
+// What it costs when this fails: a fleet a person took off the Engine starts
+// agents again ten seconds later, or every fleet's hand-over waits out the
+// pause of one that is broken.
+func TestAFleetLetGoWhileItsFailedLoopWaits(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
+	var list atomic.Pointer[[]spec.Fleet]
+	list.Store(&[]spec.Fleet{a})
+	var ran runs
+	s, book := newSaid(), &spec.KeepingBook{}
+	c := looping(func(ctx context.Context, f spec.Fleet) error {
+		if f.Name == "a" {
+			return ran.dies(ctx, f)
+		}
+		return ran.stays(ctx, f)
+	}, func() ([]spec.Fleet, error) { return *list.Load(), nil }, s)
+	c.Keeping, c.Again = book, time.Hour // only a let-go ends the wait
+	inBackground(t, c)
+	until(t, s, nil, "a's loop waiting after its fault", func() bool { return s.has("a's worker ended: a fault; it runs again in 1h0m0s") })
+
+	list.Store(&[]spec.Fleet{b})
+	until(t, s, nil, "a let go and b started", func() bool {
+		return s.has("a is off the list, or listed anew: its worker ends") && s.has("b's worker starts")
+	})
+	if got := book.All(); ran.of("a") != 1 || slices.ContainsFunc(got, func(k spec.Keeping) bool { return k.Fleet == "a" }) {
+		t.Errorf("a ran %d times, want once and none after its let-go, and it is not kept: %+v\n%s", ran.of("a"), got, s)
+	}
+
+	list.Store(&[]spec.Fleet{b, a})
+	until(t, s, nil, "a, listed again, started at once", func() bool { return s.count("a's worker starts") == 2 })
 }
 
 // A fleet whose worker runs is kept since it started, with the ends it has
@@ -439,15 +496,10 @@ func TestAWorkerThatRunsIsKeptSinceItStarted(t *testing.T) {
 	var mu sync.Mutex
 	s := newSaid()
 	book := &spec.KeepingBook{}
-	stop := inBackground(t, spec.Workers{
-		Keeping: book,
-		Program: fake.Program(t, dir, "stays", fake.AppendArgs(filepath.Join(dir, "runs")), fake.Sleep(time.Minute)),
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Fleets:  func() ([]spec.Fleet, error) { mu.Lock(); defer mu.Unlock(); return fleets, nil },
-		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-		Most: 4, Window: time.Hour,
-	})
+	var ran runs
+	c := looping(ran.stays, func() ([]spec.Fleet, error) { mu.Lock(); defer mu.Unlock(); return fleets, nil }, s)
+	c.Keeping, c.Most, c.Window = book, 4, time.Hour
+	stop := inBackground(t, c)
 	until(t, s, nil, "fleet d kept", func() bool { k := book.All(); return len(k) == 1 && k[0].State == spec.KeepingKept })
 	mu.Lock()
 	fleets = nil
@@ -471,23 +523,18 @@ func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
 	var mu sync.Mutex
 	var ends []string
 	var endsAtStart []int
-	stop := inBackground(t, spec.Workers{
-		Program: fake.Program(t, dir, "dies", fake.Exit(3)),
-		Args: func(f spec.Fleet) []string {
-			mu.Lock()
-			defer mu.Unlock()
-			endsAtStart = append(endsAtStart, len(ends))
-			return []string{f.Name}
-		},
-		Env:    func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Fleets: func() ([]spec.Fleet, error) { return []spec.Fleet{acme}, nil },
-		Every:  20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-		Ended: func(f spec.Fleet, why string) {
-			mu.Lock()
-			defer mu.Unlock()
-			ends = append(ends, f.Name+": "+why)
-		},
-	})
+	c := looping(func(context.Context, spec.Fleet) error {
+		mu.Lock()
+		defer mu.Unlock()
+		endsAtStart = append(endsAtStart, len(ends))
+		return errors.New("a fault")
+	}, func() ([]spec.Fleet, error) { return []spec.Fleet{acme}, nil }, s)
+	c.Ended = func(f spec.Fleet, why string) {
+		mu.Lock()
+		defer mu.Unlock()
+		ends = append(ends, f.Name+": "+why)
+	}
+	stop := inBackground(t, c)
 	until(t, s, nil, "acme's worker run three times", func() bool { return s.count("acme's worker starts") >= 3 })
 	stop()
 	mu.Lock()
@@ -497,25 +544,21 @@ func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
 			t.Errorf("start %d of acme's worker came after %d ends were told, want %d: %q", i+1, n, i, ends)
 		}
 	}
-	if len(ends) < 2 || ends[0] != "acme: exit 3" {
-		t.Errorf("ends told %q, want each of acme's, exit 3", ends)
+	if len(ends) < 2 || ends[0] != "acme: a fault" {
+		t.Errorf("ends told %q, want each of acme's, a fault", ends)
 	}
 }
 
-// A fleet has one worker process at a time: read again and again with the
-// same roster and environment it keeps the one it has, and listed anew with
-// another environment it has the new one only once the old is gone, so no
-// earlier worker of the fleet is ever left running beside the current one.
+// A fleet has one worker at a time: read again and again with the same roster
+// and environment it keeps the one it has, and listed anew with another
+// environment it has the new one only once the old has returned.
 //
-// What it costs when this fails: a second process with a fleet's worker
-// command line runs beside the real worker, and two of them take the same
-// fleet's Commands and sweeps.
-func TestAFleetHasOneWorkerProcessAtATime(t *testing.T) {
+// What it costs when this fails: two loops of one fleet run side by side, and
+// both take its Commands, start its agents and sweep its records.
+func TestAFleetHasOneWorkerAtATime(t *testing.T) {
 	t.Parallel()
-	dir := isolate.TempDir(t)
-	runs, pidFile := filepath.Join(dir, "runs"), filepath.Join(dir, "pid")
 	var mu sync.Mutex
-	f := fleetIn(t, dir, "a")
+	f := fleetIn(t, isolate.TempDir(t), "a")
 	f.Env, f.Kept = map[string]string{"GEN": "1"}, true
 	readings := 0
 	read := make(chan struct{}, 1)
@@ -530,23 +573,32 @@ func TestAFleetHasOneWorkerProcessAtATime(t *testing.T) {
 		return []spec.Fleet{f}, nil
 	}
 	s := newSaid()
-	c := spec.Workers{
-		Program: standin.Place(t, dir, "worker"),
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		// A worker that takes 300 ms to end once asked: a pool that does not wait for it has two alive.
-		Env: func(f spec.Fleet) []string {
-			return append(testkit.Clean(os.Environ()), "GEN="+f.Env["GEN"], "SKEIN_STANDIN_WORKER_RUNS="+runs, "SKEIN_STANDIN_WORKER_PID="+pidFile, "SKEIN_STANDIN_WORKER_LINGER_MS=300")
-		},
-		Fleets: list,
-		Every:  20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-	}
-	inBackground(t, c)
-	pidNow := func() int {
-		b, _ := os.ReadFile(pidFile)
-		n, _ := strconv.Atoi(strings.TrimSpace(string(b)))
-		return n
-	}
-	until(t, s, read, "the first worker", func() bool { return ran(runs, "a") == 1 && pidNow() > 0 })
+	var ran runs
+	var alive, most atomic.Int32
+	var gen atomic.Value              // the GEN of the loop that runs now
+	second := make(chan struct{}, 10) // told by a loop that starts beside another
+	inBackground(t, looping(func(ctx context.Context, f spec.Fleet) error {
+		if n := alive.Add(1); n > most.Load() {
+			most.Store(n)
+		}
+		if alive.Load() > 1 {
+			second <- struct{}{}
+		}
+		defer alive.Add(-1)
+		e, err := environ.From(ctx)
+		if err != nil {
+			return err
+		}
+		gen.Store(e.Get("GEN"))
+		ran.add(f.Name)
+		<-ctx.Done()
+		select { // a pool that does not wait for this one starts another meanwhile
+		case <-second:
+		case <-time.After(100 * time.Millisecond):
+		}
+		return nil
+	}, list, s))
+	until(t, s, read, "the first worker", func() bool { return ran.of("a") == 1 })
 	mu.Lock()
 	readings = 0
 	mu.Unlock()
@@ -555,26 +607,19 @@ func TestAFleetHasOneWorkerProcessAtATime(t *testing.T) {
 		defer mu.Unlock()
 		return readings >= 10
 	})
-	if got := ran(runs, "a"); got != 1 {
+	if got := ran.of("a"); got != 1 {
 		t.Fatalf("the same list read again started a worker: %d runs\n%s", got, s)
 	}
-
-	pids := []int{pidNow()}
-	for gen := 2; gen <= 4; gen++ {
+	for n := 2; n <= 4; n++ {
 		mu.Lock()
-		f.Env = map[string]string{"GEN": strconv.Itoa(gen)}
+		f.Env = map[string]string{"GEN": strconv.Itoa(n)}
 		mu.Unlock()
-		last := pids[len(pids)-1]
-		until(t, s, read, "a worker for the new environment", func() bool { return ran(runs, "a") == gen && pidNow() != last && pidNow() > 0 })
-		pids = append(pids, pidNow())
-		for i, pid := range pids {
-			want := spec.No
-			if i == len(pids)-1 {
-				want = spec.Yes
-			}
-			if got := proc.Alive(pid, ""); got != want {
-				t.Errorf("after generation %d: worker %d (pid %d) alive = %v, want %v\n%s", gen, i+1, pid, got, want, s)
-			}
+		until(t, s, read, "a worker for the new environment", func() bool { return ran.of("a") == n })
+		if got := gen.Load(); got != strconv.Itoa(n) {
+			t.Errorf("worker %d runs with GEN %v", n, got)
 		}
+	}
+	if got := most.Load(); got != 1 {
+		t.Errorf("%d workers of one fleet ran at once:\n%s", got, s)
 	}
 }

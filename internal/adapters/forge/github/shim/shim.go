@@ -40,7 +40,11 @@ const (
 )
 
 // CLI is the build's spec.ForgeCLI: gh's arguments read, and the real gh run.
-type CLI struct{}
+type CLI struct {
+	// Skein is the skein the shim starts, by its full path, "" for the
+	// running program.
+	Skein string
+}
 
 // graphqlCommands are gh's commands that reach GitHub's GraphQL API for
 // most of what they do; every other command, and gh api with a path,
@@ -69,8 +73,8 @@ func apiWrites() []string { return []string{"-f", "--raw-field", "-F", "--field"
 
 // Of is what args, gh's arguments, ask.
 func (CLI) Of(args []string) spec.ForgeCall {
-	if len(args) == 0 {
-		return spec.ForgeCall{API: spec.ForgeREST}
+	if local(args) {
+		return spec.ForgeCall{API: spec.ForgeREST, Local: true}
 	}
 	if args[0] == cmdAPI {
 		return apiCall(args[1:])
@@ -87,6 +91,28 @@ func (CLI) Of(args []string) spec.ForgeCall {
 		return flag == "--watch" || flag == "--interval"
 	}) || (args[0] == "run" && len(args) > 1 && args[1] == "watch")
 	return c
+}
+
+// local is whether gh answers args without asking GitHub: no command, a
+// command that reads or writes only the machine, a token or credential
+// read, or any command's help or version. auth status asks GitHub.
+func local(args []string) bool {
+	if len(args) == 0 {
+		return true
+	}
+	switch args[0] {
+	case "config", "alias", "completion", "help", "version":
+		return true
+	case "auth":
+		if len(args) > 1 && (args[1] == "token" || args[1] == "git-credential") {
+			return true
+		}
+	}
+	// What follows -- is not gh's own to read.
+	if end := slices.Index(args, "--"); end >= 0 {
+		args = args[:end]
+	}
+	return slices.Contains(args, "--help") || slices.Contains(args, "--version")
 }
 
 // apiCall is what gh api's arguments, after api, ask.
@@ -182,8 +208,11 @@ func (CLI) Run(ctx context.Context, args []string) (int, error) {
 // it that says skein made it and the sum of its bytes, so one to a skein
 // since replaced is made again as a link is, and a gh a person put there
 // since is not taken for it.
-func (CLI) Link(dir string) error {
-	self, err := os.Executable()
+func (c CLI) Link(dir string) error {
+	self, err := c.Skein, error(nil)
+	if self == "" {
+		self, err = os.Executable()
+	}
 	if err == nil {
 		self, err = filepath.EvalSymlinks(self)
 	}

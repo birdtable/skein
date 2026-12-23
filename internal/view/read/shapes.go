@@ -15,6 +15,7 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -80,8 +81,9 @@ func (p *project) snapshot(at time.Time) api.Snapshot {
 	}
 	s.Sources = p.sources(live)
 	s.Outside = p.outside(at.Add(-feedWindow), at)
-	s.NeedsYou = needsYou(p.f.Project, s.Agents)
+	s.NeedsYou = needsYou(p.f.Project, s.Agents, p.heldBy)
 	if live {
+		s.NeedsYou = p.engineDown(s.NeedsYou, at)
 		s.NeedsYou, s.Unread = p.notices(s.NeedsYou, s.Unread)
 		s.NeedsYou, s.Unread = p.stalled(s.NeedsYou, s.Unread)
 	}
@@ -227,23 +229,66 @@ func (p *project) common(live bool) []api.Unread {
 }
 
 // needsYou is what a person can do now about the agents, newest first:
-// contract.NeedOf's rule, the one status and the report keep. The runtime's
-// waitingFor is the agent's first annotation (apiAgent).
-func needsYou(project string, agents []api.Agent) []api.NeedsYou {
+// contract.NeedFor's rule, the one every surface keeps. The runtime's
+// waitingFor is the agent's first annotation (apiAgent), and heldBy names
+// the guard that holds a queued agent's start.
+func needsYou(project string, agents []api.Agent, heldBy func(name string) string) []api.NeedsYou {
 	out := []api.NeedsYou{}
 	for _, a := range agents {
-		note := ""
-		if len(a.Annotate) > 0 {
-			note = a.Annotate[0]
-		}
-		need, ok := contract.NeedOf(contract.State(a.State), note)
+		need, ok := contract.NeedFor(seenOf(a, heldBy))
 		if !ok {
 			continue
 		}
-		out = append(out, api.NeedsYou{Project: project, Agent: a.Name, Kind: string(need), What: needWords[need], Since: a.Since})
+		what := needWords[need]
+		if need == contract.NeedGuard {
+			what = a.Why
+		}
+		out = append(out, api.NeedsYou{Project: project, Agent: a.Name, Kind: string(need), What: what, Since: a.Since})
 	}
 	sortNeeds(out)
 	return out
+}
+
+// seenOf is a as contract.NeedFor and contract.Tally read it, but for a
+// stalled slot, which no agent's state says.
+func seenOf(a api.Agent, heldBy func(name string) string) contract.Seen {
+	seen := contract.Seen{State: contract.State(a.State)}
+	if len(a.Annotate) > 0 {
+		seen.WaitingFor = a.Annotate[0]
+	}
+	if seen.State == contract.Queued {
+		seen.HeldBy = heldBy(a.Name)
+	}
+	return seen
+}
+
+// count is the project's count line, contract.Tally's over its declared
+// agents: an agent with two needs counts once, and the notices to the operator,
+// which the list holds, are no agent's and not counted.
+func (p *project) count(declared []api.Agent) contract.Count {
+	seen := make([]contract.Seen, 0, len(declared))
+	for _, a := range declared {
+		s := seenOf(a, p.heldBy)
+		for _, slot := range p.w.stalledSlots().slots {
+			s.Stalled = s.Stalled || slot.Holder.Project == p.f.Project && slot.Holder.Agent == a.Name
+		}
+		seen = append(seen, s)
+	}
+	return contract.Tally(seen, errors.Is(p.hooksErr, spec.ErrEngineDown))
+}
+
+// engineDown adds the fleet's item for an Engine that is down, read from
+// the hook events' rows: every tool call is refused until a person starts
+// it (contract.NeedEngine).
+func (p *project) engineDown(needs []api.NeedsYou, at time.Time) []api.NeedsYou {
+	if !errors.Is(p.hooksErr, spec.ErrEngineDown) {
+		return needs
+	}
+	since := at
+	needs = append(needs, api.NeedsYou{Project: p.f.Project, Kind: string(contract.NeedEngine), Since: &since,
+		What: "the Engine is down, so every tool call is refused: " + reasons.StartEngine()})
+	sortNeeds(needs)
+	return needs
 }
 
 // notices adds to needs the item that says the notices to the operator do

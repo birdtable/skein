@@ -1,0 +1,3 @@
+body: |-
+  - `skein fleet start --apply` and the other commands the Engine's worker applies print each agent's line as it lands, not all at the end. What was refused or queued still comes last, with the closing words. An Engine of the release before is restarted.
+time: 2026-12-22T18:40:00Z

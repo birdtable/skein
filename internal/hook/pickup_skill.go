@@ -28,4 +28,7 @@ this, in order:
 4. On a resume, check only what moved since you stopped: ` + "`git fetch`" + `, and the ticket's
    new comments. Your last NOW line is where you were; do not rebuild it from the log.
 5. Take the first step on the ticket. Questions go to your lead, as the brief says.
+
+While you wait on a hosted run or a pull request, ask GitHub every 3 minutes or slower, with
+one call: every agent on this login shares one hourly limit.
 `

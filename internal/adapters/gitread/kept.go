@@ -79,15 +79,20 @@ func KeptToplevel(ctx context.Context, dir string) (string, error) {
 // refs, packed refs, the index and the config. A tracked
 // file changed in the work tree and not staged moves none of them, so the
 // Lag's Dirty may lag until the index or a ref moves; the fast-forward that
-// acts on a Lag reads the clone live first. Only a clone in step is kept on
-// disk: what is in the way of one that is behind is said, its Dirty with it,
-// and a command would say an old one for as long as no ref moved. A failed
-// read is not kept.
+// acts on a Lag reads the clone live first. What is in the way of one is read
+// each time, so a file moved out of it is not said to be there. Only a
+// clone in step with nothing changed is kept on disk: what a clone has
+// changed, and what is in the way of one that is behind, is said, and a
+// command would say an old one for as long as no ref moved. A failed read is
+// not kept.
 func KeptLag(ctx context.Context, clone string) (Lag, error) {
-	return lags.Get(clone, onDisk("lag", clone, func(l Lag) bool { return l.Behind == 0 }, func(began time.Time) (Lag, fingerprint.Print, error) {
+	return lags.Get(clone, onDisk("lag", clone, func(l Lag) bool { return l.Behind == 0 && len(l.Dirty) == 0 }, func(began time.Time) (Lag, fingerprint.Print, error) {
 		l, err := LagOf(ctx, clone)
 		if err != nil {
 			return Lag{}, fingerprint.Print{}, err
+		}
+		if l.Merging || len(l.InWay()) > 0 {
+			return l, fingerprint.Print{}, nil
 		}
 		return l, fingerprint.Take(os.Stat, began, gitFiles(clone)), nil
 	}))

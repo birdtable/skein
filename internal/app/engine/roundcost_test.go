@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/leftstep"
 )
 
 // sink keeps what a step allocated reachable, so the compiler keeps the
@@ -209,5 +210,21 @@ func TestARoundNamesTheProcessesEachStepStarted(t *testing.T) { //nolint:paralle
 	}
 	if steps["repairs"] != 3 || steps["reading"] != 1 || steps["report"] != 0 || len(steps) != 3 {
 		t.Errorf("steps %+v, want repairs 3, reading 1, report 0", g.Steps)
+	}
+}
+
+// A round whose loop was left behind is not kept when it ends late, since the
+// fleet's next loop keeps its rounds in the same place; one in no step, or in
+// a step that runs, is.
+//
+// What it costs when this fails: a hung round that wakes is taken for the
+// fleet's last, and the Engine stops, or stays up, by what it read long ago.
+func TestARoundLeftBehindIsNotKept(t *testing.T) {
+	t.Parallel()
+	r := &Rounds{Now: time.Now}
+	r.Start("in time").EndIn(t.Context())
+	r.Start("left").EndIn(leftstep.Context(t))
+	if got := r.Last(); len(got) != 1 || got[0].Why != "in time" {
+		t.Errorf("the rounds kept: %+v, want the one in time alone", got)
 	}
 }

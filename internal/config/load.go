@@ -237,6 +237,7 @@ func (t *Tree) readMachine(path string) []error {
 	}
 	t.Machine = c
 	t.Formation.Clones = c.MachineClones()
+	t.Formation.TakeLauncher(c.MachineLauncher())
 	s, m, err := t.read(path, "machine.toml", Machine, "")
 	if err != nil {
 		return []error{err}

@@ -62,20 +62,20 @@ worktree   = "shop-lead"
 	return file
 }
 
-// plan --capacity is the view's capacity plan printed for a person,
+// doctor --capacity is the view's capacity plan printed for a person,
 // and says the samples are thin. What it costs when this fails: a person
 // writes a machine cap into machine.toml from a number that is not what
 // the view shows, or reads one sample as a week's.
 func TestGoldenPlanCapacity(t *testing.T) {
 	file := capacityMachine(t, false)
-	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: file, Capacity: "mini"}) })
+	out, code := capture(t, func() int { return CapacityPlan(envDirs(t), file, "mini", false) })
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("a role with no sample: exit %d, want failed (R5):\n%s", code, out)
 	}
 	says(t, "a role with no sample", out, "unread", "thin")
 	golden(t, "plan-capacity-unread.txt", out)
 
-	out, code = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: file, Capacity: "mini", JSON: true}) })
+	out, code = capture(t, func() int { return CapacityPlan(envDirs(t), file, "mini", true) })
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("--json, a role with no sample: exit %d", code)
 	}
@@ -92,7 +92,7 @@ func TestGoldenPlanCapacity(t *testing.T) {
 // What it costs when this fails: the plan says a fleet fits without naming the limit that binds, or drops the thin-sample warning.
 func TestPlanCapacityFitsWhenEveryRoleIsSampled(t *testing.T) {
 	file := capacityMachine(t, true)
-	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: file, Capacity: "mini"}) })
+	out, code := capture(t, func() int { return CapacityPlan(envDirs(t), file, "mini", false) })
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
@@ -103,10 +103,10 @@ func TestPlanCapacityFitsWhenEveryRoleIsSampled(t *testing.T) {
 // A profile machine.toml does not hold is the command line's mistake, 64,
 // naming the ones it does.
 //
-// What it costs when this fails: a mistyped --profile plans against no profile, and the person is not told which exist.
+// What it costs when this fails: a mistyped --capacity plans against no profile, and the person is not told which exist.
 func TestPlanCapacityRefusesAnUnknownProfile(t *testing.T) {
 	file := capacityMachine(t, false)
-	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: file, Capacity: "studio"}) })
+	out, code := capture(t, func() int { return CapacityPlan(envDirs(t), file, "studio", false) })
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("exit %d, want usage:\n%s", code, out)
 	}

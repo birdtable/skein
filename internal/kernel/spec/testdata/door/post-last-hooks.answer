@@ -13,3 +13,7 @@ hooks[].turn string omitempty
 hooks[].turn_at time.Time omitzero
 hooks[].turn_why string omitempty
 hooks[].background int omitempty
+hooks[].refused *spec.RefusedCall omitempty
+hooks[].refused.tool string
+hooks[].refused.rule string omitempty
+hooks[].refused.at time.Time

@@ -1,9 +1,8 @@
 // Package root is the command tree. go-console's Execute runs it:
 // the streams plain where they take no colour, the help's colours from
-// skein's theme, and --apply on every command marked ui.Writes. What stays
-// skein's is the exit codes through cobra, the banner, the help's page (fang's
-// layout, its help command hidden), the error page, and the apply line a dry
-// run ends on.
+// skein's theme. What stays skein's is the exit codes through cobra, the
+// banner, the help's page (fang's layout, its help command hidden), the error
+// page, and what a command that acts does with --dry-run and its question.
 package root
 
 import (
@@ -24,7 +23,9 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -67,7 +68,7 @@ func exitFor(err error) int {
 }
 
 // unknownCommand is the root's Args: a word that is no command is a typo,
-// answered with the commands it is close to. Prefix matching stays
+// answered with the commands it is close to (closeTo). Prefix matching stays
 // off, so a near word is only ever suggested, never run. cobra's
 // SuggestionsFor reads an unset SuggestionsMinimumDistance as 0, no edit at
 // all, so the root sets its own.
@@ -76,10 +77,60 @@ func unknownCommand(c *cobra.Command, args []string) error {
 		return nil
 	}
 	msg := fmt.Sprintf("unknown command %q for %q", args[0], c.CommandPath())
-	if s := c.SuggestionsFor(args[0]); len(s) > 0 {
+	s := closeTo(c, args[0])
+	if len(s) == 0 && !c.HasParent() {
+		s = elsewhere(c, args[0])
+	}
+	if len(s) > 0 {
 		msg += ". Did you mean " + strings.Join(s, " or ") + "?"
 	}
 	return errors.New(msg)
+}
+
+// closeTo is c's commands typed may stand for: cobra's, which are two edits
+// away at most whatever the word's length, less those that neither begin as
+// typed does nor are near it as skein's other typos are (nearest.Name), which
+// takes one edit for a short word. A command that names typed as its own
+// (SuggestFor) stays. An empty word stands for none.
+func closeTo(c *cobra.Command, typed string) []string {
+	if typed == "" { // cobra has every command begin with it
+		return nil
+	}
+	return slices.DeleteFunc(c.SuggestionsFor(typed), func(name string) bool {
+		if strings.EqualFold(name[:1], typed[:1]) || nearest.Name(strings.ToLower(typed), []string{name}) != "" {
+			return false
+		}
+		return !slices.ContainsFunc(c.Commands(), func(s *cobra.Command) bool {
+			return s.Name() == name && slices.ContainsFunc(s.SuggestFor, func(own string) bool { return strings.EqualFold(own, typed) })
+		})
+	})
+}
+
+// elsewhere is what typed may stand for where root has no command near it: a
+// noun's verb typed without its noun, and today's form of an old name typed
+// wrong.
+func elsewhere(root *cobra.Command, typed string) []string {
+	if typed == "" {
+		return nil
+	}
+	near := func(name string) bool {
+		return name == strings.ToLower(typed) || nearest.Name(strings.ToLower(typed), []string{name}) != ""
+	}
+	var out []string
+	for _, noun := range root.Commands() {
+		for _, verb := range noun.Commands() {
+			if noun.IsAvailableCommand() && verb.IsAvailableCommand() && (near(verb.Name()) || slices.Contains(verb.SuggestFor, strings.ToLower(typed))) {
+				out = append(out, pathOf(verb))
+			}
+		}
+	}
+	for _, r := range retired.All() {
+		if r.Kind == retired.Command && r.New != "" && near(r.Old) {
+			out = append(out, r.New)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // terminal is what the process's streams can do, read once a run: a test
@@ -109,22 +160,27 @@ func Execute(stamped, commit string) int {
 	}
 	// the session every command prints through, made once before any runs
 	// (cmd.SetConsole's one writer here), its changes told to the run log
-	t := terminal()
+	args := os.Args[1:]
+	first := readEarly(args)
+	t := first.on(terminal())
 	cmd.SetConsole(session(t))
 	cmd.Lines = func(string) *look.Session { return session(t) } // a round's, told to the run log as the run's own
-	args := os.Args[1:]
+	ui.Run.Quiet, ui.Run.NoInput, ui.Run.NoColour, ui.Run.DryRun = first.quiet, false, first.noColour || first.plain, false
+	runcost.Debug(first.debug)
+	ui.Fresh()
+	answering = asking{}
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times
 	total := runcost.Trace("command " + strings.Join(args[:min(len(args), 1)], " "))
 	cmd.SetBuild(stamped, commit)
 	tree := newRoot(stamped, commit)
-	// --version is version's, alone: a script checking an install runs it,
-	// and go-console's own flag is off.
-	if len(args) == 1 && args[0] == "--version" {
-		args = []string{names.Version}
+	// --version is version's: a script checking an install runs it, and
+	// go-console's own flag is off.
+	if first.version {
+		args = first.versionArgs()
 		tree.SetArgs(args)
 	}
-	if line := cmd.Build(stamped, commit).String(); wantsBanner(tree, args) && !cmd.Arrive(line) && !wantsHelp(tree, args) && len(args) > 0 {
+	if line := cmd.Build(stamped, commit).String(); wantsBanner(tree, args) && !first.quiet && !cmd.Arrive(line) && !wantsHelp(tree, args) && len(args) > 0 {
 		cmd.Console().Log("%s", cmd.Console().Bold(names.Tool+"  "+line))
 	}
 	// help opens with a gap of its own, and the banner ends on one.
@@ -132,6 +188,7 @@ func Execute(stamped, commit string) int {
 	// skein's folders, read once for the run: the journal and the command
 	// take the same read
 	defer readOnce()()
+	endWarnings := ui.FoldWarnings()
 	j := openJournal(os.Args) // the run log, of a run that changes something
 	answered := false
 	err := look.Execute(context.Background(), tree, cmd.Console(), cmd.Brand(), //nolint:forbidigo // the entry point: the run's context starts here, as it did under fang
@@ -153,6 +210,12 @@ func Execute(stamped, commit string) int {
 		// twice): neither is a command line misread
 		code = ending.Code(ending.Failed)
 	}
+	if ran := new(exitCode); answered && !answering.on && !errors.As(err, ran) {
+		answering = misread(tree, args)
+	}
+	endWarnings()
+	sayAnswer(code)
+	sayReason(code)
 	j.finish(code)
 	total()
 	return code
@@ -162,12 +225,12 @@ func Execute(stamped, commit string) int {
 // process, as they had under fang. go-console's Execute listens for both, to
 // cancel the context its commands get, and so would keep a command that
 // never reads that context running past a Ctrl-C. A command that wants the
-// signal (view, up --watch, run --wait, job) asks for it itself, after this.
+// signal (view, run --wait, job) asks for it itself, after this.
 // Reset names no signal: go-console's two are the only ones registered by
 // then, and naming SIGTERM would take syscall, which no folder imports.
 func keepInterrupt() { signal.Reset() }
 
-// wantsBanner is the hello: a run with no command, help, init and setup draw
+// wantsBanner is the hello: a run with no command, help and fleet init draw
 // the banner (version draws its own). Every other command's answer comes
 // first: one that keeps running (view, run --wait, tui, wait)
 // opens with its own line (runningLine, in internal/cli/cmd), an everyday
@@ -181,7 +244,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 		return true
 	}
 	c, rest, err := tree.Find(args)
-	if err != nil || c.Parent() != tree || (c.Name() != names.Init && c.Name() != names.Setup) {
+	if err != nil || pathOf(c) != names.Init {
 		return false
 	}
 	for _, a := range rest {
@@ -254,8 +317,9 @@ func exitLine() string { return "Exit codes, docs/exit-codes.md:\n" + ending.Sum
 
 // The groups help lists: what a person comes for, then the rest.
 const (
-	groupMain = "main"
-	groupMore = "more"
+	groupMain   = "main"
+	groupMac    = "mac"
+	groupAgents = "agents"
 )
 
 func newRoot(version, commit string) *cobra.Command {
@@ -264,160 +328,151 @@ func newRoot(version, commit string) *cobra.Command {
 		Short: "Agents that fly in formation: a project's AI coding agents declared in a roster, started from it and kept to it",
 		Long: names.Expand(`A project writes its agents down once, in skein.toml: each one's name, role,
 team, repo, model and first prompt. skein compares that roster with what runs
-and closes the gap through a launcher, tmux or Superset. Status is read
+and closes the gap through a launcher: tmux, Superset or Orca. Status is read
 from Claude Code's own session records, whichever launcher started a session.
 
-Anything that changes something says what it would do and stops, until --apply.
-At a terminal it asks to apply it, and skein on its own offers the commands.
+A command does what it says when you type it, and with --dry-run it says what
+it would do and changes nothing. At a terminal skein on its own opens the app.
 
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
-  skein {status} --tree   every agent and its state
-  skein {up} --apply      start what is missing or crashed
+  skein {status}                 every agent and its state
+  skein {up}           start what is missing or crashed
 
-`) + exitLine(),
+`) + verbsMark + "\n\n" + renamedBlock() + "\n\n" + exitLine(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          unknownCommand,
 		// Two edits: a swapped pair (stauts) or a dropped letter (pln).
 		SuggestionsMinimumDistance: 2,
 	}
-	// At a terminal, ask which project where none resolves, then
-	// offer the commands and run the pick. Anywhere else, print the help
-	// and the registered projects, because a pipe waiting on a keypress is
-	// a hang.
+	// At a terminal, open the app on every fleet skein knows, this
+	// folder's selected. Anywhere else, print the help, because a pipe
+	// waiting on a keypress is a hang.
 	root.RunE = func(c *cobra.Command, _ []string) error {
 		if !cmd.CanAsk() {
-			err := c.Help()
-			if d, unread := cmd.FoldersOrUnread(); unread == "" {
-				cmd.ProjectsHint(d)
-			}
-			return err
+			// the help alone, exit 0: no fleet or count a script could
+			// take for an answer
+			return c.Help()
 		}
-		resolved := rosterFile
-		roster := file(c)
-		argv, picked := cmd.Menu(roster)
-		if !picked {
-			// Somebody who picked quit, or pressed Ctrl-C, has said they want
-			// nothing, and a page of help is the one thing they ruled out.
-			return nil
+		// this folder's fleet is the roster named or the one here: never
+		// the only one registered, which is not this folder's
+		here := ""
+		if rosterFile == rosterAsk.File || c.Flags().Changed(flagFleet) {
+			here = rosterFile
 		}
-		// The roster asked for or picked goes with the pick, so its command
-		// does not ask again.
-		if c.Flags().Changed("file") || c.Flags().Changed("project") || roster != resolved {
-			argv = append(argv, "--file", roster)
-		}
-		return rerun(argv)
-	}
-	rerun = func(argv []string) error {
-		// A fresh tree rather than re-entering this one: cobra keeps parsed
-		// flag state on the command, and a second parse would see the first's.
-		next := newRoot(version, commit)
-		next.SetArgs(argv)
-		return next.Execute()
+		return exitErr(cmd.App(here))
 	}
 	// Before any command reads or writes: the hook is the runtime's, and
-	// answers root itself (cmd.Hook). hook floor is a person's, and reads the
-	// roster --file names as every other command does.
-	root.PersistentPreRunE = func(c *cobra.Command, _ []string) error {
-		// The Engine's workers keep go-console's stop, their context ended by
-		// the stop's signal the Engine sends: a worker ends its rounds.
-		if c.Name() != names.Worker || c.Parent() == nil || c.Parent().Name() != names.Engine {
-			keepInterrupt()
-		}
-		for p := c; p != nil; p = p.Parent() {
-			if p.Parent() == root && p.Name() == names.Hook && c.Name() != names.Floor {
-				return nil
+	// answers root itself (cmd.Hook).
+	root.PersistentPreRunE = func(c *cobra.Command, args []string) error {
+		keepInterrupt()
+		if isUnder(c, names.Hook) {
+			if is(c, flagDryRun) {
+				return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")
 			}
+			return nil
 		}
 		if code := cmd.RefuseRoot(); code != 0 {
 			return exitErr(code)
 		}
+		if err := refuseFlags(c); err != nil {
+			return err
+		}
+		if err := checkGlobals(c, args); err != nil {
+			return err
+		}
+		if c == root && !cmd.CanAsk() && !c.Flags().Changed(flagFleet) {
+			// bare skein off a terminal prints its help and reads no
+			// roster: no "project x, the only one registered" a script
+			// could take for an answer. A --fleet named is
+			// still looked up, so one skein doesn't know is refused.
+			return nil
+		}
 		return resolveRoster(c)
 	}
-	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"}, &cobra.Group{ID: groupMore, Title: "more"})
-	root.PersistentFlags().String("file", "skein.toml", "The formation file (env: SKEIN_FILE)")
-	root.PersistentFlags().String("project", "", "A registered project, wherever this runs (env: SKEIN_PROJECT)")
+	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"},
+		&cobra.Group{ID: groupMac, Title: "this computer"}, &cobra.Group{ID: groupAgents, Title: "for agents"})
+	globalFlags(root)
 	addCommands(root, version, commit)
-	applyFlags(root)
-	root.CompletionOptions.HiddenDefaultCmd = true
+	wireAgentNames(root)
+	wireAgentJSON(root)
+	wireRunJSON(root)
 	// The help flag, the help command and completion are the tree's own, made
 	// here before Execute's WithoutBuiltins turns cobra's off: the help
-	// command hidden, completion hidden and answered as it always was.
+	// command hidden, completion shown with what is this machine's.
 	root.InitDefaultHelpFlag()
 	root.InitDefaultCompletionCmd()
 	root.InitDefaultHelpCmd()
 	for _, c := range root.Commands() {
-		if c.Name() == "help" {
+		switch c.Name() {
+		case "help":
 			c.Hidden = true
+		case "completion":
+			c.GroupID = groupMac
 		}
 	}
+	root.Long = strings.Replace(root.Long, verbsMark, verbsBlock(root), 1)
 	return root
 }
 
-// rerun runs argv in a fresh tree: the menu's pick, and a dry run a person
-// said yes to. newRoot sets it.
-var rerun func(argv []string) error
+// The marks a command that changes something carries: that it acts, and that
+// it asks before it does.
+const (
+	annotationActs = "skein.acts"
+	annotationAsks = "skein.asks"
+)
 
-// annotationApplyUsage is what a command's --apply says in its help, which
-// go-console words once for every command and skein words for each.
-const annotationApplyUsage = "skein.apply.usage"
+// flagApply is the flag 0.6 retires: a command acts without it.
+const flagApply = "apply"
 
-// withApply marks c as one that writes (go-console's ui.Writes), so it takes
-// --apply and runs as a dry run without it. At a terminal a dry run that ends
-// on its --apply line asks "Apply?", and a yes runs that line, so a person
-// never retypes it. Off a terminal, in an agent's session, or for --json, it
-// asks nothing and ends as before. The offer is skein's: go-console's comes
-// with its own closing words, which skein does not end on.
-func withApply(c *cobra.Command, usage string) *cobra.Command {
-	look.Writes(c)
-	c.Annotations[annotationApplyUsage] = usage
+// acts marks c as a command that changes something: it does it when typed,
+// and under --dry-run says what it would do and changes nothing (R1). A person's
+// --apply is taken and said to do nothing, until v0.7.
+func acts(c *cobra.Command) *cobra.Command {
+	marked(c, annotationActs)
+	c.Flags().Bool(flagApply, false, "Not needed: the command acts without it")
+	_ = c.Flags().MarkHidden(flagApply) //nolint:errcheck // it is defined on the line above
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
-		// the flag sets the dry run only when it is given, and the session
-		// outlives a run in the tests and the menu
-		if f := c.Flags().Lookup("apply"); f == nil || !f.Changed {
-			cmd.Console().SetDryRun(true)
+		dry := is(c, flagDryRun)
+		cmd.Console().SetDryRun(dry) // the session outlives a run in the tests
+		cmd.Typed = typedLine(c, a)
+		if is(c, flagApply) && !byAgent() {
+			_, errOut := cmd.Console().Passthrough()
+			_, _ = fmt.Fprintln(errOut, "--apply isn't needed: skein acts without it. From v0.7 it's refused.") //nolint:errcheck // a stderr that fails has no one to tell
 		}
-		applied := !cmd.Console().DryRun()
-		cmd.Typed, cmd.Offered = applyLine(c, a), false
-		err := run(c, a)
-		if applied || err != nil || !cmd.Offered || !cmd.CanAsk() || forProgram(c) {
-			return err
-		}
-		if yes, _ := cmd.Console().Confirm("apply", "", "--apply"); !yes {
-			return nil
-		}
-		return rerun(applyArgs(c, a))
+		// a question under --quiet is still asked, over its plan
+		unasked := c.Annotations[annotationAsks] != "" && !is(c, flagYes)
+		return quietly(!dry && !unasked, func() error { return run(c, a) })
 	}
 	return c
 }
 
-// applyFlags gives every command withApply marked its --apply, through the
-// session, so the tree can be read before Execute runs it (a rerun's fresh
-// tree, a test), and words each in the command's own usage.
-func applyFlags(root *cobra.Command) {
-	cmd.Console().AddFlags(root)
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		if usage, ok := c.Annotations[annotationApplyUsage]; ok {
-			if f := c.PersistentFlags().Lookup("apply"); f != nil {
-				f.Usage = usage
-				// in the command's own set too, which cobra fills from the
-				// persistent one only as it parses: a fresh tree's reader
-				// finds it there, as it found the flag withApply defined
-				c.Flags().AddFlag(f)
-			}
+// asks is acts for a command that asks before it acts, question made of its
+// arguments: --yes answers in advance, and a --dry-run asks nothing.
+func asks(c *cobra.Command, question func(a []string) cmd.Question) *cobra.Command {
+	marked(c, annotationAsks)
+	run := c.RunE
+	c.RunE = func(c *cobra.Command, a []string) error {
+		if is(c, flagDryRun) {
+			return run(c, a)
 		}
-		for _, sub := range c.Commands() {
-			walk(sub)
-		}
+		return exitErr(cmd.AskFirst(question(a), is(c, flagYes), func() int { return exitFor(run(c, a)) }))
 	}
-	walk(root)
+	return acts(c)
+}
+
+// marked gives c the annotation name.
+func marked(c *cobra.Command, name string) {
+	if c.Annotations == nil {
+		c.Annotations = map[string]string{}
+	}
+	c.Annotations[name] = given
 }
 
 // answer sets each flag a wizard asked for, as name and value, so the run
-// takes them and the line a yes to Apply? runs carries them, as if typed.
+// takes them as if typed.
 // false is a value the flag refuses, which the wizard's own check let by.
 func answer(c *cobra.Command, set [][2]string) bool {
 	for _, kv := range set {
@@ -426,28 +481,19 @@ func answer(c *cobra.Command, set [][2]string) bool {
 			return false
 		}
 	}
-	cmd.Typed = applyLine(c, c.Flags().Args())
+	cmd.Typed = typedLine(c, c.Flags().Args())
 	return true
 }
 
-// forProgram is a run whose output a program reads: --json or --format.
-func forProgram(c *cobra.Command) bool {
-	for _, name := range []string{"json", "format"} {
-		if f := c.Flags().Lookup(name); f != nil && f.Changed {
-			return true
-		}
-	}
-	return false
-}
-
-// applyLine is c's line as it was typed, its arguments and every flag it
-// was given, with --apply: the line its dry run ends on. --json and
-// --format are a dry run's forms, which --apply refuses, so they are left out.
+// typedLine is the line that does what c was asked, as it was typed: its
+// arguments and every flag it was given. --json and --format are a program's
+// forms, and under --dry-run it would not act, so they are left out, and so is
+// --apply but for an agent (unsaid).
 // An argument that begins with a dash goes after --, as it must have come.
 // An argument no shell line carries, a newline or a rune that does not show,
 // is said in words with the argv as Go quotes it, never as a line.
-func applyLine(c *cobra.Command, args []string) string {
-	words := append([]string{c.Root().Name()}, applyArgs(c, args)...)
+func typedLine(c *cobra.Command, args []string) string {
+	words := append([]string{c.Root().Name()}, typedArgs(c, args)...)
 	line, err := shell.Quote(shell.POSIX, words)
 	if err != nil {
 		return fmt.Sprintf("run %q (no line to paste: %v)", words, err)
@@ -455,8 +501,8 @@ func applyLine(c *cobra.Command, args []string) string {
 	return line
 }
 
-// applyArgs is applyLine as the argv a fresh tree runs, under the root.
-func applyArgs(c *cobra.Command, args []string) []string {
+// typedArgs is typedLine as the argv under the root.
+func typedArgs(c *cobra.Command, args []string) []string {
 	words, dash := strings.Fields(c.CommandPath())[1:], false
 	for _, a := range args {
 		dash = dash || strings.HasPrefix(a, "-")
@@ -466,8 +512,12 @@ func applyArgs(c *cobra.Command, args []string) []string {
 	}
 	c.Flags().Visit(func(f *pflag.Flag) {
 		switch f.Name {
-		case "apply", "json", "format":
+		case "json", "format", flagDryRun:
 			return
+		case flagApply:
+			if !byAgent() { // a person's line needs none, and an agent's is refused without
+				return
+			}
 		}
 		if s, ok := f.Value.(pflag.SliceValue); ok {
 			for _, v := range s.GetSlice() {
@@ -476,7 +526,7 @@ func applyArgs(c *cobra.Command, args []string) []string {
 			return
 		}
 		switch v := f.Value.String(); {
-		case f.Value.Type() == "bool" && v == "true":
+		case f.Value.Type() == "bool" && v == given:
 			words = append(words, "--"+f.Name)
 		case f.Value.Type() == "bool":
 			words = append(words, "--"+f.Name+"="+v)
@@ -484,7 +534,6 @@ func applyArgs(c *cobra.Command, args []string) []string {
 			words = append(words, "--"+f.Name, v)
 		}
 	})
-	words = append(words, "--apply")
 	if dash { // an argument that reads as a flag goes after --
 		words = append(append(words, "--"), args...)
 	}
@@ -500,19 +549,22 @@ var (
 	picked    bool
 )
 
-// resolveRoster sets rosterFile for c, by ResolveRoster's order. A command
-// whose own --project means something else (init, view) leaves it to --file.
+// countRows is how many rows the count line took (answerFirst).
+var countRows int //nolint:gochecknoglobals // one run's, as rosterAsk is
+
+// resolveRoster sets rosterFile for c, by ResolveRoster's order.
 func resolveRoster(c *cobra.Command) error {
-	project := ""
-	if f := c.Flags().Lookup("project"); f != nil && f == c.Root().PersistentFlags().Lookup("project") {
-		project = f.Value.String()
-	}
 	file, err := c.Flags().GetString("file")
 	if err != nil || file == "" {
-		file = "skein.toml"
+		file = rosterName
 	}
-	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project, Spare: rosterless(c)}
-	picked = false
+	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: fleetNamed(c), Spare: rosterless(c)}
+	if !rosterAsk.FileSet && rosterAsk.Project == "" && !rosterAsk.Spare && personsProject() {
+		if n, ok := retired.Find(retired.Env, "SKEIN_PROJECT"); ok {
+			return refuseName(n, pathOf(c), asksJSON(c))
+		}
+	}
+	picked, countRows = false, 0
 	d, _ := cmd.FoldersOrUnread() // unread, so is the registry, and ResolveRoster says what that stops
 	if waitsForRestart(c) {
 		// the registry that names the command's fleet is the Engine's, unread while it restarts
@@ -525,15 +577,49 @@ func resolveRoster(c *cobra.Command) error {
 		return exitErr(code)
 	}
 	rosterFile = f
+	answerFirst(c, d)
 	return nil
+}
+
+// answerFirst prints the count line of the fleet c acts on, before c's own
+// first word (cmd.AnswerFirst): not for a command on no fleet, one that
+// scripts and programs call, or one a program or --quiet reads.
+func answerFirst(c *cobra.Command, d paths.Dirs) {
+	if rosterAsk.Spare || hiddenAt(c) || forProgram(c) || ui.Run.Quiet {
+		return
+	}
+	countRows += cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
+}
+
+// forProgram is a run whose output a program reads: --json or --format, and the
+// agents' list with --plain, which is one line an agent.
+func forProgram(c *cobra.Command) bool {
+	if at := pathOf(c); is(c, flagPlain) && (at == names.Agent || at == names.Agent+" "+names.List) {
+		return true
+	}
+	for _, name := range []string{"json", "format"} {
+		if f := c.Flags().Lookup(name); f != nil && f.Changed {
+			return true
+		}
+	}
+	return false
+}
+
+// hiddenAt is whether c or a command it is under is out of the help.
+func hiddenAt(c *cobra.Command) bool {
+	for ; c != nil; c = c.Parent() {
+		if c.Hidden {
+			return true
+		}
+	}
+	return false
 }
 
 // waitsForRestart is whether c acts, dry run or not, and so waits for an
 // Engine that is being restarted. The Engine's own commands don't: one of
 // them is what brings it back.
 func waitsForRestart(c *cobra.Command) bool {
-	_, writes := c.Annotations[annotationApplyUsage]
-	return writes && c.Parent().Name() != names.Engine
+	return c.Annotations[annotationActs] != "" && !isUnder(c, names.Engine)
 }
 
 // rosterless is whether c runs on no roster, so a registry that can't be
@@ -541,42 +627,43 @@ func waitsForRestart(c *cobra.Command) bool {
 // of the machine. A command not named here stops.
 func rosterless(c *cobra.Command) bool {
 	if c == c.Root() {
-		return true // the help, or the menu, whose pick resolves its own
+		return true // the help, or the app, which opens on every fleet
 	}
 	given := func(flag string) bool { f := c.Flags().Lookup(flag); return f != nil && f.Changed }
-	top := c
-	for top.Parent() != c.Root() {
-		top = top.Parent()
-	}
-	switch top.Name() {
-	case names.Engine, names.Init, names.Projects, names.Job, names.Forge, names.Confine, names.Export, names.Backup, names.TUI, names.Version, "help", "completion":
+	switch path := pathOf(c); path {
+	case names.Init, names.Forget, names.Fleet, names.Fleets, names.Forge, names.Confine, names.Backup, names.Data, names.Version, "help", "completion":
 		return true
 	case names.Restore:
-		return given("machine")
+		return given("machine-db") || given(flagFleet)
+	case names.Export:
+		return given(flagFleet)
 	case names.Proven:
 		return given("hosted") || given("tier")
+	case names.Agent, names.Agent + " " + names.List:
+		return given(flagAllFleets)
 	}
-	return false
+	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, "completion")
 }
 
-// file is the roster every command shares: --file, --project and the rest of
+// file is the roster every command shares: --file, --fleet and the rest of
 // ResolveRoster's order.
 //
 // A command that reaches for the roster when none is named and several are
 // registered asks which, once, on a terminal; the commands that never
 // reach for it never ask.
-func file(*cobra.Command) string {
+func file(c *cobra.Command) string {
 	if !picked && rosterFile == rosterAsk.File { // else something named it already
 		picked = true
 		ask := rosterAsk
 		ask.Pick, ask.Spare = true, true // what an unread registry stops, it stopped as c was resolved
 		d, _ := cmd.FoldersOrUnread()
-		if f, code := cmd.ResolveRoster(d, ask); code == 0 {
+		if f, code := cmd.ResolveRoster(d, ask); code == 0 && f != rosterFile {
 			rosterFile = f
+			answerFirst(c, d) // a fleet picked just now had no line yet
 		}
 	}
 	if rosterFile == "" {
-		return "skein.toml"
+		return rosterName
 	}
 	return rosterFile
 }

@@ -8,16 +8,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/sandbox"
+
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// Through the binary, with signal 0 alone for a process outside the job: on
-// macOS a job's command, and a job it starts in turn, are refused it, and a
-// job with signals_outside = true is not; on a system with no block every job
-// may, and says so. On each system a command ends its own child and one in a
+// Through the binary, with signal 0 alone for a process outside the job: where
+// the system gives the block, a job's command, a child of it and a job it
+// starts in turn are refused it, and a job with signals_outside = true is not;
+// where it gives none every job may, and says so. The step that sets the block
+// ends on its errors. On each system a command ends its own child and one in a
 // session of its own. Inside a confined run it skips: all it starts shares
 // that run's block, so nothing is outside. No hosted run is confined, and a
 // skip there is red, being off its allowed-skips list.
@@ -34,7 +38,7 @@ func TestAJobSignalsOnlyItsOwnProcesses(t *testing.T) {
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, enginetest.Machine("[jobs.tests]\nslots = 1\n\n[jobs.inner]\nslots = 1\n\n[jobs.restart]\nslots = 1\nsignals_outside = true\n"), 0o600)
-	_, err := os.Stat("/usr/bin/sandbox-exec") // the block's own program, which every macOS has
+	_, err := sandbox.CheckSignals() // sets and starts nothing
 	blocked := err == nil
 
 	outside := exec.CommandContext(t.Context(), "sleep", "300")
@@ -47,12 +51,17 @@ func TestAJobSignalsOnlyItsOwnProcesses(t *testing.T) {
 	job := func(args ...string) clitest.Result {
 		return clitest.RunIn(t, isolate.TempDir(t), caller, append([]string{"job"}, args...)...)
 	}
+	skein := func(args ...string) clitest.Result {
+		return clitest.RunIn(t, isolate.TempDir(t), caller, args...)
+	}
 	// the command ran: without it, a job that refuses its command ends as a refused signal does
 	reached := func(r clitest.Result) bool { return strings.Contains(r.Stdout, "reached\n") }
 	const open, held = "this run is not confined, it can signal any process of yours", "could signal only its own processes"
 
 	for name, args := range map[string][]string{
-		"a job":          append([]string{"tests", "--"}, reach...),
+		"a job": append([]string{"tests", "--"}, reach...),
+		// a child of the held program is held as the program is
+		"a job's child":  {"tests", "--", "sh", "-c", `sh -c 'echo reached; kill -0 "$1"' sh "$1"; exit $?`, "sh", strconv.Itoa(outside.Process.Pid)},
 		"a job in a job": append([]string{"tests", "--", clitest.Binary(t), "job", "inner", "--"}, reach...),
 	} {
 		r := job(args...)
@@ -62,6 +71,13 @@ func TestAJobSignalsOnlyItsOwnProcesses(t *testing.T) {
 	}
 	if r := job(append([]string{"restart", "--"}, reach...)...); !reached(r) || r.Code != 0 || !strings.Contains(r.Stderr, open+": [jobs.restart]") {
 		t.Errorf("a job that opts out: exit %d\n%s", r.Code, r.Out())
+	}
+	// the step ends on every error of its block: a program that is not there, and one not named in full
+	for _, program := range []string{filepath.Join(isolate.TempDir(t), "gone"), "gone"} {
+		r := skein(names.Confine, filepath.Join(isolate.TempDir(t), "report"), program)
+		if r.Code == 0 || r.Stderr == "" {
+			t.Errorf("the step for %q: exit %d\n%s", program, r.Code, r.Out())
+		}
 	}
 	if r := job(); !strings.Contains(r.Out(), "restart: signals_outside = true") {
 		t.Errorf("skein job does not name the job that opts out:\n%s", r.Out())

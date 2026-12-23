@@ -48,12 +48,12 @@ builder-2 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
 		args          map[string]string
 		want          string
 	}{
-		{"an agent's start of another", names.Start, asked, other, "builder-2 may start only itself"},
-		{"an agent's past-limit start", names.Start, asked, limit, "--past-limit is a person's to give, and builder-2 is an agent"},
-		{"an agent's past-limit up", names.Up, asked, limit, "--past-limit is a person's to give, and builder-2 is an agent"},
-		{"nobody's start", names.Start, ctx, other, unknown},
-		{"nobody's past-limit up", names.Up, ctx, limit, unknown},
-		{"nobody's park", names.Park, ctx, other, unknown},
+		{"an agent's start of another", names.VerbStart, asked, other, "builder-2 may start only itself"},
+		{"an agent's past-limit start", names.VerbStart, asked, limit, "--past-limit is a person's to give, and builder-2 is an agent"},
+		{"an agent's past-limit up", names.VerbUp, asked, limit, "--past-limit is a person's to give, and builder-2 is an agent"},
+		{"nobody's start", names.VerbStart, ctx, other, unknown},
+		{"nobody's past-limit up", names.VerbUp, ctx, limit, unknown},
+		{"nobody's park", names.VerbPark, ctx, other, unknown},
 	} {
 		out, code := capture(t, func() int { return commandRuns[c.command](c.ctx, p.file, c.args) })
 		if code != ending.Code(ending.Refused) {
@@ -79,7 +79,9 @@ func TestCommandsSideBySideEachKeepToTheirOwn(t *testing.T) { //nolint:parallelt
 	applied := 0
 	for _, a := range []*acting{shown, other} {
 		ctx := context.WithValue(t.Context(), actingKey{}, a)
-		capture(t, func() int { return handOrApply(ctx, nil, names.Start, nil, keep, func() int { applied++; return 0 }) })
+		capture(t, func() int {
+			return handOrApply(ctx, nil, names.VerbStart, nil, keep, func() int { applied++; return 0 })
+		})
 		if got := runName(ctx, "builder"); got != a.args["name"] {
 			t.Errorf("an instance is called %q, want %q", got, a.args["name"])
 		}
@@ -114,11 +116,11 @@ func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) {
 // What it costs when this fails: a caller is told what another fleet's
 // command did, and its own start reads as not made.
 func TestCommandsSideBySideTellOnlyTheirOwnCaller(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry
-	was := commandRuns[names.Release]
-	t.Cleanup(func() { commandRuns[names.Release] = was })
+	was := commandRuns[names.VerbRelease]
+	t.Cleanup(func() { commandRuns[names.VerbRelease] = was })
 	both := make(chan struct{}, 2)
 	log := func(ledger.Line) error { return nil }
-	commandRuns[names.Release] = func(ctx context.Context, _ string, args map[string]string) int {
+	commandRuns[names.VerbRelease] = func(ctx context.Context, _ string, args map[string]string) int {
 		both <- struct{}{}
 		for len(both) < 2 { // each is under way before either tells
 			runtime.Gosched()
@@ -134,7 +136,7 @@ func TestCommandsSideBySideTellOnlyTheirOwnCaller(t *testing.T) { //nolint:paral
 	var wg sync.WaitGroup
 	for who, out := range got {
 		wg.Go(func() {
-			*out = doCommand(t.Context(), "", spec.EngineCommand{Command: names.Release, Caller: who, Fleet: "acme", Args: map[string]string{argAgent: who}})
+			*out = doCommand(t.Context(), "", spec.EngineCommand{Command: names.VerbRelease, Caller: who, Fleet: "acme", Args: map[string]string{argAgent: who}})
 		})
 	}
 	wg.Wait()

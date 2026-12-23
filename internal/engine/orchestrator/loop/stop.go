@@ -118,8 +118,13 @@ type StopOutcome struct {
 	// decides both whether its launcher retires what it made and the words
 	// the stop prints and records for the close.
 	Stood bool
-	Why   string
-	Code  int
+	// Unsaved is whether it was left running for work not saved (R3).
+	Unsaved bool
+	// Unchecked is whether that is because its work could not be read, which
+	// refuses as unsaved work does.
+	Unchecked bool
+	Why       string
+	Code      int
 }
 
 // EndedWords is what a close says of a session that ended during the wait,
@@ -141,8 +146,8 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 	if why != "" {
 		c.Stand.Log(ctx, s.Name, RefusedStop, "refused stop: "+why, nil)
 		c.Stand.Refuse(ctx, s.Name, s.Request)
-		c.Stand.Attn("unsaved: " + why)
-		return StopOutcome{Why: why, Code: ending.Code(ending.Refused)}
+		unread := settled.Dirty == nil || *settled.Dirty == 0 && settled.Unpushed == nil
+		return StopOutcome{Unsaved: true, Unchecked: unread, Why: why, Code: ending.Code(ending.Refused)}
 	}
 	// accepted: a session resumed outside skein becomes the record's now,
 	// so its next start resumes it; a refused stop moves nothing
@@ -231,15 +236,21 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// A watch never releases a hold, so its rounds name what does: a
-	// person's up --apply, not the up --apply --watch they just ran.
-	again := names.Expand(names.Tool+" {up} --apply") + " starts it again"
-	if c.Watching {
-		again = "the watch leaves it down; " + names.Expand(names.Tool+" {up} --apply") + ", without --watch, starts it again"
+	again := names.Expand(names.Tool+" {up}") + " starts it again"
+	if c.Watching { // a round releases no hold, so it names what does
+		again = "the watch leaves it down; " + again
 	}
+	releases := c.Releases && !c.Watching && !c.Handed
 	for i, a := range c.Agents {
 		h, ok := holds[a.Name]
 		switch {
+		case ok && h.For == plan.NotAsked:
+			// Left off by another agent's start: down, it is on-demand, and
+			// one to start for the start of the fleet, which lifts the hold.
+			if !releases {
+				c.Agents[i].OnDemand = true
+				c.Agents[i] = c.Counted(ctx, c.Agents[i])
+			}
 		case ok && h.Reason == plan.Asleep:
 			// Stood down idle: down, it is on-demand, and start
 			// NAME wakes it.
@@ -253,10 +264,10 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 			c.Agents[i] = c.Counted(ctx, c.Agents[i])
 		case ok:
 			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
-				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
-			// up --apply lifts the hold before it plans, so its dry run
+				names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), again)
+			// up lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be.
-			c.Agents[i].Releases = c.Releases && !c.Watching && !c.Handed
+			c.Agents[i].Releases = releases
 		}
 	}
 	return nil
@@ -292,7 +303,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 			if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
 				return err
 			}
-			c.Stand.Log(ctx, a.Name, Closed, "closed: its process had exited; left down until skein start", o.Exit)
+			c.Stand.Log(ctx, a.Name, Closed, "closed: its process had exited; left down until skein agent start", o.Exit)
 			return nil
 		}); err != nil {
 			return "", fmt.Errorf("closing its pane: %w", err)
@@ -344,5 +355,9 @@ func (c *Crew) closeAsked(ctx context.Context, a plan.Agent) (StopOutcome, error
 	if err != nil {
 		return StopOutcome{}, fmt.Errorf("reading its stand-down request: %w", err)
 	}
-	return c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r}), nil
+	out := c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r})
+	if out.Unsaved {
+		c.Stand.Attn("unsaved: " + out.Why)
+	}
+	return out, nil
 }

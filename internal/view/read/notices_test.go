@@ -7,6 +7,7 @@ import (
 	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -68,5 +69,54 @@ func TestTheViewSaysTheNoticesToYouAreNotGettingThrough(t *testing.T) { //nolint
 	s = snap(nil, nil)
 	if len(kinds(s)) != 0 || len(whys(s)) != 0 {
 		t.Errorf("delivered: items %+v, unread %q; want neither", kinds(s), whys(s))
+	}
+}
+
+// A project's count of what needs a person is the count line's,
+// contract.Tally over its agents, whatever its list holds beside them: here
+// the notices item, which is no agent's, and a stalled slot of the agent that
+// waits on an answer too.
+//
+// What it costs when this fails: the app says 3 need you of a fleet that
+// skein agent says 1 of.
+func TestAProjectsCountIsTheCountLines(t *testing.T) { //nolint:paralleltest // readtest.Config sets the environment
+	cfg := readtest.Config(t)
+	cfg.Notices = func(_ context.Context, project string) (*spec.NoticesFailing, error) {
+		if project != "acme" {
+			return nil, nil //nolint:nilnil // none fail, as the reader says it
+		}
+		return &spec.NoticesFailing{Count: 3, Since: readtest.Now.Add(-30 * time.Minute)}, nil
+	}
+	held := spec.SlotHolder{Project: "acme", Agent: "shop-lead", Progress: readtest.Now.Add(-42 * time.Minute)}
+	cfg.Stalled = func(time.Time) ([]spec.StalledSlot, []spec.UnreadSlot, string) {
+		return []spec.StalledSlot{{Holder: held, Queue: "heavy-test", Quiet: 42 * time.Minute}}, nil, ""
+	}
+	h, agents, err := read.New(cfg).HomeAndAgents(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]int{}
+	for _, n := range h.NeedsYou {
+		listed[n.Project]++
+	}
+	if listed["acme"] != 3 {
+		t.Fatalf("acme's list is %+v; want the question, the stalled slot and the notices", h.NeedsYou)
+	}
+	for _, p := range h.Projects {
+		var seen []contract.Seen
+		for _, a := range agents[p.Name] {
+			s := contract.Seen{State: contract.State(a.State), Stalled: p.Name == held.Project && a.Name == held.Agent}
+			if len(a.Annotate) > 0 {
+				s.WaitingFor = a.Annotate[0]
+			}
+			seen = append(seen, s)
+		}
+		want := contract.Tally(seen, false)
+		if p.NeedsYou != want.NeedsYou || p.Running != want.Running || p.Failed != want.Down {
+			t.Errorf("%s counts %d need you, %d running, %d down; the count line's are %+v", p.Name, p.NeedsYou, p.Running, p.Failed, want)
+		}
+		if p.Name == "acme" && p.NeedsYou != 1 {
+			t.Errorf("acme counts %d need you, want shop-lead alone", p.NeedsYou)
+		}
 	}
 }

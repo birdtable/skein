@@ -1,14 +1,12 @@
 package main
 
-// The fleets' loops inside this process, where SKEIN_ENGINE_LOOPS says so:
-// a loop reaches its adapters as skein's own commands do, through the wiring
-// the two programs share (cmd/internal/wire), and its fleet's rows with no
-// call to this engine's own door (inprocess.go). Unset, nothing here runs and
-// each fleet has a worker process of its own (workers.go).
+// The fleets' loops inside this process: a loop reaches its adapters as
+// skein's own commands do, through the wiring the two programs share
+// (cmd/internal/wire), and its fleet's rows with no call to this engine's own
+// door (inprocess.go).
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -20,32 +18,27 @@ import (
 	"github.com/birdtable/skein/internal/registry"
 )
 
-const (
-	// loopsEnv has the Engine run each fleet's loop in its own process,
-	// where it is loopsInside.
-	loopsEnv    = "SKEIN_ENGINE_LOOPS"
-	loopsInside = "inside"
-)
+// A fleetLoop is a fleet's loop, run until its context ends, and flush what
+// sends the calls it recorded and has not sent.
+type fleetLoop struct {
+	run   func(context.Context, spec.Fleet) error
+	flush func(context.Context)
+}
 
-// runsLoops is whether the Engine runs the loops itself, off unless getenv
-// says inside, and an error naming a value that is neither.
-func runsLoops(getenv func(string) string) (bool, error) {
-	switch v := getenv(loopsEnv); v {
-	case "":
-		return false, nil
-	case loopsInside:
-		return true, nil
-	default:
-		return false, fmt.Errorf("%s is %q, which is not %q: each fleet has a worker process", loopsEnv, v, loopsInside)
-	}
+// skeinsLoop is the loop skein's commands are made of, its adapters wired by
+// l, once a process.
+func skeinsLoop(l loopsWiring) fleetLoop {
+	l.wire()
+	return fleetLoop{run: cmd.FleetLoop, flush: wire.Flush}
 }
 
 // loopsWiring is what wiring the loops takes: the wiring the two programs
-// share, this engine's folders, machine and environment, the fleets' rows,
+// share, the skein beside this engine, its folders, machine and environment, the fleets' rows,
 // logs and last rounds, and where it says a thing.
 type loopsWiring struct {
 	commands func(wire.Program) // wire.Commands
 	getenv   func(string) string
+	skein    string // the skein beside this program
 	state    string
 	machine  string
 	rows     *ownRows
@@ -55,8 +48,7 @@ type loopsWiring struct {
 }
 
 // wire gives the loops what skein gives its commands, once a process and
-// before any runs: their adapters, and a session that applies, as a worker
-// is started with --apply. What the Engine answers in its own way is wired
+// before any runs: their adapters, and a session that applies. What the Engine answers in its own way is wired
 // after it, since the last one wired stands. No loop takes the process's
 // streams, which are every fleet's here: its lines go to its fleet's log.
 // From here on work that carries no environment is refused one, since this
@@ -66,23 +58,22 @@ func (l loopsWiring) wire() {
 	s.SetDryRun(false)
 	cmd.SetConsole(s)
 	cmd.SetBuild(version, commit)
-	l.commands(wire.Program{Version: version, Commit: commit, Getenv: l.getenv, Hook: func() bool { return false }, Loops: true})
+	l.commands(wire.Program{Version: version, Commit: commit, Skein: l.skein, Getenv: l.getenv, Hook: func() bool { return false }})
 	wireOwn(l.machine)
 	wireSeams(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
-	cmd.WatchLog = func(string) func() { return func() {} }
-	cmd.RoundEnded = l.rounds.ended
+	cmd.LoopRounds = l.rounds.measure
 	environ.MustBeCarried()
 }
 
-// inside is w with each fleet's worker run in this process by loop, and no
-// program. The calls recorded and not yet sent go through flush as a loop
-// ends, however it ended, its context over by then.
-func inside(w spec.Workers, loop func(context.Context, spec.Fleet) error, flush func(context.Context)) spec.Workers {
-	w.Program, w.Args = "", nil
-	w.Inside = func(ctx context.Context, f spec.Fleet) error {
-		defer flush(context.WithoutCancel(ctx))
-		return loop(ctx, f)
+// looped is w with loop as each fleet's worker. The calls recorded and not
+// yet sent go through its flush as it ends, however it ended, its context over
+// by then, and a fleet the workers forget is forgotten by rounds.
+func looped(w spec.Workers, loop fleetLoop, rounds *loopRounds) spec.Workers {
+	w.Keeping.Forgot = rounds.drop
+	w.Loop = func(ctx context.Context, f spec.Fleet) error {
+		defer loop.flush(context.WithoutCancel(ctx))
+		return loop.run(ctx, f)
 	}
 	return w
 }

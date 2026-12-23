@@ -1,6 +1,6 @@
 // Package plan is the reconcile: the roster against what runs, and the
 // actions that close the gap, each with its reason. Make is read-only and the
-// same for plan, up and up --apply, so what is applied is what was shown
+// same for up's dry run and up, so what is applied is what was shown
 // (R1). Apply does it.
 //
 // The queue is the plan's held-back starts, in order: priority, then who
@@ -110,10 +110,10 @@ type Agent struct {
 	Held       int
 	HeldUnread string
 	// Stopped is why a stop holds it down (the holds table): the plan
-	// leaves it until up --apply or start releases it. "" for no hold.
+	// leaves it until up or start releases it. "" for no hold.
 	Stopped string
 	// Releases is a hold that the command this plan is for lifts before it
-	// acts: up --apply releases every stop, so its dry run counts the agent
+	// acts: up releases every stop, so its dry run counts the agent
 	// as one to start, with Stopped as the note (#341). The watch lifts
 	// nothing, so its agents leave Releases false and are left.
 	Releases bool
@@ -277,6 +277,9 @@ type Observed struct {
 	// Unended is when each of its last runs began, back to one skein
 	// ended (ledger.Unended): the restart bound counts them.
 	Unended []time.Time
+	// Busy is a session of it whose own record says busy, whatever the hook
+	// events say: it is never parked to make room.
+	Busy bool `json:"busy,omitempty"`
 	// Conversation is whether Session's transcript is there to resume:
 	// only No starts it fresh, and Unread resumes (R5).
 	Conversation spec.Tri
@@ -346,7 +349,7 @@ const (
 
 // AdoptedDown is what plan and status say of an adopted agent that does not
 // run: its person ended it, or it ended, and it is theirs.
-const AdoptedDown = "adopted, not running: left to whoever adopted it; skein start starts it"
+const AdoptedDown = "adopted, not running: left to whoever adopted it; skein agent start starts it"
 
 // A World is everything Make reads.
 type World struct {
@@ -368,7 +371,7 @@ type World struct {
 	// NoLedger is why the ledger could not be read. It says who a person
 	// stopped and what waits, so every start is refused (R4, R5).
 	NoLedger string
-	// LedgerLater is a dry run whose --apply starts the Engine, which keeps
+	// LedgerLater is a dry run of what starts the Engine, which keeps
 	// the ledger: each start waits to be checked once it answers, neither
 	// refused for the ledger nor passed (R1, R4).
 	LedgerLater bool
@@ -395,8 +398,12 @@ type World struct {
 	// allowed a conversation to go on under another account of the machine.
 	MovesApproved bool
 	// Rounds is a plan another round follows by itself, the Engine's
-	// worker's or up --watch's: what one round parks, the next resumes.
+	// worker's: what one round parks, the next resumes.
 	Rounds bool
+	// Only is the agents this plan acts on, nil for every one. What runs of
+	// the others counts in Fleet and holds a parent up; they have no action,
+	// so none of them takes room, a place in the queue or a park.
+	Only func(agent string) bool
 }
 
 // An Action is one line of the plan.
@@ -681,6 +688,9 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 func (p *Plan) sorted(w World, now time.Time) []Action {
 	var cands []Action
 	for _, a := range w.Agents {
+		if w.Only != nil && !w.Only(a.Name) {
+			continue
+		}
 		act, ok, revival := classify(w, a, w.Observed[a.Name], now)
 		act, gapEnds := w.bound(act, a, w.Observed[a.Name], now)
 		if !revival.IsZero() {
@@ -706,7 +716,7 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 			p.Actions = append(p.Actions, act)
 		case w.NoLedger != "" && act.Starts() && w.LedgerLater:
 			act.Do, act.Then, act.Code = Wait, "", ending.Code(ending.Refused)
-			act.Reason = "its start is checked once the Engine answers, which --apply starts first"
+			act.Reason = "its start is checked once the Engine answers, which this command starts first"
 			p.Actions = append(p.Actions, act)
 		case w.NoLedger != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
@@ -872,14 +882,14 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case o.Dead && o.Closed && (a.Asleep || a.OnDemand):
 		// Closed once, and the launcher still lists it: a second close
 		// ends nothing and writes a line every round (#417).
-		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left down until skein start"
+		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left down until skein agent start"
 	case o.Dead && a.Asleep:
 		// It stood down and its process ended: the pane goes, and it sleeps.
 		act.Do, act.Reason = Sleep, "asleep, and "+LeavesDown
 	case o.Dead && a.OnDemand:
 		// Only skein start starts it, so a round never does, however it
 		// ended: /exit or a kill.
-		act.Do, act.Reason = Sleep, "on-demand, and "+LeavesDown+"; skein start starts it"
+		act.Do, act.Reason = Sleep, "on-demand, and "+LeavesDown+"; skein agent start starts it"
 		if w.BootUnread != "" {
 			act.Reason += "; boot time unread, so a crash is not told from an exit: " + w.BootUnread
 		}
@@ -902,7 +912,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case a.OnDemand && a.Parked:
 		act.Do, act.Reason = Leave, ParkedNote
 	case a.OnDemand:
-		act.Do, act.Reason = Leave, "on-demand: skein start starts it, or a note sent to it"
+		act.Do, act.Reason = Leave, "on-demand: skein agent start starts it, or a note sent to it"
 	case a.Parked:
 		// Its conversation and its worktree were both kept for this: the
 		// rule resumes it unless a fresh reason holds.
@@ -928,7 +938,7 @@ type Sweep struct {
 	Gap     time.Duration
 }
 
-// Told is whether a's lead is told of it once, by up --watch's rounds: a start refused over
+// Told is whether a's lead is told of it once, by the Engine's rounds: a start refused over
 // a process skein did not start, or one the restart bound holds.
 func (a Action) Told() bool { return a.Do == Queued && a.Guard == spec.GuardHolder || a.Bounded }
 
@@ -959,7 +969,7 @@ func (w World) bound(act Action, a Agent, o Observed, now time.Time) (bounded Ac
 	}
 	if n >= w.Sweep.Max {
 		act.Do, act.Then, act.Bounded, act.Since = Leave, "", true, &last
-		act.Reason = fmt.Sprintf("%s %d starts in %s, the last at %s; skein start starts it", RestartHeld, n, w.Sweep.Window, last.UTC().Format("15:04Z"))
+		act.Reason = fmt.Sprintf("%s %d starts in %s, the last at %s; skein agent start starts it", RestartHeld, n, w.Sweep.Window, last.UTC().Format("15:04Z"))
 		return act, time.Time{}
 	}
 	if n < 2 {

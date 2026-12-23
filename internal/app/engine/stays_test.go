@@ -8,8 +8,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Each state of the Engine says whether it starts at login and why it is up
-// or down, and an Engine that never ran here has nothing said.
+// A running Engine says how it was started and why it stays up, a stopped one
+// whether it starts at login and why it is down, and an Engine that never ran here has nothing said.
 //
 // What it costs when this fails: a person whose Engine stopped by itself
 // reads it as a fall, or one that starts at login as about to stop.
@@ -19,10 +19,10 @@ func TestWhyTheEngineIsUpOrDown(t *testing.T) {
 	for _, c := range []struct {
 		name, got, want string
 	}{
-		{"at login", Stays(spec.EngineOwnRun{AtLogin: true}), "start at login is on, so it stays up"},
-		{"needed", Stays(spec.EngineOwnRun{NeededBy: "acme's hub runs"}), "start at login is off; it stays up for this: acme's hub runs"},
-		{"resting", Stays(spec.EngineOwnRun{RestsAt: &at}), "start at login is off; nothing needs it, so it stops at 14:37"},
-		{"not asked yet", Stays(spec.EngineOwnRun{}), "start at login is off"},
+		{"at login", Stays(spec.EngineOwnRun{AtLogin: true}), "started at login, so it stays up"},
+		{"needed", Stays(spec.EngineOwnRun{NeededBy: "acme's hub runs"}), "started by hand; it stays up for this: acme's hub runs"},
+		{"resting", Stays(spec.EngineOwnRun{RestsAt: &at}), "started by hand; nothing needs it, so it stops at 14:37"},
+		{"not asked yet", Stays(spec.EngineOwnRun{}), "started by hand"},
 		{"never ran", WhyDown(spec.EngineStop{}, false, nil, false), ""},
 		{"rested", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopRested, After: "5m0s"}, true, nil, false),
 			"start at login is off; it stopped by itself at 22 Dec 14:37, since nothing had needed it for 5m0s. The next command that needs it starts it"},

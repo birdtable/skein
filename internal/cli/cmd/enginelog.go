@@ -1,11 +1,14 @@
 package cmd
 
-// engine log: the end of the Engine's log. It only reads and starts
+// engine logs: the end of the Engine's log. It only reads and starts
 // nothing, and like every engine command it is a person's.
 
 import (
 	"context"
 	"os"
+	"os/signal"
+	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -17,9 +20,55 @@ import (
 // EngineLogs asks the running Engine for its log, which cmd/skein wires.
 var EngineLogs func(state string) spec.EngineLogs //nolint:gochecknoglobals // wired by cmd/skein
 
-// EngineLog prints the last lines of the Engine's log.
-func EngineLog(ctx context.Context, d paths.Dirs) int {
-	return engineLog(ctx, d, os.Getenv("SKEIN_AGENT")) //nolint:forbidigo // who runs the command, as engine start reads it
+// followEvery is how often engine logs -f reads the log again.
+var followEvery = time.Second //nolint:gochecknoglobals // a seam the tests set
+
+// EngineLog prints the last lines of the Engine's log, and with follow
+// each line written after them, until interrupted.
+func EngineLog(ctx context.Context, d paths.Dirs, follow bool) int {
+	code := engineLog(ctx, d, os.Getenv("SKEIN_AGENT")) //nolint:forbidigo // who runs the command, as engine start reads it
+	if code != 0 || !follow {
+		return code
+	}
+	return followLog(ctx, d)
+}
+
+// followLog prints what the log gains after what engineLog printed.
+func followLog(ctx context.Context, d paths.Dirs) int {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
+	var shown []string
+	for first := true; ; first = false {
+		tail, err := engine.Log(ctx, EngineLogs(d.State), EngineTraces(d.State))
+		if ctx.Err() != nil {
+			return 0
+		}
+		if err != nil {
+			return ending.As(ending.Failed, ui.Die("the Engine's log could not be read: %v", err))
+		}
+		if !first {
+			for _, l := range after(shown, tail.Lines) {
+				con.Log("%s", l)
+			}
+		}
+		shown = tail.Lines
+		select {
+		case <-ctx.Done():
+			return 0
+		case <-time.After(followEvery):
+		}
+	}
+}
+
+// after is the lines of now that follow shown: all but the longest start
+// of now that shown ends with.
+func after(shown, now []string) []string {
+	for n := min(len(shown), len(now)); n > 0; n-- {
+		if slices.Equal(shown[len(shown)-n:], now[:n]) {
+			return now[n:]
+		}
+	}
+	return now
 }
 
 // engineLog is EngineLog with who, the command's SKEIN_AGENT, read.

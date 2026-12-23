@@ -225,9 +225,6 @@ func (d *Door) Hold() bool { return d.calls.hold() }
 // LetIn ends a Hold.
 func (d *Door) LetIn(gone bool) { d.calls.letIn(gone) }
 
-// LastRound is the last round fleet's worker told, false where none did.
-func (d *Door) LastRound(fleet string) (spec.EngineRound, bool) { return d.stats.lastRound(fleet) }
-
 // Ended is told that fleet's worker ended, why: each Command it took and did
 // not answer is answered not done, since it may be partly applied, and its
 // caller waits no longer. Whoever runs the workers tells it each end

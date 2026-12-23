@@ -41,7 +41,7 @@ func (k *keptReadings) Reading(context.Context, string) (spec.EngineReading, err
 // past it: the queued marks it reads (observe.MarkQueued) come from the
 // index, never from every line.
 //
-// What it costs when this fails: each skein status asks skein-engine for the
+// What it costs when this fails: each skein agent asks skein-engine for the
 // fleet's whole history, so its cost grows with every day the fleet keeps
 // (e2e's budget run: 3.7 times from 1 day to 7).
 func TestAStatusAsksTheLedgerNothingWhole(t *testing.T) { //nolint:paralleltest // serial: it swaps the binary's Book, EngineReadings and con.DryRun()

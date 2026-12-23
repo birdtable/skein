@@ -34,6 +34,7 @@ type keptLine struct {
 	Message string `json:"message"`
 	Team    string `json:"team,omitempty"`
 	Who     string `json:"who,omitempty"`
+	Why     string `json:"why,omitempty"`
 }
 
 // name is the file a line is kept in: the same line is kept once.
@@ -50,7 +51,7 @@ func (k Kept) Keep(l Entry) error {
 	if err := os.MkdirAll(k.Dir, 0o700); err != nil {
 		return err
 	}
-	b, err := json.Marshal(keptLine{Repo: l.Repo, Runs: l.Runs, File: l.File, Text: l.Text, Message: l.Message, Team: l.Team, Who: l.Who})
+	b, err := json.Marshal(keptLine{Repo: l.Repo, Runs: l.Runs, File: l.File, Text: l.Text, Message: l.Message, Team: l.Team, Who: l.Who, Why: l.Why})
 	if err != nil {
 		return err
 	}
@@ -94,7 +95,7 @@ func (k Kept) Waiting() ([]Entry, error) {
 		if fi, err := f.Info(); err == nil {
 			at = fi.ModTime()
 		}
-		out = append(out, held{at, Entry{Repo: v.Repo, Runs: v.Runs, File: v.File, Text: v.Text, Message: v.Message, Team: v.Team, Who: v.Who}})
+		out = append(out, held{at, Entry{Repo: v.Repo, Runs: v.Runs, File: v.File, Text: v.Text, Message: v.Message, Team: v.Team, Who: v.Who, Why: v.Why, Held: at}})
 	}
 	slices.SortStableFunc(out, func(a, b held) int { return a.at.Compare(b.at) })
 	lines := make([]Entry, len(out))
@@ -107,13 +108,37 @@ func (k Kept) Waiting() ([]Entry, error) {
 	return lines, nil
 }
 
-// Done lets go of l, written.
+// Done lets go of l, written, and of the mark that its writer was told.
 func (k Kept) Done(l Entry) error {
+	_ = os.Remove(filepath.Join(k.Dir, l.name()+toldMark)) //nolint:errcheck // one left behind marks no line
 	err := os.Remove(filepath.Join(k.Dir, l.name()))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	return err
+}
+
+// toldMark ends the name of the file beside a line that says its writer was
+// told it waits: not a .json, so Waiting does not read it as a line.
+const toldMark = ".told"
+
+// ID names l among the lines kept.
+func (e Entry) ID() string { return strings.TrimSuffix(e.name(), ".json") }
+
+// Told marks the line id told to its writer, and does nothing where it was
+// written meanwhile.
+func (k Kept) Told(id string) error {
+	line := filepath.Join(k.Dir, filepath.Base(id)+".json")
+	if _, err := os.Stat(line); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return write.File(line+toldMark, nil, write.Mode(0o600))
+}
+
+// IsTold is whether l's writer was told it waits.
+func (k Kept) IsTold(l Entry) bool {
+	_, err := os.Stat(filepath.Join(k.Dir, l.name()+toldMark))
+	return err == nil
 }
 
 // failingFile marks that the writes of the lines kept are failing: not a

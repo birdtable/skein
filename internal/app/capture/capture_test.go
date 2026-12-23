@@ -293,7 +293,7 @@ func (e entering) PutFacts(ctx context.Context, p string, n []spec.FactNote, s [
 // answer at once, and the pass is held to its bound: the feed holds no lock a reader needs and
 // does not run on the reader's goroutine.
 //
-// What it costs when this fails: a slow put holds `skein status` and the view for as long as the
+// What it costs when this fails: a slow put holds `skein agent` and the view for as long as the
 // door is slow, though the guard only needs the put to give up at its bound.
 func TestASlowPutDoesNotHoldWhatReadsTheRecord(t *testing.T) {
 	t.Parallel()

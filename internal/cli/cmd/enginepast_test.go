@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -29,11 +30,13 @@ func (w wakeJobs) JobRuns(context.Context, spec.JobRunsAsk) ([]spec.JobRun, erro
 // A read of the past, typed by a person while the Engine is down, starts it
 // and says so in one line, which --json leaves out; an agent's starts
 // nothing, says the past is unread and ends not ready; and with the Engine
-// up neither says a word of it.
+// up neither says a word of it. Under --dry-run a person's starts nothing
+// too and says why, under --quiet as well, which leaves out the start's line
+// alone.
 //
 // What it costs when this fails: a person asking what happened last night is
 // sent to a second command, a script's JSON holds a line that is not JSON,
-// or an agent starts the Engine, which only a person does.
+// an agent starts the Engine, which only a person does, or --dry-run does.
 func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps EngineDoor, launchd and EngineJobHistory
 	p := newProject(t, asleepRoster)
 	roster := strings.Replace(asleepRoster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+filepath.ToSlash(p.home)+"\"\n", 1)
@@ -42,6 +45,8 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps Engin
 	}
 	d := paths.Dirs{Home: p.home, State: isolate.TempDir(t), Config: isolate.TempDir(t)}
 	swap(t, &launchdHere, true)
+	was := ui.Run
+	t.Cleanup(func() { ui.Run = was })
 	for _, c := range []struct {
 		name, reads string
 		run         func(asJSON bool) int
@@ -55,12 +60,17 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps Engin
 			who            string
 			agent          string
 			up, json, line bool
+			dry, quiet     bool
 			starts         int
 		}{
 			{who: "person", starts: 1, line: true},
 			{who: "person's --json", json: true, starts: 1},
 			{who: "agent", agent: "hub"},
 			{who: "person, the Engine up", up: true},
+			{who: "person's --dry-run", dry: true},
+			{who: "person's --dry-run --json", dry: true, json: true},
+			{who: "person's --dry-run --quiet", dry: true, quiet: true},
+			{who: "person's --quiet", quiet: true, starts: 1},
 		} {
 			t.Run(c.name+" by "+k.who, func(t *testing.T) { // serial: as its test
 				unit, door := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}, &fakeDoor{}
@@ -74,7 +84,8 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps Engin
 				}
 				was := unit.starts
 				t.Setenv("SKEIN_AGENT", k.agent)
-				dryRun(t, true) // as the root leaves a command with no --apply
+				dryRun(t, true) // as the root leaves a command with no
+				ui.Run.DryRun, ui.Run.Quiet = k.dry, k.quiet
 				out, code := capture(t, func() int { return c.run(k.json) })
 				if got := unit.starts - was; got != k.starts {
 					t.Errorf("%d starts, want %d:\n%s", got, k.starts, out)
@@ -84,6 +95,9 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps Engin
 				}
 				if k.agent != "" && (code != ending.Code(ending.NotReady) || !strings.Contains(out, "unread: the Engine isn't running; a person's command starts it")) {
 					t.Errorf("an agent's: exit %d, want 4 and unread:\n%s", code, out)
+				}
+				if k.dry && (code != ending.Code(ending.NotReady) || !strings.Contains(out, pastDry)) {
+					t.Errorf("a dry run's: exit %d, want 4 and %q:\n%s", code, pastDry, out)
 				}
 				if strings.Contains(out, "dev.skein.engine") {
 					t.Errorf("more than one line of the start:\n%s", out)

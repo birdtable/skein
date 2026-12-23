@@ -16,16 +16,16 @@ import (
 // only a new skein.toml and leaves the one that is there as it was, and a name
 // or a team the roster's check would refuse writes nothing and says why.
 var initFlagRows = []flagRow{
-	{name: "init --project --repo dry run writes nothing", args: []string{"init", "--project", "tidy", "--repo", "me/tidy"}, flags: []string{"--project", "--repo"},
+	{name: "init --name --repo dry run writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run"}, flags: []string{"--name", "--repo"},
 		code: 0, stdout: []string{"would write      skein.toml", "dry run, nothing written"}},
-	{name: "init --team 3 dry run says the team and writes nothing", args: []string{"init", "--project", "tidy", "--team", "3"}, flags: []string{"--project", "--team"},
+	{name: "init --agents 3 dry run says the team and writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--agents", "3", "--dry-run"}, flags: []string{"--name", "--agents"},
 		code: 0, stdout: []string{"3 agents (a lead, a builder and e2e)", "dry run, nothing written"}},
-	{name: "init --apply refuses over a skein.toml", args: []string{"init", "--project", "tidy", "--apply"}, flags: []string{"--apply"},
-		files: map[string]string{"skein.toml": "kept\n"}, code: 1, stdout: []string{"is there already, and init writes only a new one"}},
-	{name: "init --project with capitals is refused by the check", args: []string{"init", "--project", "Tidy", "--apply"}, flags: []string{"--project"},
-		code: ending.Code(ending.Usage), stderr: []string{`project "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
-	{name: "init --team 99 is a usage error", args: []string{"init", "--team", "99", "--apply"}, flags: []string{"--team"},
-		code: ending.Code(ending.Usage), stderr: []string{"--team 99: a team here is 1 to 6 agents"}},
+	{name: "init --name is refused over a skein.toml", args: []string{"fleet", "init", "--name", "tidy", "--apply"}, flags: []string{"--name", "--apply"},
+		files: map[string]string{"skein.toml": "kept\n"}, code: ending.Code(ending.Usage), stderr: []string{"skein.toml is there already, and --name is for a new one: leave it out"}},
+	{name: "init --name with capitals is refused by the check", args: []string{"fleet", "init", "--name", "Tidy", "--apply"}, flags: []string{"--name"},
+		code: ending.Code(ending.Usage), stderr: []string{`fleet "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
+	{name: "init --agents 99 is a usage error", args: []string{"fleet", "init", "--agents", "99", "--apply"}, flags: []string{"--agents"},
+		code: ending.Code(ending.Usage), stderr: []string{"--agents 99: a team here is 1 to 6 agents"}},
 }
 
 // Each of init's refusals holds through the binary, in parallel.
@@ -45,7 +45,7 @@ func initApplied(t *testing.T, name string, args ...string) string {
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if r := clitest.RunIn(t, dir, nil, append([]string{"init", "--apply"}, args...)...); r.Code != 0 {
+	if r := clitest.RunIn(t, dir, nil, append([]string{"fleet", "init", "--apply"}, args...)...); r.Code != 0 {
 		t.Fatalf("init %v: exit %d:\n%s", args, r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "skein.toml"))
@@ -55,7 +55,7 @@ func initApplied(t *testing.T, name string, args ...string) string {
 	return string(b)
 }
 
-// --team 1, 3 and 4 write the roster the starter's goldens hold, byte for byte.
+// --agents 1, 3 and 4 write the roster the starter's goldens hold, byte for byte.
 //
 // What it costs when this fails: a team init writes drifts from the shape the
 // docs and the check are held to, and nothing says so until a person reads it.
@@ -68,9 +68,9 @@ func TestInitsTeamWritesTheGoldenRoster(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := initApplied(t, "tidy", "--project", "tidy", "--repo", "me/tidy", "--team", fmt.Sprint(n))
+			got := initApplied(t, "tidy", "--name", "tidy", "--repo", "me/tidy", "--agents", fmt.Sprint(n))
 			if got != string(want) {
-				t.Errorf("init --team %d wrote:\n%s\nwant the golden:\n%s", n, got, want)
+				t.Errorf("init --agents %d wrote:\n%s\nwant the golden:\n%s", n, got, want)
 			}
 		})
 	}
@@ -84,7 +84,7 @@ func TestInitsTeamWritesTheGoldenRoster(t *testing.T) {
 func TestInitsDefaultsAreTheFolderAndPinOnePointOne(t *testing.T) {
 	t.Parallel()
 	got := initApplied(t, "acme-site")
-	for _, w := range []string{`project  = "acme-site"`, `skein    = "0.1"`, `repo = "me/acme-site"`} {
+	for _, w := range []string{`fleet    = "acme-site"`, `skein    = "0.1"`, `repo = "me/acme-site"`} {
 		if !strings.Contains(got, w) {
 			t.Errorf("init with no flags lacks %q:\n%s", w, got)
 		}

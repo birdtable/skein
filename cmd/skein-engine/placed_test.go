@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"maps"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // homeHere is what places skein's folders under home on a system that reads
@@ -33,10 +35,22 @@ func placed(env map[string]string) map[string]string {
 	return env
 }
 
+// noLoop is a fleet's loop, for a run in the test's own process, that makes no
+// round: skein's own would wire the commands for every case beside it, and
+// read the machine's claude and tmux.
+func noLoop(loopsWiring) fleetLoop {
+	return fleetLoop{run: func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil }, flush: func(context.Context) {}}
+}
+
 // placedPairs is homeHere of home as NAME=value pairs, for a built program's
-// environment.
-func placedPairs(home string) []string {
-	var out []string
+// environment, and what its loops run under home in place of the machine's
+// own claude, tmux and Superset.
+func placedPairs(t *testing.T, home string) []string {
+	t.Helper()
+	out := []string{"SKEIN_FAKE_TMUX_DIR=" + filepath.Join(home, "faketmux")}
+	for _, program := range []string{"claude", "superset", "tmux"} {
+		out = append(out, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
+	}
 	for k, v := range homeHere(home) {
 		out = append(out, k+"="+v)
 	}

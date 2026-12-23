@@ -54,7 +54,7 @@ func TestFakeOnly(t *testing.T) {
 // that lets ssh prompt a person, or reads a refused connection as an answer.
 func TestExecRunsTheFakeUnderTheFixedOptions(t *testing.T) {
 	dir := fakeSSH(t)
-	out, err := Exec(t.Context(), Argv("box", "skein", "status"))
+	out, err := Exec(t.Context(), Argv("box", "skein", "agent"))
 	if err != nil || !strings.Contains(string(out), "box") {
 		t.Fatalf("a call: %q, %v", out, err)
 	}
@@ -62,7 +62,7 @@ func TestExecRunsTheFakeUnderTheFixedOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "-o BatchMode=yes -o ConnectTimeout=10 -- box skein status"
+	want := "-o BatchMode=yes -o ConnectTimeout=10 -- box skein agent"
 	if got := strings.Split(strings.TrimSpace(string(b)), "\n"); !slices.Equal(got, []string{want}) {
 		t.Errorf("the fake was sent %q, want %q", got, want)
 	}

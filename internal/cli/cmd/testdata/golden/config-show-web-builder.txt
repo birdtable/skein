@@ -1,5 +1,6 @@
 web-builder  kind builder  config 25f0006d25a4
 
+  fleet            acme                               skein.toml
   model            sonnet                             kinds/builder.toml:1
   effort           medium                             skein.toml:19
   context          400,000                            agents/web-builder.toml:3

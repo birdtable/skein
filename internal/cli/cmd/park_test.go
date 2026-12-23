@@ -57,7 +57,7 @@ func noGates(t *testing.T) {
 }
 
 // A park closes an idle agent at its prompt in one step, asks no
-// stand-down, reads no worktree and so pushes nothing; up --apply leaves it
+// stand-down, reads no worktree and so pushes nothing; up leaves it
 // down, status says parked, and start NAME resumes the same conversation
 // with its uncommitted change still in the worktree, as a note sent to it
 // does.
@@ -96,7 +96,7 @@ func TestAParkedAgentResumesWithItsConversationAndItsWork(t *testing.T) {
 	// A park keeps the command's choice of home, for the resume
 	defer defaultHomeBinding(t, id)()
 	out, code = capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || !strings.Contains(out, "builder is parked: skein start builder --apply resumes it") || p.closes() != 1 {
+	if code != 0 || !strings.Contains(out, "builder is paused: skein agent start builder resumes it") || p.closes() != 1 {
 		t.Fatalf("park: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
@@ -115,7 +115,7 @@ func TestAParkedAgentResumesWithItsConversationAndItsWork(t *testing.T) {
 	}
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	if code != 0 || len(p.starts()) != 1 || !strings.Contains(out, plan.ParkedNote) {
-		t.Fatalf("up --apply after the park: exit %d starts %v\n%s", code, p.starts(), out)
+		t.Fatalf("up after the park: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 	rep, code := ReadStatus(context.Background(), envDirs(t), p.file)
 	if code != 0 || len(rep.Agents) != 1 || rep.Agents[0].Note != plan.ParkedNote || rep.Agents[0].State != string(contract.Exited) {
@@ -244,9 +244,6 @@ func TestALeadActsOnlyOnTheAgentsUnderIt(t *testing.T) {
 		if code != ending.Code(ending.Refused) || !strings.Contains(out, fmt.Sprintf(refused, verb, verb)) {
 			t.Errorf("lead-a %ss b1: exit %d\n%s", verb, code, out)
 		}
-	}
-	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "lead-a may stop only itself") {
-		t.Errorf("lead-a stops --all: exit %d\n%s", code, out)
 	}
 	if p.closes() != 1 {
 		t.Fatalf("a refusal closed something: %d", p.closes())

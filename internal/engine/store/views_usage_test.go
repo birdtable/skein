@@ -15,7 +15,7 @@ const usageOrder = " ORDER BY coalesce(project, ''), coalesce(agent, ''), "
 // is unclassed and named; a session no agent claims is its own row. Each row
 // is one model and effort, the calls' own, NULL where a call recorded none.
 //
-// What it costs when this fails: skein usage puts a night's tokens on the
+// What it costs when this fails: skein fleet usage puts a night's tokens on the
 // wrong kind, or drops the replies and every tool the seed leaves out.
 func TestQuestion3TokensByKind(t *testing.T) {
 	t.Parallel()
@@ -29,7 +29,7 @@ func TestQuestion3TokensByKind(t *testing.T) {
 // or recorded no ask, and a model no call recorded an ask for says nothing,
 // NULL and not 0.
 //
-// What it costs when this fails: skein usage shows a cache rate over calls
+// What it costs when this fails: skein fleet usage shows a cache rate over calls
 // it did not read, or calls a silent model swap none, or calls every model
 // with no recorded ask a swap.
 func TestQuestion6CacheEfficiency(t *testing.T) {

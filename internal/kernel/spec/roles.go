@@ -39,6 +39,29 @@ func RoleOf[T any](l Launcher) (T, bool) {
 	return none, false
 }
 
+// A Leaver is a launcher whose start can leave an older terminal of the
+// agent's open, for a person's work in it. Left is each the last start of
+// agent left, with why.
+type Leaver interface {
+	Left(project, agent string) []string
+}
+
+// LeftOpen is what the launcher agent runs on left open at its last start,
+// none where it is no Leaver.
+func LeftOpen(l Launcher, project, agent string) []string {
+	if r, ok := RoleOf[Router](l); ok {
+		one, err := r.For(agent)
+		if err != nil {
+			return nil
+		}
+		l = one
+	}
+	if k, ok := RoleOf[Leaver](l); ok {
+		return k.Left(project, agent)
+	}
+	return nil
+}
+
 // A OneAsker is a launcher whose ListAll is its List's own ask, over every
 // project: List(p) is what ListAll holds labelled p and named for an agent,
 // nothing more and nothing less. A round that reads both asks once and

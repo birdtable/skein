@@ -31,6 +31,16 @@ func (s stubService) Remove(_ context.Context, label string) error {
 	return s.err
 }
 
+func (s stubService) Enable(_ context.Context, u spec.ServiceUnit) error {
+	*s.asked = append(*s.asked, "enable "+u.Label)
+	return s.err
+}
+
+func (s stubService) Disable(_ context.Context, label string) error {
+	*s.asked = append(*s.asked, "disable "+label)
+	return s.err
+}
+
 func (s stubService) Restart(_ context.Context, label string) error {
 	*s.asked = append(*s.asked, "restart "+label)
 	return s.err
@@ -101,6 +111,12 @@ func TestWrapService(t *testing.T) { //nolint:paralleltest // serial: freshLinks
 			if err, werr := bare.Start(ctx, label), w.Start(ctx, label); !errors.Is(werr, err) {
 				t.Errorf("start: %v, want %v", werr, err)
 			}
+			if err, werr := bare.Enable(ctx, unit), w.Enable(ctx, unit); !errors.Is(werr, err) {
+				t.Errorf("enable: %v, want %v", werr, err)
+			}
+			if err, werr := bare.Disable(ctx, label), w.Disable(ctx, label); !errors.Is(werr, err) {
+				t.Errorf("disable: %v, want %v", werr, err)
+			}
 			job, err := bare.State(ctx, label)
 			wjob, werr := w.State(ctx, label)
 			if job != wjob || !errors.Is(werr, err) {
@@ -121,7 +137,7 @@ func TestWrapService(t *testing.T) { //nolint:paralleltest // serial: freshLinks
 			if p, err := w.UnitProgram("/box/x"); p != "/box/bin/skein" || err != nil {
 				t.Errorf("unit program: %q %v", p, err)
 			}
-			ops := []string{"install", "remove", "restart", "start", "state"}
+			ops := []string{"install", "remove", "restart", "start", "enable", "disable", "state"}
 			if len(got) != len(ops) {
 				t.Fatalf("%d events, want %d", len(got), len(ops))
 			}

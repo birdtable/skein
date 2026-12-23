@@ -1,0 +1,4 @@
+body: |-
+  - In the app, a fleet's screen opens on a row that starts the whole fleet when none of its agents runs (`skein fleet start`), and when its queued agents won't start by themselves. If skein was never told to start them, the row runs `skein fleet start` too, and skein starts them by itself from then on. If skein stopped starting them, the screen says how many times the fleet ended, and the row runs `skein fleet start` there too, which hands the fleet to the Engine again.
+  - In the app, queued agents are said to start by themselves only when the Engine says they do.
+time: 2026-12-22T23:30:00.000000Z

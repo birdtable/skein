@@ -34,7 +34,7 @@ func TestAnEngineNothingNeedsEndsItsOwnRun(t *testing.T) {
 		never bool   // it never asks at all
 	}{
 		{name: "nothing needs it"},
-		{name: "a command is open", asked: func() (string, time.Time) { return "skein status", time.Time{} }, why: "skein status is connected"},
+		{name: "a command is open", asked: func() (string, time.Time) { return "skein agent", time.Time{} }, why: "skein agent is connected"},
 		{name: "a call comes as it ends", door: func(g *fakeGate, _ *needDB) { g.busy = true }, again: true},
 		{name: "a start is queued as it ends", door: func(g *fakeGate, db *needDB) {
 			g.held = func() {
@@ -42,7 +42,7 @@ func TestAnEngineNothingNeedsEndsItsOwnRun(t *testing.T) {
 			}
 		}, why: "acme's hub waits to start"},
 		{name: "a backup runs", set: func(_ *Config, f *Fleets) { f.copying.RLock() }, why: "a backup or an export runs"},
-		{name: "a sweep runs", set: func(_ *Config, f *Fleets) { f.tidying.Store(true) }, why: "a database is swept"},
+		{name: "a sweep runs", set: func(_ *Config, f *Fleets) { f.tidying.Store(true) }, why: "it tidies its data"},
 		{name: "events wait", set: func(c *Config, _ *Fleets) {
 			c.Waiting = func() (int, time.Time, error) { return 2, at, nil }
 		}, why: "2 events wait to be stored"},

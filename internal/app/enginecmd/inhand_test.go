@@ -81,6 +81,8 @@ func (m *midApply) Pending(ctx context.Context, _ string, kept bool, _ time.Dura
 	return spec.EngineCommand{ID: "c7", Command: "stop"}, true, nil
 }
 
+func (m *midApply) Landed(context.Context, string, []spec.EngineAction) error { return nil }
+
 func (m *midApply) Done(ctx context.Context, a spec.EngineApplied) error {
 	m.doneCtx <- ctx.Err()
 	m.answered <- a
@@ -140,14 +142,14 @@ func TestAWorkerToldToEndFinishesTheCommandInHandAndAnswersIt(t *testing.T) {
 	}
 }
 
-// The worker's rounds ending with a Command in hand do not end Work:
+// A loop's rounds ending with a Command in hand do not end Work:
 // it returns the rounds' answer once that Command is done and told back,
-// so the worker's process never exits before its answer.
+// so a loop never ends before its answer.
 //
 // It fails when Work returns as the rounds do: "returned with the
 // Command in hand", its caller then waiting out the bound.
 //
-// What it costs when this fails: skein engine worker, told to end, exits
+// What it costs when this fails: a fleet's loop, told to end, ends
 // mid-Command and nobody answers the command that handed it on.
 func TestWorkReturnsOnceTheCommandInHandIsAnswered(t *testing.T) {
 	t.Parallel()

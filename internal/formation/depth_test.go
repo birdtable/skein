@@ -7,7 +7,7 @@ import "testing"
 // deep, and a leaf has none below it. check says it as the roster's shape.
 func TestDepthCountsTheLevelsBelowAName(t *testing.T) {
 	t.Parallel()
-	f, err := Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n[agents]\n"+
+	f, err := Parse("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n[agents]\n"+
 		"hub = { kind = \"lead\", repo = \"acme/hq\" }\n"+
 		"lead = { kind = \"lead\", reports_to = \"hub\", repo = \"acme/hq\" }\n"+
 		"builder-2 = { kind = \"builder\", reports_to = \"lead\", repo = \"acme/hq\" }\n"))

@@ -1,0 +1,192 @@
+package cmd
+
+// The line every typed command opens on: the fleet it is about to act on, the
+// Engine's state, the fleet's agents counted and how many need a person. It
+// reads what the Engine keeps, starts nothing and never reads the fleet live.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// countWithin is how long the count line waits for the Engine: every command
+// waits for it, so it is short.
+const countWithin = time.Second
+
+// rosterHere is the roster of the folder a command runs in.
+const rosterHere = "skein.toml"
+
+// The Engine's state as the count line says it.
+const (
+	saysDown     = "Engine down"
+	saysOther    = "Engine: another version"
+	saysUnread   = "Engine unread"
+	countsUnread = "counts unread"
+)
+
+// AnswerFirst prints the count line of the fleet whose roster is file, as ask
+// picked it, and under it what picked the fleet where this folder did not. A
+// roster that does not load has none: the command says what is wrong with it.
+// It gives how many rows of the terminal that took, which skein agent's tree
+// leaves free (StatusOptions.Above).
+func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) (rows int) {
+	if EngineReadings == nil || d.State == "" {
+		return 0
+	}
+	f, err := formation.Load(d, file)
+	if err != nil {
+		return 0
+	}
+	count, picked := countLine(ctx, d, f.Project), pickedLine(d, ask, file, f.Project)
+	say := func() {
+		con.Log("%s", con.Bold(f.Project)+"   "+count)
+		if picked != "" {
+			con.Log("%s", con.Note(picked))
+		}
+		con.Log("")
+	}
+	rows = printedRows(say)
+	say()
+	return rows
+}
+
+// countLine is project's agents counted, from the reading the Engine keeps:
+// unread where it holds none young enough (R5). The Engine's state is before
+// them where it is not up, as the app's bar says it.
+func countLine(ctx context.Context, d paths.Dirs, project string) string {
+	rr, ok := EngineReadings(d.State).(statusread.FleetReadings)
+	if !ok {
+		return saysUnread + " · " + countsUnread
+	}
+	ctx, cancel := context.WithTimeout(ctx, countWithin)
+	defer cancel()
+	asked := &onceRead{from: rr}
+	k := statusread.KeptOf(ctx, asked, project, fleetNow())
+	switch {
+	case errors.Is(asked.err, spec.ErrEngineDown):
+		return saysDown + " · " + countsUnread
+	case errors.Is(asked.err, spec.ErrDoorMismatch):
+		return saysOther + " · " + countsUnread
+	case asked.err != nil:
+		return saysUnread + " · " + countsUnread
+	case k.Live && !k.Older:
+		return countsUnread
+	}
+	var r StatusReport
+	if err := json.Unmarshal(k.Reading.Report, &r); err != nil {
+		return countsUnread
+	}
+	keepCounted(d, project, k.Reading)
+	line := contract.Tally(countedOf(d, project, r.Agents, k.World), false).Line()
+	if k.Older {
+		line += " · read " + fleetNow().Sub(k.Reading.At).Round(time.Second).String() + " ago"
+	}
+	return line
+}
+
+// countedOf is seenOf with the guards that hold a start as world, the reading's
+// own, had them: the counts are that reading's, so the line asks for no ledger,
+// and this process's index stays where the command's one read of it starts
+// (ledgerOnce). A world that keeps no index has them read as status does.
+func countedOf(d paths.Dirs, project string, agents []AgentStatus, world json.RawMessage) []contract.Seen {
+	holding, ok := loop.HoldsIn(world)
+	if !ok {
+		return seenOf(d, project, agents)
+	}
+	seen, _ := seenHeld(d, project, agents, holding, nil)
+	return seen
+}
+
+// counted is the reading the count line took, for the send it is the first
+// line of, which would ask for the same one again.
+var counted struct { //nolint:gochecknoglobals // one run's, handed from its first line to its own read
+	sync.Mutex
+	state, project string
+	got            *spec.EngineReading
+	at             time.Time
+}
+
+// countedYoung is how long after the count line a send may still take its
+// reading: past it, a newer one is asked for. The world in it is judged by its
+// own age and the ledger past it all the same (loop.Crew.ReadKept).
+const countedYoung = 5 * time.Second
+
+// keepCounted keeps got, project's reading, for takeCounted.
+func keepCounted(d paths.Dirs, project string, got spec.EngineReading) {
+	counted.Lock()
+	defer counted.Unlock()
+	counted.state, counted.project, counted.got, counted.at = d.State, project, &got, fleetNow()
+}
+
+// takeCounted is the reading the count line took of project within
+// countedYoung, once: nil after that, for another fleet and where there is none.
+func takeCounted(d paths.Dirs, project string) *spec.EngineReading {
+	counted.Lock()
+	defer counted.Unlock()
+	got := counted.got
+	counted.got = nil
+	if counted.state != d.State || counted.project != project || fleetNow().Sub(counted.at) > countedYoung {
+		return nil
+	}
+	return got
+}
+
+// onceRead keeps the error of the read it hands on, which KeptOf reads as no
+// reading and the count line says apart: an Engine down, or unread.
+type onceRead struct {
+	from statusread.FleetReadings
+	err  error
+}
+
+func (o *onceRead) Reading(ctx context.Context, project string) (spec.EngineReading, error) {
+	got, err := o.from.Reading(ctx, project)
+	o.err = err
+	return got, err
+}
+
+// pickedLine is what picked project where it was not the folder the command
+// runs in, and that folder's own fleet; "" where the folder picked it, where
+// its own fleet is the same one, and where the only fleet registered was
+// taken, which ResolveRoster says.
+func pickedLine(d paths.Dirs, ask RosterAsk, file, project string) string {
+	by := ""
+	switch {
+	case ask.FileSet:
+		by = "--file"
+	case ask.Project != "":
+		by = "--fleet"
+	case os.Getenv("SKEIN_FILE") != "": //nolint:forbidigo // as fleetVars reads it
+		by = "SKEIN_FILE"
+	default:
+		for _, v := range fleetVars() {
+			if v.value == project && file != ask.File {
+				by = v.name
+				break
+			}
+		}
+	}
+	if by == "" {
+		return ""
+	}
+	here, err := formation.Load(d, rosterHere)
+	switch {
+	case err == nil && here.Project == project:
+		return ""
+	case err == nil:
+		return "picked by " + by + " · this folder's fleet is " + here.Project
+	case errors.As(err, new(*formation.NoRosterError)):
+		return "picked by " + by + " · this folder has no fleet"
+	}
+	return "picked by " + by + " · this folder's fleet is unread"
+}

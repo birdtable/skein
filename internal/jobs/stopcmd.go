@@ -2,9 +2,7 @@ package jobs
 
 // skein job stop, worked out below the surface: which runs a
 // caller may stop, and the words for what it did, so the command only
-// prints. An agent stops only its own runs, at once: its job's start line
-// was the plan. A person at a terminal may stop any run, with the
-// plan first and --apply to do it.
+// prints. An agent stops only its own runs, and a person any run.
 
 import (
 	"context"
@@ -53,9 +51,9 @@ func Caller(get func(string) string) Owner {
 	return Owner{Project: get("SKEIN_PROJECT"), Agent: get("SKEIN_AGENT")}
 }
 
-// StopRuns stops, or plans to stop, the runs of name's job, or of every
-// job for "": an agent's own runs at once, a person's any run only with
-// apply, each said in a line. It refuses a session id and a job
+// StopRuns stops, or without apply plans to stop, the runs of name's job, or
+// of every job for "": an agent's own, and for a person anyone's, each said
+// in a line. It refuses a session id and a job
 // machine.toml does not name, and an agent's stop of runs none of which
 // are its own names whose they are (ErrNotYours). A job in a pool stops
 // the runs in its pool's slots, whichever of the pool's jobs they asked
@@ -120,22 +118,17 @@ func stopJob(ctx context.Context, job, dir string, slots int, who Owner, apply b
 	var runs []Holder
 	var err error
 	switch {
-	case who.Agent != "":
+	case apply && who.Agent != "":
 		runs, err = Stop(ctx, dir, slots, who)
 	case apply:
 		runs, err = StopAny(ctx, dir, slots)
+	case who.Agent != "":
+		runs, err = stoppable(dir, slots, who.String(), who.owns)
 	default:
-		st, rerr := Read(dir, slots)
-		if rerr != nil {
-			return nil, rerr
-		}
-		runs = st.Holders
-		if len(runs) == 0 {
-			err = fmt.Errorf("%w: no run holds a slot of %s", ErrNoRun, job)
-		}
+		runs, err = stoppable(dir, slots, "anyone", func(Holder) bool { return true })
 	}
 	verb := "stopped"
-	if who.Agent == "" && !apply {
+	if !apply {
 		verb = "would stop"
 	}
 	lines := make([]string, 0, len(runs))

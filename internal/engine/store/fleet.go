@@ -130,7 +130,8 @@ func openQueued(ctx context.Context, tx *sql.Tx, q spec.Queued) (spec.Queued, bo
 		[]any{q.Project, q.Seq}
 	if q.Seq == 0 {
 		query, args = `SELECT seq, state, machine, created_at FROM queue
-			WHERE project = ? AND agent = ? AND action = ? AND state <> 'done' ORDER BY seq LIMIT 1`,
+			WHERE project = ? AND agent = ? AND action = ? AND state <> 'done'
+			QUALIFY row_number() OVER (ORDER BY seq) <= 1`,
 			[]any{q.Project, q.Agent, q.Action}
 	}
 	var was spec.Queued

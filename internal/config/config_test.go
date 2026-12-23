@@ -51,7 +51,7 @@ func acme(t *testing.T) *Tree {
 	return tr
 }
 
-const roster = `project  = "acme"
+const roster = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 4
@@ -196,7 +196,7 @@ func TestAnUnknownKeyIsAWarningOutsideTheSecurityClass(t *testing.T) {
 func TestAnAgentBlockHoldsNoSetting(t *testing.T) {
 	t.Parallel()
 	_, err := tree(t, map[string]string{
-		"skein.toml": "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\nmodel = \"opus\"\n",
+		"skein.toml": "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\nmodel = \"opus\"\n",
 	})
 	if err == nil || !strings.Contains(err.Error(), "skein.toml:11: model in agent hub's [[agent]] block: an agent's settings go in agents/hub.toml") {
 		t.Errorf("got %v", err)
@@ -238,7 +238,7 @@ func TestCheckTakesBypassPermissions(t *testing.T) {
 // roster's and the agent file's both is refused.
 //
 // What it costs when this fails: plan starts a kind's agents that were
-// meant to wait for skein start or a note, or the start a person set in a
+// meant to wait for skein agent start or a note, or the start a person set in a
 // kind file is not the one plan reads.
 func TestStartIsAKindsOrAnAgentsOwn(t *testing.T) {
 	base := map[string]string{

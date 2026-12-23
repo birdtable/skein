@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -56,9 +55,9 @@ type Config struct {
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
 	Traces spec.EngineTraces
-	// Workers is how each owned fleet's worker runs: its program, line,
-	// environment, log and pauses. Its Fleets is the engine's own, the
-	// fleets it owns. An empty Program and no Inside runs no worker.
+	// Workers is how each owned fleet's worker runs: its loop, environment,
+	// log and pauses. Its Fleets is the engine's own, the fleets it owns. No
+	// Loop runs no worker.
 	Workers spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
@@ -154,6 +153,12 @@ type Config struct {
 	// session's start, kept unsent since it never asks the Engine, binds its
 	// agent before the session's first prompt is counted (decide.go).
 	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	// Leads, when not nil, is the agents the roster at file has report to a
+	// person, each told once that its fleet is not kept, and Lines, when not
+	// nil, the run-log lines held too long, each told once to its writer
+	// (toldonce.go). Both need Alive and what the Host's delivery needs.
+	Leads func(file string) ([]string, error)
+	Lines spec.HeldLines
 	// Exits, when not nil, begins the system's notice of processes ending,
 	// until ctx ends, by which the end of a session's process is kept in its
 	// agent's state at once (exits.go); nil leaves it to the round.
@@ -182,8 +187,7 @@ type Config struct {
 	// (spec.Workers.RestedAt).
 	LastStop func() (spec.EngineStop, bool, error)
 	Build    string
-	// LastRound, when not nil, is the last round of a fleet whose worker
-	// runs in this process, which tells its rounds here and not at the door.
+	// LastRound, when not nil, is the last round of a fleet's loop.
 	LastRound func(fleet string) (spec.EngineRound, bool)
 
 	// OwnCall is whether a call at the door, by its headers, is this
@@ -294,12 +298,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	if works(c.Workers) {
-		fl.lastRound = d.LastRound
-		if c.LastRound != nil {
-			fl.lastRound = c.LastRound
-		}
+	if c.Workers.Loop != nil {
+		fl.lastRound = c.LastRound
 	}
+	told := make(chan struct{})
+	go func() { defer close(told); fl.tellingOnce(wctx, c, now) }() // toldonce.go
 	rested := make(chan struct{})
 	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
 	exited := make(chan struct{})
@@ -324,6 +327,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-weighed
 	<-idled
 	<-taken
+	<-told
 	<-rested
 	<-exited
 	<-ported
@@ -333,14 +337,10 @@ func Run(ctx context.Context, c Config) (err error) {
 // errStopTaken is the cause of a run a person's stop ended.
 var errStopTaken = errors.New("a person's stop was taken")
 
-// works is whether w runs a worker for a fleet: a program, or one inside.
-func works(w spec.Workers) bool { return w.Program != "" || w.Inside != nil }
-
-// runnable refuses c's fleets' workers where they can't run: a program with
-// no full path, or a pause of zero.
+// runnable refuses c's fleets' workers where they can't run: a pause of zero.
 func runnable(c Config) error {
-	if p := c.Workers; works(p) && (p.Inside == nil && !filepath.IsAbs(p.Program) || p.Every <= 0 || p.Again <= 0) {
-		return fmt.Errorf("a fleet's worker can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", p.Program, p.Every, p.Again)
+	if p := c.Workers; p.Loop != nil && (p.Every <= 0 || p.Again <= 0) {
+		return fmt.Errorf("a fleet's worker can't run with its list read every %s and again after %s: each pause is more than zero", p.Every, p.Again)
 	}
 	return nil
 }
@@ -349,7 +349,7 @@ func runnable(c Config) error {
 // at once, with nothing, where w runs none.
 func beside(ctx context.Context, w spec.Workers) <-chan error {
 	ended := make(chan error, 1)
-	if !works(w) {
+	if w.Loop == nil {
 		ended <- nil
 		return ended
 	}
@@ -404,8 +404,12 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 // at once where c runs no worker.
 func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, why string)) <-chan error {
 	w := c.Workers
+	if w.Keeping == nil {
+		w.Keeping = &spec.KeepingBook{} // a hand-over reads which worker is held (own)
+	}
 	fl.keeping = w.Keeping
 	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
+	w.Ending = fl.leavesEnding
 	w.Fleets, w.Moved, w.RestedAt = fl.Workers, fl.listed, fl.restedAt
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }

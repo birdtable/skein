@@ -10,7 +10,7 @@ import "github.com/birdtable/skein/internal/kernel/spec"
 // they come to read is added here, which a test over the package's own
 // source holds.
 var DataKeys = []string{ //nolint:gochecknoglobals // a closed list, read only
-	"background_tasks", "call", "decision", "finding", "from", "guard", "since",
+	"background_tasks", "call", "decision", "finding", "from", "guard", "refused", "since",
 	"target", "to", "tool", "type", "until", "why", spec.KeyQuestion,
 }
 

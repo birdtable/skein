@@ -69,15 +69,36 @@ func TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine(t *testing.T) {
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "reviewer"}) })
 	out = idleSettled(out)
 	wantWhen := week.UTC().Format("Mon 2 Jan 15:04") + "Z"
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "reviewer is queued 1st: limit, until "+wantWhen+" (7-day window resets)") {
+	if code != 0 || !strings.Contains(out, "reviewer   would be queued: limit, until "+wantWhen+" (7-day window resets)") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	if strings.Contains(out, "park_after") || strings.Contains(out, "nobody is idle") {
+	if strings.Contains(out, "make room now") || strings.Contains(out, "when room frees") {
 		t.Errorf("a limit's hold has a room line:\n%s", out)
 	}
 }
 
-// #555: machine.toml's account_reserve reaches the guard of skein start and
+// R4: a start held because a check could not be read ends failed, naming
+// what was not read, and not 0 as a start waiting for room does.
+//
+// What it costs when this fails: a script reads exit 0 and takes a switcher
+// that lost its usage table for a start that only waits its turn.
+func TestAStartHeldByAnUnreadCheckFails(t *testing.T) {
+	now := time.Now()
+	sw := switcherAt(t, now, now.Add(24*time.Hour), 20)
+	if err := os.Remove(filepath.Join(sw, "cache", "usage.json")); err != nil {
+		t.Fatal(err)
+	}
+	p := newProject(t, reviewerRoster)
+	t.Setenv("SKEIN_CSWAP_DIR", sw)
+	p.worktree(t, "reviewer")
+	dryRun(t, false)
+	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "reviewer"}) })
+	if code != ending.Code(ending.Failed) || !strings.Contains(out, "cache/usage.json") {
+		t.Fatalf("start with no usage table: exit %d\n%s", code, out)
+	}
+}
+
+// #555: machine.toml's account_reserve reaches the guard of skein agent start and
 // of doctor. Three accounts at 96% are held under the default of 95, and
 // start under a reserve of 99.
 //
@@ -98,7 +119,7 @@ func TestTheReserveInMachineTomlReachesStartAndDoctor(t *testing.T) {
 		return ReadDoctor(t.Context(), time.Now, p.file).Guard.Verdict
 	}
 	out, code := start()
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "every account is at or above account_reserve, 95%") {
+	if code != 0 || !strings.Contains(out, "every account is at or above account_reserve, 95%") {
 		t.Fatalf("the default reserve: exit %d\n%s", code, out)
 	}
 	if v := doctor(); !strings.Contains(v, "a start now would be refused") || !strings.Contains(v, "account_reserve, 95%") {

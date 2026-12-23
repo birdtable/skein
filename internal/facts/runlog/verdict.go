@@ -255,9 +255,9 @@ func linuxUndone(rest string) bool {
 // order, and a retake of a failed tree proves nothing: one proof per tree. It is by tree, not commit, so a merge commit that rewraps a proven tree
 // counts. A note that names no tree, or only a run of something less than make verify (a live
 // check, a parity run), or a Linux proof short of one of the five commands, proves nothing here.
-// The train's line (train.go) proves its tree when it holds every owed tier; the first one in vs
+// The train's line (train.go) proves its tree when it holds every one of tiers, the roster's [runs] tiers; the first one in vs
 // ends the old forms, so after it only a train line proves.
-func ProvenTree(vs []Verdict, tree string) (Verdict, bool) {
+func ProvenTree(vs []Verdict, tree string, tiers []string) (Verdict, bool) {
 	tree = strings.ToLower(strings.TrimSpace(tree))
 	var proof Verdict
 	var found bool
@@ -273,7 +273,7 @@ func ProvenTree(vs []Verdict, tree string) (Verdict, bool) {
 		switch {
 		case v.Verdict == Failed && mentions(treeMention, v.Note, tree, nil):
 			return Verdict{}, false
-		case v.Verdict == Proven && trainHash(v.Note, tree) != "":
+		case v.Verdict == Proven && trainHash(v.Note, tree, tiers) != "":
 			proof, found = v, true
 		case v.Verdict == Proven && i < cut && (mentions(verifyRun, v.Note, tree, verifyUndone) || mentions(linuxRun, v.Note, tree, linuxUndone)):
 			proof, found = v, true
@@ -285,9 +285,9 @@ func ProvenTree(vs []Verdict, tree string) (Verdict, bool) {
 // ProvedHash is the hash v's note names tree by in a form that proves it (the train's line,
 // train.go, "tree <hash>: make verify", or the Linux box's five commands), seven to forty hex; "" when the note proves no
 // such tree.
-func ProvedHash(v Verdict, tree string) string {
+func ProvedHash(v Verdict, tree string, tiers []string) string {
 	tree = strings.ToLower(strings.TrimSpace(tree))
-	if h := trainHash(v.Note, tree); h != "" {
+	if h := trainHash(v.Note, tree, tiers); h != "" {
 		return h
 	}
 	if h := named(verifyRun, v.Note, tree, verifyUndone); h != "" {

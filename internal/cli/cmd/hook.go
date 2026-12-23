@@ -25,7 +25,7 @@ var (
 // PreToolUse entry names, "" for the recording entry.
 func Hook(runtime, event, guard string) int {
 	if Root() {
-		return hookAsRoot(guard)
+		return passed(hookAsRoot(guard))
 	}
 	// the run's folders, read once here; unread, every store refuses by name
 	// and the hook fails as it says (R9)
@@ -41,5 +41,5 @@ func Hook(runtime, event, guard string) int {
 	if hookErr != nil {
 		d.Err = hookErr
 	}
-	return hook.Run(runtime, event, guard, d)
+	return passed(hook.Run(runtime, event, guard, d))
 }

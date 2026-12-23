@@ -43,8 +43,9 @@ func asAgent(t *testing.T, who string, args ...string) clitest.Result {
 // An agent acts on itself and the agents under it; a top agent and a person
 // act on anyone. A leaf is refused on another agent, ending refused,
 // naming who may, and so is a lead on an agent that is not under it. What
-// passes the refusal goes on to the next check: start reaches the clone, which
-// the made-up machine cannot read (69), and stop finds nothing running.
+// passes the refusal goes on to the next check: start's dry run reaches the
+// clone, which the made-up machine has no access to, and says the start would
+// be refused for that, and stop finds nothing running.
 //
 // What it costs when this fails: a builder stops its lead's other agents, or
 // a lead can no longer manage its own.
@@ -56,16 +57,16 @@ func TestAnAgentActsOnlyOnItselfAndTheAgentsUnderIt(t *testing.T) {
 		code      int
 		words     string
 	}{
-		{"a leaf is refused a start of another", "builder", []string{"start", "other"}, ending.Code(ending.Refused), "builder may start only itself and the agents under it, and other is not one: hub (a top agent, no reports_to) or a person may start it"},
-		{"a leaf is refused a stop of another", "builder", []string{"stop", "other"}, ending.Code(ending.Refused), "builder may stop only itself and the agents under it"},
-		{"a leaf is refused a park of another", "builder", []string{"park", "other"}, ending.Code(ending.Refused), "builder may park only itself and the agents under it"},
-		{"a lead is refused an agent not under it", "lead", []string{"start", "other"}, ending.Code(ending.Refused), "lead may start only itself and the agents under it"},
-		{"a lead stops its report", "lead", []string{"stop", "builder"}, 0, "builder is not running"},
-		{"a lead starts its report", "lead", []string{"start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a lead starts an agent two levels under it", "lead", []string{"start", "deep"}, ending.Code(ending.NotReady), "deep was not started"},
-		{"a leaf starts itself", "builder", []string{"start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a top agent starts anyone", "hub", []string{"start", "builder"}, ending.Code(ending.NotReady), "builder was not started"},
-		{"a person starts anyone", "", []string{"start", "other"}, ending.Code(ending.NotReady), "other was not started"},
+		{"a leaf is refused a start of another", "builder", []string{"agent", "start", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may start only itself and the agents under it, and other is not one: hub (a top agent, no reports_to) or a person may start it"},
+		{"a leaf is refused a stop of another", "builder", []string{"agent", "stop", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may stop only itself and the agents under it"},
+		{"a leaf is refused a park of another", "builder", []string{"agent", "pause", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may park only itself and the agents under it"},
+		{"a lead is refused an agent not under it", "lead", []string{"agent", "start", "other", "--dry-run"}, ending.Code(ending.Refused), "lead may start only itself and the agents under it"},
+		{"a lead stops its report", "lead", []string{"agent", "stop", "builder", "--dry-run"}, 0, "builder is not running"},
+		{"a lead starts its report", "lead", []string{"agent", "start", "builder", "--dry-run"}, 0, "dry run, nothing started: builder would be refused: git: me/tidy"},
+		{"a lead starts an agent two levels under it", "lead", []string{"agent", "start", "deep", "--dry-run"}, 0, "dry run, nothing started: deep would be refused: git: me/tidy"},
+		{"a leaf starts itself", "builder", []string{"agent", "start", "builder", "--dry-run"}, 0, "dry run, nothing started: builder would be refused: git: me/tidy"},
+		{"a top agent starts anyone", "hub", []string{"agent", "start", "builder", "--dry-run"}, 0, "dry run, nothing started: builder would be refused: git: me/tidy"},
+		{"a person starts anyone", "", []string{"agent", "start", "other", "--dry-run"}, 0, "dry run, nothing started: other would be refused: git: me/tidy"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -83,9 +84,9 @@ func TestAnAgentActsOnlyOnItselfAndTheAgentsUnderIt(t *testing.T) {
 func TestAnAgentMayNotGivePastLimitOrAccount(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"start", "builder", "--past-limit"}, {"start", "builder", "--account", "x"},
-		{"run", "builder", "--past-limit"}, {"run", "builder", "--account", "x"},
-		{"up", "--past-limit"}, {"up", "--account", "x"},
+		{"agent", "start", "builder", "--past-limit", "--dry-run"}, {"agent", "start", "builder", "--account", "x", "--dry-run"},
+		{"agent", "run", "builder", "--past-limit", "--dry-run"}, {"agent", "run", "builder", "--account", "x", "--dry-run"},
+		{"fleet", "start", "--past-limit", "--dry-run"}, {"fleet", "start", "--account", "x", "--dry-run"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
@@ -113,31 +114,31 @@ func runBefore(t *testing.T, args ...string) clitest.Result {
 }
 
 // With no terminal a dry run asks nothing: it prints no "Apply?", does not
-// wait, ends on its --apply line and exits at once; with --json, a form
+// wait, ends on what it left undone and exits at once; with --json, a form
 // a program reads, it prints no such line.
 //
 // What it costs when this fails: a script piping a command hangs on a question
 // nobody reads, or a program's JSON ends on a line of prose.
-func TestWithNoTerminalADryRunEndsOnItsApplyLine(t *testing.T) {
+func TestWithNoTerminalADryRunEndsOnWhatItLeftUndone(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ args []string }{
-		{[]string{"add", "e2e", "--kind", "e2e"}}, {[]string{"remove", "other"}}, {[]string{"rename", "other", "other2"}},
-		{[]string{"setup"}}, {[]string{"up"}},
+		{[]string{"agent", "add", "e2e", "--kind", "e2e", "--dry-run"}}, {[]string{"agent", "remove", "other", "--dry-run"}}, {[]string{"agent", "rename", "other", "other2", "--dry-run"}},
+		{[]string{"fleet", "init", "--dry-run"}}, {[]string{"fleet", "start", "--dry-run"}},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			t.Parallel()
 			r := runBefore(t, c.args...)
 			last := lastLine(r.Stdout)
-			if strings.Contains(r.Out(), "Apply?") || !strings.Contains(last, "--apply") {
-				t.Errorf("%v: exit %d, want no Apply? and the last line the --apply line, got %q:\n%s", c.args, r.Code, last, r.Out())
+			if strings.Contains(r.Out(), "Apply?") || !strings.Contains(last, "dry run, nothing ") {
+				t.Errorf("%v: exit %d, want no Apply? and the last line what it left undone, got %q:\n%s", c.args, r.Code, last, r.Out())
 			}
 		})
 	}
-	for _, args := range [][]string{{"up", "--json"}} {
+	for _, args := range [][]string{{"fleet", "start", "--json", "--dry-run"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
-			if r := runBefore(t, args...); strings.Contains(r.Out(), "Apply?") || strings.Contains(r.Stdout, "--apply") {
-				t.Errorf("%v: exit %d, want JSON with no --apply line and no Apply?:\n%s", args, r.Code, r.Out())
+			if r := runBefore(t, args...); strings.Contains(r.Out(), "Apply?") || strings.Contains(r.Stdout, "dry run, nothing ") {
+				t.Errorf("%v: exit %d, want JSON with no dry run line and no Apply?:\n%s", args, r.Code, r.Out())
 			}
 		})
 	}

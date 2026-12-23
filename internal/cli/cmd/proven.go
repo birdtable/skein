@@ -5,7 +5,7 @@ package cmd
 
 import (
 	"context"
-	"os"
+	"io"
 	"strings"
 	"time"
 
@@ -40,7 +40,7 @@ func Proven(d paths.Dirs, o ProvenOptions) int {
 	}
 	g := gitread.DefaultBranch{}
 	if o.Hosted {
-		return proofline.HostedHere(context.Background(), os.Stdout, watch.WiredForge(), func(ctx context.Context) (string, error) { return g.Origin(ctx, ".") }, tree) //nolint:forbidigo // proven's one line, which the hook and the release read
+		return proofline.HostedHere(context.Background(), provenOut(), watch.WiredForge(), func(ctx context.Context) (string, error) { return g.Origin(ctx, ".") }, tree) //nolint:forbidigo // the command's own context, as proven's below
 	}
 	f, code := load(d, o.File)
 	if f == nil {
@@ -49,8 +49,15 @@ func Proven(d paths.Dirs, o ProvenOptions) int {
 	return proven(f, tree, runlog.SourceWith(d, g), func(ctx context.Context, sha string) (string, error) { return g.CommitTree(ctx, ".", sha) })
 }
 
+// provenOut is where proven's one line goes, which the hook and the release
+// read: the run's stdout as it is, and a --json run's own.
+func provenOut() io.Writer {
+	out, _ := con.Passthrough()
+	return out
+}
+
 // proven is Proven on the roster f, its run logs opened by open, a commit's tree by commitTree.
 func proven(f *formation.Formation, tree string, open func(*formation.Formation, formation.Runs) (runlog.Source, error), commitTree func(context.Context, string) (string, error)) int {
 	v, ok, refused, errs := runlog.ProofOf(context.Background(), f, tree, reportNow().Add(-provenWindow), open, commitTree)
-	return proofline.Logs(os.Stdout, tree, v, ok, refused, errs) //nolint:forbidigo // proven's one line, which the hook and the release read
+	return proofline.Logs(provenOut(), tree, v, ok, refused, errs)
 }

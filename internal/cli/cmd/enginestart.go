@@ -4,7 +4,7 @@ package cmd
 // service manager where its unit is installed, else the program beside
 // skein, started as a terminal would (startIt), which is all that can act
 // while its socket takes no call. It shows what it would start, and the fleets the Engine resumes,
-// and starts nothing without --apply (R1). An agent is refused.
+// and starts nothing under --dry-run (R1). An agent is refused.
 
 import (
 	"cmp"
@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -42,7 +42,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	case err == nil:
 		return ui.End(ui.Done("the Engine is up already"))
 	case !errors.Is(err, spec.ErrEngineDown):
-		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
 	label, job, code := engineInstalled(ctx)
 	if code != 0 {
@@ -54,7 +54,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	}
 	if con.DryRun() {
 		sayResumed(ctx, d, "would resume")
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" engine {start} --apply"))))
+		return dryRan("nothing started")
 	}
 	return startEngine(ctx, d, door, label, runs)
 }
@@ -85,7 +85,7 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool) int {
 	if label == "" {
 		if err := BringUp(ctx, d, door); err != nil {
-			return ending.As(ending.NotReady, ui.Die("%v", err))
+			return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%v", err)))
 		}
 		return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
 	}
@@ -95,7 +95,7 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 		}
 	}
 	if err := door.Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
-		return ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err)))
 	}
 	return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
 }
@@ -118,7 +118,7 @@ func sayResumed(ctx context.Context, d paths.Dirs, verb string) string {
 		return ""
 	}
 	for _, f := range have {
-		sayFleet(d, verb, f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		sayFleet(d, verb, f.Name, f.File)
 	}
 	if len(have) == 1 {
 		return ": 1 fleet " + verb
@@ -131,13 +131,13 @@ func sayFleet(d paths.Dirs, verb, name, file string) {
 	con.Info("%s", verb+" "+name+"  "+agentNames(d, file))
 }
 
-// agentNames is the agents the roster at file declares by name; a roster
-// that can't be read is said by load, and its agents are unread (R9).
+// agentNames is the agents the roster at file declares by name; the agents
+// of a roster that can't be read are unread (R9).
 func agentNames(d paths.Dirs, file string) string {
-	f, code := load(d, file)
+	f, err := formation.Load(d, file)
 	switch {
-	case code != 0:
-		return "its agents are unread"
+	case err != nil:
+		return "its agents are unread: its skein.toml can't be read"
 	case len(f.Agents) == 0:
 		return "no agent declared by name"
 	}

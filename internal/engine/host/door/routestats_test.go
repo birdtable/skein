@@ -1,7 +1,6 @@
 package door
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -35,12 +34,12 @@ func TestTheEngineRunSaysEachRoutesCallsByAsker(t *testing.T) {
 	t.Parallel()
 	door := handler(&keeper{}, nil)
 	for range 3 {
-		asked(t, door, spec.EngineUpPath, "skein status")
+		asked(t, door, spec.EngineUpPath, "skein agent")
 	}
 	asked(t, door, spec.EngineUpPath, "skein hook claude pretooluse")
 	asked(t, door, spec.EngineUpPath, "")
 	asked(t, door, spec.EngineUpPath, "send hub \"a note\"")
-	asked(t, door, "/no-such-route", "skein status")
+	asked(t, door, "/no-such-route", "skein agent")
 	var run spec.EngineOwnRun
 	code, out := call(t, door, http.MethodGet, spec.EngineOwnRunPath, "")
 	if code != http.StatusOK {
@@ -57,7 +56,7 @@ func TestTheEngineRunSaysEachRoutesCallsByAsker(t *testing.T) {
 		}
 	}
 	up := "GET " + spec.EngineUpPath + " | "
-	want := map[string]int{up + "skein status": 3, up + "skein hook claude pretooluse": 1, up + "unnamed": 2}
+	want := map[string]int{up + "skein agent": 3, up + "skein hook claude pretooluse": 1, up + "unnamed": 2}
 	for k, n := range want {
 		if got[k] != n {
 			t.Errorf("%s: %d calls a minute, want %d (all: %v)", k, got[k], n, got)
@@ -79,9 +78,9 @@ func TestACallLeavesTheLastMinuteAfterAMinute(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 18, 0, 0, 0, time.UTC)
 	s := newRouteStats(func() time.Time { return now })
-	s.add("GET /x", "skein status", time.Millisecond)
+	s.add("GET /x", "skein agent", time.Millisecond)
 	now = now.Add(30 * time.Second)
-	s.add("GET /x", "skein status", 3*time.Millisecond)
+	s.add("GET /x", "skein agent", 3*time.Millisecond)
 	now = now.Add(45 * time.Second)
 	r := s.snapshot()
 	if len(r) != 1 || r[0].Calls != 2 || r[0].CallsMinute != 1 || r[0].MeanMS != 2 || r[0].MaxMS != 3 {
@@ -100,57 +99,6 @@ func TestAskersOfOneRouteAreBounded(t *testing.T) {
 	if n := len(s.snapshot()); n != maxAskers+1 {
 		t.Errorf("%d askers told apart, want %d and \"other\"", n, maxAskers)
 	}
-}
-
-// What a worker says of its fleet, its Go memory, its last rounds and its audits comes
-// back in the engine-run answer, in the row of the process with that pid,
-// and a process that said none says none.
-func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
-	t.Parallel()
-	k := &procKeeper{}
-	door := handler(k, nil)
-	c := spec.DoorVersion
-	round := `{"at":"2026-12-14T13:00:00Z","why":"the ledger moved","wall_ms":80,"cpu_ms":12.5,"alloc_bytes":4096,"gc_cpu_ms":1,` +
-		`"steps":[{"step":"reading","ms":50}],"ledger_asks":3,"ledger_lines":250}`
-	code, out := call(t, door, http.MethodPost, spec.EngineWorkerMemoryPath, fmt.Sprintf(`{"contract":%d,"pid":4242,"fleet":"acme","go_heap_inuse_bytes":1000,"go_sys_bytes":3000,"rounds":[%s],"audit":{"audits":2,"misses":1,"by_event":{"turn.end":1}}}`, c, round))
-	if code != http.StatusOK {
-		t.Fatalf("worker memory: %d %s", code, out)
-	}
-	_, out = call(t, door, http.MethodGet, spec.EngineOwnRunPath, "")
-	var run spec.EngineOwnRun
-	if err := json.Unmarshal([]byte(out), &run); err != nil {
-		t.Fatal(err)
-	}
-	if len(run.Processes) != 3 {
-		t.Fatalf("processes: %+v", run.Processes)
-	}
-	told, silent, engine := run.Processes[1], run.Processes[2], run.Processes[0]
-	if told.Fleet != "acme" || told.GoHeapInuse == nil || *told.GoHeapInuse != 1000 || *told.GoSys != 3000 {
-		t.Errorf("the worker that told: %+v", told)
-	}
-	if len(told.Rounds) != 1 || told.Rounds[0].CPUMS == nil || *told.Rounds[0].CPUMS != 12.5 || told.Rounds[0].LedgerLines != 250 || told.Rounds[0].Steps[0].MS != 50 {
-		t.Errorf("the worker's rounds: %+v", told.Rounds)
-	}
-	if told.Audit == nil || told.Audit.Misses != 1 || told.Audit.ByEvent[spec.SpoolTurnEnd] != 1 || silent.Audit != nil {
-		t.Errorf("the audits: %+v and %+v, want one miss of the worker that told", told.Audit, silent.Audit)
-	}
-	if silent.Fleet != "" || silent.GoHeapInuse != nil || silent.GoSys != nil || silent.Rounds != nil {
-		t.Errorf("a worker that told nothing has a Go heap: %+v", silent)
-	}
-	if engine.GoHeapInuse != nil {
-		t.Errorf("the Engine's row takes a worker's say: %+v", engine)
-	}
-}
-
-// procKeeper is a keeper whose run holds the Engine and two workers.
-type procKeeper struct{ keeper }
-
-func (*procKeeper) OwnRun(_ context.Context) (spec.EngineOwnRun, error) {
-	return spec.EngineOwnRun{Contract: spec.DoorVersion, Processes: []spec.EngineProcess{
-		{Role: spec.ProcessEngine, PID: 100},
-		{Role: spec.ProcessChild, PID: 4242},
-		{Role: spec.ProcessChild, PID: 4343},
-	}}, nil
 }
 
 // The jobs read carries the hook's p99 from the door table's /hook row, the
@@ -175,7 +123,7 @@ func TestTheJobsReadCarriesTheHooksP99FromTheDoorTable(t *testing.T) {
 	if got := read(); got != nil {
 		t.Fatalf("p99 %d with no hook call in the table, want unread", *got)
 	}
-	s.add("GET /other", "skein status", 900*time.Millisecond)
+	s.add("GET /other", "skein agent", 900*time.Millisecond)
 	for i := range 100 {
 		s.add("POST "+spec.HookAskPath, "skein hook claude pretooluse", time.Duration(i+1)*time.Millisecond)
 	}

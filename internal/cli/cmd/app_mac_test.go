@@ -1,0 +1,261 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/surfaces/tui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// pageText is p's lines, a line each.
+func pageText(p *tui.MacPage) string {
+	if p == nil {
+		return ""
+	}
+	out := make([]string, 0, len(p.Lines))
+	for _, l := range p.Lines {
+		out = append(out, l.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
+// Job slots says in one line which queue is full, and its page who holds each
+// slot, longest first, and who waits, in turn; a slot whose file can't be read
+// is held by somebody unread, never free (R5).
+//
+// What it costs when this fails: a person waits on a run and can't see whose
+// it is, or that it has stalled.
+func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
+	tests := jobs.Queue{Name: "tests", Rule: machine.Job{Slots: 3}, Status: jobs.Status{
+		Holders: []jobs.Holder{
+			{Slot: 0, Project: "shop", Agent: "api-lead", Command: "task check", Since: ago(3), Unconfined: "signals_outside"},
+			{Slot: 1, Project: "acme", Agent: "builder-1", Command: "go test ./...", Since: ago(72), Progress: ago(60)},
+			{Slot: 2, Command: spec.SlotUnread, Since: ago(1)},
+		},
+		Waiting: []jobs.Holder{{Slot: -1, Project: "acme", Agent: "builder-2", Command: "task check", Since: ago(2)}, {Slot: -1, PID: 4120, Command: "make", Since: ago(1)}},
+	}}
+	build := jobs.Queue{Name: "build", Rule: machine.Job{Slots: 2}, Status: jobs.Status{Free: 2}}
+	if got, want := slotsWords([]jobs.Queue{tests, build}), "tests is full, 2 waiting · the others have room"; got != want {
+		t.Errorf("the row says %q, want %q", got, want)
+	}
+	if got, want := slotsWords([]jobs.Queue{build}), "all 2 free"; got != want {
+		t.Errorf("the row says %q, want %q", got, want)
+	}
+	p := slotsPage([]jobs.Queue{tests, build}, now)
+	at := 0
+	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h 0 min", "shop/api-lead   3 min (signals not confined)   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
+		i := strings.Index(pageText(p), want)
+		if i < at {
+			t.Fatalf("%q is missing or out of order in:\n%s", want, pageText(p))
+		}
+		at = i
+	}
+	if want := "3 of 5 in use, 2 waiting"; p.Edge != want {
+		t.Errorf("the edge says %q, want %q", p.Edge, want)
+	}
+}
+
+// Permissions counts who runs without prompts and lists every mode an agent
+// has, the most open first; a fleet nobody read is named, never counted as
+// none (R5).
+//
+// What it costs when this fails: a person takes "no agent" for true while a
+// fleet's agents run unasked.
+func TestPermissionsSaysWhoIsNeverAsked(t *testing.T) {
+	t.Parallel()
+	r := permissionsRow([]modeFleet{
+		{name: "acme", agents: map[string][]string{"bypassPermissions": {"hub", "builder-1"}, "acceptEdits": {"web-lead"}}},
+		{name: "shop", unread: "skein.toml line 3 doesn't read"},
+	})
+	if want := "2 agents run without permission prompts · shop is unread"; r.Text != want {
+		t.Errorf("the row says %q, want %q", r.Text, want)
+	}
+	text := pageText(r.Page)
+	if never, edits := strings.Index(text, "acme   hub, builder-1"), strings.Index(text, "acme   web-lead"); never < 0 || edits < never || strings.Contains(text, "Asks first") || !strings.Contains(text, "shop   unread: skein.toml line 3") {
+		t.Errorf("the page is\n%s", text)
+	}
+	if r = permissionsRow(nil); r.Text != "no agent runs without permission prompts" {
+		t.Errorf("with none the row says %q", r.Text)
+	}
+}
+
+// The policy floor's page says who puts it in place on this machine, and
+// never that it is in place, which nothing reads.
+//
+// What it costs when this fails: a person takes the floor for standing, or is
+// told to write a file where skein knows no place for one.
+func TestThePolicyFloorSaysWhoPlacesIt(t *testing.T) {
+	t.Parallel()
+	const path = "/etc/claude-code/managed-settings.json"
+	for _, c := range []struct {
+		f         *DoctorFloor
+		bypass    int
+		row, page string
+		lacks     string
+	}{
+		{&DoctorFloor{Path: path}, 4, "optional, a person places it · ↵ says how", "A person with admin rights saves it at " + path, "is turned off"},
+		{&DoctorFloor{Path: path, Writes: true}, 0, "skein fleet init writes it", "skein fleet init writes it at " + path, "To let skein write it"},
+		{&DoctorFloor{}, 0, "none: skein knows no place for it on this system", "so it writes none", "To put it in place"},
+		{nil, 0, "none: no fleet's agents take one", "", "To put it in place"},
+	} {
+		r := floorRow(c.f, c.bypass)
+		if text := pageText(r.Page); r.Text != c.row || !strings.Contains(text, c.page) || strings.Contains(text, c.lacks) {
+			t.Errorf("the row says %q, want %q, and its page\n%s", r.Text, c.row, text)
+		}
+	}
+}
+
+// An account's use says what each percent is of, one not read is unread and
+// never 0 (R5), and only a window nearly used takes the attention colour.
+//
+// What it costs when this fails: "93%" reads as what is left, and starts are
+// queued on a full account nobody saw coming.
+func TestAnAccountsUseSaysWhatItIsAShareOf(t *testing.T) {
+	t.Parallel()
+	pct := func(f float64) *float64 { return &f }
+	for _, c := range []struct {
+		session, week *float64
+		want          string
+		nearly        bool
+	}{
+		{pct(93), pct(71), "93% of its session used, 71% of its week", true},
+		{pct(10), pct(90), "10% of its session used, 90% of its week", true},
+		{pct(89), nil, "89% of its session used, week unread", false},
+		{nil, pct(5), "session unread, 5% of its week", false},
+	} {
+		if got := usedWords(c.session, c.week); got != c.want {
+			t.Errorf("the use says %q, not %q", got, c.want)
+		}
+		if got := nearlyUsed(c.session) || nearlyUsed(c.week); got != c.nearly {
+			t.Errorf("%q is nearly used: %v, not %v", c.want, got, c.nearly)
+		}
+	}
+}
+
+// lookedEngine answers skein engine's reads, and nothing else.
+type lookedEngine struct {
+	run  spec.EngineOwnRun
+	jobs spec.EngineJobs
+	keep []spec.Keeping
+}
+
+func (l lookedEngine) OwnRun(context.Context) (spec.EngineOwnRun, error) { return l.run, nil }
+func (l lookedEngine) Jobs(context.Context) (spec.EngineJobs, error)     { return l.jobs, nil }
+func (l lookedEngine) Keeping(context.Context) ([]spec.Keeping, error)   { return l.keep, nil }
+
+// The Engine's page says how it started, what keeps it up or when it stops by
+// itself, when it was last down and that it does not start at login, which is
+// how it comes; and its own jobs in plain words.
+//
+// What it costs when this fails: a person takes an Engine that rests for one
+// that broke, or looks for its own work among the job slots.
+func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 22, 13, 0, 0, 0, time.Local)
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 22, h, m, 0, 0, time.Local) }
+	three := 3
+	rests := at(14, 20)
+	for _, c := range []struct {
+		run  spec.EngineOwnRun
+		want []string
+	}{
+		{spec.EngineOwnRun{StartedAt: at(12, 11), StartedBy: spec.EngineStartedByHand, NeededBy: "acme's hub runs", Gap: &spec.EngineGap{From: at(11, 45), To: at(12, 11)}},
+			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Events waiting   none", "Start at login   off · you start it", "Restart          ", "Stop             ", "Fleets           acme  2 running · 1 off", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
+		{spec.EngineOwnRun{StartedAt: at(9, 2), StartedBy: spec.EngineStartedByService, AtLogin: true, RestsAt: &rests},
+			[]string{"Started          at login", "Stops by itself  at 14:20, nothing needs it", "Start at login   on · it starts when you log in"}},
+	} {
+		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, keep: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction"}}}}, func() time.Time { return now })
+		if err != nil {
+			t.Fatal(err)
+		}
+		got.AtLogin = &c.run.AtLogin
+		got.Count(func(string) (contract.Count, error) { return contract.Count{Running: 2, Off: 1}, nil })
+		text := pageText(enginePage(got, eventsWaiting{}, nil, now))
+		for _, w := range c.want {
+			if !strings.Contains(text, w) {
+				t.Errorf("the page lacks %q:\n%s", w, text)
+			}
+		}
+	}
+}
+
+// Data says how much the databases take together and how old the oldest of
+// their newest backups is; a size or a backup nobody read is counted apart,
+// and a database with none is said to have none.
+//
+// What it costs when this fails: one fleet's backup from an hour ago hides
+// another's that was never made, or an unread size reads as 0.
+func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	ago := func(h int) time.Time { return now.Add(-time.Duration(h) * time.Hour) }
+	sizes := []spec.DatabaseGrowth{{Database: "fleet-acme", Bytes: 1 << 30, At: ago(4)}, {Database: "machine", Bytes: 1 << 29, At: ago(2)}}
+	taken := func(acme, machine spec.DatabaseBackup) backupsRead {
+		return backupsRead{found: map[string]spec.DatabaseBackup{"fleet-acme": acme, "machine": machine}}
+	}
+	unreadSize := []spec.DatabaseGrowth{sizes[0], {Database: "machine", Unread: "it is locked"}}
+	for name, c := range map[string]struct {
+		sizes []spec.DatabaseGrowth
+		b     backupsRead
+		row   string
+		page  []string
+	}{
+		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.5 GiB · backed up 9 hours ago", []string{"acme            1.0 GiB     backed up 3 hours ago", "this computer   512 MiB     backed up 9 hours ago", "Measured today."}},
+		"one never":   {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{}), "1.5 GiB · backed up 3 hours ago · 1 never backed up", []string{"512 MiB     never backed up"}},
+		"never":       {sizes, taken(spec.DatabaseBackup{}, spec.DatabaseBackup{}), "1.5 GiB · never backed up", nil},
+		"one unread":  {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Error: "no such folder"}), "1.5 GiB · backed up 3 hours ago · 1 backup unread", []string{"its backup is unread: no such folder"}},
+		"none set":    {sizes, backupsRead{none: true}, "1.5 GiB · no backup is set", []string{"under [backup] in machine.toml"}},
+		"all unread":  {sizes, backupsRead{unread: "no answer"}, "1.5 GiB · backups unread: no answer", []string{"The backups are unread: no answer"}},
+		"size unread": {unreadSize, backupsRead{none: true}, "1.0 GiB and 1 database unread · no backup is set", []string{"this computer   size unread: it is locked"}},
+		"no size":     {nil, backupsRead{none: true}, "not measured yet", nil},
+	} {
+		r := dataRowOf(c.sizes, c.b, now)
+		if r.Text != c.row {
+			t.Errorf("%s: the row says %q, not %q", name, r.Text, c.row)
+		}
+		if len(c.sizes) == 0 {
+			continue
+		}
+		for _, w := range c.page {
+			if text := pageText(r.Page); !strings.Contains(text, w) {
+				t.Errorf("%s: the page lacks %q:\n%s", name, w, text)
+			}
+		}
+	}
+}
+
+// Only a Data row unread for want of an Engine is one that a start of it
+// reads: any other error is said and offers no start.
+//
+// What it costs when this fails: ↵ on Data opens nothing with the Engine down,
+// or starts an Engine that already runs.
+func TestDataIsStartedForOnlyWhereTheEngineIsDown(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineSizes
+	was := EngineSizes
+	t.Cleanup(func() { EngineSizes = was })
+	for _, c := range []struct {
+		err    error
+		starts bool
+	}{{fmt.Errorf("sizes: %w", spec.ErrEngineDown), true}, {errors.New("its database is locked"), false}} {
+		EngineSizes = func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
+			return func(context.Context, time.Time) ([]spec.DatabaseSize, error) { return nil, c.err }
+		}
+		s := &appSource{d: paths.Dirs{State: isolate.TempDir(t)}}
+		if r := s.dataRow(t.Context(), time.Now()); r.Unread == "" || r.Starts != c.starts {
+			t.Errorf("%v: %+v, want it unread and started for %v", c.err, r, c.starts)
+		}
+	}
+}

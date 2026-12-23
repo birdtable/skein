@@ -34,7 +34,8 @@ var cursorWord = regexp.MustCompile(`^[A-Za-z0-9+/=:_-]+$`)
 // job's conclusion. A check suite with no check run is an app's placeholder,
 // not a run, and is left out. An answer gh could not give, or one cut short,
 // is an error, never fewer pull requests or runs (R5).
-func (Reader) Pulls(ctx context.Context, repo string) ([]spec.Pull, error) {
+func (r Reader) Pulls(ctx context.Context, repo string) ([]spec.Pull, error) {
+	ctx = r.within(ctx)
 	if !repoRef.MatchString(repo) {
 		return nil, fmt.Errorf("%q is not a repo like owner/name", repo)
 	}

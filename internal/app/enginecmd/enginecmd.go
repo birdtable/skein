@@ -123,7 +123,8 @@ type Does struct {
 }
 
 // Serve is a fleet's worker taking its Commands until ctx ends: each one
-// done by does.Do, and what that says it did told back. A Command in hand when ctx
+// done by does.Do, what it did so far told as it lands (Landed), and what
+// that says it did told back. A Command in hand when ctx
 // ends is done and told back still, past the end: nobody else applies it,
 // and its caller waits on its answer. The worker takes its fleet not to be
 // kept until the Engine says it is; does.Keeps is told each change, between two
@@ -144,7 +145,9 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, does Doe
 			}
 		default:
 			inHand := context.WithoutCancel(ctx)
-			a := does.Do(inHand, c)
+			telling, told := landing(inHand, cmds, c.ID)
+			a := does.Do(telling, c)
+			told()
 			a.ID = c.ID
 			err = cmds.Done(inHand, a)
 		}
@@ -167,7 +170,7 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, does Doe
 // when the rounds are ended and waited for before the next Command. Its
 // answer is the last rounds', 0 with none. Rounds that end of themselves end
 // the asking, and a Command in hand is answered before Work returns, so the
-// worker's process exits after its answer.
+// loop ends after its answer.
 func Work(ctx context.Context, serve func(asking context.Context, keeps func(kept bool)), rounds func(context.Context) int) int {
 	asking, stop := context.WithCancel(ctx)
 	defer stop()
@@ -215,7 +218,7 @@ func Outcome(told []any, code int) spec.EngineApplied {
 		if !ok || l.Action == ledger.Blocked {
 			continue
 		}
-		act := spec.EngineAction{Action: strings.TrimSpace(l.Action + " " + l.Agent), Outcome: spec.EngineActionDone, Reason: l.Reason}
+		act := spec.EngineAction{Action: strings.TrimSpace(l.Action + " " + l.Agent), Agent: l.Agent, Outcome: spec.EngineActionDone, Reason: l.Reason}
 		switch l.Action {
 		case ledger.FailedAction:
 			act.Outcome = spec.EngineActionFailed
@@ -231,6 +234,12 @@ func Outcome(told []any, code int) spec.EngineApplied {
 // reports as refused.
 func Queue(x spec.EngineAction) bool {
 	return strings.HasPrefix(x.Action, ledger.Queued+" ")
+}
+
+// Unsaved is whether x is an agent's stop the worker's apply refused for
+// work not saved (R3), which Outcome reports as refused.
+func Unsaved(x spec.EngineAction) bool {
+	return strings.HasPrefix(x.Action, ledger.RefusedStop+" ")
 }
 
 // Nudged is a release's nudge that was made. It and the two below are lines

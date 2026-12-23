@@ -133,7 +133,7 @@ func TestStart(t *testing.T) { //nolint:paralleltest // serial: fakeSSH sets SKE
 		t.Fatal(err)
 	}
 	want := []string{
-		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux new-session -d -s 'acme_builder 2' -c /srv/acme -e 'SKEIN_AGENT=builder 2' -- env -u CLAUDE_CONFIG_DIR claude --name 'builder 2'",
+		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux new-session -d -s 'acme_builder 2' -c /srv/acme -e 'SKEIN_AGENT=builder 2' -- env -u CLAUDE_CONFIG_DIR sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --name 'builder 2'",
 		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux set-option -t '=acme_builder 2:' @skein-project acme",
 		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux set-option -t '=acme_builder 2:' @skein-agent 'builder 2'",
 		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux set-option -t '=acme_builder 2:' remain-on-exit on",

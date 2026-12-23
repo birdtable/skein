@@ -23,7 +23,7 @@ func lastOf(rows []spec.LastHook, asked time.Time, key func(spec.LastHook) strin
 			continue
 		}
 		out[key(r)] = &contract.HookReading{Session: r.Session, Kind: r.Kind, Detail: r.Why, Call: r.Call, At: r.At, ToolAfter: r.After, Tool: r.Tool,
-			Turn: r.Turn, TurnAt: r.TurnAt, TurnWhy: r.TurnWhy, Background: r.Background, Asked: asked}
+			Turn: r.Turn, TurnAt: r.TurnAt, TurnWhy: r.TurnWhy, Background: r.Background, Refused: r.Refused, Asked: asked}
 	}
 	return out
 }

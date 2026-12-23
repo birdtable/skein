@@ -25,15 +25,14 @@ import (
 func TestNoRowIsWrittenForAStepThatWasLeft(t *testing.T) {
 	t.Parallel()
 	c := AtSocket(isolate.TempDir(t))
-	reads := []string{"AgentStates", "AnchorState", "Anchors", "Answering", "Applied", "AskHook", "Await", "Binding", "Bindings", "Config", "Contexts",
+	reads := []string{"AgentStates", "AnchorState", "Anchors", "Answering", "Applied", "AppLooked", "AskHook", "Await", "Binding", "Bindings", "Config", "Contexts",
 		"DatabaseSizes", "EventsAfter", "EventsEach", "EventsOfKind", "FactsHeld", "Fleets", "FleetHeldNotes", "Follow", "Held", "HeldNotes",
 		"HeldNotesWithin", "HeldStarts", "Holds", "Instance", "Instances", "JobRuns", "Jobs", "Keeping", "Last", "LastGiven", "LastHooks", "Launch",
 		"Ledger", "LedgerAfter", "LedgerPicked", "Log", "MachineEventSums", "NoteWithin", "OpenNotices", "OwnRun", "Pending", "Projects", "Queued", "Reading", "Report",
 		"RoomHeld", "StartedConfig", "Up", "Usage", "Waits"}
 	owed := []string{
-		"ReleaseRoom",      // the place a start claimed, let go also once its step was left
-		"Done",             // the answer to a Command, of the loop that asked for it
-		"TellWorkerMemory", // the process's own
+		"ReleaseRoom", // the place a start claimed, let go also once its step was left
+		"Done",        // the answer to a Command, of the loop that asked for it
 	}
 	checked := []string{"PutHolds", "PutGiven"} // refuse zero values themselves, so called below
 	var writes []string

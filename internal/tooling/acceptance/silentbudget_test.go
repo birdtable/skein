@@ -29,10 +29,10 @@ import (
 // prompt, nothing queued and nothing due.
 const silentAgents = 9
 
-// The silent budget run: a real skein-engine and the worker it starts,
+// The silent budget run: a real skein-engine, with the loop it runs inside,
 // owning a fleet of silentAgents agents, each started through the stand-in
 // tmux and sitting at its prompt, with nothing queued or due. Once a
-// round has ended after the worker's first, it samples the Engine and the worker for
+// round has ended after the loop's first, it samples the Engine for
 // a window through the process table (perf.SampleQuiet) and prints the
 // silent table: each figure, its limit in internal/tooling/perf/silent.json
 // and the design's target. With SKEIN_BUDGET_SCALE=1 the window is ten
@@ -98,15 +98,15 @@ const plantedWindow = 2 * time.Minute
 // window. Memory's cross the design's targets, which are its limits.
 func silentPlants() []perf.Plant {
 	return []perf.Plant{
-		{Name: perf.SilentCPU, Of: "engine", Adds: 0.5}, {Name: perf.SilentCPU, Of: "worker", Adds: 0.5},
-		{Name: perf.SilentWakeups, Of: "engine", Adds: 150}, {Name: perf.SilentWakeups, Of: "worker", Adds: 150},
-		{Name: perf.SilentMemory, Of: "engine", Adds: 320}, {Name: perf.SilentMemory, Of: "worker", Adds: 160},
+		{Name: perf.SilentCPU, Of: "engine", Adds: 0.5},
+		{Name: perf.SilentWakeups, Of: "engine", Adds: 150},
+		{Name: perf.SilentMemory, Of: "engine", Adds: 320},
 		{Name: perf.SilentRows, Of: "ledger", Adds: 240}, {Name: perf.SilentRows, Of: "content", Adds: 240},
 	}
 }
 
 // The silent budget's limits, in the run that holds them, go red on a
-// regression: the same quiet fleet under a real skein-engine and worker
+// regression: the same quiet fleet under a real skein-engine
 // built with testdata/silentplant.go.txt in them, sampled the same way, is
 // over the limit of each figure the plant moves, by the plant's own size.
 //
@@ -170,7 +170,7 @@ func plantedEngine(t *testing.T) string {
 }
 
 // quietMachine is what the silent run holds of its fleet: the Engine and
-// the worker to watch, the Engine's process, the plugin's hooks, the rows
+// to watch, the Engine's process, the plugin's hooks, the rows
 // the fleet's database held at the window's start and the way to read it.
 type quietMachine struct {
 	watched []perf.Watched
@@ -184,8 +184,8 @@ type quietMachine struct {
 	answer  perf.Answer
 }
 
-// atRest is the memory of the Engine and the worker as the window starts, and
-// what each costs over it.
+// atRest is the memory of the Engine as the window starts, and
+// what it costs over it.
 func (m quietMachine) atRest(ctx context.Context, t *testing.T, window time.Duration) []perf.Figure {
 	t.Helper()
 	rest, err := perf.SampleMemory(perf.SilentMemory, m.watched, perf.ReadProcess)
@@ -218,8 +218,8 @@ func (m quietMachine) rowsGained(ctx context.Context, t *testing.T) []perf.Figur
 // quietFleet is the silent run's machine, on engineProgram: the Engine up, the fleet's
 // silentAgents agents started and at their prompt, the Engine owning the
 // fleet, and a round ended after its first, a cold start's, which the
-// window leaves out. It is the Engine and the fleet's worker, as the sampler
-// watches them. The Engine is stopped once and started again after the
+// window leaves out. It is the Engine alone, as the sampler
+// watches it. The Engine is stopped once and started again after the
 // fleet's database is read, as the Engine holds the file while it runs: what
 // the window's rows count is what the fleet's database gained from that read.
 func quietFleet(t *testing.T, engineProgram string) quietMachine {
@@ -229,7 +229,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	defer cancel()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
 	engine, client := engineUp(ctx, t, engineProgram, dir, env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
@@ -237,7 +237,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	for i := 2; i <= silentAgents; i++ {
 		name := fmt.Sprintf("builder-%d", i)
 		pushed(t, filepath.Join(agents, name))
-		if r := run("add", name, "--kind", "builder", "--apply"); r.Code != 0 {
+		if r := run("agent", "add", name, "--kind", "builder", "--apply"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 	}
@@ -247,10 +247,10 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
 		t.Fatalf("the roster init wrote, its cap not raised (%v):\n%s", err, b)
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("started %d", silentAgents)) {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("started %d", silentAgents)) {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
@@ -320,10 +320,10 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 		}
 		return nil
 	}
-	return quietMachine{watched: engineAndWorker(ctx, t, client, "tidy"), engine: engine, client: client, warm: warm, hooks: plugin, before: cycled, cold: cold, rows: rows, answer: answer}
+	return quietMachine{watched: engineAlone(ctx, t, client, "tidy"), engine: engine, client: client, warm: warm, hooks: plugin, before: cycled, cold: cold, rows: rows, answer: answer}
 }
 
-// warmUp waits for the worker's first round and one after it, the cold
+// warmUp waits for the loop's first round and one after it, the cold
 // start's and a steady one, which the window leaves out.
 func warmUp(ctx context.Context, t *testing.T, client engineclient.Client) {
 	t.Helper()
@@ -335,13 +335,13 @@ func warmUp(ctx context.Context, t *testing.T, client engineclient.Client) {
 // database to close from disuse (the Engine's idle close) before it reads
 // the memory a closed one leaves: the ten minutes one goes unused and the
 // minute between looks, since one that closed within the window is opened
-// again by the worker's next round.
+// again by the loop's next round.
 const idleWait = 12 * time.Minute
 
 // idleMemory is the memory figures after the database's idle close: read
 // once the Engine no longer lists the fleet's database among those it holds
 // open, waiting up to idleWait for that. A database still open then did not
-// close within the run (a worker's rounds use it), and the figures say so,
+// close within the run (a loop's rounds use it), and the figures say so,
 // unread, since a reading with it open is the at-rest figure again.
 func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, watched []perf.Watched) ([]perf.Figure, error) {
 	t.Helper()
@@ -364,7 +364,7 @@ func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, w
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(time.Second): // it is closed only until the worker's next round
+		case <-time.After(time.Second): // it is closed only until the loop's next round
 		}
 	}
 	var out []perf.Figure
@@ -374,25 +374,27 @@ func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, w
 	return out, nil
 }
 
-// engineAndWorker is the Engine's process and fleet's worker, as the
-// Engine says them.
-func engineAndWorker(ctx context.Context, t *testing.T, client engineclient.Client, fleet string) []perf.Watched {
+// engineAlone is the Engine's process, which runs fleet's loop inside it, as
+// the Engine says them: no process of the fleet's own is there to watch.
+func engineAlone(ctx context.Context, t *testing.T, client engineclient.Client, fleet string) []perf.Watched {
 	t.Helper()
 	own, err := client.OwnRun(ctx)
 	if err != nil {
 		t.Fatalf("the Engine's own run: %v", err)
 	}
-	var out []perf.Watched
+	engine, loop := 0, 0
 	for _, p := range own.Processes {
 		switch {
 		case p.Role == spec.ProcessEngine:
-			out = append([]perf.Watched{{Of: "engine", PID: p.PID}}, out...)
+			engine = p.PID
+		case p.Fleet == fleet && p.Role == spec.ProcessLoop:
+			loop = p.PID
 		case p.Fleet == fleet:
-			out = append(out, perf.Watched{Of: "worker", PID: p.PID})
+			t.Fatalf("%s has a process of its own: %+v", fleet, p)
 		}
 	}
-	if len(out) != 2 || out[0].Of != "engine" {
-		t.Fatalf("the Engine's processes: %+v, want the Engine and %s's worker", own.Processes, fleet)
+	if engine == 0 || loop != engine {
+		t.Fatalf("the Engine's processes: %+v, want the Engine with %s's loop in it", own.Processes, fleet)
 	}
-	return out
+	return []perf.Watched{{Of: "engine", PID: engine}}
 }

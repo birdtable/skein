@@ -5,6 +5,7 @@ package cmd
 //
 //	skein job <name> -- <command…>   wait for a slot, run the command holding it, exit with its status
 //	skein job                        every job's slots: who holds each, since when, and who waits
+//	skein job <name> --detach -- …   the same run in a session of its own (jobdetach.go)
 //
 // and skein's plugin's PreToolUse hook (internal/hook, MachineJobs) denies a
 // bare command a job needs, naming the wrapper; it fails open.
@@ -23,7 +24,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
@@ -44,11 +44,26 @@ type JobOptions struct {
 	Name               string
 	Argv               []string
 	JSON, Shell, Again bool // Again runs a command that proves a tier on a tree already proven
+	// Detach starts the run in a session of its own and prints its id at
+	// once; RunID, which --detach alone gives, is the run this process is.
+	Detach bool
+	RunID  string
 }
 
 // Job runs o.Argv holding one of o.Name's slots, or with no name lists
 // every job's slots.
 func Job(d paths.Dirs, o JobOptions) int {
+	switch {
+	case o.Detach:
+		return jobDetach(d, o)
+	case o.RunID != "":
+		return jobDetached(d, o)
+	}
+	return jobRun(d, o)
+}
+
+// jobRun is Job in this process.
+func jobRun(d paths.Dirs, o JobOptions) int {
 	all, err := jobs.Machine(d)
 	if err != nil {
 		return ending.As(ending.NotReady, ui.Die("%v", err))
@@ -56,13 +71,9 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if o.Name == "" {
 		return jobList(d, all, o.JSON)
 	}
-	j, err := jobs.Named(all, o.Name, o.Argv)
-	if err != nil {
-		return ending.As(ending.Usage, ui.Die("%v", err))
-	}
-	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
-		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
-		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
+	j, refused := jobAsked(all, o)
+	if refused != 0 {
+		return refused
 	}
 	dir, shell, err := jobs.Prepared(d, o.Name, j, o.Shell, os.Getenv) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	if err != nil {
@@ -86,7 +97,11 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals})
+		return passed(jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals}))
+	}
+	h, said := jobs.Nested(d, all, o.Name, os.Getenv(spec.EnvJob), time.Now()) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+	if h != nil {
+		tellf("skein: %s\n", said)
 	}
 	// the waiter is told its place, who is ahead, and why it is there
 	s.Waiting = func(held, ahead []jobs.Holder) {
@@ -96,7 +111,9 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if take.Proven(ctx, jobs.Proves(j, o.Argv), o.Again, tellf) {
 		return 0
 	}
-	h, err := jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
+	if h == nil {
+		h, err = jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
+	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))
 	}
@@ -108,7 +125,21 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		tellf("skein: %v\n", err)
 	}
-	return code
+	return passed(code)
+}
+
+// jobAsked is the job o names, or the exit of a run refused before it asks
+// for a slot, said.
+func jobAsked(all map[string]machine.Job, o JobOptions) (machine.Job, int) {
+	j, err := jobs.Named(all, o.Name, o.Argv)
+	if err != nil {
+		return j, ending.As(ending.Usage, ui.Die("%v", err))
+	}
+	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
+		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
+		return j, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
+	}
+	return j, 0
 }
 
 // JobStop stops the caller's runs of name's job, or every job's (jobs.StopRuns).
@@ -125,8 +156,8 @@ func JobStop(d paths.Dirs, name string, apply bool) int {
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	case err != nil:
 		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
-	case who.Agent == "" && !apply:
-		return ui.End(ui.NeedsYou("dry run, nothing stopped", applyLine(strings.TrimSpace("skein job stop "+name)+" --apply")))
+	case !apply:
+		return dryRan("nothing stopped")
 	}
 	return ui.End(ui.Done(plural(len(lines), "run", "runs") + " stopped"))
 }

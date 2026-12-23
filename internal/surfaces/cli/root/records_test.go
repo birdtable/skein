@@ -20,6 +20,7 @@ type handException struct{ path, flag, why string }
 // fails, so none outlives its flag.
 var handExceptions = []handException{ //nolint:gochecknoglobals // a fixed list, read only
 	{"skein job", "--shell", "runs a job's argv through the caller's shell; reads no records"},
+	{"skein data restore", "--machine-db", "a yes or no that picks the machine's backup, not the fleet's; takes no query and prints no records"},
 }
 
 // handQueries lists every place in the tree under c, hidden commands too, that

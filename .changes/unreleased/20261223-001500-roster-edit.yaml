@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: a roster clone with a local edit is brought up to date when the pushed commits do not touch the edited file. The edit stays, and `skein agent` still names it. When a pushed commit does write a file you changed, or one git does not track, nothing is merged and the note names the file the merge waits on. An ignored file counts too: git would have replaced it without a word.
+time: 2026-12-23T00:15:00Z

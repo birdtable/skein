@@ -95,7 +95,7 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if err != nil {
 		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), machine.RemoveTemp(dir))
 	}
-	restoreCores, err := setEnv(run.Cores, run.Env)
+	restoreCores, err := setEnv(run.Cores, run.Held.mark(), run.Env)
 	if err != nil {
 		return 1, errors.Join(err, machine.RemoveTemp(dir))
 	}
@@ -160,9 +160,10 @@ func setTemp(dir string) (func() error, error) {
 // to, SKEIN_CORES=n (kspec.EnvCores) and the job's env table, each value's
 // ${NAME} read from the environment as the run will have it, SKEIN_CORES
 // the job's, and returns what puts them back. n of 0 takes SKEIN_CORES
-// away, so a session's figure is never the job's. skein sets nothing else
-// of its own: what a tool takes from the cores is the configuration's.
-func setEnv(n int, env map[string]string) (func() error, error) {
+// away, so a session's figure is never the job's. kspec.EnvJob is mark, the
+// slot the run holds, and is taken away from a run that holds none. skein sets
+// nothing else of its own: what a tool takes from the cores is the configuration's.
+func setEnv(n int, mark string, env map[string]string) (func() error, error) {
 	var undo []func() error
 	set := func(key, val string, unset bool) error {
 		prev, had := os.LookupEnv(key) //nolint:forbidigo // the job's environment is read where the job is set up
@@ -192,6 +193,9 @@ func setEnv(n int, env map[string]string) (func() error, error) {
 	}
 	if err := set(kspec.EnvCores, strconv.Itoa(n), n <= 0); err != nil {
 		return restore, errors.Join(fmt.Errorf("the run's %s: %w", kspec.EnvCores, err), restore())
+	}
+	if err := set(kspec.EnvJob, mark, mark == ""); err != nil {
+		return restore, errors.Join(fmt.Errorf("the run's %s: %w", kspec.EnvJob, err), restore())
 	}
 	vals := make(map[string]string, len(env))
 	for k, v := range env {

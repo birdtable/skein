@@ -1,0 +1,4 @@
+body: |-
+  - `skein engine stop --pause-first` names each session it can't park and then stops nothing. Before, it passed over a session that skein's launcher doesn't hold and stopped the Engine under it, and every tool call in that session was refused. A session whose state is unknown, or that runs under a name the roster lacks, is named too.
+  - `skein engine stop` waits for a fleet's worker that is still ending, for as long as the Engine gives it (30 seconds), and says whose it is. Before, it failed after 10 seconds with `process <pid> still holds the Engine's lock`, though the Engine was ending. `skein engine restart` waits the same way.
+time: 2026-12-22T23:30:00.000000+01:00

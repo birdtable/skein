@@ -228,3 +228,46 @@ func TestAPatternKillIsDeniedWithTheJobStopAlternative(t *testing.T) {
 		t.Error("an unread roster denied")
 	}
 }
+
+// A deny rule on a name 0.6 retires refuses today's name at the hook, saying
+// the rule as the roster has it and its line, and so does a [rules] line.
+//
+// What it costs when this fails: a running agent, started with the old rules,
+// stops the fleet under the new name, or is refused by a rule nobody can find.
+func TestADenyOnARetiredCommandRefusesItsNewName(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the environment
+	dir := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.CopyFS(dir, os.DirFS("testdata/acme")); err != nil {
+		t.Fatal(err)
+	}
+	kind := filepath.Join(dir, "kinds", "builder.toml")
+	b, err := os.ReadFile(kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kind, append([]byte("deny = [\"Bash(skein stop*)\", \"Bash(skein release*)\", \"Bash(skein *rename* *)\"]\n"), b...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ cmd, rule string }{
+		{"skein agent stop web --apply", "Bash(skein stop*), so Bash(skein agent stop*) too (kinds/builder.toml:1 deny)"},
+		{"cd /tmp && skein fleet stop", "Bash(skein stop*), so Bash(skein fleet stop*) too (kinds/builder.toml:1 deny)"},
+		{"skein agent send web --held --apply", "Bash(skein release*), so Bash(skein agent send * --held*) too"},
+		{"skein agent send web hi", ""},
+		{"skein agent rename web api", "Bash(skein *rename* *), so Bash(skein agent rename *) too"},
+		{"skein agent pause web", ""},
+		{"skein agent start web", ""},
+	} {
+		x := newFixture(t, "builder-2", "building")
+		x.d.Load = func(string) (*Project, error) {
+			tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
+			if err != nil {
+				return nil, err
+			}
+			return &Project{Tree: tr}, nil
+		}
+		in, _ := json.Marshal(map[string]any{"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": map[string]string{"command": c.cmd}})
+		x.run("PreToolUse", "gate", string(in))
+		if why := denied(t, x); (why == "") != (c.rule == "") || !strings.Contains(why, c.rule) {
+			t.Errorf("%q: %q, want %q", c.cmd, why, c.rule)
+		}
+	}
+}

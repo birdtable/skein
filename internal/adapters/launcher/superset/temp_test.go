@@ -22,7 +22,7 @@ func TestAnAgentsTempFolderReachesTheLaunch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := (&Launcher{Env: func(string) string { return "" }}).line(c)
+	got, err := (&Launcher{Env: func(string) string { return "" }}).line(c, "")
 	if err != nil {
 		t.Fatal(err)
 	}

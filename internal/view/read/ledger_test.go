@@ -16,7 +16,7 @@ import (
 )
 
 // Claude's own list reads and holds none of acme's sessions, as after a
-// reboot or a stop. skein status reads the ledger for each agent no live
+// reboot or a stop. skein agent reads the ledger for each agent no live
 // session speaks for, and the view reads the same: the hub skein
 // started and closed has exited, the lead it started and nothing closed
 // stopped unexpectedly, the builder with transcripts and no ledger line is
@@ -24,7 +24,7 @@ import (
 // started.
 //
 // What it costs when this fails: the view's every agent reads unknown
-// where skein status names how each ended.
+// where skein agent names how each ended.
 func TestTheViewReadsTheLedgerAsStatusDoes(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
@@ -56,7 +56,7 @@ func TestTheViewReadsTheLedgerAsStatusDoes(t *testing.T) {
 
 // The lead the ledger says stopped unexpectedly has no live record to say
 // since when. A crash is the agent's state, and no one can answer it from
-// the list, so it is no need (state.NeedOf); and the home never serves the
+// the list, so it is no need (state.NeedFor); and the home never serves the
 // zero time, which the page drew as 1 Jan 00:17.
 //
 // What it costs when this fails: Needs you fills with what no one can act
@@ -74,6 +74,9 @@ func TestAStoppedAgentIsNoNeedAndNoZeroTime(t *testing.T) {
 	if h.Projects[0].Failed != 1 {
 		t.Errorf("the stopped lead is not counted as failed: %+v", h.Projects[0])
 	}
+	if p := h.Projects[0]; p.Queued == nil || p.Off == nil || p.Unread == nil || *p.Off == 0 || p.Running+p.Failed+*p.Queued+*p.Off+*p.Unread != p.Total {
+		t.Errorf("an agent is in no count or in two: %+v", p)
+	}
 	if len(h.NeedsYou) != 0 {
 		t.Errorf("needs you holds what no one can act on: %+v", h.NeedsYou)
 	}
@@ -87,7 +90,7 @@ func TestAStoppedAgentIsNoNeedAndNoZeroTime(t *testing.T) {
 // in the plan's words with the reset's time, and since its hold's first
 // queue line; the page marks it once, on the Accounts button. A start held by anything else is queued with its
 // reason and no mark. Neither is a need: no one can lift a limit or make
-// room by answering (state.NeedOf).
+// room by answering (state.NeedFor).
 //
 // What it costs when this fails: a queued agent reads not started or
 // stopped, with nothing saying it waits for 14:40, or Needs you asks the
@@ -137,7 +140,7 @@ func TestAStartALimitHoldsSaysUntilWhenAndIsNoNeed(t *testing.T) {
 	}
 }
 
-// An agent a person's skein stop holds down is held by you, never paused:
+// An agent a person's skein agent stop holds down is held by you, never paused:
 // paused is only ever the project's phase.
 func TestAnAgentAStopHoldsIsHeldByYouNeverPaused(t *testing.T) {
 	cfg := readtest.Config(t)
@@ -156,7 +159,7 @@ func TestAnAgentAStopHoldsIsHeldByYouNeverPaused(t *testing.T) {
 		if held := a.State == string(contract.Held); held != (n == "builder-2") {
 			t.Errorf("%s: %s (%s)", n, a.State, a.Why)
 		}
-		if n == "builder-2" && !strings.HasPrefix(a.Why, "stopped with skein stop;") {
+		if n == "builder-2" && !strings.HasPrefix(a.Why, "stopped with skein agent stop;") {
 			t.Errorf("builder-2 does not say who held it: %q", a.Why)
 		}
 	}

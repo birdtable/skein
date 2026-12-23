@@ -14,7 +14,7 @@ import (
 // BASH.exe, or waits for ever inside a job on the slot its wrapper holds.
 func TestAShellIsKnownByAnyNameToTheJobs(t *testing.T) {
 	t.Parallel()
-	js := map[string]machine.Job{"tests": {Slots: 1, Commands: []string{"Bash(go test *)"}}}
+	js := map[string]machine.Job{"tests": {Slots: 1, Commands: []string{"Bash(go test *)"}, Own: []string{"Bash(go tool -modfile=tools/task.mod task verify)"}}}
 	for line, unseen := range map[string]bool{
 		"cat run.sh | bash":                  true,
 		"cat run.sh | BASH.exe":              true,
@@ -42,11 +42,11 @@ func TestAShellIsKnownByAnyNameToTheJobs(t *testing.T) {
 		"skein job check -- BASH.exe -ec 'go tool -modfile=tools/task.mod task verify'",
 		"skein job check -- env X=1 go tool -modfile=tools/task.mod task verify",
 	} {
-		if part := wrapsOwn(line); part == "" {
+		if part := wrapsOwn(js, line); part == "" {
 			t.Errorf("%q: the run that takes its own slot was not seen", line)
 		}
 	}
-	if part := wrapsOwn("skein job check -- bash -c 'echo task verify'"); part != "" {
+	if part := wrapsOwn(js, "skein job check -- bash -c 'echo task verify'"); part != "" {
 		t.Errorf("a run that takes no slot of its own was held: %q", part)
 	}
 }

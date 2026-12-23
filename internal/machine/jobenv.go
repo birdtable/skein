@@ -18,7 +18,7 @@ func envErrors(name string, env map[string]string) []error {
 		switch {
 		case k == "" || strings.ContainsAny(k, "=\x00 "):
 			errs = append(errs, fmt.Errorf("jobs.%s.env: %q is not a name a variable can have", name, k))
-		case k == spec.EnvCores || k == "TMPDIR": // skein job's own: cores, and the run's folder
+		case k == spec.EnvCores || k == spec.EnvJob || k == "TMPDIR": // skein job's own: cores, the slot, and the run's folder
 			errs = append(errs, fmt.Errorf("jobs.%s.env: %s is set by skein job for each run, and the table cannot set it", name, k))
 		}
 		if v := env[k]; strings.Contains(v, "${") && !strings.Contains(v[strings.LastIndex(v, "${"):], "}") {

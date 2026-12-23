@@ -40,7 +40,7 @@ func wokenRoster(t *testing.T, withKey bool) string {
 func wokenMachine(t *testing.T, roster string) (map[string]string, func(as string, args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
@@ -76,7 +76,7 @@ func TestWokenBy(t *testing.T) {
 		t.Parallel()
 		_, as := wokenMachine(t, wokenRoster(t, false))
 		for _, who := range []string{"lead", ""} {
-			if r := as(who, "send", "reviewer", "review PR 41"); r.Code != 0 || !strings.Contains(r.Out(), "would post to reviewer's inbox") {
+			if r := as(who, "agent", "send", "reviewer", "review PR 41", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would post to reviewer's inbox") {
 				t.Errorf("a dry send from %q: exit %d:\n%s", who, r.Code, r.Out())
 			}
 		}
@@ -97,10 +97,10 @@ func TestWokenBy(t *testing.T) {
 func refusedWake(t *testing.T) {
 	t.Helper()
 	env, as := wokenMachine(t, wokenRoster(t, true))
-	if r := as("", "check"); r.Code != 0 {
+	if r := as("", "fleet", "check"); r.Code != 0 {
 		t.Fatalf("check of a roster with woken_by: exit %d:\n%s", r.Code, r.Out())
 	}
-	for _, args := range [][]string{{"send", "reviewer", "review PR 41"}, {"send", "reviewer", "review PR 41", "--apply"}} {
+	for _, args := range [][]string{{"agent", "send", "reviewer", "review PR 41", "--dry-run"}, {"agent", "send", "reviewer", "review PR 41", "--apply"}} {
 		r := as("builder", args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "lead") || !strings.Contains(r.Out(), "woken_by") {
 			t.Errorf("builder %v: exit %d, want refused naming lead and woken_by:\n%s", args, r.Code, r.Out())
@@ -109,10 +109,10 @@ func refusedWake(t *testing.T) {
 	if c := calls(t, env); strings.Contains(c, "new-session") {
 		t.Fatalf("a refused wake started a session:\n%s", c)
 	}
-	if r := as("", "send", "reviewer", "review PR 41"); r.Code != 0 {
+	if r := as("", "agent", "send", "reviewer", "review PR 41", "--dry-run"); r.Code != 0 {
 		t.Errorf("a person's dry send: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := as("lead", "send", "reviewer", "review PR 41", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := as("lead", "agent", "send", "reviewer", "review PR 41", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Errorf("lead's send --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_reviewer") != 1 {

@@ -15,25 +15,38 @@ import (
 // Unparkable is why a can't be parked now, "" when it can: only a session
 // skein's launcher holds, idle at its prompt, read from the runtime's list.
 func (c *Crew) Unparkable(a plan.Agent) string {
+	why, _ := c.unparkable(a)
+	return why
+}
+
+// NotIdle is whether a can't be parked now because its session is mid turn
+// or waits for an answer: a park asked again once it is idle would close it.
+func (c *Crew) NotIdle(a plan.Agent) bool {
+	_, busy := c.unparkable(a)
+	return busy
+}
+
+// unparkable is Unparkable and NotIdle, read together.
+func (c *Crew) unparkable(a plan.Agent) (why string, busy bool) {
 	o := c.World.Observed[a.Name]
 	_, unread := c.UnreadFor(a)
 	switch {
 	case c.World.NoList != "":
-		return c.Stand.ListUnread(a.Name, c.World.NoList)
+		return c.Stand.ListUnread(a.Name, c.World.NoList), false
 	case o.Dead:
-		return fmt.Sprintf("%s's process has exited: there is nothing to park. %s closes its pane", a.Name, names.Expand(names.Tool+" {stop} "+a.Name+" --apply"))
+		return fmt.Sprintf("%s's process has exited: there is nothing to park. %s closes its pane", a.Name, names.Expand(names.Tool+" {stop} "+a.Name+"")), false
 	case !o.Held && o.State.Running():
-		return c.Stand.Outside(a.Name)
+		return c.Stand.Outside(a.Name), false
 	case !o.Held:
-		return a.Name + " is not running"
+		return a.Name + " is not running", false
 	case a.Asleep && !unread:
-		return a.Name + " is left running: it was asked to stand down, and a park would cut that short"
+		return a.Name + " is left running: it was asked to stand down, and a park would cut that short", false
 	case o.State == contract.Idle:
-		return ""
+		return "", false
 	case o.State == "" || o.State == contract.Unknown:
-		return fmt.Sprintf("%s is left running: its state is unknown, so whether it is at its prompt is not known: %s", a.Name, o.Why)
+		return fmt.Sprintf("%s is left running: its state is unknown, so whether it is at its prompt is not known: %s", a.Name, o.Why), false
 	}
-	return fmt.Sprintf("%s is left running: it is %s, not idle at its prompt. A park never closes a session mid turn", a.Name, o.State)
+	return fmt.Sprintf("%s is left running: it is %s, not idle at its prompt. A park never closes a session mid turn", a.Name, o.State), true
 }
 
 // UnreadFor is how long a's stand-down has waited, and whether that is past

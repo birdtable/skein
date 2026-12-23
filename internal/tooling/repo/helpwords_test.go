@@ -16,8 +16,7 @@ import (
 // and report's lines.
 func helpBarred() []string { return []string{"make ", "E2E"} }
 
-// helpSources are the files that write a command's help: the command tree,
-// and the menu's one line per command.
+// helpSources are the files that write a command's help: the command tree's.
 func helpSources(t *testing.T, top string) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(top, "internal", "surfaces", "cli", "root", "*.go"))
@@ -30,12 +29,12 @@ func helpSources(t *testing.T, top string) []string {
 			out = append(out, f)
 		}
 	}
-	return append(out, filepath.Join(top, "internal", "cli", "cmd", "menu.go"))
+	return out
 }
 
 // helpLiterals are the strings of src that a person reads as help: a
 // command's Short, Long and Example, set in its literal or after it, a flag's
-// usage line, and a menu row's blurb, each with where it is.
+// usage line, each with where it is.
 func helpLiterals(t *testing.T, fset *token.FileSet, src string) map[string]string {
 	t.Helper()
 	f, err := parser.ParseFile(fset, src, nil, parser.SkipObjectResolution)
@@ -54,7 +53,7 @@ func helpLiterals(t *testing.T, fset *token.FileSet, src string) map[string]stri
 		})
 	}
 	help := func(name string) bool {
-		return name == "Short" || name == "Long" || name == "Example" || name == "blurb"
+		return name == "Short" || name == "Long" || name == "Example"
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch n := n.(type) {

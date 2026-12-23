@@ -12,7 +12,8 @@ import (
 // recordsRun writes this start into the machine's database and returns
 // seen, which writes there that the engine is still up, and stopped, which
 // writes its stop, told the error Run ends on. The two are never called at
-// once. A write that fails is said and stops nothing, and an engine with no
+// once. Between them fl.leavesEnding leaves, for the command that waits on
+// the stop, which workers it still waits for. A write that fails is said and stops nothing, and an engine with no
 // machine's name or database writes none.
 func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time) (seen func(), stopped func(ended error)) {
 	at := func() time.Time { return now().UTC().Truncate(time.Microsecond) }
@@ -42,6 +43,9 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 	put(run)
 	f.restedAt = rested(c)
 	left(spec.EngineStop{At: run.StartedAt})
+	f.leavesEnding = func(fleets []string, within time.Duration) {
+		left(spec.EngineStop{At: run.StartedAt, Ending: fleets, Within: within})
+	}
 	seen = func() {
 		run.LastSeenAt = at()
 		put(run)

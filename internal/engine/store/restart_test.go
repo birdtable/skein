@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -69,28 +70,37 @@ func runEngine(ctx context.Context, t *testing.T, state string, say func(string,
 	}
 }
 
-// ownAndWait is the engine-owns child: an Engine on state owns the fleet
-// acme, then the child prints killMarker and waits to be killed.
+// rosterOf is the roster of the fleet name in state.
+func rosterOf(state, name string) string { return filepath.Join(state, name+".toml") }
+
+// ownAndWait is the engine-owns child: an Engine on state owns the fleets
+// acme, shop, tidy and web, lets shop go, then the child prints killMarker
+// and waits to be killed.
 func ownAndWait(t *testing.T, state string) {
 	t.Helper()
-	roster := filepath.Join(state, "skein.toml")
-	if err := os.WriteFile(roster, []byte("[project]\nname = \"acme\"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	client, _ := runEngine(t.Context(), t, state, nil)
-	if _, err := client.Own(t.Context(), spec.Fleet{Name: "acme", File: roster}); err != nil {
+	for _, name := range []string{"acme", "shop", "tidy", "web"} {
+		if err := os.WriteFile(rosterOf(state, name), []byte("[project]\nname = \""+name+"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Own(t.Context(), spec.Fleet{Name: name, File: rosterOf(state, name)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := client.LetGo(t.Context(), "shop"); err != nil {
 		t.Fatal(err)
 	}
 	killHere(t, "engine-owns")
 	<-t.Context().Done()
 }
 
-// An Engine killed while it owns a fleet leaves it to the next one, which
-// owns it again at its start.
+// An Engine killed while it owns several fleets leaves them all to the next
+// one, which owns each again at its start, from its own roster; one let go
+// before the kill stays let go.
 //
 // What it costs when this fails: after a crash the restarted Engine runs no
-// worker for the fleet until a person hands it over again.
-func TestARestartedEngineOwnsTheFleetAKilledOneOwned(t *testing.T) {
+// worker for a fleet until a person hands it over again.
+func TestARestartedEngineOwnsEveryFleetAKilledOneOwned(t *testing.T) {
 	t.Parallel()
 	state := testkit.ShortDir(t)
 	killAt(t, "engine-owns", state)
@@ -103,7 +113,12 @@ func TestARestartedEngineOwnsTheFleetAKilledOneOwned(t *testing.T) {
 	if eerr := <-ended; eerr != nil {
 		t.Errorf("the restarted engine's stop: %v", eerr)
 	}
-	if err != nil || len(got.Fleets) != 1 || got.Fleets[0].Name != "acme" || got.Fleets[0].File != filepath.Join(state, "skein.toml") {
-		t.Errorf("the restarted engine owns %+v (%v), want acme alone", got.Fleets, err)
+	owned := map[string]string{}
+	for _, f := range got.Fleets {
+		owned[f.Name] = f.File
+	}
+	want := map[string]string{"acme": rosterOf(state, "acme"), "tidy": rosterOf(state, "tidy"), "web": rosterOf(state, "web")}
+	if err != nil || len(got.Fleets) != len(want) || !maps.Equal(owned, want) {
+		t.Errorf("the restarted engine owns %+v (%v), want %v", got.Fleets, err, want)
 	}
 }

@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
@@ -20,18 +19,14 @@ import (
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
-// SetupBeside is a start's setup run: skein warm --apply, this skein, in
+// SetupBeside is a start's setup run: skein warm --apply, skein by its path, in
 // the worktree, beside the agent's session h on its launcher, which l is or
 // routes to. The run is marked under way first, through mark, which hands
 // back the mark's undo, so the agent's brief says it runs; a launcher that
 // runs nothing beside a session refuses, and a Beside that fails takes the
 // mark back.
-func SetupBeside(l spec.Launcher, mark func(workspace.Setup) (undo func() error, err error)) func(ctx context.Context, h spec.Handle, s workspace.Setup) error {
+func SetupBeside(l spec.Launcher, skein string, mark func(workspace.Setup) (undo func() error, err error)) func(ctx context.Context, h spec.Handle, s workspace.Setup) error {
 	return func(ctx context.Context, h spec.Handle, s workspace.Setup) error {
-		exe, err := os.Executable()
-		if err != nil {
-			return err
-		}
 		on := l
 		if r, ok := spec.RoleOf[spec.Router](l); ok {
 			one, err := r.For(s.Agent)
@@ -49,8 +44,8 @@ func SetupBeside(l spec.Launcher, mark func(workspace.Setup) (undo func() error,
 			if err != nil {
 				return err
 			}
-			env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
-			if err := b.Beside(ctx, h, s.Dir, env, []string{exe, names.Warm, "--apply", "--again"}); err != nil {
+			env := map[string]string{"SKEIN_FLEET": s.Project, "SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
+			if err := b.Beside(ctx, h, s.Dir, env, []string{skein, names.Warm, "--apply", "--again"}); err != nil {
 				return errors.Join(err, undo())
 			}
 			return nil

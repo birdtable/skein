@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -34,6 +36,13 @@ func Check(path string) int {
 // capture is what f prints on stdout, and on stderr after it.
 func capture(t *testing.T, f func() int) (string, int) {
 	t.Helper()
+	return captureThen(t, "", nil, f)
+}
+
+// captureThen is capture, which calls then once, while f still runs, as soon
+// as a line f printed holds mark.
+func captureThen(t *testing.T, mark string, then func(), f func() int) (string, int) {
+	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -42,8 +51,20 @@ func capture(t *testing.T, f func() int) (string, int) {
 	os.Stdout, os.Stderr = w, w
 	done := make(chan string, 1)
 	go func() {
-		b, _ := io.ReadAll(r)
-		done <- string(b)
+		var b strings.Builder
+		lines := bufio.NewReader(r)
+		for {
+			line, err := lines.ReadString('\n')
+			b.WriteString(line)
+			if then != nil && strings.Contains(line, mark) {
+				then()
+				then = nil
+			}
+			if err != nil {
+				break
+			}
+		}
+		done <- b.String()
 	}()
 	code := f()
 	os.Stdout, os.Stderr = so, se
@@ -80,30 +101,34 @@ func says(t *testing.T, what, out string, wants ...string) {
 //
 // What it costs when this fails: a command that is not built exits 0 and looks as if it did something (R1).
 func TestACommandNotBuiltRefuses(t *testing.T) {
-	out, code := capture(t, func() int { return NotBuilt("start") })
+	out, code := capture(t, func() int { return NotBuilt("agent start") })
 	if code != 1 {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "start", out, "refused", "skein start is not built")
+	says(t, "start", out, "refused", "skein agent start is not built")
 }
 
-// init is a dry run until --apply (R1), writes a starter that passes its own
+// init writes nothing in a dry run (R1), writes a starter that passes its own
 // check, and refuses to write over a skein.toml that is there.
 //
-// What it costs when this fails: init writes without --apply (R1), writes a starter its own check refuses, or overwrites a skein.toml.
-func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
+// What it costs when this fails: a dry init writes or registers (R1), init writes a starter its own check refuses, or overwrites a skein.toml.
+func TestInitWritesNothingInADryRunAndNeverOverAnother(t *testing.T) { //nolint:paralleltest // serial: it sets con.DryRun()
+	freshMachine(t)
 	dir := t.TempDir()
 	o := InitOptions{Dir: dir, Project: "tidy", Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
 
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Init(o) })
-	says(t, "init", out, "would write", "skein.toml", filepath.Join("docs", "runs", "2026-10-21.md"), "skein init --apply")
+	out, code := capture(t, func() int { return Init(t.Context(), o) })
+	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "plugin.json", "would register   tidy", "dry run, nothing written")
+	if _, ok, err := registry.Lookup(envDirs(t), "tidy"); ok || err != nil {
+		t.Errorf("a dry run registered tidy: %v, %v", ok, err)
+	}
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}
 
 	con.SetDryRun(false)
-	out, code = capture(t, func() int { return Init(o) })
+	out, code = capture(t, func() int { return Init(t.Context(), o) })
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
@@ -118,8 +143,23 @@ func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
 		t.Error(err)
 	}
 
+	if e, ok, err := registry.Lookup(envDirs(t), "tidy"); !ok || err != nil || e.File != rosterPath(f) {
+		t.Errorf("init registered %+v, %v, %v", e, ok, err)
+	}
+	if plugin, err := pluginDir(envDirs(t)); err != nil {
+		t.Error(err)
+	} else if _, err := os.Stat(filepath.Join(plugin, "hooks", "hooks.json")); err != nil {
+		t.Errorf("init wrote no plugin: %v", err)
+	}
+	other := t.TempDir()
+	out, code = capture(t, func() int { return Init(t.Context(), InitOptions{Dir: other, Project: "tidy", Pin: "0.1"}) })
+	if es, _ := os.ReadDir(other); code != 1 || len(es) != 0 {
+		t.Errorf("a name another fleet has: exit %d, wrote %v", code, es)
+	}
+	says(t, "init of a taken name", out, "refused", "a fleet called tidy is registered already")
+
 	before, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	out, code = capture(t, func() int { return Init(InitOptions{Dir: dir, Project: "other", Pin: "0.1"}) })
+	out, code = capture(t, func() int { return Init(t.Context(), InitOptions{Dir: dir, Project: "other", Pin: "0.1"}) })
 	after, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
 	if code != 1 || string(before) != string(after) {
 		t.Errorf("init wrote over skein.toml (exit %d):\n%s", code, out)
@@ -135,7 +175,7 @@ func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
 	}
 	says(t, "roster", out, "ok  3 agents, 2 teams, 2 kinds, depth 3")
 
-	bad := filepath.Join(t.TempDir(), "skein.toml")
+	bad := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(bad, []byte("launcher = \"screen\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +183,7 @@ func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "roster", out, "project is not set", "cap is 0", "launcher \"screen\"")
+	says(t, "roster", out, "is not set", "cap is 0", "launcher \"screen\"")
 }
 
 // status matches each record to its agent, never by

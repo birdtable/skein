@@ -97,7 +97,7 @@ func TestGoldenAdoptBindsASessionFromAnyHome(t *testing.T) {
 	}
 
 	out, code = capture(t, func() int { return Adopt(AdoptOptions{File: roster, Session: "spike", As: "spike"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "outside the project's home") || !strings.Contains(out, "skein adopt spike --as spike --dir") {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "outside the project's home") || !strings.Contains(out, "skein agent import spike --as spike --dir") {
 		t.Errorf("outside the home: exit %d:\n%s", code, out)
 	}
 	if out, code := capture(t, func() int {
@@ -146,7 +146,7 @@ func TestAdoptRefusesWhatItCannotTell(t *testing.T) {
 		{AdoptOptions{Session: "squat", As: "builder"}, 0, "builder is in skein.toml already, and its line stays as it is"},
 		{AdoptOptions{Session: "nested", As: "nest"}, 0, "dir = " + strconv.Quote(filepath.Join(home, "agents", "nest", "sub"))},
 		{AdoptOptions{Session: "dup", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, ending.Code(ending.Usage), "dup is 2 sessions"},
-		{AdoptOptions{Session: "loose", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, 0, "skein adopt loose --as x --kind e2e --repo me/x --dir --apply"},
+		{AdoptOptions{Session: "loose", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, 0, "dry run, nothing written"},
 	} {
 		c.o.File = roster
 		out, code := capture(t, func() int { return Adopt(c.o) })
@@ -245,7 +245,7 @@ func TestAdoptBindsAnAgentTheRosterDeclares(t *testing.T) {
 		{AdoptOptions{Session: "ops", As: "hub"}, ending.Code(ending.Refused), "outside the project's home"},
 		{AdoptOptions{Session: "ops", As: "hub", Kind: "builder", Dir: true}, ending.Code(ending.Usage), "hub is in skein.toml already with --kind lead, not builder"},
 		{AdoptOptions{Session: "ops", As: "hub", Repo: "me/other", Dir: true}, ending.Code(ending.Usage), "with --repo me/tidy, not me/other"},
-		{AdoptOptions{Session: "ops", As: "hub", Kind: "lead", Repo: "me/tidy", Dir: true}, 0, "skein adopt ops --as hub --kind lead --repo me/tidy --dir --apply"},
+		{AdoptOptions{Session: "ops", As: "hub", Kind: "lead", Repo: "me/tidy", Dir: true}, 0, "dry run, nothing written"},
 	} {
 		c.o.File = roster
 		out, code := capture(t, func() int { return Adopt(c.o) })

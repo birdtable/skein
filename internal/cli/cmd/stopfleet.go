@@ -8,6 +8,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -26,7 +28,7 @@ import (
 // StopFleet stands every running agent down, or o.Team's.
 func StopFleet(o StopOptions) int {
 	ctx := rootCtx()
-	fl, code := stopsFleet(ctx, o)
+	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code
 	}
@@ -44,7 +46,7 @@ func StopFleet(o StopOptions) int {
 			agents = append(agents, a)
 		}
 	}
-	agents, code = stopTargets(fl, o, agents)
+	agents, code = stopTargets(ctx, fl, o, agents)
 	if code != 0 {
 		return code
 	}
@@ -53,7 +55,7 @@ func StopFleet(o StopOptions) int {
 	for _, a := range agents {
 		targets = append(targets, a.Name)
 	}
-	if code := mayAct(ctx, fl, names.Stop, targets...); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStop, targets...); code != 0 {
 		return code
 	}
 	if code := fl.talkRefuses(ctx, ledger.WithYouStop, targets...); code != 0 {
@@ -66,19 +68,23 @@ func StopFleet(o StopOptions) int {
 			hold = append(hold, a.Name)
 		}
 	}
-	by := names.Stop + " --all"
+	by := names.VerbStopAll
 	if len(o.Names) > 0 {
-		by = names.Stop + " " + strings.Join(o.Names, " ")
+		by = names.VerbStop + " " + strings.Join(o.Names, " ")
 	}
 	if o.Team != "" {
-		by = names.Stop + " --team " + o.Team
+		by = names.VerbStop + " --team " + o.Team
 	}
 	tally := fleetTally{held: hold, dirs: fl.Dirs, closeBy: fl.closeOwn}
 	if code, handed := fl.teamHanded(ctx, agents, teamStop{by: by, again: again, wait: waitOr(o.Wait)}, &tally); handed {
+		fl.letGo(ctx, tally.down)
 		return code
 	}
 	if code := holdStopped(ctx, fl, hold, by); code != 0 {
 		return code
+	}
+	if fl.unheld {
+		tally.held = nil
 	}
 
 	// What is not running is said and left; an exited process's pane is
@@ -90,10 +96,13 @@ func StopFleet(o StopOptions) int {
 		switch step {
 		case stopGone:
 			gone = append(gone, a.Name)
-			tally.down = append(tally.down, a.Name)
+			tally.isDown(a.Name)
 		case stopPane:
 			tally.panes++
-			tally.down = append(tally.down, a.Name)
+			tally.isDown(a.Name)
+			if con.DryRun() {
+				ui.AddOutcome(a.Name, ui.ResultPlanned, "")
+			}
 		case stopOutside:
 			tally.refuse(a.Name, outsideWhy(fl, a.Name))
 		case stopFailed:
@@ -107,10 +116,12 @@ func StopFleet(o StopOptions) int {
 	}
 	if con.DryRun() {
 		for _, s := range asking {
+			tally.down = append(tally.down, s.Name)
 			dryStop(ctx, s, fl.World.Observed[s.Name].State.MidTurn())
+			ui.AddOutcome(s.Name, ui.ResultPlanned, "")
 		}
-		return ui.End(ui.NeedsYou(fmt.Sprintf("dry run, nothing asked: %s to stand down, %d not running",
-			plural(len(asking), "agent", "agents"), len(gone)), again))
+		fl.letGo(ctx, tally.down)
+		return dryRan(fmt.Sprintf("nothing asked: %s to stand down, %d not running", plural(len(asking), "agent", "agents"), len(gone)))
 	}
 	pending := map[string]stopping{}
 	for i := range asking {
@@ -121,7 +132,9 @@ func StopFleet(o StopOptions) int {
 		pending[asking[i].Name] = asking[i]
 	}
 	closeLeavesFirst(ctx, fl, agents, pending, waitOr(o.Wait), &tally)
-	return tally.end(len(gone), again, fl.Roster.Project)
+	code = tally.end(len(gone), again, fl.Roster.Project)
+	fl.letGo(ctx, tally.down)
+	return code
 }
 
 // closeLeavesFirst waits for each pending stand-down to settle and ends it
@@ -173,6 +186,8 @@ type fleetTally struct {
 	// failure, in the order they ended.
 	refused []string
 	code    int
+	// unsaved is whether any was left running for work not saved (R3).
+	unsaved bool
 	// held are the agents the stop holds from the watch, in the stop's
 	// order, and down the ones it ended or found not running: the rest of
 	// held still run.
@@ -187,9 +202,13 @@ func (t *fleetTally) add(name string, out stopOutcome) {
 		} else {
 			t.ended++
 		}
-		t.down = append(t.down, name)
+		t.isDown(name)
 	case out.Code == ending.Code(ending.Refused):
-		t.refuse(name, "left running: "+out.Why+" (R3)")
+		t.refuse(name, r3Before+out.Why+r3After)
+		if out.Unsaved {
+			t.unsaved = true
+			leftUp(name, reasons.CauseUnsavedWork, t.code)
+		}
 	default:
 		t.fail(name, out.Why, out.Code)
 	}
@@ -198,10 +217,12 @@ func (t *fleetTally) add(name string, out stopOutcome) {
 func (t *fleetTally) refuse(name, why string) {
 	t.refused = append(t.refused, name+"  "+why)
 	t.code = ending.Code(ending.Refused)
+	leftUp(name, "", t.code)
 }
 
 func (t *fleetTally) fail(name, why string, code int) {
 	t.refused = append(t.refused, name+"  "+why)
+	leftUp(name, "", code)
 	if t.code == 0 {
 		t.code = code
 	}
@@ -230,11 +251,7 @@ func (t *fleetTally) end(gone int, again, project string) int {
 	if len(t.refused) == 0 {
 		return ui.End(ui.Done(summary))
 	}
-	for _, r := range t.refused {
-		con.Info("%s", con.Attn(r))
-	}
-	ui.End(ui.NeedsYou(summary, again+" asks the rest again"))
-	return t.code
+	return t.endRefused(summary, again)
 }
 
 // leavesFirst is agents in the reporting tree's order from the bottom: the
@@ -274,21 +291,23 @@ func reportsPending(name string, parent map[string]string, pending map[string]st
 
 func fleetStopLine(o StopOptions) string {
 	if len(o.Names) > 0 {
-		return applyLine(names.Expand(names.Tool + " {stop} " + strings.Join(o.Names, " ") + " --apply"))
+		return typedLine(names.Expand(names.Tool + " {stop} " + strings.Join(o.Names, " ")))
 	}
 	if o.Team != "" {
-		return applyLine(names.Expand(names.Tool + " {stop} --team " + o.Team + " --apply"))
+		return typedLine(names.Expand(names.Tool + " {stop} --team " + o.Team))
 	}
-	return applyLine(names.Expand(names.Tool + " {stop} --all --apply"))
+	return typedLine(names.Expand(names.Tool + " {down}"))
 }
 
 // holdsOf is the project's stop holds, in its fleet database.
 func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p) }
 
-// holdStopped holds agents down from the plan, by the command by, so a
-// running up --apply --watch leaves them stopped until up --apply or
-// start releases them. A dry run says it would; an apply says what
-// it held once the stop's outcome is known (heldNote).
+// holdStopped holds agents down from the plan, by the command by, so the
+// Engine's rounds leave them stopped until up or start releases
+// them. A dry run says it would; an apply says what
+// it held once the stop's outcome is known (heldNote). Where no Engine ever ran
+// there is no hold to keep and no round to keep it from, so nothing is held,
+// which fl says (unheld), and the stop goes on.
 func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
 	if len(agents) == 0 {
 		return 0
@@ -301,7 +320,8 @@ func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int 
 	// between two of its rounds: a round under way reads the agent running,
 	// and the next reads it held. The fleet's one writer keeps two stops
 	// at once from writing over each other.
-	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(ctx, agents, by, fleetNow()); err != nil {
+	err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(ctx, agents, by, fleetNow())
+	if fl.unheld = errors.Is(err, spec.ErrEngineNeverRan); err != nil && !fl.unheld {
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
 	return 0
@@ -334,10 +354,10 @@ func them(agents []string) string {
 	return "them"
 }
 
-func releaseLine() string { return names.Expand(names.Tool + " {up} --apply") }
+func releaseLine() string { return names.Expand(names.Tool + " {up}") }
 
 // releaseStopped lets agents go from the stop holds, every one when nil:
-// up --apply and start --apply are a person asking for them back.
+// up and start are a person asking for them back.
 func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 	h := holdsOf(fl.Dirs, fl.Roster.Project)
 	var out []string
@@ -355,13 +375,19 @@ func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 		}
 		return ending.As(ending.Failed, ui.Die("%s", why))
 	}
-	var stopped, parked []string
+	var stopped, parked, off []string
 	for _, a := range out {
-		if holds[a].Reason == plan.Parked {
+		switch h := holds[a]; {
+		case h.Reason == plan.Parked:
 			parked = append(parked, a)
-		} else {
+		case h.For == plan.NotAsked:
+			off = append(off, a)
+		default:
 			stopped = append(stopped, a)
 		}
+	}
+	if len(off) > 0 {
+		lifted(ctx, "release "+strings.Join(off, ", ")+", off until asked for")
 	}
 	if len(stopped) > 0 {
 		lifted(ctx, "release "+strings.Join(stopped, ", ")+", held down by a stop")
@@ -436,12 +462,12 @@ func callerAgent(fl *crew) (name, why string) {
 			return a.Name, ""
 		}
 	}
-	return "", "stop --all runs in an agent session (" + short(sid) + ") that no agent of the roster holds, so it cannot tell whether it would stand itself down: name the agents to stop instead"
+	return "", "this fleet stop runs in an agent session (" + short(sid) + ") that no agent of the roster holds, so it cannot tell whether it would stand itself down: name the agents to stop instead"
 }
 
 // stopTargets narrows agents to the names o gives, or leaves out the caller
-// of --all.
-func stopTargets(fl *crew, o StopOptions, agents []plan.Agent) ([]plan.Agent, int) {
+// of --all, and of an agent's --all every agent outside its own tree.
+func stopTargets(ctx context.Context, fl *crew, o StopOptions, agents []plan.Agent) ([]plan.Agent, int) {
 	if len(o.Names) > 0 {
 		picked, err := pickNamed(fl, o.Names)
 		if err != "" {
@@ -462,5 +488,10 @@ func stopTargets(fl *crew, o StopOptions, agents []plan.Agent) ([]plan.Agent, in
 		con.Info("%s", con.Note("left out: "+me+", the session that asked for this stop; stop "+me+" by name from another session"))
 		agents = slices.DeleteFunc(agents, func(a plan.Agent) bool { return a.Name == me })
 	}
-	return agents, 0
+	note, code := keepToTree(ctx, fl, names.VerbStop)
+	if fl.tree.of != nil {
+		con.Info("%s", con.Note(note))
+		agents = slices.DeleteFunc(agents, func(a plan.Agent) bool { return !fl.tree.of(a.Name) })
+	}
+	return agents, code
 }

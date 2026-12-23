@@ -1,8 +1,12 @@
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 hub  kind orchestrator  config 2850a24de85e
 
-  summary          Delivery: tickets in, dispatche... skein.toml:44
+  fleet            acme                               skein.toml
+  summary          Delivery: tickets in, dispatche... skein.toml:45
   model            opus                               kinds/orchestrator.toml:1
   effort           high                               kinds/orchestrator.toml:2
   context          400,000                            kinds/orchestrator.toml:3

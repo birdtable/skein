@@ -12,14 +12,19 @@ const routesShown = 12
 // processLines is the Processes part of the block: a line for the Engine and
 // each process it started, its footprint (what the system counts it, as
 // `footprint -p` does) before its RSS (which counts memory the allocator
-// freed and the system has not taken back), then its own Go heap where it
-// said it.
+// freed and the system has not taken back), then the Engine's own Go
+// heap. A fleet's loop inside the Engine is a line with no figure, since
+// what it holds is in the Engine's.
 func processLines(ps []spec.EngineProcess) []string {
 	ls := []string{"Processes"}
 	if len(ps) == 0 {
 		return append(ls, "  none read")
 	}
 	for _, p := range ps {
+		if p.Role == spec.ProcessLoop {
+			ls = append(ls, fmt.Sprintf("  %-18s in the Engine, its memory in the Engine's", p.Role+" "+p.Fleet))
+			continue
+		}
 		name := p.Role
 		if p.Name != "" {
 			name += " " + p.Name
@@ -27,8 +32,6 @@ func processLines(ps []spec.EngineProcess) []string {
 		l := fmt.Sprintf("  %-18s pid %-6d footprint %s · RSS %s", name, p.PID, size(p.Footprint), size(p.RSS))
 		if p.GoHeapInuse != nil && p.GoSys != nil {
 			l += fmt.Sprintf(" · Go heap %s, %s from the system", size(p.GoHeapInuse), size(p.GoSys))
-		} else if p.Role == spec.ProcessChild {
-			l += " · Go heap not told"
 		}
 		ls = append(ls, l)
 		for _, u := range p.Unread {

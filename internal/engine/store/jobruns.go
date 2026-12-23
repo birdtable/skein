@@ -65,15 +65,15 @@ func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.J
 	if ask.After != nil {
 		after = *ask.After
 	}
-	limit := sql.NullInt64{Int64: int64(ask.Limit), Valid: ask.Limit > 0}
 	rows, err := w.s.db.QueryContext(ctx, `SELECT job, slot, started_at, queued_at, ended_at, "exit", project, agent, kind,
 		priority, command, load_start, load_end, pressure_start, pressure_end,
 		cpu_s, rss_peak, load_max, load_mean, load_suspect, tree, proves FROM job_runs
 		WHERE machine = ? AND started_at >= ? AND (? = '' OR agent = ?)
 			AND (? OR started_at > ? OR (started_at = ? AND (job > ? OR (job = ? AND slot > ?))))
-		ORDER BY started_at, job, slot LIMIT ?`,
+		QUALIFY row_number() OVER (ORDER BY started_at, job, slot) <= ?
+		ORDER BY started_at, job, slot`,
 		ask.Machine, ask.Since.UTC(), ask.Agent, ask.Agent,
-		ask.After == nil, after.StartedAt.UTC(), after.StartedAt.UTC(), after.Job, after.Job, after.Slot, limit)
+		ask.After == nil, after.StartedAt.UTC(), after.StartedAt.UTC(), after.Job, after.Job, after.Slot, limitOf(ask.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("read the job runs on %s: %w", ask.Machine, err)
 	}

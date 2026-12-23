@@ -53,6 +53,8 @@ jobs:
       # run's. The silent budget always takes its ten minutes: only then are its limits held. The one
       # after it is the same fleet with a regression built in, which the same limits must go red on.
       # The table kept is the log from the budget run's first marker line to its end, every case's table.
+      # The CPU's line is the workflow's, so a base from before it says its own too, and it comes after the
+      # first case, since the table starts at that case's marker: the two sides' runners can differ.
       command: >-
         export SKEIN_TEST=all SKEIN_ACCEPT_TIMEOUT=120m SKEIN_BENCH=1
         GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod; red=0;
@@ -60,6 +62,8 @@ jobs:
         SKEIN_BUDGET_FIXTURES="$FIXTURES"
         go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$'
         -count=1 -v -timeout 130m 2>&1 || red=$?;
+        cpu=$(lscpu | sed -n 's/^ *Model name: *//p' | head -n 1);
+        echo "runner CPU: ${cpu:-unread}, $(nproc) of them";
         SKEIN_BUDGET_SCALE=1 go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$'
         -count=1 -v -timeout 40m 2>&1 || red=$?;
         go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetRedsAPlantedRegression$'

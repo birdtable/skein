@@ -67,6 +67,48 @@ func TestARestorePutsTheBackupInPlaceAndKeepsWhatItReplaced(t *testing.T) {
 	}
 }
 
+// Three restores in one second each keep the database they replaced under a
+// name of its own, the first of them the moment's, and a log left under the
+// next name, with no database, is not written over.
+//
+// What it costs when this fails: a second restore in the same second is
+// refused, or the record the first one replaced is lost.
+func TestRestoresInOneSecondKeepEachReplacedDatabase(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	database, backup, at := filepath.Join(dir, "fleet.duckdb"), filepath.Join(dir, "backup.duckdb"), time.Unix(0, 0)
+	w, err := OpenWriter(t.Context(), database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Backup(t.Context(), backup); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	first := database + replaced + "19700101T000000Z"
+	if err := os.WriteFile(first+"-2.wal", []byte("another's log"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{first, first + "-3", first + "-4"} {
+		before, err := os.ReadFile(database)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept, err := Restore(t.Context(), backup, database, at)
+		if err != nil || kept != want {
+			t.Fatalf("a restore kept %q, %v; want %q", kept, err, want)
+		}
+		if got, err := os.ReadFile(kept); err != nil || !bytes.Equal(got, before) {
+			t.Errorf("%s is not the database replaced: %v", kept, err)
+		}
+	}
+	if log, err := os.ReadFile(first + "-2.wal"); err != nil || string(log) != "another's log" {
+		t.Errorf("the log under a taken name is %q, %v", log, err)
+	}
+}
+
 func TestARestoreFromNoDatabaseChangesNothing(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)

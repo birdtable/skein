@@ -41,7 +41,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := declared(fl, o.Name); code != 0 {
 		return code
 	}
-	if code := mayAct(ctx, fl, names.Park, o.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbPark, o.Name); code != 0 {
 		return code
 	}
 	parent, within := ctx, o.within()
@@ -65,13 +65,16 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	a := plan.Named(fl.Agents, o.Name)
 	if why := fl.Unparkable(a); why != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
+		return ending.As(ending.Refused, ui.End(ui.Refused(why).Because(parkCause(fl, a))))
 	}
 	if code := fl.talkRefuses(ctx, ledger.WithYouPark, a.Name); code != 0 {
 		return code
 	}
 	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
 	if code, ended := parkHanded(parent, fl, a.Name, o.Quiet, o.Wait); ended {
+		if code == 0 && !con.DryRun() { // a dry run says it before its last line
+			fl.letGo(parent, []string{a.Name})
+		}
 		return code
 	}
 	if refused, err := fl.ParkAtPrompt(ctx, a, callerOf(ctx), fl.read, within); err != nil {
@@ -80,9 +83,13 @@ func Park(ctx context.Context, o ParkOptions) int {
 		}
 		return ui.Die("%v", err)
 	} else if refused != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(refused)))
+		return ending.As(ending.Refused, ui.End(ui.Refused(refused).Because(parkCause(fl, a))))
 	}
-	return parkedAt(ctx, fl, a, o)
+	code = parkedAt(ctx, fl, a, o)
+	if code == 0 {
+		fl.letGo(parent, []string{a.Name})
+	}
+	return code
 }
 
 // goneWithin is how long a park waits for the closed session's process to

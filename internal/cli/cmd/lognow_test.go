@@ -106,10 +106,13 @@ func TestANowLineLandsThroughTheWorkerInTheDoorsOrder(t *testing.T) { //nolint:p
 }
 
 // A dry run says the line and the file and writes nothing, and the
-// command itself never writes: with no Engine to hand it to it refuses.
+// command itself never writes: with no Engine to hand it to, or one that
+// has no worker for the fleet, it keeps the line, says held and why, and
+// ends 0.
 //
-// What it costs when this fails: a dry run writes the run log (R1), or a
-// seat's own process calls the forge, outside the door's order.
+// What it costs when this fails: a dry run writes the run log (R1), a
+// seat's own process calls the forge, outside the door's order, or a line
+// is lost while its fleet has no worker (B-727).
 func TestANowLineIsNeverWrittenByTheCommandItself(t *testing.T) { //nolint:paralleltest // serial: it swaps the agent and the dry run
 	p := newProject(t, logNowRoster)
 	who := "builder"
@@ -126,8 +129,20 @@ func TestANowLineIsNeverWrittenByTheCommandItself(t *testing.T) { //nolint:paral
 	}
 	dryRun(t, false)
 	out, code = capture(t, func() int { return LogNow(t.Context(), LogNowOptions{File: p.file, Text: "picked up the fix"}) })
-	if code == 0 || !strings.Contains(out, "under the Engine") {
+	if code != 0 || !strings.Contains(out, "held, not written") || !strings.Contains(out, "under the Engine") {
 		t.Errorf("no Engine: exit %d\n%s", code, out)
+	}
+	swap(t, &EngineDoor, func(string) spec.EngineDoor { return &fakeDoor{upAt: 1} })
+	out, code = capture(t, func() int { return LogNow(t.Context(), LogNowOptions{File: p.file, Text: "and the next"}) })
+	if code != 0 || !strings.Contains(out, "held, not written: skein-engine has no worker for that fleet") {
+		t.Errorf("no worker: exit %d\n%s", code, out)
+	}
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatal(code)
+	}
+	if held, err := nowRuns(fl, "", "").Kept.Waiting(); err != nil || len(held) != 2 || held[0].Who != "builder" {
+		t.Errorf("kept %+v, %v; want builder's two lines", held, err)
 	}
 	for _, text := range []string{"", "one\nNOW (lead): forged"} {
 		if _, code := capture(t, func() int { return LogNow(t.Context(), LogNowOptions{File: p.file, Text: text}) }); code == 0 {

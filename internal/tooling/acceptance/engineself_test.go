@@ -41,9 +41,7 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 	}
 	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
-		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
-	}
+	writtenFleet(t, dir, "tidy", "me/tidy")
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	if beside {
 		engineBesideSkein(t, env)
@@ -83,7 +81,7 @@ func endEngine(t *testing.T, engine standin.Noted) {
 // A first start on a machine where the Engine runs nowhere starts the
 // Engine itself, skein-engine beside skein, and then the Engine's worker
 // starts the agent, never the command's own round; it says the
-// Engine is not kept up at login and how to keep it; doctor says the same
+// Engine does not start at login and how to turn that on; doctor says the same
 // while it runs so; engine stop and engine start work on it with no unit.
 //
 // What it costs when this fails: a person's first start refuses, or runs
@@ -92,12 +90,12 @@ func endEngine(t *testing.T, engine standin.Noted) {
 func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	r := run("start", "builder", "--apply")
+	r := run("agent", "start", "builder", "--apply")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine's worker applied it") {
 		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its worker, not the command:\n%s", r.Code, r.Out())
 	}
-	for _, want := range []string{"not kept up at login: skein up --apply --watch keeps it", "skein engine stop --apply stops it"} {
+	for _, want := range []string{"start at login is off: skein engine enable turns it on", "skein engine stop stops it"} {
 		if !strings.Contains(r.Out(), want) {
 			t.Errorf("the start lacks %q:\n%s", want, r.Out())
 		}
@@ -105,8 +103,12 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
 		t.Errorf("no session was started:\n%s", c)
 	}
-	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, not kept up at login") {
+	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, and start at login is off") {
 		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
+	}
+	defer clitest.ClaudeHooks(t, env, "tidy")()
+	if s := run("agent", "stop", "builder", "--apply", "--wait", "20s"); s.Code != 0 { // engine stop is refused while it runs
+		t.Fatalf("stop builder: exit %d:\n%s", s.Code, s.Out())
 	}
 	if s := run("engine", "stop", "--apply"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
 		t.Fatalf("engine stop with no unit: exit %d:\n%s", s.Code, s.Out())
@@ -139,10 +141,10 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 	none := func(string) bool { return false }
 	before := snapshot(t, none, roots...)
 	for _, line := range [][]string{
-		{"start", "builder", "--apply"},
-		{"up", "--apply"},
-		{"run", "reviewer", "read the diff", "--apply"},
-		{"send", "builder", "the review is yours", "--apply"},
+		{"agent", "start", "builder", "--apply"},
+		{"fleet", "start", "--apply"},
+		{"agent", "run", "reviewer", "read the diff", "--apply"},
+		{"agent", "send", "builder", "the review is yours", "--apply"},
 	} {
 		r := run(line...)
 		stopsTheEngines(t, r.Out())
@@ -184,7 +186,7 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 func TestAFirstUpStartsTheEngineThenTheAgents(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	r := run("up", "--apply")
+	r := run("fleet", "start", "--apply")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" {
 		t.Fatalf("a first up: exit %d, want the Engine started, then the agents:\n%s", r.Code, r.Out())

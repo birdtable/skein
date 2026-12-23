@@ -7,7 +7,7 @@ import (
 
 // solo is the smallest project: one file, one line for its one agent, of a
 // starter kind, with no kinds/ or agents/ folder and no machine.toml.
-const solo = `project  = "tidy"
+const solo = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1
@@ -50,7 +50,7 @@ func TestAStarterIsReplacedWholeAndNeverReachesABlock(t *testing.T) {
 	if e := resolve(t, tr, "builder"); e.Context != 300_000 || len(e.Instructions) != 1 {
 		t.Errorf("a card beside a starter: %+v", e)
 	}
-	block := "project = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[[agent]]\nname = \"b\"\nrole = \"builder\"\nrepo = \"me/tidy\"\nworktree = \"b\"\n"
+	block := "fleet = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[[agent]]\nname = \"b\"\nrole = \"builder\"\nrepo = \"me/tidy\"\nworktree = \"b\"\n"
 	if e := resolve(t, mustTree(t, map[string]string{"skein.toml": block}), "b"); e.Context != 0 || e.Mode != "" {
 		t.Errorf("a block's role took the starter: %+v", e)
 	}

@@ -22,7 +22,8 @@ var refName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 // conclusion when there is one and the status when there is none. An answer
 // that is cut short, or gh could not read, is an error, never a shorter or an
 // empty list (R5).
-func (Reader) Checks(ctx context.Context, repo, ref string) ([]spec.Check, error) {
+func (r Reader) Checks(ctx context.Context, repo, ref string) ([]spec.Check, error) {
+	ctx = r.within(ctx)
 	if !repoRef.MatchString(repo) {
 		return nil, fmt.Errorf("%q is not a repo like owner/name", repo)
 	}

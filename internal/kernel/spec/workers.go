@@ -22,6 +22,9 @@ type Fleet struct {
 	// alive, where this fleet's worker is its first since then: its first
 	// round waits for something to move. Zero for every other worker.
 	RestedAt time.Time
+	// Handed counts the times the fleet was handed to this Engine while its
+	// worker was held: one held after its ends runs again once it moves.
+	Handed int
 }
 
 // Same is whether f and g are one fleet, as listed: name, file and
@@ -30,9 +33,9 @@ func (f Fleet) Same(g Fleet) bool {
 	return f.Name == g.Name && f.File == g.File && maps.Equal(f.Env, g.Env)
 }
 
-// A FleetList is the fleets the Engine was handed: up --apply --watch hands
-// one over, down takes it back, and the Engine keeps it in the machine's
-// database. A person's command reaches it through the Engine's door alone,
+// A FleetList is the fleets the Engine was handed: a start hands one over,
+// the stop that leaves no agent meant to run takes it back, and the Engine
+// keeps it in the machine's database. A person's command reaches it through the Engine's door alone,
 // so with the Engine down it is unread, never empty.
 type FleetList interface {
 	// Read is every fleet listed, by name.
@@ -45,21 +48,17 @@ type FleetList interface {
 }
 
 // Workers is what the Engine runs its workers with: one per fleet Fleets
-// lists, each a process of its own unless Inside is set, so a fault in one
-// ends no other.
+// lists, each a loop in the Engine's own process, so placed that a fault in
+// one ends no other.
 type Workers struct {
-	// Program is the worker's program, by its full path, and Args what it
-	// runs a fleet with. Env is a fleet's worker's whole environment.
-	Program string
-	Args    func(Fleet) []string
-	Env     func(Fleet) []string
-	// Inside, when not nil, is a fleet's worker in this process, run in
-	// Program's place until its context ends, which carries the fleet's Env
-	// and its roster's folder: a step (kernel/step), so a panic in it is how
-	// that fleet's worker ended and no other's. nil runs Program.
-	Inside func(ctx context.Context, f Fleet) error
-	// Log, when not nil, is the file a run's stdout and stderr are appended
-	// to, its folder made, opened for each run and closed after it.
+	// Loop is a fleet's worker, run until its context ends, which carries
+	// the fleet's Env, its whole environment, and its roster's folder: a step
+	// (kernel/step), so a panic in it is how that fleet's worker ended and no
+	// other's. nil runs no worker.
+	Loop func(ctx context.Context, f Fleet) error
+	Env  func(Fleet) []string
+	// Log, when not nil, is the file a run's panic is written to with its
+	// stack, its folder made, opened for each run and closed after it.
 	Log func(Fleet) (string, error)
 	// Fleets is the list, read again each time Moved tells, and after Every
 	// whatever was told, for a move that was not. A nil Moved tells nothing.
@@ -72,7 +71,7 @@ type Workers struct {
 	Again, Grace time.Duration
 	// Most and Window bound a worker that keeps ending: Again doubles for
 	// each other end in Window, and one that ended Most times in it is
-	// held, said once, until its fleet is listed anew. Most 0 is no bound.
+	// held, said once, until its fleet is handed over again. Most 0 is no bound.
 	Most   int
 	Window time.Duration
 	// RestedAt is when the Engine's last run stopped by itself, where this
@@ -83,10 +82,14 @@ type Workers struct {
 	Say func(format string, a ...any)
 	// Keeping, when not nil, is told each listed fleet's keeping state.
 	Keeping *KeepingBook
-	// Ended, when not nil, is told each time a fleet's worker process
+	// Ended, when not nil, is told each time a fleet's worker
 	// returned, and how, before any run again: the Commands it took and did
 	// not answer are answered for it.
 	Ended func(f Fleet, why string)
+	// Ending, when not nil, is told as the workers are ended for good which
+	// fleets' have not ended yet, by name, and how long each has to: once
+	// they are all told to, again as some end, and with none at the last.
+	Ending func(fleets []string, within time.Duration)
 }
 
 // Engine is the Engine's host half, as cmd/skein wires it: the list of

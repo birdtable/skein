@@ -36,7 +36,7 @@ func TestACommandReadsItsFoldersInItsCallersEnvironment(t *testing.T) {
 		return in, nil
 	})
 	var read []string
-	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
+	swapRun(t, names.VerbStart, func(ctx context.Context, _ string, _ map[string]string) int {
 		folders, code := readFolders(ctx)
 		switcher, err := switcherIn(ctx)
 		if err != nil {
@@ -47,7 +47,7 @@ func TestACommandReadsItsFoldersInItsCallersEnvironment(t *testing.T) {
 	})
 	do := commandDo(&crew{Dirs: d}, "")
 	for _, home := range []string{one, two, own} {
-		c := spec.EngineCommand{Command: names.Start, Args: map[string]string{argConfig: d.Config, argRuntimeHome: home}}
+		c := spec.EngineCommand{Command: names.VerbStart, Args: map[string]string{argConfig: d.Config, argRuntimeHome: home}}
 		if home != own {
 			c.Env = map[string]string{homeVar: home, "SKEIN_CSWAP_DIR": home}
 		}
@@ -143,7 +143,7 @@ func TestAFoldersTrustIsReadInTheEnvironmentOfTheWorkThatAsks(t *testing.T) {
 
 // A Command that carries its caller's environment is still run by its
 // fleet's worker: work under it has no Engine's door for its fleet, in the
-// worker's own process as in a process of several fleets, and has one for
+// Engine's process, which holds several fleets, and has one for
 // another fleet's.
 //
 // What it costs when this fails: a command run inside a Command is handed to
@@ -159,7 +159,7 @@ func TestACommandInItsCallersEnvironmentIsStillItsFleetsWorkers(t *testing.T) {
 		return &crew{Dirs: d, Roster: &formation.Formation{Project: name}}
 	}
 	ran := 0
-	swapRun(t, names.Park, func(ctx context.Context, _ string, _ map[string]string) int {
+	swapRun(t, names.VerbPark, func(ctx context.Context, _ string, _ map[string]string) int {
 		ran++
 		if e, err := environ.From(ctx); err != nil || e.Get(homeVar) != home {
 			t.Errorf("the Command runs with %s=%q, %v; want its caller's, %q", homeVar, e.Get(homeVar), err, home)
@@ -172,7 +172,7 @@ func TestACommandInItsCallersEnvironmentIsStillItsFleetsWorkers(t *testing.T) {
 		}
 		return 0
 	})
-	c := spec.EngineCommand{Command: names.Park, Args: map[string]string{argConfig: d.Config, argRuntimeHome: home}, Env: map[string]string{homeVar: home}}
+	c := spec.EngineCommand{Command: names.VerbPark, Args: map[string]string{argConfig: d.Config, argRuntimeHome: home}, Env: map[string]string{homeVar: home}}
 	do := func(ctx context.Context) {
 		t.Helper()
 		if a := commandDo(&crew{Dirs: d}, "")(ctx, c); a.Declined != "" || a.Code != 0 {

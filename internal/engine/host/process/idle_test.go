@@ -101,8 +101,8 @@ func TestTheWorkersRoundsAreNoUseOfAFleetsDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	worker := door.WithAsker(context.Background(), door.WorkerAsker)
-	asker := door.WithAsker(context.Background(), "skein status")
+	worker := door.WithAsker(context.Background(), door.OwnWork)
+	asker := door.WithAsker(context.Background(), "skein agent")
 	for range 11 {
 		step(time.Minute)
 		if _, err := f.Rows(worker, "acme"); err != nil {

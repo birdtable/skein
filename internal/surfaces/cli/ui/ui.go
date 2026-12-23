@@ -44,8 +44,13 @@ func current() *look.Session {
 	return session.Load()
 }
 
-// Warn says something went wrong that the run went on past.
-func Warn(format string, a ...any) { WarnOn(current(), format, a...) }
+// Warn says something went wrong that the run went on past, once a run where
+// it folds its warnings (FoldWarnings).
+func Warn(format string, a ...any) {
+	if msg := plain(format, a); !repeated(msg) {
+		WarnOn(current(), "%s", msg)
+	}
+}
 
 // WarnOn is Warn through s, a fleet's own session.
 func WarnOn(s *look.Session, format string, a ...any) {

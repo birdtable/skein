@@ -47,23 +47,25 @@ hub = { kind = "lead", repo = "me/acme" }
 builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 `
 
-// up's dry run 0. The same plan applied starts exactly the agents it
-// showed, and a child waits for its parent.
+// a look at the plan and up's dry run both exit 0 and change nothing. The
+// same plan applied starts exactly the agents it showed, and a child waits
+// for its parent.
 //
 // What it costs when this fails: a look at the plan starts the fleet, or
 // the plan shown is not the plan done.
-func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
+func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // serial: it sets con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) {
+	if code != 0 {
 		t.Fatalf("plan: exit %d\n%s", code, out)
 	}
 	golden(t, "plan-two-agents.txt", scrub(out, stateRoot(t)...))
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "would write") || !strings.Contains(out, "skein up --apply") {
+	if code != 0 {
 		t.Fatalf("up: exit %d\n%s", code, out)
 	}
+	says(t, "up", out, "would start      hub", "would write", "dry run, nothing started")
 	if s := p.starts(); len(s) != 0 {
 		t.Fatalf("a dry run started %v", s)
 	}
@@ -73,17 +75,15 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 	if pd, _ := pluginDir(envDirs(t)); exists(pd) {
 		t.Fatal("a dry run wrote the plugin")
 	}
-	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) })
-	var pl plan.Plan
-	if code != 0 || json.Unmarshal([]byte(out), &pl) != nil || len(pl.Actions) != 2 || pl.Actions[1].Do != plan.Wait {
-		t.Errorf("--json: exit %d %s", code, out)
+	if pl, code := keptPlan(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || len(pl.Actions) != 2 || pl.Actions[1].Do != plan.Wait {
+		t.Errorf("its plan: exit %d %+v", code, pl)
 	}
 
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
 	con.SetDryRun(false)
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || strings.Join(p.starts(), " ") != "hub" || !strings.Contains(out, "started 1, 1 queued") {
+	if code != 0 || strings.Join(p.starts(), " ") != "hub" || !strings.Contains(out, "1 started, 1 queued") {
 		t.Fatalf("apply: exit %d %v\n%s", code, p.starts(), out)
 	}
 	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "started hub: declared, not running") || !strings.Contains(got, "queued builder: waits for its parent hub") {
@@ -108,7 +108,7 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 
 	p.session(t, map[string]string{"hub": "idle"})
 	out, code = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(out, "would start      builder") || !strings.Contains(out, "leave        hub") {
+	if code != 0 || !strings.Contains(out, "would start      builder") || !strings.Contains(out, "leave        hub") {
 		t.Errorf("hub at its prompt: exit %d\n%s", code, out)
 	}
 	_, _ = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
@@ -119,7 +119,7 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 }
 
 // T-105, R4 through the commands: above the cap a start is queued with
-// the cap and the count, refused for start; an unreadable launcher
+// the cap and the count, start too; an unreadable launcher
 // fails the plan; a missing folder fails the start and logs it.
 //
 // What it costs when this fails: a start goes ahead above the cap, an unreadable launcher plans as if it were fine, or a missing folder starts and is not logged (R4).
@@ -140,11 +140,11 @@ b = { kind = "builder", repo = "me/acme" }
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "b"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "b is queued 1st: cap 1 reached") {
+	if code != 0 || !strings.Contains(out, "b   queued 1st: cap 1 reached") {
 		t.Errorf("start b: exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "a"}) })
-	if code != 0 || !strings.Contains(out, "a is "+"unknown") && !strings.Contains(out, "a is ") {
+	if code != 0 || !strings.Contains(out, "a   already running, starting.  talk to it: skein agent attach a") {
 		t.Errorf("start a, running: exit %d\n%s", code, out)
 	}
 	p.fake.Fail["listall"] = errors.New("no server")
@@ -158,7 +158,7 @@ b = { kind = "builder", repo = "me/acme" }
 		says string
 	}{
 		{StartOptions{File: p.file, Name: "nobody"}, ending.Code(ending.Usage), "declares no agent called nobody"},
-		{StartOptions{File: p.file, Name: "builder"}, ending.Code(ending.Usage), "builder is a kind: skein run builder"},
+		{StartOptions{File: p.file, Name: "builder"}, ending.Code(ending.Usage), "builder is a kind: skein agent run builder"},
 		{StartOptions{File: p.file, Name: "a", Branch: "x"}, ending.Code(ending.Failed), "waits for skein to make worktrees"},
 	} {
 		if out, code := capture(t, func() int { return Start(c.o) }); code != c.code || !strings.Contains(out, c.says) {
@@ -181,6 +181,21 @@ b = { kind = "builder", repo = "me/acme" }
 	}
 }
 
+// The plan of a fleet, which skein fleet start --dry-run prints, ends on what
+// it left undone, as every dry run does, and starts nothing.
+//
+// What it costs when this fails: a person who previewed a start is left on a
+// warning, not told that nothing ran, and the README shows a line skein does
+// not print.
+func TestAFleetsPlanEndsOnWhatItLeftUndone(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	dryRun(t, true)
+	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 0 || !strings.HasSuffix(strings.TrimSpace(out), "done       dry run, nothing started") || len(p.starts()) != 0 {
+		t.Errorf("the plan: exit %d, %d started, want it to end on what it left undone:\n%s", code, len(p.starts()), out)
+	}
+}
+
 // The memory guard and the machine cap through the commands: machine.toml's
 // [memory] floor holds a start with the reading named, and its cap counts
 // another project's sessions.
@@ -196,7 +211,7 @@ func TestTheMachineHoldsAStart(t *testing.T) {
 		return machine.Info{Available: &a, Disk: roomyDisk}
 	})
 	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(out, "memory: 150 MiB short of the 6G floor") {
+	if code != 0 || !strings.Contains(out, "memory: 150 MiB short of the 6G floor") {
 		t.Errorf("memory: exit %d\n%s", code, out)
 	}
 	swap(t, &MachineInfo, func(string) machine.Info { a := int64(60 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
@@ -269,7 +284,7 @@ hub = { kind = "lead", repo = "me/acme" }
 		}
 	}
 	con.SetDryRun(true)
-	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
+	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != 0 || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
 		t.Errorf("dry, full: %d\n%s", code, out)
 	}
 }
@@ -360,7 +375,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	// G-624: a command chose its home; a refused stop leaves that as it is
 	commandBinding(t, r.Session)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "left running: 1 changed path not committed (R3)") || closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not stopped: unsaved work\n            1 changed path not committed\n") || closes() != 0 {
 		t.Fatalf("dirty: exit %d closes %d\n%s", code, closes(), out)
 	}
 	wantAccountBy(t, bound.AccountByCommand)
@@ -404,8 +419,8 @@ builder = { kind = "builder", repo = "me/acme" }
 // running when refused.
 func holdSaid(t *testing.T, out, name string, down bool) {
 	t.Helper()
-	isDown := strings.Contains(out, "held "+name+" down: a running watch leaves it down until skein up --apply\n")
-	isUp := strings.Contains(out, name+" is not closed, and is held: once it ends, a running watch leaves it down until skein up --apply")
+	isDown := strings.Contains(out, "held "+name+" down: a running watch leaves it down until skein fleet start\n")
+	isUp := strings.Contains(out, name+" is not closed, and is held: once it ends, a running watch leaves it down until skein fleet start")
 	if isDown != down || isUp == down {
 		t.Errorf("%s's hold, down %v:\n%s", name, down, out)
 	}
@@ -448,7 +463,7 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	// B-330: the hold is said per outcome: hub down, builder still running
-	if !strings.Contains(out, "held hub down: a running watch leaves it down until skein up --apply\n") ||
+	if !strings.Contains(out, "held hub down: a running watch leaves it down until skein fleet start\n") ||
 		!strings.Contains(out, "builder is not closed, and is held: once it ends") || strings.Contains(out, "held builder, hub") {
 		t.Errorf("the holds:\n%s", out)
 	}
@@ -485,7 +500,7 @@ func TestStopTakesANameAllOrATeam(t *testing.T) {
 	}
 }
 
-// T-108, setup: a dry run writes nothing and says what it would; --apply
+// T-108, setup: a dry run writes nothing and says what it would;
 // writes the plugin, whose hooks.json is a golden, and the launchd agent,
 // and prints no trust step, since a start trusts its folders, and never a git line:
 // the clone and an agent's worktree are made by its start (G-604, G-605); a
@@ -498,14 +513,14 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	pd, _ := pluginDir(envDirs(t))
 	if code != 0 || exists(pd) || !strings.Contains(out, "would write") || strings.Contains(out, "gh repo clone") ||
 		strings.Contains(out, "worktree add") || strings.Contains(out, "trust it once") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	con.SetDryRun(false)
-	if _, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); code != 0 {
+	if _, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) }); code != 0 {
 		t.Fatal(code)
 	}
 	b, err := os.ReadFile(filepath.Join(pd, "hooks", "hooks.json"))
@@ -521,7 +536,7 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
 	_ = os.MkdirAll(filepath.Join(p.home, "repos", "me", "acme", ".git"), 0o700)
-	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, _ = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	if strings.Contains(out, "write      "+pd) || strings.Contains(out, "gh repo clone") || strings.Contains(out, "worktree add") {
 		t.Errorf("a second setup:\n%s", out)
 	}
@@ -544,7 +559,7 @@ func TestSetupNamesTheTrustStepOnlyWithTrustFoldersOff(t *testing.T) { //nolint:
 		swap(t, &skeinPath, func() string { return bin })
 		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 		dryRun(t, true)
-		out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+		out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 		clone := filepath.Join(p.home, "repos", "me", "acme")
 		want := "trust it once: claude in " + clone + ", accept the dialog, then /exit"
 		if got := strings.Count(out, "trust it once"); code != 0 || (off && (got != 1 || !strings.Contains(out, want))) || (!off && got != 0) {
@@ -572,7 +587,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	docs := filepath.Join(p.home, "repos", "me", "docs")
 	if want := "make " + notes + " (add_dirs of builder)"; code != 0 || strings.Count(out, want) != 1 {
 		t.Errorf("setup lacks %q once: exit %d\n%s", want, code, out)
@@ -589,7 +604,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	for _, d := range []string{filepath.Join(docs, ".git"), filepath.Join(p.home, "repos", "me", "acme", ".git"), notes} {
 		_ = os.MkdirAll(d, 0o700)
 	}
-	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "add_dirs") {
+	if out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) }); strings.Contains(out, "add_dirs") {
 		t.Errorf("setup, every folder there:\n%s", out)
 	}
 	if out, _ := capture(t, func() int { return Check(p.file) }); strings.Contains(out, "add_dirs") {
@@ -604,8 +619,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 // What it costs when this fails: skein job runs two heavy jobs at once, loses a command's exit status, or runs a job machine.toml does not name.
 func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	mt := filepath.Join(envDirs(t).Config, "machine.toml")
-	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
+	mt := machineFile(t)
 	out, _ := capture(t, func() int { return Job(envDirs(t), JobOptions{}) })
 	if !strings.Contains(out, "no [jobs]") {
 		t.Errorf("no jobs:\n%s", out)
@@ -634,19 +648,14 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	}
 }
 
-// T-82 through up --apply --watch: a round at once, then one when
+// T-82 through the Engine's worker: a round at once, then one when
 // the ledger changes, each logged as a watch line with its trigger, until
-// the context ends; --watch without --apply is refused.
+// the context ends.
 //
-// What it costs when this fails: the watch misses a change to the ledger, or
-// runs without --apply.
-func TestUpWatchesUntilInterrupted(t *testing.T) {
+// What it costs when this fails: the watch misses a change to the ledger.
+func TestAWatchRunsUntilInterrupted(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
-	dryRun(t, true)
-	if _, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); code != ending.Code(ending.Usage) {
-		t.Errorf("dry watch: %d", code)
-	}
-	con.SetDryRun(false)
+	dryRun(t, false)
 	fl, code := openFleet(envDirs(t), p.file)
 	if fl == nil {
 		t.Fatal(code)
@@ -897,8 +906,8 @@ builder = { kind = "builder", repo = "me/acme" }
 	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder"}) }); code != 0 || !strings.Contains(out, "builder's pane is closed") {
 		t.Errorf("a dead pane's stop: exit %d\n%s", code, out)
 	}
-	// G-200: the stop holds it down until up --apply releases it
-	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein stop at") {
+	// G-200: the stop holds it down until up releases it
+	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein agent stop at") {
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
 	held := holdsOf(envDirs(t), "acme")
@@ -917,13 +926,13 @@ builder = { kind = "builder", repo = "me/acme" }
 	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
 		return &phase.Fake{Err: errors.New("404")}, nil
 	})
-	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "the phase could not be read") {
+	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "the phase could not be read") {
 		t.Errorf("phase unread: exit %d\n%s", code, out)
 	}
 	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
 		return &phase.Fake{Body: []byte(`{"phase": "paused", "decision": "ruling 12"}`)}, nil
 	})
-	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "phase paused (ruling 12) allows no builder") {
+	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "phase paused (ruling 12) allows no builder") {
 		t.Errorf("phase paused: exit %d\n%s", code, out)
 	}
 	// Plan read paused and cached it. With the remote unread, plan falls back to that
@@ -967,9 +976,6 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	if _, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout", Branch: "x"}) }); code != ending.Code(ending.Failed) {
 		t.Errorf("--branch: %d", code)
-	}
-	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true}) }); code != ending.Code(ending.Usage) || len(p.starts()) != 0 {
-		t.Errorf("--apply --json printed the plan and started nothing, with exit 0; it is refused: exit %d %v\n%s", code, p.starts(), out)
 	}
 	p.fake.Hold("acme", "builder")
 	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "no session id is known") {
@@ -1080,7 +1086,7 @@ func TestAnAgentInBypassKeepsSkeinsGuards(t *testing.T) {
 	p := newProject(t, roster)
 	p.worktree(t, "hub")
 	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "hub runs in bypassPermissions: no permission prompts") || strings.Contains(out, "refused") {
+	if code != 0 || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "hub runs in bypassPermissions: no permission prompts") || strings.Contains(out, "refused") {
 		t.Fatalf("plan: exit %d\n%s", code, out)
 	}
 	if out, _ := capture(t, func() int { return Doctor(DoctorOptions{File: p.file}) }); !strings.Contains(out, "hub runs in bypassPermissions: no permission prompts") {
@@ -1131,7 +1137,7 @@ func TestAnAgentInBypassKeepsSkeinsGuards(t *testing.T) {
 // filled), so the ledger alone reads it stopped unexpectedly. While the
 // process its binding names runs, up leaves it and says why; once that
 // process has ended, up still leaves it, since it belongs to whoever
-// adopted it, and only skein start hub starts it again.
+// adopted it, and only skein agent start hub starts it again.
 //
 // What it costs when this fails: the watch resumes the operator's live hub
 // conversation in a second process.
@@ -1148,10 +1154,9 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 	}
 	up := func() map[string]plan.Action {
 		t.Helper()
-		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) })
-		var pl plan.Plan
-		if code != 0 || json.Unmarshal([]byte(out), &pl) != nil {
-			t.Fatalf("up: exit %d\n%s", code, out)
+		pl, code := keptPlan(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+		if code != 0 {
+			t.Fatalf("up: exit %d\n%+v", code, pl)
 		}
 		by := map[string]plan.Action{}
 		for _, a := range pl.Actions {
@@ -1172,9 +1177,8 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 	if a := up()["hub"]; a.Do != plan.Leave || !strings.Contains(a.Reason, "adopted") {
 		t.Errorf("the adopted hub's process ended: %+v", a)
 	}
-	out, _ := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) })
-	if !strings.Contains(out, `"reason": "adopted, not running; fresh: its session `) {
-		t.Errorf("skein start hub does not start it:\n%s", out)
+	if pl, _ := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); len(pl.Actions) == 0 || !strings.HasPrefix(pl.Actions[0].Reason, "adopted, not running; fresh: its session ") {
+		t.Errorf("skein agent start hub does not start it:\n%+v", pl)
 	}
 }
 
@@ -1368,7 +1372,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	beside := filepath.Join(filepath.Dir(fleet), "acme")
 	git(t, "", "init", "-q", beside)
 	git(t, beside, "remote", "add", "origin", "git@github.com:me/acme.git")
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	flat := strings.Join(strings.Fields(out), " ")
 	want := fmt.Sprintf("suggested: your clone %s is me/acme; to hang its worktrees off it and clone nothing, add to machine.toml's [clones]: %q = %q", beside, "me/acme", beside)
 	if code != 0 || !strings.Contains(flat, want) || strings.Contains(out, "gh repo clone") {
@@ -1384,7 +1388,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(fmt.Sprintf("[clones]\n%q = %q\n", "me/acme", beside)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, code = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	if code != 0 || strings.Contains(out, "gh repo clone") || strings.Contains(out, "trust it once") || strings.Contains(out, "suggested") ||
 		strings.Contains(out, "worktree add") {
 		t.Errorf("with [clones]: exit %d, want no clone and no worktree line:\n%s", code, out)
@@ -1455,7 +1459,7 @@ func TestStopTakesSeveralNamesAndChecksEachOnItsOwn(t *testing.T) {
 	}
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Names: []string{"hub", "builder"}}) })
-	if code != 0 || !strings.Contains(out, "skein stop hub builder --apply") {
+	if code != 0 || !strings.Contains(out, "dry run, nothing asked") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	dryRun(t, false)

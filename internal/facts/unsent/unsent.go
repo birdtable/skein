@@ -34,6 +34,19 @@ const (
 // removes it, for once e's row is written. An event of no project has no
 // rows, and no file.
 func Hold(state string, e spec.SpoolEvent) (sent func(), err error) {
+	return hold(state, e, e.ID)
+}
+
+// HoldTurnEnd keeps the end of a turn in the one file its session has for it,
+// written over by the next, so the turns that end with no Engine make no pile.
+// The event keeps its own id.
+func HoldTurnEnd(state string, e spec.SpoolEvent) error {
+	_, err := hold(state, e, "turn-end")
+	return err
+}
+
+// hold is Hold in the file named for e's session and name.
+func hold(state string, e spec.SpoolEvent, name string) (sent func(), err error) {
 	if e.Project == "" {
 		return func() {}, nil
 	}
@@ -48,7 +61,7 @@ func Hold(state string, e spec.SpoolEvent) (sent func(), err error) {
 	if err != nil {
 		return func() {}, err
 	}
-	path := filepath.Join(dir, url.QueryEscape(e.Session)+","+url.QueryEscape(e.ID)+ending)
+	path := filepath.Join(dir, url.QueryEscape(e.Session)+","+url.QueryEscape(name)+ending)
 	if err := write.File(path, b, write.Mode(0o600), write.NoSync()); err != nil {
 		return func() {}, err
 	}
@@ -111,9 +124,11 @@ func Sessions(state, project string) (map[string]bool, error) {
 }
 
 // held is the names of the events' files in dir, none where it is not there.
+// A file where the folder goes is an error: Windows reports listing one as
+// not there.
 func held(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) && !isFile(dir) {
 		return nil, nil
 	}
 	if err != nil {
@@ -127,6 +142,11 @@ func held(dir string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // TakeIn gives put each unsent event of every project under state as its

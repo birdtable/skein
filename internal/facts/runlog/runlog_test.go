@@ -135,7 +135,7 @@ func TestProvenTree(t *testing.T) {
 		{"task check, less than verify", "3f3f3f3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			v, ok := ProvenTree(vs, c.tree)
+			v, ok := ProvenTree(vs, c.tree, owed())
 			if ok != c.want {
 				t.Fatalf("ProvenTree(%q) = %v, want %v", c.tree, ok, c.want)
 			}
@@ -145,12 +145,12 @@ func TestProvenTree(t *testing.T) {
 		})
 	}
 	failed := slices.Concat(vs, vsOf("E2E (e2e): failed #217 at a36f13f — tree d94de7d: race timed out", ""))
-	if _, ok := ProvenTree(failed, tree); ok {
+	if _, ok := ProvenTree(failed, tree, owed()); ok {
 		t.Error("a later failed verdict naming the tree still counts as proven")
 	}
 	// a retake of a failed tree proves nothing: one proof per tree
 	again := slices.Concat(failed, vsOf("E2E (e2e): proven #217 at a36f13f — tree d94de7d: make verify, again", ""))
-	if _, ok := ProvenTree(again, tree); ok {
+	if _, ok := ProvenTree(again, tree, owed()); ok {
 		t.Error("a retake of a failed tree counts as a proof")
 	}
 }
@@ -186,12 +186,12 @@ func TestProvenTreeReadsE2EsRealLines(t *testing.T) {
 		{"e5e5e5e", false},
 		{"f6f6f6f", false},
 	} {
-		if _, ok := ProvenTree(vs, c.tree); ok != c.want {
+		if _, ok := ProvenTree(vs, c.tree, owed()); ok != c.want {
 			t.Errorf("ProvenTree(%s) = %v, want %v", c.tree, ok, c.want)
 		}
 	}
 	failed := append(slices.Clone(vs), vsOf("E2E (e2e): failed v0.1.1 at 8fd0166 — tree 5812c024: race timed out", "")...)
-	if _, ok := ProvenTree(failed, "5812c024e12cb60ab5a18805cb38e32f4dbb54d7"); ok {
+	if _, ok := ProvenTree(failed, "5812c024e12cb60ab5a18805cb38e32f4dbb54d7", owed()); ok {
 		t.Error("a later failed verdict for the tree still counts as proven")
 	}
 }
@@ -228,13 +228,13 @@ func TestProvenTreeReadsALinuxBoxsProof(t *testing.T) {
 		{"a tree one byte off", "1a1a1a2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, ok := ProvenTree(vs, c.tree); ok != c.want {
+			if _, ok := ProvenTree(vs, c.tree, owed()); ok != c.want {
 				t.Fatalf("ProvenTree(%q) = %v, want %v", c.tree, ok, c.want)
 			}
 		})
 	}
 	failed := slices.Concat(vs, vsOf("E2E (e2e): failed #884 at 1111111 — tree 1a1a1a1: race timed out", ""))
-	if _, ok := ProvenTree(failed, "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"); ok {
+	if _, ok := ProvenTree(failed, "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", owed()); ok {
 		t.Error("a later failed verdict naming the tree still counts as proven")
 	}
 }

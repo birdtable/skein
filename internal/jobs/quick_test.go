@@ -7,12 +7,41 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 )
 
-// Quick holds a go test of at most the job's named packages, and nothing that
-// reaches the tree or loads the machine for long.
+// A job's quick rules are its quick runs, less those a quick_except names,
+// each read as one simple command: a chain with a quick run in it is not one.
+// With quick set, quick_packages counts nothing.
 //
 // What it costs when this fails: a heavy run takes no slot and loads the
 // machine, or a quick one queues for minutes.
-func TestQuickIsAFewPackagesOfGoTest(t *testing.T) {
+func TestQuickIsWhatTheJobsRulesName(t *testing.T) {
+	t.Parallel()
+	j := machine.Job{QuickPackages: 3, Quick: []string{"Bash(npm test -- *)", "Bash(cargo test *)"}, QuickExcept: []string{"Bash(npm *--all*)", "Bash(cargo test)"}}
+	for _, c := range []struct {
+		argv []string
+		want bool
+	}{
+		{[]string{"npm", "test", "--", "a.test.ts"}, true},
+		{[]string{"cargo", "test", "one"}, true},
+		{[]string{"sh", "-c", "npm test -- a.test.ts"}, true},
+		{[]string{"npm", "test", "--", "--all"}, false},
+		{[]string{"cargo", "test"}, false},
+		{[]string{"npm", "run", "gates"}, false},
+		{[]string{"sh", "-c", "npm test -- a.test.ts && npm run gates"}, false},
+		{[]string{"sh", "-c", "cd ../x && npm test -- a.test.ts"}, false},
+		{[]string{"go", "test", "./a"}, false}, // quick_packages would hold it
+	} {
+		if got := Quick(j, c.argv); got != c.want {
+			t.Errorf("Quick(%q) = %v, want %v", c.argv, got, c.want)
+		}
+	}
+}
+
+// quick_packages, read until v0.7, holds a go test of at most the job's named
+// packages, and nothing that reaches the tree or loads the machine for long.
+//
+// What it costs when this fails: a heavy run takes no slot and loads the
+// machine, or a quick one queues for minutes.
+func TestQuickPackagesIsAFewPackagesOfGoTest(t *testing.T) {
 	t.Parallel()
 	j := machine.Job{QuickPackages: 3}
 	for _, c := range []struct {
@@ -40,6 +69,6 @@ func TestQuickIsAFewPackagesOfGoTest(t *testing.T) {
 		}
 	}
 	if Quick(machine.Job{}, strings.Fields("go test ./a")) {
-		t.Error("a job with no quick_packages has no quick run")
+		t.Error("a job with no quick and no quick_packages has a quick run")
 	}
 }

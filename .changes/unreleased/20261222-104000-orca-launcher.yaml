@@ -1,0 +1,2 @@
+body: '- `launcher = "orca"` runs an agent as a terminal in Orca, the desktop app. Orca must be running and must know the repo (`orca repo add --path <main clone>`): skein opens no app and adds nothing to it, and a start that needs either says so. A terminal skein did not make is never typed into or closed, and while Orca does not answer its agents are unread and nothing starts in their place. We have tried it briefly with two agents, on Windows only.'
+time: 2026-12-22T10:40:00.000000+00:00

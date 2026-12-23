@@ -41,7 +41,7 @@ Nothing is refused: doctor warns, and a start goes ahead.
 
 ## Turn systemd on
 
-The Engine, `skein-engine`, runs as a systemd user unit, which `skein up --apply --watch`
+The Engine, `skein-engine`, starts at login as a systemd user unit, which `skein engine enable`
 installs, and WSL has systemd off until you ask. `skein doctor` says `systemd is off: the
 Engine's user unit cannot be installed` until you add this to `/etc/wsl.conf`, a file only
 root may edit:
@@ -53,11 +53,10 @@ systemd=true
 
 Then run `wsl.exe --shutdown` in Windows and open the distro's shell again.
 
-Without systemd there is no login service to keep the Engine up. `skein up`, `start`, `run`,
-`park` and `send` start the `skein-engine` beside `skein` where the Engine does not answer, as
+Without systemd there is no login service to keep the Engine up. `skein fleet start`, `skein agent start`, `skein agent run`,
+`skein agent pause` and `skein agent send` start the `skein-engine` beside `skein` where the Engine does not answer, as
 on any machine with no unit installed ([How skein works](how-it-works.md#the-engine)), and it
-runs until it is stopped or the distro stops. `skein up --apply --watch` hands it the fleet and
-says the Engine runs in a terminal; to watch it there, start `skein-engine` in a shell of its
+runs until it is stopped or the distro stops. To watch it in a terminal, start `skein-engine` in a shell of its
 own, such as a tmux window, where it runs until Ctrl+C. Nothing starts it again when the distro
 starts: the next of those commands does.
 
@@ -89,7 +88,8 @@ needs nothing from you: sessions started after the upgrade carry no mark.
 CLAUDE_CONFIG_DIR`, because a tmux session inherits its server's environment. psmux hands
 a session the environment of the command that made it, so where the machine has no `env`
 skein leaves those words out and takes the variable out of the environment it runs tmux
-in.
+in. The words that keep a session's files from being group-writable (`umask g-w,o-w`,
+[commands.md](./commands.md)) are left out on Windows too, where a folder has no such bits.
 
 **A session with no label is listed by its name alone.** tmux prints the empty labels'
 tabs and psmux v3.4.0 does not. skein reads the short line as a session it did not start,
@@ -134,7 +134,7 @@ skein's own file with a marker beside it, `.gh.exe.skein`. Other POSIX shells on
 mount a drive elsewhere (`/cygdrive/c`, `/mnt/c`), and skein does not write the folder their
 way.
 
-**`skein open` prints a line for the shell you ran it from**: PowerShell, `cmd` or Git Bash,
+**Where `skein agent attach` prints a line, it is for the shell you ran it from**: PowerShell, `cmd` or Git Bash,
 as read from the processes above skein. Where the command needs a variable set first and the
 shell has no `env`, the line says so in words.
 
@@ -144,7 +144,7 @@ shell has no `env`, the line says so in words.
   session of the console that started it ends. Start it from a shell with a clean
   environment: a session inherits what that shell had.
 - **A shell in a job that lets nothing leave it starts no Engine and no session.** Sessions
-  outlive the Engine and its worker because each is started outside their Windows jobs. Some
+  outlive the Engine because each is started outside their Windows jobs. Some
   hosts, a CI runner among them, hold what they start in a job that forbids that, and skein
   then starts nothing and says so. Use a terminal window opened from the Start menu.
 - **The gate reads no PowerShell line**, so it refuses every PowerShell tool call. Agents

@@ -12,7 +12,7 @@ package record
 // no key of the rest.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits, probe_runs, host_timers, host_queue, machine_room, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
+// ci_waits, probe_runs, app_looks, host_timers, host_queue, machine_room, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -110,6 +110,14 @@ func init() {
 			{Name: "output", Type: Text, Note: "what that run wrote, redacted and capped"},
 			{Name: "unread", Type: Integer, Check: "unread >= 0", Note: "runs in a row that could not be read"},
 			{Name: "why", Type: Text, Note: "why the last of them could not"},
+		},
+	})
+	Register(Table{
+		Name: "app_looks", Kind: Live, PrimaryKey: []string{"project"},
+		Note: "when a person last looked at the fleet in the app, so it says what happened since",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "looked_at", Type: Time, Note: "when the reading they left was made; it only moves forward"},
 		},
 	})
 	Register(Table{

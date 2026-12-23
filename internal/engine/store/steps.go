@@ -100,7 +100,7 @@ var engineRunsStep4 = []string{ //nolint:gochecknoglobals // the step's statemen
 // laterTables are the live tables a step after the first makes, each by the
 // version of its step: a table the record gained after v0.4.0, kept out of
 // step 1 so that step stays as v0.4.0 made it.
-var laterTables = map[string]int{"probe_runs": 2} //nolint:gochecknoglobals // the record's data, read only
+var laterTables = map[string]int{"probe_runs": 2, "app_looks": 3} //nolint:gochecknoglobals // the record's data, read only
 
 // madeAtStep is the version of the step that makes the live table name: 1,
 // unless laterTables says another.
@@ -150,11 +150,13 @@ func steps(sc scope) ([]migrate.Step, error) {
 			migrate.Step{Version: 4, Statements: engineRunsStep4})
 	}
 	if sc == fleetScope {
-		later, err := liveTables(sc, 2)
-		if err != nil {
-			return nil, err
+		for v := 2; v <= 3; v++ {
+			later, err := liveTables(sc, v)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, migrate.Step{Version: v, Statements: later})
 		}
-		out = append(out, migrate.Step{Version: 2, Statements: later})
 	}
 	built, _ := strconv.Atoi(stepsBuilt) //nolint:errcheck // a build that links none, or no number, has the record's steps alone
 	for v := out[len(out)-1].Version + 1; v <= built; v++ {

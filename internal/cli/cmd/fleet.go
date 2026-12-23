@@ -61,6 +61,9 @@ type crew struct {
 	// focus is the command's last read of the operator's focus (mailbox).
 	focus talk.Taken
 	found account.Found
+	// unheld is a stop's hold not made, no Engine having run here to keep one or
+	// to make a round (holdStopped).
+	unheld bool
 	// report is the status the world was read from, with its runtime readings.
 	report  StatusReport
 	budgets budgetsKept
@@ -79,11 +82,16 @@ type crew struct {
 	// planted is the fault a test plants in this fleet's rounds
 	// (loop.PlantedFault), nil for none.
 	planted func(context.Context)
+	// roundLimit is that fault's own limit for a round (loop.PlantedLimit),
+	// 0 for [engine] round_limit.
+	roundLimit time.Duration
 	// restedAt is when the Engine stopped by itself, where fl's worker is
-	// its first since, zero else (rested.go), and ended is told how each of
-	// its rounds ended, nil for nobody (RoundEnded).
+	// its first since, zero else (rested.go).
 	restedAt time.Time
-	ended    func(spec.EngineRound)
+	// tree is the agents a fleet start or stop of an agent acts on, its own
+	// tree, its of nil for every one, and treeNote the plan's note that says so (keepToTree).
+	tree     askedFor
+	treeNote string
 }
 
 // openFleet reads the project at file: its config, kept while its files

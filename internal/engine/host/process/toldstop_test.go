@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,10 +36,14 @@ func tellStop(t *testing.T, addr string) {
 	}
 }
 
+// waitHeader marks the wait for a Command, so the engine's door says when it
+// holds it (Config.OwnCall).
+const waitHeader = "Test-Waits"
+
 // waitsForACommand asks the engine at addr for acme's next Command, as its
-// worker does, asking told once the engine has answered one ask, and returns
-// when the engine answers or cuts the next, or ctx ends.
-func waitsForACommand(ctx context.Context, addr string, asking func()) {
+// worker does, and returns when the engine answers or cuts the second ask,
+// which is marked with waitHeader, or ctx ends.
+func waitsForACommand(ctx context.Context, addr string) {
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return dial.Local(ctx, addr)
 	}}}
@@ -47,14 +53,16 @@ func waitsForACommand(ctx context.Context, addr string, asking func()) {
 		if err != nil {
 			return
 		}
+		if kept {
+			req.Header.Set(waitHeader, "yes")
+		}
 		if res, err := client.Do(req); err == nil {
 			_, _ = io.Copy(io.Discard, res.Body)
 			_ = res.Body.Close()
 		}
 	}
 	get(false) // answered at once: the fleet is kept
-	asking()
-	get(true) // held open until there is a Command
+	get(true)  // held open until there is a Command
 }
 
 // A person's stop tells the workers to end as it is taken, not once the door
@@ -70,6 +78,14 @@ func TestAPersonsStopEndsTheWorkersBeforeTheDoorCutsTheirCalls(t *testing.T) {
 	at, asking, first := make(chan string, 1), make(chan struct{}), make(chan string, 1)
 	kept := make(chan spec.EngineStop, 1)
 	addr, _ := engine(t, Config{
+		// the door asks this of a call it has in hand, so a stop told after
+		// it can't close the door before the wait has reached it
+		OwnCall: func(h http.Header) bool {
+			if h.Get(waitHeader) != "" {
+				close(asking)
+			}
+			return false
+		},
 		Stopped: func(s spec.EngineStop) error {
 			if s.Reason != "" {
 				kept <- s
@@ -77,13 +93,13 @@ func TestAPersonsStopEndsTheWorkersBeforeTheDoorCutsTheirCalls(t *testing.T) {
 			return nil
 		},
 		Workers: spec.Workers{
-			Inside: func(ctx context.Context, _ spec.Fleet) error {
+			Loop: func(ctx context.Context, _ spec.Fleet) error {
 				call, hangUp := context.WithCancel(context.WithoutCancel(ctx))
 				defer hangUp()
 				cut := make(chan struct{})
 				go func() {
 					defer close(cut)
-					waitsForACommand(call, <-at, func() { close(asking) })
+					waitsForACommand(call, <-at)
 				}()
 				<-ctx.Done()
 				select {
@@ -121,5 +137,59 @@ func TestAPersonsStopEndsTheWorkersBeforeTheDoorCutsTheirCalls(t *testing.T) {
 		}
 	case <-time.After(time.Minute):
 		t.Fatal("the engine did not end within a minute of the stop")
+	}
+}
+
+// While a stop waits for a worker, the Engine's record names its fleet and
+// how long it has, which is all a command can read with the socket closed;
+// once the run has ended the record names none.
+//
+// What it costs when this fails: skein engine stop gives up 10 s into a
+// worker's 30, and says the Engine did not stop.
+func TestAStopLeavesWhichWorkerItWaitsFor(t *testing.T) {
+	t.Parallel()
+	runs, waits := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	kept := make(chan spec.EngineStop, 1)
+	addr, _ := engine(t, Config{
+		Stopped: func(s spec.EngineStop) error {
+			switch {
+			case s.Reason != "":
+				kept <- s
+			case slices.Equal(s.Ending, []string{"acme"}) && s.Within >= 10*time.Second:
+				once.Do(func() { close(waits) })
+			}
+			return nil
+		},
+		Workers: spec.Workers{
+			Loop: func(ctx context.Context, _ spec.Fleet) error {
+				close(runs)
+				<-ctx.Done()
+				<-waits // it ends only once the record says it is waited for
+				return nil
+			},
+			Env:   func(spec.Fleet) []string { return nil },
+			Every: time.Hour, Again: time.Hour, Grace: 10 * time.Second,
+		},
+	})
+	owns(t, addr, "acme", roster(t, "skein.toml"))
+	select {
+	case <-runs:
+	case <-time.After(time.Minute):
+		t.Fatal("acme's worker did not run within a minute")
+	}
+	tellStop(t, addr)
+	select {
+	case <-waits:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no record named acme's worker as waited for")
+	}
+	select {
+	case s := <-kept:
+		if len(s.Ending) != 0 || s.Within != 0 {
+			t.Errorf("the ended run's record still waits for %v", s.Ending)
+		}
+	case <-time.After(time.Minute):
+		t.Fatal("the engine did not end within a minute of its worker")
 	}
 }

@@ -1,0 +1,3 @@
+body: |-
+  - In skein's terminal app, `/` on the Fleets screen opens a filter over every fleet's agents. Each letter narrows it by name, a row shows the agent and its fleet, and the bottom line names the command for the fleet under the selection. ↵ opens the agent and esc goes back.
+time: 2026-12-10T15:30:00.000000+01:00

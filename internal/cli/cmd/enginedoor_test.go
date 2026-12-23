@@ -20,6 +20,7 @@ type fakeDoor struct {
 	own, letGo  []string
 	ownErr, err error
 	owned       []spec.EngineFleet
+	refused     map[string]string
 	// sent is each Command handed to it; applied, where set, is what its
 	// worker did with one, and with none set it has no worker; applyErr is
 	// a Command sent whose answer failed.
@@ -56,7 +57,7 @@ func (f *fakeDoor) Fleets(context.Context) (spec.EngineFleets, error) {
 	if f.upAt == 0 {
 		return spec.EngineFleets{}, spec.ErrEngineDown
 	}
-	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: f.owned}, nil
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: f.owned, Refused: f.refused}, nil
 }
 
 func (f *fakeDoor) Up(context.Context) error {
@@ -96,6 +97,9 @@ type fakeEngineUnit struct {
 	startErr error
 	starts   int
 	door     *fakeDoor
+	manager  spec.ServiceManager
+	wrote    string
+	differs  bool
 }
 
 func (f *fakeEngineUnit) EngineLabel() string { return "dev.skein.engine" }
@@ -108,6 +112,31 @@ func (f *fakeEngineUnit) UnitPath(_, path string, _ ...string) string { return p
 
 func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error) {
 	return f.job, f.stateErr
+}
+
+func (f *fakeEngineUnit) UnitFile(label string) (string, error) {
+	return "/box/" + label + ".plist", nil
+}
+
+func (f *fakeEngineUnit) Unit(spec.ServiceUnit) []byte { return nil }
+
+func (f *fakeEngineUnit) UnitHolds(string, []byte) bool { return !f.differs }
+
+func (f *fakeEngineUnit) Install(context.Context, spec.ServiceUnit) error {
+	f.wrote += "install "
+	return nil
+}
+
+func (f *fakeEngineUnit) Manager() spec.ServiceManager { return f.manager }
+
+func (f *fakeEngineUnit) Enable(context.Context, spec.ServiceUnit) error {
+	f.wrote = "enable"
+	return nil
+}
+
+func (f *fakeEngineUnit) Disable(context.Context, string) error {
+	f.wrote += "disable"
+	return nil
 }
 
 func (f *fakeEngineUnit) Start(context.Context, string) error {
@@ -176,7 +205,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got != nil || down != nil || unit.starts != 0 {
 			t.Errorf("a dry run: door %v, down %v, %d starts, want none", got, down, unit.starts)
 		}
-		says(t, "the dry run", out, "would start", "dev.skein.engine", "the Engine, which does not answer on its socket") // the unit --apply starts it through
+		says(t, "the dry run", out, "would start", "dev.skein.engine", "the Engine, which does not answer on its socket") // the unit starts it through
 	})
 	t.Run("not installed", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		door, unit := &fakeDoor{}, &fakeEngineUnit{}
@@ -185,7 +214,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got == nil || down != nil || unit.starts != 0 || len(*ran) != 1 {
 			t.Errorf("no unit: door %v, down %v, %d unit starts, programs run %v, want the program once", got, down, unit.starts, *ran)
 		}
-		says(t, "no unit", out, "started skein-engine as process 42, not kept up at login: skein up --apply --watch keeps it", "skein engine stop --apply stops it")
+		says(t, "no unit", out, "started skein-engine as process 42, and start at login is off: skein engine enable turns it on", "skein engine stop stops it")
 	})
 	t.Run("unit unread", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{stateErr: errors.New("launchctl: no session")}
@@ -209,49 +238,4 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 			t.Error("an agent's command has the Engine's door, or a person's has none")
 		}
 	})
-}
-
-// A plain up --apply makes one round and hands the Engine no fleet: no own
-// request and no line of the Engine's list, though it finds the Engine up.
-// Only up --apply --watch hands the fleet over, onto the Engine's list.
-// stop --all tells the Engine to let the fleet go, and its dry run sends
-// nothing.
-//
-// What it costs when this fails: a person's one round leaves the fleet to
-// the Engine, which goes on starting agents that person meant to run once.
-func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
-	p := newAsleepProject(t)
-	service := launchd
-	door, unit := &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
-	engineHere(t, door, unit)
-	swap(t, &launchdHere, false) // up --watch hands over onto the Engine's list here, never through the machine's launchctl
-	runsAs(t, skeinIn(t, isolate.TempDir(t)))
-
-	dryRun(t, true)
-	capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
-	if len(door.letGo) != 0 {
-		t.Fatalf("a dry run sent let-go %v", door.letGo)
-	}
-
-	dryRun(t, false)
-	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true } // the round's own Command, done
-	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	door.applied = nil
-	if code != 0 || len(door.own) != 0 || len(handed(t)) != 0 || strings.Contains(out, "the Engine owns") {
-		t.Fatalf("up --apply, exit %d, sent own %v, listed %v: want one round and nothing handed over:\n%s", code, door.own, handed(t), out)
-	}
-	swap(t, &launchd, service) // --watch reads the unit's path for the fleet's environment, which the fake unit has none of
-	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
-	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || got[0].File != realOf(t, p.file) {
-		t.Fatalf("up --apply --watch, exit %d, listed %v: want acme handed over:\n%s", code, got, out)
-	}
-	out, _ = capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
-	if len(door.letGo) != 1 || door.letGo[0] != "acme" {
-		t.Fatalf("stop --all sent let-go %v, want acme:\n%s", door.letGo, out)
-	}
-	says(t, "stop --all", out, "the Engine let acme go")
-	capture(t, func() int { return Stop(StopOptions{File: p.file, Team: "nope"}) })
-	if len(door.letGo) != 1 {
-		t.Errorf("a stop of a team sent let-go %v", door.letGo)
-	}
 }

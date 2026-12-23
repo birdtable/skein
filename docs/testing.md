@@ -60,11 +60,30 @@ typed. Without those jobs the runs go as before. The rows are the machine's owne
     cores = 2
     env   = { GOMAXPROCS = "${SKEIN_CORES}", GOFLAGS = "${GOFLAGS} -p=${SKEIN_CORES}" }
 
-A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` lets `skein job tests -- go test ./a ./b` of at most that many named packages start at once beside the queue, which still holds every whole-tree run, `-race`, `-fuzz` and `-bench`. The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT`, else `SKEIN_TEST_TIMEOUT`, which a push hook passes on (180 s unset), not the 60 s of the other test members.
+skein knows none of these tasks: machine.toml's `own` names the runs that take their slot
+themselves, and without it the hook tells an agent to wrap one, which then waits behind its own
+wrapper. For this repo, beside the job's slots and commands, a rule for each way the task is typed:
 
-`skein check` warns where each queue's slots x cores pass the machine's cores less 2.
+    [jobs.check]
+    own = [
+      "Bash(task pre-push *)",    "Bash(go tool -modfile=tools/task.mod task pre-push *)",
+      "Bash(task check *)",       "Bash(go tool -modfile=tools/task.mod task check *)",
+      "Bash(task verify *)",      "Bash(go tool -modfile=tools/task.mod task verify *)",
+      "Bash(task release-mac *)", "Bash(go tool -modfile=tools/task.mod task release-mac *)",
+    ]
 
-On macOS a job's command can signal only its own processes (docs/configuration.md, "A job's
+A quick test run takes no slot either: `quick` on `[jobs.tests]` names the runs that `skein job
+tests` starts at once beside the queue, and `quick_except` those of them that wait all the same:
+
+    [jobs.tests]
+    quick        = ["Bash(go test *)"]
+    quick_except = ["Bash(go test)", "Bash(go *...*)", "Bash(go * -race*)", "Bash(go * -fuzz*)", "Bash(go * -bench*)", "Bash(go * -cover*)"]
+
+The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT`, else `SKEIN_TEST_TIMEOUT`, which a push hook passes on (180 s unset), not the 60 s of the other test members.
+
+`skein fleet check` warns where each queue's slots x cores pass the machine's cores less 2.
+
+On macOS and Linux a job's command can signal only its own processes (docs/configuration.md, "A job's
 signals"), and that holds for skein's tests too. No Mac sets `signals_outside` on `check`, `heavy-test`
 or another job that runs tests: machine.toml's jobs are every fleet's on that machine. So a test
 
@@ -100,7 +119,12 @@ in the job summary and fails on a figure over its limit. A figure with no limit 
 held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
 Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
 
-The same run then builds a regression into skein-engine and the worker
+Each side runs on a runner of its own, and GitHub hands out more than one kind of CPU. The table
+says which (`runner CPU:`), and the diff shows the line only where the two sides differ. Read it before
+you compare `cpu_core_pct` across the sides, or with a limit set on another run: a slower CPU reads as a
+dearer Engine. Wake-ups are a count, which moves less with the machine.
+
+The same run then builds a regression into skein-engine
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
 a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
 the room between a figure and its limit passes: one more wake-up a second does, on an Engine that
@@ -145,8 +169,10 @@ does not bring in the tests that call it. No test changed is green at once; `tas
 Beside a live fleet (the Engine's lock is held, or can't be read), `new-tests` leaves out the acceptance suite and every
 package whose tests import `enginetest`, says which, and leaves them to the drain's hosted run.
 Each counted test is printed with its seconds over all its runs (`took: ./pkg TestX 2.50 s over 10 runs`).
-The drain's runs in twenty jobs side by side (`ci-new-tests-1` to `-20`, `PART=k/20`): the changed tests, sorted by
-package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
+The drain's runs in twenty jobs side by side (`ci-new-tests-1` to `-20`, `PART=k/20`): the changed tests are dealt to
+the parts by the seconds `gate/testtimes.txt` lists, the heaviest first, each to the part with the least time so far,
+one not listed counting as 1 s. A row is `<package> <test> <seconds>`, from a run's `took:` line; with none listed the
+tests, sorted by package and name, are dealt in turn. Each runs in exactly one part, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
 10 minutes is the most go-lib gives a job, so a drain that outgrows its parts takes more of them.
 Each run has `NEW_TEST_TIMEOUT` (90 s) of its own, so each go test holds its runs times it: a
@@ -167,13 +193,26 @@ The packages that read the machine (the adapters, the binary's runners, and the 
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
 cache holds a package nothing changed.
 
+## Tests on Windows
+
+No push, pull request or release runs a test on Windows. `windows-tests.yml` does, by hand
+(`gh workflow run windows-tests.yml`), on a hosted runner: `task windows-tests` runs each package
+`gate/windows.txt` lists, under the seconds its row gives it. The run is red on a failed test, on a
+skipped one, and on a package none of whose tests passed, so a test that skips because the runner lacks a
+program never reads as green. It is red too on a package that never ran, by name, and on a list with no
+row or a row that is not a limit and one package.
+
+A package joins the list once a hosted run was green on it. `-f packages="./internal/x ./internal/y"`
+tries packages in the list's place, each for at most the 7 minutes the call gives a go test. The job has
+10 minutes in all, so a list that outgrows them is tried in parts.
+
 ## A test's temp folder
 
 A test makes its folders with `isolate.TempDir(t)` (`internal/tooling/isolate`), which is
 `t.TempDir()` with its links followed. On a Mac, TMPDIR can sit under a link (`/tmp` is
 `/private/tmp`, `/var` is `/private/var`), and code that follows links, such as
 `registry.Register` or `confine.Resolve`, then prints a path the test never wrote. Three drain
-proofs went red on that. A seat whose TMPDIR is under no link never
+proofs went red on that. An agent whose TMPDIR is under no link never
 sees it. With the helper, the test's path and the code's are the same string on any TMPDIR.
 
 The branch push holds this without running a test. `gate tempdirs` counts each changed test

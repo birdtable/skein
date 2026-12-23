@@ -14,7 +14,8 @@ var repoRef = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`)
 
 // DefaultBranch is the branch repo, owner/name, builds from. An answer with
 // none is an error, never a guessed "main" (R5).
-func (Reader) DefaultBranch(ctx context.Context, repo string) (string, error) {
+func (r Reader) DefaultBranch(ctx context.Context, repo string) (string, error) {
+	ctx = r.within(ctx)
 	if !repoRef.MatchString(repo) {
 		return "", fmt.Errorf("%q is not a repo like owner/name", repo)
 	}

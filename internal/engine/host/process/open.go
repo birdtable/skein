@@ -91,10 +91,10 @@ func unwire(db FleetDatabase) {
 }
 
 // handOut is db, given to a caller as the fleet name's: its last use now unless
-// the caller is the Engine's own worker, whose rounds never close a quiet fleet;
+// it is the Engine's own work, which never keeps a quiet fleet open;
 // f.mu is held.
 func (f *Fleets) handOut(ctx context.Context, name string, db FleetDatabase) FleetDatabase {
-	if door.AskerFrom(ctx) != door.WorkerAsker { // the fleet's own worker is no use of it, an unnamed asker is
+	if door.AskerFrom(ctx) != door.OwnWork { // the Engine's own work is no use of it, an unnamed asker is
 		f.used[name] = f.now()
 		f.lastUse[name] = f.used[name]
 		f.usedBy[name] = cmp.Or(door.AskerFrom(ctx), "unnamed")

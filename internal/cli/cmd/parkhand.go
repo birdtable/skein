@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -27,7 +28,8 @@ func parkPlan(project, name string) plan.Plan {
 // parks name itself, in the worker.
 func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait time.Duration) (int, bool) {
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
+		fl.letGo(ctx, []string{name})
+		return dryRan("nothing closed"), true
 	}
 	keep := parkPlan(fl.Roster.Project, name)
 	if a := commandOf(ctx); a != nil {
@@ -35,13 +37,13 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 			return 0, false
 		}
 		a.moved = true
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again"))), true
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved))), true
 	}
 	door, ctx := commandDoor(ctx, fl), handWaiting(ctx, fl, wait)
 	if door == nil {
 		return 0, false
 	}
-	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
+	c := spec.EngineCommand{Command: names.VerbPark, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{"agent": name, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
@@ -53,7 +55,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done, and its worker goes on: it parks "+name+" once it is idle at its prompt, or leaves it running and says why. "+names.Expand(names.Tool+" {status}")+" shows whether it is parked; --wait 5m waits for the answer"))), true
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done, and its worker goes on: it parks "+name+" once it is idle at its prompt, or leaves it running and says why. "+names.Expand(names.Tool+" {status}")+" shows whether it is parked; --wait 5m waits for the answer").Because(sentCause(err)))), true
 	case enginecmd.Done:
 	}
 	return quietApplied(quiet, done), true

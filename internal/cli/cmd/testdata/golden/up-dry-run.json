@@ -11,7 +11,11 @@
         {
           "guard": "cap",
           "refused": false,
-          "reason": "0 of cap 2 running"
+          "reason": "0 of cap 2 running",
+          "level": {
+            "used": 0,
+            "max": 2
+          }
         },
         {
           "guard": "share",
@@ -74,8 +78,8 @@
   ],
   "warnings": [
     "machine.toml has no [notify] ntfy: no notice reaches the operator (a dialog an agent waits on, a stall); set ntfy = \"https://box.example.com/skein\" under [notify]",
-    "hub: the runtime in default has not trusted <tmp>/acme/agents/hub/scratch, a directory this start adds: --apply trusts it first, setting projects[\"<tmp>/acme/agents/hub/scratch\"].hasTrustDialogAccepted in the .claude.json of home default",
-    "approve_moves is off in machine.toml, so --apply approves no account moves and a switch of account may hold a session at the account dialog until a person answers"
+    "hub: the runtime in default has not trusted <tmp>/acme/agents/hub/scratch, a directory this start adds: the start trusts it first, setting projects[\"<tmp>/acme/agents/hub/scratch\"].hasTrustDialogAccepted in the .claude.json of home default",
+    "approve_moves is off in machine.toml, so a start approves no account moves and a switch of account may hold a session at the account dialog until a person answers"
   ],
   "notes": [
     "claude: messaging is partial: a message between sessions arrives, but whether one sent mid-turn fires UserPromptSubmit, and whether its prompt holds the sender's wrapper, is not documented",

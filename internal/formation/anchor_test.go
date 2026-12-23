@@ -1,6 +1,7 @@
 package formation
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -10,19 +11,25 @@ import (
 // anything else is refused, and a roster without it anchors nowhere.
 func TestRecordAnchor(t *testing.T) {
 	t.Parallel()
-	base := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+	base := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+	// A full path as this system has it: on Windows it names a drive.
+	folder, err := filepath.Abs("/srv/receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder = filepath.ToSlash(folder)
 	for line, want := range map[string]struct {
 		kind  string
 		every time.Duration
 		bad   string
 	}{
 		"": {},
-		`anchor = { to = "https://tsa.example.com/stamp" }`:  {kind: AnchorService, every: time.Hour},
-		`anchor = { to = "/srv/receipts", every = "15m" }`:   {kind: AnchorFolder, every: 15 * time.Minute},
-		`anchor = { to = "receipts" }`:                       {bad: "[record] anchor to"},
-		`anchor = { to = "https://u:p@tsa.example.com" }`:    {bad: "[record] anchor to"},
-		`anchor = { to = "https://tsa.example.com?key=1" }`:  {bad: "[record] anchor to"},
-		`anchor = { to = "/srv/receipts", every = "never" }`: {bad: "anchor every"},
+		`anchor = { to = "https://tsa.example.com/stamp" }`:   {kind: AnchorService, every: time.Hour},
+		`anchor = { to = "` + folder + `", every = "15m" }`:   {kind: AnchorFolder, every: 15 * time.Minute},
+		`anchor = { to = "receipts" }`:                        {bad: "[record] anchor to"},
+		`anchor = { to = "https://u:p@tsa.example.com" }`:     {bad: "[record] anchor to"},
+		`anchor = { to = "https://tsa.example.com?key=1" }`:   {bad: "[record] anchor to"},
+		`anchor = { to = "` + folder + `", every = "never" }`: {bad: "anchor every"},
 	} {
 		src := base
 		if line != "" {

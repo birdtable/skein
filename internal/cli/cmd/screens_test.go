@@ -79,26 +79,39 @@ func acme(t *testing.T) string {
 // What it costs when this fails: the README shows output skein no longer
 // prints, and a stranger reads the tool from a picture of an older one.
 func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
+	var fresh [2]string // the data folder and the code folder of init's machine
 	cases := []struct {
 		name, title string
 		hello       bool
 		run         func(t *testing.T) func() int
 	}{
-		{"status", "skein status --tree", false, func(t *testing.T) func() int {
+		{"status", "skein agent", false, func(t *testing.T) func() int {
 			t.Helper()
 			file := acme(t)
 			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
+			// the README's fleet is kept by the Engine and its notices reach its
+			// operator, so status has nothing to warn of
+			t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
+			machineToml(t, "[notify]\nntfy = \"https://box.example.com/acme\"\n")
+			if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, file)}); err != nil {
+				t.Fatal(err)
+			}
 			return func() int { return Status(envDirs(t), StatusOptions{File: file, Tree: true}) }
 		}},
-		{"init", "skein init", true, func(t *testing.T) func() int {
+		{"init", "skein fleet init", true, func(t *testing.T) func() int {
 			t.Helper()
 			dryRun(t, true)
-			dir := filepath.Join(t.TempDir(), "tidy")
+			// a systemd machine's, so every system draws one picture
+			swap(t, &systemdHere, true)
+			swap(t, &launchdHere, true)
+			fresh = [2]string{freshMachine(t), isolate.TempDir(t)}
+			dir := filepath.Join(fresh[1], "tidy")
 			o := InitOptions{Dir: dir, Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
-			return func() int { return Init(o) }
+			return func() int { return Init(t.Context(), o) }
 		}},
 	}
 	for _, s := range cases {
+		fresh = [2]string{}
 		t.Run(s.name, func(t *testing.T) {
 			out := painted(t, s.hello, s.run(t))
 			if !strings.Contains(out, "\x1b[") {
@@ -106,7 +119,13 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			}
 			// init names the run log it would write as this system writes a path
 			runs := filepath.Join("docs", "runs") + string(filepath.Separator)
-			screens.Keep(t, s.name, s.title, strings.ReplaceAll(out, runs, "docs/runs/"))
+			out = strings.ReplaceAll(out, runs, "docs/runs/")
+			for i, home := range []string{"~/.local/share/skein", "~/code"} { // init's own folders, as a person's machine has them
+				if fresh[i] != "" {
+					out = strings.ReplaceAll(strings.ReplaceAll(out, `\`, "/"), filepath.ToSlash(fresh[i]), home)
+				}
+			}
+			screens.Keep(t, s.name, s.title, out)
 		})
 	}
 }

@@ -29,14 +29,14 @@ func TestHomeEnv(t *testing.T) {
 	}{
 		"default home": {
 			env:  map[string]string{"SKEIN_AGENT": "builder-2"},
-			want: "tmux new-session -d -s acme_builder-2 -e SKEIN_AGENT=builder-2 -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT -u CLAUDE_CONFIG_DIR claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110",
+			want: "tmux new-session -d -s acme_builder-2 -e SKEIN_AGENT=builder-2 -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT -u CLAUDE_CONFIG_DIR sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110",
 		},
 		"no environment": {
-			want: "tmux new-session -d -s acme_builder-2 -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT -u CLAUDE_CONFIG_DIR claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110",
+			want: "tmux new-session -d -s acme_builder-2 -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT -u CLAUDE_CONFIG_DIR sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110",
 		},
 		"labelled home": {
 			env:  map[string]string{"SKEIN_AGENT": "builder-2", spec.ConfigDirVar: "/h/work"},
-			want: "tmux new-session -d -s acme_builder-2 -e CLAUDE_CONFIG_DIR=/h/work -e SKEIN_AGENT=builder-2 -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110",
+			want: "tmux new-session -d -s acme_builder-2 -e CLAUDE_CONFIG_DIR=/h/work -e SKEIN_AGENT=builder-2 -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestHomeEnvLeavesAnEmptyCommand(t *testing.T) {
 // either from homeArgv and this goes red.
 //
 // What it costs when this fails: every agent takes itself for the Engine's
-// worker, and its "skein log now" and "skein start" act as the worker's.
+// worker, and its "skein log now" and "skein agent start" act as the worker's.
 func TestAnAgentSessionNeverCarriesTheEngineMarkers(t *testing.T) {
 	t.Parallel()
 	leaked := []string{engineFleetVar, watchUnitVar}
@@ -97,6 +97,29 @@ func TestAnAgentSessionNeverCarriesTheEngineMarkers(t *testing.T) {
 		if slices.Contains(out, v) {
 			t.Errorf("the session's command still names %s: %q", v, out)
 		}
+	}
+}
+
+// On Windows a session's command and a window's lose the words that narrow
+// their umask, and with no env program the session's its "env -u" too; on every
+// other system both go to tmux as they are.
+//
+// What it costs when this fails: on a Windows PC each session starts through
+// an sh that may not be there; or on Linux its files are group-writable.
+func TestSystemArgv(t *testing.T) {
+	t.Parallel()
+	start := []string{"tmux", "new-session", "-d", "-s", "acme_hub", "--"}
+	line := slices.Concat(start, homeArgv(nil, []string{"claude"}))
+	if got := systemArgv(line, '/'); !slices.Equal(got, line) {
+		t.Errorf("on a Unix: %q", got)
+	}
+	got, _ := sessionEnv(systemArgv(line, '\\'), func() bool { return false })
+	if want := slices.Concat(start, []string{"claude"}); !slices.Equal(got, want) {
+		t.Errorf("on Windows: %q, want %q", got, want)
+	}
+	window := []string{"tmux", "new-window", "-d", "--"}
+	if got, want := systemArgv(slices.Concat(window, spec.Narrowed([]string{"skein"})), '\\'), slices.Concat(window, []string{"skein"}); !slices.Equal(got, want) {
+		t.Errorf("a window on Windows: %q, want %q", got, want)
 	}
 }
 

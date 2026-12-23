@@ -2,13 +2,14 @@ package cmd
 
 // What a launcher made for agents the roster no longer declares, and the
 // agents whose workspace stands in another layout than their config's: setup
-// names each and, with --apply, archives the orphans and moves the idle
+// names each and, but in a dry run, archives the orphans and moves the idle
 // agents; remove archives the removed agent's, and doctor names them. A
 // launcher that makes nothing has neither.
 
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
@@ -114,6 +115,9 @@ func (fl *crew) moves(ctx context.Context) []spec.Move {
 	if err != nil {
 		con.Info("%s", con.Attn("which agents change layout could not be read, so none is moved: "+err.Error()))
 		return nil
+	}
+	if fl.tree.of != nil {
+		found = slices.DeleteFunc(found, func(m spec.Move) bool { return !fl.tree.of(m.Agent) })
 	}
 	for _, m := range found {
 		planMove(m)

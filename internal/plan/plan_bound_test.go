@@ -11,7 +11,7 @@ import (
 // at once after its first start, then after a gap that doubles with each
 // other start in the window, it is held, its
 // lead's finding marked, once it has started Max times in the window, and
-// held it stays, round after round, until skein start names it.
+// held it stays, round after round, until skein agent start names it.
 //
 // What it costs when this fails: a start that fails every time is made
 // again every round all night, each at the start floor's tokens.
@@ -49,7 +49,7 @@ func TestAnAgentThatDiesAtEachStartIsHeldAfterMaxWithGrowingGaps(t *testing.T) {
 		t.Fatalf("starts %v, gaps %v; want 5 starts, gaps 1m 1m 2m 4m", starts, gaps)
 	}
 	if len(held) == 0 || !held[0].Told() || held[0].Do != Leave || held[0].Since == nil || !held[0].Since.Equal(starts[4]) ||
-		!strings.Contains(held[0].Reason, RestartHeld+" 5 starts in 2h0m0s") || !strings.Contains(held[0].Reason, "skein start starts it") {
+		!strings.Contains(held[0].Reason, RestartHeld+" 5 starts in 2h0m0s") || !strings.Contains(held[0].Reason, "skein agent start starts it") {
 		t.Fatalf("held: %+v", held)
 	}
 	for _, h := range held {
@@ -59,6 +59,6 @@ func TestAnAgentThatDiesAtEachStartIsHeldAfterMaxWithGrowingGaps(t *testing.T) {
 	}
 	w.Agents[0].Named = true
 	if act := Make(ctx, w, guards(9), t0.Add(2*time.Hour)).Actions[0]; !act.Starts() {
-		t.Errorf("skein start names it, and: %s, %s", act.Do, act.Reason)
+		t.Errorf("skein agent start names it, and: %s, %s", act.Do, act.Reason)
 	}
 }

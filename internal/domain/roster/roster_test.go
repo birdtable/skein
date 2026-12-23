@@ -45,7 +45,7 @@ func TestTheDesignsExamplesParse(t *testing.T) {
 	}
 }
 
-const base = `project  = "acme"
+const base = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2
@@ -106,8 +106,8 @@ func TestABrokenFormationIsRefusedWithWhatIsWrong(t *testing.T) {
 		name, toml, want string
 	}{
 		{"not toml", "project = ", "skein.toml:1:"},
-		{"no project", strings.Replace(base, `project  = "acme"`, "", 1) + builder, "project is not set"},
-		{"unknown launcher", strings.Replace(base, `"tmux"`, `"screen"`, 1) + builder, `launcher "screen" is not one of tmux, superset, claude`},
+		{"no project", strings.Replace(base, `fleet    = "acme"`, "", 1) + builder, "fleet, the fleet's name, is not set"},
+		{"unknown launcher", strings.Replace(base, `"tmux"`, `"screen"`, 1) + builder, `launcher "screen" is not one of tmux, superset, orca, claude`},
 		{"no cap", strings.Replace(base, "cap      = 2", "cap = 0", 1) + builder, "cap is 0"},
 		{"twice", base + builder + strings.Replace(builder, `worktree = "builder"`, `worktree = "b2"`, 1), "agent builder is declared twice"},
 		{"no worktree", base + strings.Replace(builder, `worktree = "builder"`, "", 1), "needs a repo and a worktree of its own"},
@@ -186,7 +186,7 @@ func TestEveryProblemIsReportedAtOnce(t *testing.T) {
 	if err == nil {
 		t.Fatal("accepted")
 	}
-	for _, want := range []string{"project is not set", "skein, the version", "launcher \"screen\"", "cap is 0"} {
+	for _, want := range []string{"fleet, the fleet's name, is not set", "skein, the version", "launcher \"screen\"", "cap is 0"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("lacks %q:\n%v", want, err)
 		}
@@ -226,13 +226,13 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 		{"~/skein/acme", formation.Agent{Name: "old", Dir: "~/old/place"}, home + "/old/place"},
 	} {
 		f.Home = c.home
-		if got, err := f.AgentDir(d, c.a); err != nil || got != c.want {
+		if got, err := f.AgentDir(d, c.a); err != nil || got != filepath.FromSlash(c.want) {
 			t.Errorf("home %q, %s: %s %v, want %s", c.home, c.a.Name, got, err, c.want)
 		}
 	}
 	d.Data = "/data/skein"
 	f.Home = ""
-	if got, _ := f.HomeDir(d); got != "/data/skein/acme" {
+	if got, _ := f.HomeDir(d); got != filepath.FromSlash("/data/skein/acme") {
 		t.Errorf("%s", got)
 	}
 }
@@ -240,7 +240,7 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 // An agent's or a kind's account is auto or a label; a path or an email is
 // refused by check, so no roster carries a person's user name (R7).
 func TestAnAccountIsALabel(t *testing.T) {
-	base := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
+	base := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\naccount = %q\n" +
 		"[[kind]]\nname = \"scout\"\nmax = 1\naccount = %q\n"
 	for _, ok := range []string{"auto", "work", "account-3", "3"} {

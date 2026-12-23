@@ -596,6 +596,16 @@ linters:
             - github.com/birdtable/skein/internal/adapters/launcher/launchertest
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        adapter-launcher-orca:
+          list-mode: lax
+          files: ["**/internal/adapters/launcher/orca/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/launcher/orca
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-launcher-ssh:
           list-mode: lax
           files: ["**/internal/adapters/launcher/ssh/**", "!$test"]
@@ -893,7 +903,7 @@ linters:
             - github.com/birdtable/skein/schema
         os-exec:
           list-mode: lax
-          files: ["$all", "!$test", "!**/internal/adapters/forge/github/*.go", "!**/internal/adapters/forge/github/shim/*.go", "!**/internal/adapters/hatch/*.go", "!**/internal/adapters/hookrun/*.go", "!**/internal/adapters/launcher/ssh/*.go", "!**/internal/adapters/launcher/superset/*.go", "!**/internal/adapters/launcher/tmux/*.go", "!**/internal/adapters/machine/*.go", "!**/internal/adapters/probe/*.go", "!**/internal/adapters/proc/*.go", "!**/internal/adapters/runtime/claude/*.go", "!**/internal/adapters/runtime/codex/*.go", "!**/internal/adapters/service/*.go", "!**/internal/engine/host/worker/*.go", "!**/internal/machine/*.go", "!**/internal/tooling/clitest/*.go", "!**/internal/tooling/gate/*.go", "!**/internal/tooling/hookbench/*.go", "!**/internal/tooling/isolate/*.go", "!**/internal/tooling/standin/*.go"]
+          files: ["$all", "!$test", "!**/internal/adapters/forge/github/*.go", "!**/internal/adapters/forge/github/shim/*.go", "!**/internal/adapters/hatch/*.go", "!**/internal/adapters/hookrun/*.go", "!**/internal/adapters/launcher/orca/exec.go", "!**/internal/adapters/launcher/ssh/*.go", "!**/internal/adapters/launcher/superset/*.go", "!**/internal/adapters/launcher/tmux/*.go", "!**/internal/adapters/machine/*.go", "!**/internal/adapters/probe/*.go", "!**/internal/adapters/proc/*.go", "!**/internal/adapters/runtime/claude/*.go", "!**/internal/adapters/runtime/codex/*.go", "!**/internal/adapters/service/*.go", "!**/internal/engine/host/worker/*.go", "!**/internal/machine/*.go", "!**/internal/tooling/clitest/*.go", "!**/internal/tooling/gate/*.go", "!**/internal/tooling/hookbench/*.go", "!**/internal/tooling/isolate/*.go", "!**/internal/tooling/standin/*.go"]
           deny:
             - pkg: os/exec
               desc: "R8: a program starts only from a package gate/runs.txt names, through its launcher or runtime (AGENTS.md)"
@@ -1377,6 +1387,10 @@ linters:
       - path: ^internal/adapters/launcher/ssh/exec\.go$
         linters: [forbidigo]
         text: "cli\\.(process\\.1: a program starts through the runner|config\\.3:)"
+      # the orca runner: R8's one place orca runs, with the SKEIN_ORCA switch the tests take
+      - path: ^internal/adapters/launcher/orca/exec\.go$
+        linters: [forbidigo]
+        text: "cli\\.(process\\.1: a program starts through the runner|config\\.3:)"
       # slot owner-exec end
       # cli.errors.3: main wires the process streams into run.
       # per-project: add the terminal module path.
@@ -1406,7 +1420,7 @@ linters:
       # shared-calls spared end
       # skein: the files gate/exemptions.yaml holds for arch.ports.24, one row each; the list
       # only falls, and TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds the two together.
-      - path: ^(cmd/skein/wire_signalblock_darwin\.go|internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
+      - path: ^(internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
         linters: [depguard]
         text: "arch\\.ports\\.24:"
       # skein: clitest is the tests' own harness, run from TestMain and the tests alone. It

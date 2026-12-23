@@ -27,9 +27,13 @@ const (
 	askedIt, askGone, askPane = "asked", "gone", "pane"
 )
 
+// r3Before and r3After stand around why a close was refused over unsaved work,
+// in the worker's reason, which its caller reads it back from (refusedFrom).
+const r3Before, r3After = "left running: ", " (R3)"
+
 // stopPlan is step of name's stop, as its digest reads it.
 func stopPlan(project, name, step string) plan.Plan {
-	return plan.Plan{Project: project, Actions: []plan.Action{{Agent: name, Do: names.Stop + " " + step}}}
+	return plan.Plan{Project: project, Actions: []plan.Action{{Agent: name, Do: names.VerbStop + " " + step}}}
 }
 
 // tell keeps an action the worker's command said as what its Command did.
@@ -65,7 +69,7 @@ func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int
 	last := lastAction(done)
 	if done.Code != 0 || !strings.HasPrefix(last.Reason, askedIt+"\n") {
 		heldSay(fl, a.Name, held, done.Code == 0)
-		return stopSaid(done), true
+		return stopSaid(a.Name, done), true
 	}
 	return waitThenClose(ctx, fl, a, o, held, last.Reason), true
 }
@@ -76,13 +80,13 @@ func holdOwn(ctx context.Context, fl *crew, name string, held bool) int {
 	if !held {
 		return 0
 	}
-	return holdStopped(ctx, fl, []string{name}, names.Stop)
+	return holdStopped(ctx, fl, []string{name}, names.VerbStop)
 }
 
 // handStop hands step of name's stop, with args, to the worker.
 func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, args map[string]string) (spec.EngineApplied, enginecmd.Handed, error) {
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(ctx, fl.Dirs.Home)
-	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
+	c := spec.EngineCommand{Command: names.VerbStop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
 		Plan: stopPlan(fl.Roster.Project, name, args[argStep]).Digest()}
 	return hand(ctx, door, fl, c, 1)
 }
@@ -101,15 +105,18 @@ func stopNotAnswered(name string, err error) int {
 	if err != nil {
 		ui.Warn("the Engine: %v", err)
 	}
-	ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked of "+name+" here", stopLine(name)))
+	ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked of "+name+" here", stopLine(name)).Because(sentCause(err)))
 	return ending.Code(ending.NotReady)
 }
 
-// stopSaid is stop's end in the worker's words.
-func stopSaid(a spec.EngineApplied) int {
+// stopSaid is name's stop's end in the worker's words.
+func stopSaid(name string, a spec.EngineApplied) int {
 	last := lastAction(a)
 	if a.Code == 0 {
 		return ui.End(ui.Done(last.Action))
+	}
+	if out, ok := refusedFrom(last); ok {
+		return endUnsaved(name, out)
 	}
 	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last.Action)))
 }
@@ -166,7 +173,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 		return stopNotAnswered(a.Name, err)
 	}
 	heldSay(fl, a.Name, held, done.Code == 0)
-	return stopSaid(done)
+	return stopSaid(a.Name, done)
 }
 
 // stopFromArgs is the worker's step of a stop, from a Command's args.
@@ -185,7 +192,7 @@ func stopFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if a.Name == "" {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, args["agent"]))
 	}
-	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStop, a.Name); code != 0 {
 		return code
 	}
 	if args[argStep] == stepClose {
@@ -256,7 +263,7 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 		tell(ctx, spec.EngineActionDone, said, stood)
 		return 0
 	case out.Code == ending.Code(ending.Refused):
-		tell(ctx, spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), "left running: "+out.Why+" (R3)")
+		tell(ctx, spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), refusedReason(out))
 	default:
 		tell(ctx, spec.EngineActionFailed, out.Why, out.Why)
 	}

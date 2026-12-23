@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,9 +10,10 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// The binary: skein prune's dry run names the folder of an
-// agent no roster names and deletes nothing (R1); prune --apply deletes it
-// and keeps the roster agent's folder.
+// The binary: skein prune names the folder of an agent no roster names and,
+// with no terminal to ask at, exits 2 naming --yes and deletes nothing (R1);
+// --dry-run lists it and exits 0; an agent is refused; prune --apply and
+// prune --yes delete it and keep the roster agent's folder.
 //
 // What it costs when this fails: a dry run deletes an agent's folder, or
 // the disk fills with folders of agents long gone, as it did on 16 Nov.
@@ -32,13 +34,33 @@ func TestPruneDeletesAnOrphanOnlyOnApply(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r := clitest.RunIn(t, dir, env, "prune")
-	if _, err := os.Stat(gone); r.Code != 0 || err != nil || !strings.Contains(r.Out(), "no roster names gone") || !strings.Contains(r.Out(), "skein prune --apply") {
-		t.Fatalf("dry run: exit %d, gone's file %v:\n%s", r.Code, err, r.Out())
+	agent := maps.Clone(env)
+	agent["SKEIN_AGENT"] = "builder"
+	for _, c := range []struct {
+		env  map[string]string
+		args []string
+		code int
+		says string
+	}{
+		{env, []string{"prune"}, 2, "skein prune --yes"},
+		{env, []string{"prune"}, 2, "reason: needs_yes · retry: no"},
+		{env, []string{"prune", "--dry-run"}, 0, "no roster names gone"},
+		{agent, []string{"prune", "--yes", "--apply"}, 5, "builder is an agent"},
+	} {
+		r := clitest.RunIn(t, dir, c.env, c.args...)
+		if _, err := os.Stat(gone); r.Code != c.code || err != nil || !strings.Contains(r.Out(), c.says) {
+			t.Fatalf("%v: exit %d, want %d, gone's file %v:\n%s", c.args, r.Code, c.code, err, r.Out())
+		}
 	}
-	r = clitest.RunIn(t, dir, env, "prune", "--apply")
+	if err := os.MkdirAll(filepath.Dir(gone), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gone, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := clitest.RunIn(t, dir, env, "prune", "--yes")
 	if _, err := os.Stat(filepath.Join(agents, "gone")); r.Code != 0 || !os.IsNotExist(err) || !strings.Contains(r.Out(), "pruned") {
-		t.Fatalf("apply: exit %d, gone's folder %v:\n%s", r.Code, err, r.Out())
+		t.Fatalf("prune --yes: exit %d, gone's folder %v:\n%s", r.Code, err, r.Out())
 	}
 	if _, err := os.Stat(kept); err != nil {
 		t.Errorf("the roster agent's recent scratch went: %v", err)

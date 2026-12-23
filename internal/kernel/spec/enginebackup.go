@@ -2,12 +2,25 @@ package spec
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
 // EngineBackupPath is the socket's call that backs the Engine's databases
 // up into a folder.
 const EngineBackupPath = "/backup"
+
+// BackupStamp is what follows a database's name and a hyphen in its
+// backup's file name: the moment it was taken, in UTC, to the second.
+const BackupStamp = "20060102T150405Z.duckdb"
+
+// BackupTaken is when the backup of database called file was taken, and
+// false for a file that is named any other way.
+func BackupTaken(database, file string) (time.Time, bool) {
+	stamp, ours := strings.CutPrefix(file, database+"-")
+	at, err := time.Parse(BackupStamp, stamp)
+	return at, ours && err == nil
+}
 
 // EngineBackup asks the engine to back up the machine's database and each
 // owned fleet's into Folder, an absolute path, keeping the newest Keep of

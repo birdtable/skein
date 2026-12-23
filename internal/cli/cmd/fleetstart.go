@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -17,7 +19,6 @@ import (
 // StartOptions are start's argument and flags.
 type StartOptions struct {
 	File, Name, Branch string
-	JSON               bool
 	// Fresh starts a new session though one could be resumed.
 	Fresh bool
 	// PastLimit lifts the account limit's hold on this start.
@@ -44,9 +45,6 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		return code
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	if o.JSON && !con.DryRun() {
-		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
-	}
 	if _, ok := fl.Roster.Agent(o.Name); !ok {
 		msg := fmt.Sprintf("%s declares no agent called %s", fl.Roster.Project, o.Name)
 		if slices.Contains(fl.Tree.Kinds(), o.Name) {
@@ -54,7 +52,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		}
 		return ending.As(ending.Usage, ui.Die("%s", msg))
 	}
-	if code := mayAct(ctx, fl, names.Start, o.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStart, o.Name); code != 0 {
 		return code
 	}
 	parked := parkedHold(fl, o.Name)
@@ -69,7 +67,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		return code
 	}
 	room := ""
-	if !a.Starts() && a.Do != plan.Leave && !heldBack(a) && !o.JSON && !strings.HasPrefix(a.Reason, guard.LimitMark) {
+	if !a.Starts() && a.Do != plan.Leave && !heldBack(a) && !strings.HasPrefix(a.Reason, guard.LimitMark) {
 		// Parking frees no account, so a limit's hold has no room line.
 		var landed bool
 		if room, landed = makeRoom(ctx, fl, p, a.Agent); landed {
@@ -81,63 +79,148 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 			p.Actions = slices.DeleteFunc(p.Actions, func(x plan.Action) bool { return x.Do == plan.Park })
 		}
 	}
+	var own owning
+	if !heldBack(a) {
+		if own, code = ownsWith(ctx, fl, oneAsked(o.Name)); code != 0 {
+			return code
+		}
+	}
 	keep := stepsFor(p, o.Name)
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
-	if o.JSON {
-		// The exit is the human form's: a queued or held start ends on its
-		// action's code in both, so a script reads one.
-		if c := printJSON(keep); c != 0 {
-			return c
-		}
-		if a.Do != plan.Leave && !a.Starts() {
-			return a.Code
-		}
-		return 0
+	if con.DryRun() {
+		toldPlan(keep)
 	}
 	switch {
 	case a.Do == plan.Leave:
-		return ui.End(ui.Done(leftLine(o.Name, a.Reason)))
+		toldLeft(o.Name, a.Reason)
+		if state, runs := strings.CutPrefix(a.Reason, runningMark); runs {
+			con.Info("%s   already running, %s.  talk to it: %s", o.Name, state, con.Action(names.Tool+" "+names.Open+" "+o.Name))
+			return own.after(ctx, fl, o.Name, 0)
+		}
+		return own.after(ctx, fl, o.Name, ui.End(ui.Done(leftLine(o.Name, a.Reason))))
+	case heldBack(a) && con.DryRun() && !p.Blind(): // a blind plan fails, as fleet start's dry run does
+		return dryRan(fmt.Sprintf("nothing started: %s would be refused: %s", o.Name, a.Reason))
 	case heldBack(a):
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))
 	case !a.Starts():
-		return queuedStart(ctx, fl, a, room)
+		return own.after(ctx, fl, o.Name, queuedStart(ctx, fl, a, room))
 	}
 	printPlan(keep)
 	if err := pluginFor(fl, keep); err != nil {
 		return ui.Die("could not write skein's plugin: %v", err)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {start} "+o.Name+" --apply"))))
+		return dryRan("nothing started")
 	}
-	return handOrApply(ctx, fl, names.Start, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) })
+	return own.after(ctx, fl, o.Name, handOrApply(ctx, fl, names.VerbStart, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) }))
 }
 
 // queuedStart is start's answer for a start a guard holds, a: its queue
-// place and why, and room, the room made for it.
+// place and why, room, the room made for it, and the idle agents whose pause
+// would make more. It did what it could, exit 0: the start happens by itself.
+// A hold by a check that could not be read is no such wait: the start is
+// refused, failed, naming what was not read (R4).
 func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int {
-	con.Info("%s", a.Reason)
 	lost := ""
 	if !con.DryRun() {
-		// why it waits, as up's round logs it, with any --fresh and --account it keeps
-		if err := ledger.AppendContext(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: callerOf(ctx), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
-			lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
-		} else if err != nil {
-			flags, then := "--fresh", "resumes"
-			if a.AccountPin != "" {
-				flags = "--account " + a.AccountPin
-				then = "follows the roster's account"
-				if a.Fresh {
-					flags, then = "--fresh --account "+a.AccountPin, "resumes on the roster's account"
-				}
-			}
-			lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
-		}
+		lost = logQueued(ctx, fl, a)
 	}
-	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room))))
+	if !con.DryRun() && a.Code == ending.Code(ending.Failed) {
+		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room)).Because(reasons.CauseQueued)))
+	}
+	idle := idleRoom(fl, a)
+	is, when := a.QueuedAt(), "It starts by itself"
+	if con.DryRun() { // which queued nothing
+		is, when = "would be queued", "It would start by itself"
+	}
+	if frees(a.Guard) {
+		when += " when room frees"
+	}
+	con.Info("%s   %s: %s%s%s%s. %s.", a.Agent, is, a.Reason, a.Asked(), lost, room, when)
+	if len(idle) > 0 {
+		con.Log("")
+	}
+	for i, x := range idle {
+		label := ""
+		if i == 0 {
+			label = "make room now"
+		}
+		con.Info("%s%s%s", con.Column(label, 17), con.Column(con.Action(nextLine(names.Tool+" "+names.Park+" "+x.name)), 40), con.Note(x.says))
+	}
+	if con.DryRun() {
+		return dryRan("nothing started")
+	}
+	return because(reasons.CauseQueued, 0)
+}
+
+// logQueued writes a's queued line to the run log, and returns what its
+// start's line adds when the log could not take it, "" when it did.
+func logQueued(ctx context.Context, fl *crew, a plan.Action) (lost string) {
+	// why it waits, as up's round logs it, with any --fresh and --account it keeps
+	if err := ledger.AppendContext(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: callerOf(ctx), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
+		lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
+	} else if err != nil {
+		flags, then := "--fresh", "resumes"
+		if a.AccountPin != "" {
+			flags = "--account " + a.AccountPin
+			then = "follows the roster's account"
+			if a.Fresh {
+				flags, then = "--fresh --account "+a.AccountPin, "resumes on the roster's account"
+			}
+		}
+		lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
+	}
+	return lost
+}
+
+// frees is whether another agent's end makes room at the guard called name.
+func frees(name string) bool {
+	return slices.Contains([]string{guard.NameCap, guard.NameShare, guard.NameKind, guard.NameMachine, guard.NameMemory}, name)
+}
+
+// An idleAgent is one whose pause makes room, and for how long it has idled.
+type idleAgent struct{ name, says string }
+
+// idleRoom is the idle agents of fl whose pause makes room for a's start, the
+// longest idle first: any at the cap or the machine's limits, its team's at a
+// share and its kind's at a kind's max; never its own lead, which it waits
+// for. None where its guard frees nothing.
+func idleRoom(fl *crew, a plan.Action) []idleAgent {
+	if !frees(a.Guard) {
+		return nil
+	}
+	who := plan.Named(fl.Agents, a.Agent)
+	var found []plan.Agent
+	for _, x := range fl.Agents {
+		if x.Name == who.Name || x.Name == who.Parent || !fl.World.Observed[x.Name].HeldIdle() ||
+			a.Guard == guard.NameShare && x.Team != who.Team || a.Guard == guard.NameKind && x.Kind != who.Kind {
+			continue
+		}
+		found = append(found, x)
+	}
+	since := func(x plan.Agent) time.Time { return fl.World.Observed[x.Name].IdleSince }
+	slices.SortStableFunc(found, func(x, y plan.Agent) int {
+		switch { // one whose time is unread goes last
+		case since(x).IsZero() && !since(y).IsZero():
+			return 1
+		case since(y).IsZero() && !since(x).IsZero():
+			return -1
+		}
+		return since(x).Compare(since(y))
+	})
+	out := make([]idleAgent, 0, len(found))
+	for _, x := range found {
+		says := "idle, since when is unread"
+		if at := since(x); !at.IsZero() {
+			says = "idle for " + agoWords(fl.Now().Sub(at))
+		}
+		out = append(out, idleAgent{x.Name, says})
+	}
+	return out
 }
 
 // makeRoom is what a queued start adds to its line: the agents the
-// plan parks for it, which --apply parks (what the dry run listed), and
+// plan parks for it, which the start parks (what a dry run lists), and
 // a park that is refused, an agent gone busy since the plan, said so;
 // landed is whether a park landed, after which start plans again.
 func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words string, landed bool) {
@@ -148,7 +231,7 @@ func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words st
 		}
 	}
 	if len(parks) == 0 {
-		return "; nobody is idle past its park_after yet", false
+		return "", false
 	}
 	who := make([]string, len(parks))
 	for i, a := range parks {

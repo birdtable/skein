@@ -1,0 +1,24 @@
+ :● skein
+  Fleets  ╎  acme   shop
+╭─ Stop the Engine and its 6 agents ─────────────────────────────── 6 running ─╮
+│   First the 6 agents are paused, then the Engine stops.                      │
+│   Their files and conversations are kept for their next start.               │
+│   If one can't be paused now, nobody is paused and nothing stops.            │
+│                                                                              │
+│   Type stop 6 to go on: stop▏                                                │
+│                                                                              │
+│   $ skein engine stop --pause-first                                          │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  type  stop 6   esc  keep it running

@@ -62,8 +62,8 @@ func TestTheHatchStandInEndsEachCallByItsVariables(t *testing.T) {
 }
 
 // The systemctl stand-in loads a unit while its file is in the user's systemd
-// folder: enable --now gives it pid 4242, each start one more, stop none, and
-// a reload forgets a unit whose file is gone.
+// folder: enable --now gives it pid 4242, each start one more, stop none,
+// enable alone starts nothing, and a reload forgets a unit whose file is gone.
 //
 // What it costs when this fails: skein's reading of a systemd user unit is
 // tested against answers no systemctl gives.
@@ -83,7 +83,7 @@ func TestTheSystemctlStandInHoldsAUnitWhileItsFileIsThere(t *testing.T) {
 	}{
 		{nil, []string{"status"}, 64, "", "fake systemctl: --user only: status\n"},
 		{nil, []string{"--user", "bogus"}, 64, "", "fake systemctl: no such call: bogus\n"},
-		{nil, []string{"--user", "enable", "u.service"}, 64, "", "fake systemctl: enable --now only\n"},
+		{nil, []string{"--user", "enable", "u.service"}, 1, "", "Failed to enable unit: Unit file u.service does not exist.\n"},
 		{nil, []string{"--user", "enable", "--now", "u.service"}, 1, "", "Failed to enable unit: Unit file u.service does not exist.\n"},
 		{nil, []string{"--user", "show", "-p", all, "u.service"}, 0, "LoadState=not-found\nUnitFileState=\nActiveState=inactive\nSubState=dead\nResult=success\nMainPID=0\nFragmentPath=\n", ""},
 		{nil, []string{"--user", "start", "u.service"}, 5, "", "Failed to start u.service: Unit u.service not found.\n"},
@@ -95,6 +95,8 @@ func TestTheSystemctlStandInHoldsAUnitWhileItsFileIsThere(t *testing.T) {
 		{nil, []string{"--user", "stop", "u.service"}, 0, "", ""},
 		{nil, []string{"--user", "disable", "u.service"}, 0, "", ""},
 		{nil, []string{"--user", "show", "-p", "UnitFileState,ActiveState,MainPID", "u.service"}, 0, "UnitFileState=disabled\nActiveState=inactive\nMainPID=0\n", ""},
+		{nil, []string{"--user", "enable", "u.service"}, 0, "", ""},
+		{nil, []string{"--user", "show", "-p", "UnitFileState,ActiveState,MainPID", "u.service"}, 0, "UnitFileState=enabled\nActiveState=inactive\nMainPID=0\n", ""},
 		{func() { _ = os.Remove(file) }, []string{"--user", "daemon-reload"}, 0, "", ""},
 		{nil, []string{"--user", "show", "-p", "LoadState,UnitFileState", "u.service"}, 0, "LoadState=not-found\nUnitFileState=\n", ""},
 	}

@@ -17,6 +17,7 @@ import (
 //	SKEIN_FAKE_SYSTEMCTL_DIR     the units, and calls.log, every call
 //	--user daemon-reload         forgets a unit whose file is gone
 //	--user enable --now <u>      enabled, active, pid 4242; 1 with no file
+//	--user enable <u>            enabled, and as active as it was; 1 with no file
 //	--user disable <u>           disabled
 //	--user stop <u>              inactive, no pid; 1 for a unit it does not hold
 //	--user start|restart <u>     active, a new pid; 5 when not loaded
@@ -148,13 +149,18 @@ func (c unitCall) reload() (int, bool) {
 }
 
 func (c unitCall) enable() (int, bool) {
-	if c.arg(1) != "--now" {
-		return say(c.errOut, 64, "fake systemctl: enable --now only")
+	name, now := c.arg(1), c.arg(1) == "--now"
+	if now {
+		name = c.arg(2)
 	}
-	if !isFile(filepath.Join(c.folder, c.arg(2))) {
-		return say(c.errOut, 1, "Failed to enable unit: Unit file %s does not exist.", c.arg(2))
+	if !isFile(filepath.Join(c.folder, name)) {
+		return say(c.errOut, 1, "Failed to enable unit: Unit file %s does not exist.", name)
 	}
-	return c.written(c.arg(2), unit{"enabled", unitActive, 4242})
+	if now {
+		return c.written(name, unit{"enabled", unitActive, 4242})
+	}
+	u := c.read(name)
+	return c.written(name, unit{"enabled", u.active, u.pid})
 }
 
 func (c unitCall) show() (int, bool) {

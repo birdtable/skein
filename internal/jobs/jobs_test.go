@@ -174,53 +174,49 @@ func TestEachPartOfAChainIsMatched(t *testing.T) {
 	}
 }
 
-// A make goal that takes the check slot itself is never told to
-// run inside skein job, and a wrapper an agent puts around one is denied,
-// naming the goal to run bare. Any other goal the job's rule matches is
-// still told the wrapper.
+// A command own names is never told to run inside skein job, and a wrapper an
+// agent puts around one is denied, naming the part to run bare. Any other
+// command the job's rule matches is still told the wrapper, and one its except
+// names is told nothing, bare or wrapped.
 //
 // What it costs when this fails: the wrapper holds a slot while the goal's
 // gates wait behind it for another, and two such wrappers hold both of the
 // machine's check slots, each waiting on the other (7 runs blocked for 11
 // minutes on 1 Nov, until a person stopped one).
-func TestTheHookGivesNoAdviceForAMakeTargetThatTakesItsOwnSlot(t *testing.T) {
-	check := map[string]machine.Job{"check": {Slots: 2, Commands: []string{"Bash(make check*)", "Bash(make -C *)"}}}
+func TestTheHookGivesNoAdviceForACommandThatTakesItsOwnSlot(t *testing.T) {
+	t.Parallel()
+	check := map[string]machine.Job{"check": {Slots: 2, Commands: []string{"Bash(make check*)", "Bash(*make verify)"},
+		Own: []string{"Bash(make check *)", "Bash(*make verify)"}, Except: []string{"Bash(make check-fast*)"}}}
 	reason := func(cmd string) (string, bool) {
 		in := ToolUse{ToolName: "Bash"}
 		in.ToolInput.Command = cmd
-		out, ok := Decide(check, in, "skein", nil)
-		var raw map[string]map[string]string
-		_ = json.Unmarshal(out, &raw)
-		return raw["hookSpecificOutput"]["permissionDecisionReason"], ok
+		return reasonOf(Decide(check, in, "skein", nil))
 	}
 	for _, cmd := range []string{
-		"make check-fast",
 		"make check",
 		"SKEIN_GATE_SET=all make check > out.log 2>&1",
-		"cd /srv/acme && make -j4 check-all; echo exit=$?",
-		"/usr/bin/make -C /srv/acme verify",
+		"cd /srv/acme && make check -j4; echo exit=$?",
+		"/usr/bin/make verify",
+		"make check-fast",
+		"skein job check -- make check-fast",
 	} {
 		if why, ok := reason(cmd); ok {
-			t.Errorf("%s takes its own slot and was told: %s", cmd, why)
+			t.Errorf("%s takes its own slot or none and was told: %s", cmd, why)
 		}
 	}
 	for _, cmd := range []string{
-		"skein job check -- make check-fast",
-		"/opt/skein job check -- sh -c 'cd /srv/acme && make check-fast > out.log 2>&1'",
+		"skein job check -- make check",
+		"/opt/skein job check -- sh -c 'cd /srv/acme && make check > out.log 2>&1'",
 		"skein job heavy-test -- make verify",
 	} {
 		why, ok := reason(cmd)
 		if !ok || !strings.Contains(why, "takes the machine's slot itself. Run it bare, without skein job") {
-			t.Errorf("%s wraps a goal that takes its own slot and was told: %q", cmd, why)
+			t.Errorf("%s wraps a command that takes its own slot and was told: %q", cmd, why)
 		}
 	}
 	// make check-linux takes no slot of its own: the rule still holds it.
 	if why, ok := reason("make check-linux"); !ok || !strings.Contains(why, "Run it as: skein job check -- make check-linux") {
 		t.Errorf("make check-linux was told: %q", why)
-	}
-	// -C's value is a folder, not a goal.
-	if why, ok := reason("make -C check check-linux"); !ok || !strings.Contains(why, "Run it as:") {
-		t.Errorf("make -C check check-linux was told: %q", why)
 	}
 }
 
@@ -304,12 +300,12 @@ func slotPath(dir string, n int) string { return filepath.Join(dir, "slot-"+strc
 // words inside one hold nothing for the slot, and the same words as a real
 // command still do.
 //
-// What it costs when this fails: skein send "... go test -race ..." or an
+// What it costs when this fails: skein agent send "... go test -race ..." or an
 // echo of a note waits behind another agent's heavy run, and runs nothing.
 func TestAHeavyCommandsWordsInsideQuotesHoldNothing(t *testing.T) {
 	jobs := map[string]machine.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*-race*)", "Bash(*task* full*)", "Bash(*go test*./...*)"}}}
 	for _, c := range []struct{ cmd, want string }{
-		{`skein send hub "run go test -race ./... then task full" --apply`, ""},
+		{`skein agent send hub "run go test -race ./... then task full"`, ""},
 		{`echo "go test -race ./..." > note.txt`, ""},
 		{`printf 'task full\n' > note.txt`, ""},
 		{`gh issue create --body "it ran go test -race ./..."`, ""},
@@ -320,7 +316,7 @@ func TestAHeavyCommandsWordsInsideQuotesHoldNothing(t *testing.T) {
 		{`FOO=1 go test -run "A B" -race ./...`, "heavy-test"},
 		{`sh -c 'go test -race ./...'`, "heavy-test"},
 		{`eval "go test -race ./..."`, "heavy-test"},
-		{`skein send hub "x" && go test -race ./...`, "heavy-test"},
+		{`skein agent send hub "x" && go test -race ./...`, "heavy-test"},
 	} {
 		if got, _ := Match(jobs, c.cmd); got != c.want {
 			t.Errorf("%q: %q, want %q", c.cmd, got, c.want)

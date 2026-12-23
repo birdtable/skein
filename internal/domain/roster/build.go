@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/nearest"
+	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -27,8 +28,14 @@ type Beside interface {
 // Build makes the roster doc holds and checks it. src is the file's bytes,
 // which Source and Version give; doc.Path names the file in an error and
 // the folder beside reads from.
+//
+// A key 0.6 renamed is read as its new one for one release, and Unknown says so.
 func Build(doc spec.Doc, src []byte, beside Beside) (*Formation, error) {
-	f := &Formation{path: doc.Path, source: src, doc: doc, lines: linesOf(doc), beside: beside}
+	doc, old := renamed(doc)
+	f := &Formation{path: doc.Path, source: src, doc: doc, lines: linesOf(doc), beside: beside, unknown: old}
+	if _, both := oldKey(doc, fleetKey); both {
+		return nil, f.errAt(f.line("project"), "project and fleet are both set: fleet is its name now, so delete project")
+	}
 	if err := f.strayInAgents(); err != nil {
 		return nil, err
 	}
@@ -56,6 +63,33 @@ func Build(doc spec.Doc, src []byte, beside Beside) (*Formation, error) {
 	f.Kinds = append(f.Kinds, f.filed...)
 	f.agentFiles()
 	return f, nil
+}
+
+// fleetKey is the key that names the fleet, "project" until 0.6.
+const fleetKey = "fleet"
+
+// oldKey is the place at the top of doc of the key now replaces, and whether
+// doc sets it, however its letters are cased, as every key is read.
+func oldKey(doc spec.Doc, now string) (int, bool) {
+	at := slices.IndexFunc(doc.Root.Entries, func(e spec.Entry) bool {
+		row, ok := retired.Find(retired.Key, strings.ToLower(e.Key))
+		return ok && row.Warns && row.New == now
+	})
+	return at, at >= 0
+}
+
+// renamed is doc with the fleet's old key under its new name, and the
+// warning that says so. A doc that sets both keeps both, for Build to refuse.
+func renamed(doc spec.Doc) (spec.Doc, []keyclass.Unknown) {
+	at, old := oldKey(doc, fleetKey)
+	if !old || slices.ContainsFunc(doc.Root.Entries, func(e spec.Entry) bool { return strings.EqualFold(e.Key, fleetKey) }) {
+		return doc, nil
+	}
+	e := doc.Root.Entries[at]
+	row, _ := retired.Find(retired.Key, strings.ToLower(e.Key))
+	doc.Root.Entries = slices.Clone(doc.Root.Entries)
+	doc.Root.Entries[at].Key = fleetKey
+	return doc, []keyclass.Unknown{{Line: e.Value.Line, Msg: row.Line()}}
 }
 
 // tell keeps each of found that is a warning and returns the rest as errors,

@@ -1,81 +1,109 @@
 === 1. misspelt key in skein.toml (skein.toml)
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: skein.toml:7: capp is not a key skein knows. Did you mean cap?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 2. misspelt key in a kind (kinds/builder.toml)
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: kinds/builder.toml:1: modell is not a key skein knows. Did you mean model?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 3. misspelt key in an agent (agents/web-builder.toml)
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: agents/web-builder.toml:1: contxt is not a key skein knows. Did you mean context?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 4. misspelt key in machine.toml (xdg/skein/machine.toml)
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: machine.toml:3: capp is not a key skein knows. Did you mean cap?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 5. wrong type for an integer (skein.toml)
 exit 1
 --- stdout
 --- stderr
 error: $ROOT/skein.toml:6: cap: a string given for an integer
+reason: failed · retry: no
 === 6. wrong type for a list (kinds/builder.toml)
 exit 1
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 --- stderr
 error: kinds/builder.toml:3: allow is a list of strings
+reason: failed · retry: no
 === 7. wrong type for a duration (kinds/builder.toml)
 exit 1
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 --- stderr
 error: kinds/builder.toml:4: idle_timeout "soon" is not a time like 30m or 2h, or never
+reason: failed · retry: no
 === 8. an unknown table (skein.toml)
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: skein.toml:49: widgets is not a key skein knows. Did you mean budgets?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: skein.toml:50: widgets is not a key skein knows. Did you mean budgets?
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 9. a repeated agent (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:48: key hub is already defined
+error: $ROOT/skein.toml:49: key hub is already defined
+reason: failed · retry: no
 === 10. a bad name (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:48: agent name "Builder 3!" is not a name skein can give a session
+error: $ROOT/skein.toml:49: agent name "Builder 3!" is not a name skein can give a session
+reason: failed · retry: no
 === 11. a missing file (no file)
 exit 1
 --- stdout
 --- stderr
 error: $ROOT/nowhere/skein.toml does not exist: name a roster that does with --file, or run skein from a fleet folder
-       skein knows no fleet yet: skein init makes one
+       skein knows no fleet yet: skein fleet init makes one
+reason: failed · retry: no
 === 12. a file over the size cap (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: skein.toml: 1049758 bytes, more than the 1048576 a config file may hold
+error: skein.toml: 1049792 bytes, more than the 1048576 a config file may hold
+reason: failed · retry: no

@@ -18,7 +18,7 @@ func fullAutoPrune(t *testing.T) {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")

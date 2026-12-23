@@ -70,7 +70,7 @@ func (k inboxKeeper) Ledger(context.Context, string, bool) (Rows, error) { retur
 // of the table, not one every 100 ms; a read that asks
 // nothing answers at once with the note still there.
 //
-// What it costs when this fails: skein send asks the Engine every 100 ms
+// What it costs when this fails: skein agent send asks the Engine every 100 ms
 // while it waits, which is most of the door's calls on a quiet machine.
 func TestAHeldReadOfTheInboxAnswersWhenTheNoteIsLetGo(t *testing.T) {
 	t.Parallel()

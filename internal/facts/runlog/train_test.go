@@ -18,6 +18,11 @@ func trainLine(fields string) string {
 
 const trainFull = "on=linux start=2026-11-01T18:00:00Z end=2026-11-01T18:09:00Z go=41 race=88 accept=70 lint=33 fuzz=20 secrets=4 vuln=reused schema=3 page=60 browser=unreached bin=skein:ab12cd,testsel:ef34"
 
+// owed is a project's [runs] tiers, the ones trainFull holds.
+func owed() []string {
+	return []string{"go", "race", "accept", "lint", "fuzz", "secrets", "vuln=reused", "schema", "page=unreached", "browser=unreached"}
+}
+
 // without is trainFull minus the field k.
 func without(k string) string {
 	var out []string
@@ -38,7 +43,7 @@ func without(k string) string {
 // tree lands with one tier never run.
 func TestATrainLineProvesOnlyWithEveryTier(t *testing.T) {
 	prove := func(fields string) bool {
-		_, ok := ProvenTree(vsOf(trainLine(fields), "docs/runs/2026-11-01.md"), trainTree)
+		_, ok := ProvenTree(vsOf(trainLine(fields), "docs/runs/2026-11-01.md"), trainTree, owed())
 		return ok
 	}
 	if !prove(trainFull) {
@@ -67,12 +72,28 @@ func TestATrainLineProvesOnlyWithEveryTier(t *testing.T) {
 	if prove(trainFull + " race=1") {
 		t.Error("a repeated tier proves its tree")
 	}
+	// the tiers are the project's: one it does not name is not owed, one it names is, and a
+	// project that names none has no tree proven by a train line
+	for _, c := range []struct {
+		name, fields string
+		tiers        []string
+		want         bool
+	}{
+		{"a tier the project does not owe", without("race"), []string{"go", "lint"}, true},
+		{"a tier of the project's own", trainFull, []string{"go", "smoke"}, false},
+		{"a tier of the project's own, run", trainFull + " smoke=9", []string{"go", "smoke"}, true},
+		{"no tiers", trainFull, nil, false},
+	} {
+		if _, ok := ProvenTree(vsOf(trainLine(c.fields), "x"), trainTree, c.tiers); ok != c.want {
+			t.Errorf("%s: proven %v, want %v", c.name, ok, c.want)
+		}
+	}
 	// the tree it names is the tree asked for, and a failed line below it revokes it
-	if _, ok := ProvenTree(vsOf(trainLine(trainFull), "x"), "d94de7d0d94de7d0d94de7d0d94de7d0d94de7d0"); ok {
+	if _, ok := ProvenTree(vsOf(trainLine(trainFull), "x"), "d94de7d0d94de7d0d94de7d0d94de7d0d94de7d0", owed()); ok {
 		t.Error("a train line proves another tree")
 	}
 	failed := "E2E (e2e): failed #69 at a36f13f - tree c3332603: race timed out"
-	if _, ok := ProvenTree(vsOf(trainLine(trainFull)+"\n"+failed, "x"), trainTree); ok {
+	if _, ok := ProvenTree(vsOf(trainLine(trainFull)+"\n"+failed, "x"), trainTree, owed()); ok {
 		t.Error("a failed line did not revoke a train line")
 	}
 }
@@ -116,35 +137,40 @@ func TestOldProofFormsReadOnlyBeforeTheFirstTrainLine(t *testing.T) {
 		{"a short train line alone", []string{short}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, ok := ProvenTree(vsOf(strings.Join(c.lines, "\n"), "docs/runs/2026-11-01.md"), trainTree); ok != c.want {
+			if _, ok := ProvenTree(vsOf(strings.Join(c.lines, "\n"), "docs/runs/2026-11-01.md"), trainTree, owed()); ok != c.want {
 				t.Errorf("ProvenTree = %v, want %v", ok, c.want)
 			}
 		})
 	}
 	// ProvedHash names the hash a train line proves, as it does for the old forms
 	vs := vsOf(train, "x")
-	if h := ProvedHash(vs[0], trainTree); h != "c3332603" {
+	if h := ProvedHash(vs[0], trainTree, owed()); h != "c3332603" {
 		t.Errorf("ProvedHash of a train line = %q", h)
 	}
 }
 
 // An unproven tree says what would prove it: once a run log holds a train line it names the
 // train line, as the old "make verify" form no longer proves anything there, and before one it
-// still says make verify.
+// still says make verify. With no [runs] tiers it says that no train line proves a tree, and what to list.
 //
 // What it costs when this fails: a person told "no E2E verdict names it with make verify" runs
-// make verify, writes the old line, and finds it refused again.
+// make verify, writes the old line, and finds it refused again; or a project that lists no tiers
+// is told its complete train line is not there.
 func TestAnUnprovenTreeNamesTheFormThatWouldProveIt(t *testing.T) {
-	f, err := formation.Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Parallel()
+	tiers := "tiers = [\"" + strings.Join(owed(), "\", \"") + "\"]\n"
 	other := "E2E (e2e): proven #4 at b47a24b - tree e05f08e1: train " + trainFull
-	for _, c := range []struct{ name, log, want, not string }{
-		{"a log with no train line", "NOW (e2e): idle", "make verify", "train line"},
-		{"a log with a train line of another tree", other, "train line names it", "make verify"},
+	for _, c := range []struct{ name, tiers, log, want, not string }{
+		{"a log with no train line", tiers, "NOW (e2e): idle", "make verify", "train line"},
+		{"a log with a train line of another tree", tiers, other, "train line names it", "make verify"},
+		{"a train line of this tree and no tiers", "", trainLine(trainFull), "[runs] names no tiers", "make verify"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f, err := formation.Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n"+c.tiers+"[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
 			open := func(*formation.Formation, formation.Runs) (Source, error) {
 				return Fake{Logs: map[string]string{"docs/runs/2026-11-01.md": c.log + "\n"}}, nil
 			}

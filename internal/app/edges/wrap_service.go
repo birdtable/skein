@@ -59,6 +59,20 @@ func (w *serviceEdge) Remove(ctx context.Context, label string) error {
 	})
 }
 
+// Enable is spec.Service's Enable, recorded.
+func (w *serviceEdge) Enable(ctx context.Context, u spec.ServiceUnit) error {
+	return w.r.CallContext(ctx, w.adapter, "enable", u.Label, func() (Sent, error) {
+		return Sent{}, w.s.Enable(ctx, u)
+	})
+}
+
+// Disable is spec.Service's Disable, recorded.
+func (w *serviceEdge) Disable(ctx context.Context, label string) error {
+	return w.r.CallContext(ctx, w.adapter, "disable", label, func() (Sent, error) {
+		return Sent{}, w.s.Disable(ctx, label)
+	})
+}
+
 // Restart is spec.Service's Restart, recorded.
 func (w *serviceEdge) Restart(ctx context.Context, label string) error {
 	return w.r.CallContext(ctx, w.adapter, "restart", label, func() (Sent, error) {

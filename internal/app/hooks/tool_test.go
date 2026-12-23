@@ -1,6 +1,7 @@
 package hooks_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -65,5 +66,25 @@ func TestToolBefore(t *testing.T) {
 				t.Errorf("the step's line: %v", lines[0].Data)
 			}
 		})
+	}
+}
+
+// A shell call may yet be refused by a permission rule, and what the rule
+// guards is in its command, so no step's line holds any of it, whichever
+// shell tool made it.
+//
+// What it costs when this fails: a secret the rule kept from running sits in
+// skein's events, its exports and the stall note to a lead.
+func TestToolBeforeKeepsNoCommandText(t *testing.T) {
+	t.Parallel()
+	const planted = "acme-planted-word"
+	for _, tool := range []string{"Bash", "PowerShell", "Monitor"} {
+		var lines []event.Event
+		d := hooks.Deps{Runtime: "claude", Env: hooks.Env{Project: "acme", Agent: "builder-2"},
+			Record: func(_ paths.Dirs, e event.Event) error { lines = append(lines, e); return nil }}
+		hooks.ToolBefore(t.Context(), spec.Event{Kind: hooks.EvPreToolUse, Tool: tool, Command: "post " + planted}, d, nil)
+		if b, err := json.Marshal(lines); err != nil || len(lines) != 1 || strings.Contains(string(b), planted) {
+			t.Errorf("%s: the step's lines hold the command: %s (%v)", tool, b, err)
+		}
 	}
 }

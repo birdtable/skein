@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -24,16 +25,20 @@ func rosterFloor(d paths.Dirs, file string) *DoctorFloor {
 // writesFloor is machine.toml's [floor] write; unread is no.
 func writesFloor(d paths.Dirs) bool { mc, _ := machineConfig(d); return mc.WritesFloor() } //nolint:errcheck // unread is no
 
-// floorSteps is setup's floor (operator, 6 Dec): written under --apply where
+// floorSteps is init's and a start's floor (operator, 6 Dec): written where
 // [floor] write says so, a change in a dry run, and without the key what
-// skein would write and where. A folder skein may not write is a person's.
+// skein would write and where. A file that holds it already is no step. A
+// folder skein may not write is a person's.
 func floorSteps(f *DoctorFloor) []string {
 	if f == nil || f.Path == "" {
 		return nil
 	}
+	if have, err := os.ReadFile(f.Path); err == nil && string(have) == f.Content {
+		return nil
+	}
 	would := fmt.Sprintf("write the %d bytes %s prints to %s", len(f.Content), names.Expand(names.Tool+" {doctor}"), f.Path)
 	if !f.Writes {
-		con.Info("%s %s", con.Column("floor", 14), con.Note("skein would "+would+"; machine.toml's [floor] write = true lets an applied setup write it"))
+		con.Info("%s %s", con.Column("floor", 14), con.Note("skein would "+would+"; machine.toml's [floor] write = true lets skein fleet init write it"))
 		return nil
 	}
 	if con.Change("%s", would); con.DryRun() {
@@ -64,10 +69,23 @@ func printFloor(f *DoctorFloor) {
 	if f == nil {
 		return
 	}
-	con.Log("%s %s", con.Column("floor", 14), con.Note(f.Where(names.Expand(names.Tool+" {setup} --apply"))))
-	if len(f.Bypass) > 0 {
-		con.Info("%s", con.Note("bypassPermissions stays allowed: "+strings.Join(f.Bypass, ", ")+" runs in it"))
+	line := f.Where(names.Expand(names.Tool + " {init}"))
+	switch n := len(f.Bypass); {
+	case n == 1:
+		line += " · bypassPermissions stays allowed: " + f.Bypass[0] + " runs in it"
+	case n > 1:
+		line += " · bypassPermissions stays allowed: " + someAgents(f.Bypass) + " run in it"
 	}
+	con.Log("%s %s", con.Column("floor", 14), con.Note(line))
+}
+
+// printFloorFile is the policy file itself, which printFloor's line says is
+// below.
+func printFloorFile(f *DoctorFloor) {
+	if f == nil {
+		return
+	}
+	con.Log("")
 	for l := range strings.SplitSeq(strings.TrimSuffix(f.Content, "\n"), "\n") {
 		con.Info("%s", l)
 	}

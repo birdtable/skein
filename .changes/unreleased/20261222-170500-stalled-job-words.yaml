@@ -1,0 +1,3 @@
+body: |-
+  - A job that has stalled reads "its tests job has stalled" under Needs you, in the app and in Skein Web. It said "tests run has stalled", which did not say whose.
+time: 2026-12-22T17:05:00.000000+01:00

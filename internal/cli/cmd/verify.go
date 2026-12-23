@@ -45,15 +45,15 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 	}
 	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), f.Project, o.Machine)
 	if errors.Is(err, spec.ErrEngineDown) {
-		return ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: %s starts it", f.Project, reasons.StartEngine()))
+		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: %s starts it", f.Project, reasons.StartEngine())))
 	}
 	if err != nil {
-		return ending.As(ending.NotReady, ui.Die("%s's ledger could not be read from skein-engine: %v", f.Project, err))
+		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%s's ledger could not be read from skein-engine: %v", f.Project, err)))
 	}
 	rep := ledgercheck.Summary(f.Project, chains)
 	if anchoring.Door != nil {
 		if err := ledgercheck.Anchored(ctx, anchoring.Door(d.State), rep, chains); err != nil {
-			return ending.As(ending.NotReady, ui.Die("%s's anchors could not be read from skein-engine: %v", f.Project, err))
+			return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%s's anchors could not be read from skein-engine: %v", f.Project, err)))
 		}
 	}
 	if !o.JSON {

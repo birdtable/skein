@@ -19,7 +19,7 @@ func TestBesideOpensAWindowInTheAgentsSession(t *testing.T) {
 	tm := &Launcher{Run: r.run}
 	h := spec.NewHandle(tm.Name(), "builder-2", "acme_builder-2", nil)
 	err := tm.Beside(t.Context(), h, "/w/builder-2", map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}, []string{"/bin/skein", "warm", "--apply"})
-	want := "tmux new-window -d -t '=acme_builder-2:' -c /w/builder-2 -e SKEIN_AGENT=builder-2 -e SKEIN_PROJECT=acme -- /bin/skein warm --apply"
+	want := "tmux new-window -d -t '=acme_builder-2:' -c /w/builder-2 -e SKEIN_AGENT=builder-2 -e SKEIN_PROJECT=acme -- sh -c 'umask g-w,o-w; exec \"$@\"' sh /bin/skein warm --apply"
 	if err != nil || len(r.ran) != 1 || r.ran[0] != want {
 		t.Errorf("Beside: %v\nran %q\nwant %q", err, r.ran, want)
 	}

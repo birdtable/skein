@@ -3,6 +3,7 @@ package engineclient_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestTraces(t *testing.T) {
 // none of them, and is named by Panics only where it holds anything. A
 // tail of today's file alone gives one line here.
 //
-// What it costs when this fails: skein engine log just after midnight
+// What it costs when this fails: skein engine logs just after midnight
 // shows nothing of the night before, or hides a crash's trace.
 func TestTheLogTailReadsBackAcrossItsDays(t *testing.T) {
 	t.Parallel()
@@ -106,11 +107,11 @@ func TestLastStopIsWhatTheEngineLeft(t *testing.T) {
 		t.Errorf("never ran: %+v %v %v", s, ran, err)
 	}
 	want := spec.EngineStop{At: time.Date(2026, 12, 22, 14, 37, 0, 0, time.UTC), Reason: spec.EngineStopRested, After: "5m0s"}
-	for _, s := range []spec.EngineStop{{At: want.At}, want} {
+	for _, s := range []spec.EngineStop{{At: want.At}, {At: want.At, Ending: []string{"acme", "tidy"}, Within: 30 * time.Second}, want} {
 		if err := door.RecordStop(state, s); err != nil {
 			t.Fatal(err)
 		}
-		if got, ran, err := tr.LastStop(); got != s || !ran || err != nil {
+		if got, ran, err := tr.LastStop(); !reflect.DeepEqual(got, s) || !ran || err != nil {
 			t.Errorf("%+v %v %v, want %+v", got, ran, err, s)
 		}
 	}

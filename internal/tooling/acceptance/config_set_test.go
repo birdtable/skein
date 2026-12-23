@@ -17,7 +17,7 @@ const configSetBuilt = false
 
 // setRoster is one builder whose own file, testdata/config-set's, sets
 // its model and effort.
-const setRoster = `project  = "tidy"
+const setRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2
@@ -52,7 +52,7 @@ func needsSet(t *testing.T) {
 func setMachine(t *testing.T) (string, []byte, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, _, run := grown(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join("testdata", "config-set", "agents", "builder-2.toml"))
@@ -106,17 +106,17 @@ func TestConfigSet(t *testing.T) {
 	t.Run("check takes the file and refuses what a set must", func(t *testing.T) {
 		t.Parallel()
 		file, was, run := setMachine(t)
-		if r := run("check"); r.Code != 0 || strings.Contains(r.Out(), "warning") {
+		if r := run("fleet", "check"); r.Code != 0 || strings.Contains(r.Out(), "warning") {
 			t.Fatalf("check of testdata/config-set: exit %d:\n%s", r.Code, r.Out())
 		}
-		if r := run("config", "show", "builder-2"); r.Code != 0 || !strings.Contains(flat(r.Out()), "model vendor-a agents/builder-2.toml:6") {
+		if r := run("agent", "show", "builder-2"); r.Code != 0 || !strings.Contains(flat(r.Out()), "model vendor-a agents/builder-2.toml:6") {
 			t.Errorf("config show reads the model from another file: exit %d:\n%s", r.Code, r.Out())
 		}
 		for _, c := range setRefusals() {
 			if err := os.WriteFile(file, []byte(setLine(string(was), c.key, c.line)), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if r := run("check"); r.Code == 0 || !strings.Contains(flat(r.Out()), c.words) {
+			if r := run("fleet", "check"); r.Code == 0 || !strings.Contains(flat(r.Out()), c.words) {
 				t.Errorf("check of %s: exit %d, want refused in the words a set gives, %q:\n%s", c.line, r.Code, c.words, r.Out())
 			}
 		}
@@ -125,9 +125,9 @@ func TestConfigSet(t *testing.T) {
 		t.Parallel()
 		needsSet(t)
 		file, was, run := setMachine(t)
-		r := run("config", "set", "builder-2", "model", "vendor-b")
-		if out := r.Out(); !strings.Contains(out, `model = "vendor-a"`) || !strings.Contains(out, `model = "vendor-b"`) || !strings.Contains(out, "--apply") {
-			t.Errorf("the dry run: exit %d, want the line it would change and the --apply line:\n%s", r.Code, out)
+		r := run("config", "set", "builder-2", "model", "vendor-b", "--dry-run")
+		if out := r.Out(); !strings.Contains(out, `model = "vendor-a"`) || !strings.Contains(out, `model = "vendor-b"`) || !strings.Contains(out, "dry run, nothing written") {
+			t.Errorf("the dry run: exit %d, want the line it would change and that nothing was written:\n%s", r.Code, out)
 		}
 		unchanged(t, file, was, "a dry run")
 	})
@@ -155,7 +155,7 @@ func TestConfigSet(t *testing.T) {
 				t.Errorf("line %d is %q, want %q:\n%s", i+1, after[i], want, now)
 			}
 		}
-		if r := run("check"); r.Code != 0 {
+		if r := run("fleet", "check"); r.Code != 0 {
 			t.Errorf("check after the set: exit %d:\n%s", r.Code, r.Out())
 		}
 	})

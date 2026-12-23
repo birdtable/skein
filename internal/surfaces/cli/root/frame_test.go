@@ -11,12 +11,14 @@ import (
 	"strings"
 	"testing"
 
+	look "github.com/birdtable/go-console/ui"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // A command's exit code reaches the process through cobra's error, and any
@@ -80,31 +82,66 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	if !strings.Contains(out.String(), "A project writes its agents down once") || !strings.Contains(out.String(), names.Status) {
 		t.Errorf("bare skein off a terminal printed:\n%s", out.String())
 	}
+	// the app's own words, which its frame holds in colour or in plain text
+	for _, drawn := range []string{"\x1b", "[Fleets]", "All fleets", "Needs you", "↵"} {
+		if strings.Contains(out.String(), drawn) {
+			t.Errorf("bare skein off a terminal drew the app's screen, %q:\n%s", drawn, out.String())
+		}
+	}
 	// it ends on skein's table of endings, the one docs/exit-codes.md is written from
 	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), ending.Summary()) {
 		t.Errorf("help does not end on the table %q:\n%s", ending.Summary(), out.String())
 	}
 }
 
-// Help lists what a person comes for, then the rest, and never help or
-// completion.
+// Bare skein told a --fleet skein doesn't know is refused as a usage error that names it,
+// and one told the retired --project as one that names --fleet, off a terminal and at one, and prints no help and opens no app.
+//
+// What it costs when this fails: a mistyped fleet ends 0 on the help, and a
+// script takes it for an answer.
+func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:paralleltest // swaps the session's console
+	for _, run := range []struct {
+		flag, want string
+		at         bool
+	}{{"--project", "skein --project: now --fleet", false}, {"--project", "skein --project: now --fleet", true}, {"--fleet", "ghost: not a registered project", false}, {"--fleet", "ghost: not a registered project", true}} {
+		at := run.at
+		var out bytes.Buffer
+		useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: at, Accessible: at}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))
+		r := newRoot("", "")
+		r.SetOut(&out)
+		r.SetArgs([]string{run.flag, "ghost"})
+		var code exitCode
+		if err := r.Execute(); !errors.As(err, &code) || int(code) != ending.Code(ending.Usage) {
+			t.Errorf("at a terminal %t, skein %s ghost ended %v, want %d:\n%s", at, run.flag, err, ending.Code(ending.Usage), out.String())
+		}
+		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "A project writes its agents down once") {
+			t.Errorf("at a terminal %t, skein %s ghost doesn't refuse ghost by name, or prints the help:\n%s", at, run.flag, s)
+		}
+	}
+}
+
+// Help lists what a person comes for, then this machine's, then what agents
+// run, and never help.
 func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
-	var main, more []string
+	var main, mac, agents []string
 	for _, c := range newRoot("", "").Commands() {
 		switch c.GroupID {
 		case groupMain:
 			main = append(main, c.Name())
-		case groupMore:
-			more = append(more, c.Name())
+		case groupMac:
+			mac = append(mac, c.Name())
+		case groupAgents:
+			agents = append(agents, c.Name())
 		}
 		if c.Name() == "help" && !c.Hidden {
 			t.Errorf("`%s` is listed in help", c.Name())
 		}
 	}
-	wantMain := []string{names.Init, names.Add, names.Team, names.Adopt, names.Remove, names.Rename, names.Check, names.Status, names.Report, names.Plan, names.Up, names.Down, names.Start, names.Stop, names.Park, names.Run, names.Send, names.TUI}
-	wantMore := []string{names.Config, names.Setup, names.Job, names.Warm, names.Prune, names.Proven, names.Log, names.Verify, names.Open, names.Release, names.Assign, names.Usage, names.Projects, names.Doctor, names.Hook, names.Version, names.Engine, names.Export, names.Backup, names.Restore}
-	if !sameSet(main, wantMain) || !sameSet(more, wantMore) {
-		t.Errorf("help lists %v, then %v", main, more)
+	wantMain := []string{names.Fleet, names.Team, names.Agent, names.Kind, names.Engine}
+	wantMac := []string{names.Doctor, names.Prune, names.Data, names.Version, "completion"}
+	wantAgents := []string{names.Job, names.Log, names.Warm, names.Assign} // warm and assign hidden
+	if !sameSet(main, wantMain) || !sameSet(mac, wantMac) || !sameSet(agents, wantAgents) {
+		t.Errorf("help lists %v, then %v, then %v", main, mac, agents)
 	}
 }
 
@@ -132,20 +169,29 @@ func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) { //nolint:parallelte
 	}
 }
 
-// skein tui is listed in help under the commands a person comes for, by its
-// name in names.
+// A retired name is out of the help at every level, and there to refuse with.
 //
-// What it costs when this fails: the terminal app is built and nobody finds it.
-func TestHelpListsTui(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+// What it costs when this fails: help offers a name that only says to type
+// another, or an old name is an unknown command.
+func TestHelpHidesEveryRetiredName(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	hidden := map[string]bool{}
 	for _, c := range newRoot("", "").Commands() {
-		if c.Name() == names.TUI {
-			if c.GroupID != groupMain || c.Hidden {
-				t.Errorf("skein %s is in group %q, hidden %v", names.TUI, c.GroupID, c.Hidden)
-			}
-			return
+		hidden[c.Name()] = c.Hidden
+	}
+	n := 0
+	for _, r := range retired.All() {
+		word, more, _ := strings.Cut(r.Old, " ")
+		if r.Kind != retired.Command || word == names.Team || word == names.Hook {
+			continue // a noun of today's, or a command: its old forms are refused after it
+		}
+		n++
+		if off, ok := hidden[word]; !ok || !off {
+			t.Errorf("skein %s %s: a command %v, hidden %v, want one that is hidden", word, more, ok, off)
 		}
 	}
-	t.Errorf("help lists no skein %s", names.TUI)
+	if n == 0 {
+		t.Error("the table retires no command, so this checked nothing")
+	}
 }
 
 func sameSet(a, b []string) bool {
@@ -201,25 +247,28 @@ func TestEveryCommandShowsHowItIsTyped(t *testing.T) {
 	}
 }
 
-// --apply is the only way out of a dry run: without it the command runs
-// as one, with it as the real thing.
-func TestApplyIsTheOnlyWayOutOfADryRun(t *testing.T) {
+// A command that acts does it when typed, and only --dry-run makes a run of
+// it a dry one.
+//
+// What it costs when this fails: a person who asked what a command would do
+// has it done, or one who typed it is shown a plan and nothing happens.
+func TestOnlyDryRunMakesADryRun(t *testing.T) { //nolint:paralleltest // serial: it runs the tree on the one session
 	was := cmd.Console().DryRun()
 	t.Cleanup(func() { cmd.Console().SetDryRun(was) })
-	var saw []bool
-	c := withApply(&cobra.Command{Use: "x", RunE: func(*cobra.Command, []string) error {
-		saw = append(saw, cmd.Console().DryRun())
-		return nil
-	}}, "do it")
-	applyFlags(c)
-	for _, args := range [][]string{nil, {"--apply"}, {"--apply=false"}} {
-		c.SetArgs(args)
+	for line, want := range map[string]bool{"": false, "--dry-run": true, "--apply": false} {
+		saw := !want
+		c := acts(&cobra.Command{Use: "x", RunE: func(*cobra.Command, []string) error {
+			saw = cmd.Console().DryRun()
+			return nil
+		}})
+		c.Flags().Bool(flagDryRun, false, "")
+		c.SetArgs(strings.Fields(line))
 		if err := c.Execute(); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if len(saw) != 3 || !saw[0] || saw[1] || !saw[2] {
-		t.Errorf("dry run, per run: %v", saw)
+		if saw != want {
+			t.Errorf("x %s: a dry run is %t, want %t", line, saw, want)
+		}
 	}
 }
 
@@ -268,9 +317,9 @@ func TestTheBannerAndTheHelpHaveOneGap(t *testing.T) {
 }
 
 // Every command and subcommand answers --help and -h with its own help, its
-// examples among it, never the root's. The live matrix read config
-// show, config diff, hook list and hook claude as printing the root's; three
-// were a shell that passed "config show" as one word, and hook claude had no
+// examples among it, never the root's. The live matrix once read four
+// subcommands as printing the root's; three were a shell that passed two
+// words as one, and hook claude had no
 // help of its own: claude was an argument of hook.
 //
 // What it costs when this fails: a person asking a subcommand how it is typed
@@ -290,7 +339,12 @@ func TestEverySubcommandsHelpIsItsOwn(t *testing.T) {
 		}
 	}
 	walk(newRoot("", ""), nil)
-	for _, want := range [][]string{{names.Config, names.Show}, {names.Config, names.Diff}, {names.Hook, names.List}, {names.Hook, "claude"}} {
+	hook, _, err := newRoot("", "").Find([]string{names.Hook}) // hidden, since a runtime types it, and its help still its own
+	if err != nil {
+		t.Fatal(err)
+	}
+	walk(hook, []string{names.Hook})
+	for _, want := range [][]string{names.Argv(names.Show), names.Argv(names.KindShow), names.Argv(names.Up), {names.Hook, "claude"}} {
 		if !slices.ContainsFunc(paths, func(p []string) bool { return slices.Equal(p, want) }) {
 			t.Errorf("no `skein %s` to ask for help", strings.Join(want, " "))
 		}
@@ -323,9 +377,10 @@ func TestEverySubcommandsHelpIsItsOwn(t *testing.T) {
 func TestATypoIsOfferedTheCommandItIsCloseTo(t *testing.T) {
 	r := newRoot("", "")
 	for typed, want := range map[string]string{
-		"stauts": names.Status,
-		"pln":    names.Plan,
-		"statu":  names.Status,
+		"agnet":  names.Agent,
+		"stauts": names.Agent,
+		"pln":    names.Up + " -n",
+		"dcotor": names.Doctor,
 	} {
 		err := unknownCommand(r, []string{typed})
 		if err == nil || !strings.Contains(err.Error(), "Did you mean") || !strings.Contains(err.Error(), want) {
@@ -334,19 +389,43 @@ func TestATypoIsOfferedTheCommandItIsCloseTo(t *testing.T) {
 	}
 }
 
+// A short word is offered the commands it begins or begins like, one edit
+// away or two, and not one that is as many edits away and nothing like it:
+// data is two from sta. A word a command names as its own is offered it, and
+// an empty word, as an unset variable gives, is offered none.
+//
+// What it costs when this fails: a typo of three letters is answered with
+// commands that have nothing to do with it, or skein "" panics.
+func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	r := newRoot("", "")
+	for typed, want := range map[string]string{
+		"flee":   "Did you mean fleet?",
+		"tsop":   "Did you mean agent stop or engine stop or fleet stop or job stop?",
+		"dta":    "Did you mean data?",
+		"roster": "Did you mean fleet check?",
+	} {
+		if err := unknownCommand(r, []string{typed}); err == nil || !strings.HasSuffix(err.Error(), ". "+want) {
+			t.Errorf("skein %s: %v, want %q", typed, err, want)
+		}
+	}
+	if err := unknownCommand(r, []string{""}); err == nil || strings.Contains(err.Error(), "Did you mean") {
+		t.Errorf("skein \"\": %v, want it unknown, with no command offered", err)
+	}
+}
+
 // up's help says what idle_timeout does now: asked, held asleep,
 // closed once clean and pushed, and never an adopted agent; and neither help
 // keeps the old loose promise of standing down "what is idle".
 //
-// What it costs when this fails: a person sets idle_timeout, runs up --apply
-// --watch, and cannot tell from the help what will be stood down, or when.
+// What it costs when this fails: a person sets idle_timeout, starts the
+// fleet, and cannot tell from the help what will be stood down, or when.
 func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 	r := newRoot("", "")
-	up, _, err := r.Find([]string{names.Up})
+	up, _, err := r.Find(names.Argv(names.Up))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for where, text := range map[string]string{"skein --help": r.Long, "skein up --help": up.Long + up.Short} {
+	for where, text := range map[string]string{"skein --help": r.Long, "skein fleet start --help": up.Long + up.Short} {
 		low := strings.ToLower(text)
 		for _, claim := range []string{"stand down what is idle", "stands\ndown what has been idle", "idle past its timeout"} {
 			if strings.Contains(low, claim) {
@@ -356,17 +435,32 @@ func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 	}
 	for _, want := range []string{"idle_timeout", "asleep", "adopted", "R3"} {
 		if !strings.Contains(up.Long, want) {
-			t.Errorf("skein up --help does not say %q of the idle stand-down:\n%s", want, up.Long)
+			t.Errorf("skein fleet start --help does not say %q of the idle stand-down:\n%s", want, up.Long)
 		}
 	}
 }
 
-// Every command that takes --apply ends its dry run on its own line with
-// every flag it was given, --file too, quoted as a shell reads it back, and
-// --json, which --apply refuses, left out.
+// skein engine's line in help says it is skein's background service and runs
+// while the agents do.
 //
-// What it costs when this fails: the line a person copies from a dry run
-// applies something else: a project named after the folder, an agent on no
+// What it costs when this fails: a person takes the Engine for something to
+// run and watch themselves.
+func TestTheEnginesHelpLine(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	engine, _, err := newRoot("", "").Find([]string{names.Engine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "skein's background service; runs while your agents do"; engine.Short != want {
+		t.Errorf("skein engine's help line is %q, want %q", engine.Short, want)
+	}
+}
+
+// The line of every command that acts keeps every flag it was given, --file
+// too, quoted as a shell reads it back, with --json, a dry run's form, left
+// out.
+//
+// What it costs when this fails: the line a person copies does something
+// else: a project named after the folder, an agent on no
 // team, the roster in another file.
 func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 	// A root of its own for each: the persistent --file is one flag in
@@ -383,7 +477,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 	}
 	walk(newRoot("", ""), nil)
 	if len(paths) < 10 {
-		t.Errorf("%d commands take --apply", len(paths))
+		t.Errorf("%d commands act", len(paths))
 	}
 	for _, at := range paths {
 		c, _, err := newRoot("", "").Find(at)
@@ -412,8 +506,8 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 		if err := c.ParseFlags(args); err != nil {
 			t.Fatalf("%s %v: %v", c.CommandPath(), args, err)
 		}
-		got := applyLine(c, []string{"web"}) + " "
-		if !strings.HasPrefix(got, c.CommandPath()+" web ") || !strings.HasSuffix(got, " --apply ") {
+		got := typedLine(c, []string{"web"}) + " "
+		if !strings.HasPrefix(got, c.CommandPath()+" web ") || strings.Contains(got, " --apply ") {
 			t.Errorf("%s: %s", c.CommandPath(), got)
 		}
 		for _, w := range want {
@@ -425,7 +519,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 			t.Errorf("%s's line keeps a dry run's form: %s", c.CommandPath(), got)
 		}
 	}
-	if got := applyLine(newRoot("", ""), []string{"-x"}); got != "skein --apply -- -x" {
+	if got := typedLine(newRoot("", ""), []string{"-x"}); got != "skein -- -x" {
 		t.Errorf("an argument that reads as a flag: %s", got)
 	}
 }
@@ -437,7 +531,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 // would do, and every `skein assign` refuses.
 func TestANotBuiltCommandsHelpSaysSoFirst(t *testing.T) {
 	r := newRoot("", "")
-	for _, at := range [][]string{{names.Assign}, {names.Hook, names.List}} {
+	for _, at := range [][]string{{names.Assign}} {
 		c, _, err := r.Find(at)
 		if err != nil {
 			t.Fatal(err)

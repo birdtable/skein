@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -50,7 +51,7 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 	if door == nil {
 		return false, "", false, ensurePlugin(fl.Dirs)
 	}
-	c := spec.EngineCommand{Command: names.Run, Caller: agentEnv(), Args: map[string]string{
+	c := spec.EngineCommand{Command: names.VerbRun, Caller: agentEnv(), Args: map[string]string{
 		"kind": o.Kind, "task": o.Task, "name": name, argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account,
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home),
 	}}
@@ -93,15 +94,15 @@ func handedTry(a spec.EngineApplied) (bool, string, bool, error) {
 // otherwise.
 func notStarted(name string, err error) int {
 	if errors.Is(err, spec.ErrEngineDown) {
-		return ending.As(ending.NotReady, ui.End(ui.Refused(name+" was not started: "+err.Error())))
+		return ending.As(ending.NotReady, ui.End(ui.Refused(name+" was not started: "+err.Error()).Because(engineCause(err))))
 	}
 	if errors.Is(err, enginecmd.ErrUntaken) {
-		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": "+err.Error())))
+		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": "+err.Error()).Because(engineCause(err))))
 	}
 	if errors.Is(err, errNotAnswered) {
-		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")))
+		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs").Because(sentCause(err))))
 	}
-	return ending.As(ending.Failed, ui.Die("%s did not start: %v", name, err))
+	return because(reasons.CauseStartFailed, ending.As(ending.Failed, ui.Die("%s did not start: %v", name, err)))
 }
 
 // toldOrWritten is write, but in the worker it keeps the line as what the

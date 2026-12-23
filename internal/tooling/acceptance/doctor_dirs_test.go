@@ -21,7 +21,7 @@ import (
 func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -73,10 +73,10 @@ func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 func TestATwiceClaimedFolderIsWarnedOfAndRemoveKeepsIt(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	theirs := filepath.Join(dir, "skein.toml")
@@ -97,10 +97,10 @@ func TestATwiceClaimedFolderIsWarnedOfAndRemoveKeepsIt(t *testing.T) {
 		t.Helper()
 		return clitest.RunIn(t, copied, env, args...)
 	}
-	if out := fromCopy("doctor").Out(); !strings.Contains(out, "is claimed by 2 rosters, "+theirs+" and "+ours) || !strings.Contains(out, "give each of them a project name of its own") {
+	if out := fromCopy("doctor").Out(); !strings.Contains(out, "is claimed by 2 rosters, "+theirs+" and "+ours) || !strings.Contains(out, "give each of them a name of its own (fleet = in its skein.toml)") {
 		t.Errorf("doctor from the copy does not warn of the folder both claim:\n%s", out)
 	}
-	r := fromCopy("remove", "scout", "--apply")
+	r := fromCopy("agent", "remove", "scout", "--yes")
 	if r.Code != 0 || !strings.Contains(r.Out(), "tidy's folder is the roster at "+theirs+"'s") {
 		t.Errorf("remove from the copy: exit %d:\n%s", r.Code, r.Out())
 	}

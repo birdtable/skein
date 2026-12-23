@@ -3,5 +3,6 @@ run    skein phase paused
 exit   2
 --- stdout
 --- stderr
-error: unknown command "phase" for "skein"
+error: unknown command "phase" for "skein". Did you mean agent pause?
+reason: usage · retry: no
 --- ledger

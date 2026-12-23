@@ -1,0 +1,24 @@
+ :● skein  v0.5.0
+  Fleets  ╎ [acme]  shop   tidy   docs
+╭─ Start one agent ────────────── 11 not running · room for 3: 3 of 6 running ─╮
+│   Type to filter. The 3 running aren't listed.                               │
+│                                                                              │
+│ Went down                                                                    │
+│▌› api-fixer-2     down                                                       │
+│ Others wait for it                                                           │
+│   web-lead        off · starts 2 with it                                     │
+│   api-lead        off · starts 2 with it                                     │
+│ Off                                                                          │
+│   web-builder-1   off                                                        │
+│   api-builder-1   off                                                        │
+│   ops-fixer-1     off                                                        │
+│ On demand, a note wakes them                                                 │
+│   web-fixer-1     on demand                                                  │
+│ Held by you                                                                  │
+│   ops-fixer-2     held by you                                                │
+│ Queued                                                                       │
+│   web-builder-2   queued · waits for web-lead                                │
+│   api-fixer-1     queued · waits for api-lead                                │
+│   ↓ 1 more: 1 unread                                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  type  to filter   ↑↓  move   esc  back        $ skein agent start api-fixer-2

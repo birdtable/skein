@@ -54,3 +54,34 @@ func TestAStartsSetupStepStartsBesideItsSession(t *testing.T) {
 		t.Errorf("log:\n%s\nwant\n%s", got, want)
 	}
 }
+
+// leaving is a launcher whose start left an old terminal of b1's open.
+type leaving struct{ spec.Launcher }
+
+func (leaving) Left(_, agent string) []string {
+	if agent == "b1" {
+		return []string{"terminal t1: node runs in it"}
+	}
+	return nil
+}
+
+// An old terminal a start left open is named in the start's own line.
+//
+// What it costs when this fails: a tab under the agent's name stays open and
+// nothing says whose it is or why.
+func TestAStartNamesTheTerminalItLeft(t *testing.T) {
+	t.Parallel()
+	x := &applied{l: fakelauncher.New()}
+	d := x.deps()
+	d.Launcher = leaving{d.Launcher}
+	p := Plan{Project: "acme", Actions: []Action{{Do: Start, Agent: "b1", Reason: "declared, not running"}, {Do: Start, Agent: "b2", Reason: "declared, not running"}}}
+	Apply(t.Context(), p, []Agent{agent("b1", "builder", "", "", 0, 0), agent("b2", "builder", "", "", 1, 0)}, nil, d)
+	var log []string
+	for _, l := range x.lines {
+		log = append(log, l.Agent+": "+l.Reason)
+	}
+	want := "b1: declared, not running; left open its old terminal t1: node runs in it|b2: declared, not running"
+	if got := strings.Join(log, "|"); got != want {
+		t.Errorf("log:\n%s\nwant\n%s", got, want)
+	}
+}

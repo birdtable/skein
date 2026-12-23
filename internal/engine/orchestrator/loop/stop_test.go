@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -17,10 +18,11 @@ type stand struct {
 	Stand
 	unsaved string
 	done    []string
+	settled spec.Settled
 }
 
 func (s *stand) Unsaved(context.Context, string, bool) (string, spec.Settled) {
-	return s.unsaved, spec.Settled{}
+	return s.unsaved, s.settled
 }
 func (*stand) Delivered(string, Request) bool                              { return true }
 func (*stand) Live(context.Context, string, string) (contract.State, bool) { return "", false }
@@ -67,8 +69,69 @@ func TestAStopClosesOnlyACleanTree(t *testing.T) {
 		s, l := &stand{unsaved: c.unsaved}, &closes{}
 		fl := &Crew{Stand: s, Launcher: l, World: plan.World{Observed: map[string]plan.Observed{"builder": {Held: true, State: contract.Idle}}}}
 		out := fl.CloseStopped(t.Context(), Stopping{Name: "builder"})
+		if out.Unsaved != (c.unsaved != "") {
+			t.Errorf("unsaved %q: %+v", c.unsaved, out)
+		}
 		if out.Closed != (c.closed == 1) || l.n != c.closed || !slices.Equal(s.done, c.done) {
 			t.Errorf("unsaved %q: %+v, %d closes, did %q", c.unsaved, out, l.n, s.done)
+		}
+	}
+}
+
+// A refusal says whether the work was unsaved or could not be read: a count
+// not read is unread, never 0, but changed paths are unsaved whatever the
+// commits are (R5).
+//
+// What it costs when this fails: a person told of unsaved work looks for it
+// in a tree git could not read.
+func TestARefusedStopTellsUnreadWorkFromUnsaved(t *testing.T) {
+	t.Parallel()
+	none, two := 0, 2
+	for _, c := range []struct {
+		name      string
+		settled   spec.Settled
+		unchecked bool
+	}{
+		{"changed and unpushed", spec.Settled{Dirty: &two, Unpushed: &two}, false},
+		{"changed, commits unread", spec.Settled{Dirty: &two}, false},
+		{"unpushed alone", spec.Settled{Dirty: &none, Unpushed: &two}, false},
+		{"commits unread", spec.Settled{Dirty: &none}, true},
+		{"nothing read", spec.Settled{}, true},
+	} {
+		fl := &Crew{Stand: &stand{unsaved: "why", settled: c.settled}, Launcher: &closes{}}
+		if out := fl.CloseStopped(t.Context(), Stopping{Name: "builder"}); !out.Unsaved || out.Unchecked != c.unchecked {
+			t.Errorf("%s: %+v, want unchecked %v", c.name, out, c.unchecked)
+		}
+	}
+}
+
+// A round leaves an agent nobody asked for off, on demand and not asleep, and
+// the start of the fleet plans it as one to start.
+//
+// What it costs when this fails: the start of one agent has the next round
+// start them all, or the fleet's start leaves one off.
+func TestARoundLeavesAnAgentNobodyAskedForOff(t *testing.T) {
+	t.Parallel()
+	rows := &oneHold{rows: &holdfake.Holds{}}
+	if err := rows.Holds().HoldNotAsked(t.Context(), []string{"builder"}, "start", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name               string
+		releases, watching bool
+		off                bool
+	}{
+		{"a round", true, true, true},
+		{"a plan of one agent", false, false, true},
+		{"the fleet's start", true, false, false},
+	} {
+		// SweepOnly another agent: no note of builder's is counted here
+		crew := &Crew{Stand: rows, Agents: []plan.Agent{{Name: "builder"}}, Releases: c.releases, Watching: c.watching, SweepOnly: "hub"}
+		if err := crew.HoldStopped(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if a := crew.Agents[0]; a.OnDemand != c.off || a.Asleep || a.Stopped != "" {
+			t.Errorf("%s: on demand %v, asleep %v, stopped %q, want on demand %v alone", c.name, a.OnDemand, a.Asleep, a.Stopped, c.off)
 		}
 	}
 }

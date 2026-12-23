@@ -112,17 +112,20 @@ func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted
 	if err != nil {
 		return spec.EngineStarted{}, err
 	}
-	tell.change("start %s  the Engine, which does not answer and has no %s to start it", program, unitWord())
+	tell.change("start %s  the Engine, which does not answer and has no login service to start it", program)
 	if RunEngine == nil || d.State == "" {
 		return spec.EngineStarted{}, errors.New("this skein can't start a program, or has no state folder")
 	}
 	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
 	ran, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
 	if err == nil {
-		tell.note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, ran.PID, upWatchLine(), engineStopLine(false, false), log))
+		tell.note(fmt.Sprintf("started %s as process %d, and start at login is off: %s turns it on; %s stops it; it logs to %s", engine.Program, ran.PID, enableLine(), names.Expand(names.Tool+" engine stop"), log))
 	}
 	return ran, err
 }
+
+// enableLine is the line that has the Engine start at login.
+func enableLine() string { return names.Tool + " " + names.EngineEnable }
 
 // handUp is hand, where the Engine is down started first (bringUp) and c
 // handed again; one that can't be started is NoWorker with bringUp's
@@ -141,16 +144,16 @@ func handUp(ctx context.Context, fl *crew, door spec.EngineDoor, c spec.EngineCo
 // engineDown is a person's command refused, not ready, where the Engine is
 // down and could not be started: err says what failed and how to start it.
 func engineDown(err error) int {
-	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error()).Because(engineCause(err))))
 }
 
 // looseEngine is doctor's line while the Engine answers and no unit is
 // installed to start it at login, as a command's start leaves it.
 func looseEngine(ctx context.Context, d paths.Dirs) []string {
-	if EngineDoor == nil || d.State == "" || EngineDoor(d.State).Up(ctx) != nil || unitInstalled(ctx) {
+	if EngineDoor == nil || d.State == "" || EngineDoor(d.State).Up(ctx) != nil || keptAtLogin(ctx) {
 		return nil
 	}
-	return []string{engine.Program + " runs, started by a command, not kept up at login: " + upWatchLine() + " keeps it"}
+	return []string{engine.Program + " runs, started by a command, and start at login is off: " + enableLine() + " turns it on"}
 }
 
 // stoppedEngine is doctor's finding while the Engine is down: what doctor
@@ -159,7 +162,7 @@ func stoppedEngine(ctx context.Context, d paths.Dirs) []string {
 	if EngineDoor == nil || d.State == "" || !errors.Is(EngineDoor(d.State).Up(ctx), spec.ErrEngineDown) {
 		return nil
 	}
-	return []string{"the Engine is not running, so its records, the databases' sizes and the fleets it keeps are not read. " + reasons.StartIt()}
+	return []string{"the Engine is not running, so its records, the databases' sizes and the fleets it looks after are not read. " + reasons.StartIt()}
 }
 
 // unitInstalled is whether the Engine's unit is installed; one that can't
@@ -171,6 +174,13 @@ func unitInstalled(ctx context.Context) bool {
 	}
 	job, err := l.State(ctx, l.EngineLabel())
 	return err != nil || job.Installed
+}
+
+// keptAtLogin is whether the Engine starts at login; one that can't be read
+// counts as kept, so nothing is said for it.
+func keptAtLogin(ctx context.Context) bool {
+	on, err := startsAtLogin(ctx)
+	return on || err != nil
 }
 
 // stopLoose stops an Engine that answers while its unit is not installed,

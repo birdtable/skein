@@ -1,0 +1,11 @@
+--debug                                         Say on stderr how long each read and call took
+-n --dry-run                                    Say what would happen, and change nothing
+--file                                          The fleet's skein.toml (env: SKEIN_FILE) (skein.toml)
+--fleet                                         A registered fleet, wherever this runs (env: SKEIN_FLEET)
+-h --help                                       Help for skein
+--no-color                                      Print no color (env: NO_COLOR)
+--no-input                                      Ask nothing
+--plain                                         Print as into a pipe: no color, no lines fitted to the terminal
+-q --quiet                                      Leave out the lines on the way: a run that did it all says how it ended
+--version                                       Print this build, and run nothing
+-y --yes                                        Answer yes in advance, where the command asks before it acts

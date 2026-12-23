@@ -29,7 +29,7 @@ func contractCommand() spec.Command {
 func TestContract(t *testing.T) {
 	t.Parallel()
 	skip := map[string]string{}
-	for _, row := range []string{"start", "open", "close", "send", "list", "outside"} {
+	for _, row := range []string{"start", "open", "close", "send", "list", "outside", "restart"} {
 		skip[row] = stubbed
 	}
 	launchertest.Run(t, func(*testing.T) launchertest.Case {

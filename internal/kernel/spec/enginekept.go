@@ -18,13 +18,14 @@ const (
 	EngineWaitsPath    = "/waits"
 )
 
-// EngineKept is both ports, as the engine's client implements them. A
-// socket that does not answer is ErrEngineDown. A wait of a fleet the
-// engine does not own is ErrEngineNotOwned; a send is counted whichever
+// EngineKept is the three ports, as the engine's client implements them. A
+// socket that does not answer is ErrEngineDown. A wait or a last look of a
+// fleet the engine does not own is ErrEngineNotOwned; a send is counted whichever
 // fleets it owns.
 type EngineKept interface {
 	SendLog
 	WaitRecord
+	AppLooks
 }
 
 // UnwiredKept is an EngineKept with no engine to ask: each call is

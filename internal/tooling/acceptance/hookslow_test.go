@@ -81,11 +81,9 @@ func slowAt(t *testing.T, state string) {
 // refused as if the Engine were down, and people restart an Engine that was up.
 func TestThirtyOneToolCallsAtOnceAreNoneRefusedWhileTheEngineIsSlow(t *testing.T) {
 	t.Parallel()
-	dir, env, run := unkeptFleetMachine(t)
+	dir, env, _ := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
-		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
-	}
+	writtenFleet(t, dir, "tidy", "me/tidy")     // no Engine: slowAt takes its lock
 	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 	pushed(t, folder)
 	slowAt(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))

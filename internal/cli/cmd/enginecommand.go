@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -43,6 +44,7 @@ type acting struct {
 	told                   []any
 	moved                  bool
 	args                   map[string]string
+	landed                 func([]spec.EngineAction) // told all it did so far, nil where nobody waits on it
 }
 
 // agentEnv is who runs this process's command: SKEIN_AGENT, which skein sets
@@ -63,6 +65,9 @@ func tee[L any](ctx context.Context, log func(L) error) func(L) error {
 		if a := commandOf(ctx); a != nil {
 			a.mu.Lock()
 			a.told = append(a.told, l)
+			if a.landed != nil {
+				a.landed(enginecmd.Outcome(a.told, 0).Actions)
+			}
 			a.mu.Unlock()
 		}
 		return log(l)
@@ -96,30 +101,44 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 // handAs is handOrApply for c, its command, args and caller: the agent
 // that runs the command, "" for a person.
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
+	code, moved := handPlan(ctx, fl, c, keep, apply)
+	if moved != nil {
+		return endedAs(*moved)
+	}
+	return code
+}
+
+// handPlan is handAs, but for a plan the worker found the fleet moved from:
+// moved is then the worker's answer, nothing of the plan applied and nothing
+// said, for the caller to end on (endedAs) or to plan again.
+func handPlan(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) (code int, moved *spec.EngineApplied) {
 	if a := commandOf(ctx); a != nil {
 		if keep.Digest() == a.digest {
-			return apply()
+			return apply(), nil
 		}
 		a.moved = true
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved))), nil
 	}
-	door := commandDoor(ctx, fl)
+	door := sayingLanded(commandDoor(ctx, fl))
 	if door == nil {
-		return apply()
+		return apply(), nil
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(ctx, fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
 	if handed != enginecmd.Done {
-		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
+		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs"), nil
 	}
-	return applied(done)
+	if len(done.Replan) > 0 {
+		return 0, &done
+	}
+	return endedAs(done), nil // door told its actions as they landed
 }
 
 // tookNone is a command's end where an Engine answered and took nothing of
 // it, as err says: nothing was done.
 func tookNone(err error) int {
-	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error()).Because(engineCause(err))))
 }
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
@@ -134,19 +153,15 @@ func commandDoor(ctx context.Context, fl *crew) spec.EngineDoor {
 // commandRuns is each command the worker takes, run from its Command's
 // args against the roster at file.
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
-	names.Start: startFromArgs,
-	names.Release: func(ctx context.Context, file string, args map[string]string) int {
+	names.VerbStart: startFromArgs,
+	names.VerbRelease: func(ctx context.Context, file string, args map[string]string) int {
 		return releaseIn(ctx, ReleaseOptions{File: file, Name: args[argAgent]})
 	},
-	names.Up: func(ctx context.Context, file string, args map[string]string) int {
-		d, code := readFolders(ctx)
-		if code != 0 {
-			return code
-		}
+	names.VerbUp: func(ctx context.Context, file string, args map[string]string) int {
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
-		return upIn(ctx, d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
+		return upIn(ctx, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
-	names.Run: runFromArgs, names.Park: parkFromArgs, logNowCommand: logNowFromArgs, names.Stop: stopFromArgs, lifeLift: liftFromArgs,
+	names.VerbRun: runFromArgs, names.VerbPark: parkFromArgs, logNowCommand: logNowFromArgs, names.VerbStop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
 		return lifeRun(ctx, lifeStandDown, file, args)
 	},
@@ -173,7 +188,10 @@ func upArgs(o PlanOptions) map[string]string {
 // fleet (enginecmd.Work). It is rounds alone where the binary has no socket,
 // and in a worker a person runs by hand, whose line is their word for the
 // rounds: the fleet's Commands are for the worker the Engine started. The
-// writer of held NOW lines runs with the rounds and no longer.
+// writer of held NOW lines runs beside either: with the rounds, telling a
+// lead of lines that stay unwritten, and while the fleet is not kept, for
+// lines held before there was a worker, telling nobody (skein-engine tells
+// their writers).
 func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Rounds, rounds func(context.Context) int) int {
 	forge, runs, kept := logNowForge(), nowRuns(fl, "", ""), false
 	runs.Stuck = runlogStuck(fl)
@@ -185,13 +203,24 @@ func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Round
 		return writing(ctx)
 	}
 	cmds, do := EngineCommands(fl.Dirs.State), measured(cost, commandDo(fl, file))
+	unkept := runs
+	unkept.Stuck = nil
+	stop := nowline.Writing(ctx, forge, unkept, warned)
+	defer func() { stop() }()
 	return enginecmd.Work(serving(ctx), func(asking context.Context, keeps func(bool)) {
 		does := enginecmd.Does{Do: func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 			if kept {
 				ctx = nowline.Holding(ctx, forge, runs)
 			}
 			return do(ctx, c)
-		}, Keeps: func(now bool) { kept = now; keeps(now) }}
+		}, Keeps: func(now bool) {
+			stop() // one writer at a time: the rounds bring their own
+			stop, kept = func() {}, now
+			keeps(now)
+			if !now {
+				stop = nowline.Writing(ctx, forge, unkept, warned)
+			}
+		}}
 		enginecmd.Serve(asking, cmds, fl.Roster.Project, does, statusPoll, warned)
 	}, writing)
 }
@@ -247,7 +276,7 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	if !ok {
 		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine's worker applies no " + c.Command}}}
 	}
-	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args}
+	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args, landed: enginecmd.Landed(ctx)}
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}

@@ -42,12 +42,16 @@ func StartEngine(program, log string, env []string) (spec.EngineStarted, error) 
 	return spec.EngineStarted{PID: tree.Leader.Pid(), Ended: ended}, nil
 }
 
+// NoWayOut is how the refusal opens where a Windows job lets nothing leave it:
+// the Engine was not started, and this terminal can't start it.
+const NoWayOut = "this shell runs in a Windows job that lets no program leave it"
+
 // startErr is a failed start's err, with the way out where a Windows job
 // lets nothing leave it. An Engine started inside that job could end with it,
 // so none is started there.
 func startErr(err error) error {
 	if errors.Is(err, gp.ErrNoBreakaway) {
-		return fmt.Errorf("this shell runs in a Windows job that lets no program leave it, and the Engine could end with it: run %s in a new terminal window, opened from the Start menu (%w)", reasons.StartEngine(), err)
+		return fmt.Errorf(NoWayOut+", and the Engine could end with it: run %s in a new terminal window, opened from the Start menu (%w)", reasons.StartEngine(), err)
 	}
 	return err
 }

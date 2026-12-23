@@ -1,0 +1,18 @@
+# The packages windows-tests.yml runs on a Windows runner: "<seconds> <package>" a line, the seconds
+# its go test may take. A package joins once a hosted Windows run was green on it, never on a PC's
+# word: start the workflow with packages="./internal/x" and read the run. A skipped test is red there,
+# so a package whose tests skip on Windows stays out until they run.
+60 ./internal/kernel/clock
+60 ./internal/kernel/fact
+60 ./internal/kernel/layout
+60 ./internal/kernel/lines
+60 ./internal/kernel/names
+60 ./internal/kernel/nearest
+60 ./internal/kernel/redact
+60 ./internal/kernel/seam
+60 ./internal/kernel/step
+60 ./internal/kernel/tomllines
+60 ./internal/domain/brief
+60 ./internal/domain/budget
+60 ./internal/domain/identity
+60 ./internal/domain/phase

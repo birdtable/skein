@@ -3,6 +3,7 @@ package contract
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/reasons"
 )
@@ -69,3 +70,31 @@ func (d Decision) Check() error {
 // "limit, until 14:40 today (5-hour window resets): ...", so what reads the
 // ledger can tell a limit's hold from the others' (the view's top-bar mark).
 const LimitMark = "limit, until "
+
+// holdGuards are the words each start guard's refusal opens with
+// (domain/guard), most specific first: the ledger keeps the words, not the
+// guard.
+var holdGuards = []struct{ open, guard string }{ //nolint:gochecknoglobals // a table, read only
+	{LimitMark, "account"},
+	{"machine cap ", "machine"},
+	{"cap ", "cap"},
+	{"team ", "share"},
+	{"kind ", "kind"},
+	{"phase ", "phase"},
+	{"memory: ", "memory"},
+	{"disk below floor", "disk"},
+	{"held: session ", "holder"},
+	{"setup failed", "setup"},
+	{"behind ", "queue"},
+	{"waits for its parent ", "queue"},
+}
+
+// HoldGuard is the guard a hold's reason names, "" for none.
+func HoldGuard(reason string) string {
+	for _, h := range holdGuards {
+		if strings.HasPrefix(reason, h.open) {
+			return h.guard
+		}
+	}
+	return ""
+}

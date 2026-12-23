@@ -99,7 +99,7 @@ const (
 	restarting = "skein's Engine is restarting and didn't answer in %d s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again in a minute; if it keeps failing, tell your lead."
 	// hooksNotAnswered: the engine answers no hook's question, so it is of
 	// a release older than the hook's.
-	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s --apply"
+	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s"
 )
 
 // restartWait, restartPoll and downAgain are hookask's Waits for an Engine
@@ -170,6 +170,9 @@ func askEngine(runtime, event, guard string, d Deps) int {
 			Payload: payload, Env: d.Env, ID: id, Started: d.Now(), Alone: alone(event, guard)}, waits())
 		a, err, began = asked.Answer, asked.Err, asked.Began
 	}
+	if err != nil {
+		keepTurnEnd(event, payload, id, err, d)
+	}
 	if code, why, ok := refusedWith(err, d); ok {
 		return unanswered(event, guard, code, why, payload, d)
 	}
@@ -191,6 +194,27 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
 	return a.Exit
+}
+
+// keepTurnEnd keeps the end of a turn whose ask ended on err as an unsent
+// file, under the question's ids, so an Engine that was asked and wrote it
+// keeps it once; a session has one such file, written over. Without it the session's last kept event is one from inside
+// the turn, and it reads working until its next prompt. A fleet that is not
+// set up has no database to take it in.
+func keepTurnEnd(event string, payload []byte, question string, err error, d Deps) {
+	if (event != EvStop && event != EvStopFailure) || d.Read == nil || errors.Is(err, spec.ErrFleetNotSetUp) {
+		return
+	}
+	in, rerr := d.Read(bytes.NewReader(payload))
+	if rerr != nil {
+		return
+	}
+	if d.RecordEnd != nil {
+		d.Record = d.RecordEnd
+	}
+	d.answers(question)
+	in.Kind = event
+	_ = hooks.Record(d.ctx(), in, d.Deps) //nolint:errcheck // fails open (R9)
 }
 
 // refusedWith is the code and the words an ask that ended on err refuses a

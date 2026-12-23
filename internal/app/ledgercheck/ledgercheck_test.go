@@ -50,7 +50,7 @@ func chainOf(t *testing.T, machine string, n int) [][]byte {
 // its last line's, and in a broken one the line that breaks it named. An
 // Engine that is not there is its error, and an empty ledger no chain.
 //
-// What it costs when this fails: skein verify passes a fleet's changed
+// What it costs when this fails: skein fleet history --check passes a fleet's changed
 // ledger, or reads two machines' chains as one and fails a whole ledger.
 func TestEachMachinesChainIsCheckedOnItsOwn(t *testing.T) {
 	t.Parallel()

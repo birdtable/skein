@@ -156,7 +156,7 @@ func dataOf(native string, in spec.Event) map[string]any {
 		}
 	case EvPermissionRequest:
 		d["why"], d[keyTool] = "permission", in.Tool
-		if in.Command != "" || in.Target != "" {
+		if in.Command == "" && in.Target != "" {
 			d[KeyCall] = CallOf(in) // what the dialog asks, for the lead told of it
 		}
 	case EvElicitation:
@@ -168,6 +168,7 @@ func dataOf(native string, in spec.Event) map[string]any {
 			d["background_tasks"] = n
 		}
 		stopUsage(d, in.Transcript)
+		stopRefusal(d, in.Transcript)
 	case EvStopFailure:
 		// the error's type is the turn's why: rate_limit is a limit, any
 		// other a failed turn (contract.HookSays)

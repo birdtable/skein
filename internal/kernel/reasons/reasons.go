@@ -117,10 +117,25 @@ func ContractMismatch(theirs, ours string) string {
 	return fmt.Sprintf("contract mismatch: the caller speaks contract %s and this skein %s; update the plugin and skein on this host to one release", theirs, ours)
 }
 
+// NotKept says that the Engine does not look after project, whose roster is in
+// folder: never handed to it, or, with refusal, on its list and not owned,
+// for that reason.
+func NotKept(project, folder, refusal string) string {
+	if refusal != "" {
+		return fmt.Sprintf("the Engine can't look after %s, so nothing restarts its agents, and tries again every minute: %s", project, refusal)
+	}
+	where := "In " + folder
+	if folder == "." {
+		where = "Here"
+	}
+	return fmt.Sprintf("the Engine isn't looking after %s, so nothing restarts its agents. %s, run: %s",
+		project, where, names.Expand(names.Tool+" {up}"))
+}
+
 // RestartEngine is the command a person types to stop the Engine and start
 // it again, as the skein installed on this host.
 func RestartEngine() string {
-	return names.Tool + " " + names.Engine + " " + names.Restart
+	return names.Tool + " " + names.EngineRestart
 }
 
 // DoorMismatch refuses a message across the Engine's door where skein-engine
@@ -134,7 +149,7 @@ func DoorMismatch(engine, skein string) string {
 // terminal it shows what it starts and asks. A command an agent types never
 // starts it.
 func StartEngine() string {
-	return names.Tool + " " + names.Engine + " " + names.Start
+	return names.Tool + " " + names.EngineStart
 }
 
 // NotUp is what a tool call says when skein's Engine is down, which refuses

@@ -66,15 +66,12 @@ func Permit(in spec.Event, d Deps) spec.Reply {
 }
 
 // CallOf is the call a permission asks for, redacted and on one line: the
-// tool, and its command or its target where it has one.
+// tool, and its target where it has one. A shell call is its tool alone: the
+// dialog may be refused, and no record holds any of a refused command.
 func CallOf(in spec.Event) string {
-	what := in.Command
-	if what == "" {
-		what = in.Target
-	}
-	call := strings.TrimSpace(in.Tool + ": " + what)
-	if what == "" {
-		call = in.Tool
+	call := in.Tool
+	if in.Command == "" && in.Target != "" {
+		call = strings.TrimSpace(in.Tool + ": " + in.Target)
 	}
 	return Clip(redact.Shapes().String(call), CallLen)
 }

@@ -87,9 +87,20 @@ func DownWord(parked bool) string {
 // 2h5m", as status gives an agent's note.
 func WithHeld(note string, held []string) string {
 	for _, h := range held {
-		note = strings.TrimPrefix(note+"; held: "+h, "; ")
+		note = strings.TrimPrefix(note+"; "+heldWord+h, "; ")
 	}
 	return note
+}
+
+// heldWord begins a held note's part of an agent's note.
+const heldWord = "held: "
+
+// WithoutHeld is note without what WithRunningHeld, WithHeld and WithWaiting
+// added to it.
+func WithoutHeld(note string) string {
+	return strings.Join(slices.DeleteFunc(strings.Split(note, "; "), func(part string) bool {
+		return strings.HasPrefix(part, heldWord) || runningHeld.MatchString(part) || waiting.MatchString(part)
+	}), "; ")
 }
 
 // HeldPhrase is the notes held for an agent as a sender is told of them:

@@ -55,7 +55,7 @@ func commandsOf(c *cobra.Command) []*cobra.Command {
 	return out
 }
 
-// Where the registry can't be read and SKEIN_PROJECT names a fleet that is
+// Where the registry can't be read and SKEIN_FLEET, or SKEIN_PROJECT with none, names a fleet that is
 // not the folder's, a command stops, naming the fleet it did not look up, and
 // never runs on the folder's skein.toml. It runs where the folder's own file
 // is that fleet's, or --file names one, and so does a command that takes no
@@ -72,22 +72,28 @@ func TestAnUnreadRegistryStopsACommandAndNeverFallsToTheFolder(t *testing.T) {
 	t.Chdir(fixtures.Project("tidy"))
 	for _, c := range []struct {
 		name, project string
+		fleet         string // SKEIN_FLEET
 		args          []string
 		ran           bool
 	}{
-		{name: "a read", project: "acme", args: []string{names.Plan}},
-		{name: "a start", project: "acme", args: []string{names.Start, "builder"}},
-		{name: "--project", args: []string{names.Plan, "--project", "acme"}},
-		{name: "the folder's own fleet", project: "tidy", args: []string{names.Plan}, ran: true},
-		{name: "no fleet named", args: []string{names.Plan}, ran: true},
-		{name: "--file", project: "acme", args: []string{names.Plan, "--file", "skein.toml"}, ran: true},
-		{name: "the Engine's start", project: "acme", args: []string{names.Engine, names.Start}, ran: true},
+		{name: "a read", project: "acme", args: names.Argv(names.Check)},
+		{name: "a start", project: "acme", args: names.Argv(names.Start, "builder", "--apply")},
+		{name: "--fleet", args: names.Argv(names.Check, "--fleet", "acme")},
+		{name: "SKEIN_FLEET over the folder's SKEIN_PROJECT", project: "tidy", fleet: "acme", args: names.Argv(names.Check)},
+		{name: "the folder's own by SKEIN_FLEET", project: "acme", fleet: "tidy", args: names.Argv(names.Check), ran: true},
+		{name: "the folder's own fleet", project: "tidy", args: names.Argv(names.Check), ran: true},
+		{name: "no fleet named", args: names.Argv(names.Check), ran: true},
+		{name: "--file", project: "acme", args: names.Argv(names.Check, "--file", "skein.toml"), ran: true},
+		{name: "the Engine's start", project: "acme", args: names.Argv(names.EngineStart, "--apply"), ran: true},
 		{name: "a job", project: "acme", args: []string{names.Job, "tests", "--", "true"}, ran: true},
-		{name: "the machine's restore", project: "acme", args: []string{names.Restore, "--machine"}, ran: true},
-		{name: "a fleet's restore", project: "acme", args: []string{names.Restore}},
+		{name: "the data's health", project: "acme", args: []string{names.Data}, ran: true},
+		{name: "data's restore of the machine's", project: "acme", args: names.Argv(names.Restore, "--machine-db"), ran: true},
+		{name: "data's restore of a fleet's", project: "acme", args: names.Argv(names.Restore)},
+		{name: "data's export of this folder's fleet", project: "acme", args: names.Argv(names.Export, "--apply")},
 		{name: "a tier's proof", project: "acme", args: []string{names.Proven, "--tier", "stop", "abc"}, ran: true},
 	} {
 		t.Setenv("SKEIN_PROJECT", c.project)
+		t.Setenv("SKEIN_FLEET", c.fleet)
 		r := newRoot("", "")
 		one, _, err := r.Find(c.args)
 		if err != nil {
@@ -121,13 +127,14 @@ func TestEveryCommandThatActsWaitsForAPlannedRestart(t *testing.T) {
 	waits := away(t, true)
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	t.Chdir(isolate.TempDir(t))
 	acts := 0
 	for _, c := range commandsOf(newRoot("", "")) {
 		if err := c.ParseFlags(nil); err != nil {
 			t.Fatal(err)
 		}
-		_, writes := c.Annotations[annotationApplyUsage]
+		_, writes := c.Annotations[annotationActs]
 		want, code := 0, 0
 		if writes && c.Parent().Name() != names.Engine {
 			want, code = 1, ending.Code(ending.NotReady)

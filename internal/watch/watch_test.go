@@ -558,7 +558,7 @@ func TestARestartHoldIsToldToTheLeadOnce(t *testing.T) {
 			posted = append(posted, n)
 			return nil
 		}}
-	why := "held: it went down by itself after each of its last 5 starts in 2h0m0s, the last at 01:07Z; skein start starts it"
+	why := "held: it went down by itself after each of its last 5 starts in 2h0m0s, the last at 01:07Z; skein agent start starts it"
 	for i := range 4 {
 		last := t0.Add(-time.Hour)
 		if i == 3 {
@@ -568,7 +568,7 @@ func TestARestartHoldIsToldToTheLeadOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(posted) != 2 || !strings.Contains(posted[0].Text, "skein start starts it") || len(fake.Sent) != 0 {
+	if len(posted) != 2 || !strings.Contains(posted[0].Text, "skein agent start starts it") || len(fake.Sent) != 0 {
 		t.Errorf("%d posted, %d pushed: %+v %+v", len(posted), len(fake.Sent), posted, fake.Sent)
 	}
 	if got := RestartFinding("hub", "operator", "x", t0); got.Lead != "" || !got.Operator {

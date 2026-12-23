@@ -30,5 +30,5 @@ func Forge(o ForgeOptions) int {
 	if err != nil {
 		_, _ = fmt.Fprintf(errOut, "skein: %v\n", err) //nolint:errcheck // a stderr that fails has no one to tell
 	}
-	return code
+	return passed(code)
 }

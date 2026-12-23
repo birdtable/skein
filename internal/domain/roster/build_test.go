@@ -41,7 +41,7 @@ func build(t *testing.T, src string, beside files) (*Formation, error) {
 	return Build(doc, []byte(src), beside)
 }
 
-const buildHead = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+const buildHead = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 
 // The roster is the Doc's: the agents in the file's order, an [[agent]]
 // block's before the [agents] lines', and a kind's and an agent's settings
@@ -122,7 +122,7 @@ func TestBuildTellsEachUnknownKeyByItsLine(t *testing.T) {
 // kind the key takes, in words a person who wrote the file reads.
 func TestBuildTellsEveryWrongKind(t *testing.T) {
 	t.Parallel()
-	_, err := build(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = \"two\"\n[[agent]]\nname = \"a\"\ncontext = 1.5\n[lanes]\nx = [\"a\", 2]\n", nil)
+	_, err := build(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = \"two\"\n[[agent]]\nname = \"a\"\ncontext = 1.5\n[lanes]\nx = [\"a\", 2]\n", nil)
 	want := "skein.toml:4: cap: a string given for an integer\nskein.toml:7: agent.context: a float given for an integer\nskein.toml:9: lanes.x: an integer given for a string"
 	if err == nil || err.Error() != want {
 		t.Errorf("got:\n%v\nwant:\n%s", err, want)

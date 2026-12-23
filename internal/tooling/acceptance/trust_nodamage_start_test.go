@@ -29,10 +29,10 @@ import (
 func TestTrustNoDamageStartStop(t *testing.T) {
 	t.Parallel()
 	env, run, agents := startMachine(t)
-	if r := run("start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add hub: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(agents, "hub"))
@@ -44,21 +44,21 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	}
 	const capReason = "cap 1 reached (1 running)"
 
-	// the start: refused with the cap as its guard and its reason
-	if r := run("start", "hub", "--json"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Stdout, `"guard": "cap"`) {
-		t.Errorf("start hub --json: exit %d, want refused with the cap as its guard:\n%s", r.Code, r.Out())
+	// the start: held by the cap, which its dry run names as its guard
+	if r := run("agent", "start", "hub", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"guard": "cap"`) {
+		t.Errorf("start hub --json: exit %d, want 0 with the cap as its guard:\n%s", r.Code, r.Out())
 	}
 	if l, ok := ledgerLine(t, env, "hub", "queued"); ok {
 		t.Errorf("start hub's dry run logged %+v: a dry run writes nothing (R1)", l)
 	}
-	r := run("start", "hub", "--apply")
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "hub is queued 1st: "+capReason) {
-		t.Errorf("start hub --apply: exit %d, want refused with %q:\n%s", r.Code, capReason, r.Out())
+	r := run("agent", "start", "hub", "--apply")
+	if r.Code != 0 || !strings.Contains(r.Out(), "hub   queued 1st: "+capReason) {
+		t.Errorf("start hub --apply: exit %d, want 0 with %q:\n%s", r.Code, capReason, r.Out())
 	}
 	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || l.Reason != capReason || !strings.Contains(r.Out(), l.Reason) {
 		t.Errorf("the ledger's queued line for the plain start of hub: %+v (found %v), want the reason it printed, %q", l, ok, capReason)
 	}
-	r = run("up", "--apply")
+	r = run("fleet", "start", "--apply")
 	if !strings.Contains(r.Out(), capReason) {
 		t.Errorf("up --apply: exit %d, want the cap's reason:\n%s", r.Code, r.Out())
 	}
@@ -75,9 +75,9 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	gittest.Commit(t, builder, "work no remote has")
 	const unsaved = "1 commit on master not pushed"
 	done := clitest.ClaudeHooks(t, env, "tidy")
-	r = run("stop", "builder", "--apply", "--wait", "20s")
+	r = run("agent", "stop", "builder", "--apply", "--wait", "20s")
 	done()
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder is left running: "+unsaved+" (R3)") {
+	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder   not stopped: unsaved work\n            "+unsaved+"\n") {
 		t.Errorf("stop builder --apply: exit %d, want refused naming %q:\n%s", r.Code, unsaved, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {

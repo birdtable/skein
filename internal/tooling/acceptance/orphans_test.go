@@ -24,7 +24,7 @@ func twoInSuperset(t *testing.T) (string, map[string]string, func(args ...string
 	t.Helper()
 	dir, env, run, ss, agents := supersetFleetIn(t)
 	pushed(t, filepath.Join(agents, "spare"))
-	if r := run("add", "spare", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "spare", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -32,10 +32,10 @@ func twoInSuperset(t *testing.T) (string, map[string]string, func(args ...string
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), "cap      = 1", "cap      = 2", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 2") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 2") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("park", "spare", "--apply"); r.Code != 0 {
+	if r := run("agent", "pause", "spare", "--apply"); r.Code != 0 {
 		t.Fatalf("park: exit %d:\n%s", r.Code, r.Out())
 	}
 	names, _ := filepath.Glob(filepath.Join(env["SKEIN_FAKE_SUPERSET_DIR"], "ws", "*", "name"))
@@ -75,10 +75,10 @@ func sparedOut(t *testing.T, roster string) {
 func TestRemoveArchivesTheRemovedAgentsWorkspace(t *testing.T) {
 	t.Parallel()
 	_, _, run, ss, spare := twoInSuperset(t)
-	if r := run("remove", "spare"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
+	if r := run("agent", "remove", "spare", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
 		t.Fatalf("dry: exit %d:\n%s\n%s", r.Code, r.Out(), ss())
 	}
-	if r := run("remove", "spare", "--apply"); r.Code != 0 {
+	if r := run("agent", "remove", "spare", "--yes"); r.Code != 0 {
 		t.Fatalf("apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := ss()
@@ -104,10 +104,10 @@ func TestSetupArchivesAnOrphanDoctorNames(t *testing.T) {
 		!strings.Contains(r.Out(), "superset clone: builder") || !strings.Contains(r.Out(), "about 2 to 3 git launches a minute idle") {
 		t.Fatalf("doctor: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("setup"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
+	if r := run("fleet", "init", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
 		t.Fatalf("dry: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := ss(); strings.Count(c, "workspaces archive") != 1 || !strings.Contains(c, "workspaces archive "+spare+" --local --json") {
@@ -127,7 +127,7 @@ func TestSetupThatCannotReadSupersetIsNotReady(t *testing.T) {
 	t.Parallel()
 	_, env, run, ss, _ := twoInSuperset(t)
 	env["SKEIN_FAKE_SUPERSET_FAIL"] = "workspaces list"
-	r := run("setup", "--apply")
+	r := run("fleet", "init", "--apply")
 	if r.Code != ending.Code(ending.Failed) || strings.Contains(r.Out(), "the machine is ready") || !strings.Contains(r.Out(), "refused") ||
 		!strings.Contains(r.Out(), "the workspaces skein made could not be read, so nothing was moved or archived") || strings.Contains(ss(), "workspaces archive") {
 		t.Errorf("exit %d:\n%s", r.Code, r.Out())
@@ -147,7 +147,7 @@ func TestSetupNamesAKeptWorkspaceAsKept(t *testing.T) {
 	if out, err := byHand.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	if r := run("setup"); !strings.Contains(r.Out(), "kept tidy-stray: it carries skein's tag, but skein did not make it, so it is left for a person") {
+	if r := run("fleet", "init", "--dry-run"); !strings.Contains(r.Out(), "kept tidy-stray: it carries skein's tag, but skein did not make it, so it is left for a person") {
 		t.Errorf("exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -162,7 +162,7 @@ func TestSetupWhoseArchiveFailsIsNotReady(t *testing.T) {
 	roster, env, run, _, _ := twoInSuperset(t)
 	sparedOut(t, roster)
 	env["SKEIN_FAKE_SUPERSET_FAIL"] = "workspaces archive"
-	if r := run("setup", "--apply"); r.Code != ending.Code(ending.Refused) || strings.Contains(r.Out(), "the machine is ready") || !strings.Contains(r.Out(), "move or archive is left as it was") {
+	if r := run("fleet", "init", "--apply"); r.Code != ending.Code(ending.Refused) || strings.Contains(r.Out(), "the machine is ready") || !strings.Contains(r.Out(), "move or archive is left as it was") {
 		t.Errorf("exit %d:\n%s", r.Code, r.Out())
 	}
 }

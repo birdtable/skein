@@ -83,10 +83,14 @@ func (w *Writer) rowPage(ctx context.Context, project, kind string, from, to tim
 	if after != nil {
 		last = *after
 	}
+	// The page's rows are picked by their keys, then read: a window over the
+	// wide columns holds every row of the range to pick them.
 	rows, err := w.s.db.QueryContext(ctx, `SELECT id, "at", machine, agent, session_id, kind, src, native,
-		fields::VARCHAR, data_digest FROM events
-		WHERE project = ? AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ?
-			AND (? OR "at" > ? OR ("at" = ? AND id > ?)) ORDER BY "at", id LIMIT ?`,
+		fields::VARCHAR, data_digest FROM events WHERE rowid IN (SELECT rowid FROM events
+			WHERE project = ? AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ?
+				AND (? OR "at" > ? OR ("at" = ? AND id > ?))
+			QUALIFY row_number() OVER (ORDER BY "at", id) <= ?)
+		ORDER BY "at", id`,
 		project, kind, kind, from.UTC(), to.UTC(),
 		after == nil, last.At.UTC(), last.At.UTC(), last.ID, eventPageRows+1)
 	if err != nil {

@@ -18,7 +18,7 @@ const restartHeld = "held: it went down by itself after each of its last"
 
 // fullAutoRestart is the restart bound's part of the full-auto case: an agent that goes down by
 // itself after each start is started again, until it has gone down restart_max times in
-// restart_window; then it is held until skein start names it, and its lead is told once, so a
+// restart_window; then it is held until skein agent start names it, and its lead is told once, so a
 // start that fails every time is not made again every round all night.
 func fullAutoRestart(t *testing.T) {
 	t.Parallel()
@@ -31,11 +31,11 @@ func fullAutoRestart(t *testing.T) {
 	}
 	most, _, gap := f.RestartBound()
 	// the first start, by name: a restart waits on no parent's prompt, and neither does this
-	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
 	// its lead runs, at its prompt after a turn: the restarts wait on that
-	if r := run("start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start lead: exit %d:\n%s", r.Code, r.Out())
 	}
 	hadATurn(t, env, "tidy", "lead", filepath.Join(agents, "lead"))
@@ -47,8 +47,8 @@ func fullAutoRestart(t *testing.T) {
 		}
 	}
 	downByItself(t, env, "builder", filepath.Join(agents, "builder"))
-	r := run("plan")
-	if !strings.Contains(r.Out(), restartHeld) || !strings.Contains(r.Out(), "skein start starts it") {
+	r := run("fleet", "start", "-n")
+	if !strings.Contains(r.Out(), restartHeld) || !strings.Contains(r.Out(), "skein agent start starts it") {
 		t.Fatalf("after %d starts that each went down, the plan does not hold builder:\n%s", most, r.Out())
 	}
 
@@ -61,7 +61,7 @@ func fullAutoRestart(t *testing.T) {
 	if told != 1 {
 		t.Fatalf("the lead was told of builder's hold %d times, want once", told)
 	}
-	if r := run("plan"); !strings.Contains(r.Out(), restartHeld) {
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), restartHeld) {
 		t.Errorf("the Engine's round started builder past its bound:\n%s", r.Out())
 	}
 }

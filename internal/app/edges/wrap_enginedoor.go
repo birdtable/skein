@@ -152,6 +152,13 @@ func (w engineCommandsEdge) Pending(ctx context.Context, fleet string, kept bool
 	return out, ok, err
 }
 
+// Landed is spec.EngineCommands' Landed, recorded.
+func (w engineCommandsEdge) Landed(ctx context.Context, id string, so []spec.EngineAction) error {
+	return w.r.CallContext(ctx, w.adapter, "landed", "", func() (Sent, error) {
+		return Sent{}, w.c.Landed(ctx, id, so)
+	})
+}
+
 // Done is spec.EngineCommands' Done, recorded.
 func (w engineCommandsEdge) Done(ctx context.Context, a spec.EngineApplied) error {
 	return w.r.CallContext(ctx, w.adapter, "done", "", func() (Sent, error) {

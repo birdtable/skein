@@ -212,6 +212,7 @@ var PrimaryKeys = map[string][]string{
 	"job_takes":          {"source_id", "at_offset"},
 	"notices":            {"project", "ask", "step", "channel", "recipient"},
 	"probe_runs":         {"project", "name"},
+	"app_looks":          {"project"},
 	"now_lines":          {"source_id", "at_offset"},
 	"now_work":           {"session_id", "source_id", "at_offset"},
 	"outbox":             {"project", "id"},

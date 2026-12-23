@@ -1,40 +1,40 @@
-skein
-keys
-q ctrl+c quit
-?        help
-esc ?    close help
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-q quit · ? help
+ :● skein                                                                                               ○ Engine unread
+ [Fleets] ╎  acme
+╭─ Keys ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│   q ctrl+c   quit                                                                                                    │
+│   ?          help                                                                                                    │
+│   ↵          open                                                                                                    │
+│   j ↓        move down                                                                                               │
+│   k ↑        move up                                                                                                 │
+│   h ←        the tab before                                                                                          │
+│   l →        the tab after                                                                                           │
+│   m          this computer                                                                                           │
+│   /          find an agent                                                                                           │
+│   esc        close help                                                                                              │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  esc  close help   q  quit

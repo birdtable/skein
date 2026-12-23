@@ -4,6 +4,8 @@ import (
 	"sync/atomic"
 
 	look "github.com/birdtable/go-console/ui"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
 // The five words a run can end on, from the shared design system, word for
@@ -41,6 +43,9 @@ type Ending struct {
 	// next is the line to type. Required for `stopped at` and `needs you`,
 	// because both of those mean "there is more, and here is how".
 	next string
+	// reason is the token the run's last line names, where the ending
+	// knows its cause; a failure without one names its kind's.
+	reason reasons.Token
 }
 
 // Done means the run did everything and nothing is waiting. A caller whose
@@ -65,9 +70,21 @@ func Refused(why string) Ending { return Ending{word: wordRefused, what: why} }
 // Failed means it tried and could not.
 func Failed(what string) Ending { return Ending{word: wordFailed, what: what} }
 
+// TryAgain is Failed with the line that tries it again.
+func TryAgain(what, line string) Ending {
+	return Ending{word: wordFailed, what: what, next: "try again: " + line}
+}
+
 // Worded is the ending another process of this program closed on, from
 // its Word, What and Next.
 func Worded(word, what, next string) Ending { return Ending{word: word, what: what, next: next} }
+
+// Because is e naming t as its cause: the token the run's last line says,
+// "reason: <t> · retry: ...".
+func (e Ending) Because(t reasons.Token) Ending { e.reason = t; return e }
+
+// Reason is the token e names as its cause, "" where it names none.
+func (e Ending) Reason() reasons.Token { return e.reason }
 
 // Next is the line to type, where the ending has one.
 func (e Ending) Next() string { return e.next }
@@ -77,6 +94,44 @@ func (e Ending) Word() string { return e.word }
 
 // What is the sentence beside it, for the run log.
 func (e Ending) What() string { return e.what }
+
+// Passed is set by a command whose exit code is another program's, passed
+// on as it ended (a job's command, the forge program, the hook's answer to
+// its runtime): no reason line follows it, since the code is not skein's.
+var Passed atomic.Bool //nolint:gochecknoglobals // one run's, as Ended is
+
+// Cause is the token of a run that ended on no Ending: one Die printed, or
+// one that said its failure another way. The command sets it as it returns,
+// never on the way, so a step it went on past is not named for the failure.
+var Cause Word[reasons.Token] //nolint:gochecknoglobals // one run's, as Ended is
+
+// A Word is one of a run's words, read and set whole, since a worker's
+// rounds and Commands may each set it.
+type Word[T ~string] struct{ v atomic.Pointer[T] }
+
+// Store sets w to v.
+func (w *Word[T]) Store(v T) { w.v.Store(&v) }
+
+// Load is what w was last set to, "" where it never was.
+func (w *Word[T]) Load() T {
+	if v := w.v.Load(); v != nil {
+		return *v
+	}
+	return ""
+}
+
+// Fresh clears what a run says of itself, for the next one: its ending, its
+// failure and cause, and what its verb came to.
+func Fresh() {
+	Ended.Store(nil)
+	Died.Store(nil)
+	Cause.Store("")
+	Passed.Store(false)
+	Fleet.Store("")
+	Agent.Store("")
+	Detailed.Store(nil)
+	SwapOutcomes(nil)
+}
 
 // Ended is the ending this run printed, if it printed one: what the run log
 // keeps, so `runs` shows the word the run ended on rather than one guessed
@@ -127,13 +182,45 @@ func PaintWord(word string) string { return Ending{word: word}.Paint(word) }
 // End prints e and returns the exit code it stands for, so a command's last
 // line can be `return ui.End(...)`: 0 for the three that got somewhere, 1 for
 // refused and failed.
-func End(e Ending) int { return EndOn(current(), e) }
+func End(e Ending) int {
+	said := e
+	if f := reword.Load(); f != nil {
+		said = (*f)(e)
+	}
+	said.printOn(current())
+	return e.code()
+}
+
+// reword is what End's words go through, where a run set it (Rewording).
+var reword atomic.Pointer[func(Ending) Ending] //nolint:gochecknoglobals // the one run's, as Ended is
+
+// Rewording is run with each ending End prints in it said as f gives it. The
+// exit code stays the ending's own: only the words are f's. Inside another's
+// run, that one rewords what f gives.
+func Rewording(f func(Ending) Ending, run func() int) int {
+	was := reword.Load()
+	both := f
+	if was != nil {
+		both = func(e Ending) Ending { return (*was)(f(e)) }
+	}
+	reword.Store(&both)
+	defer reword.Store(was)
+	return run()
+}
+
+// Short is whether e did not get there: refused or failed.
+func (e Ending) Short() bool { return e.word == wordRefused || e.word == wordFailed }
+
+// code is the exit code e stands for.
+func (e Ending) code() int {
+	if e.Short() {
+		return 1
+	}
+	return 0
+}
 
 // EndOn is End through s, a fleet's own session.
 func EndOn(s *look.Session, e Ending) int {
 	e.printOn(s)
-	if e.word == wordRefused || e.word == wordFailed {
-		return 1
-	}
-	return 0
+	return e.code()
 }

@@ -35,7 +35,7 @@ func DirWarnings(folders []Folder) []string {
 			continue
 		}
 		if f.Orphan && f.Roster == "" {
-			out = append(out, fmt.Sprintf("%s: its owner, %s, is no longer in the registry (%s); add its roster back with %s %s add %s <skein.toml> --apply, or delete the folder once nothing in it is needed", f.Path, f.Project, f.Why, names.Tool, names.Projects, f.Project))
+			out = append(out, fmt.Sprintf("%s: its owner, %s, is no longer in the registry (%s); add its roster back with %s %s in its folder, or delete the folder once nothing in it is needed", f.Path, f.Project, f.Why, names.Tool, names.Init))
 			continue
 		}
 		key := f.Real
@@ -60,7 +60,7 @@ func DirWarnings(folders []Folder) []string {
 
 // twoClaims is the warning for f, a folder rs, two rosters or more, claim.
 func twoClaims(f Folder, rs []string) string {
-	fix := "remove and prune delete nothing in it from any roster but the one registered as " + f.Project + "; give each of them a project name of its own (project = in its skein.toml)"
+	fix := "remove and prune delete nothing in it from any roster but the one registered as " + f.Project + "; give each of them a name of its own (fleet = in its skein.toml)"
 	if f.Where == "home" {
 		fix = "give each of them a home of its own (home = in its skein.toml)"
 	}

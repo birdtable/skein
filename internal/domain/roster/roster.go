@@ -46,7 +46,7 @@ const Operator = "operator"
 
 // Launchers are the values `launcher` may take. Each has an implementation
 // behind launcher.Launcher (R8).
-func Launchers() []string { return []string{"tmux", "superset", Claude} }
+func Launchers() []string { return []string{"tmux", "superset", "orca", Claude} }
 
 // SSH is the launcher a roster never names: ssh to a machine of the
 // person's own is opt-in by the machine's owner, in machine.toml's
@@ -88,9 +88,13 @@ type Formation struct {
 	// the machine's, never the roster's, so a roster moves unchanged.
 	Clones map[string]string `toml:"-"`
 
-	Project  string `toml:"project"`
+	// Project is the fleet's name.
+	Project  string `toml:"fleet"`
 	Skein    string `toml:"skein"`
 	Launcher string `toml:"launcher"`
+	// RosterLauncher is the launcher the file names where machine.toml's is
+	// over it in Launcher, "" where Launcher is the file's (TakeLauncher).
+	RosterLauncher string `toml:"-"`
 	// Runtime is the project's default runtime, "" for claude. An agent or
 	// a kind may name another.
 	Runtime string `toml:"-"`
@@ -186,7 +190,8 @@ type Formation struct {
 	lines  map[string]int
 	beside Beside
 	// unknown are the keys the file holds that skein does not know and
-	// warns of, each outside the security class (#1780).
+	// warns of, each outside the security class (#1780), and the old key a
+	// renamed one is still read by.
 	unknown []keyclass.Unknown
 	// filed are the kinds kinds/ beside the file declares, which the
 	// checks read before Parse adds them to Kinds.
@@ -194,7 +199,8 @@ type Formation struct {
 }
 
 // Unknown are the keys the file holds that skein does not know, outside
-// the security class: read past, and told as warnings by check (#1780).
+// the security class: read past, and told as warnings by check (#1780), as is
+// a key read by its old name.
 func (f *Formation) Unknown() []keyclass.Unknown { return f.unknown }
 
 // Superset is [superset]: Project, the launcher's project the workspaces
@@ -311,6 +317,41 @@ const LandVerdict = "verdict"
 type Runs struct {
 	Repo string `toml:"repo"`
 	Dir  string `toml:"dir"`
+	// Tiers are the tiers a train's verdict line owes, each by its key on the
+	// line, and as key=word where that word may stand for its seconds
+	// ("vuln=reused"). They are the project's: a team's runs takes none.
+	Tiers []string `toml:"tiers"`
+}
+
+// ProofTiers are the tiers a train line must hold to prove its tree: [runs]
+// tiers, none where it is unset, and then no train line proves one.
+func (f *Formation) ProofTiers() []string {
+	if f.Runs == nil {
+		return nil
+	}
+	return f.Runs.Tiers
+}
+
+// tiersToAdd is the key a roster with no tiers is told to add, with two made-up
+// tiers that show both forms.
+const tiersToAdd = `tiers = ["race", "vuln=reused"], with the tiers your train owes,`
+
+// NoTiers says that no train line proves a tree and the lines to add, where the
+// roster keeps run logs or holds a landing for a verdict and names no tiers; ""
+// elsewhere. check, status and doctor say it.
+func (f *Formation) NoTiers() string {
+	held := f.Gate != nil && f.Gate.LandRequires == LandVerdict
+	switch {
+	case len(f.ProofTiers()) > 0:
+		return ""
+	case f.Runs != nil && held:
+		return "[runs] names no tiers, so no train line proves a tree and [gate] land_requires has a landing refused for want of one: add " + tiersToAdd + " under [runs] in skein.toml"
+	case f.Runs != nil:
+		return "[runs] names no tiers, so no train line proves a tree: add " + tiersToAdd + " under [runs] in skein.toml"
+	case held:
+		return "[gate] land_requires holds a landing for a verdict and there is no [runs], so no run proves a tree: add [runs] with repo = \"<owner>/<name>\" and " + tiersToAdd + " to skein.toml"
+	}
+	return ""
 }
 
 // RunsFor is where team's run logs are: the team's own runs, else the
@@ -624,9 +665,9 @@ func (f *Formation) checkTop() []error {
 	var errs []error
 	bad := func(line int, format string, a ...any) { errs = append(errs, f.errAt(line, format, a...)) }
 	if f.Project == "" {
-		bad(f.line("project"), "project is not set")
+		bad(f.line(fleetKey), "fleet, the fleet's name, is not set")
 	} else if !names.MatchString(f.Project) {
-		bad(f.line("project"), "project %q is not a name: lower case letters, digits and -", f.Project)
+		bad(f.line(fleetKey), "fleet %q is not a name: lower case letters, digits and -", f.Project)
 	}
 	if f.Skein == "" {
 		bad(f.line("skein"), "skein, the version this project pins, is not set")

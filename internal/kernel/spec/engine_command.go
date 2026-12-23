@@ -14,6 +14,7 @@ import (
 const (
 	EngineApplyPath   = "/apply"
 	EngineAppliedPath = "/applied"
+	EngineLandedPath  = "/landed"
 	EnginePendingPath = "/pending"
 )
 
@@ -49,7 +50,7 @@ var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
 // is the roster the caller planned from, by its full path: the engine
 // takes the Command where it owns Fleet with that file, or does not own
 // Fleet, whose worker then runs it from that file and in Env, over the
-// engine's own: the caller's environment, as an up --watch carries it. A
+// engine's own: the caller's environment, as a start carries it. A
 // fleet the engine owns has its worker's environment, and its Command is
 // handed on without one. Env is never logged. ID is the engine's, set as it
 // takes the Command.
@@ -73,10 +74,20 @@ const (
 	EngineSaysNotKept = "not kept"
 )
 
-// EngineQueued answers a Command the engine took, or one not done yet.
+// EngineQueued answers a Command the engine took, or one not done yet,
+// with Landed, the actions its worker said it has done so far, in order.
 type EngineQueued struct {
-	Contract int    `json:"contract"`
-	ID       string `json:"id"`
+	Contract int            `json:"contract"`
+	ID       string         `json:"id"`
+	Landed   []EngineAction `json:"landed,omitempty"`
+}
+
+// EngineLanded is what a worker has done so far of Command ID, which it is
+// still applying: every action from the first, in order.
+type EngineLanded struct {
+	Contract int            `json:"contract"`
+	ID       string         `json:"id"`
+	Actions  []EngineAction `json:"actions"`
 }
 
 // EngineAction is one action of a Command's plan and what came of it:
@@ -85,6 +96,10 @@ type EngineAction struct {
 	Action  string `json:"action"`
 	Outcome string `json:"outcome"`
 	Reason  string `json:"reason,omitempty"`
+	// Agent is the agent the action is of, where it is one agent's: what a
+	// --json run's line for it is named by. Empty from a worker of a
+	// release before it, and for an action of no one agent.
+	Agent string `json:"agent,omitempty"`
 }
 
 // The outcomes of an EngineAction.
@@ -119,9 +134,11 @@ type EngineApplied struct {
 // EngineCommands is the worker's side of the Command call, as the engine's
 // client gives it: Pending waits up to wait for the next Command for
 // fleet, or the engine's word that the fleet is kept or not, where that is
-// not what kept says (EngineSaysKept); false where neither came. Done says
-// what was done with a Command.
+// not what kept says (EngineSaysKept); false where neither came. Landed
+// says what was done so far with the Command id, which is not done, and
+// Done what was done with a Command.
 type EngineCommands interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
 	Pending(ctx context.Context, fleet string, kept bool, wait time.Duration) (EngineCommand, bool, error)
+	Landed(ctx context.Context, id string, so []EngineAction) error
 	Done(ctx context.Context, a EngineApplied) error
 }

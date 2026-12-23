@@ -1,7 +1,7 @@
 package registry
 
 // Register and Forget are the registry's writers: init, setup, up, start
-// and projects call them with --apply, never a read. A second project under one name from
+// and projects call them, never a read nor a dry run. A second project under one name from
 // another file is refused, naming both, since the two would share a state
 // folder, a spool and bindings.
 
@@ -28,12 +28,31 @@ func Register(d paths.Dirs, name, file string, now time.Time) (bool, error) {
 	if !errors.Is(err, spec.ErrEngineDown) || Up == nil {
 		return wrote, err
 	}
-	ctx, cancel := bounded(spec.EngineStartWait * 2)
-	defer cancel()
-	if err := Up(ctx, d); err != nil {
+	if err := up(d); err != nil {
 		return false, err
 	}
 	return RegisterIn(d.State, name, file, now)
+}
+
+// LookupToWrite is Lookup for a command that writes by its answer: it starts
+// the Engine where it is down, as Register does, so a name is judged before
+// the first write and not after it.
+func LookupToWrite(d paths.Dirs, name string) (Entry, bool, error) {
+	e, ok, err := Lookup(d, name)
+	if !errors.Is(err, spec.ErrEngineDown) || Up == nil {
+		return e, ok, err
+	}
+	if err := up(d); err != nil {
+		return Entry{}, false, err
+	}
+	return Lookup(d, name)
+}
+
+// up is Up within its own wait.
+func up(d paths.Dirs) error {
+	ctx, cancel := bounded(spec.EngineStartWait * 2)
+	defer cancel()
+	return Up(ctx, d)
 }
 
 // Up starts the Engine of d's state folder and waits for its socket, as a

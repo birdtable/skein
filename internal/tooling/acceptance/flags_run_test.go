@@ -33,7 +33,7 @@ func exitCodes() []int {
 
 // problems is what is wrong with a row before it runs: an empty name, args
 // or flags, a code the commands never exit with, a flag its args do not
-// carry, or a dry run (no --apply) that names files it writes.
+// carry, or a dry run that names files it writes.
 func (r flagRow) problems() []string {
 	var out []string
 	if r.name == "" {
@@ -53,7 +53,7 @@ func (r flagRow) problems() []string {
 	if !slices.Contains(exitCodes(), r.code) {
 		out = append(out, fmt.Sprintf("code %d is not one skein exits with (%v)", r.code, exitCodes()))
 	}
-	if !slices.Contains(r.args, "--apply") && len(r.wrote) > 0 {
+	if slices.Contains(r.args, "--dry-run") && len(r.wrote) > 0 {
 		out = append(out, fmt.Sprintf("a dry run names the files %v it writes; it writes none (R1)", r.wrote))
 	}
 	return out
@@ -195,7 +195,7 @@ func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 		{flagRow{name: "code 75", args: []string{"version", "--json"}, flags: []string{"--json"}, code: 75}, "code 75 is not one"},
 		{flagRow{name: "code 99", args: []string{"version", "--json"}, flags: []string{"--json"}, code: 99}, "code 99 is not one"},
 		{flagRow{name: "flag not in args", args: []string{"version"}, flags: []string{"--json"}}, "flag --json is not in args"},
-		{flagRow{name: "dry run names a file", args: []string{"init"}, flags: []string{"init"}, wrote: []string{"skein.toml"}}, "dry run names the files"},
+		{flagRow{name: "dry run names a file", args: []string{"fleet", "init", "--dry-run"}, flags: []string{"fleet", "init", "--dry-run"}, wrote: []string{"skein.toml"}}, "dry run names the files"},
 	}
 	for _, c := range bad {
 		if p := strings.Join(c.row.problems(), "; "); !strings.Contains(p, c.want) {
@@ -215,7 +215,7 @@ func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 		{"a wrong code", flagRow{name: "wrong code", args: []string{"version", "--json"}, flags: []string{"--json"}, code: ending.Code(ending.Usage)}, "exit 0, want 2"},
 		{"missing stdout words", flagRow{name: "words", args: []string{"version", "--json"}, flags: []string{"--json"}, stdout: []string{"no such words"}}, "stdout lacks"},
 		{"missing stderr words", flagRow{name: "stderr", args: []string{"version", "--json"}, flags: []string{"--json"}, stderr: []string{"no such words"}}, "stderr lacks"},
-		{"a dry run that writes", flagRow{name: "init with apply but no wrote", args: []string{"init", "--project", "tidy", "--repo", "me/tidy", "--apply"}, flags: []string{"--apply"}}, "wrote ["},
+		{"a dry run that writes", flagRow{name: "init with apply but no wrote", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"}, flags: []string{"--apply"}}, "wrote ["},
 	}
 	for _, c := range differ {
 		t.Run(c.name, func(t *testing.T) {
@@ -229,7 +229,7 @@ func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 
 	runFlagRows(t, []flagRow{
 		ok,
-		{name: "a dry init writes nothing", args: []string{"init", "--project", "tidy", "--repo", "me/tidy"}, flags: []string{"--project", "--repo"},
+		{name: "a dry init writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run"}, flags: []string{"--name", "--repo"},
 			files: map[string]string{"note.txt": "kept"}, stdout: []string{"dry run, nothing written"}},
 	})
 }

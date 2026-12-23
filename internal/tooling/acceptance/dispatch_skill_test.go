@@ -3,6 +3,7 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,15 +12,15 @@ import (
 
 // #131: the dispatch skill's send line, with its placeholders filled in,
 // runs through the binary against the fake tmux: it starts a sleeping agent
-// with the issue's url as its first prompt, and writes nothing without
-// --apply.
+// with the issue's url as its first prompt, and under --dry-run posts and
+// starts nothing.
 //
 // What it costs when this fails: the skill tells a lead to run a line that
 // skein refuses, and the dispatch is lost at the first step.
 func TestTheDispatchSkillsSendLineStartsTheAgentWithTheIssueUrl(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -32,21 +33,21 @@ func TestTheDispatchSkillsSendLineStartsTheAgentWithTheIssueUrl(t *testing.T) {
 		t.Fatal(err)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	var line string
 	for _, c := range strings.Split(hook.DispatchSkill, "`") {
-		if strings.HasPrefix(c, "skein send ") && strings.HasSuffix(c, " --apply") {
+		if strings.HasPrefix(c, "skein agent send ") && strings.HasSuffix(c, " --apply") {
 			line = c
 		}
 	}
 	if line == "" {
-		t.Fatalf("the skill names no skein send --apply line:\n%s", hook.DispatchSkill)
+		t.Fatalf("the skill names no skein agent send --apply line:\n%s", hook.DispatchSkill)
 	}
 	url := "https://github.com/me/tidy/issues/41"
 	args := strings.Fields(strings.NewReplacer("<agent>", "builder", "<issue url>", url).Replace(line))[1:]
-	dry := run(args[:len(args)-1]...)
+	dry := run(append(slices.Clone(args[:len(args)-1]), "--dry-run")...)
 	if dry.Code != 0 || !strings.Contains(dry.Out(), "would post") || strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry send: exit %d:\n%s\n%s", dry.Code, dry.Out(), calls(t, env))
 	}

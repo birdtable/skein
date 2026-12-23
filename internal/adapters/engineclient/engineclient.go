@@ -394,8 +394,6 @@ func (c Client) commit(ctx context.Context, path string, m any) error {
 		return err
 	}
 	var done spec.EngineDone
-	forget()
-	defer forget()
 	if err := c.call(ctx, http.MethodPost, path, body, &done); err != nil {
 		return err
 	}
@@ -415,8 +413,6 @@ func (c Client) fleets(ctx context.Context, path string, m any) (spec.EngineFlee
 		return spec.EngineFleets{}, err
 	}
 	var out spec.EngineFleets
-	forget()
-	defer forget()
 	if err := c.act(ctx, path, body, &out); err != nil {
 		return spec.EngineFleets{}, err
 	}
@@ -447,12 +443,6 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	if err != nil {
 		return 0, err
 	}
-	key := memoKey(who(), addr, method, path, body)
-	if raw, ok := recall(key, time.Now()); key != "" && ok && outs[http.StatusOK] != nil {
-		if err := json.Unmarshal(raw, outs[http.StatusOK]); err == nil {
-			return http.StatusOK, nil
-		}
-	}
 	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, bytes.NewReader(body))
 	if err != nil {
 		return 0, err
@@ -476,17 +466,6 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	case !ok:
 		return resp.StatusCode, refusal(resp, method, path)
 	case out == nil:
-		return resp.StatusCode, nil
-	}
-	if key != "" && resp.StatusCode == http.StatusOK {
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
-		if err != nil {
-			return resp.StatusCode, fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
-		}
-		if err := json.Unmarshal(raw, out); err != nil {
-			return resp.StatusCode, fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
-		}
-		remember(key, raw, time.Now())
 		return resp.StatusCode, nil
 	}
 	if err := dec.Decode(out); err != nil {
@@ -526,7 +505,8 @@ func refusal(resp *http.Response, method, path string) error {
 		if mismatched(resp, r) {
 			return fmt.Errorf("%w: %w", spec.ErrEngineNoWorker, doorMismatch(r.Error))
 		}
-		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
+		// the engine's own words open with the error's: said once
+		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, strings.TrimPrefix(r.Error, spec.ErrEngineNoWorker.Error()+": "))
 	case mismatched(resp, r):
 		return doorMismatch(r.Error)
 	}
@@ -538,6 +518,7 @@ func refusal(resp *http.Response, method, path string) error {
 func namesAFleet(path string) bool {
 	switch path {
 	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineLastHooksPath, spec.EngineUsagePath, spec.EngineReportPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
+		spec.EngineAppLookPath, spec.EngineAppLookedPath,
 		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath,
 		spec.EngineFactsHeldPath, spec.EngineFactsPutPath:
 		return true

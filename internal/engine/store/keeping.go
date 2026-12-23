@@ -21,6 +21,7 @@ backgrounds: kept: the store's own cursors, sums and versions, a row a thing the
 bindings: written over as it changes: as large as what is so now, never swept
 checkpoints: a file gone or not read in edge_ok_days loses its checkpoint, and is read from its start if it grows again (sweepCheckpoints)
 ci_waits: written over as it changes: as large as what is so now, never swept
+app_looks: written over as it changes: as large as what is so now, never swept
 probe_runs: written over as it changes: as large as what is so now, never swept
 claims: kept: what happened, written once; it grows with the work, not with time
 compactions: kept: what happened, written once; it grows with the work, not with time

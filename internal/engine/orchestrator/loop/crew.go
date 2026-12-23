@@ -36,8 +36,8 @@ type Crew struct {
 	World  plan.World
 	// Reads is what each home's session list read.
 	Reads []spec.SessionRead
-	// Watching is up --apply --watch's crew: what releases a stop's hold
-	// is then a person's up --apply, never the command that is running.
+	// Watching is the crew of the Engine's rounds: what releases a stop's
+	// hold is then a person's up, never the round that is running.
 	Watching bool
 	// NotesOnce is a command that reads the fleet again while it waits, as
 	// stop does for a stand-down (Settled sets it): each agent's held notes
@@ -47,7 +47,7 @@ type Crew struct {
 	// Unread is the Engine answering with something that could not be read,
 	// as the command said: none of its Commands is handed to it.
 	Unread bool
-	// LedgerLater is a dry run whose --apply starts the Engine, which keeps
+	// LedgerLater is a dry run of what starts the Engine, which keeps
 	// the ledger: its plan checks no start until the Engine answers.
 	LedgerLater bool
 	// Releases is plan's and up's crew: their round lifts a stop's hold
@@ -56,7 +56,8 @@ type Crew struct {
 	// the crew read the phase, so a releasing crew's first read is fresh.
 	Releases, PhaseRead bool
 	// Handed is another's up applied here, by the Engine's worker: it lifts
-	// no hold, so a stop made since the hand-off stands.
+	// no hold, so a stop made since the hand-off stands. An up that plans
+	// once more, since the fleet moved, sets it for that plan.
 	Handed bool
 	// Taken is, by agent, how far into its inbox the notes its start
 	// carries go, taken once the launch succeeds.
@@ -84,6 +85,9 @@ type Crew struct {
 	// send's crew's: a kept world they vouch for is taken older (keptReach).
 	// nil asks none.
 	AgentRows func(ctx context.Context) ([]spec.AgentState, error)
+	// Given is the Engine's reading this command took a moment ago, a send's
+	// crew's: ReadKept takes its world from it and asks for none. nil asks.
+	Given *spec.EngineReading
 	// Mark is where the ledger stood before a watch's round read the world:
 	// the round keeps what it read for the commands between rounds, keyed
 	// to it (snapshot.go).
@@ -101,8 +105,6 @@ type Crew struct {
 	// Now is the clock, set at open: the guards, plans, folders, watch and
 	// park read it.
 	Now func() time.Time
-	// WatchLog is --log: the day log the watch takes under its lock.
-	WatchLog string
 	// Host reads and makes agents' folders, Words are the plan's lines for
 	// those steps, and Logins the two login findings.
 	Host   FolderHost

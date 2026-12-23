@@ -1,6 +1,6 @@
 package formation
 
-// The roster's file read from where it is, with the machine's clones.
+// The roster's file read from where it is, with the machine's clones and launcher.
 
 import (
 	"errors"
@@ -14,8 +14,8 @@ import (
 )
 
 // Load reads and checks the formation file at path, with machine.toml's
-// [clones] from d's config folder. A file it cannot read is an error naming
-// the file and the line, never the defaults.
+// [clones] and launcher from d's config folder. A file it cannot read is an
+// error naming the file and the line, never the defaults.
 func Load(d paths.Dirs, path string) (*Formation, error) {
 	files, err := spec.WiredConfigFiles()
 	if err != nil {
@@ -33,7 +33,7 @@ func Load(d paths.Dirs, path string) (*Formation, error) {
 	}
 	f, err := Parse(path, b)
 	if err == nil {
-		f.Clones = machineClones(files, d)
+		takeMachine(f, files, d)
 	}
 	return f, err
 }
@@ -42,17 +42,19 @@ func Load(d paths.Dirs, path string) (*Formation, error) {
 // its own.
 const maxFile = 1 << 20
 
-// machineClones is machine.toml's [clones] in d's config folder, nil where
-// it can't be read: config.Load is what says a machine.toml does not read.
-func machineClones(files spec.ConfigFiles, d paths.Dirs) map[string]string {
+// takeMachine puts machine.toml's [clones] and its launcher, from d's config
+// folder, on f, and neither where it can't be read: config.Load is what says a
+// machine.toml does not read.
+func takeMachine(f *Formation, files spec.ConfigFiles, d paths.Dirs) {
 	if d.Config == "" {
-		return nil
+		return
 	}
 	c, err := files.Machine(filepath.Join(d.Config, "machine.toml"))
 	if err != nil {
-		return nil
+		return
 	}
-	return c.MachineClones()
+	f.Clones = c.MachineClones()
+	f.TakeLauncher(c.MachineLauncher())
 }
 
 // A NoRosterError is a roster file that is not there.

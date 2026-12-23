@@ -43,6 +43,16 @@ type Case struct {
 	// Outside makes a session in the launcher, called name, that skein did
 	// not start; nil for a launcher that hosts none a test can make.
 	Outside func(ctx context.Context, name string) error
+	// Restart ends what the launcher's program hosts and brings the program
+	// back as a restart of the machine does, with whatever it shows again by
+	// itself, and Tabs is how many places it then shows for Agent; nil for a
+	// launcher whose stand-in plays no restart, whose row is skipped.
+	Restart func(ctx context.Context) error
+	Tabs    func() (int, error)
+	// LeavesOutside is a launcher whose ListAll cannot tell a session skein
+	// did not start from a person's own terminal: the listall row checks
+	// that it leaves it out and that Outside names it.
+	LeavesOutside bool
 	// Skip is the rows this launcher's stand-in cannot serve, each with
 	// why, said as the row is skipped.
 	Skip map[string]string
@@ -62,6 +72,7 @@ func Run(t *testing.T, mk func(t *testing.T) Case) {
 		{"list", list},
 		{"outside", outside},
 		{"listall", ListAll},
+		{"restart", restart},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			c := mk(t)
@@ -116,6 +127,31 @@ func Start(t testing.TB, c Case) {
 	}
 	if pid <= 1 || pid != runs {
 		t.Errorf("the launcher names pid %d for %s, and the process table says it runs as %d", pid, h.Key, runs)
+	}
+}
+
+// restart: after a restart of the machine a start leaves one session of the
+// agent and one place for it, none of the old ones a click could wake.
+func restart(t testing.TB, c Case) {
+	t.Helper()
+	if c.Restart == nil {
+		t.Skip("this launcher's stand-in plays no restart, so what its program brings back is unread")
+	}
+	old := started(t, c)
+	for round := range 2 {
+		if err := c.Restart(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if hold, _, err := c.Launcher.State(t.Context(), old); err != nil || hold.Is != spec.HoldGone {
+			t.Errorf("round %d: the session from before the restart: %+v, %v; want gone", round, hold, err)
+		}
+		old = started(t, c)
+		if hs, err := c.Launcher.List(t.Context(), Project); err != nil || len(hs) != 1 || hs[0].Key != old.Key {
+			t.Errorf("round %d: List after the start: %+v, %v; want %s alone", round, hs, err, old.Key)
+		}
+		if n, err := c.Tabs(); err != nil || n != 1 {
+			t.Errorf("round %d: %d places for the agent, %v; want 1", round, n, err)
+		}
 	}
 }
 

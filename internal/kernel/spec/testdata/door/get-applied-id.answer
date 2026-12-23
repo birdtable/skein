@@ -5,6 +5,7 @@ actions []spec.EngineAction
 actions[].action string
 actions[].outcome string
 actions[].reason string omitempty
+actions[].agent string omitempty
 replan []string omitempty
 declined string omitempty
 code int
@@ -12,3 +13,8 @@ while it waits:
 spec.EngineQueued
 contract int
 id string
+landed []spec.EngineAction omitempty
+landed[].action string
+landed[].outcome string
+landed[].reason string omitempty
+landed[].agent string omitempty

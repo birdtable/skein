@@ -121,7 +121,7 @@ func goTest(ctx context.Context, args []string, o, e *lines) int {
 		e.f("gate go: %s: %v\n", flakesFile, err)
 		return 2
 	}
-	c := exec.CommandContext(ctx, "go", append([]string{"test", "-json"}, args...)...) //nolint:gosec,forbidigo // the Go tool, as clitest starts it (gate/runs.txt), with the proof's own arguments
+	c := exec.CommandContext(ctx, "go", append([]string{goTestCmd, flagJSON}, args...)...) //nolint:gosec,forbidigo // the Go tool, as clitest starts it (gate/runs.txt), with the proof's own arguments
 	stdout, err := c.StdoutPipe()
 	if err != nil {
 		e.f("gate go: %v\n", err)

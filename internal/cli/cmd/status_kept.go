@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // readStatusKept is status's report from the Engine's reading of the fleet
@@ -16,7 +19,9 @@ import (
 // report the worker built is the heavy part, and what status marks besides
 // (readStatus's and ReadStatus's marks after their read, in their order) is
 // marked here as on a live read: a mark added there is added here. Otherwise, and where the reading does not
-// decode, the report is ReadStatus's, read live.
+// decode, the report is ReadStatus's, read live; where that has not ended
+// within liveWithin and the reading is not too old, the reading answers after
+// all, its age said.
 func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusReport, []string, int) {
 	f, code := load(d, file) //nolint:contextcheck // reads the roster file, as ReadStatus's same call does
 	if f == nil {
@@ -24,19 +29,58 @@ func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusRepor
 	}
 	k, r := keptReading(ctx, d, f.Project), StatusReport{}
 	loop.SeedIndex(d, f.Project, k.World) // stale or young: the ledger is read past the worker's index either way
-	if err := json.Unmarshal(k.Reading.Report, &r); !k.Live && err != nil {
+	if err := json.Unmarshal(k.Reading.Report, &r); (!k.Live || k.Older) && err != nil {
 		k = statusread.Kept{Live: true, Line: "the Engine's reading did not decode: " + err.Error() + ": read live"}
 	}
-	line := slices.DeleteFunc([]string{k.Line}, func(s string) bool { return s == "" })
 	if k.Live {
-		r, code := ReadStatus(ctx, d, file)
-		return r, line, code
+		live, code, ended := readLive(ctx, d, file, k.Older)
+		if ended {
+			return live, slices.DeleteFunc([]string{k.Line}, func(s string) bool { return s == "" }), code
+		}
+		k.Line = k.OlderLine(fleetNow(), liveWithin)
 	}
+	r.dirs = d // no part of the document the reading holds, and what each mark reads under
+	defer inbox.ReadOnce(d, f.Project)()
 	markKept(ctx, d, f, &r)
 	r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
 	markWorkerCost(ctx, d.State, f.Project, &r)
 	r.Reading = &statusread.ReadingAge{At: k.Reading.At, Rebuilding: k.Reading.Rebuilding, Failed: k.Reading.Failed}
-	return r, line, 0
+	return r, []string{k.Line}, 0
+}
+
+//nolint:gochecknoglobals // a test's bound and its live read
+var (
+	// liveWithin is how long status waits on its own read of the fleet while
+	// an older reading of the Engine's can answer.
+	liveWithin = 3 * time.Second
+	liveStatus = ReadStatus
+)
+
+// readLive is liveStatus's report and exit code, and whether it ended: where
+// older, it is cut off after liveWithin and left to end by itself, for a read
+// that hangs may not heed its context.
+func readLive(ctx context.Context, d paths.Dirs, file string, older bool) (r StatusReport, code int, ended bool) {
+	if !older {
+		r, code = liveStatus(ctx, d, file)
+		return r, code, true
+	}
+	type answer struct {
+		r    StatusReport
+		code int
+	}
+	ctx, cancel := context.WithTimeout(ctx, liveWithin)
+	defer cancel()
+	got, read := make(chan answer, 1), liveStatus
+	step.Go(ctx, func() {
+		r, code := read(ctx, d, file)
+		got <- answer{r, code}
+	})
+	select {
+	case a := <-got:
+		return a.r, a.code, ctx.Err() == nil // what the cut left unread is not the fleet's
+	case <-ctx.Done():
+		return StatusReport{}, 0, false
+	}
 }
 
 // keptReading is the Engine's reading of project, as statusread.KeptOf takes

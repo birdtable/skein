@@ -12,9 +12,15 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
+// glyphs writes key names as the help and the key bar draw them.
+func glyphs() *strings.Replacer {
+	return strings.NewReplacer("enter", "↵", "left", "←", "right", "→", "up", "↑", "down", "↓")
+}
+
 // helpAt draws the root screen at w by h with the help overlay open.
 func helpAt(w, h int) string {
-	return uitest.Run(uitest.ModelScreen(tui.New(widgets.Look{Plain: true})), w, h, "?").Frame
+	fleets := tui.World{Fleets: []tui.Fleet{{Name: "acme"}}} // a second tab, so the keys between them show
+	return uitest.Run(uitest.ModelScreen(tui.New(widgets.Look{Plain: true}).Showing(fleets)), w, h, "?").Frame
 }
 
 // No key is bound twice in one scope, and the help overlay lists every key of the
@@ -31,12 +37,12 @@ func TestKeymap(t *testing.T) {
 		t.Errorf("a q bound twice in All is found as %v, not [all q]", d)
 	}
 	frame := helpAt(80, 24)
-	for _, b := range keys.For(keys.Help, keys.All) {
-		if want := strings.Join(b.Keys, " ") + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
+	for _, b := range keys.For(keys.Help, keys.All, keys.Tabs, keys.Move, keys.Rows) {
+		if want := glyphs().Replace(strings.Join(b.Keys, " ")) + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
 			t.Errorf("the help lacks %q %q:\n%s", want, b.Help, frame)
 		}
 	}
-	for _, b := range keys.For(keys.Move, keys.Agents) {
+	for _, b := range keys.For(keys.Agents) {
 		if strings.Contains(frame, b.Help) {
 			t.Errorf("the root's help shows %q, a key the root lacks:\n%s", b.Help, frame)
 		}
@@ -62,7 +68,7 @@ func TestHelpGolden(t *testing.T) {
 // j or k and a person who moves with them parks an agent.
 func TestKeymapMovement(t *testing.T) {
 	t.Parallel()
-	scopes := []keys.Scope{keys.All, keys.Move, keys.Agents}
+	scopes := []keys.Scope{keys.All, keys.Move, keys.Rows, keys.Tabs, keys.Agents}
 	for _, c := range []struct {
 		keys []string
 		want keys.Selection
@@ -92,6 +98,22 @@ func TestKeymapMovement(t *testing.T) {
 		for _, k := range b.Keys {
 			if slices.Contains([]string{"h", "j", "k", "l", "left", "down", "up", "right"}, k) && !slices.Contains(moves, b.Action) {
 				t.Errorf("%s is bound to action %d, which is not a movement", k, b.Action)
+			}
+		}
+	}
+}
+
+// No single key starts or stops an agent: s and S are bound to nothing on any
+// screen, and Start and Stop stay rows a person moves to and confirms.
+//
+// What it costs when this fails: one stray key, typed into the wrong window,
+// starts or stops a fleet's agent.
+func TestNoSingleKeyStartsOrStops(t *testing.T) {
+	t.Parallel()
+	for _, b := range keys.Table() {
+		for _, k := range b.Keys {
+			if k == "s" || k == "S" {
+				t.Errorf("%q is bound to %q (%s)", k, b.Help, b.Scope)
 			}
 		}
 	}

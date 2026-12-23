@@ -17,7 +17,7 @@ import (
 // writes anything, refused with R6's reason; the hook answers root itself
 // (TestTheHookUnderRoot). As any other user the same commands run.
 //
-// What it costs when this fails: `sudo skein up --apply` starts a fleet
+// What it costs when this fails: `sudo skein fleet start --apply` starts a fleet
 // whose state, plugin and worktrees root owns (the live matrix's N-12).
 func TestEveryCommandRefusesRoot(t *testing.T) {
 	t.Chdir(t.TempDir())

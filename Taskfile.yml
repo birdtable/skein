@@ -31,6 +31,7 @@ vars:
   # smoke-install's start note and every result written so far.
   OUT: '{{.ROOT}}/.tools/{{default "gate" .SKEIN_GATE_DIR}}'
   BUDGETS: '{{.ROOT}}/gate/budgets.yaml'
+  TIMES: '{{.ROOT}}/gate/testtimes.txt'
   MEMBERS: '{{.ROOT}}/gate/members.yaml'
   GATE: '{{.ROOT}}/.tools/bin/gate{{exeExt}}'
   GITLEAKS: '{{.ROOT}}/.tools/bin/gitleaks{{exeExt}}'
@@ -261,7 +262,7 @@ tasks:
     cmds: ['go tool -modfile=tools/task.mod task --list']
 
   # What a hook, a person and e2e run. Each runs a tier in a child go-task, wrapped in the
-  # machine's slots (skein job) where machine.toml declares them; jobs.TaskSelfTaking holds that a wrapper never wraps one of them.
+  # machine's slots (skein job) where machine.toml declares them; its own names them, so a wrapper never wraps one (docs/testing.md, Slots).
   pre-commit:
     desc: The commit tier, over what is staged, in about a second; it takes no slot
     cmds: [task: tier-pre-commit]
@@ -526,7 +527,7 @@ tasks:
           CMD: >-
             git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
             heads=$(git rev-list --count --first-parent --merges {{.BASE}}..HEAD) &&
-            {{.G}} new-tests {{if .RACE}}-race {{end}}{{if .PART}}-part {{.PART}} {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" {{.OUT}}/new-tests.diff
+            {{.G}} new-tests {{if .RACE}}-race {{end}}{{if .PART}}-part {{.PART}} {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" -times {{.TIMES}} {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     # A branch push lists the module for four systems only when its diff can move a Go file between them
@@ -1004,6 +1005,23 @@ tasks:
         go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
         -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
 
+  # What the engine's table of addresses (the GOT) holds, against what the libraries it was linked
+  # from reach: run where release-engine linked it, since it reads that C compiler's own libraries.
+  engine-table:
+    desc: The entries of a Linux skein-engine's table of addresses (TARGET=linux_arm64), red at 80% of what a library it links reaches
+    requires: {vars: [TARGET]}
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    vars:
+      DUCKDB: {sh: 'go list -m -f "{{"{{.Dir}}"}}" go.duckdb.org/libduckdb/{{.TARGET | replace "_" "-"}}'}
+      LIBC: {sh: 'dirname "$(gcc -print-file-name=libc.a)"'}
+      LIBGCC: {sh: 'dirname "$(gcc -print-file-name=libgcc.a)"'}
+    cmds:
+      - '.tools/engine/{{.TARGET}}/skein-engine --version'
+      - >-
+        {{.G}} engine-table .tools/engine/{{.TARGET}}/skein-engine {{.LIBC}}/libc.a {{.LIBC}}/libm*.a {{.LIBC}}/libresolv.a
+        {{.LIBGCC}}/libstdc++.a {{.LIBGCC}}/libgcc.a {{.LIBGCC}}/libgcc_eh.a {{.DUCKDB}}/*.a
+
   # A candidate: the two programs a release carries, built from this clone and stamped, into one
   # folder (INTO), with no tier and no member, so a fresh clone on any branch builds them. VERSION
   # on the command line is the stamp, else git describe's. Not a release: it publishes nothing,
@@ -1293,6 +1311,15 @@ tasks:
       - >-
         {{if .REACHED}}{{.CHILD}} linked-tmp {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1 TESTALL=1 && {{.G}} judge linked-tmp{{else}}echo
         "ci-linked-tmp: CI_PKGS holds no package of LINKED_PKGS and CI_FULL is not true: nothing to run"{{end}}
+  windows-tests:
+    desc: The tests on Windows, by hand (windows-tests.yml, through go-flake-hunt's task) - each package of gate/windows.txt under its row's limit, or CI_PKGS; red on a package with no result
+    # The call hands CI_PKGS, CI_TEST_JSON, which its test-counts reads, and CI_TEST_TIMEOUT, a named package's limit.
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    cmds:
+      - >-
+        {{.GATE}} windows-tests -events {{shellQuote (default (print .ROOT "/.tools/windows-tests.json") .CI_TEST_JSON)}}
+        -packages {{shellQuote (default "" .CI_PKGS)}} -limit {{shellQuote (default "300s" .CI_TEST_TIMEOUT)}} gate/windows.txt
   ci-hook-gate:
     desc: test.yml's hook gate (a go-lib extra-check, its paths the selection) - hook-gate
     cmds:
@@ -1403,6 +1430,22 @@ tasks:
     cmds:
       - '{{.CHILD}} os-files {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge os-files'
+  # The release's own link of the engine, in a drain: birdtable/ci's engine-check.sh, which builds an
+  # engine target as go-release does (go-lib's checkout holds it), in release.yml's image, for the
+  # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.
+  # The script's line is the one the gate's no-script rule lets through (taskfile_test.go).
+  ci-engine-link:
+    desc: test.yml's engine link (a go-lib extra-check, on Linux in CI only) - skein-engine for this runner's arch, linked as the release links it, in release.yml's engine-image, and the size of its table of addresses
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    vars:
+      TASK: go tool -modfile=tools/task.mod task
+    cmds:
+      - >-
+        image=$({{.G}} engine-image .github/workflows/release.yml) || exit 1;
+        env -u GOPROXY TARGET=linux_{{ARCH}} ENGINE_IMAGE="$image"
+        ENGINE_COMMAND='{{.TASK}} release-engine TARGET="$TARGET" && {{.TASK}} engine-table TARGET="$TARGET"'
+        bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"
   ci-licences:
     desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:

@@ -18,11 +18,14 @@ If you're looking for something, start here.
                  plan's world and the TUI each read through; its Drift names, by
                  ticket, where status and the TUI still decide apart; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
+                 initfleet/, what skein fleet init writes for a new project, planned and checked
+                 before it is written, and the one writer the command and the app's new
+                 fleet share;
                  logins/, what a roster needs of the machine's logins, each as one finding
                  doctor prints and the plan blocks with, its readings handed in (G-603)
                  host/, the machine's own faults that take the controls down with them: a
                  failing user lookup and a launchd that does not answer;
-                 agentrows/, the Engine's worker's rows: the fleet's Orchestrator row until
+                 agentrows/, a fleet's loop's rows: the fleet's Orchestrator row until
                  the engine commits it as it is, then each agent's agent_state, what moved
                  sent whole and a running agent's sign of life once a minute, to the socket
                  through spec.EngineRows, keeping only what it last sent;
@@ -60,6 +63,8 @@ If you're looking for something, start here.
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
+    kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
+                 folder: the forge asks nothing before it, status and doctor say it (B-732)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
     kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
@@ -80,7 +85,7 @@ If you're looking for something, start here.
     gate/        which commands a Bash line runs, read as a shell reads it
     phase/       the phase file, its cache, and what each phase allows
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
-    watch/       who waits on a person, who stalled, and telling their lead, and the person on call
+    watch/       who waits on a person, who stalled, and telling their lead, and a person
                  where the roster's [notify] routes it, once, as the notice decision (domain/notice)
                  and the fleet's notice rows say; it reads no CI run, a read of the shared GitHub
                  budget (B-722)
@@ -131,6 +136,8 @@ same session.
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
     logx/     skein's structured log: JSON lines, redacted, no message and no token
     names/    every command's name, in one place: a rename is one line there
+    retired/  the one table of the names 0.6 retires, each beside what replaces it: the
+              refusals, the help's renamed block and fleet check read it
     workspace/ the folder a start asks for: its clone, folder, branch and where the
               branch comes from, which a launcher or the git adapter makes (G-605)
     access/   one reading of an access a roster needs, as an adapter read it (G-603)
@@ -148,6 +155,8 @@ same session.
               weight, the world a round read, the intake's progress), as files of skein's
               cache folder, never the state folder: one lost reads as not measured (R5);
               its Port is the build's spec.Measures, the Orchestrator's way to it
+    starterfile/  a new project's first files: whether a skein.toml is there, and the one
+              made only where none is (app/initfleet's plan touches no file itself)
 
 ## The rest
 
@@ -179,19 +188,22 @@ same session.
                  tag, name and record), superset_move.go, superset_orphans.go, layout.go (the
                  clone and session layouts), titles.go, supersetexec.go (the one place superset
                  runs) and run.go (its run); cmd/internal/wire registers it
+    adapters/launcher/orca/   the Orca launcher: orca.go (a terminal per agent), startfile.go (what a
+                              session runs as, in a file that removes itself), record.go (which
+                              terminals are skein's), exec.go (the one place orca runs)
     adapters/launcher/fake/   the launcher held in memory that the tests above the launchers hand
                  in: fake.New, Hold, Exit, ServerGone, Provide, Gone
     adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),
                  on kernel/spec's launcher types
     adapters/signalblock/  spec.SignalBlock: the step that keeps a job's command from signalling a
-                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS alone
+                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS and Linux
     adapters/service/   spec.Service: the watch as a login service through
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the
                  systemd user unit on Linux (G-220); cmd/internal/wire wires it in
-    adapters/daylog/   the watch's day log: --log's file through timberjack, its one
-                 importer, a new file at midnight and seven kept, and Streams, which sends the
-                 process's stdout and stderr to it; cmd/internal/wire wires it in as cmd.WatchLog
+    adapters/daylog/   a day log through timberjack, its one importer: a new file at midnight and a
+                 count of days kept. skein-engine writes both: its own streams, through
+                 StreamsKeeping, and each fleet's log, its loop's lines, seven days kept
     adapters/filenotice/   the system's notice that a file or a folder's entries moved, through
                  fsnotify, its one importer; skein-engine waits on it for an unsent event and for
                  its own program replaced, and looks on its own once a minute too
@@ -204,7 +216,7 @@ same session.
                  listens on, is spec.ErrEngineDown, a permission refused or the context's end is
                  not. cmd/internal/wire wires it in, through edges' WrapEngineDoor, WrapEngineRows and
                  WrapEngineReads, as cmd.EngineDoor, which a person's up, start and stop --all
-                 ask, cmd.EngineRows, which the Engine's worker sends its rows through, and
+                 ask, cmd.EngineRows, which a fleet's loop sends its rows through, and
                  cmd.EngineReads, which status reads a fleet's rows through, and, through
                  WrapNotices, cmd.EngineNotices, the spec.Notices a watch round tells once
                  through (AddNotice, PutNotice, OpenNotices), the memory of who was told. Follow is
@@ -239,7 +251,7 @@ same session.
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
                  database open (Databases, which the program hands in from engine/store) and
-                 a worker of its own (worker/'s Run), kept in the machine's database's
+                 a loop of its own in this process (worker/'s Run), kept in the machine's database's
                  engine_fleets, which a new process owns again before it listens
     view/read/   fills every shape from the readers above, over tooling/readtest's
                  made-up machine in its tests

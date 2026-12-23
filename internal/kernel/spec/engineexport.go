@@ -7,7 +7,8 @@ import "context"
 const EngineExportPath = "/export"
 
 // EngineExport asks the engine to export the database of the fleet it owns
-// by Project into a new folder Name, one folder's name with no path in it.
+// by Project into a new folder Name: one folder's name with no path in it,
+// beside the database, or the new folder's full path.
 type EngineExport struct {
 	Contract int    `json:"contract"`
 	Project  string `json:"project"`
@@ -32,7 +33,8 @@ type EngineExported struct {
 
 // EngineExports is the export of an owned fleet's database, as a client of
 // the engine's socket asks for it: Export writes every table of fleet's
-// database to a Parquet file in a new folder name beside it, checks what it
+// database to a Parquet file in a new folder name, beside it or at the full
+// path name is, checks what it
 // wrote, and answers it. A socket that does not answer is ErrEngineDown.
 type EngineExports interface { //nolint:iface // port: the engine's client implements it and the command calls it, outside this package
 	Export(ctx context.Context, fleet, name string) (EngineExported, error)

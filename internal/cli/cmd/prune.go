@@ -2,8 +2,8 @@ package cmd
 
 // prune: what of the project's agents' folders in skein's state may go. A roster agent's scratch untouched for [disk] scratch_days goes,
 // and the whole folder of an agent no roster names; nothing that holds
-// work no remote has, nor a live agent's folder (R3). A dry run until
-// --apply (R1), naming what goes, what stays and why.
+// work no remote has, nor a live agent's folder (R3). It names
+// what goes, what stays and why, then asks.
 
 import (
 	"context"
@@ -17,19 +17,19 @@ import (
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // PruneOptions are prune's arguments.
-type PruneOptions struct {
-	File string
-}
+type PruneOptions struct{ File string }
 
-// Prune plans the project's agents' folders, and with --apply deletes what
-// the plan says goes.
+// Prune plans the project's agents' folders, and deletes what the plan says
+// goes. The root asks first (AskFirst). An agent's is refused.
 func Prune(o PruneOptions) int {
+	if code := refuseFlagForAgent(context.Background(), "a prune"); code != 0 { //nolint:forbidigo // the command has no context of its own, as below
+		return code
+	}
 	d, code := ReadFolders()
 	if code != 0 {
 		return code
@@ -48,9 +48,21 @@ func Prune(o PruneOptions) int {
 		return ui.End(ui.Done("nothing to prune"))
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing deleted", applyLine(names.Expand(names.Tool+" {prune} --apply"))))
+		con.Info("%s would be freed", sizeOf(freed(items)))
+		return dryRan("nothing deleted")
 	}
 	return applyPrune(items)
+}
+
+// freed is the bytes of what goes.
+func freed(items []prune.Item) int64 {
+	var n int64
+	for _, it := range items {
+		if it.Delete {
+			n += it.Bytes
+		}
+	}
+	return n
 }
 
 // pruneDeps are what a plan over the roster is handed: skein's folders, of, its project, its
@@ -127,17 +139,11 @@ func planPrune(to *look.Session, items []prune.Item) int {
 // applyPrune deletes what goes, and says what was freed and what could not
 // be deleted.
 func applyPrune(items []prune.Item) int {
-	var freed int64
-	for _, it := range items {
-		if it.Delete {
-			freed += it.Bytes
-		}
-	}
 	if errs := prune.Apply(items); len(errs) > 0 {
 		for _, err := range errs {
 			con.Info("%s", con.Attn("not deleted: "+err.Error()))
 		}
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s could not be deleted", plural(len(errs), "folder", "folders")))))
 	}
-	return ui.End(ui.Done("pruned, " + sizeOf(freed) + " freed"))
+	return ui.End(ui.Done("pruned, " + sizeOf(freed(items)) + " freed"))
 }

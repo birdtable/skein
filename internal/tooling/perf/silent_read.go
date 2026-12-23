@@ -91,7 +91,7 @@ func ReadProcess(pid int) (PidRead, error) {
 }
 
 // A Watched is a process the sampler reads, and whose it is, as a Figure
-// names it: "engine" or "worker".
+// names it: "engine", which runs its fleets' loops inside it.
 type Watched struct {
 	Of  string
 	PID int

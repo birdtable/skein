@@ -61,7 +61,8 @@ func (w *Writer) AnchorState(ctx context.Context, machine string) (spec.AnchorSt
 	}
 	state := spec.AnchorState{Head: head}
 	last, err := scanAnchor(w.s.db.QueryRowContext(ctx,
-		`SELECT `+anchorColumns+` FROM anchors WHERE machine = ? ORDER BY anchored_at DESC LIMIT 1`, machine))
+		`SELECT `+anchorColumns+` FROM anchors WHERE machine = ?
+			QUALIFY row_number() OVER (ORDER BY anchored_at DESC) <= 1`, machine))
 	if errors.Is(err, sql.ErrNoRows) {
 		return state, nil
 	}

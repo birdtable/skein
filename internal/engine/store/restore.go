@@ -57,8 +57,7 @@ func restore(ctx context.Context, backup, path string, at time.Time, into func(f
 	if err := fold(ctx, path); err != nil {
 		return "", fmt.Errorf("restore %s: %w", path, err)
 	}
-	aside := path + replaced + at.UTC().Format("20060102T150405Z")
-	had, logged, err := keepAside(path, aside)
+	aside, had, logged, err := keepAside(path, path+replaced+at.UTC().Format("20060102T150405Z"))
 	if err != nil {
 		return "", err
 	}
@@ -102,20 +101,47 @@ func fold(ctx context.Context, path string) error {
 	return checkClosed(path)
 }
 
-// keepAside gives the database at path the second name aside, and moves a log
+// keepAside gives the database at path a second name, aside, and moves a log
 // still there to go with it: left behind, it would be replayed onto the
-// restored file. had and logged are which of the two there were.
-func keepAside(path, aside string) (had, logged bool, err error) {
-	linked := os.Link(path, aside)
-	if linked != nil && !errors.Is(linked, fs.ErrNotExist) {
-		return false, false, fmt.Errorf("keep the database %s a restore replaces: %w", path, linked)
+// restored file. aside is first, or where that is taken, as by a restore in the
+// same second, first with the lowest number from 2 that is free: nothing is
+// written over. had and logged are which of the two there were.
+func keepAside(path, first string) (aside string, had, logged bool, err error) {
+	aside = first
+	for n := 2; ; n++ {
+		free, err := bothFree(aside)
+		if err != nil {
+			return "", false, false, fmt.Errorf("keep the database %s a restore replaces: %w", path, err)
+		}
+		if free {
+			linked := os.Link(path, aside)
+			if linked == nil || errors.Is(linked, fs.ErrNotExist) {
+				had = linked == nil
+				break
+			}
+			if !errors.Is(linked, fs.ErrExist) {
+				return "", false, false, fmt.Errorf("keep the database %s a restore replaces: %w", path, linked)
+			}
+		}
+		aside = fmt.Sprintf("%s-%d", first, n)
 	}
-	had = linked == nil
 	moved := move(path+".wal", aside+".wal")
 	if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
-		return false, false, errors.Join(fmt.Errorf("keep the log of the database %s: %w", path, moved), putBack(path, aside, had, false))
+		return "", false, false, errors.Join(fmt.Errorf("keep the log of the database %s: %w", path, moved), putBack(path, aside, had, false))
 	}
-	return had, moved == nil, nil
+	return aside, had, moved == nil, nil
+}
+
+// bothFree is whether no file has the name aside, and none its log's.
+func bothFree(aside string) (bool, error) {
+	for _, name := range []string{aside, aside + ".wal"} {
+		if _, err := os.Lstat(name); err == nil {
+			return false, nil
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // putBack undoes keepAside: the log goes back to the database, and its second

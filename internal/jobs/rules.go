@@ -6,6 +6,7 @@ package jobs
 // as gate.Commands reads it, never against the joined line.
 
 import (
+	"slices"
 	"strings"
 	"sync"
 
@@ -21,6 +22,22 @@ import (
 func Rule(rule string, words []string) bool {
 	inner, ok := bashRule(rule)
 	return ok && exact(inner, words)
+}
+
+// anyRule is whether one of rules matches the command words.
+func anyRule(rules, words []string) bool {
+	return slices.ContainsFunc(rules, func(r string) bool { return Rule(r, words) })
+}
+
+// oneCommand is the words of argv read as a shell runs it (script), nil where
+// it is not one simple command: a cd or a second command changes what ran, so
+// a rule that says what a run proves or costs says nothing of a chain.
+func oneCommand(argv []string) []string {
+	parts, err := gate.Commands(script(argv))
+	if err != nil || len(parts) != 1 {
+		return nil
+	}
+	return parts[0]
 }
 
 // Holds is Rule for a rule that holds or denies: its program in any case

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
 
@@ -45,7 +44,7 @@ func missing(names, want []string) []string {
 }
 
 // entries are the runs a hook, a person and e2e start by name: each takes
-// its slot itself (jobs.TaskSelfTaking) or none (jobs.TaskSlotFree).
+// its slot itself (checkTakers) or none.
 func entries() []string {
 	return []string{"pre-commit", "pre-push", "check", "verify", "release-mac", "run"}
 }
@@ -69,10 +68,6 @@ func TestTheGateHasItsTiersAndItsRunsByName(t *testing.T) {
 	t.Parallel()
 	if m := missing(tasks(t), append(tierTasks(), entries()...)); len(m) > 0 {
 		t.Errorf("the Taskfile has no task for %v", m)
-	}
-	// skein job's matcher names the Taskfile's runs that take their own slot: each is a task.
-	if m := missing(tasks(t), slices.Concat(jobs.TaskSelfTaking(), jobs.TaskSlotFree(), jobs.TaskHeavyTaking())); len(m) > 0 {
-		t.Errorf("internal/jobs names %v, which the Taskfile does not have", m)
 	}
 	// The control: a list without the release tier is caught.
 	if m := missing([]string{"tier-pre-commit", "tier-pre-push", "tier-verify"}, tierTasks()); !slices.Equal(m, []string{"tier-release"}) {
@@ -177,9 +172,38 @@ func scripted(text string) []string {
 	return bad
 }
 
+// engineCheck is the one script a task may call, and engineCheckTask that
+// task: birdtable/ci's own, which links an engine as the release does. It is in
+// CI's checkout of that repo, on a Linux runner, and no tier runs the task.
+const (
+	engineCheckTask = "ci-engine-link"
+	engineCheck     = `bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"`
+)
+
+// taskOpens is the line that opens a task in the Taskfile.
+var taskOpens = regexp.MustCompile(`^  ([\w-]+):\s*$`)
+
+// butEngineCheck is text with engineCheck's line in engineCheckTask left
+// blank, and how many such lines it had: the same line in another task, and
+// any other line there, stay.
+func butEngineCheck(text string) (string, int) {
+	ls, in, found := strings.Split(text, "\n"), "", 0
+	for i, l := range ls {
+		if m := taskOpens.FindStringSubmatch(l); m != nil {
+			in = m[1]
+		}
+		if in == engineCheckTask && strings.TrimSpace(l) == engineCheck {
+			ls[i] = ""
+			found++
+		}
+	}
+	return strings.Join(ls, "\n"), found
+}
+
 // Test 3: the Taskfile calls no file under scripts/, no .sh file and
 // no POSIX tool: each line is go-task's own shell, git, go or a pinned tool,
-// so the gate runs the same on a Mac, on Linux and on Windows.
+// so the gate runs the same on a Mac, on Linux and on Windows. One line is let
+// through by name, engineCheck in its own task, and has to be there.
 //
 // What it costs when this fails: a gate line works on the Mac it was written
 // on and nowhere else, or the bash the switch retires comes back one line at a
@@ -187,14 +211,33 @@ func scripted(text string) []string {
 func TestTheGateCallsNoScriptAndNoPOSIXTool(t *testing.T) {
 	t.Parallel()
 	for _, rel := range []string{"Taskfile.yml", "gate/members.yaml", "gate/budgets.yaml"} {
-		for _, l := range scripted(read(t, rel)) {
+		text, found := butEngineCheck(read(t, rel))
+		for _, l := range scripted(text) {
 			t.Errorf("%s:%s", rel, l)
+		}
+		if rel == "Taskfile.yml" && found != 1 {
+			t.Errorf("Taskfile.yml's %s has %d lines that are %s, want the one this test lets through", engineCheckTask, found, engineCheck)
 		}
 	}
 	// The control: a planted script, a .sh file and a POSIX tool are each caught.
 	plants := "    cmds: ['scripts/gates first']\n    cmds: [./check.sh]\n    cmds: ['git log | cut -d: -f1']\n    cmds: ['git grep -n x']\n"
 	if got := scripted(plants); len(got) != 3 {
 		t.Errorf("the plants: %v, want the first three lines and not git grep", got)
+	}
+	// The control: the script let through is caught in another task, and
+	// another script, or more on its line, in its own.
+	own := "  " + engineCheckTask + ":\n"
+	for plant, want := range map[string]int{
+		own + "        " + engineCheck + "\n":                                            0,
+		"  other:\n        " + engineCheck + "\n":                                        1,
+		own + "  other:\n        " + engineCheck + "\n":                                  1,
+		own + "        bash \"$RUNNER_TEMP/birdtable-ci/go-lib/release-container.sh\"\n": 1,
+		own + "        " + engineCheck + " && ./check.sh\n":                              1,
+	} {
+		text, found := butEngineCheck(plant)
+		if got := scripted(text); len(got) != want || found != 1-want {
+			t.Errorf("%q: caught %v and let %d through, want %d caught", plant, got, found, want)
+		}
 	}
 }
 

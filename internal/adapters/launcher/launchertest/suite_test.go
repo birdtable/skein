@@ -146,9 +146,19 @@ func hostedCase(t *testing.T, l *hosted) launchertest.Case {
 	})
 	return launchertest.Case{
 		Launcher: l,
-		Command:  spec.Command{Argv: []string{"sleep", "300"}},
-		PID:      statePID,
-		Runs:     l.runs,
+		// a restart ends every session's process, and the launcher held
+		// them in memory
+		Restart: func(context.Context) error {
+			for k := range l.procs {
+				l.end(k)
+			}
+			l.Launcher = fake.New()
+			return nil
+		},
+		Tabs:    func() (int, error) { return len(l.procs), nil },
+		Command: spec.Command{Argv: []string{"sleep", "300"}},
+		PID:     statePID,
+		Runs:    l.runs,
 		Outside: func(_ context.Context, name string) error {
 			l.AddOutside(launchertest.Project, name, name)
 			return nil
@@ -193,7 +203,7 @@ func TestTheSuiteFailsALauncherThatNamesAnotherPid(t *testing.T) {
 // A launcher that closes a session only with a stand-down's proof
 // fails the suite's close row at its park, while its stop passes.
 //
-// What it costs when this fails: a launcher that refuses skein park
+// What it costs when this fails: a launcher that refuses skein agent pause
 // passes the contract, and park stops working on it unseen.
 func TestTheSuiteFailsALauncherThatRefusesAPark(t *testing.T) {
 	t.Parallel()
@@ -245,7 +255,24 @@ func TestTmuxKeepsTheContract(t *testing.T) {
 		t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 		return launchertest.Case{
 			Launcher: &tmux.Launcher{Run: tmux.Exec},
-			Command:  spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
+			// a restart ends the server, and every session with it
+			Restart: func(ctx context.Context) error {
+				es, err := os.ReadDir(filepath.Join(dir, "sessions"))
+				if err != nil {
+					return err
+				}
+				for _, e := range es {
+					if _, err := tmux.Exec(ctx, []string{"tmux", "kill-session", "-t", e.Name()}); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+			Tabs: func() (int, error) {
+				es, err := os.ReadDir(filepath.Join(dir, "sessions"))
+				return len(es), err
+			},
+			Command: spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
 			Runs: func(_ context.Context, h spec.Handle) (int, error) {
 				b, err := os.ReadFile(filepath.Join(dir, "sessions", h.Key, "pid"))
 				if err != nil {
@@ -262,6 +289,9 @@ func TestTmuxKeepsTheContract(t *testing.T) {
 	})
 }
 
+// restartedSuperset is a Superset launcher a restart can replace.
+type restartedSuperset struct{ *superset.Launcher }
+
 // Superset keeps the Launcher's contract, through the stand-in
 // SKEIN_SUPERSET names. It names no pid, and a test makes no workspace
 // outside skein through it, so those rows are skipped, saying so.
@@ -273,11 +303,23 @@ func TestSupersetKeepsTheContract(t *testing.T) {
 		t.Helper()
 		p := standin.Place(t, t.TempDir(), "superset")
 		t.Setenv("SKEIN_SUPERSET", p)
-		t.Setenv("SKEIN_FAKE_SUPERSET_DIR", t.TempDir())
+		dir := t.TempDir()
+		t.Setenv("SKEIN_FAKE_SUPERSET_DIR", dir)
 		t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+		l := &restartedSuperset{&superset.Launcher{Run: superset.Exec, Records: t.TempDir()}}
 		return launchertest.Case{
-			Launcher: &superset.Launcher{Run: superset.Exec, Records: t.TempDir()},
-			Command:  spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
+			Launcher: l,
+			// a restart ends skein too, and what a launcher remembers with it
+			Restart: func(ctx context.Context) error {
+				l.Launcher = &superset.Launcher{Run: superset.Exec, Records: l.Records}
+				_, err := superset.Exec(ctx, []string{"superset", "fake", "restart"})
+				return err
+			},
+			Tabs: func() (int, error) {
+				ps, err := filepath.Glob(filepath.Join(dir, "ws", "*", "panes", "*"))
+				return len(ps), err
+			},
+			Command: spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
 		}
 	})
 }

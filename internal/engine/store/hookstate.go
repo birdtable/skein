@@ -48,7 +48,7 @@ func (m hookMark) after(o hookMark) bool {
 }
 
 // A hookLast is a session's latest event of one kind and what its row's data
-// says: why, call, background and turnWhy are read as LastHooks reads them, and
+// says: why, call, background, turnWhy and refused are read as LastHooks reads them, and
 // badWhy and badTurn are why that read fails, nil when it does not.
 type hookLast struct {
 	mark            hookMark
@@ -56,6 +56,7 @@ type hookLast struct {
 	why, call       string
 	background      int
 	turnWhy         string
+	refused         *spec.RefusedCall
 	badWhy, badTurn error
 }
 
@@ -108,10 +109,13 @@ func (h *hookState) given(e spec.SpoolEvent) {
 	if e.Src != sourceHook || e.Session == "" || e.Project == "" {
 		return
 	}
+	if e.Kind == spec.SpoolSessionStart && e.Data["source"] == spec.SourceCompact {
+		return // notCompaction
+	}
 	last := hookLast{mark: hookMark{at: rowTime(e.TS), id: e.ID}, agent: e.Agent}
 	if data := hookData(e.Data); data != "" {
 		last.why, last.call, last.badWhy = readWhy(data)
-		last.background, last.turnWhy, last.badTurn = readTurn(data)
+		last.background, last.turnWhy, last.refused, last.badTurn = readTurn(data)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -207,7 +211,7 @@ func (w *Writer) seedHooks(ctx context.Context, project string, now time.Time) (
 	rows, err := w.s.db.QueryContext(ctx, `SELECT session_id, kind, id, "at", agent, fields::VARCHAR, named FROM (
 			SELECT *, row_number() OVER (PARTITION BY session_id, kind ORDER BY "at" DESC, id DESC) = 1 AS latest,
 				agent IS NOT NULL AND row_number() OVER (PARTITION BY session_id, kind, agent IS NULL ORDER BY "at" DESC, id DESC) = 1 AS named
-			FROM events WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ?)
+			FROM events WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND `+notCompaction+`)
 		WHERE latest OR named`, project, from)
 	if err != nil {
 		return fmt.Errorf("read %s's hook events: %w", project, err)
@@ -228,7 +232,7 @@ func (w *Writer) seedHooks(ctx context.Context, project string, now time.Time) (
 		s.last.mark.at, s.last.agent = rowTime(s.last.mark.at), agent.String
 		if fields.Valid {
 			s.last.why, s.last.call, s.last.badWhy = readWhy(fields.String)
-			s.last.background, s.last.turnWhy, s.last.badTurn = readTurn(fields.String)
+			s.last.background, s.last.turnWhy, s.last.refused, s.last.badTurn = readTurn(fields.String)
 		}
 		seeds = append(seeds, s)
 	}
@@ -306,7 +310,7 @@ func keptRow(session string, kinds map[string]hookKind, q spec.LastHooksAsk, fro
 		if u.badTurn != nil {
 			return r, false, fmt.Errorf("the data of %s's last %s: %w", session, u.kind, u.badTurn)
 		}
-		r.Turn, r.TurnAt, r.TurnWhy, r.Background = u.kind, u.mark.at, u.turnWhy, u.background
+		r.Turn, r.TurnAt, r.TurnWhy, r.Background, r.Refused = u.kind, u.mark.at, u.turnWhy, u.background, u.refused
 	}
 	return r, true, nil
 }
@@ -340,7 +344,7 @@ func latestOf(held map[string]hookKind, kinds []string, from time.Time, named bo
 // none of it.
 func hookData(data map[string]any) string {
 	part := map[string]any{}
-	for _, k := range []string{"why", "call", "background_tasks"} {
+	for _, k := range []string{"why", "call", "background_tasks", "refused"} {
 		if v, ok := data[k]; ok {
 			part[k] = v
 		}
@@ -365,15 +369,16 @@ func readWhy(fields string) (why, call string, err error) {
 	return data.Why, data.Call, err
 }
 
-// readTurn is a turn's event's background tasks and why as LastHooks reads
-// them from its data.
-func readTurn(fields string) (background int, why string, err error) {
+// readTurn is a turn's event's background tasks, why and refused call as
+// LastHooks reads them from its data.
+func readTurn(fields string) (background int, why string, refused *spec.RefusedCall, err error) {
 	var data struct {
-		Background int    `json:"background_tasks"`
-		Why        string `json:"why"`
+		Background int               `json:"background_tasks"`
+		Why        string            `json:"why"`
+		Refused    *spec.RefusedCall `json:"refused"`
 	}
 	err = json.Unmarshal([]byte(fields), &data)
-	return data.Background, data.Why, err
+	return data.Background, data.Why, data.Refused, err
 }
 
 // rowTime is t as a row holds it: in UTC, to the microsecond.

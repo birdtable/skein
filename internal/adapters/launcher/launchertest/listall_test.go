@@ -68,3 +68,40 @@ func TestListAllSeesRedUnderHiddenAndDoubledSessions(t *testing.T) {
 		}
 	}
 }
+
+// A launcher that says it leaves outside sessions out is red when its
+// ListAll holds one, and green when it does not and Outside names it.
+//
+// What it costs when this fails: the row passes a launcher whatever it says
+// of itself.
+func TestListAllHoldsALauncherToLeavingOutsideOut(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		mode fake.Mode
+		want string
+	}{
+		{fake.Keeps, "says it leaves out"},
+		{fake.HidesOutside, ""},
+	} {
+		f := fake.New()
+		f.Mode = c.mode
+		r := &recorder{TB: t}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			launchertest.ListAll(r, launchertest.Case{
+				Launcher:      f,
+				Command:       spec.Command{Argv: []string{"claude"}},
+				LeavesOutside: true,
+				Outside: func(_ context.Context, name string) error {
+					f.AddOutside(launchertest.Project, name, name)
+					return nil
+				},
+			})
+		}()
+		<-done
+		if got := strings.Join(r.failed, "\n"); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("mode %d: %q, want %q", c.mode, got, c.want)
+		}
+	}
+}

@@ -2,9 +2,9 @@
 // service through go-proc/service, this package being its one importer in
 // skein, which runs the system's tool through Exec and writes the unit skein
 // renders: the plist launchd loads on macOS, the systemd user unit on Linux.
-// up --apply --watch installs the Engine's one unit, down removes it with
-// the last fleet, doctor reads its state, and each removes a project's own
-// watch unit from before the Engine. Under go test only the fakes that
+// engine enable installs the Engine's one unit, engine disable removes it,
+// doctor reads its state, and a fleet start removes the fleet's own watch
+// unit from before the Engine. Under go test only the fakes that
 // SKEIN_LAUNCHCTL and SKEIN_SYSTEMCTL name run.
 package service
 
@@ -245,6 +245,24 @@ func (h Host) plan(label string, body []byte) (gp.Plan, error) {
 // readable by others, is made the owner's alone first, as go-proc/service
 // takes no other.
 func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
+	return h.withUnit(ctx, u, gp.Install)
+}
+
+// Enable writes u's unit for the next login and starts and stops nothing.
+func (h Host) Enable(ctx context.Context, u spec.ServiceUnit) error {
+	return h.withUnit(ctx, u, gp.Enable)
+}
+
+// Disable has label not start at login, and starts and stops nothing.
+func (h Host) Disable(ctx context.Context, label string) error {
+	return h.withLabel(ctx, label, gp.Disable)
+}
+
+// act is one of go-proc/service's writes over a plan.
+type act func(context.Context, gp.Plan, gp.Runner) error
+
+// withUnit does do with u's plan, its log folder made first.
+func (h Host) withUnit(ctx context.Context, u spec.ServiceUnit, do act) error {
 	if err := h.ours(u.Label); err != nil {
 		return err
 	}
@@ -252,15 +270,34 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 	if err != nil {
 		return err
 	}
-	if u.Log != "" { // the system appends to the log but makes no folder: without one the unit dies at its first start
-		if err := os.MkdirAll(filepath.Dir(u.Log), 0o700); err != nil {
-			return fmt.Errorf("the unit's log folder: %w", err)
-		}
-		if err := ownersLog(u.Log); err != nil {
-			return err
-		}
+	if err := logFolder(u.Log); err != nil {
+		return err
 	}
-	return gp.Install(ctx, p, h.runner(u.Label))
+	return do(ctx, p, h.runner(u.Label))
+}
+
+// withLabel does do with the plan that names label alone.
+func (h Host) withLabel(ctx context.Context, label string, do act) error {
+	if err := h.ours(label); err != nil {
+		return err
+	}
+	p, err := h.plan(label, nil)
+	if err != nil {
+		return err
+	}
+	return do(ctx, p, h.runner(label))
+}
+
+// logFolder makes log's folder, which the system does not make, and the log
+// a unit before this one left the owner's alone (ownersLog).
+func logFolder(log string) error {
+	if log == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
+		return fmt.Errorf("the unit's log folder: %w", err)
+	}
+	return ownersLog(log)
 }
 
 // ownersLog makes the regular file at log the owner's alone, as an older
@@ -285,14 +322,7 @@ func ownersLog(log string) error {
 // Remove has the system drop label, ending its process, and removes its
 // unit file.
 func (h Host) Remove(ctx context.Context, label string) error {
-	if err := h.ours(label); err != nil {
-		return err
-	}
-	p, err := h.plan(label, nil)
-	if err != nil {
-		return err
-	}
-	return gp.Remove(ctx, p, h.runner(label))
+	return h.withLabel(ctx, label, gp.Remove)
 }
 
 // Restart ends label's process and runs it again. On macOS go-proc/service
@@ -336,10 +366,24 @@ func (h Host) State(ctx context.Context, label string) (spec.ServiceJob, error) 
 		return spec.ServiceJob{}, err
 	}
 	d, err := gp.Detail(ctx, p, h.Run)
-	if err != nil || !d.Installed {
+	if err != nil {
 		return spec.ServiceJob{}, err
 	}
-	return spec.ServiceJob{Installed: true, Phase: phase(d.Phase), PID: d.PID, Path: d.Path, Reason: d.Reason}, nil
+	if !d.Installed {
+		// A plist launchd has not loaded reads as no unit here, as the plan
+		// names its label alone; launchd takes it at the next login.
+		if h.linux() {
+			return spec.ServiceJob{}, nil
+		}
+		_, err := os.Stat(p.Files[0].Path)
+		if errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		} else if err == nil {
+			return spec.ServiceJob{Enabled: true}, nil
+		}
+		return spec.ServiceJob{}, err
+	}
+	return spec.ServiceJob{Enabled: d.Enabled, Installed: true, Phase: phase(d.Phase), PID: d.PID, Path: d.Path, Reason: d.Reason}, nil
 }
 
 // What follows is the service tool's own runner (R8): the one place this

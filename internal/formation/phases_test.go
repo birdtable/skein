@@ -2,13 +2,14 @@ package formation
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-const top = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+const top = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 const roster = "\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
 
 // [states], [rules.irreversible], [gate] and [runs] are checked as the gate and the brief will
@@ -30,7 +31,7 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 		t.Error("defaults")
 	}
 	dirs := paths.Dirs{Home: "/u", Data: "/u/.local/share/skein"}
-	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != "/u/.local/share/skein/acme/repos/acme/hq" {
+	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != filepath.FromSlash("/u/.local/share/skein/acme/repos/acme/hq") {
 		t.Errorf("%s %v", d, err)
 	}
 	for _, bad := range []string{"fleet", "a/b/c", "../x", "/x"} {
@@ -40,10 +41,10 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 	}
 	// A repo machine.toml's [clones] names is the person's own clone
 	f.Clones = map[string]string{"acme/hq": "~/code/hq"}
-	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != "/u/code/hq" {
+	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != filepath.FromSlash("/u/code/hq") {
 		t.Errorf("[clones]: %s %v", d, err)
 	}
-	if d, err := f.CloneDir(dirs, "acme/shop"); err != nil || !strings.HasSuffix(d, "/repos/acme/shop") {
+	if d, err := f.CloneDir(dirs, "acme/shop"); err != nil || !strings.HasSuffix(d, filepath.FromSlash("/repos/acme/shop")) {
 		t.Errorf("a repo [clones] does not name: %s %v", d, err)
 	}
 	for name, c := range map[string]struct{ toml, says string }{
@@ -61,6 +62,10 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 		"gate paths moved":        {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nallow_paths = [\"docs/**\"]\n" + roster, "write it as [rules.irreversible] allow_paths"},
 		"runs repo":               {top + "[runs]\nrepo = \"fleet\"\n" + roster, "[runs] repo"},
 		"runs dir":                {top + "[runs]\nrepo = \"a/b\"\ndir = \"../x\"\n" + roster, "[runs] dir"},
+		"runs tiers, no key":      {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"go\", \"Race 1\"]\n" + roster, `[runs] tiers: "Race 1" is not a tier's key`},
+		"runs tiers, no word":     {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"vuln=\"]\n" + roster, `[runs] tiers: "vuln=" is not a tier's key`},
+		"runs tiers, a fact":      {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"bin\"]\n" + roster, "[runs] tiers: bin is a fact of the train's line and no tier"},
+		"runs tiers, twice":       {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"vuln\", \"vuln=reused\"]\n" + roster, "[runs] tiers: vuln is listed twice"},
 		"irreversible no phase":   {top + "[rules.irreversible]\ntags = [\"bash:git push*\"]\n" + roster, "[rules.irreversible] holds pushes"},
 		"tag with no prefix":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"git push\"]\n" + roster, "none of the prefixes"},
 		"tag the gate can't see":  {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"tool:Write\"]\n" + roster, "only bash: tags"},
@@ -128,9 +133,32 @@ func TestATeamsRunLogsAreItsOwn(t *testing.T) {
 	}
 }
 
+// [runs] tiers are the tiers a train line owes, as written, and a roster
+// that names none, or has no [runs], owes none.
+//
+// What it costs when this fails: a project's tiers are not asked of its train
+// lines, and a tree lands with one never run.
+func TestTheProjectsTiersAreRead(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]string{
+		"[runs]\nrepo = \"acme/hq\"\ntiers = [\"unit\", \"smoke-web\", \"vuln=reused\"]\n": "unit smoke-web vuln=reused",
+		"[runs]\nrepo = \"acme/hq\"\n": "",
+		"":                             "",
+	} {
+		f, err := Parse("skein.toml", []byte(top+body+roster))
+		if err != nil {
+			t.Errorf("%q: %v", body, err)
+			continue
+		}
+		if got := strings.Join(f.ProofTiers(), " "); got != want {
+			t.Errorf("%q: tiers %q, want %q", body, got, want)
+		}
+	}
+}
+
 // check refuses a team's runs that the readers can't place: a repo that is
 // not owner/name, a folder outside the repo, and the [teams.<team>.runs]
-// table, which remove would leave behind.
+// table, which remove would leave behind; and a team's tiers, which nothing reads.
 func TestCheckRefusesABadTeamRuns(t *testing.T) {
 	shop := top + "[teams.shop]\nshare = 0.5\n"
 	member := "\n[agents]\nhub = { kind = \"lead\", team = \"shop\", repo = \"acme/hq\" }\n"
@@ -140,6 +168,7 @@ func TestCheckRefusesABadTeamRuns(t *testing.T) {
 		"no repo":             {shop + "runs = { dir = \"logs\" }\n" + member, "is not owner/name"},
 		"dir with ..":         {shop + "runs = { repo = \"acme/shop\", dir = \"docs/../../x\" }\n" + member, "team shop: runs dir \"docs/../../x\" is not a folder inside the repo"},
 		"dir absolute":        {shop + "runs = { repo = \"acme/shop\", dir = \"/var/runs\" }\n" + member, "is not a folder inside the repo"},
+		"tiers":               {shop + "runs = { repo = \"acme/shop\", tiers = [\"go\"] }\n" + member, "team shop: runs tiers is not read"},
 		"a sub-table":         {shop + "[teams.shop.runs]\nrepo = \"acme/shop\"\n" + member, "write its run logs in [teams.shop] as runs = { repo = \"acme/shop\", dir = \"docs/runs\" }"},
 	} {
 		_, err := Parse("skein.toml", []byte(c.toml))

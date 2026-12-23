@@ -27,22 +27,6 @@ func underService(ctx context.Context, project string) bool {
 	return err == nil && project != "" && e.Get(engineFleetVar) == project
 }
 
-// hostName is the Engine's host, as a person reads it.
-func hostName() string {
-	if systemdHere {
-		return "systemd"
-	}
-	return "launchd"
-}
-
-// watchUnitName is what --apply writes for the Engine, as a person reads it.
-func watchUnitName() string {
-	if systemdHere {
-		return "systemd user unit"
-	}
-	return "launchd agent"
-}
-
 // unitWord is the host's word for the Engine's unit file.
 func unitWord() string {
 	if systemdHere {

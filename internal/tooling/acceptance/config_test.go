@@ -33,16 +33,16 @@ func TestTheAcmeTreeThroughTheBinary(t *testing.T) {
 		golden string
 		args   []string
 	}{
-		{"check.golden", []string{"check"}},
-		{"show-hub.golden", []string{"config", "show", "hub"}},
-		{"show-web-builder.golden", []string{"config", "show", "web-builder"}},
-		{"show-hub-json.golden", []string{"config", "show", "hub", "--json"}},
-		{"diff-nostart.golden", []string{"config", "diff", "hub"}},
+		{"check.golden", []string{"fleet", "check"}},
+		{"show-hub.golden", []string{"agent", "show", "hub"}},
+		{"show-web-builder.golden", []string{"agent", "show", "web-builder"}},
+		{"show-hub-json.golden", []string{"agent", "show", "hub", "--json"}},
+		{"diff-nostart.golden", []string{"agent", "diff", "hub"}},
 	} {
 		r := clitest.Run(t, env, append(c.args, "--file", roster)...)
 		configGolden(t, c.golden, r)
 	}
-	if r := clitest.Run(t, env, "config", "show", "nobody", "--file", roster); r.Code != ending.Code(ending.Usage) {
+	if r := clitest.Run(t, env, "agent", "show", "nobody", "--file", roster); r.Code != ending.Code(ending.Usage) {
 		t.Errorf("config show nobody: exit %d", r.Code)
 	}
 }

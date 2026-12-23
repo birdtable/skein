@@ -47,11 +47,11 @@ func Handlers() map[string]func(arg string, args []string) (int, bool) {
 		"gh":        bind(gh),
 		"hatch":     bind(hatch),
 		"launchctl": bind(launchctl),
+		"orca":      bind(orca),
 		"ssh":       bind(ssh),
 		"superset":  bind(superset),
 		"systemctl": bind(systemctl),
 		"tmux":      bind(tmux),
-		"worker":    bind(worker),
 		"hold":      bind(hold),
 		"skein":     func(log string, args []string) (int, bool) { return skeinJob(s, log, args) },
 	}

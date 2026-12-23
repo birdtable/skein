@@ -1,0 +1,6 @@
+body: |-
+  - In the app, the command for the selected row shows on the panel's bottom edge where the key bar has no room for it, so an 80-column terminal shows it too.
+  - Where the Engine runs another version, the app's first line also names the command that fixes it, `skein engine restart`.
+  - In the app, the right arrow past the last tab opens Fleets when some fleets are folded into "+N more".
+  - A start, a pause or an Engine stop that the app ran and that was cut off no longer reads as not done. The app says it can't tell yet.
+time: 2026-12-22T19:10:00.000000Z

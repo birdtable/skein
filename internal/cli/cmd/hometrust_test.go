@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Every command whose --apply reaches plan.Apply's trust step
+// Every command that reaches plan.Apply's trust step
 // names, in the dry run's plan, the folder it trusts and the file it writes
 // that trust to, as plan and up did: start (and its --json), run, release,
 // send's wake and a team change's restart, and the dry run writes nothing;
@@ -20,7 +20,7 @@ import (
 // an agent and is not in this table is one a person can't read the write
 // of before it is made.
 //
-// What it costs when this fails: skein start NAME --apply writes the
+// What it costs when this fails: skein agent start NAME writes the
 // person's ~/.claude.json, and the plan it showed said nothing of it.
 func TestEveryPathToAStartNamesTheTrustItWrites(t *testing.T) {
 	p := newProject(t, `project = "acme"
@@ -45,7 +45,10 @@ maker = { kind = "builder", repo = "me/acme" }
 		{"plan", "maker", func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }},
 		{"up", "maker", func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }},
 		{"start", "maker", func() int { return Start(StartOptions{File: p.file, Name: "maker"}) }},
-		{"start --json", "maker", func() int { return Start(StartOptions{File: p.file, Name: "maker", JSON: true}) }},
+		{"start's plan --json", "maker", func() int {
+			pl, code := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "maker"}) })
+			return max(code, printJSON(pl))
+		}},
 		{"run", "builder-", func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) }},
 		{"release", "maker", func() int {
 			_ = inbox.Post(t.Context(), envDirs(t), "acme", "maker", inbox.Note{ID: "n-1", At: fleetNow(), From: "hub", Text: "B-1 is yours"})
@@ -55,13 +58,13 @@ maker = { kind = "builder", repo = "me/acme" }
 		{"team (the restart of what runs)", "maker", func() int { return Team(TeamOptions{File: p.file, Team: "core", Cap: 4}) }},
 	} {
 		out, _ := capture(t, c.run)
-		says(t, c.name, out, c.agent, "has not trusted /box/acme", `--apply trusts it first, setting projects[`, `/box/acme`, `].hasTrustDialogAccepted in the .claude.json of home default (once per clone)`)
+		says(t, c.name, out, c.agent, "has not trusted /box/acme", `the start trusts it first, setting projects[`, `/box/acme`, `].hasTrustDialogAccepted in the .claude.json of home default (once per clone)`)
 		named := scratch
 		if strings.HasSuffix(c.name, "--json") {
 			named = strings.Trim(js(scratch), `"`)
 		}
 		if c.name != "run" { // an instance's scratch is named for the instance
-			says(t, c.name, out, "a directory this start adds: --apply trusts it first, setting projects[", named)
+			says(t, c.name, out, "a directory this start adds: the start trusts it first, setting projects[", named)
 		}
 	}
 	if b, _ := os.ReadFile(global); string(b) != "{}" { //nolint:errcheck // the test's own file

@@ -147,7 +147,7 @@ func TestTheBudgetFailsARoundWhoseProcessesGrow(t *testing.T) {
 // is a count not read, absent and never 0, and holds nothing.
 //
 // What it costs when this fails: a send that runs a program once an agent
-// or once a clone passes the drain, and a person's skein send on a fleet
+// or once a clone passes the drain, and a person's skein agent send on a fleet
 // of forty takes seconds.
 func TestTheBudgetHoldsACommandsLauncherCallsAndGitReadsAtEverySize(t *testing.T) {
 	t.Parallel()

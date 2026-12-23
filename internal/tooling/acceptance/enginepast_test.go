@@ -12,13 +12,15 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // With the Engine stopped and nothing that needs it, a person's typed
 // commands, one of each kind: help stands alone, status reads the present
-// and says nothing of the Engine, and neither starts it; an agent's read of
+// and says the Engine is down in its count line alone, its JSON not at all,
+// and none of them starts it; an agent's read of
 // the past starts nothing and says the past is unread; a person's starts it
 // and says so in one line, and starts nothing the second time; and start,
 // which acts, says how long the Engine's start took. The hook's refusal is
@@ -30,22 +32,31 @@ import (
 func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	t.Cleanup(func() { run("engine", "stop", "--apply") })                      // a read of the past names no pid to end
+	t.Cleanup(func() { // a read of the past names no pid to end
+		if err := enginetest.End(t, env); err != nil {
+			t.Error(err)
+		}
+	})
 	socket := filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "socket") // an Engine that started records it
 	for _, c := range []struct {
-		line []string
-		not  []string
+		line  []string
+		opens string // the count line, before anything else
+		not   []string
 	}{
-		{[]string{"help"}, []string{"Engine started", "isn't running", "does not answer", "unread"}}, // help lists skein engine, so it may name it
-		{[]string{"status"}, []string{"Engine", "skein-engine", "unread"}},
-		{[]string{"status", "--json"}, []string{"Engine", "skein-engine", "unread"}},
+		{[]string{"help"}, "", []string{"Engine started", "isn't running", "does not answer", "unread"}}, // help lists skein engine, so it may name it
+		{[]string{"fleet", "show"}, "tidy   Engine down · counts unread\n", []string{"Engine", "skein-engine", "unread"}},
+		{[]string{"fleet", "show", "--json"}, "", []string{"Engine", "skein-engine", "unread"}},
 	} {
 		r, name := run(c.line...), strings.Join(c.line, " ")
 		if r.Code != 0 {
 			t.Errorf("%s with the Engine stopped: exit %d, want 0:\n%s", name, r.Code, r.Out())
 		}
+		under, ok := strings.CutPrefix(r.Out(), c.opens)
+		if !ok {
+			t.Errorf("%s with the Engine stopped does not open on %q:\n%s", name, c.opens, r.Out())
+		}
 		for _, w := range c.not {
-			if strings.Contains(r.Out(), w) {
+			if strings.Contains(under, w) {
 				t.Errorf("%s with the Engine stopped says %q:\n%s", name, w, r.Out())
 			}
 		}
@@ -69,7 +80,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 	if r := run("engine", "stop", "--apply"); r.Code != 0 {
 		t.Fatalf("engine stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("start", "builder", "--apply")
+	r = run("agent", "start", "builder", "--apply")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || !strings.Contains(r.Out(), "Engine started (") {
 		t.Errorf("a person's start: exit %d, want the Engine's start and its time said:\n%s", r.Code, r.Out())

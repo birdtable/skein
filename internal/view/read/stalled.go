@@ -65,8 +65,9 @@ func stalledNeeds(slots []spec.StalledSlot, project string) []api.NeedsYou {
 		if (project == "") != (h.Agent == "") || project != "" && h.Project != project {
 			continue
 		}
-		n := api.NeedsYou{Project: project, Agent: h.Agent, Kind: string(contract.NeedStalled),
-			Headline: s.Queue + " run has stalled", What: stalledWhat(s)}
+		need, _ := contract.NeedFor(contract.Seen{Stalled: true})
+		n := api.NeedsYou{Project: project, Agent: h.Agent, Kind: string(need),
+			Headline: "its " + s.Queue + " job has stalled", What: stalledWhat(s)}
 		if h.Agent == "" {
 			n.Title = h.Who()
 		}

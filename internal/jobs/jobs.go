@@ -82,6 +82,17 @@ type Held struct {
 	s  kspec.HeldSlot
 	// holder is what the slot says, kept to write it again.
 	holder Holder
+	// around is that the slot is held by the run this one was started inside
+	// (Nested): it is that run's to write and to let go.
+	around bool
+}
+
+// mark is the slot h holds as its run is told it (slotMark), "" for none.
+func (h *Held) mark() string {
+	if h == nil {
+		return ""
+	}
+	return slotMark(h.holder.Job, h.Slot, h.holder.PID)
 }
 
 // RecordTree writes the id of the command's tree into the slot, beside who
@@ -92,6 +103,9 @@ func (h *Held) RecordTree(id string) error {
 	}
 	if id == "" {
 		return errors.New("no tree id to record")
+	}
+	if h.around {
+		return nil // the holder's own tree is recorded, and holds this one
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

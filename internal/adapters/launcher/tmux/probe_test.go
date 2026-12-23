@@ -76,7 +76,7 @@ func TestATmuxThatHidesTheExitCodeStillStartsASessionAndMarksIt(t *testing.T) {
 }
 
 // How a session ended, against the fake, read by a launcher that started
-// nothing, as skein status in a process of its own reads the Engine's
+// nothing, as skein agent in a process of its own reads the Engine's
 // sessions: the session carries the mark, so no probe runs. On a tmux that
 // hides the code a dead pane's 0 is unread; on one that reports it the 0 is
 // the process's own. A status other than 0 is believed from either.

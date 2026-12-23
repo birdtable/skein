@@ -4,8 +4,10 @@ package words
 // one set, and whether running the same command again can help.
 
 import (
+	"fmt"
 	"strconv"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
@@ -34,44 +36,73 @@ func (r Retry) String() string {
 	return "no"
 }
 
-// Tokens is every token of kernel/reasons with its retry: the one set the
-// CLI and the hook say. An Engine slow to answer, restarting, or one whose
-// lock could not be read, is safe to ask again; the rest wait on a person.
-func Tokens() map[reasons.Token]Retry {
-	return map[reasons.Token]Retry{
-		reasons.CauseEngineDown:       RetryNo,
-		reasons.CauseEngineRested:     RetryNo,
-		reasons.CauseEngineSlow:       RetrySafe,
-		reasons.CauseEngineRestarting: RetrySafe,
-		reasons.CauseEngineUnread:     RetrySafe,
-		reasons.CauseDoorMismatch:     RetryNo,
-		reasons.CauseNotSetUp:         RetryNo,
-		reasons.CauseEventUnread:      RetryNo,
+// A TokenSays is what one token tells: whether the same command run again
+// can help, and what it says of the run, in docs/exit-codes.md's words.
+type TokenSays struct {
+	Retry   Retry
+	Meaning string
+}
+
+// Tokens is every token of kernel/reasons with what it says: the one set the
+// CLI and the hook say. Safe to run again is what may come out another way
+// by itself: a start that did not take, an agent that will be idle, a fleet
+// that moved under the plan, a turn another run held, and an Engine slow to
+// answer, restarting, or whose lock could not be read. The rest wait on a
+// person, or on a command of another form.
+func Tokens() map[reasons.Token]TokenSays {
+	out := map[reasons.Token]TokenSays{
+		reasons.CauseStartFailed:   {RetrySafe, "a start was tried and did not take"},
+		reasons.CauseQueued:        {RetryNo, "a guard holds the start, and it waits its turn: the lines above say what for"},
+		reasons.CauseUnsavedWork:   {RetryNo, "the agent's work is not committed or not pushed, or could not be read, so it was not stopped or removed (R3)"},
+		reasons.CauseNoName:        {RetryNo, "the command needs an agent's name, and none was given"},
+		reasons.CauseRenamed:       {RetryNo, "what was typed has a new name, which the line above gives"},
+		reasons.CauseNeedsYes:      {RetryNo, "the command asks before it acts, and there was no terminal to ask at and no yes given"},
+		reasons.CauseAgentsRunning: {RetryNo, "an agent has to be stopped or parked first, and it still runs"},
+		reasons.CauseNotIdle:       {RetrySafe, "the agent is not idle at its prompt, and only an idle one is parked"},
+		reasons.CauseFleetMoved:    {RetrySafe, "the fleet moved since the plan was made, so nothing was applied"},
+
+		reasons.CauseEngineDown:       {RetryNo, "skein's Engine is not running, and a person starts it"},
+		reasons.CauseEngineRested:     {RetryNo, "skein's Engine stopped by itself since nothing needed it, and a person starts it"},
+		reasons.CauseEngineSlow:       {RetrySafe, "skein's Engine runs and did not answer in time"},
+		reasons.CauseEngineRestarting: {RetrySafe, "skein's Engine is restarting and did not answer in the wait, and nothing needs starting"},
+		reasons.CauseEngineUnread:     {RetrySafe, "skein's Engine did not answer, and whether it runs could not be read"},
+		reasons.CauseDoorMismatch:     {RetryNo, "skein and its Engine are of two releases, and a person restarts the Engine"},
+		reasons.CauseNotSetUp:         {RetryNo, "skein's Engine keeps no database for the fleet on this machine"},
+		reasons.CauseEventUnread:      {RetryNo, "the runtime's event could not be read, so nothing was asked"},
 	}
+	for _, k := range ending.Kinds() {
+		t := ForKind(k.Name)
+		if t == "" {
+			continue
+		}
+		r := RetryNo
+		if k.Name == ending.Busy {
+			r = RetrySafe
+		}
+		out[t] = TokenSays{r, fmt.Sprintf("exit %d, %s, where no step named the cause", k.Code, k.Word)}
+	}
+	return out
 }
 
 // RetryOf is t's retry: no for a token off the set.
-func RetryOf(t reasons.Token) Retry { return Tokens()[t] }
+func RetryOf(t reasons.Token) Retry { return Tokens()[t].Retry }
 
-// TokenMeaning is what t says of a run, or "" for a token off Tokens.
-func TokenMeaning(t reasons.Token) string {
-	switch t {
-	case reasons.CauseEngineDown:
-		return "skein's Engine is not running, and a person starts it"
-	case reasons.CauseEngineRested:
-		return "skein's Engine stopped by itself since nothing needed it, and a person starts it"
-	case reasons.CauseEngineSlow:
-		return "skein's Engine runs and did not answer in time"
-	case reasons.CauseEngineRestarting:
-		return "skein's Engine is restarting and did not answer in the wait, and nothing needs starting"
-	case reasons.CauseEngineUnread:
-		return "skein's Engine did not answer, and whether it runs could not be read"
-	case reasons.CauseDoorMismatch:
-		return "skein and its Engine are of two releases, and a person restarts the Engine"
-	case reasons.CauseNotSetUp:
-		return "skein's Engine keeps no database for the fleet on this machine"
-	case reasons.CauseEventUnread:
-		return "the runtime's event could not be read, so nothing was asked"
+// ForKind is the token a failure of an ending's kind falls back on, and ""
+// for a kind that is no failure: done, needs you, stopped at.
+func ForKind(kind string) reasons.Token {
+	switch kind {
+	case ending.Failed:
+		return reasons.CauseFailed
+	case ending.Usage:
+		return reasons.CauseUsage
+	case ending.Busy:
+		return reasons.CauseBusy
+	case ending.NotReady:
+		return reasons.CauseNotReady
+	case ending.Refused:
+		return reasons.CauseRefused
+	case ending.Declined:
+		return reasons.CauseDeclined
 	}
 	return ""
 }

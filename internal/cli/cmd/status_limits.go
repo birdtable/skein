@@ -13,11 +13,13 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// guardsOff is a warning for each agent of the roster at file whose
-// adopted session runs outside skein, without its guards. It says
+// sessionWarnings is a warning for each agent of the roster at file whose
+// adopted session runs outside skein, without its guards, and for each
+// running one a switch of account left with no Remote Control link or the
+// short name (plan.LinkNote). It says
 // nothing of a roster that does not load or a list that can't be read:
 // placeRoster and the homes say those.
-func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
+func (sr statusRead) sessionWarnings(ctx context.Context, file string) []string {
 	if _, err := os.Stat(file); file == "" || err != nil {
 		return nil
 	}
@@ -38,6 +40,9 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 	for _, a := range sr.report(ctx, t.Formation, sessions(ctx, homes).Reads).Agents {
 		if a.Adopted {
 			warn = append(warn, a.Name+": "+plan.GuardsOff+": no ask guard and no push gate, since skein's hooks come in on a session's command line and can't be added to one that runs; "+plan.GuardsOn+"")
+		}
+		if a.link != "" {
+			warn = append(warn, a.Name+": "+a.link)
 		}
 	}
 	return warn

@@ -23,7 +23,7 @@ func TestAPushInASkeinJobIsGated(t *testing.T) {
 			t.Errorf("%q: rule %q words %q err %v, want the push gated", line, rule, words, err)
 		}
 	}
-	for _, line := range []string{"skein job tests -- go test ./x", "skein job push", `skein job x -- echo "git push"`, "skein send a -- git push"} {
+	for _, line := range []string{"skein job tests -- go test ./x", "skein job push", `skein job x -- echo "git push"`, "skein agent send a -- git push"} {
 		if rule, _, _ := Gated([]string{"git push", "git push *"}, line); rule != "" {
 			t.Errorf("%q: gated by %q, want none", line, rule)
 		}

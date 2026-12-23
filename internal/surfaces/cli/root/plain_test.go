@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	look "github.com/birdtable/go-console/ui"
+
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // Plain output (a pipe, NO_COLOR, TERM=dumb) carries every fact the coloured
@@ -22,7 +24,7 @@ import (
 // misses what a person at a terminal is told, or the painted page drops a
 // fact the plain one keeps.
 func TestPlainOutputCarriesWhatColourDoes(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
-	for _, args := range [][]string{{"--help"}, {"stauts"}, {"start"}, {"status", "--bogus"}} {
+	for _, args := range [][]string{{"--help"}, {"stauts"}, {"agent", "start"}, {"fleet", "show", "--bogus"}} {
 		plain := run(t, look.Terminal{}, args)
 		painted := run(t, look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: 100, Unicode: true}, args)
 		if !strings.Contains(painted, "\x1b[") {
@@ -61,6 +63,7 @@ func run(t *testing.T, term look.Terminal, args []string) string {
 	was := os.Args
 	os.Args = append([]string{"skein"}, args...)
 	t.Cleanup(func() { os.Args = was })
+	t.Cleanup(ui.Fresh) // a run leaves what it said of itself, which the next test would answer with
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

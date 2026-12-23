@@ -13,7 +13,8 @@ import (
 // Reviews are pr's reviews, owner/repo#123, oldest first, each its author
 // and its state as GitHub says it. A pull request gh could not read is an
 // error, never no reviews (R5).
-func (Reader) Reviews(ctx context.Context, pr string) ([]spec.Review, error) {
+func (r Reader) Reviews(ctx context.Context, pr string) ([]spec.Review, error) {
+	ctx = r.within(ctx)
 	m := ticketRef.FindStringSubmatch(pr)
 	if m == nil {
 		return nil, fmt.Errorf("%q is not a pull request like owner/repo#123", pr)

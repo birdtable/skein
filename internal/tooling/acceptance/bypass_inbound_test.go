@@ -35,8 +35,8 @@ func TestBypassAndInboundWarnings(t *testing.T) {
 
 	const bypass = "hub runs in bypassPermissions: no permission prompts"
 	const held = "builder: messages from hub will be held until a person approves"
-	for _, cmd := range []string{"plan", "doctor"} {
-		r := run(cmd)
+	for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"doctor"}} {
+		r := run(cmd...)
 		for _, want := range []string{bypass, held} {
 			if !strings.Contains(r.Out(), want) {
 				t.Errorf("%s: exit %d, no %q:\n%s", cmd, r.Code, want, r.Out())
@@ -48,8 +48,8 @@ func TestBypassAndInboundWarnings(t *testing.T) {
 	}
 
 	write(builder, "[runtime.claude]\npermission_mode = \"acceptEdits\"\ncross_session_inbound = \"accept\"\n")
-	for _, cmd := range []string{"plan", "doctor"} {
-		r := run(cmd)
+	for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"doctor"}} {
+		r := run(cmd...)
 		if !strings.Contains(r.Out(), bypass) || strings.Contains(r.Out(), "will be held") {
 			t.Errorf("%s, the builder accepting: exit %d:\n%s", cmd, r.Code, r.Out())
 		}
@@ -62,8 +62,8 @@ func TestBypassAndInboundWarnings(t *testing.T) {
 	}
 	write(roster, strings.Replace(string(b), "[runtime.claude]", "[defaults]", 1))
 	const moved = "permission_mode is now [runtime.claude] permission_mode"
-	for _, cmd := range []string{"plan", "doctor"} {
-		if r := run(cmd); !strings.Contains(r.Out(), moved) {
+	for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"doctor"}} {
+		if r := run(cmd...); !strings.Contains(r.Out(), moved) {
 			t.Errorf("%s, the old place: exit %d, no %q:\n%s", cmd, r.Code, moved, r.Out())
 		}
 	}

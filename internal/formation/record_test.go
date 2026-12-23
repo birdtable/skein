@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const recordBase = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n"
+const recordBase = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n"
 
 // [record] keep_days is read as written, and a roster without [record]
 // sets nothing.

@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Tail is what engine log prints: the log's last lines, and the notes a
+// Tail is what engine logs prints: the log's last lines, and the notes a
 // person reads after them.
 type Tail struct {
 	Lines []string

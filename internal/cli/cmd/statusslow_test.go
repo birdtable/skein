@@ -1,0 +1,166 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/facts/derived"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// noContexts is engineReads whose read of the transcripts gives no answer.
+type noContexts struct{ engineReads }
+
+func (noContexts) Contexts(context.Context, spec.ContextsAsk) ([]spec.ContextReading, error) {
+	return nil, errors.New("no answer within 2s")
+}
+
+// A round that read no context still keeps its reading: status answers from
+// it, each context unread and the line that says why.
+//
+// What it costs when this fails: one slow transcript leaves the Engine with no
+// new reading, and every status reads the fleet itself on the machine that
+// was too busy to read it.
+func TestAnUnreadContextKeepsTheRoundsReading(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads, EngineReadings and con.DryRun()
+	p := newProject(t, parkRoster)
+	p.worktree(t, "builder")
+	t.Cleanup(derived.Register())
+	swap(t, &EngineReads, func(string) spec.EngineReads { return noContexts{} })
+	readings := &keptReadings{}
+	swap(t, &EngineReadings, func(string) ReadingRows { return readings })
+	dryRun(t, false)
+	var worker atomic.Bool
+	keptRound(t, p, &worker)
+	r, line, code := readStatusKept(context.Background(), envDirs(t), p.file)
+	if code != 0 || r.Reading == nil {
+		t.Fatalf("status took no reading of the Engine's: exit %d, %v", code, line)
+	}
+	if !slices.ContainsFunc(r.Unread, func(u string) bool { return strings.HasPrefix(u, contextsUnreadPrefix) }) {
+		t.Errorf("the reading says nothing of the contexts it did not read: %q", r.Unread)
+	}
+	for _, a := range r.Agents {
+		if a.Context != nil {
+			t.Errorf("%s's unread context reads %d", a.Name, *a.Context)
+		}
+	}
+}
+
+// hungHooks is armReads whose git never says where hooks run from.
+type hungHooks struct{ armReads }
+
+func (hungHooks) PointsArmed(ctx context.Context, _ string) (bool, string, error) {
+	<-ctx.Done()
+	return false, "", ctx.Err()
+}
+
+// A git check beside the Engine's reading that does not answer in time is
+// cut off and said unread.
+//
+// What it costs when this fails: status waits on git for as long as a full
+// processor takes; or a clone nobody checked reads as one whose pushes run
+// the armed hooks.
+func TestAGitCheckCutOffIsUnreadNeverArmed(t *testing.T) { //nolint:paralleltest // serial: it swaps spec.Wired's reads and keptGitWithin
+	p := newProject(t, parkRoster)
+	p.mainClone(t)
+	t.Cleanup(spec.Wired.SetHookReads(hungHooks{}))
+	swap(t, &keptGitWithin, 200*time.Millisecond)
+	f, code := load(envDirs(t), p.file)
+	if f == nil {
+		t.Fatal(code)
+	}
+	var r StatusReport
+	markKeptGit(context.Background(), envDirs(t), f, &r)
+	want := "whether each clone's pushes run the armed hooks: git did not answer within 200ms"
+	if !slices.Contains(r.Unread, want) || len(r.Unarmed) != 0 {
+		t.Errorf("unread %q, unarmed %q; want %q and no clone named", r.Unread, r.Unarmed, want)
+	}
+}
+
+// staleReadings answers with the reading a round kept, as old as age.
+type staleReadings struct {
+	*keptReadings
+	age time.Duration
+}
+
+func (s staleReadings) Reading(ctx context.Context, project string) (spec.EngineReading, error) {
+	r, err := s.keptReadings.Reading(ctx, project)
+	r.At, r.Stale = fleetNow().Add(-s.age), true
+	return r, err
+}
+
+// A reading past 15 s is read live, and answers only where the live read
+// hangs: status then says the reading's age first, and that it was not read
+// live. One past two minutes never answers.
+//
+// What it costs when this fails: on a loaded machine status waits half a
+// minute on its own read with a reading 40 s old in hand; or it hands on an
+// old one where it could have read the fleet, or as if it were the fleet now.
+func TestAReadingOverARoundAnswersOnlyForALiveReadThatHangs(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReadings, liveStatus, liveWithin and con.DryRun()
+	p := newProject(t, parkRoster)
+	p.worktree(t, "builder")
+	t.Cleanup(derived.Register())
+	readings := &keptReadings{}
+	swap(t, &EngineReadings, func(string) ReadingRows { return readings })
+	dryRun(t, false)
+	var worker atomic.Bool
+	keptRound(t, p, &worker)
+	status := func(age time.Duration) (StatusReport, string) {
+		t.Helper()
+		swap(t, &EngineReadings, func(string) ReadingRows { return staleReadings{readings, age} })
+		r, line, code := readStatusKept(context.Background(), envDirs(t), p.file)
+		if code != 0 || len(line) != 1 {
+			t.Fatalf("status over a reading %s old: exit %d, %q", age, code, line)
+		}
+		return r, line[0]
+	}
+
+	swap(t, &liveWithin, time.Minute) // the live read ends, however loaded the machine
+	if r, line := status(40 * time.Second); r.Reading != nil || !strings.HasSuffix(line, " old, past 15s: read live") {
+		t.Errorf("a live read that ends: reading %+v, %q", r.Reading, line)
+	}
+
+	swap(t, &liveWithin, 200*time.Millisecond)
+	cut := make(chan struct{}, 1)
+	swap(t, &liveStatus, func(ctx context.Context, _ paths.Dirs, _ string) (StatusReport, int) {
+		<-ctx.Done()
+		cut <- struct{}{}
+		return StatusReport{}, 1
+	})
+	r, line := status(40 * time.Second)
+	if r.Reading == nil || len(r.Agents) == 0 || !strings.HasPrefix(line, "the fleet, as the Engine read it 40") || !strings.HasSuffix(line, " ago; a live read did not end within 200ms") {
+		t.Errorf("a live read that hangs: reading %+v, %d agents, %q", r.Reading, len(r.Agents), line)
+	}
+	<-cut // told to stop, and stopped
+
+	swap(t, &liveStatus, func(ctx context.Context, _ paths.Dirs, _ string) (StatusReport, int) {
+		if _, bounded := ctx.Deadline(); bounded {
+			t.Error("a live read with no reading to fall back on is cut off")
+		}
+		return StatusReport{}, 0
+	})
+	if r, line := status(3 * time.Minute); r.Reading != nil || !strings.HasSuffix(line, " old, past 15s: read live") {
+		t.Errorf("a reading past two minutes: reading %+v, %q", r.Reading, line)
+	}
+}
+
+// A live read cut off is no report, and says nothing of its own: what is
+// unread is the cut's.
+//
+// What it costs when this fails: a fleet nobody read is said to be whole, or
+// status answers from the Engine's reading under an error that no config home
+// could be read.
+func TestALiveReadCutOffIsNoReportAndNoError(t *testing.T) { //nolint:paralleltest // serial: it captures the output
+	p := newProject(t, parkRoster)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	out, code := capture(t, func() int { _, code := ReadStatus(ctx, envDirs(t), p.file); return code })
+	if code == 0 || strings.Contains(out, "error") {
+		t.Errorf("a live read cut off: exit %d, %q", code, out)
+	}
+}

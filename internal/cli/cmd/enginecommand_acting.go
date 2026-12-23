@@ -52,7 +52,7 @@ func logNowCaller(ctx context.Context) (string, *acting) {
 func closedTo(w *acting, e ui.Ending) int {
 	if w != nil {
 		w.mu.Lock()
-		w.told = append(w.told, spec.EngineAction{Action: closingMark + e.Word(), Outcome: spec.EngineActionDone, Reason: e.What() + "\n" + e.Next()})
+		w.told = append(w.told, spec.EngineAction{Action: closingMark + e.Word(), Outcome: spec.EngineActionDone, Reason: closingReason(e)})
 		w.mu.Unlock()
 	}
 	return ui.End(e)

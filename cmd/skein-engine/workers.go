@@ -1,9 +1,8 @@
 package main
 
-// Each owned fleet's worker: the skein beside this program, as
-// `skein engine worker --apply --fleet <roster>`, its lines in the fleet's
-// watch log and a crash's trace in its crash log, both in skein's state
-// folder, as the Engine inside skein runs it.
+// Each owned fleet's worker: its environment, its pauses, and the log a
+// crash's trace goes to, in skein's state folder. What it runs is the
+// fleet's loop (loops.go).
 
 import (
 	"path/filepath"
@@ -26,14 +25,14 @@ const (
 	// workerAgain is how long a fleet's worker that ended waits to run
 	// again, where the machine file is not read ([engine]
 	// worker_restart_gap sets it), and workerGrace how long one being
-	// ended has before the kill.
+	// ended has before it is left behind.
 	workerAgain = 10 * time.Second
 	workerGrace = 30 * time.Second
-	// fleetVar names the fleet whose worker a process is, in its
-	// environment: skein's watch reads it to know the Engine runs it.
+	// fleetVar names the fleet whose worker runs, in the environment its loop
+	// carries: skein's watch reads it to know the Engine runs it.
 	fleetVar = "SKEIN_ENGINE_FLEET"
-	// watchLog is a fleet's watch's own log, and crashLog where its
-	// worker's stdout and stderr go, each in the fleet's state folder.
+	// watchLog is a fleet's watch's own log, and crashLog where its worker's
+	// panics go, each in the fleet's state folder.
 	watchLog = "watch.log"
 	crashLog = "watch.crash.log"
 )
@@ -44,16 +43,14 @@ func beside(exe string) string {
 	return filepath.Join(filepath.Dir(exe), names.Tool+filepath.Ext(exe))
 }
 
-// workers is how each owned fleet's worker runs: program, with skein's
-// folders d, under environ, the program's own, with the fleet's own
-// environment over it, each start and end told to say.
-func workers(d paths.Dirs, program string, environ []string, say func(format string, a ...any)) spec.Workers {
+// workers is how each owned fleet's worker runs, but for its loop (looped):
+// with skein's folders d, under environ, the program's own, with the fleet's
+// own environment over it, each start and end told to say.
+func workers(d paths.Dirs, environ []string, say func(format string, a ...any)) spec.Workers {
 	return spec.Workers{
-		Program: program,
-		Args:    func(f spec.Fleet) []string { return engine.WorkerArgs(f, filepath.Join(d.State, f.Name, watchLog)) },
-		Env:     func(f spec.Fleet) []string { return engine.WorkerEnv(environ, f, fleetVar) },
-		Log:     func(f spec.Fleet) (string, error) { return filepath.Join(d.State, f.Name, crashLog), nil },
-		Every:   workersMost, Again: workerAgain, Grace: workerGrace,
+		Env:   func(f spec.Fleet) []string { return engine.WorkerEnv(environ, f, fleetVar) },
+		Log:   func(f spec.Fleet) (string, error) { return filepath.Join(d.State, f.Name, crashLog), nil },
+		Every: workersMost, Again: workerAgain, Grace: workerGrace,
 		Say: say,
 		Keeping: &spec.KeepingBook{Round: func(fleet string) (time.Time, error) { return worker.LastRound(d.State, fleet) },
 			Measured: func(fleet string) (time.Time, error) {

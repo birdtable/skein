@@ -109,8 +109,9 @@ type Effective struct {
 	// Chrome is Claude in Chrome: true --chrome, false --no-chrome, nil
 	// unset, Claude's own default.
 	Chrome *bool `json:"chrome,omitempty"`
-	// Launcher is the launcher a kind or the agent's own file names, ""
-	// for the project's. LauncherOr says which runs it.
+	// Launcher is the launcher machine.toml names for this machine, else a
+	// kind's or the agent's own file's, "" for the project's. LauncherOr says
+	// which runs it.
 	Launcher string `json:"launcher,omitempty"`
 	// Start is auto or on-demand: the roster's line, else a kind's or the
 	// agent's file, "" for auto. It says what plan does, not how the
@@ -269,6 +270,9 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 		got[def.name] = v
 		e.Sources[def.name] = src
 	}
+	if src, ok := t.machineLauncher(); ok {
+		got[keyLauncher], e.Sources[keyLauncher] = t.Formation.Launcher, []Source{src}
+	}
 	str := func(k string) string { s, _ := got[k].(string); return s }
 	num := func(k string) int { n, _ := got[k].(int); return n }
 	list := func(k string) []string {
@@ -334,6 +338,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	}
 	t.env(&e, t.levels(agent, kind))
 	e.Denies = denyRules(t.levels(agent, kind))
+	e.holdRenamed()
 	t.hold(&e)
 	t.instructions(&e)
 	e.Hash = e.digest()

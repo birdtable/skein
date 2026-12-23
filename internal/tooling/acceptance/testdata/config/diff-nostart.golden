@@ -1,4 +1,8 @@
 exit 1
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 --- stderr
 error: hub: config 2850a24de85e now, and no start recorded a config for hub: nothing started it through skein yet
+reason: failed · retry: no

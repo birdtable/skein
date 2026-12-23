@@ -1,6 +1,8 @@
 package engineclient
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -28,5 +30,23 @@ func TestARefusalAsItStopsIsDown(t *testing.T) {
 				t.Errorf("%s on %s: %v, want down %v", body, path, err, down)
 			}
 		}
+	}
+}
+
+// The Engine's words for a Command no fleet's loop takes open with the error's own,
+// and the client says them once.
+//
+// What it costs when this fails: start, stop, park and send say the same
+// thing twice in the one line a person reads for why.
+func TestNoWorkerIsSaidOnce(t *testing.T) {
+	t.Parallel()
+	b, err := json.Marshal(spec.EngineRefusal{Contract: spec.DoorVersion, Error: spec.ErrEngineNoWorker.Error() + ": it does not own acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp := &http.Response{StatusCode: http.StatusConflict, Body: io.NopCloser(bytes.NewReader(b))}
+	got := refusal(resp, http.MethodPost, spec.EngineApplyPath)
+	if want := spec.ErrEngineNoWorker.Error() + ": it does not own acme"; !errors.Is(got, spec.ErrEngineNoWorker) || got.Error() != want {
+		t.Errorf("no worker reads %q, want %q", got, want)
 	}
 }

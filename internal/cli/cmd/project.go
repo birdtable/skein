@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// ProjectFile is the skein.toml --project names through the registry (one
+// ProjectFile is the skein.toml --fleet names through the registry (one
 // project, or the one the folder is in), or file when project is "". An
 // unregistered project is usage, and an unreadable registry failed, each said.
 func ProjectFile(d paths.Dirs, project, file string) (string, int) {
@@ -26,9 +26,9 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 	s, err := registry.Resolve(registry.Ask{Project: project, Dirs: d})
 	switch {
 	case errors.Is(err, registry.ErrUnknownProject):
-		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". skein projects lists the projects that are")))
+		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". "+names.Tool+" "+names.Fleets+" lists the fleets that are")))
 	case err != nil:
-		return "", unreadRegistry("--project "+project, err)
+		return "", unreadRegistry("--fleet "+project, err)
 	}
 	return s.File, 0
 }
@@ -39,7 +39,7 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 func unreadRegistry(asked string, err error) int {
 	hint := "--file names a skein.toml without it"
 	if errors.Is(err, spec.ErrEngineDown) {
-		hint = names.Expand(names.Tool+" engine {start}") + " starts the Engine, which keeps it; " + hint
+		hint = names.Tool + " " + names.EngineStart + " starts the Engine, which holds it; " + hint
 	}
 	return ending.As(ending.Failed, ui.Die("could not read the project registry, so %s was not looked up and nothing ran: %v\n%s", asked, err, hint))
 }
@@ -54,17 +54,18 @@ func isFleets(d paths.Dirs, file, name string) bool {
 type RosterAsk struct {
 	File    string // --file, or its default, skein.toml
 	FileSet bool   // --file was given
-	Project string // --project
+	Project string // --fleet
 	Pick    bool   // a command that needs the roster is about to run: ask on a terminal
 	Spare   bool   // the command runs on no roster: an unread registry doesn't stop it
 }
 
 // ResolveRoster is the skein.toml a command runs on, first match wins
-// (#184): --file, --project, SKEIN_FILE, SKEIN_PROJECT, the folder's
+// (#184): --file, --fleet, SKEIN_FILE, SKEIN_FLEET,
+// SKEIN_PROJECT, the folder's
 // skein.toml, the one project the registry holds. None of them is a file
 // the load then says is missing, with the lines that would have named one.
-// The registry is read once. Where it can't be, a SKEIN_PROJECT that is not
-// the folder's own fleet ends the command.
+// The registry is read once. Where it can't be, a SKEIN_FLEET or, with none,
+// a SKEIN_PROJECT that is not the folder's own fleet ends the command.
 func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	switch {
 	case a.FileSet:
@@ -75,16 +76,17 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	if f := os.Getenv("SKEIN_FILE"); f != "" {
 		return f, 0
 	}
-	project := projectEnv()
 	entries, err := registry.Read(d)
 	if err != nil {
-		if project != "" && !a.Spare && !isFleets(d, a.File, project) {
-			return "", unreadRegistry("SKEIN_PROJECT="+project, err)
+		if v := fleetVarSet(); v.value != "" && !a.Spare && !isFleets(d, a.File, v.value) {
+			return "", unreadRegistry(v.name+"="+v.value, err)
 		}
 		entries = nil
 	}
-	if e, ok := registry.Find(entries, project); ok {
-		return e.File, 0
+	for _, v := range fleetVars() {
+		if e, ok := registry.Find(entries, v.value); ok {
+			return e.File, 0
+		}
 	}
 	if _, err := os.Stat(a.File); err == nil {
 		return a.File, 0
@@ -97,6 +99,30 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	}
 	fmt.Fprintf(os.Stderr, "project %s, the only one registered\n", entries[0].Name)
 	return entries[0].File, 0
+}
+
+// A fleetVar is a variable that names a fleet, and what it is set to.
+type fleetVar struct{ name, value string }
+
+// fleetVars are the variables that name the fleet a command runs on, set or
+// not, the one that wins first: SKEIN_FLEET, a person's, then SKEIN_PROJECT,
+// which skein sets in every session it starts.
+func fleetVars() []fleetVar {
+	return []fleetVar{
+		{"SKEIN_FLEET", os.Getenv("SKEIN_FLEET")},     //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+		{"SKEIN_PROJECT", os.Getenv("SKEIN_PROJECT")}, //nolint:forbidigo // as above
+	}
+}
+
+// fleetVarSet is the variable of fleetVars that is set and wins, with no
+// value where none is.
+func fleetVarSet() fleetVar {
+	for _, v := range fleetVars() {
+		if v.value != "" {
+			return v
+		}
+	}
+	return fleetVar{}
 }
 
 // pickProject offers the registered projects on a terminal and returns the

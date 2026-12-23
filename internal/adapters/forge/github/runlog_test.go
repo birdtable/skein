@@ -32,16 +32,16 @@ func forgeAt(t *testing.T, put ghAnswer) (calls, body string) {
 	t.Helper()
 	dir := isolate.TempDir(t)
 	calls, body = filepath.Join(dir, "calls"), filepath.Join(dir, "body")
-	at, cut := "?ref="+headSHA, " --jq "+fileShape
+	at, cut := "?ref="+headSHA, " --jq "+folderShape
 	put.Body = body + ".ref"
 	routes := map[string]ghAnswer{
-		"api repos/acme/hq":                                                  {Out: `{"default_branch":"trunk"}`},
-		"api repos/acme/hq/git/ref/heads/trunk":                              {Out: `{"object":{"sha":"` + headSHA + `"}}`},
-		"api repos/acme/hq/contents/docs/runs/link/2026-12-09.md" + at + cut: {Out: `{"type":"symlink","sha":"` + blobSHA + `","size":17}`},
-		"api repos/acme/hq/contents/docs/runs/big/2026-12-09.md" + at + cut:  {Out: `{"type":"file","sha":"` + blobSHA + `","size":2000000}`},
-		"api repos/acme/hq/contents/docs/runs/new/2026-12-09.md" + at + cut:  {Err: "gh: Not Found (HTTP 404)", Code: 1},
-		"api repos/acme/hq/contents/" + testDayLog + at + cut:                {Out: `{"type":"file","sha":"` + blobSHA + `","size":17}`},
-		rawBlob: {Out: "NOW (hub): first"},
+		"api repos/acme/hq":                                    {Out: `{"default_branch":"trunk"}`},
+		"api repos/acme/hq/git/ref/heads/trunk":                {Out: `{"object":{"sha":"` + headSHA + `"}}`},
+		"api repos/acme/hq/contents/docs/runs/link" + at + cut: {Out: listed("symlink", 17)},
+		"api repos/acme/hq/contents/docs/runs/big" + at + cut:  {Out: listed("file", 2_000_000)},
+		"api repos/acme/hq/contents/docs/runs/new" + at + cut:  {Err: "gh: Not Found (HTTP 404)", Code: 1},
+		runsFolder: {Out: listed("file", 17)},
+		rawBlob:    {Out: "NOW (hub): first"},
 		"api repos/acme/hq/git/commits/" + headSHA:                  {Out: `{"sha":"` + headSHA + `","tree":{"sha":"` + treeSHA + `"}}`},
 		"api -X POST repos/acme/hq/git/blobs --input -":             {Out: `{"sha":"` + blobSHA + `"}`, Body: body},
 		"api -X POST repos/acme/hq/git/trees --input -":             {Out: `{"sha":"` + newTreeSHA + `"}`, Body: body + ".tree"},
@@ -63,13 +63,25 @@ func forgeAt(t *testing.T, put ghAnswer) (calls, body string) {
 }
 
 // testDayLog is the day's log forgeAt serves.
-const testDayLog = "docs/runs/2026-12-09.md"
+const (
+	testDay    = "2026-12-09.md"
+	testDayLog = "docs/runs/" + testDay
+)
+
+// runsFolder is the read of what the runs folder holds at headSHA.
+const runsFolder = "api repos/acme/hq/contents/docs/runs?ref=" + headSHA + " --jq " + folderShape
+
+// listed is a folder of one entry, testDay as blobSHA, as folderShape cuts it.
+func listed(kind string, size int) string {
+	return `[{"name":"` + testDay + `","type":"` + kind + `","sha":"` + blobSHA + `","size":` + strconv.Itoa(size) + `}]`
+}
 
 // rawBlob is the read of blobSHA's bytes as they are.
 const rawBlob = "api -H Accept: application/vnd.github.raw+json repos/acme/hq/git/blobs/" + blobSHA
 
 // ghAnswer is the stand-in gh's answer to one call (standin's ghRoute).
 type ghAnswer struct {
+	Head string `json:"head,omitempty"`
 	Out  string `json:"out,omitempty"`
 	Err  string `json:"err,omitempty"`
 	Code int    `json:"code,omitempty"`
@@ -163,11 +175,7 @@ func TestARunLogPastWhatItsBase64FitsIsReadWhole(t *testing.T) { //nolint:parall
 	if err := json.Unmarshal(b, &routes); err != nil {
 		t.Fatal(err)
 	}
-	contents := "api repos/acme/hq/contents/" + file + "?ref=" + headSHA
-	size := strconv.Itoa(len(big))
-	// the whole answer, content and all, as GitHub gives it uncut
-	routes[contents] = ghAnswer{Out: `{"type":"file","encoding":"base64","content":"` + base64.StdEncoding.EncodeToString([]byte(big)) + `","sha":"` + blobSHA + `","size":` + size + `}`}
-	routes[contents+" --jq "+fileShape] = ghAnswer{Out: `{"type":"file","sha":"` + blobSHA + `","size":` + size + `}`}
+	routes[runsFolder] = ghAnswer{Out: listed("file", len(big))}
 	routes[rawBlob] = ghAnswer{Out: strings.TrimSuffix(big, "\n")}
 	if b, err = json.Marshal(routes); err != nil {
 		t.Fatal(err)
@@ -182,7 +190,7 @@ func TestARunLogPastWhatItsBase64FitsIsReadWhole(t *testing.T) { //nolint:parall
 
 	// Past what the forge writes it is refused as full, its text still read.
 	big += big
-	routes[contents+" --jq "+fileShape] = ghAnswer{Out: `{"type":"file","sha":"` + blobSHA + `","size":` + strconv.Itoa(len(big)) + `}`}
+	routes[runsFolder] = ghAnswer{Out: listed("file", len(big))}
 	routes[rawBlob] = ghAnswer{Out: strings.TrimSuffix(big, "\n")}
 	if b, err = json.Marshal(routes); err != nil {
 		t.Fatal(err)

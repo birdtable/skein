@@ -23,7 +23,7 @@ import (
 // else is tried.
 //
 // What it costs when this fails: every agent session dies when the worker's
-// call ends and on skein down, or a start the system could hold is refused, or
+// call ends and on skein fleet stop, or a start the system could hold is refused, or
 // a refused breakaway is reported as some inner error nobody can act on.
 func TestTheSessionHostStartBreaksAwayAndResetsItsPriority(t *testing.T) {
 	t.Parallel()
@@ -100,5 +100,23 @@ func TestAPanicInTheWaitForTheClientIsHandedOn(t *testing.T) {
 	}
 	if !errors.As(err, &ended) {
 		t.Errorf("the round ended with %v, want the panic", err)
+	}
+}
+
+// The server is started out of the worker's job, and lets a process of its
+// sessions leave its own.
+//
+// What it costs when this fails: on Windows the sessions end with the worker,
+// or skein job --detach is refused in every agent's shell, and a gate longer
+// than a tool call has no verdict there.
+func TestTheServerLeavesItsCallersJobAndLetsARunLeaveIts(t *testing.T) {
+	t.Parallel()
+	args, env := []string{"new-session", "-d"}, []string{"A=1"}
+	d := serverTree("/opt/tmux", args, "/w", env, nil)
+	if !d.Breakaway || !d.AllowBreakaway || d.Priority != proc.PriorityReset {
+		t.Errorf("started as %+v", d)
+	}
+	if d.Path != "/opt/tmux" || d.Dir != "/w" || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
+		t.Errorf("started as %+v", d)
 	}
 }

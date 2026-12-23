@@ -27,24 +27,17 @@ import (
 // WorkerRestartMax, WorkerRestartWindow and WorkerRestartGap bound a
 // fleet's worker that keeps ending: it runs again after the gap, doubled for
 // each other end in the window, and one that ended WorkerRestartMax times in
-// the window is held, said once, until its fleet is listed anew or the
+// the window is held, said once, until its fleet is handed over again or the
 // Engine starts again. 0 and "" for the defaults. JobHistoryDays is how
 // many days of skein job's runs are kept, 90 unset.
 // LogKeep is how many day files of its log the Engine keeps, today's
 // among them, DefaultEngineLogKeep unless set.
-//
-// WorkerMemory and WorkerGC are what a fleet's worker holds its Go memory
-// to (workermemory.go): its soft limit, which follows its live heap unless
-// set, and the collector's GOGC percent, Go's own unless set.
 //
 // HTTPHook is the port on 127.0.0.1 a session's http hook asks the Engine
 // at, no port and no listener unless set.
 type Engine struct {
 	Restart             string `toml:"restart"`
 	RestartPause        string `toml:"restart_pause"`
-	WorkerMemory        string `toml:"worker_memory"`
-	WorkerGC            *int   `toml:"worker_gc"`
-	WorkerProfile       string `toml:"worker_profile"`
 	RoundLimit          string `toml:"round_limit"`
 	DoorLimit           string `toml:"door_limit"`
 	DoorEvery           string `toml:"door_every"`
@@ -268,7 +261,7 @@ func (e Engine) check() []error {
 	if k := e.LogKeep; k != nil && *k < 1 {
 		errs = append(errs, fmt.Errorf("engine.log_keep is %d, and 1 or more day files are kept", *k))
 	}
-	return append(errs, e.checkWorker()...)
+	return errs
 }
 
 // checkTimes is what is wrong with [engine]'s times that have a least.

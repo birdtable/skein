@@ -1,8 +1,8 @@
 action release
-run    skein release builder --apply
+run    skein agent send --held builder --apply
 exit   0
 --- stdout
-
   done       nothing is held for builder
 --- stderr
+--apply isn't needed: skein acts without it. From v0.7 it's refused.
 --- ledger

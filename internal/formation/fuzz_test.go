@@ -12,7 +12,7 @@ import (
 // The seeds run in every `go test`; `go test -fuzz FuzzParse` looks further,
 // as the owner's other tools fuzz their parsers.
 //
-// What it costs when this fails: skein check panics on a typo, or status
+// What it costs when this fails: skein fleet check panics on a typo, or status
 // walks a loop the check let through and never returns.
 func FuzzParse(f *testing.F) {
 	seeds, err := filepath.Glob(filepath.Join("testdata", "*.toml"))
@@ -26,8 +26,8 @@ func FuzzParse(f *testing.F) {
 		}
 		f.Add(b)
 	}
-	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"ssh\"\ncap = 2\n[launcher]\nhost = \"box\"\n"))
-	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
+	f.Add([]byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"ssh\"\ncap = 2\n[launcher]\nhost = \"box\"\n"))
+	f.Add([]byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[[agent]]\nname = \"a\"\nreports_to = \"b\"\n[[agent]]\nname = \"b\"\nreports_to = \"a\"\n"))
 	f.Add([]byte("[[agent]]\nname = \"\"\n[teams.x]\nshare = -1\n"))
 	f.Add([]byte("cap = 1e999\n"))

@@ -58,25 +58,27 @@ func topAgents(f *formation.Formation) []string {
 	return out
 }
 
-// stuckDetail is s as its note says it: the clone, the cause, the paths in
-// the way and the line that applies the commits once they are out of it.
+// stuckDetail is s as its note says it: the clone, the cause, the paths the
+// merge waits on and the line that applies the commits once they are out of
+// its way.
 func stuckDetail(s rosterStep) string {
 	fix := "; once that is cleared,"
 	if len(s.InWay) > 0 {
-		fix = "; in the way: " + strings.Join(s.InWay, ", ") + ": move or remove them, then"
+		fix = "; the merge waits on " + strings.Join(s.InWay, ", ") + ": commit, move or undo what is there, then"
 	}
 	return fmt.Sprintf("%s stays behind origin/%s: %s%s git -C %s merge --ff-only origin/%s applies them", s.Clone, s.Default, s.Why, fix, s.Clone, s.Default)
 }
 
-// untrackedInTheWay are the untracked files a failed merge names as ones
-// it would overwrite: git lists each, indented, under the line that says
-// so.
-func untrackedInTheWay(failure string) []string {
+// namedInTheWay are the files a failed merge names as ones it would
+// overwrite, untracked or changed: git lists each, indented, under the line
+// that says so. gitread.Lag.InWay names them before a merge is tried, but for
+// a change git status is told to skip and one made since it was read.
+func namedInTheWay(failure string) []string {
 	var out []string
 	listing := false
 	for line := range strings.SplitSeq(failure, "\n") {
 		switch {
-		case strings.Contains(line, "untracked working tree files would be overwritten"):
+		case strings.Contains(line, "files would be overwritten by merge"):
 			listing = true
 		case listing && strings.TrimSpace(line) != "" && (strings.HasPrefix(line, "\t") || strings.HasPrefix(line, " ")):
 			out = append(out, strings.TrimSpace(line))

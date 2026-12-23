@@ -1,0 +1,318 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/domain/guard"
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/surfaces/tui"
+)
+
+// The app acts for a person alone: in an agent's session it has no hand.
+//
+// What it costs when this fails: an agent starts or pauses another through a
+// screen made for a person.
+func TestTheAppHasNoHandInAnAgentsSession(t *testing.T) {
+	t.Parallel()
+	if h := handFor(&appSource{}, "builder-2", nil); h != nil {
+		t.Errorf("an agent's app acts through %T", h)
+	}
+	if handFor(&appSource{}, "", nil) == nil {
+		t.Error("a person's app has no hand")
+	}
+}
+
+// skein --dry-run opens an app that changes nothing: it has no hand to run a
+// command with and makes no fleet, for a person too.
+//
+// What it costs when this fails: a person who asked for a dry run picks a
+// start or a stop in the app, and it is made (R1).
+func TestTheAppUnderADryRunChangesNothing(t *testing.T) { //nolint:paralleltest // ui.Run is the run's
+	was := ui.Run
+	t.Cleanup(func() { ui.Run = was })
+	ui.Run.DryRun = true
+	if h := handFor(&appSource{}, "", nil); h != nil {
+		t.Errorf("a dry run's app acts through %T", h)
+	}
+	if mk := makerFor(paths.Dirs{Home: "/home/me"}, nil); mk != nil {
+		t.Errorf("a dry run's app makes a fleet through %T", mk)
+	}
+	ui.Run.DryRun = false
+	if handFor(&appSource{}, "", nil) == nil || makerFor(paths.Dirs{Home: "/home/me"}, nil) == nil {
+		t.Error("the app has no hand, or no maker, with no --dry-run")
+	}
+}
+
+// skein --quiet carries to each command the app runs, before any --, and
+// leaves the line it was handed alone.
+//
+// What it costs when this fails: the flag is taken and dropped, or is read as
+// a job's own argument.
+func TestTheAppRunsItsCommandsAsQuietAsItWasAsked(t *testing.T) { //nolint:paralleltest // ui.Run is the run's
+	was := ui.Run
+	t.Cleanup(func() { ui.Run = was })
+	var ran []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		ran = args
+		return "", "", 0, nil
+	}}
+	line := []string{"stop", "--apply", "--", "web"}
+	for _, c := range []struct {
+		quiet bool
+		want  []string
+	}{{true, []string{"stop", "--apply", "--quiet", "--", "web"}}, {false, line}} {
+		ui.Run.Quiet = c.quiet
+		h.Run(t.Context(), line)
+		if !slices.Equal(ran, c.want) || !slices.Equal(line, []string{"stop", "--apply", "--", "web"}) {
+			t.Errorf("--quiet=%v ran %q from %q, want %q", c.quiet, ran, line, c.want)
+		}
+	}
+	ui.Run.Quiet = true
+	if h.Run(t.Context(), line[:2]); !slices.Equal(ran, []string{"stop", "--apply", "--quiet"}) {
+		t.Errorf("--quiet with no -- ran %q", ran)
+	}
+}
+
+// How a command ended is its exit and its closing line, without the word the
+// line opens on; a start put in the queue is told from one that failed.
+//
+// What it costs when this fails: a queued start reads as a failure, a failed
+// one gives no reason, or one cut off, which may have been made, reads as none.
+func TestTheAppReadsHowACommandEnded(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		out, errs string
+		code      int
+		err       error
+		want      tui.Did
+	}{
+		{out: "  started web-lead\n\n  done       the Engine's worker applied it\n", want: tui.Did{OK: true, Says: "the Engine's worker applied it"}},
+		{
+			out: "acme   6 running\n\n  web-lead   queued 1st: cap 6 reached (6 running). It starts by itself when room frees.\n\n  make room now    skein agent pause e2e   idle for 40 min\n", errs: "reason: queued · retry: no\n",
+			want: tui.Did{Queued: true, Says: "web-lead is queued 1st: cap 6 reached (6 running). It starts by itself when room frees."},
+		},
+		{
+			out: "\n  refused    web-lead was not started: its folder is gone\n", code: ending.Code(ending.Refused),
+			want: tui.Did{Says: "web-lead was not started: its folder is gone"},
+		},
+		{out: "  not ready  the Engine took this\n", code: ending.Code(ending.NotReady), want: tui.Did{Unsure: true, Says: "the Engine took this"}},
+		{errs: "what runs could not be read\n", code: 1, want: tui.Did{Says: "what runs could not be read"}},
+		{code: 1, want: tui.Did{Unsure: true, Says: "it said nothing of why"}},
+		{code: -1, err: errors.New("it reached its time limit"), want: tui.Did{Unsure: true, Says: "skein agent start did not finish: it reached its time limit"}},
+		{code: 0, err: errors.New("its output was held"), want: tui.Did{Unsure: true, Says: "skein agent start did not finish: its output was held"}},
+		{out: "  started\n", code: -1, want: tui.Did{Unsure: true, Says: "skein agent start did not finish: it was ended"}},
+	} {
+		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
+			return c.out, c.errs, c.code, c.err
+		}}
+		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); got != c.want {
+			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out+c.errs, got, c.want)
+		}
+	}
+}
+
+// A start's dry run that could not be read is unread with its own words, and
+// what it asks is the dry run alone.
+//
+// What it costs when this fails: the app starts an agent on a check it never
+// read (R4).
+func TestAnUnreadCheckIsNeverRoom(t *testing.T) {
+	t.Parallel()
+	var asked []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		asked = args
+		return "\n  failed     nothing can be planned: claude's list is unread\n", "", 1, nil
+	}}
+	got := h.Hold(t.Context(), "acme", "web-lead")
+	if got.Starts || got.Queues || got.Unread != "nothing can be planned: claude's list is unread" {
+		t.Errorf("an unread check reads as %+v", got)
+	}
+	if want := []string{"agent", "start", "web-lead", "--fleet", "acme", "--dry-run", "--json"}; !slices.Equal(asked, want) {
+		t.Errorf("the check ran %q, not %q", asked, want)
+	}
+}
+
+// A start's dry run answers with the plan inside its --json object, which is
+// what the app reads. One that made no plan answers with none, and the check
+// is unread in the words it said on stderr, never the object's or the reason
+// line's.
+//
+// What it costs when this fails: every start the app checks reads as unread,
+// or a person is shown a brace for a reason.
+func TestTheCheckReadsThePlanInTheAnswer(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		out, errs string
+		code      int
+		want      string // the plan's project, or the error
+	}{
+		{out: `{"fleet":"acme","agents":[],"plan":{"project":"acme"}}`, want: "acme"},
+		{out: `{"fleet":"","agents":[]}`, errs: "\n  not ready  nothing was done: the Engine is down\n\nreason: engine_down · retry: safe\n", code: 4, want: "nothing was done: the Engine is down"},
+		{out: `{"fleet":"","agents":[]}`, errs: "error: no skein.toml in this folder\nreason: not_ready · retry: no\n", code: 4, want: "no skein.toml in this folder"},
+	} {
+		p, err := planIn(c.out, c.errs)
+		got := p.Project
+		if err != nil {
+			got = err.Error()
+		}
+		if got != c.want || (err != nil) != (c.code != 0) {
+			t.Errorf("%s with %q reads as %q, want %q", c.out, c.errs, got, c.want)
+		}
+	}
+}
+
+// What holds a start is the limit its guard names, full, then the other of
+// the fleet's cap and this computer's. Memory, which counts nothing, is its
+// own reason with no limit.
+//
+// What it costs when this fails: the screen names a limit that isn't the one
+// in the way, and a pause made for it frees nothing.
+func TestAHoldNamesTheGuardAndItsLevel(t *testing.T) {
+	t.Parallel()
+	capped := guardcontract.Verdict{Guard: guard.NameCap, Refused: true}.At(6, 6)
+	room := guardcontract.Verdict{Guard: guard.NameMachine}.At(9, 20)
+	hold := func(a plan.Action) tui.Hold {
+		var out tui.Hold
+		a.Agent = "web-lead"
+		holdOf(&out, "acme", formation.Agent{Team: "shop"}, a)
+		return out
+	}
+	got := hold(plan.Action{Do: plan.Queued, Guard: guard.NameCap, Verdicts: []guardcontract.Verdict{capped, room}})
+	want := []tui.Limit{{Guard: guard.NameCap, Of: "acme", Used: 6, Max: 6, Full: true}, {Guard: guard.NameMachine, Used: 9, Max: 20}}
+	if !got.Queues || got.Starts || !slices.Equal(got.Limits, want) {
+		t.Errorf("a full cap holds as %+v", got)
+	}
+	unread := guardcontract.Verdict{Guard: guard.NameMachine, Refused: true, Unread: true}
+	if got = hold(plan.Action{Do: plan.Queued, Guard: guard.NameCap, Verdicts: []guardcontract.Verdict{capped, unread}}); len(got.Limits) != 2 || !got.Limits[1].Unread || got.Limits[1].Full {
+		t.Errorf("a computer's count not read holds as %+v", got.Limits)
+	}
+	if got = hold(plan.Action{Do: plan.Queued, Guard: guard.NameMemory, Reason: "3 GiB free", Verdicts: []guardcontract.Verdict{room}}); len(got.Limits) != 0 || got.Why != "3 GiB free" || !got.Queues {
+		t.Errorf("short of memory holds as %+v", got)
+	}
+	if got = hold(plan.Action{Do: plan.Resume}); !got.Starts || !got.Resumes {
+		t.Errorf("a resume holds as %+v", got)
+	}
+	if got = hold(plan.Action{Do: plan.Refused, Reason: "unread"}); got.Starts || got.Queues || got.Why != "unread" {
+		t.Errorf("a refused start holds as %+v", got)
+	}
+}
+
+// The agents offered for a pause are those idle at their prompt whose pause
+// frees the full limit, longest idle first: the fleet's for a cap, the team's
+// for a share, the kind's for a max. The top agent, a lead with one up under
+// it, one that waits on a person and one not read are never offered.
+//
+// What it costs when this fails: a person pauses an agent and still finds no
+// room, or a lead is closed over the agents it leads.
+func TestOnlyAPauseThatMakesRoomIsOffered(t *testing.T) {
+	t.Parallel()
+	ago := func(mins int) *time.Time {
+		at := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC).Add(-time.Duration(mins) * time.Minute)
+		return &at
+	}
+	f := &formation.Formation{Agents: []formation.Agent{
+		{Name: "hub", Role: "lead"}, {Name: "web-lead", Role: "lead", Team: "web"}, {Name: "web-1", Role: "builder", Team: "web"},
+		{Name: "web-2", Role: "fixer", Team: "web"}, {Name: "ops-1", Role: "fixer", Team: "ops"}, {Name: "ops-2", Role: "fixer", Team: "ops"},
+		{Name: "ops-3", Role: "fixer", Team: "ops"}, {Name: "web-3", Role: "fixer", Team: "web"},
+	}}
+	agents := []api.Agent{
+		{Name: "hub", ReportsTo: "operator", State: "idle", Since: ago(500)},
+		{Name: "web-lead", ReportsTo: "hub", State: "idle", Since: ago(400)},
+		{Name: "web-1", ReportsTo: "web-lead", State: "idle", Since: ago(5)},
+		{Name: "web-2", ReportsTo: "web-lead", State: "idle", Since: ago(90)},
+		{Name: "ops-1", ReportsTo: "hub", State: "idle", Since: ago(30)},
+		{Name: "ops-2", ReportsTo: "hub", State: "waiting on you", Since: ago(300)},
+		{Name: "ops-3", ReportsTo: "hub", State: "unknown"},
+		{Name: "web-3", ReportsTo: "web-lead", State: "not started"},
+	}
+	for by, want := range map[string]string{
+		guard.NameCap: "web-2 ops-1 web-1", guard.NameMachine: "web-2 ops-1 web-1",
+		guard.NameShare: "web-2 web-1", guard.NameKind: "web-2 ops-1", guard.NameMemory: "", guard.NamePhase: "",
+	} {
+		var got []string
+		for _, i := range idleFor(by, "web-3", f, agents) {
+			got = append(got, i.Name)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("held by %s, %q are offered, not %q", by, got, want)
+		}
+	}
+}
+
+// What a stop of the Engine would pause is counted from its own dry run, which
+// is all that is run; one that would pause nobody says why, and one that did
+// not finish is never a count.
+//
+// What it costs when this fails: the app offers to pause six agents where the
+// stop pauses four, and the other two are left with every tool call refused.
+func TestWhatAStopWouldPauseIsItsDryRunsOwn(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		out  string
+		code int
+		err  error
+		want tui.Pausable
+	}{
+		{out: "  would park       web-1  acme's, idle at its prompt: its worktree is kept\n  would park       web-2  shop's, idle at its prompt\n  would stop       the Engine\n\n  needs you  dry run, nothing stopped\n", want: tui.Pausable{N: 2}},
+		{out: "  would stop       the Engine\n\n  needs you  dry run, nothing stopped\n"},
+		{
+			out: "\n  refused    the Engine was not stopped, and no agent was parked: web-1 is left running: it is working\n", code: ending.Code(ending.Refused),
+			want: tui.Pausable{Why: "web-1 is left running: it is working"},
+		},
+		{code: -1, err: errors.New("no such program"), want: tui.Pausable{Why: "who can be paused couldn't be read: no such program"}},
+	} {
+		var asked []string
+		h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+			asked = args
+			return c.out, "", c.code, c.err
+		}}
+		if got := h.Pausable(t.Context(), 2); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out, got, c.want)
+		}
+		if want := []string{"engine", "stop", "--pause-first", "--dry-run"}; !slices.Equal(asked, want) {
+			t.Errorf("it ran %q, not the dry run %q", asked, want)
+		}
+	}
+}
+
+// The open agents a stop's dry run lists no park of are told by name and
+// fleet, one of the same name in another fleet among them; where one could
+// not be read, none is, and who is open is not read where all can be paused.
+//
+// What it costs when this fails: a person is told "skein can't pause 2 of
+// them" and has to find out which two.
+func TestAStopNamesTheAgentsItCantPause(t *testing.T) {
+	t.Parallel()
+	all := append(openOf("acme", []api.Agent{{Name: "web-1", Kind: "declared", State: "idle"}, {Name: "web-2", Kind: "declared", State: "working"}, {Name: "web-3", Kind: "declared", State: "stopped"}, {Name: "look", Kind: "subagent", State: "working"}}),
+		openOf("shop", []api.Agent{{Name: "web-1", Kind: "declared", State: "waiting on you"}, {Name: "ops", Kind: "declared", State: "unknown"}})...)
+	left := []tui.OpenAgent{{Name: "web-2", Fleet: "acme"}, {Name: "web-1", Fleet: "shop"}}
+	for _, c := range []struct {
+		open   int
+		unread error
+		want   []tui.OpenAgent
+		asks   bool
+	}{{3, nil, left, true}, {3, errors.New("its database is locked"), nil, true}, {1, nil, nil, false}} {
+		asked := false
+		h := appHand{
+			run: func(context.Context, []string, time.Duration) (string, string, int, error) {
+				return "  would park       web-1  acme's, idle at its prompt\n", "", 0, nil
+			},
+			open: func(context.Context) ([]tui.OpenAgent, error) { asked = true; return slices.Clone(all), c.unread },
+		}
+		if got := h.Pausable(t.Context(), c.open); got.N != 1 || !slices.Equal(got.Left, c.want) || asked != c.asks {
+			t.Errorf("%d open, unread %v: %+v, asked %v, want %v left and asked %v", c.open, c.unread, got, asked, c.want, c.asks)
+		}
+	}
+}

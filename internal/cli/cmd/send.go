@@ -29,6 +29,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
@@ -36,7 +37,7 @@ import (
 	"github.com/birdtable/skein/internal/talk"
 )
 
-// ReleaseOptions are release's argument.
+// ReleaseOptions are the argument of a delivery of the notes held.
 type ReleaseOptions struct {
 	File, Name string
 }
@@ -44,10 +45,14 @@ type ReleaseOptions struct {
 // SendOptions are send's arguments. BodyFile is a long note's file, "-"
 // for stdin, in place of Text. Ticket is the ticket the note is about
 // (default: the first one its text names), Withdraw the id of a held note
-// to take back and List asks which notes of the sender's are held.
+// to take back and Held delivers every note held for the agent, posting none:
+// under --dry-run it lists them. Words, in place of Name and Text, are the
+// agents and the text as typed (sendWords).
 type SendOptions struct {
 	File, Name, Text, BodyFile, Ticket, Withdraw, Decides, Opinion string
-	List                                                           bool
+	Words                                                          []string
+	Held                                                           bool
+	read                                                           *string // BodyFile's text, read already for several agents
 }
 
 // Release delivers the notes held for one agent: through its hook when it
@@ -68,7 +73,12 @@ func releaseIn(ctx context.Context, o ReleaseOptions) int {
 
 // Send posts a note to one agent's inbox, from whoever runs it, and wakes
 // the agent for it as release does.
-func Send(o SendOptions) int { return sendIn(rootCtx(), o) }
+func Send(o SendOptions) int {
+	if len(o.Words) > 0 {
+		return sendWords(rootCtx(), o)
+	}
+	return sendIn(rootCtx(), o)
+}
 
 // sendIn is Send for the caller, and in the environment, ctx carries.
 func sendIn(ctx context.Context, o SendOptions) int {
@@ -76,8 +86,8 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	if code != 0 {
 		return code
 	}
-	if o.Withdraw != "" || o.List {
-		return withdraw(ctx, d, o)
+	if o.Withdraw != "" || o.Held {
+		return ofHeld(ctx, d, o)
 	}
 	text, long, code := noteText(o)
 	if code != 0 {
@@ -127,16 +137,29 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	outchain.Posted(ctx, fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
-		con.Info("%s", heldWords(o.Name, with))
-		return 0
+		saysHeld(o.Name)
+		return ui.End(ui.Done(notePosted + ", " + heldWords(o.Name, with)))
 	}
 	if v.Said != "" {
 		con.Info("%s", v.Said)
 	}
 	if rate.KeptHeld(ctx, fl.Dirs, v, text, n.Ticket) {
-		return 0
+		saysHeld(o.Name)
+		return ui.End(ui.Done(notePosted + " and waits in " + o.Name + "'s inbox"))
 	}
-	return wake(ctx, fl, o.Name, 0, true)
+	return posted(o.Name, func() int { return wake(ctx, fl, o.Name, 0, true) })
+}
+
+// ofHeld is a send that posts nothing: --withdraw takes a held note back, and
+// --held delivers those that wait, or lists them in a dry run.
+func ofHeld(ctx context.Context, d paths.Dirs, o SendOptions) int {
+	switch {
+	case !o.Held:
+		return withdraw(ctx, d, o)
+	case con.DryRun():
+		return listHeld(ctx, d, o)
+	}
+	return releaseIn(ctx, ReleaseOptions{File: o.File, Name: o.Name})
 }
 
 // sendFleet is the fleet at file as a send opens it, for the caller ctx
@@ -172,7 +195,9 @@ func wouldSend(ctx context.Context, fl *crew, name string, n inbox.Note, with ta
 // agent could be sent has been refused, and code is the exit it takes.
 func noteText(o SendOptions) (text string, long bool, code int) {
 	text = strings.TrimSpace(o.Text)
-	if o.BodyFile != "" {
+	if o.read != nil {
+		text = *o.read
+	} else if o.BodyFile != "" {
 		body, err := loop.NoteBody(o.BodyFile, os.Stdin, os.Open, inbox.MaxBody)
 		if err != nil {
 			return "", false, ending.As(ending.Usage, ui.Die("%v", err))
@@ -184,12 +209,16 @@ func noteText(o SendOptions) (text string, long bool, code int) {
 	}
 	long = o.BodyFile != "" && inbox.Long(text)
 	if inbox.Long(text) && !long {
+		applies := ""
+		if os.Getenv("SKEIN_AGENT") != "" { //nolint:forbidigo // cli.config.3: nothing hands the command its environment
+			applies = " --apply" // an agent's line acts with it alone, until v0.7
+		}
 		// The limit stays, and the way past it is in the refusal (#158).
 		return "", false, ending.As(ending.Usage, ui.Die("the note is %d bytes, and one note holds %d: a note is a pointer, not a report. "+
 			"Split it, or put the text in a file the agent reads and send that, which keeps it and sends a pointer to it: %s. Or put it in a ticket and send the pointer: %s",
 			len(text), inbox.MaxText,
-			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
-			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
+			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file>"+applies),
+			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\""+applies)))
 	}
 	return text, long, 0
 }
@@ -301,7 +330,7 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	}
 	defer fl.hold(release)()
 	through := func(keep plan.Plan, apply func() int) int {
-		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
+		return handOrApply(ctx, fl, names.VerbRelease, map[string]string{argAgent: name}, keep, apply)
 	}
 	_, held, err := fl.SweepFor(ctx, name) // the send's one read of name's notes
 	if code := pendingRead(err, name, more, posted, &held); code != 0 {
@@ -309,12 +338,13 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	}
 	held += more
 	if held == 0 {
-		return ui.End(ui.Done("nothing is held for " + name))
+		return ui.End(ui.Done(nothingHeld + name))
 	}
 	fl.readKept(ctx)
 	only(fl, name)
 	if fl.withYou(name) != "" {
 		if notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, name); err == nil && talk.Withholds(fl.Dirs, fl.Roster.Project, name, notes, fleetNow()) {
+			saysHeld(name)
 			return ui.End(ui.Done("the notes for " + name + " wait for the focus to end: " + fl.withYou(name)))
 		}
 	}
@@ -337,26 +367,26 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	switch {
 	case a.Do == plan.Leave && o.Held:
 		if con.DryRun() {
-			return ui.End(ui.NeedsYou(name+" runs: its hook would be nudged to deliver "+notes+plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()), applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
+			return dryRan("nothing delivered: " + name + " runs, and its hook would be nudged to deliver " + notes + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
 		}
 		return through(stepsFor(p, name), func() int { return nudge(ctx, fl, name, notes, string(o.State)) })
 	case a.Do == plan.Leave:
 		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
+		return stays(ending.Refused, ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes))))
 	case heldBack(a):
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.Failed, ui.End(ui.Refused(fmt.Sprintf("%s was not woken: %s", name, a.Reason))))
+		return stays(ending.Failed, ui.Refused(fmt.Sprintf("%s was not woken: %s", name, a.Reason)))
 	case a.Guard == guard.NameHolder && !a.Starts():
 		// the note cannot be delivered: no hook runs in a session skein did not open
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s: %s waits in its inbox", a.Reason, upper(notes)))))
+		return stays(ending.KindOf(a.Code), ui.Refused(fmt.Sprintf("%s: %s waits in its inbox", a.Reason, upper(notes))))
 	case !a.Starts():
 		con.Info("%s", a.Reason)
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
-			names.Expand(names.Tool+" {up} --apply --watch")))))
+		return stays(ending.KindOf(a.Code), ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
+			names.Expand(names.Tool+" {up}"))).Because(reasons.CauseQueued))
 	}
 	keep := stepsFor(p, name)
 	keep.Warnings = fl.homeWrites(ctx, keep)
@@ -365,9 +395,20 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 		return ui.Die("could not write skein's plugin: %v", err)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
+		return dryRan("nothing started")
 	}
 	return through(keep, func() int { return applyPlan(ctx, fl, keep, nil) })
+}
+
+// nothingHeld opens the ending of a wake with no note to deliver.
+const nothingHeld = "nothing is held for "
+
+// stays ends a wake that wakes nobody: as e, or a dry run on e's words.
+func stays(kind string, e ui.Ending) int {
+	if con.DryRun() {
+		return dryRan("nothing delivered: " + e.What())
+	}
+	return ending.As(kind, ui.End(e))
 }
 
 func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

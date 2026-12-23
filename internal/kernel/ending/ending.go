@@ -36,9 +36,8 @@ const (
 //	4  not ready: something must be read or set up first
 //	5  refused: a guardrail held, or what was asked for is not on this
 //	   machine
-//	6  declined: no skein command ends on it (--apply is the yes, and a no
-//	   at "Apply?" ends as its dry run did); go-console's session needs
-//	   the kind
+//	6  declined: no skein command ends on it (a no at a question ends
+//	   done, with nothing changed); go-console's session needs the kind
 func Kinds() []exit.Kind {
 	return []exit.Kind{
 		{Name: Done, Word: Done, Code: 0},
@@ -89,6 +88,16 @@ func KindOf(code int) string {
 	return ""
 }
 
+// Told is an ending as a --json answer carries it, under the key "ending":
+// the word the run closes on and its exit code.
+type Told struct {
+	Word string `json:"word"`
+	Code int    `json:"code"`
+}
+
+// Tell is the ending a run that exits with code carries.
+func Tell(code int) Told { return Told{Word: KindOf(code), Code: code} }
+
 // Meaning is what an ending of kind tells a script, in docs/exit-codes.md's
 // words, or "" for a kind the table does not hold.
 func Meaning(kind string) string {
@@ -96,7 +105,7 @@ func Meaning(kind string) string {
 	case Done:
 		return "it did what was asked, or there was nothing to do"
 	case NeedsYou:
-		return "it finished, and something waits for a person: the line it printed, such as a dry run's --apply"
+		return "it finished, and something waits for a person: what it said last, or the line it printed"
 	case StoppedAt:
 		return "it hit a limit or an interruption, can be resumed, and printed the line that does"
 	case Failed:
@@ -104,7 +113,7 @@ func Meaning(kind string) string {
 	case Usage:
 		return "the command line is wrong: a typo, a flag, an argument, a name the roster does not declare"
 	case Busy:
-		return "another run holds what this one needs, such as a round holding the fleet's turn in the Engine's worker"
+		return "another run holds what this one needs, such as a round holding the fleet's turn in the Engine"
 	case NotReady:
 		return "something must be set up first: a roster or machine.toml that won't load, an access, a workspace"
 	case Refused:
@@ -121,17 +130,23 @@ func Ends() []exit.Kind {
 	return slices.DeleteFunc(Kinds(), func(k exit.Kind) bool { return k.Name == Declined })
 }
 
-// Summary is the codes on one line, as skein's help prints it: each code
-// with the words that end on it, "0 done, needs you, stopped at; 1 failed; ...".
+// Summary is the codes on one line, as skein's help prints it, each code
+// once: "0 done (queued too); 1 failed; ...".
 func Summary() string {
 	var parts []string
 	last := -1
 	for _, k := range Ends() {
 		if k.Code == last {
-			parts[len(parts)-1] += ", " + k.Word
 			continue
 		}
-		parts = append(parts, strconv.Itoa(k.Code)+" "+k.Word)
+		words := k.Word // help says more of 0 and 2 than a kind's own word
+		switch k.Code {
+		case 0:
+			words = Done + " (queued too)"
+		case 2:
+			words = Usage + " or needs --yes"
+		}
+		parts = append(parts, strconv.Itoa(k.Code)+" "+words)
 		last = k.Code
 	}
 	return strings.Join(parts, "; ")

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
@@ -13,11 +14,15 @@ import (
 // usage. With machine.toml naming the job, the command's own exit
 // status is skein's.
 func TestJobReadsItsCommandAfterTheDash(t *testing.T) {
-	cfg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	_ = os.MkdirAll(filepath.Join(cfg, "skein"), 0o700)
-	_ = os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600)
+	for _, k := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "LOCALAPPDATA"} { // the last is where Windows keeps skein's folders
+		t.Setenv(k, t.TempDir())
+	}
+	d, err := dirs.ReadHere(os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = os.MkdirAll(d.Config, 0o700)
+	_ = os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600)
 	for _, c := range []struct {
 		args []string
 		code int
@@ -26,6 +31,9 @@ func TestJobReadsItsCommandAfterTheDash(t *testing.T) {
 		{[]string{"job", "heavy-test", "sh"}, ending.Code(ending.Usage)},
 		{[]string{"job", "heavy-test"}, ending.Code(ending.Usage)},
 		{[]string{"job"}, 0},
+		{[]string{"job", "--detach"}, ending.Code(ending.Usage)},
+		{[]string{"job", "wait"}, ending.Code(ending.Usage)},
+		{[]string{"job", "heavy-test", "--detach", "sh"}, ending.Code(ending.Usage)},
 	} {
 		tree := newRoot("v0.1.0", "6b0dd94")
 		tree.SetArgs(c.args)

@@ -1,0 +1,3 @@
+body: |-
+  - The app's fleet overview has a Start one agent row. It lists only the agents a start can act on, grouped as went down, leads others wait for, off, on demand, held and queued, with the agent that went down selected. A lead's row says how many start with it, the header says the room left under the fleet's cap, and typing filters the list by name.
+time: 2026-12-16T00:05:00.000000+01:00

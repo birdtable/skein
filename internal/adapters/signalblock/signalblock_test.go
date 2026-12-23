@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -53,5 +54,25 @@ func TestOnlyABlockThatCouldNotBeSetIsReported(t *testing.T) {
 	b.StepErr, asked = os.ErrNotExist, false
 	if err := b.Check(); !errors.Is(err, os.ErrNotExist) || asked {
 		t.Errorf("Check with no step: %v, the system asked: %v", err, asked)
+	}
+}
+
+// A host that may not give the block says so by spec.ErrNoBlockHere, so its
+// jobs run unheld; where every install has it, the same answer refuses them,
+// and a yes stays a yes on both.
+//
+// What it costs when this fails: a job on an older Linux is refused, or a job
+// on a Mac whose sandbox is broken runs with no block.
+func TestOnlyAnOptionalBlockMayBeMissingFromAHost(t *testing.T) {
+	t.Parallel()
+	no := errors.New("the kernel is old")
+	for _, c := range []struct {
+		optional bool
+		can      error
+	}{{true, no}, {false, no}, {true, nil}, {false, nil}} {
+		err := Block{Optional: c.optional, Can: func() error { return c.can }}.Check()
+		if (err == nil) != (c.can == nil) || !errors.Is(err, c.can) || errors.Is(err, spec.ErrNoBlockHere) != (c.optional && c.can != nil) {
+			t.Errorf("optional %v, asked %v: %v", c.optional, c.can, err)
+		}
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/account"
-	"github.com/birdtable/skein/internal/adapters/daylog"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/launcher/superset"
@@ -46,6 +45,17 @@ import (
 // roomyDisk is a disk of the tests' own, far above the disk guard's floor.
 var roomyDisk = func() spec.DiskReading { n := int64(500 << 30); return spec.DiskReading{Path: "/state", Free: &n} }()
 
+// madeMachine is the machine the tests run on: a Linux box, not WSL, with
+// room to start on. This one's kernel is not read, so no verdict depends on
+// where the tests run, and doctor under WSL wants a wsl.conf reader the
+// package does not wire.
+func madeMachine(string) machine.Info {
+	used, swap, free, load := int64(16<<30), int64(0), int64(48<<30), 1.0
+	boot := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	return machine.Info{RAM: 64 << 30, Cores: 8, Used: &used, Swap: &swap, Available: &free,
+		Pressure: machine.PressureNormal, Load: &load, Boot: &boot, Disk: roomyDisk, WSL: spec.No}
+}
+
 // bindings are the agents' bindings the tests' program keeps, a fleet's
 // table each state folder.
 //
@@ -72,7 +82,6 @@ func TestMain(m *testing.M) {
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})
 	spec.RegisterProcesses(&noClaudeRunning{})                                    // and the process table (wire_proc.go), with no claude in its command lines
-	WatchLog = daylog.Streams                                                     // and the watch's day log (wire_daylog.go)
 	AccountsAt = func(dir string, homes func() []spec.ConfigHome) spec.Accounts { // and the guard's port (wire_cswap.go)
 		return &account.Port{Src: account.Cswap{Dir: dir}, Homes: homes}
 	}
@@ -85,11 +94,10 @@ func TestMain(m *testing.M) {
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
 	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)
-	read.Wired = read.Host{Machine: machine.Read, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
+	read.Wired = read.Host{Machine: madeMachine, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
 		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)
-	// the disk guard reads a disk of the test's own, never the machine's,
-	// so a box low on space plans as any other
-	MachineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
+	// the guards and doctor read the made machine too
+	MachineInfo = madeMachine
 	// no reading of a login reaches the network: a test that wants
 	// one missing sets its own
 	readAccess = reached

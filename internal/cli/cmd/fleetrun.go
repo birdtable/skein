@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -63,6 +62,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
 	}
 	name := runName(ctx, o.Kind)
+	ui.Agent.Store(name)
 	parent := callerOf(ctx)
 	in := spec.Instance{Project: fl.Roster.Project, Name: name, Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
 	if a, ok := fl.Roster.Agent(parent); ok {
@@ -120,9 +120,9 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		case err != nil:
 			return ending.As(ending.Failed, ui.Die("%v", err))
 		case done:
-			return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {run} "+o.Kind+" … --apply"))))
+			return dryRan("nothing started")
 		}
-		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
+		return dryRan(fmt.Sprintf("nothing started: %s would be held: %s", name, reason))
 	}
 	start := time.Now()
 	if o.Wait > 0 {

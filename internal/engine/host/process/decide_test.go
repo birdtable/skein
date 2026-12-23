@@ -216,7 +216,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 // it has, or one made for a fleet this machine has set up. With neither the
 // refusal names the command that sets it up, and no database is made.
 //
-// What it costs when this fails: after `skein down`, or an upgrade, every tool
+// What it costs when this fails: after `skein fleet stop`, or an upgrade, every tool
 // call of every running session is refused.
 func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 	t.Parallel()
@@ -237,7 +237,7 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 		switch {
 		case c.answered && (err != nil || made != 1):
 			t.Errorf("%s: %v with %d databases opened, want an answer from one", name, err, made)
-		case !c.answered && (err == nil || !strings.Contains(err.Error(), "skein setup --apply") || made != 0):
+		case !c.answered && (err == nil || !strings.Contains(err.Error(), "skein fleet init") || made != 0):
 			t.Errorf("%s: %v with %d databases opened, want a refusal naming setup and none", name, err, made)
 		}
 	}

@@ -223,8 +223,9 @@ func TestAFleetNotOwnedHasOneWorkerFromItsFirstCommandOn(t *testing.T) {
 }
 
 // Whatever moves the fleets that have a worker wakes the workers' reading,
-// and what moves none does not: a fleet owned, its new environment, a
-// Command's worker, a let-go, and a restore, which may bring another list.
+// and what moves none does not: a fleet owned, its new environment, a held
+// one handed over again, a Command's worker, a let-go, and a restore, which
+// may bring another list.
 //
 // What it costs when this fails: a fleet waits up to a minute for its
 // worker, or the Engine at rest reads its list over and over.
@@ -236,6 +237,13 @@ func TestEachMoveOfTheFleetsWakesTheWorkersReading(t *testing.T) {
 		return func() error { _, err := f.Own(spec.Fleet{Name: "acme", File: acme, Env: env}); return err }
 	}
 	reach := func() error { return f.Reach("tidy", tidy, nil) }
+	again := func(state string) func() error { // acme as it is listed by then, its worker kept in state
+		return func() error {
+			f.keeping = &spec.KeepingBook{}
+			f.keeping.Put(spec.Keeping{Fleet: "acme", State: state})
+			return own(map[string]string{"PATH": "/opt/bin"})()
+		}
+	}
 	for _, c := range []struct {
 		what  string
 		do    func() error
@@ -244,6 +252,8 @@ func TestEachMoveOfTheFleetsWakesTheWorkersReading(t *testing.T) {
 		{"a fleet owned", own(nil), true},
 		{"the same fleet owned again", own(nil), false},
 		{"its new environment", own(map[string]string{"PATH": "/opt/bin"}), true},
+		{"a held fleet handed over again", again(spec.KeepingHeld), true},
+		{"a fleet whose worker runs handed over again", again(spec.KeepingKept), false},
 		{"a Command's worker", reach, true},
 		{"a second Command of it", reach, false},
 		{"a read of the workers", func() error { _, err := f.Workers(); return err }, false},

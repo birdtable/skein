@@ -72,6 +72,11 @@ CREATE TABLE IF NOT EXISTS api_calls (
   disputed BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
 );
+CREATE TABLE IF NOT EXISTS app_looks (
+  project VARCHAR NOT NULL,
+  looked_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project)
+);
 CREATE TABLE IF NOT EXISTS artifacts (
   id VARCHAR NOT NULL,
   run_id VARCHAR,

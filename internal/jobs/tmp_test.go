@@ -230,3 +230,43 @@ func TestARunsTempFolderIsNamedByEveryVariableAndPutBack(t *testing.T) {
 		t.Errorf("TEMP, unset before the run, is %q after it", got)
 	}
 }
+
+// A run that holds a slot is told which by SKEIN_JOB, its job, the slot and the
+// skein job that holds it, and one that holds none has none, the caller's own
+// taken away; each is put back once the run ends.
+//
+// What it costs when this fails: a skein job started inside a held run can't
+// say it waits behind its own wrapper, or a quick run's is told it is inside a
+// slot it does not hold.
+func TestAHeldRunIsToldItsSlotAndAnyOtherNone(t *testing.T) {
+	t.Setenv("TMPDIR", isolate.TempDir(t))
+	t.Setenv(kspec.EnvJob, "push/0/1") // the caller's own, a run it is inside
+	var mark string
+	var set bool
+	look := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
+		mark, set = os.LookupEnv(kspec.EnvJob)
+		return 0, nil
+	}
+	s := spec(isolate.TempDir(t), 2, "builder-1", 0)
+	s.Holder.Job = "check"
+	h, err := Acquire(context.Background(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = h.Release() }()
+	if _, err := Hold(context.Background(), look, Run{Job: "check", Argv: []string{"npm", "test"}, Held: h}); err != nil {
+		t.Fatal(err)
+	}
+	if want := slotMark("check", h.Slot, os.Getpid()); mark != want {
+		t.Errorf("a held run was told %q, want %q", mark, want)
+	}
+	if _, err := Hold(context.Background(), look, Run{Job: "check", Argv: []string{"npm", "test"}}); err != nil {
+		t.Fatal(err)
+	}
+	if set {
+		t.Errorf("a run that holds no slot was told %q", mark)
+	}
+	if got := os.Getenv(kspec.EnvJob); got != "push/0/1" {
+		t.Errorf("after the runs SKEIN_JOB is %q, want the caller's back", got)
+	}
+}

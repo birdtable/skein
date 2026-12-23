@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -17,7 +19,9 @@ import (
 
 	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -30,34 +34,20 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/registry"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
-
-// The loops run in the Engine only where the switch says inside; a value
-// that is neither is said, and runs none.
-//
-// What it costs when this fails: a machine that never asked for it runs
-// every project's loop in the one process that answers its tool calls.
-func TestTheLoopsRunInTheEngineOnlyWhereTheSwitchSaysInside(t *testing.T) {
-	t.Parallel()
-	for v, want := range map[string]struct{ on, refused bool }{"": {}, "inside": {on: true}, "1": {refused: true}, "outside": {refused: true}} {
-		on, err := runsLoops(func(k string) string { return map[string]string{loopsEnv: v}[k] })
-		if on != want.on || (err != nil) != want.refused {
-			t.Errorf("%s=%q: on %t, %v; want on %t, refused %t", loopsEnv, v, on, err, want.on, want.refused)
-		}
-	}
-}
 
 // keepWiring puts the process's wiring a loop's sets back as t ends.
 func keepWiring(t *testing.T) {
 	t.Helper()
 	up, runs, asks, traces := registry.Up, cmd.RunEngine, hook.Engine, hook.Traces
-	con, lines, watchLog, ended := cmd.Console(), cmd.Lines, cmd.WatchLog, cmd.RoundEnded
+	con, lines, ended := cmd.Console(), cmd.Lines, cmd.LoopRounds
 	t.Cleanup(func() {
 		registry.Up, cmd.RunEngine, hook.Engine, hook.Traces = up, runs, asks, traces
 		cmd.SetConsole(con)
-		cmd.Lines, cmd.WatchLog, cmd.RoundEnded = lines, watchLog, ended
+		cmd.Lines, cmd.LoopRounds = lines, ended
 		spec.RegisterProjectRows(projectfake.At) // as TestMain wires it
 		ledger.Use(&ledger.Memory{})
 	})
@@ -86,7 +76,6 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 		cmd.RunEngine = func(string, string, []string) (spec.EngineStarted, error) { return spec.EngineStarted{}, nil }
 		hook.Engine = func(paths.Dirs) spec.EngineHook { return nil }
 		hook.Traces = func(string) spec.EngineTraces { return nil }
-		cmd.WatchLog = func(string) func() { t.Error("a loop took the process's streams"); return func() {} }
 		spec.RegisterTranscripts(transcript.Reader{})
 		spec.RegisterEvents(func(string) spec.EventSource { return nil })
 	}
@@ -94,10 +83,10 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 	logs := &loopLogs{state: state, errw: io.Discard}
 	t.Cleanup(func() { _ = logs.close() })
 
-	loopsWiring{commands: commands, getenv: func(string) string { return "" }, state: state, machine: "box", rows: rows, logs: logs, rounds: rounds, say: t.Logf}.wire()
+	loopsWiring{commands: commands, getenv: func(string) string { return "" }, skein: "/opt/skein", state: state, machine: "box", rows: rows, logs: logs, rounds: rounds, say: t.Logf}.wire()
 
-	if !given.Loops || given.Hook() {
-		t.Errorf("the commands were wired for %+v, want a program that runs loops and answers no hook", given)
+	if given.Hook() || given.Skein != "/opt/skein" {
+		t.Errorf("the commands were wired for %+v, want a program that answers no hook and names the skein beside it", given)
 	}
 	if registry.Up != nil || cmd.RunEngine != nil {
 		t.Error("a way to start an Engine is left wired inside the Engine")
@@ -116,8 +105,7 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 	if cmd.Console().DryRun() {
 		t.Error("the loops' session is a dry run, which a round refuses")
 	}
-	cmd.WatchLog("watch.log")()
-	cmd.RoundEnded("acme", spec.EngineRound{Why: "a round's"})
+	cmd.LoopRounds("acme", &engine.Rounds{Now: time.Now}).Start("a round's").End()
 	if r, ok := rounds.of("acme"); !ok || r.Why != "a round's" {
 		t.Errorf("acme's last round as the Engine's rest reads it: %+v, %t; want the one its loop told", r, ok)
 	}
@@ -126,41 +114,37 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 	}
 }
 
-// A fleet's worker inside is the loop, in place of the program, with the
-// environment, log and pauses a worker process has. What its calls recorded
-// is sent as it ends, a panic's end too, under a context that has not ended.
+// A fleet's worker is its loop, with the environment, log and pauses its
+// workers have. What its calls recorded is sent as it ends, a panic's end
+// too, under a context that has not ended.
 //
-// What it costs when this fails: the switch still starts a process for each
-// fleet, or the last minute of outside calls is missing from doctor --edges
-// each time a loop ends.
-func TestAFleetsWorkerInsideIsTheLoop(t *testing.T) {
+// What it costs when this fails: the last minute of outside calls is missing
+// from doctor --edges each time a loop ends.
+func TestAFleetsWorkerIsItsLoop(t *testing.T) {
 	t.Parallel()
 	state := filepath.Join(string(filepath.Separator), "s")
 	acme := spec.Fleet{Name: "acme", File: filepath.Join(string(filepath.Separator), "acme", "skein.toml")}
 	ended := errors.New("the loop ended")
 	var did []string
-	loop := func(_ context.Context, f spec.Fleet) error {
+	run := func(_ context.Context, f spec.Fleet) error {
 		if did = append(did, "loop "+f.Name); len(did) > 2 {
 			panic("a round's fault")
 		}
 		return ended
 	}
-	w := inside(workers(paths.Dirs{State: state}, "skein", []string{"HOME=/h"}, nil), loop, func(ctx context.Context) {
+	w := looped(workers(paths.Dirs{State: state}, []string{"HOME=/h"}, nil), fleetLoop{run: run, flush: func(ctx context.Context) {
 		if ctx.Err() != nil {
 			t.Error("the calls are sent under a context that has ended")
 		}
 		did = append(did, "flush")
-	})
-	if w.Program != "" || w.Args != nil {
-		t.Errorf("a worker inside still has the program %q", w.Program)
-	}
+	}}, &loopRounds{})
 	if env := w.Env(acme); !slices.Contains(env, fleetVar+"=acme") || w.Log == nil || w.Every != workersMost || w.Grace != workerGrace {
-		t.Errorf("a worker inside lost what a process has: environment %q, %+v", env, w)
+		t.Errorf("a worker with its loop lost what the workers have: environment %q, %+v", env, w)
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel() // as the Engine ends one
-	if err := w.Inside(ctx, acme); !errors.Is(err, ended) {
+	if err := w.Loop(ctx, acme); !errors.Is(err, ended) {
 		t.Errorf("the loop's end: %v, want its own error", err)
 	}
 	func() {
@@ -169,7 +153,7 @@ func TestAFleetsWorkerInsideIsTheLoop(t *testing.T) {
 				t.Error("a loop's panic was taken for its end")
 			}
 		}()
-		_ = w.Inside(ctx, acme)
+		_ = w.Loop(ctx, acme)
 	}()
 	if want := []string{"loop acme", "flush", "loop acme", "flush"}; !slices.Equal(did, want) {
 		t.Errorf("it did %q, want %q", did, want)
@@ -303,13 +287,11 @@ func TestTheLedgerAndEventsAreReachedInThisProcess(t *testing.T) {
 	}
 }
 
-// The program with the switch on works for a fleet it owns in its own
-// process: the loop's first round is in the fleet's watch log and its line in
-// the fleet's ledger, and no worker's program is there to have done it. It
-// answers meanwhile, and stops on a signal with code 0, as it does without.
+// The program works for a fleet it owns in its own process: the loop's first
+// round is in the fleet's watch log and its line in the fleet's ledger. It
+// answers meanwhile, and stops on a signal with code 0.
 //
-// What it costs when this fails: the switch ends every Engine it is set for
-// as it starts, and every tool call on the machine is refused, or its fleets
+// What it costs when this fails: every Engine ends as it starts, and every tool call on the machine is refused, or its fleets
 // are owned and nobody works for them.
 func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	t.Parallel()
@@ -320,15 +302,12 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	p, err := b.Env(loopsInsideEnv(t, home)...).Start(ctx)
+	p, err := b.Start(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cancel(); p.Wait() })
-	addr, before := listened(t, p, bufio.NewScanner(p.Stderr()))
-	if want := "skein-engine: " + loopsEnv + "=" + loopsInside + ": the fleets' loops run in this process"; !slices.Contains(before, want) {
-		t.Errorf("before it listened it said %q, want %q among it", before, want)
-	}
+	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
 	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
@@ -361,16 +340,71 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	}
 }
 
-// loopsInsideEnv is the switch on, with a stand-in under home for each
-// program a round reads, never the machine's own, and the fake tmux's
-// folder: without it its list is an error, which is unread and stops the plan.
-func loopsInsideEnv(t *testing.T, home string) []string {
-	t.Helper()
-	env := []string{loopsEnv + "=" + loopsInside, "SKEIN_FAKE_TMUX_DIR=" + filepath.Join(home, "faketmux")}
-	for _, program := range []string{"claude", "superset", "tmux"} {
-		env = append(env, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
+// A round of a loop in this program starts an agent as skein does: the
+// session's hooks, its gh and its setup run skein, the program beside this
+// one, and never this one, which takes no arguments.
+//
+// What it costs when this fails: every agent a round starts has hooks that
+// end with a usage error, so none is briefed, bound or guarded, or no round
+// starts an agent at all.
+func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
+	t.Parallel()
+	b, home := built(t)
+	file := filepath.Join(home, "skein.toml")
+	if err := os.WriteFile(file, []byte(noAgents(home)+"hub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	return env
+	clitest.Pushed(t, filepath.Join(home, "fleet", "agents", "hub"))
+	// skein's own plugin, as its setup writes it: this engine's, by its own path, is nowhere
+	skein := beside(program.Path())
+	sum := sha256.Sum256([]byte(skein))
+	files, err := claude.Plugin{}.PluginFiles(hook.Plugin(skein))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range files {
+		path := filepath.Join(foldersIn(t, placed(map[string]string{"HOME": home, "XDG_DATA_HOME": filepath.Join(home, "d")})).Data, "plugins", "claude-"+hex.EncodeToString(sum[:])[:12], name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	// git asks this folder, which holds no repo, where it would ask the remote
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[url \"file://"+filepath.ToSlash(isolate.TempDir(t))+"/\"]\n\tinsteadOf = https://github.com/\n\tinsteadOf = git@"+"github.com:\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Env("CLAUDE_CONFIG_DIR="+clitest.SignedIn(t, isolate.TempDir(t)), "XDG_DATA_HOME="+filepath.Join(home, "d"),
+		"SKEIN_GH=/nonexistent/gh", "SKEIN_HATCH="+standin.Place(t, home, "hatch"), "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cancel(); p.Wait() })
+	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
+	if code := ownAcme(t, addr, file); code != http.StatusOK {
+		t.Fatalf("own acme: %d", code)
+	}
+	state := stateIn(t, home)
+	var lines strings.Builder
+	for !strings.Contains(lines.String(), `"action":"started"`) && !strings.Contains(lines.String(), `"reason":"start: `) {
+		select {
+		case <-ctx.Done():
+			log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog)) // none where no round was made
+			t.Fatalf("no line of hub's within a minute; acme's log:\n%s\nits ledger:\n%s", log, lines.String())
+		case <-time.After(50 * time.Millisecond):
+		}
+		lines.Reset()
+		if err := engineclient.AtSocket(state).Ledger(ctx, "acme", event.LocalMachine(), &lines); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !strings.Contains(lines.String(), `"action":"started"`) {
+		log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog))
+		t.Errorf("hub was not started; acme's ledger:\n%s\nits log:\n%s", lines.String(), log)
+	}
 }
 
 // noAgents is a roster with no agent, its home under home, so a round of it

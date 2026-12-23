@@ -25,7 +25,7 @@ const provenTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 // machine's loopback port.
 var machineFlagRows = []flagRow{
 	// Only what every OS prints: the watch's line is launchd's, macOS's alone,
-	// and TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack holds it there.
+	// and TestAStartAndAStopLeaveTheLaunchdAgentAsItIs holds it there.
 	{name: "doctor reads and says what it could not read, not ready", args: []string{"doctor"}, flags: []string{"doctor"}, files: roster(),
 		code: ending.Code(ending.NotReady), stdout: []string{"machine.toml", "account guard"}},
 	{name: "doctor --json is the machine-readable form", args: []string{"doctor", "--json"}, flags: []string{"--json"}, files: roster(),
@@ -36,23 +36,21 @@ var machineFlagRows = []flagRow{
 		files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: ending.Code(ending.NotReady), stdout: []string{`"builder"`}},
 	// doctor reads the machine, so a project it is not given is no refusal:
 	// with no roster it reads the homes and exits 0.
-	{name: "doctor ignores SKEIN_PROJECT of no project", args: []string{"doctor", "--json"}, flags: []string{"--json"},
-		env: map[string]string{"SKEIN_PROJECT": "ghost"}, stdout: []string{`"schema": 1`, `"homes"`}},
+	{name: "doctor ignores SKEIN_FLEET of no project", args: []string{"doctor", "--json"}, flags: []string{"--json"},
+		env: map[string]string{"SKEIN_FLEET": "ghost"}, stdout: []string{`"schema": 1`, `"homes"`}},
 
-	{name: "projects lists none on a new machine", args: []string{"projects"}, flags: []string{"projects"},
-		stdout: []string{"skein knows no project yet"}},
-	{name: "projects add says what it would register and writes nothing", args: []string{"projects", "add", "tidy", "skein.toml"}, flags: []string{"add"}, files: roster(),
-		stdout: []string{"would register", "dry run, nothing written", "skein projects add tidy skein.toml --apply"}},
-	{name: "projects add --apply registers the roster outside its folder", args: []string{"projects", "add", "tidy", "skein.toml", "--apply"}, flags: []string{"--apply"}, files: roster(), engine: true,
-		stdout: []string{"registered tidy"}},
-	{name: "projects add under a name the roster does not hold ends usage", args: []string{"projects", "add", "acme", "skein.toml", "--apply"}, flags: []string{"--apply"}, files: roster(),
-		code: ending.Code(ending.Usage), stdout: []string{"names the project tidy, not acme"}},
-	{name: "projects add of no roster is not ready", args: []string{"projects", "add", "tidy", "nope.toml"}, flags: []string{"add"},
-		code: ending.Code(ending.NotReady), stderr: []string{"nope.toml does not exist"}},
-	{name: "projects forget of no project ends usage", args: []string{"projects", "forget", "ghost"}, flags: []string{"forget"},
-		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
-	{name: "projects forget --apply of no project ends usage", args: []string{"projects", "forget", "ghost", "--apply"}, flags: []string{"--apply"},
-		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
+	{name: "fleet lists none on a new machine", args: []string{"fleet", "list"}, flags: []string{"list"},
+		stdout: []string{"skein knows no fleet yet"}},
+	{name: "init says what it would register and writes nothing", args: []string{"fleet", "init", ".", "--dry-run"}, flags: []string{"init"}, files: roster(),
+		stdout: []string{"would register", "dry run, nothing written"}},
+	{name: "init --apply registers the roster outside its folder", args: []string{"fleet", "init", ".", "--apply"}, flags: []string{"--apply"}, files: roster(), engine: true,
+		stdout: []string{"register", "tidy"}},
+	{name: "init takes one folder", args: []string{"fleet", "init", "tidy", "skein.toml", "--dry-run"}, flags: []string{"init"},
+		code: ending.Code(ending.Usage), stderr: []string{"accepts at most 1 arg(s), received 2"}},
+	{name: "fleet remove of no project ends usage", args: []string{"fleet", "remove", "ghost", "--dry-run"}, flags: []string{"remove"},
+		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered fleet"}},
+	{name: "fleet remove --yes of no project ends usage", args: []string{"fleet", "remove", "ghost", "--yes"}, flags: []string{"--yes"},
+		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered fleet"}},
 
 	{name: "job lists the slots, none without [jobs]", args: []string{"job"}, flags: []string{"job"},
 		stdout: []string{"machine.toml has no [jobs]: nothing waits for a slot"}},
@@ -60,7 +58,7 @@ var machineFlagRows = []flagRow{
 		stdout: []string{`"jobs": {}`, `"schema": 1`}},
 	{name: "job of a name machine.toml does not declare is usage", args: []string{"job", "heavy-test", "--", "true"}, flags: []string{"heavy-test", "--"},
 		code: ending.Code(ending.Usage), stderr: []string{"machine.toml has no [jobs.heavy-test]"}},
-	{name: "job stop with no job is refused", args: []string{"job", "stop"}, flags: []string{"stop"},
+	{name: "job stop with no job is refused", args: []string{"job", "stop", "--dry-run"}, flags: []string{"stop"},
 		code: ending.Code(ending.Refused), stdout: []string{"nothing to stop: machine.toml names no job"}},
 	{name: "job stop --apply with no job is refused", args: []string{"job", "stop", "--apply"}, flags: []string{"--apply"},
 		code: ending.Code(ending.Refused), stdout: []string{"nothing to stop: machine.toml names no job"}},
@@ -79,7 +77,7 @@ var machineFlagRows = []flagRow{
 		stdout: []string{"USAGE", "COMMANDS"}},
 	{name: "bare skein under SKEIN_AGENT prints the help and asks nothing", args: []string{"--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		env: map[string]string{"SKEIN_AGENT": "builder"}, stdout: []string{"USAGE", "COMMANDS"}},
-	{name: "bare skein --project of no project is usage", args: []string{"--project", "ghost"}, flags: []string{"--project"},
+	{name: "bare skein --fleet of no fleet is usage", args: []string{"--fleet", "ghost"}, flags: []string{"--fleet"},
 		code: ending.Code(ending.Usage), stdout: []string{"ghost: not a registered project"}},
 }
 

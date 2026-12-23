@@ -83,7 +83,7 @@ func (r Reader) ReadMany(ctx context.Context, list []string) (map[string]State, 
 	if len(want) == 0 {
 		return out, err
 	}
-	got, gerr := graphql(ctx, want)
+	got, gerr := graphql(r.within(ctx), want)
 	if gerr != nil {
 		return out, errors.Join(err, gerr)
 	}

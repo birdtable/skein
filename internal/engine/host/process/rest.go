@@ -165,7 +165,7 @@ func (f *Fleets) jobsNeed(c Config) reasonToStay {
 		}
 		f.copying.Unlock()
 		if f.tidying.Load() {
-			return "a database is swept", nil
+			return "it tidies its data", nil
 		}
 		if c.Waiting != nil {
 			n, _, err := c.Waiting()

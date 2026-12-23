@@ -24,6 +24,8 @@ func TestStatusSaysItsOwnWorkersCost(t *testing.T) { //nolint:paralleltest // se
 		{Role: spec.ProcessChild, PID: 2, Fleet: "ops", Rounds: []spec.EngineRound{round, round, round}},
 		{Role: spec.ProcessChild, PID: 3, Fleet: "acme", Rounds: []spec.EngineRound{round}},
 	}}
+	inside := spec.EngineOwnRun{Processes: []spec.EngineProcess{{Role: spec.ProcessEngine, PID: 1}, {Role: spec.ProcessLoop, PID: 1, Fleet: "acme", Rounds: []spec.EngineRound{round}}}}
+	const shared = "are the whole Engine's"
 	for _, c := range []struct {
 		name   string
 		l      engineLooks
@@ -31,6 +33,7 @@ func TestStatusSaysItsOwnWorkersCost(t *testing.T) { //nolint:paralleltest // se
 		unread string
 	}{
 		{"its own", engineLooks{run: run}, "worker 1 round in ", ""},
+		{"a loop's inside the Engine", engineLooks{run: inside}, "worker 1 round in ", ""},
 		{"down", engineLooks{err: spec.ErrEngineDown}, "", ""},
 		{"unread", engineLooks{err: errors.New("no answer in 1 s")}, "", "the worker's cost: no answer in 1 s"},
 	} {
@@ -46,6 +49,9 @@ func TestStatusSaysItsOwnWorkersCost(t *testing.T) { //nolint:paralleltest // se
 		got := strings.Join(r.CostLine(), "\n")
 		if c.line == "" && got != "" || !strings.HasPrefix(got, c.line) || c.line != "" && !strings.Contains(got, "reading 90") {
 			t.Errorf("%s: the line %q, want it to begin %q", c.name, got, c.line)
+		}
+		if strings.Contains(got, shared) != strings.HasPrefix(c.name, "a loop's") {
+			t.Errorf("%s: the line %q; only a loop's counts are the Engine's", c.name, got)
 		}
 		if u := strings.Join(r.Unread, "\n"); u != c.unread {
 			t.Errorf("%s: unread %q, want %q", c.name, u, c.unread)

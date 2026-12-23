@@ -10,31 +10,30 @@ import (
 // upFlagRows are up's refusals, each through the binary with its exit code and
 // words (7.7 rule 12, R1). None needs a roster: up refuses these before it
 // opens one, so a row that starts to read the roster first reds on exit code.
+// The --json row is the one that looks for a roster, and there is none.
 var upFlagRows = []flagRow{
-	{name: "up --watch alone needs --apply", args: []string{"up", "--watch"}, flags: []string{"--watch"},
-		code: ending.Code(ending.Usage), stderr: []string{"--watch applies each round, so it needs --apply"}},
-	{name: "up --past-limit --watch is refused", args: []string{"up", "--past-limit", "--watch"}, flags: []string{"--past-limit", "--watch"},
-		code: ending.Code(ending.Usage), stderr: watchNeeds("--past-limit")},
-	{name: "up --account --watch is refused", args: []string{"up", "--account", "work", "--watch"}, flags: []string{"--account", "--watch"},
-		code: ending.Code(ending.Usage), stderr: watchNeeds("--account")},
-	{name: "up --watch-binary takes only this", args: []string{"up", "--watch-binary=x"}, flags: []string{"--watch-binary"},
-		code: ending.Code(ending.Usage), stderr: []string{"--watch-binary=x: the one value is this"}},
-	{name: "up --json is a dry run's form", args: []string{"up", "--json", "--apply"}, flags: []string{"--json", "--apply"},
-		code: ending.Code(ending.Usage), stderr: []string{"--json is the plan's form"}},
-	{name: "up --past-limit is a person's, not an agent's", args: []string{"up", "--past-limit"}, flags: []string{"--past-limit"},
+	{name: "up --watch is fleet start", args: []string{"up", "--watch"}, flags: []string{"--watch"},
+		code: ending.Code(ending.Usage), stdout: []string{"skein up --watch: now skein fleet start"}},
+	{name: "up --once is fleet start", args: []string{"up", "--once"}, flags: []string{"--once"},
+		code: ending.Code(ending.Usage), stdout: []string{"skein up --once: now skein fleet start"}},
+	{name: "up --watch-binary is gone", args: []string{"up", "--watch-binary=this"}, flags: []string{"--watch-binary"},
+		code: ending.Code(ending.Usage), stdout: []string{"skein up --watch-binary: gone in 0.6"}},
+	{name: "down is fleet stop", args: []string{"down"}, flags: []string{"down"},
+		code: ending.Code(ending.Usage), stdout: []string{"skein down: now skein fleet stop"}},
+	{name: "fleet start takes no --watch", args: []string{"fleet", "start", "--watch"}, flags: []string{"--watch"},
+		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --watch"}},
+	{name: "up --account is a person's, not an agent's", args: []string{"fleet", "start", "--account", "work", "--dry-run"}, flags: []string{"--account"},
+		env: map[string]string{"SKEIN_AGENT": "builder-2"}, code: ending.Code(ending.Refused), stdout: []string{"--account is a person's to give, and builder-2 is an agent"}},
+	{name: "up --json with --apply answers what came of it", args: []string{"fleet", "start", "--json", "--apply"}, flags: []string{"--json", "--apply"},
+		code: ending.Code(ending.NotReady), stdout: []string{`"agents": []`, `"word": "not ready"`}, stderr: []string{"no skein.toml in"}},
+	{name: "up --past-limit is a person's, not an agent's", args: []string{"fleet", "start", "--past-limit", "--dry-run"}, flags: []string{"--past-limit"},
 		env: map[string]string{"SKEIN_AGENT": "builder-2"}, code: ending.Code(ending.Refused), stdout: []string{"--past-limit is a person's to give, and builder-2 is an agent"}},
-}
-
-// watchNeeds is the words of the refusal for a flag the Engine's worker
-// cannot carry, the same on every system: up starts no watch of its own.
-func watchNeeds(flag string) []string {
-	return []string{flag + " with --watch: the Engine's worker takes no flags"}
 }
 
 // Each of up's refusals holds through the binary, in parallel (ruling 83).
 //
-// What it costs when this fails: up --watch --past-limit installs a login
-// service's watch that silently drops the flag, or an agent lifts a limit a person set.
+// What it costs when this fails: a person who types an old line gets no word of
+// the new one, or an agent lifts a limit a person set.
 func TestUpsFlagsAreRefusedAsRowsSay(t *testing.T) {
 	t.Parallel()
 	runFlagRows(t, upFlagRows)
@@ -50,11 +49,11 @@ func TestUpsFlagsAreRefusedAsRowsSay(t *testing.T) {
 func TestADryUpAsJSONPrintsThePlan(t *testing.T) {
 	t.Parallel()
 	_, env, run := heldAndDeclared(t)
-	r := run("up", "--json")
-	if r.Code != 0 || !strings.Contains(r.Stdout, `"do": "start"`) || !strings.Contains(r.Stdout, `"agent": "hub"`) || strings.Contains(r.Stdout, "dry run, nothing started") {
+	r := run("fleet", "start", "--json", "--dry-run")
+	if r.Code != 0 || !strings.Contains(r.Stdout, `"do": "start"`) || !strings.Contains(r.Stdout, `"agent": "hub"`) || !strings.Contains(r.Stdout, `"result": "planned"`) || strings.Contains(r.Stdout, "dry run, nothing started") {
 		t.Errorf("up --json: exit %d, want 0 with the plan as JSON:\n%s", r.Code, r.Out())
 	}
-	if p := run("up"); p.Code != 0 || !strings.Contains(p.Out(), "dry run, nothing started") {
+	if p := run("fleet", "start", "--dry-run"); p.Code != 0 || !strings.Contains(p.Out(), "dry run, nothing started") {
 		t.Errorf("up: exit %d, want 0 and the dry run's words:\n%s", p.Code, p.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
@@ -72,7 +71,7 @@ func TestABlindUpExitsSixtyNineWithAndWithoutJSON(t *testing.T) {
 	t.Parallel()
 	_, env, run := heldAndDeclared(t)
 	env["SKEIN_CLAUDE"] = "/nonexistent/claude"
-	for _, args := range [][]string{{"up"}, {"up", "--json"}, {"up", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "start", "--dry-run"}, {"fleet", "start", "--json", "--dry-run"}, {"fleet", "start", "--apply"}} {
 		if r := run(args...); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "claude's session list is unread") {
 			t.Errorf("%v: exit %d, want failed naming the list:\n%s", args, r.Code, r.Out())
 		}

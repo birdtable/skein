@@ -170,7 +170,7 @@ func (b *Book) Refusal(f *formation.Formation, name, caller string) string {
 			s += ", whose lead is unread: " + o.Unread
 		} else {
 			s += ", whose lead is " + o.Lead + " (" + o.Roster + ")"
-			forms = append(forms, "skein send --project "+o.Project+" "+o.Agent+" \"<text>\" --apply")
+			forms = append(forms, "skein agent send --fleet "+o.Project+" "+o.Agent+" \"<text>\" --apply")
 		}
 		their = append(their, s)
 	}
@@ -178,14 +178,14 @@ func (b *Book) Refusal(f *formation.Formation, name, caller string) string {
 	// refusal says that and nothing more: asking a lead is only the way left
 	// where no lead can be read to send through.
 	if len(forms) > 0 {
-		return fmt.Sprintf("%s declares no agent called %s, and skein send without --project reaches only its own project's agents: %s. A note across projects is the scope rule's: send it from here with %s",
+		return fmt.Sprintf("%s declares no agent called %s, and skein agent send without --fleet reaches only its own project's agents: %s. A note across projects is the scope rule's: send it from here with %s",
 			f.Project, name, strings.Join(their, "; "), strings.Join(forms, " or "))
 	}
 	ask := "reach it through its lead"
 	if a, ok := f.Agent(caller); ok {
 		ask = "ask your own lead, " + a.Parent() + ", to reach it"
 	}
-	return fmt.Sprintf("%s declares no agent called %s, and skein send without --project reaches only its own project's agents: %s. A note across projects is the scope rule's, so %s",
+	return fmt.Sprintf("%s declares no agent called %s, and skein agent send without --fleet reaches only its own project's agents: %s. A note across projects is the scope rule's, so %s",
 		f.Project, name, strings.Join(their, "; "), ask)
 }
 

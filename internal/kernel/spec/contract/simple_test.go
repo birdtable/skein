@@ -155,6 +155,10 @@ func (h host) State(_ context.Context, label string) (spec.ServiceJob, error) {
 
 func (host) Install(context.Context, spec.ServiceUnit) error { return nil }
 
+func (host) Enable(context.Context, spec.ServiceUnit) error { return nil }
+
+func (h host) Disable(_ context.Context, label string) error { return h.run(label) }
+
 func (h host) Remove(_ context.Context, label string) error { return h.run(label) }
 
 func (h host) Restart(_ context.Context, label string) error { return h.run(label) }

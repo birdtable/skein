@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/ask"
 )
 
 // stateFile makes rel under the project tidy's agents folder in skein's
@@ -28,23 +30,27 @@ func stateFile(t *testing.T, rel string, ago time.Duration) string {
 	return p
 }
 
-// prune's dry run names what goes and what stays, and deletes
-// nothing (R1); --apply deletes a roster agent's scratch untouched for
-// [disk] scratch_days and the folder of an agent no roster names, and
-// keeps recent scratch.
-func TestPruneDeletesOnlyOnApply(t *testing.T) {
+// prune's dry run, at a terminal, names what goes, how much, and what
+// stays, and deletes nothing (R1); without it prune deletes a roster agent's
+// scratch untouched for [disk] scratch_days and the folder of an agent no
+// roster names, and keeps recent scratch.
+func TestPruneDeletesNothingInADryRun(t *testing.T) { //nolint:paralleltest // serial: it sets con.DryRun()
 	roster, _ := grow(t, &fakeLife{})
 	old := stateFile(t, "builder/scratch/old.md", 10*24*time.Hour)
 	recent := stateFile(t, "builder/scratch/recent.md", time.Hour)
 	bindTo(t, "tidy", "builder", session1)
 	gone := filepath.Dir(stateFile(t, "gone/scratch/notes.md", time.Hour))
+	was, p := con, &ask.Person{}
+	atTerminal(t, p)
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Prune(PruneOptions{File: roster}) })
+	code := Prune(PruneOptions{File: roster})
+	out := p.Said()
 	if code != 0 || !exists(old) || !exists(gone) {
 		t.Fatalf("dry run: exit %d, deleted something:\n%s", code, out)
 	}
-	says(t, "dry run", out, "delete", "old.md", "untouched for 10 days", "no roster names gone", "keep", "recent.md", "under the 7 days", "dry run, nothing deleted", "prune --apply")
-	con.SetDryRun(false)
+	says(t, "dry run", out, "delete", "old.md", "untouched for 10 days", "no roster names gone", "keep", "recent.md", "under the 7 days", "would be freed", "dry run, nothing deleted")
+	useConsole(t, was)
+	dryRun(t, false)
 	out, code = capture(t, func() int { return Prune(PruneOptions{File: roster}) })
 	if code != 0 || exists(old) || exists(gone) || !exists(recent) {
 		t.Fatalf("apply: exit %d; old %v, gone %v, recent %v:\n%s", code, exists(old), exists(gone), exists(recent), out)
@@ -52,6 +58,43 @@ func TestPruneDeletesOnlyOnApply(t *testing.T) {
 	says(t, "apply", out, "pruned")
 	if out, code := capture(t, func() int { return Prune(PruneOptions{File: roster}) }); code != 0 {
 		t.Errorf("nothing left to prune: exit %d:\n%s", code, out)
+	}
+}
+
+// With no terminal and no yes, prune is a usage error naming --yes, and so
+// is a yes nobody is there to give; --dry-run says the plan and exits 0; an
+// agent's is refused, with a yes or not. None of them deletes.
+//
+// What it costs when this fails: a script or an agent deletes the notes of
+// every agent of the fleet with nobody asked.
+func TestPruneDeletesNothingNobodySaidYesTo(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_AGENT and con.DryRun()
+	roster, _ := grow(t, &fakeLife{})
+	gone := filepath.Dir(stateFile(t, "gone/scratch/notes.md", time.Hour))
+	for _, c := range []struct {
+		name, agent string
+		asks, yes   bool
+		code        int
+		says        string
+	}{
+		{name: "no terminal", asks: true, code: ending.Code(ending.Usage), says: "skein prune --yes"},
+		{name: "--dry-run", says: "would be freed"},
+		{name: "an agent", agent: "builder", asks: true, code: ending.Code(ending.Refused), says: "builder is an agent"},
+		{name: "an agent's --yes", agent: "builder", asks: true, yes: true, code: ending.Code(ending.Refused), says: "builder is an agent"},
+	} {
+		t.Setenv("SKEIN_AGENT", c.agent)
+		dryRun(t, true)
+		swap(t, &Typed, "skein prune")
+		prune := func() int { return Prune(PruneOptions{File: roster}) }
+		out, code := capture(t, func() int {
+			if c.asks {
+				return AskFirst(Question{Ask: "delete what is listed", Noun: "a prune"}, c.yes, prune)
+			}
+			return prune()
+		})
+		if code != c.code || !exists(gone) {
+			t.Errorf("%s: exit %d, want %d; the folder is there %v:\n%s", c.name, code, c.code, exists(gone), out)
+		}
+		says(t, c.name, out, c.says)
 	}
 }
 

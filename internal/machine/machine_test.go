@@ -224,6 +224,33 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 	}
 }
 
+// A key of the worker process a fleet no longer has is read past, each with
+// one warning at its line, and the file it is in stays in force: the guards,
+// the accounts and the Engine's own keys beside it.
+//
+// What it costs when this fails: an update leaves a machine with no account
+// guard, no job slots and no launcher over a tuning key that does nothing.
+func TestAWorkersKeyIsReadPastAndTheRestStands(t *testing.T) {
+	t.Parallel()
+	body := "[guards]\naccount_reserve = 80\n\n[engine]\nworker_memory = \"1G\"\nrest_after = \"2h\"\nworker_gc = 50\nworker_profile = \"/tmp/p\"\n\n" +
+		"[[accounts.homes]]\nlabel = \"work\"\ndir = \"~/.claude-work\"\n"
+	c, err := ParseConfig("machine.toml", []byte(body))
+	if err != nil {
+		t.Fatalf("the file is refused whole: %v", err)
+	}
+	if r := c.Guards.AccountReserve; r == nil || *r != 80 || len(c.Accounts.Homes) != 1 || c.Accounts.Homes[0].Label != "work" || c.Engine.RestAfter != "2h" {
+		t.Errorf("what stands beside the keys is not in force: %+v %+v %+v", c.Guards, c.Accounts, c.Engine)
+	}
+	var got []string
+	for _, u := range c.Unknown {
+		got = append(got, fmt.Sprintf("%d: %s", u.Line, u.Msg))
+	}
+	const why = " does nothing any more: a fleet's rounds run inside the Engine. Delete the line."
+	if want := []string{"5: engine.worker_memory" + why, "7: engine.worker_gc" + why, "8: engine.worker_profile" + why}; !slices.Equal(got, want) {
+		t.Errorf("the warnings are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // A [jobs.<name>] takes an except list of patterns, read as they are
 // written; one on a job with no commands leaves out of nothing and is
 // refused, naming the job, and a misspelt key is not read as it.
@@ -469,9 +496,9 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Guards.AccountGuard", "Accounts.ApprovesMoves", "Accounts.Relinks", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Config.JobCores", "Config.CoreErrors", "JobCoreReserve", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
-		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
+		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "workerKeys", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
 		"Forge", "DefaultForgeShare", "DefaultForgeCache", "Config.ForgeShare", "Config.ForgeCache", "Forge.check",
-		"Launcher", "LauncherSSH", "Launcher.SSH", "Launcher.check",
+		"Launcher", "LauncherSSH", "Launcher.SSH",
 		"FleetRoom", "Config.checkFleets", "Config.Floors", "Config.Sharing", "Config.places", "Config.FloorsFit", "Config.floorsFit",
 	} {
 		want[n] = "file.go"

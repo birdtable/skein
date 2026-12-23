@@ -213,15 +213,12 @@ func TestAnAgentAtTheDialogWhoseServerWentIsRestarted(t *testing.T) {
 	}
 }
 
-// start says "is" of an agent that runs, and the plan's reason for
-// any other it leaves, never "is runs outside".
+// start says the plan's reason for an agent it leaves that is not known to
+// run, never "is runs outside".
 //
 // What it costs when this fails: start says an agent "is runs outside" or gives no reason for one it leaves.
 func TestStartSaysWhyItLeavesAnAgent(t *testing.T) {
 	t.Parallel()
-	if got := leftLine("builder", "running, idle"); got != "builder is idle" {
-		t.Errorf("a running one: %q", got)
-	}
 	if got := leftLine("builder", "runs outside skein's launcher, idle: left to whoever started it until it ends"); got != "builder: runs outside skein's launcher, idle: left to whoever started it until it ends" {
 		t.Errorf("one outside: %q", got)
 	}
@@ -278,12 +275,12 @@ func TestALivePaneWithNoSessionIsNeverStopped(t *testing.T) {
 	}
 }
 
-// The plan's "to start" is the agents up --apply then starts. up --apply
+// The plan's "to start" is the agents up then starts. up
 // lifts a stop's hold before it plans, so the dry run counts a held-down agent
 // as a start, and the hint on its line is the command that does start it.
 //
 // What it costs when this fails: the plan says "0 to start" over two lines that
-// each say up --apply starts the agent, and a person reading the count walks
+// each say up starts the agent, and a person reading the count walks
 // away from a fleet that is down.
 func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 	p := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 4), ", reports_to = \"hub\"", "", 1))
@@ -294,7 +291,7 @@ func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if !strings.Contains(out, ": 2 to start, 0 queued, 0 left as they are") || strings.Count(out, "skein up --apply starts it again") != 2 {
+	if !strings.Contains(out, ": 2 to start, 0 queued, 0 left as they are") || strings.Count(out, "skein fleet start starts it again") != 2 {
 		t.Fatalf("the dry run's count and its hints disagree:\n%s", out)
 	}
 	if len(p.starts()) != 0 {
@@ -302,9 +299,9 @@ func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 	}
 	dryRun(t, false)
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 {
-		t.Fatalf("up --apply: exit %d\n%s", code, out)
+		t.Fatalf("up: exit %d\n%s", code, out)
 	}
 	if got := p.starts(); len(got) != 2 {
-		t.Errorf("up --apply started %v, the plan said 2", got)
+		t.Errorf("up started %v, the plan said 2", got)
 	}
 }
