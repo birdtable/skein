@@ -78,7 +78,7 @@ func TestACommandIsAppliedWhileTheRoundsWait(t *testing.T) { //nolint:parallelte
 //
 // What it costs when this fails: every turn that ends in a big fleet runs a
 // round of its own again, or an agent paused for its notes stays down.
-func TestWhatEndsTheWaitBetweenRounds(t *testing.T) {
+func TestWhatEndsTheWaitBetweenRounds(t *testing.T) { //nolint:paralleltest // serial: newProject sets the process's environment
 	p := newProject(t, tenAgents())
 	fl, code := openFleet(envDirs(t), p.file)
 	if fl == nil {
