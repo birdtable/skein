@@ -62,7 +62,7 @@ func parkingsOf(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFl
 // be listed a moment longer, so what runs is read again for goneWithin. 0 is
 // nothing open.
 func openAfterParks(ctx context.Context, d paths.Dirs, owned []spec.EngineFleet) int {
-	fleets, code := machineFleets(d, owned) //nolint:contextcheck // the registry reads files under no context
+	fleets, code := machineFleets(d, owned)
 	if code != 0 {
 		return code
 	}
