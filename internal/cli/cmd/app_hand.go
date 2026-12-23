@@ -116,12 +116,12 @@ func asAsked(args []string) []string {
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	command := args[:min(2, len(args))] // a noun and its verb, the agent after them
 	line, began := asAsked(args), time.Now()
-	if startsAFleet(args) {
+	if ofAFleet(args) {
 		line = append(line, "--json")
 	}
 	out, errs, code, err := h.run(ctx, line, actWithin)
 	var agents []tui.AgentDid
-	if startsAFleet(args) {
+	if ofAFleet(args) {
 		if fleet, dids, ok := startAnswer(out); ok {
 			if agents, out, errs = dids, "", wordsOf(errs); h.s != nil {
 				whysOf(agents, startedWhys(h.s)(fleet, began), began)

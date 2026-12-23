@@ -35,7 +35,7 @@ func treeModel(roster Roster) *Model {
 func TestTheAgentsRowOpensTheTreeByLead(t *testing.T) {
 	t.Parallel()
 	m, asked := startModel(acmeRoster())
-	uitest.Run(uitest.ModelScreen(m), 80, 24, "down", "enter")
+	uitest.Run(uitest.ModelScreen(m), 80, 24, "down", "down", "enter")
 	if m.Screen() != ScreenAgents || len(*asked) != 1 || (*asked)[0] != "acme" {
 		t.Fatalf("↵ on the Agents row opens %v and asks for %v:\n%s", m.Screen(), *asked, m.View())
 	}

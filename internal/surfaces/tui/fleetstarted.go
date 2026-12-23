@@ -30,6 +30,8 @@ const (
 	AgentStarted
 	AgentResumed
 	AgentFailed
+	AgentDown // a stop's: it stood down
+	AgentKept // a stop's: it runs on
 )
 
 // A fleetEnd is how the last start of fleet ended: what came of each agent, who
@@ -82,6 +84,9 @@ func (m *Model) readTalk(end *fleetEnd) tea.Cmd {
 func (m *Model) seeTalk(msg talkMsg) {
 	if end := m.engine.end; end != nil && end.fleet == msg.read.Fleet && end.talk == msg.read.Name {
 		end.in = msg.read.session()
+	}
+	if s := &m.standsDown; s.fleet == msg.read.Fleet && len(s.kept()) > 0 && s.kept()[0].Agent == msg.read.Name {
+		s.in = msg.read.session()
 	}
 }
 
@@ -146,6 +151,15 @@ func (m *Model) endPicks(f Fleet) []overPick {
 func (m *Model) openEnd() (tea.Cmd, bool) {
 	p, _ := m.overOn()
 	switch p.kind { //nolint:exhaustive // the other rows open by themselves
+	case overAct:
+		if p.act.stops {
+			return m.stopFleet(), true
+		}
+	case overLeave:
+		m.dropStop()
+		return nil, true
+	case overPause:
+		return m.pauseKept(p.run), true
 	case overTry:
 		if m.run.doing != "" {
 			return nil, true
@@ -166,9 +180,13 @@ func (m *Model) openEnd() (tea.Cmd, bool) {
 	return nil, false
 }
 
-// endVerb is the key bar's word for ↵ on such a row, "" on any other.
-func (p overPick) endVerb() string {
-	return map[overKind]string{overTry: "try", overLog: "show", overTalk: VerbTalk}[p.kind]
+// rowVerb is the key bar's word for ↵ on such a row, "" on any other.
+func (m *Model) rowVerb() string {
+	p, _ := m.overOn()
+	if p.kind == overAct && p.act.stops && m.canStop() {
+		return p.act.verb
+	}
+	return map[overKind]string{overTry: "try", overLog: "show", overTalk: VerbTalk, overLeave: "leave", overPause: names.Last(names.Park)}[p.kind]
 }
 
 // endRows is how f's start ended, in words, and the rows that follow from it.
@@ -307,14 +325,23 @@ func (m *Model) startedOverview(f Fleet, end *fleetEnd) []widgets.PanelRow {
 		top = m.fleetStartRows(f, s, on.kind == overTop)
 	}
 	needy, running := m.agentRowsOf(f)
+	if len(picks) == 0 {
+		return spaced(m.leftRows(), says, top, needy, running, acts)
+	}
 	return spaced(m.leftRows(), says, slices.Concat(top, picks, acts), needy, running)
 }
 
 // typedOnEnd is the command of the row selected where it is not the
 // overview's own.
 func (m *Model) typedOnEnd() string {
-	if p, ok := m.overOn(); ok && p.kind == overTry {
+	p, ok := m.overOn()
+	switch {
+	case ok && p.kind == overTry:
 		return asTyped(m.lineOf(names.Start, p.run))
+	case ok && p.kind == overPause:
+		return asTyped(m.lineOf(names.Park, p.run))
+	case ok && p.kind == overAct && p.act.stops, m.stops():
+		return m.fleetTyped(names.Down)
 	}
 	return ""
 }

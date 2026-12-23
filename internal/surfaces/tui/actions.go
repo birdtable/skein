@@ -22,19 +22,25 @@ type action struct {
 	opens Screen
 	verb  string
 	reads bool
+	stops bool // ↵ stops the fleet: it opens no screen
 }
 
 // overviewActions is the overview's actions, in the order they are drawn.
-// An entry whose show is nil is a stub, drawn by none yet, since ↵ on it would
-// do nothing: Stop is the stand-down's (its row and count, frame 6.1). The
-// whole fleet's start is the overview's first row (fleetStart).
+// The whole fleet's start is the overview's first row (fleetStart).
 func overviewActions() []action {
 	return []action{
 		{
 			label: func(Fleet) string { return "Start one agent …" },
-			show:  func(f Fleet) bool { return f.Read && f.Agents > f.Running },
+			show:  func(f Fleet) bool { return f.Read && f.Agents > 1 && f.Agents > f.Running },
 			opens: ScreenStart,
 			verb:  names.Last(names.Start) + " …",
+		},
+		{
+			label: func(f Fleet) string { return "Stop " + f.Name },
+			says:  (*Model).stopSays,
+			show:  func(f Fleet) bool { return f.Read && f.Running > 0 && f.Keeps != KeepsStopped },
+			verb:  names.Last(names.Down),
+			stops: true,
 		},
 		{
 			label: func(Fleet) string { return "Agents …" },
@@ -60,14 +66,13 @@ func overviewActions() []action {
 			verb:  wordOpen,
 			reads: true,
 		},
-		{label: func(f Fleet) string { return "Stop " + f.Name }}, // stub: the stand-down's
 	}
 }
 
 // agentsSays is how many agents f declares, and that they are drawn by team.
 func agentsSays(f Fleet) string {
 	if f.Agents == 1 {
-		return "1"
+		return "1 · add more"
 	}
 	return strconv.Itoa(f.Agents) + ", by team"
 }
@@ -91,7 +96,7 @@ func (m *Model) actionsOf(f Fleet) []action {
 func shownActions(f Fleet) []action {
 	var out []action
 	for _, a := range overviewActions() {
-		if a.show != nil && a.show(f) {
+		if a.show(f) {
 			out = append(out, a)
 		}
 	}

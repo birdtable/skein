@@ -1,7 +1,7 @@
  :● skein  v0.5
   Fleets  │  acme  2   shop  1  +2
 ╭─ Overview ───────────────────────────────────────────────────────────────────╮
-│ Since 09:42: 1 start failed, 1 agent exited · see the run log                │
+│ Since 19:42: 1 start failed, 1 agent exited · see the run log                │
 │ 6 running (2 need you) · 10 queued · 11 off · 1 down                         │
 │                                                                              │
 │ Running 6                                                                    │
@@ -14,8 +14,8 @@
 │   Not running 22 …   api-fixer-2 down · the rest wait or are off             │
 │                                                                              │
 │   Start one agent …                                                          │
+│   Stop acme          stands 6 down; none has unsaved work                    │
 │   Settings …         skein.toml · 1 new warning                              │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

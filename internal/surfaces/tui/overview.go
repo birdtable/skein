@@ -14,6 +14,13 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if m.follows() {
 		return m.followRows(f)
 	}
+	stop := m.stopOn(f)
+	if m.stops() {
+		return m.standDownRows(f, stop)
+	}
+	if kept := m.stopKept(f); len(kept) > 0 {
+		return m.keptRows(f, stop, kept)
+	}
 	if end := m.endOn(f); end != nil {
 		return m.startedOverview(f, end)
 	}
@@ -33,10 +40,16 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		engine := []widgets.PanelRow{{Text: "Open the Engine …", Sel: on.kind == overEngine}}
 		return append([]widgets.PanelRow{{}}, spaced(m.leftRows(), since, says, slices.Concat(top, engine, acts), needy, running)...)
 	}
+	if m.world.resting(f) && stop != nil {
+		return slices.Concat(spaced(m.leftRows(), m.stoppedRows(stop)), top, acts)
+	}
 	if m.world.resting(f) && !m.engine.doing {
 		return slices.Concat([]widgets.PanelRow{{}}, spaced(m.leftRows(), since, m.restingRows(f)), top, acts)
 	}
 	var found, about []widgets.PanelRow
+	if stop != nil {
+		since = append(m.stoppedRows(stop), since...)
+	}
 	if m.openedRuns {
 		found = m.wrap(m.opened.Agent+" is running.", false)
 	}
@@ -71,8 +84,8 @@ func (m *Model) fleetKeys() []widgets.Key {
 	out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, {Cap: "←→", Words: "fleet"}}
 	if m.canStartEngine() {
 		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
-	} else if p, _ := m.overOn(); p.endVerb() != "" {
-		out = append(out, widgets.Key{Cap: "↵", Words: p.endVerb()})
+	} else if verb := m.rowVerb(); verb != "" {
+		out = append(out, widgets.Key{Cap: "↵", Words: verb})
 	} else if _, ok := m.opens(); ok {
 		out = append(out, widgets.Key{Cap: "↵", Words: m.openVerb()})
 	} else if verb := m.needVerb(); verb != "" {

@@ -167,7 +167,7 @@ func (m *Model) barKeys() []widgets.Key {
 		out = append(out, m.agentKeys()...)
 	case m.reads():
 		out = append(out, widgets.Key{Cap: capEsc, Words: wordBack}, widgets.Key{Cap: "↑↓", Words: wordMove})
-	case m.follows(), m.startBroke():
+	case m.follows(), m.startBroke(), m.stops():
 		out = append(out, m.fleetKeys()...)
 	case m.screen == ScreenFleet:
 		out = append(append(out, m.fleetKeys()...), find)

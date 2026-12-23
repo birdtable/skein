@@ -72,6 +72,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	if m.screen == ScreenFleet && !m.quitting && (on != ScreenFleet || was != m.Fleet()) {
 		cmd = tea.Batch(cmd, m.readSince())
 	}
+	if work := m.readWork(); work != nil && !m.quitting {
+		cmd = tea.Batch(cmd, work)
+	}
 	if soon := m.readSoon(); soon != nil && !m.quitting {
 		return tea.Batch(cmd, soon)
 	}
@@ -121,6 +124,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case runLogMsg:
 		m.seeRunLog(msg)
+	case workMsg:
+		m.seeWork(msg)
+	case fleetStopMsg:
+		return m.stoppedFleet(msg)
 	case talkMsg:
 		m.seeTalk(msg)
 	case engineMsg:

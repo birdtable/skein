@@ -1,0 +1,3 @@
+body: |-
+  - Added: in the app, a fleet's overview has a Stop row. It says how many agents stand down and whether any has unsaved work. While the fleet stops, each agent has a line, and the end says that everything was saved, or which agent keeps running and why, with leaving it running selected first.
+time: 2026-12-24T00:05:00Z

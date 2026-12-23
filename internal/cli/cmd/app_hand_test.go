@@ -12,6 +12,7 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/guard"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	states "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -347,5 +348,40 @@ func TestAFleetsStartSaysWhatCameOfEachAgent(t *testing.T) {
 	}, began)
 	if did.Agents[0].Why != "no room on the disk" || did.Agents[1].Why != "" {
 		t.Errorf("why they failed is %+v", did.Agents)
+	}
+}
+
+// A fleet's stop run by the app says who stood down, and why one stayed up, as
+// the stop check answered it since the stop began. Work is read of the agents
+// that run alone, and one whose folder was not read has none read.
+//
+// What it costs when this fails: an agent left up with unsaved work reads as
+// stopped, or an unread folder as saved.
+func TestAFleetsStopSaysWhoStayedUpAndWhy(t *testing.T) {
+	t.Parallel()
+	var ran []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		ran = args
+		return `{"fleet":"acme","agents":[{"name":"hub","result":"stopped"},{"name":"web","result":"not_stopped","reason":"unsaved_work"},{"name":"e2e","result":"not_stopped","reason":"refused"}]}`, "  refused    1 stood down clean, 2 refused\nreason: unsaved_work \u00b7 retry: no\n", 5, nil
+	}}
+	did := h.Run(t.Context(), []string{"fleet", "stop"})
+	began := time.Now()
+	lines := []ledger.Line{
+		{Agent: "web", Action: ledger.RefusedStop, Reason: "refused stop: an old one", At: began.Add(-time.Hour)},
+		{Agent: "web", Action: ledger.RefusedStop, Reason: "refused stop: 1 commit on main not pushed.\nmore", At: began.Add(time.Second)},
+	}
+	whysOf(did.Agents, lines, began)
+	want := []tui.AgentDid{{Agent: "hub", Result: tui.AgentDown}, {Agent: "web", Result: tui.AgentKept, Why: "has unsaved work: 1 commit on main not pushed"}, {Agent: "e2e", Result: tui.AgentKept}}
+	if !slices.Equal(ran, []string{"fleet", "stop", "--json"}) || !reflect.DeepEqual(did.Agents, want) {
+		t.Errorf("%q came to %+v, not %+v", ran, did.Agents, want)
+	}
+	two := 2
+	work := workOf([]api.Agent{
+		{Name: "hub", Kind: declaredKind, State: string(states.Idle), Git: &api.Worktree{Dirty: &two}},
+		{Name: "web", Kind: declaredKind, State: string(states.Idle)},
+		{Name: "e2e", Kind: declaredKind, State: string(states.NotStarted)},
+	})
+	if !reflect.DeepEqual(work, []tui.Work{{Agent: "hub", Dirty: &two}, {Agent: "web"}}) {
+		t.Errorf("the work read is %+v", work)
 	}
 }

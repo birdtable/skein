@@ -84,7 +84,10 @@ type Model struct {
 	commands        []Command           // what skein does when typed, as Every command lists it
 	commandsTop     int                 // how many of its rows are scrolled past
 	soonSrc         SoonSource
-	soon            soonRead  // who a start of the fleet on show brings up
+	soon            soonRead // who a start of the fleet on show brings up
+	workSrc         WorkSource
+	work            workRead  // what of its agents' work is not saved
+	standsDown      fleetStop // the last stop of a fleet
 	following       following // the fleet's start under way
 	logSrc          LogSource
 	runLog          runLogRead // the run log on show
@@ -179,6 +182,9 @@ func (m *Model) see(w World) {
 		m.act = at
 	}
 	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
+	if p, ok := m.overKept(); ok && p.act.stops && !on.act.stops {
+		m.act = 0 // the row under the selection went: never onto the one that stops the fleet
+	}
 	if m.openHere {
 		m.openHere = false
 		for _, f := range w.Fleets {
@@ -243,6 +249,7 @@ func (m *Model) tab(by int) {
 // start while it is down, else its oldest need, else its first action.
 func (m *Model) openFleet(name string) {
 	m.sawRun()
+	m.dropStop()
 	m.screen, m.fleet, m.act, m.engine.told, m.openedRuns = ScreenFleet, name, 0, "", false
 }
 
@@ -283,6 +290,7 @@ func (m *Model) back() {
 			m.sel, m.placed = i, true
 		}
 	}
+	m.dropStop()
 	m.screen, m.told, m.engine.told = ScreenFleets, true, ""
 }
 
@@ -346,9 +354,8 @@ func (m *Model) screenScopes() []keys.Scope {
 
 // fleetScopes is the keys a fleet's own screen takes.
 func (m *Model) fleetScopes() []keys.Scope {
-	on, _ := m.overOn()
 	out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
-	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" || on.endVerb() != "" {
+	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" || m.rowVerb() != "" {
 		out = append(out, keys.Move)
 	}
 	if m.acts() > 1 {

@@ -14,10 +14,10 @@
 │   builder-2   its tests job has stalled                                      │
 │                                                                              │
 │   Start one agent …                                                          │
+│   Stop acme         stands 6 down                                            │
 │                                                                              │
 │   Agents …          28, by team                                              │
 │   Settings …        skein.toml                                               │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯

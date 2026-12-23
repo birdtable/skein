@@ -193,6 +193,7 @@ func (m *Model) dropTold() {
 	if m.run.ended() {
 		m.run = starting{asked: m.run.asked}
 	}
+	m.dropStop()
 	m.sawDeed()
 }
 

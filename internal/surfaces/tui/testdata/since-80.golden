@@ -6,10 +6,10 @@
 │ 6 running                                                                    │
 │                                                                              │
 │▌› Start one agent …                                                          │
+│   Stop acme         stands 6 down                                            │
 │                                                                              │
 │   Agents …          28, by team                                              │
 │   Settings …        skein.toml                                               │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

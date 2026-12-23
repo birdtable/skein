@@ -27,6 +27,8 @@ const (
 	overAct                    // an action
 	overTry                    // a start that failed, made again
 	overLog                    // that agent's log
+	overLeave                  // a stop left it running, and so it stays
+	overPause                  // that agent, paused
 	overTalk                   // the session of an agent a start brought up
 )
 
@@ -34,14 +36,17 @@ const (
 // are drawn. Every other answer about the selection is read from it.
 func (m *Model) overPicks() []overPick {
 	f, ok := m.world.find(m.fleet)
-	if !ok || m.follows() { // a start under way has nothing to choose
+	if !ok || m.follows() || m.stops() { // a start or a stop under way has nothing to choose
 		return nil
+	}
+	if kept := m.keptPicks(f); kept != nil {
+		return kept
 	}
 	var top, agents, acts []overPick
 	if m.topRow() == 1 {
 		top = append(top, overPick{kind: overTop})
 	}
-	end, w := m.endOn(f), m.worldBut(f)
+	w := m.worldBut(f)
 	for _, n := range w.needsOf(f.Name) {
 		agents = append(agents, overPick{kind: overNeed, need: n})
 	}
@@ -54,8 +59,8 @@ func (m *Model) overPicks() []overPick {
 	for _, a := range m.actionsOf(f) {
 		acts = append(acts, overPick{kind: overAct, act: a})
 	}
-	if end != nil {
-		return slices.Concat(top, m.endPicks(f), acts, agents)
+	if picks := m.endPicks(f); len(picks) > 0 { // with none, an action is not what ↵ falls on first
+		return slices.Concat(top, picks, acts, agents)
 	}
 	if m.queueStopped(f) {
 		return slices.Concat(top, []overPick{{kind: overEngine}}, acts, agents)
@@ -81,6 +86,10 @@ func (p overPick) key() string {
 		return "try " + p.run
 	case overLog:
 		return "log " + p.run
+	case overLeave:
+		return "leave"
+	case overPause:
+		return "pause " + p.run
 	case overTalk:
 		return "talk " + p.run
 	}
@@ -137,14 +146,14 @@ func (m *Model) opens() (Screen, bool) {
 	}
 	switch p.kind {
 	case overAct:
-		return p.act.opens, true
+		return p.act.opens, !p.act.stops
 	case overOthers:
 		return ScreenAgents, true
 	case overEngine:
 		return ScreenMac, true
 	case overRun:
 		return ScreenAgent, m.hasScreen(Need{Fleet: m.fleet, Agent: p.run})
-	case overTop, overNeed, overTry, overLog, overTalk:
+	case overTop, overNeed, overTry, overLog, overTalk, overLeave, overPause:
 	}
 	return ScreenFleets, false
 }

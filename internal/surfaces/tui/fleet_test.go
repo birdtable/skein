@@ -96,7 +96,7 @@ func TestTabsMoveBetweenFleets(t *testing.T) {
 }
 
 // A fleet's overview offers only the actions that do something: the whole
-// fleet's Start where nothing runs, and its Stop on none until it is built. A fleet with an
+// fleet's Start where nothing runs, and its Stop where something does. A fleet with an
 // agent down says so on its count line, never folded into nothing.
 //
 // What it costs when this fails: a person presses ↵ on a row that does
@@ -108,11 +108,11 @@ func TestTheOverviewOffersItsActions(t *testing.T) {
 	m := New(widgets.Look{Plain: true}).Showing(w)
 	f := uitest.Run(uitest.ModelScreen(m), 80, 24, "down", "down", "enter").Frame
 	if !strings.Contains(f, "▌› Start tidy") || strings.Contains(f, "Stop tidy") || !strings.Contains(f, "nothing running · 1 down") {
-		t.Errorf("tidy's overview doesn't open on its start, offers a stub, or does not count its agent down:\n%s", f)
+		t.Errorf("tidy's overview doesn't open on its start, offers its stop, or does not count its agent down:\n%s", f)
 	}
 	f = uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(fourFleets())), 80, 24).Frame
-	if strings.Contains(f, "Start acme") || strings.Contains(f, "Stop acme") {
-		t.Errorf("acme, running, offers a stub:\n%s", f)
+	if strings.Contains(f, "Start acme") || !strings.Contains(f, "Stop acme") {
+		t.Errorf("acme, running, offers its start, or not its stop:\n%s", f)
 	}
 	if !strings.Contains(f, "▌› Start one agent …") || !strings.Contains(f, "↵  start …") {
 		t.Errorf("the key bar does not give ↵ the selected row's verb:\n%s", f)

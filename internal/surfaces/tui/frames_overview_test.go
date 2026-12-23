@@ -133,13 +133,30 @@ func TestTheOverviewOpensWhatIsRead(t *testing.T) {
 func TestAFleetAtWorkIsOneList(t *testing.T) {
 	t.Parallel()
 	w := pageBusy()
+	evening := func(at *time.Time) *time.Time {
+		if at == nil {
+			return nil
+		}
+		later := at.Add(10 * time.Hour)
+		return &later
+	}
+	w.At = w.At.Add(10 * time.Hour)
+	for i := range w.Needs {
+		w.Needs[i].Since = evening(w.Needs[i].Since)
+	}
+	for i := range w.Fleets[0].Runs {
+		w.Fleets[0].Runs[i].Since = evening(w.Fleets[0].Runs[i].Since)
+	}
 	m := pageApp(t, w).Entering().OpenHere().Showing(w)
 	m.sawSettingsOf("acme", "skein.toml: 3 deny rules read the whole command line")
-	looked := time.Date(2026, 12, 10, 9, 42, 0, 0, time.Local)
+	looked := time.Date(2026, 12, 10, 19, 42, 0, 0, time.Local)
 	m.Update(sinceMsg{Since{Fleet: "acme", Looked: looked, Read: w.At, Failed: []Happened{{Agent: "api-lead", Reason: "start: no room", Start: true}}, Exited: []string{"api-fixer-2"}}})
+	m.Saving(allClean).Update(readMsg{})
+	m.seeWork(workMsg{fleet: "acme", work: allClean(t.Context(), "acme")})
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
-	uitest.Golden(t, "at-work-80", f)
+	uitest.Golden(t, "frame-3.2-80", f)
+	pageframe.Same(t, "3.2", f)
 	if strings.Contains(f, "Agents …") || strings.Contains(f, "Needs you") {
 		t.Errorf("the agents are listed twice over:\n%s", f)
 	}
@@ -280,7 +297,8 @@ func TestHowAFleetsStartEndedIsThePages(t *testing.T) {
 	f.Runs = []AtWork{{"hub", "working", &now}, {"steward", "idle", &now}, {"e2e", "idle", &now}}
 	m := startedPage(t, w, AgentDid{Agent: "hub", Result: AgentResumed}, AgentDid{Agent: "steward", Result: AgentStarted}, AgentDid{Agent: "e2e"})
 	frame := pageDraws(m)
-	uitest.Golden(t, "started-80", frame) // the page's 1.4 but its Stop row
+	uitest.Golden(t, "frame-1.4-80", frame)
+	pageframe.Same(t, "1.4", frame)
 	has(t, inLine(frame), "✓ Started hub (it resumed its conversation), steward and e2e. Crashes restart until you stop it.", "› Talk to hub Superset, tab hub")
 	if pressed(m); len(m.hand.(*enteringHand).entered) != 1 {
 		t.Error("↵ does not go into hub's session")
@@ -303,5 +321,141 @@ func TestHowAFleetsStartEndedIsThePages(t *testing.T) {
 	m.act = 0
 	if pressed(m); m.Screen() != ScreenStarting || m.run.agent != "hub" {
 		t.Error("↵ does not try hub again")
+	}
+}
+
+// allClean is each agent of the page's fleet with its work saved, steward and
+// e2e with nowhere to push it.
+func allClean(context.Context, string) []Work {
+	none := 0
+	return []Work{
+		{"hub", &none, &none}, {"web-builder", &none, &none}, {"web-lead", &none, &none},
+		{"ops-designer", &none, &none}, {"e2e", &none, nil}, {"steward", &none, nil},
+	}
+}
+
+// Stopping a fleet is the agreed page's: the row says who would stay up, each
+// agent is down or finishing its turn, and the end says that nothing was lost,
+// or who still runs and why, with the choice that changes nothing first.
+//
+// What it costs when this fails: a person stops a fleet for the night and does
+// not learn that an agent with unsaved work still runs, or thinks work was lost.
+func TestStoppingAFleetIsThePages(t *testing.T) {
+	t.Parallel()
+	w := pageWorld()
+	ago := func(d time.Duration) *time.Time { at := w.At.Add(-d); return &at }
+	f := &w.Fleets[0]
+	f.Names, f.Keeps, f.Running, f.Off = []string{"hub", "web-builder", "web-lead", "ops-designer", "e2e", "steward"}, KeepsYes, 6, 22
+	f.Runs = []AtWork{{"hub", "working", ago(0)}, {"web-lead", "idle", ago(5 * time.Minute)}, {"ops-designer", "idle", ago(12 * time.Minute)}, {"e2e", "idle", ago(40 * time.Minute)}, {"steward", "idle", ago(2 * time.Hour)}, {"web-builder", "working", ago(2 * time.Minute)}}
+	full := *f
+	off := false
+	h := &enteringHand{recordingHand: recordingHand{dids: []Did{{OK: true, Says: "6 stood down clean"}, {OK: true}}}}
+	m := planned(pageApp(t, w).Acting(h).Opening(&oneAgent{}).Saving(allClean).OpenHere(), Soon{AtLogin: &off})
+	m.Reading(t.Context(), func(context.Context, bool) World { return w })
+	m.Showing(w)
+	m.seeWork(workMsg{fleet: "acme", work: allClean(t.Context(), "acme")})
+	pageDraws(m)
+	m.act = slices.IndexFunc(m.overPicks(), func(p overPick) bool { return p.act.stops })
+	frame := pageDraws(m)
+	uitest.Golden(t, "stop-row-80", frame) // the page's 6.1, whose list 3.2 replaced
+	pageframe.Same(t, "6.1", frame, "brand", "tabs", "title", "keys", "command")
+	has(t, inLine(frame), "› Stop acme stands 6 down; none has unsaved work")
+	cmd := pressed(m)
+	if cmd == nil {
+		t.Fatal("↵ does not stop the fleet")
+	}
+
+	w = pageWorld()
+	w.Fleets[0] = full
+	w.Fleets[0].Runs, w.Fleets[0].Running, w.Fleets[0].Off = full.Runs[5:], 1, 27
+	m.Update(worldMsg{world: w, counts: true})
+	frame = pageDraws(m)
+	uitest.Golden(t, "frame-6.2-80", frame)
+	pageframe.Same(t, "6.2", frame)
+	if pressed(m) != nil {
+		t.Error("a stop under way has a row to choose")
+	}
+	stopping := *m
+
+	ended := time.Date(2026, 12, 10, 19, 42, 0, 0, time.Local)
+	var down []AgentDid
+	for _, r := range full.Runs {
+		down = append(down, AgentDid{Agent: r.Agent, Result: AgentDown})
+	}
+	w = pageWorld()
+	w.Fleets[0].Log = false
+	m.sawSettingsOf("acme", w.Fleets[0].Warnings...)
+	m.Update(fleetStopMsg{fleet: "acme", did: Did{OK: true, Agents: down}, at: ended})
+	m.Update(worldMsg{world: w, counts: true})
+	m.Update(m.readSoonNow(t))
+	frame = pageDraws(m)
+	uitest.Golden(t, "frame-6.3-80", frame)
+	pageframe.Same(t, "6.3", frame)
+
+	m = &stopping
+	down[5] = AgentDid{Agent: "web-builder", Result: AgentKept, Why: "can't push: origin refused it (no write access to the repo)"}
+	w = pageWorld()
+	w.Fleets[0] = full
+	w.Fleets[0].Runs, w.Fleets[0].Running, w.Fleets[0].Off, w.Fleets[0].NeedsYou = full.Runs[5:], 1, 27, 1
+	m.Update(fleetStopMsg{fleet: "acme", did: Did{Says: "1 refused", Agents: down}, at: ended})
+	m.Update(worldMsg{world: w, counts: true})
+	m.Update(talkMsg{read: AgentRead{Fleet: "acme", Name: "web-builder", In: "Superset", Read: true}})
+	frame = pageDraws(m)
+	uitest.Golden(t, "frame-6.4-80", frame)
+	pageframe.Same(t, "6.4", frame)
+	if pressed(m); m.Screen() != ScreenFleet || len(m.stopKept(w.Fleets[0])) > 0 || len(h.ran) > 0 {
+		t.Errorf("leaving it running does something: %q", h.ran)
+	}
+}
+
+// The Stop row never says that work is saved where it was not read, and says
+// who would stay up.
+//
+// What it costs when this fails: a person stops a fleet on the word that all is
+// saved, from a reading nobody made (R5).
+func TestTheStopRowSaysWhatWasRead(t *testing.T) {
+	t.Parallel()
+	none, two := 0, 2
+	f := Fleet{Name: "acme", Read: true, Running: 3, Runs: []AtWork{{Agent: "hub"}, {Agent: "web"}, {Agent: "e2e"}}}
+	for want, work := range map[string][]Work{
+		"stands 3 down":                                  nil,
+		"stands 3 down; none has unsaved work":           {{"hub", &none, &none}, {"web", &none, nil}, {"e2e", &none, &none}},
+		"stands 3 down; the work of 1 was not read":      {{"hub", &none, &none}, {"web", nil, nil}, {"e2e", &none, &none}},
+		"stands 2 down; 1 has unsaved work and stays up": {{"hub", &none, &two}, {"web", nil, nil}, {"e2e", &none, &none}},
+		"stands 1 down; 2 have unsaved work and stay up": {{"hub", &none, &two}, {"web", &two, nil}, {"e2e", &none, &none}},
+	} {
+		m := New(pageLook()).Saving(allClean)
+		m.work.fleet = "acme"
+		m.seeWork(workMsg{fleet: "acme", work: work})
+		if got := m.stopSays(f); got != want {
+			t.Errorf("the row says %q, want %q", got, want)
+		}
+	}
+}
+
+// When the row under the selection goes, the selection never comes to stand on
+// Stop, whose ↵ stops the fleet with no other question.
+//
+// What it costs when this fails: an agent ends as a person presses ↵ on it, and
+// the whole fleet stands down.
+func TestTheSelectionNeverDriftsOntoStop(t *testing.T) {
+	t.Parallel()
+	world := func(runs ...string) World {
+		w := pageWorld()
+		f := &w.Fleets[0]
+		f.Agents, f.Running, f.Off = len(runs), len(runs), 0
+		for _, a := range runs {
+			f.Runs = append(f.Runs, AtWork{Agent: a, State: "idle"})
+		}
+		return w
+	}
+	m := pageApp(t, world("hub", "web")).OpenHere().Showing(world("hub", "web"))
+	pageDraws(m, "down")
+	if p, _ := m.overOn(); p.run != "web" {
+		t.Fatalf("the selection is on %+v", p)
+	}
+	m.Showing(world("hub"))
+	if p, _ := m.overOn(); p.run != "hub" {
+		t.Errorf("web went, and the selection is on %+v", p)
 	}
 }
