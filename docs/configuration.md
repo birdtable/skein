@@ -823,6 +823,13 @@ A round that failed, or that could not read Claude's session list, is made
 again a minute later, then after twice as long each time, 10 minutes at the
 most, until one reads it.
 
+A round starts 5 seconds after the last one ended at the soonest. After a
+round that took long the wait is twice as long as it took, 30 seconds at the
+most, and what happened meanwhile is one round. A command never waits for it,
+and three things end it: a message kept for an agent, an agent `skein agent
+send` paused to resume it with its notes, and a turn that ends in an agent
+asked to stand down. `skein engine` says each fleet's wait.
+
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent
 that went down with its work unfinished. machine.toml's `[engine]

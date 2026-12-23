@@ -1,0 +1,7 @@
+body: |-
+  - A big fleet's rounds no longer run back to back. After a round that took long the Engine waits
+    twice as long as it took, thirty seconds at the most, and the turns that ended meanwhile are read
+    in one round. A command, a message kept for an agent and the end of a stand-down don't wait for
+    it. A round that is quick is followed after five seconds, as before. `skein engine` says how long
+    each fleet's loop waits (`round_gap_s` in `--json`).
+time: 2026-12-23T20:57:00Z
