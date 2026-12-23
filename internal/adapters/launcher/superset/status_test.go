@@ -65,7 +65,7 @@ const hookLine = `[ -n "$SUPERSET_HOME_DIR" ] && [ -x "$SUPERSET_HOME_DIR/hooks/
 func TestSupersetIsToldTheStateAndNeverTheSession(t *testing.T) {
 	t.Parallel()
 	home, _ := supersetHome(t)
-	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2")
+	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestSupersetIsToldTheStateAndNeverTheSession(t *testing.T) {
 func TestAnAgentsSupersetKeepsItsLogin(t *testing.T) {
 	t.Parallel()
 	home, bin := supersetHome(t)
-	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2")
+	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ echo "ours=$SUPERSET_HOME_DIR"`)
 // runs all the same, with no name the hook looks for.
 func TestAnAgentRunsWhereSupersetHasNoHook(t *testing.T) {
 	t.Parallel()
-	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2")
+	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestAnAgentRunsWhereSupersetHasNoHook(t *testing.T) {
 func TestALoginWrittenInTheAgentsFolderIsKept(t *testing.T) {
 	t.Parallel()
 	home, _ := supersetHome(t)
-	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2")
+	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2", "")
 	if err != nil {
 		t.Fatal(err)
 	}

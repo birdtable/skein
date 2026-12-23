@@ -41,9 +41,9 @@ type Launcher struct {
 	// Records is skein's state folder. Each workspace skein made has a
 	// record at <Records>/<project>/superset/<agent>.json.
 	Records string
-	// Env is the environment the sessions inherit from skein's own, as a
-	// tmux server's sessions do: Superset's terminal is the person's login
-	// shell, which knows none of it. nil is os.Getenv.
+	// Env is the environment the sessions inherit, as a tmux server's
+	// sessions do: Superset's terminal is the person's login shell, which
+	// knows none of it. nil is the one the start's context carries.
 	Env func(string) string
 	// Folder is the folder a start of agent would run in now, from the
 	// roster, "" for an agent the roster does not name. nil names none.
@@ -214,11 +214,11 @@ func (s *Launcher) projectID(ctx context.Context, project string) (string, error
 func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
 	defer s.forgetSeen()
 	// the line goes first: one a shell cannot carry makes no workspace
-	script, err := s.agentScript(project, agent)
+	script, err := s.agentScript(project, agent, foundProgram(ctx))
 	if err != nil {
 		script = "" // the agent runs, and Superset shows no state for it
 	}
-	line, err := s.line(c, script)
+	line, err := s.line(ctx, c, script)
 	if err != nil {
 		return spec.Handle{}, fmt.Errorf("the session's command for Superset: %w", err)
 	}

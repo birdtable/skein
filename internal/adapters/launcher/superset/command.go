@@ -1,8 +1,9 @@
 package superset
 
 import (
+	"context"
+	"fmt"
 	"maps"
-	"os"
 	"slices"
 
 	"github.com/birdtable/go-shell/shell"
@@ -16,8 +17,8 @@ import (
 // every variable of the command (SKEIN_PROJECT, SKEIN_AGENT and the rest), so a
 // Superset agent has its hooks and its binding as a tmux one does.
 
-// inherited are the variables a session takes from skein's own
-// environment, set or unset, as it would from a tmux server skein started:
+// inherited are the variables a session takes from the environment its start
+// carries, its fleet's where the Engine starts it, set or unset, as it would from a tmux server skein started:
 // where claude and skein are found, and skein's folders, so its hooks write
 // where skein reads. The temporary folder is the agent's own, in the
 // command. The terminal is the person's
@@ -27,8 +28,8 @@ func inherited() []string {
 }
 
 // line is c as the one shell line --command takes: exec, so the terminal
-// ends when the session does, then env with skein's environment and c's.
-// What skein has unset is unset (-u), CLAUDE_CONFIG_DIR among them unless c
+// ends when the session does, then env with the start's environment and c's.
+// What the start has unset is unset (-u), CLAUDE_CONFIG_DIR among them unless c
 // sets it, since the person's shell may export another account's.
 // script is the one the agent is started through (status.go); with "" the names
 // Superset's hook finds its terminal by are unset here, and it shows no state.
@@ -36,10 +37,14 @@ func inherited() []string {
 // that shell's.
 // An argv a shell line cannot carry, a newline, a NUL or a rune that does not
 // show, is refused, and nothing runs.
-func (s *Launcher) line(c spec.Command, script string) (string, error) {
+func (s *Launcher) line(ctx context.Context, c spec.Command, script string) (string, error) {
 	get := s.Env
 	if get == nil {
-		get = os.Getenv //nolint:forbidigo // the default reader of skein's own environment, nil in a test; moved here unchanged
+		e, err := unwrapped(ctx)
+		if err != nil {
+			return "", fmt.Errorf("the environment the session starts in: %w", err)
+		}
+		get = e.Get
 	}
 	env := map[string]string{}
 	var unset []string
