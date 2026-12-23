@@ -15,8 +15,10 @@ import (
 	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // A start file, run by this system's own shell, gives its program the
@@ -45,7 +47,7 @@ func runsOnce(t *testing.T, d shell.Dialect) {
 	l := &Launcher{Records: isolate.TempDir(t), Env: func(string) string { return "" }}
 	c := spec.Command{Argv: append([]string{self, helperArg, out}, hard()...), Dir: isolate.TempDir(t),
 		Env: map[string]string{"SKEIN_AGENT": "builder 2 & 100% <it's>"}}
-	text, err := l.script(d, c)
+	text, err := l.script(t.Context(), d, c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +159,7 @@ func helperProgram(args []string) int {
 func TestAStartFileCarriesSkeinsFolders(t *testing.T) {
 	t.Parallel()
 	l := &Launcher{Env: func(k string) string { return "/skein/" + k }}
-	env, err := l.environment(spec.Command{Env: map[string]string{"PATH": "/own"}})
+	env, err := l.environment(t.Context(), spec.Command{Env: map[string]string{"PATH": "/own"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,6 +170,44 @@ func TestAStartFileCarriesSkeinsFolders(t *testing.T) {
 	}
 	if env["PATH"] != "/own" {
 		t.Errorf("PATH is %q, want the command's", env["PATH"])
+	}
+}
+
+// A start the Engine makes carries its fleet's environment, and the session,
+// the lookup of orca and orca itself take that one, not the Engine's own.
+//
+// What it costs when this fails: an agent the Engine starts gets the Engine's
+// PATH, home and temporary folder, or orca is not found and nothing starts.
+func TestAStartTakesItsFleetsEnvironment(t *testing.T) {
+	t.Parallel()
+	bin, dir := isolate.TempDir(t), isolate.TempDir(t)
+	fake := standin.Place(t, bin, program)
+	vars := []string{"PATH=" + bin}
+	for _, k := range appdirs.Vars() {
+		vars = append(vars, k+"=/fleet/"+k)
+	}
+	env, err := (&Launcher{}).environment(environ.With(t.Context(), "", vars), spec.Command{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range vars {
+		if k, v, _ := strings.Cut(kv, "="); env[k] != v {
+			t.Errorf("the session's %s is %q, want the fleet's, %q", k, env[k], v)
+		}
+	}
+	e, err := environ.From(environ.With(t.Context(), "", vars))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, err := onPath(e); err != nil || !strings.EqualFold(p, fake) {
+		t.Errorf("orca is %q (%v), want the one on the fleet's PATH, %q", p, err, fake)
+	}
+	ctx := environ.With(t.Context(), "", append(vars, "SKEIN_ORCA="+fake, "SKEIN_FAKE_ORCA_DIR="+dir))
+	if out, err := Exec(ctx, []string{program, "terminal", "list", "--json"}); err != nil {
+		t.Fatalf("orca did not run in the fleet's environment: %v\n%s", err, out)
+	}
+	if n := calls(t, dir, "terminal"); n != 1 {
+		t.Errorf("orca read %d calls in the fleet's folder, want 1", n)
 	}
 }
 
@@ -186,7 +226,7 @@ func TestAStartFileRefusesWhatItCannotCarry(t *testing.T) {
 		"no such name": {Argv: []string{"claude"}, Env: map[string]string{"A B": "x"}},
 	} {
 		for _, d := range []shell.Dialect{shell.Cmd, shell.POSIX} {
-			text, err := l.script(d, c)
+			text, err := l.script(t.Context(), d, c)
 			switch {
 			case name == cmdAlone && d != shell.Cmd:
 				if err != nil {
