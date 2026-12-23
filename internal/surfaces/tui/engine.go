@@ -22,14 +22,16 @@ type engineStart struct {
 	doing, up bool
 	told      string
 	of        string // the fleet it started, until the fleets are read again
+	reads     string // the row of This computer it was started to read, "" for none
 }
 
 // engineMsg is how the Engine's start ended, when, and how long it took.
 type engineMsg struct {
-	of   string // the fleet it was run for, "" for the Engine alone
-	did  Did
-	at   time.Time
-	took time.Duration
+	of    string // the fleet it was run for, "" for the Engine alone
+	reads string // the row of This computer it was run to read, "" for none
+	did   Did
+	at    time.Time
+	took  time.Duration
 }
 
 // flagApply is the flag that makes a command do what it said it would (R1).
@@ -82,11 +84,17 @@ func (m *Model) startEngine() tea.Cmd {
 		of = m.fleet
 	}
 	m.engine = engineStart{doing: true}
-	hand, ctx, line := m.hand, m.ctx, m.topLine()
+	return m.runEngine(engineMsg{of: of}, m.topLine())
+}
+
+// runEngine runs line, a start, and hands on how it ended in msg.
+func (m *Model) runEngine(msg engineMsg, line []string) tea.Cmd {
+	hand, ctx := m.hand, m.ctx
 	return func() tea.Msg {
 		began := time.Now()
-		did := hand.Run(ctx, line)
-		return engineMsg{of: of, did: did, at: time.Now(), took: time.Since(began)}
+		msg.did = hand.Run(ctx, line)
+		msg.at, msg.took = time.Now(), time.Since(began)
+		return msg
 	}
 }
 
@@ -94,6 +102,9 @@ func (m *Model) startEngine() tea.Cmd {
 func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 	if msg.of != "" {
 		return m.startedFleet(msg)
+	}
+	if msg.reads != "" {
+		return m.startedToRead(msg)
 	}
 	rest, up := strings.CutPrefix(msg.did.Says, "the Engine is up")
 	switch {
@@ -143,7 +154,7 @@ func wasDown(from, to time.Time) string {
 // stops.
 func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
-	if m.engine.told != "" && (!m.engine.up || m.engineRow() == 0) {
+	if m.engine.told != "" && m.engine.reads == "" && (!m.engine.up || m.engineRow() == 0) {
 		rows = m.wrap(m.engine.told, false)
 	}
 	switch {

@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -9,9 +11,11 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/tui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // pageText is p's lines, a line each.
@@ -230,6 +234,28 @@ func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
 			if text := pageText(r.Page); !strings.Contains(text, w) {
 				t.Errorf("%s: the page lacks %q:\n%s", name, w, text)
 			}
+		}
+	}
+}
+
+// Only a Data row unread for want of an Engine is one that a start of it
+// reads: any other error is said and offers no start.
+//
+// What it costs when this fails: ↵ on Data opens nothing with the Engine down,
+// or starts an Engine that already runs.
+func TestDataIsStartedForOnlyWhereTheEngineIsDown(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineSizes
+	was := EngineSizes
+	t.Cleanup(func() { EngineSizes = was })
+	for _, c := range []struct {
+		err    error
+		starts bool
+	}{{fmt.Errorf("sizes: %w", spec.ErrEngineDown), true}, {errors.New("its database is locked"), false}} {
+		EngineSizes = func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
+			return func(context.Context, time.Time) ([]spec.DatabaseSize, error) { return nil, c.err }
+		}
+		s := &appSource{d: paths.Dirs{State: isolate.TempDir(t)}}
+		if r := s.dataRow(t.Context(), time.Now()); r.Unread == "" || r.Starts != c.starts {
+			t.Errorf("%v: %+v, want it unread and started for %v", c.err, r, c.starts)
 		}
 	}
 }

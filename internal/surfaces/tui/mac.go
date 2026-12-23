@@ -32,6 +32,9 @@ type MacRow struct {
 	// Down is the Engine's row while it isn't running, whose words, and those
 	// its page opens on, are what of the world needs it.
 	Down bool
+	// Starts is a row unread only because the Engine isn't running, which ↵
+	// starts to read it.
+	Starts bool
 }
 
 // A MacPage is what a row of This computer opens: what the top edge says, its
@@ -234,13 +237,7 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 	title = macTitle + " › " + m.macPage
 	p := m.page()
 	if p == nil {
-		why := wordUnread
-		for _, r := range m.macShown() {
-			if r.Name == m.macPage && r.Unread != "" {
-				why = wordUnread + ": " + r.Unread
-			}
-		}
-		return title, "", m.wrap(why, true)
+		return title, "", m.unreadRows()
 	}
 	rows = m.pageRows(p)
 	if !m.pageOn() {
@@ -266,7 +263,7 @@ func (m *Model) macScopes() []keys.Scope {
 	out := []keys.Scope{keys.Fleet, keys.All}
 	if m.macOn() != "" {
 		out = append(out, keys.Rows)
-		if m.macPageOn() != "" {
+		if m.macPageOn() != "" || m.macStartsOn() != "" {
 			out = append(out, keys.Move)
 		}
 	} else if m.pageOver() > 0 {
@@ -300,6 +297,8 @@ func (m *Model) macKeys() []widgets.Key {
 		out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, move}
 		if m.macPageOn() != "" {
 			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
+		} else if m.macStartsOn() != "" {
+			out = append(out, widgets.Key{Cap: "↵", Words: "start the Engine and open"})
 		}
 		return out
 	}
@@ -308,7 +307,7 @@ func (m *Model) macKeys() []widgets.Key {
 
 // pageRows is p's lines as the panel draws them.
 func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
-	var rows []widgets.PanelRow
+	rows := m.readRows()
 	for _, l := range p.Lines {
 		if l.Start {
 			if e := m.engineRows(true); len(e) > 0 {
