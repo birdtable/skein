@@ -53,6 +53,7 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 		return code
 	}
 	f := t.Formation
+	ui.Fleet.Store(f.Project)
 	if why := addRefusal(t, o); why != "" {
 		return ending.As(ending.Usage, ui.Die("%s", why))
 	}

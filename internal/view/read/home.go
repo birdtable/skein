@@ -77,27 +77,14 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 	beats, tok, toks := 0, int64(0), false
 	day := w.now.Truncate(24 * time.Hour)
 	accts := map[string]bool{}
-	working, unknown, queued, off, read := 0, 0, 0, 0, false
+	count := p.count(snap.Agents[:len(p.agents)]) // the declared agents come first, in roster order
+	working, read := 0, false
 	for i, ag := range p.agents {
-		a := snap.Agents[i] // the declared agents come first, in roster order
-		switch g, _ := contract.GroupOf(contract.State(a.State)); g {
-		case contract.GroupRunning:
-			s.Running++
-		case contract.GroupQueued:
-			queued++
-		case contract.GroupOff:
-			off++
-		case contract.GroupDown:
-			s.Failed++
-		}
+		a := snap.Agents[i]
 		// An unknown state is not counted as not working, since unread is not
 		// idle; when no
 		// agent's was read, the count is unread.
-		if a.State == string(contract.Unknown) {
-			unknown++
-		} else {
-			read = true
-		}
+		read = read || a.State != string(contract.Unknown)
 		if a.State == string(contract.Working) {
 			working++
 		}
@@ -119,7 +106,8 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 			}
 		}
 	}
-	s.Unread, s.Queued, s.Off = new(unknown), new(queued), new(off)
+	s.Running, s.Failed, s.NeedsYou = count.Running, count.Down, count.NeedsYou
+	s.Unread, s.Queued, s.Off = new(count.Unread), new(count.Queued), new(count.Off)
 	if read || len(p.agents) == 0 {
 		s.Working = ptr(working)
 	}
@@ -129,7 +117,7 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 	if toks {
 		s.TokensToday = ptr(tok)
 	}
-	s.NeedsYou, s.Accounts, s.Resources, s.Phase = len(snap.NeedsYou), sorted(accts), snap.Usage, snap.Phase
+	s.Accounts, s.Resources, s.Phase = sorted(accts), snap.Usage, snap.Phase
 	return snap
 }
 

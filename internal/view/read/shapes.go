@@ -235,14 +235,7 @@ func (p *project) common(live bool) []api.Unread {
 func needsYou(project string, agents []api.Agent, heldBy func(name string) string) []api.NeedsYou {
 	out := []api.NeedsYou{}
 	for _, a := range agents {
-		seen := contract.Seen{State: contract.State(a.State)}
-		if len(a.Annotate) > 0 {
-			seen.WaitingFor = a.Annotate[0]
-		}
-		if seen.State == contract.Queued {
-			seen.HeldBy = heldBy(a.Name)
-		}
-		need, ok := contract.NeedFor(seen)
+		need, ok := contract.NeedFor(seenOf(a, heldBy))
 		if !ok {
 			continue
 		}
@@ -254,6 +247,34 @@ func needsYou(project string, agents []api.Agent, heldBy func(name string) strin
 	}
 	sortNeeds(out)
 	return out
+}
+
+// seenOf is a as contract.NeedFor and contract.Tally read it, but for a
+// stalled slot, which no agent's state says.
+func seenOf(a api.Agent, heldBy func(name string) string) contract.Seen {
+	seen := contract.Seen{State: contract.State(a.State)}
+	if len(a.Annotate) > 0 {
+		seen.WaitingFor = a.Annotate[0]
+	}
+	if seen.State == contract.Queued {
+		seen.HeldBy = heldBy(a.Name)
+	}
+	return seen
+}
+
+// count is the project's count line, contract.Tally's over its declared
+// agents: an agent with two needs counts once, and the notices to the operator,
+// which the list holds, are no agent's and not counted.
+func (p *project) count(declared []api.Agent) contract.Count {
+	seen := make([]contract.Seen, 0, len(declared))
+	for _, a := range declared {
+		s := seenOf(a, p.heldBy)
+		for _, slot := range p.w.stalledSlots().slots {
+			s.Stalled = s.Stalled || slot.Holder.Project == p.f.Project && slot.Holder.Agent == a.Name
+		}
+		seen = append(seen, s)
+	}
+	return contract.Tally(seen, errors.Is(p.hooksErr, spec.ErrEngineDown))
 }
 
 // engineDown adds the fleet's item for an Engine that is down, read from

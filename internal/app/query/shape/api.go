@@ -134,8 +134,11 @@ type ProjectSummary struct {
 	Status string `json:"status"` // ok, missing, renamed, unregistered
 	Phase  *Phase `json:"phase"`
 	// Running and Total are agents running and declared.
-	Running  int `json:"running"`
-	Total    int `json:"total"`
+	Running int `json:"running"`
+	Total   int `json:"total"`
+	// NeedsYou is the count line's (contract.Tally): the agents that need a
+	// person, and the Engine where it is down. Home's list may be longer, by an
+	// agent's second need and by the notices item.
 	NeedsYou int `json:"needsYou"`
 	Failed   int `json:"failed"` // stopped unexpectedly
 	// Unread is the declared agents whose state was not read: in none of the
