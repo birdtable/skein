@@ -315,7 +315,8 @@ func (c *Crew) sendWorld(ctx context.Context) (Snapshot, error) {
 // worldIn is the world got keeps: false for none, one a Command outdated, and
 // one that does not decode.
 func worldIn(got spec.EngineReading) (s Snapshot, ok bool) {
-	return s, !got.None && !got.Stale && len(got.World) > 0 && json.Unmarshal(got.World, &s) == nil
+	ok = !got.None && !got.Stale && len(got.World) > 0 && json.Unmarshal(got.World, &s) == nil
+	return s, ok // after the decode: Go leaves open whether one return reads s before it
 }
 
 // sendWorld is the world a send plans from: the Engine's reading's, where the
