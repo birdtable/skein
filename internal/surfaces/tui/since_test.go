@@ -60,7 +60,7 @@ func TestTheOverviewSaysWhatHappenedSinceYouLastLooked(t *testing.T) {
 		t.Errorf("a reading that failed is not said:\n%s", f)
 	}
 	f = strings.Join(strings.Fields(draw(Since{Fleet: "acme", Why: "not owned", NotOwned: true})), " ")
-	if !strings.Contains(f, "isn't kept: skein hasn't started this fleet here. Run skein fleet start in ") || strings.Contains(f, "not owned") {
+	if !strings.Contains(f, "isn't kept: skein isn't looking after this fleet. Run skein fleet start in ") || strings.Contains(f, "not owned") {
 		t.Errorf("a fleet the Engine does not own is not said in plain words:\n%s", f)
 	}
 }
