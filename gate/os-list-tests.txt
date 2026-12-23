@@ -101,7 +101,6 @@
 4 internal/adapters/proc/table_test.go
 2 internal/adapters/proc/table_windows_test.go
 1 internal/adapters/runtime/claude/accept_test.go
-13 internal/adapters/runtime/claude/envfile_test.go
 9 internal/adapters/runtime/claude/floor_test.go
 2 internal/adapters/runtime/claude/nowait_test.go
 1 internal/adapters/runtime/claude/plugin/manifest_test.go
