@@ -210,7 +210,7 @@ func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...
 	// the operator, a person, lists every sender's held notes, and may withdraw any
 	r := run("agent", "send", "builder", "--held", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), a) || !strings.Contains(r.Out(), b) || !strings.Contains(r.Out(), "send-1ead0001") ||
-		!strings.Contains(r.Out(), "3 note(s) held for builder that operator may withdraw") {
+		!strings.Contains(r.Out(), "3 notes held for builder, 3 of which operator may withdraw") {
 		t.Errorf("the operator's --held: exit %d, want %s, %s and the lead's:\n%s", r.Code, a, b, r.Out())
 	}
 	// an agent lists the notes it sent, and no other sender's
@@ -221,7 +221,7 @@ func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...
 	asLead["SKEIN_AGENT"] = "lead"
 	l := clitest.RunIn(t, dir, asLead, "agent", "send", "builder", "--held", "--dry-run")
 	if l.Code != 0 || strings.Contains(l.Out(), a) || strings.Contains(l.Out(), b) || !strings.Contains(l.Out(), "send-1ead0001") ||
-		!strings.Contains(l.Out(), "1 note(s) held for builder that lead may withdraw") {
+		!strings.Contains(l.Out(), "3 notes held for builder, 1 of which lead may withdraw") {
 		t.Errorf("the lead's --held: exit %d, want its own note alone:\n%s", l.Code, l.Out())
 	}
 }

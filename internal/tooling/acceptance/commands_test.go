@@ -46,8 +46,8 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		says string
 	}{
 		{nil, 0, "A project writes its agents down once"},
-		{[]string{"--help"}, 0, "start <name>"},
-		{[]string{"fleet", "show", "--help"}, 0, "skein agent"},
+		{[]string{"--help"}, 0, "skein fleet start"},
+		{[]string{"fleet", "show", "--help"}, 0, "skein fleet show --json"},
 		{[]string{"fleet", "check", "--file", acme(t)}, 0, "ok  3 agents, 2 teams, 2 kinds, depth 3"},
 		{[]string{"fleet", "check"}, ending.Code(ending.Failed), "skein.toml"},
 		{[]string{"agent", "start", "builder", "--dry-run"}, ending.Code(ending.NotReady), "skein.toml"},
@@ -60,9 +60,9 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"doctor", "--capacity", "mini", "--file", acme(t)}, ending.Code(ending.NotReady), "no machine.toml, so no profile to plan for"},
 		{[]string{"fleet", "show", "--json", "--file", acme(t)}, 0, `"schema": 1`},
 		{[]string{"sapwn"}, ending.Code(ending.Usage), `unknown command "sapwn"`},
-		{[]string{"sta"}, ending.Code(ending.Usage), "Did you mean start or status or stop?"},
-		{[]string{"stauts"}, ending.Code(ending.Usage), " status?"},
-		{[]string{"roster"}, ending.Code(ending.Usage), "Did you mean check?"},
+		{[]string{"sta"}, ending.Code(ending.Usage), " or agent start or "},
+		{[]string{"stauts"}, ending.Code(ending.Usage), "Did you mean agent or "},
+		{[]string{"roster"}, ending.Code(ending.Usage), "Did you mean fleet check?"},
 		{[]string{"agent", "start", "--dry-run"}, ending.Code(ending.Usage), "accepts 1 arg"},
 		{[]string{"fleet", "show", "--nope"}, ending.Code(ending.Usage), "unknown flag: --nope"},
 		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release

@@ -3,6 +3,7 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,8 +12,8 @@ import (
 
 // #131: the dispatch skill's send line, with its placeholders filled in,
 // runs through the binary against the fake tmux: it starts a sleeping agent
-// with the issue's url as its first prompt, and writes nothing without
-// --apply.
+// with the issue's url as its first prompt, and under --dry-run posts and
+// starts nothing.
 //
 // What it costs when this fails: the skill tells a lead to run a line that
 // skein refuses, and the dispatch is lost at the first step.
@@ -46,7 +47,7 @@ func TestTheDispatchSkillsSendLineStartsTheAgentWithTheIssueUrl(t *testing.T) {
 	}
 	url := "https://github.com/me/tidy/issues/41"
 	args := strings.Fields(strings.NewReplacer("<agent>", "builder", "<issue url>", url).Replace(line))[1:]
-	dry := run(args[:len(args)-1]...)
+	dry := run(append(slices.Clone(args[:len(args)-1]), "--dry-run")...)
 	if dry.Code != 0 || !strings.Contains(dry.Out(), "would post") || strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry send: exit %d:\n%s\n%s", dry.Code, dry.Out(), calls(t, env))
 	}

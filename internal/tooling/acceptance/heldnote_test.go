@@ -70,8 +70,8 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 	hold("send-aaaa0001", "hub", "62 is yours", "me/tidy#62", "open|v1", 10*time.Minute)
 	setIssue("closed", "v1")
 	r := run("agent", "send", "--held", "builder", "--dry-run")
-	if !strings.Contains(r.Out(), "would drop the note send-aaaa0001") || starts() != 0 {
-		t.Fatalf("a dry release: exit %d:\n%s", r.Code, r.Out())
+	if r.Code != 0 || !strings.Contains(r.Out(), "send-aaaa0001") || !strings.Contains(r.Out(), "1 note held for builder") || starts() != 0 {
+		t.Fatalf("a dry release, which lists the note: exit %d:\n%s", r.Code, r.Out())
 	}
 	r = run("agent", "send", "--held", "builder", "--apply")
 	dropped(r.Out(), "send-aaaa0001")

@@ -94,7 +94,7 @@ func TestParkReleaseAndOpenAreRows(t *testing.T) {
 
 func parkIdle(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	r := run("agent", "pause", "builder", "--apply")
-	if r.Code != 0 || !strings.Contains(r.Out(), "builder is parked") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "builder is paused") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
 	if !strings.Contains(calls(t, env), "kill-session -t =tidy_builder") {

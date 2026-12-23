@@ -64,8 +64,8 @@ func TestALauncherThisBuildDoesNotHaveIsRefusedAndAnOldTableBlocksNothing(t *tes
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			run := launcherMachine(t, files)
-			for _, cmd := range []string{"fleet", "check", "plan"} {
-				if r := run(cmd); r.Code == 0 || !strings.Contains(flat(r.Out()), refused) {
+			for _, cmd := range [][]string{{"fleet", "check"}, {"fleet", "start", "-n"}} {
+				if r := run(cmd...); r.Code == 0 || !strings.Contains(flat(r.Out()), refused) {
 					t.Errorf("%s: exit %d, want refused with %q:\n%s", cmd, r.Code, refused, r.Out())
 				}
 			}
