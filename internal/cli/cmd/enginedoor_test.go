@@ -218,6 +218,22 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		}
 		says(t, "no unit", out, "started skein-engine as process 42, and start at login is off: skein engine enable turns it on", "skein engine stop stops it")
 	})
+	// engine enable on macOS writes the unit and loads nothing, so until the
+	// next login a start is by hand. It never tells a person who just turned
+	// start at login on that it is off.
+	t.Run("on from the next login", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		door, unit := &fakeDoor{}, &fakeEngineUnit{job: spec.ServiceJob{Enabled: true}}
+		ran := programHere(t, door, nil)
+		out, got, down := run(t, door, unit, false)
+		if got == nil || down != nil || unit.starts != 0 || len(*ran) != 1 {
+			t.Errorf("a unit not loaded: door %v, down %v, %d unit starts, programs run %v, want the program once", got, down, unit.starts, *ran)
+		}
+		says(t, "a unit not loaded", out, "is started by dev.skein.engine only from the next login",
+			"started skein-engine as process 42, and start at login is on, from the next login; skein engine stop stops it")
+		if strings.Contains(out, "start at login is off") || strings.Contains(out, "no login service") {
+			t.Errorf("start at login is on, and the start says it is not:\n%s", out)
+		}
+	})
 	t.Run("unit unread", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{stateErr: errors.New("launchctl: no session")}
 		_, got, down := run(t, &fakeDoor{}, unit, false)

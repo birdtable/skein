@@ -94,6 +94,9 @@ func loadedUnit(ctx context.Context) string {
 // program beside this skein, each said as a change through tell. It is the
 // program's run, none where the unit's service has it.
 func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted, error) {
+	// A unit engine enable wrote on macOS is loaded at the next login, so
+	// until then a start is by hand though start at login is on.
+	unit, login := "has no login service to start it", "start at login is off: "+enableLine()+" turns it on"
 	if l := launchd(); launchdHere && l != nil {
 		label := l.EngineLabel()
 		job, err := l.State(ctx, label)
@@ -107,19 +110,22 @@ func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted
 			}
 			return spec.EngineStarted{}, l.Start(ctx, label)
 		}
+		if job.Enabled {
+			unit, login = "is started by "+label+" only from the next login", "start at login is on, from the next login"
+		}
 	}
 	program, err := engineProgram()
 	if err != nil {
 		return spec.EngineStarted{}, err
 	}
-	tell.change("start %s  the Engine, which does not answer and has no login service to start it", program)
+	tell.change("start %s  the Engine, which does not answer and %s", program, unit)
 	if RunEngine == nil || d.State == "" {
 		return spec.EngineStarted{}, errors.New("this skein can't start a program, or has no state folder")
 	}
 	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
 	ran, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
 	if err == nil {
-		tell.note(fmt.Sprintf("started %s as process %d, and start at login is off: %s turns it on; %s stops it; it logs to %s", engine.Program, ran.PID, enableLine(), names.Expand(names.Tool+" engine stop"), log))
+		tell.note(fmt.Sprintf("started %s as process %d, and %s; %s stops it; it logs to %s", engine.Program, ran.PID, login, names.Expand(names.Tool+" engine stop"), log))
 	}
 	return ran, err
 }
