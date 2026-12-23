@@ -875,8 +875,8 @@ func sendCmd() *cobra.Command {
 	var body, ticket, withdraw, decides, opinion string
 	var held bool
 	c := acts(&cobra.Command{
-		Use:   names.Last(names.Send) + " <name> [<text>]",
-		Short: "Send a note to an agent, waking it if it sleeps, or deliver the ones held for it",
+		Use:   names.Last(names.Send) + " <name>... [<text>]",
+		Short: "Send a note to an agent or several, waking each that sleeps, or deliver the ones held",
 		Long: names.Expand(`Posts the note to the agent's inbox, from whoever runs it, and delivers it:
 through the hook of an agent that runs, or as the first
 prompt of one started or resumed for it, inside the checks on a start. A session
@@ -904,13 +904,25 @@ the agent's inbox and sends a note of its first line and where the rest is.
   skein {send} builder-2 "ticket 41 is yours"
   skein {send} designer --body-file brief.md
 
+Several names send the note to each on its own: one that is refused does not
+hold the others, each has its line, and the exit is the first one's that got no
+note, else the first one's that was not woken for it. The last word is the
+text, unless it is an agent of the roster: with names alone, the text is read
+from stdin, which has 10s to end. --body-file - waits for as long as it takes.
+With --body-file or --held every word is a name, and a last one that is no agent
+of the roster is refused, with nothing sent.
+
+  skein {send} builder-2 designer "the freeze is at noon"
+  git log -1 | skein {send} builder-2 designer
+
 A note about a ticket (its url in the text, or --ticket) is dropped, unread and
 with its sender told, once that ticket closes or moves to another milestone, and
 one held past the roster's held_note_ttl (12h unless it says) is dropped too. A
 newer note from the same sender about the same ticket replaces a held one.
 
---held posts nothing. With --dry-run it lists the notes held for the agent that
-you may take back, each with its id. Without, every note held for the agent is delivered, oldest first: an agent that
+--held posts nothing. With --dry-run it lists every note held for the agent,
+each with its id, marks the ones you may take back, and says what delivering
+them would do. Without, every note held for the agent is delivered, oldest first: an agent that
 runs has its hook nudged, and one that does not is started, or resumed where it
 has a conversation, with them as its first prompt, inside the checks on a start,
 and queued when there is no room. A stop holds an agent down: the notes wait
@@ -919,6 +931,7 @@ until {start} or {up}. The sender takes a held note back with --withdraw.
   skein {send} builder-2 "ticket 41 is yours" --ticket owner/repo#41
   skein {send} builder-2 --held --dry-run
   skein {send} builder-2 --held
+  skein {send} builder-2 designer --held
   skein {send} builder-2 --withdraw send-1a2b3c4d
 
 While the phase is unattended, a question that climbs to a person goes to the
@@ -930,23 +943,20 @@ agent's lead instead, with the line that answers it: the answer is the note, and
 			if held && (body != "" || withdraw != "") {
 				return errors.New("--held delivers the notes that wait and sends none of its own: leave the other flag out")
 			}
-			if body != "" || held || withdraw != "" {
+			if withdraw != "" {
 				return cobra.ExactArgs(1)(c, a)
 			}
-			return cobra.ExactArgs(2)(c, a)
+			return cobra.MinimumNArgs(1)(c, a)
 		},
 		RunE: func(c *cobra.Command, a []string) error {
-			o := cmd.SendOptions{File: file(c), Name: a[0], BodyFile: body, Ticket: ticket, Withdraw: withdraw, Held: held, Decides: decides, Opinion: opinion}
-			if len(a) > 1 {
-				o.Text = a[1]
-			}
+			o := cmd.SendOptions{File: file(c), Words: a, BodyFile: body, Ticket: ticket, Withdraw: withdraw, Held: held, Decides: decides, Opinion: opinion}
 			return exitErr(cmd.Send(o))
 		},
 	})
 	c.Flags().StringVar(&body, "body-file", "", "Send a long note from this file, - for stdin: kept beside the inbox, with a pointer note sent")
 	c.Flags().StringVar(&ticket, "ticket", "", "The ticket the note is about, its url or owner/repo#N: the note is dropped when it closes or moves (default: the first url in the text)")
 	c.Flags().StringVar(&withdraw, "withdraw", "", "Take back the held note with this id, one you sent")
-	c.Flags().BoolVar(&held, "held", false, "Deliver the notes held for the agent, waking it if it sleeps; with --dry-run, list the ones you may withdraw")
+	c.Flags().BoolVar(&held, "held", false, "Deliver the notes held for the agent, waking it if it sleeps; with --dry-run, list them and mark the ones you may withdraw")
 	c.Flags().StringVar(&decides, "decides", "", "The question the note answers, the key its note named: kept as that question's decision")
 	c.Flags().StringVar(&opinion, "opinion", "", "With --decides, the agent whose opinion the answer took")
 	return c

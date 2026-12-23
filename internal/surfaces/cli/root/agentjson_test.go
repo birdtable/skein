@@ -99,8 +99,12 @@ func TestARunNamesTheAgentItIsOf(t *testing.T) { //nolint:paralleltest // builds
 		"agent stop hub":                      "hub",
 		"agent stop hub builder-2":            "",
 		"agent pause hub":                     "hub",
-		"agent send hub hello":                "hub",
+		"agent send hub":                      "hub",
+		"agent send hub hello":                "", // the send tells it, once it has read the roster
+		"agent send hub builder-2":            "",
 		"agent send hub --body-file brief.md": "hub",
+		"agent send hub builder-2 noon":       "",
+		"agent send hub builder-2 --held":     "",
 		"agent send hub --held --dry-run":     "",
 		"agent send hub --held":               "hub",
 		"agent send hub --withdraw send-1a":   "",
@@ -194,7 +198,7 @@ func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:parallelt
 // stdout, and fails on that and not on the line skein would have told it of.
 func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for _, line := range []string{
-		"agent pause hub --nope --json", "agent pause --json --nope hub", "agent pause --json", "agent send hub --json=true", "fleet start --json --nope",
+		"agent pause hub --nope --json", "agent pause --json --nope hub", "agent pause --json", "agent send --json=true", "fleet start --json --nope",
 		"agent start a b c --json --account", "agent run --json",
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
