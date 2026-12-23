@@ -7,6 +7,7 @@ package github
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/textproto"
 	"slices"
@@ -75,6 +76,27 @@ func (a answer) usedUp(now time.Time, stderr string) (time.Time, bool) {
 		return now.Add(time.Minute), true
 	}
 	return time.Time{}, false
+}
+
+// mayAsk is why gh is not asked args at now: GitHub's limit is used up, or
+// the call's caller has no call left (forgelimit.Asking).
+func (r Reader) mayAsk(ctx context.Context, args []string, now time.Time) error {
+	if until, held := forgelimit.Until(r.StateDir, resource(args), now); held {
+		return &forgelimit.UsedUp{Resource: resource(args), Until: until}
+	}
+	return forgelimit.Ask(ctx)
+}
+
+// hold keeps the limit args met until until, and is "", or the words for one
+// that is not kept: the next call is asked, and GitHub refuses it again.
+func (r Reader) hold(args []string, now, until time.Time) string {
+	if r.StateDir == "" {
+		return ""
+	}
+	if err := forgelimit.Hold(r.StateDir, resource(args), now, until); err != nil {
+		return fmt.Sprintf(" (this is not kept, so the next call is asked too: %v)", err)
+	}
+	return ""
 }
 
 // resource is what GitHub counts a call of args under, where its answer

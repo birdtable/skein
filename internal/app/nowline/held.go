@@ -184,15 +184,15 @@ func Flush(ctx context.Context, forge spec.Forge, r Runs) (n int, err error) {
 	if len(held) == 0 {
 		return 0, err
 	}
-	t := r.turn()
-	if full := t.room(); full != nil {
+	ctx, t := r.turn(ctx)
+	if full := t.room(flushCalls(held)); full != nil {
 		return 0, errors.Join(err, full)
 	}
 	read := heads{}
 	batches, berr := r.batches(ctx, forge, held, read)
 	errs := []error{err, berr}
 	for _, b := range batches {
-		if full := t.room(); full != nil {
+		if full := t.room(writeCalls); full != nil {
 			errs = append(errs, full)
 			break
 		}
@@ -206,7 +206,7 @@ func Flush(ctx context.Context, forge spec.Forge, r Runs) (n int, err error) {
 		}
 		n += len(b.texts)
 	}
-	return n, errors.Join(append(errs, t.end())...)
+	return n, errors.Join(append(errs, t.err)...)
 }
 
 // batches is held by the file each line goes to, in the order held, each

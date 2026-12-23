@@ -195,8 +195,8 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 		c.Stdin = bytes.NewReader(stdin)
 	}
 	reader, now := readerOf(ctx), time.Now()
-	if until, held := forgelimit.Until(reader.StateDir, resource(args), now); held {
-		return nil, fmt.Errorf("gh was not asked to %s %s: %w", verb, what, &forgelimit.UsedUp{Resource: resource(args), Until: until})
+	if err := reader.mayAsk(ctx, args, now); err != nil {
+		return nil, fmt.Errorf("gh was not asked to %s %s: %w", verb, what, err)
 	}
 	was := versioned{}
 	if len(args) > 0 {
@@ -210,8 +210,9 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 	r, err := proc.Run(ctx, c)
 	a := answered(r.Stdout)
 	until, used := a.usedUp(now, string(r.Stderr))
+	var unkept string
 	if used {
-		_ = forgelimit.Hold(reader.StateDir, resource(args), now, until) //nolint:errcheck // not kept, the next call is asked and GitHub refuses it again
+		unkept = reader.hold(args, now, until)
 	}
 	var ended proc.Ended
 	switch {
@@ -224,7 +225,7 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 	case a.status == http.StatusNotModified && was.etag != "":
 		return was.body, nil
 	case r.Code != 0 && used:
-		return nil, fmt.Errorf("gh could not %s %s: %w: %s", verb, what, &forgelimit.UsedUp{Resource: resource(args), Until: until}, strings.TrimSpace(string(r.Stderr)))
+		return nil, fmt.Errorf("gh could not %s %s: %w%s: %s", verb, what, &forgelimit.UsedUp{Resource: resource(args), Until: until}, unkept, strings.TrimSpace(string(r.Stderr)))
 	case r.Code != 0 && len(r.Stderr) > 0:
 		return nil, fmt.Errorf("gh could not %s %s: %s", verb, what, strings.TrimSpace(string(r.Stderr)))
 	case r.Code != 0:

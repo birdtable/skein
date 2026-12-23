@@ -1,6 +1,7 @@
 package github
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -41,6 +42,30 @@ func routed(t *testing.T, routes map[string]ghAnswer) (asked func() []string) {
 			t.Fatal(err)
 		}
 		return strings.Split(strings.TrimSpace(string(b)), "\n")
+	}
+}
+
+// A caller that counts its calls (forgelimit.Asking) is asked before each one
+// starts, and a call it refuses never leaves the machine; its error is the
+// refusal, still one that passes where that is.
+//
+// What it costs when this fails: the run log's share of the hour is counted
+// after it is spent, or not at all.
+func TestACallItsCallerRefusesIsNotStarted(t *testing.T) { //nolint:paralleltest // serial: routed sets SKEIN_GH
+	asked := routed(t, map[string]ghAnswer{"api repos/acme/hq": {Out: `{"default_branch":"main"}`}})
+	room := 1
+	ctx := forgelimit.Asking(t.Context(), func(context.Context) error {
+		if room == 0 {
+			return spec.ErrRunLogTransient
+		}
+		room--
+		return nil
+	})
+	if _, err := New(isolate.TempDir(t)).RunLog(ctx, "acme/hq", testDayLog, ""); !errors.Is(err, spec.ErrRunLogTransient) {
+		t.Errorf("the refused call's error is %v, want the refusal", err)
+	}
+	if got := asked(); len(got) != 1 || room != 0 {
+		t.Errorf("gh was asked %d times, want the one call there was room for:\n%s", len(got), strings.Join(got, "\n"))
 	}
 }
 

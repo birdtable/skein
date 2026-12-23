@@ -107,10 +107,9 @@ func (l Line) Said(commit string) string {
 func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.Budget)
 	defer cancel()
-	t := r.turn()
-	defer func() { _ = t.end() }() //nolint:errcheck // a count not kept is a write more in the hour
+	ctx, t := r.turn(ctx)
 	r.catchUp(ctx, forge, t)
-	if full := t.room(); full != nil {
+	if full := t.room(lineCalls(a.Team)); full != nil {
 		l, err := Hold(r, a, full.Error())
 		if err != nil {
 			return l, "", fmt.Errorf("%w; and it could not be kept, so it is lost: %w", full, err)
@@ -136,10 +135,10 @@ func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, 
 // pause, before the line asked for: one the forge still fails on stays
 // kept, and ends the round, since the next would meet the same, as does an
 // hour with no room for it.
-func (r Runs) catchUp(ctx context.Context, forge spec.Forge, t turn) {
+func (r Runs) catchUp(ctx context.Context, forge spec.Forge, t *turn) {
 	lines, _ := r.Kept.Waiting() //nolint:errcheck // a file that does not read stays where it is; what is read is written
 	for _, held := range lines {
-		if t.room() != nil {
+		if t.room(lineCalls(held.Team)) != nil {
 			return
 		}
 		k := held // its file may be its team's, and what is let go is the line as kept

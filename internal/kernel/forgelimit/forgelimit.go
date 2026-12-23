@@ -7,6 +7,7 @@
 package forgelimit
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -48,6 +49,22 @@ func (u *UsedUp) Error() string { return Said(u.Until) }
 // Said is the limit in words.
 func Said(until time.Time) string {
 	return fmt.Sprintf("GitHub's limit for this login is used up, and skein asks nothing more of it until %s", until.UTC().Format("15:04:05Z"))
+}
+
+type askingKey struct{}
+
+// Asking is ctx whose every call of the forge asks ask first, as it is about
+// to start: an error of ask's is that call's, and it is not made.
+func Asking(ctx context.Context, ask func(context.Context) error) context.Context {
+	return context.WithValue(ctx, askingKey{}, ask)
+}
+
+// Ask is what a call of the forge asks as it starts: nil where it may.
+func Ask(ctx context.Context) error {
+	if ask, ok := ctx.Value(askingKey{}).(func(context.Context) error); ok {
+		return ask(ctx)
+	}
+	return nil
 }
 
 // file is resource's mark under state, "" where there is none to keep.
