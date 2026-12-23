@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The walk's disk reads a folder's entries and a link's text as
@@ -39,7 +41,7 @@ func TestDiskReadsEntriesAndALinksTextAsWritten(t *testing.T) {
 // group can write, or names every folder of a Windows PC.
 func TestSharedWriteReadsTheGroupsAndOthersWrite(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := isolate.TempDir(t)
 	for mode, want := range map[os.FileMode]bool{0o755: false, 0o700: false, 0o775: true, 0o757: true} {
 		if err := os.Chmod(dir, mode); err != nil {
 			t.Fatal(err)
