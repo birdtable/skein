@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -257,7 +258,8 @@ func writeKindFile(path, kind string) int {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return ui.Die("could not make %s: %v", config.KindsDir, err)
 	}
-	if err := writeNew(path, config.KindTemplate(kind)); err != nil {
+	starter, _ := config.Starter(kind) // nil where skein has none, and a blank file is written
+	if err := writeNew(path, roster.KindTemplate(kind, starter)); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(path), err)
 	}
 	return 0

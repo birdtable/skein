@@ -3,18 +3,9 @@ package config
 // The starter kinds, built into the binary by facts/roster/read and handed
 // over as bytes through spec.ConfigFiles: config puts each in the tree as
 // the built-in kind layer. A kinds/<kind>.toml of the same name replaces a
-// starter whole; a kinds/<kind>.md beside one adds its card. The file add
-// writes for a kind is here too.
+// starter whole; a kinds/<kind>.md beside one adds its card.
 
-import (
-	"fmt"
-	"slices"
-	"strings"
-
-	domainroster "github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/kernel/spec"
-)
+import "github.com/birdtable/skein/internal/kernel/spec"
 
 // Starter is the starter kind's file, as kinds/<kind>.toml would hold it,
 // and false when name is not one or no config files' reader is wired.
@@ -28,32 +19,3 @@ func Starter(name string) ([]byte, bool) {
 
 // starterShow is how config show names a starter: it is in no file.
 func starterShow(name string) string { return "skein's starter " + name }
-
-// blankKind is the kinds/<kind>.toml add writes for a kind with no starter:
-// every key it may set, commented, so a person fills in only what differs.
-func blankKind(name string) []byte {
-	var b strings.Builder
-	fmt.Fprintf(&b, "# The %s kind: what every %s agent runs with. Uncomment what differs from skein.toml's [defaults].\n", name, name)
-	var block strings.Builder
-	for _, k := range domainroster.Keys() {
-		if !slices.Contains(k.Levels, Kind) || k.KindOnly() {
-			continue
-		}
-		to := &b
-		if domainroster.IsRuntimeKey(k.Name) {
-			to = &block
-		}
-		fmt.Fprintf(to, "# %s =\n", k.Name)
-	}
-	fmt.Fprintf(&b, "\n[runtime.%s]\n%s", formation.Runtimes[0], block.String())
-	return []byte(b.String())
-}
-
-// KindTemplate is the file add writes for a kind the tree does not declare
-// in a file: the starter's, or a blank one.
-func KindTemplate(name string) []byte {
-	if b, ok := Starter(name); ok {
-		return b
-	}
-	return blankKind(name)
-}

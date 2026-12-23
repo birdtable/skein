@@ -1,7 +1,6 @@
 package config
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -56,18 +55,14 @@ func TestAStarterIsReplacedWholeAndNeverReachesABlock(t *testing.T) {
 	}
 }
 
-// The file add writes for a kind is the starter's own when the kind is one,
-// and a blank template listing the keys when it is not.
+// A name is a starter only where skein wrote one.
 //
-// What it costs when this fails: add writes a starter kind as an empty file,
-// or a new kind with no keys to start from.
-func TestAddWritesAKindsKeysOrItsStarter(t *testing.T) {
+// What it costs when this fails: add and the kinds' list offer a starter
+// that is in no file, or write a blank one over skein's own.
+func TestAStarterIsOneSkeinWrote(t *testing.T) {
 	t.Parallel()
-	if b, ok := Starter("builder"); !ok || string(KindTemplate("builder")) != string(b) {
-		t.Error("add does not write the starter's own file for a starter kind")
-	}
-	if !strings.Contains(string(KindTemplate("designer")), "# model =") {
-		t.Error("the blank template lists no keys")
+	if b, ok := Starter("builder"); !ok || len(b) == 0 {
+		t.Error("the builder's starter is not there")
 	}
 	if _, ok := Starter("orchestrator"); ok {
 		t.Error("a starter nobody wrote")
