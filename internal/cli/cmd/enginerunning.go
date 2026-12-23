@@ -6,6 +6,7 @@ package cmd
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
@@ -20,8 +21,9 @@ import (
 )
 
 // machineFleets is owned and then each registered project the Engine does
-// not keep, by its file. A registered project whose file does not open
-// refuses the stop: what it runs can't be read.
+// not keep, by its file. A registered project whose file is gone, or names
+// another project, refuses the stop: what it runs can't be read. One whose
+// file can't be read is counted without it (readBlind).
 func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, int) {
 	projects, err := registry.Registered(d)
 	if err != nil {
@@ -35,7 +37,7 @@ func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, 
 	for _, p := range projects {
 		switch {
 		case seen[p.File]:
-		case p.Status != registry.OK:
+		case p.Status != registry.OK && p.Status != registry.Unreadable:
 			return nil, stillRuns("what " + p.Name + " runs is unread: its file does not open: " + p.File +
 				". Mend it, or where the project is gone " + names.Expand(names.Tool+" {forget} "+p.Name+"") + " drops it")
 		default:
@@ -66,18 +68,27 @@ func mayRun(o plan.Observed) bool {
 	return !o.Dead && (o.Held || o.State.Running() || unreadState(o))
 }
 
-// agentsRunning is each of fleets that has an agent that may run. A fleet
-// that can't be read is a failure, never a fleet with none.
-func agentsRunning(ctx context.Context, fleets []spec.EngineFleet) ([]busyFleet, int) {
+// agentsRunning is each of fleets that has an agent that may run, and apart
+// from those each with no readable roster that may have one. A fleet that
+// can't be read is a failure, never a fleet with none. owned is the fleets
+// the Engine keeps.
+func agentsRunning(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFleet) ([]busyFleet, []blindFleet, int) {
 	var out []busyFleet
+	var blind []blindFleet
 	for _, f := range fleets {
+		if rosterless(d, f.File) { //nolint:contextcheck // the registry bounds its own wait on the Engine
+			if b := readBlind(ctx, d, f, engineKeeps(owned, f.File)); len(b.running) > 0 || b.untold != "" {
+				blind = append(blind, b)
+			}
+			continue
+		}
 		fl, code := startFleet(ctx, f.File)
 		if fl == nil {
-			return nil, code
+			return nil, nil, code
 		}
 		fl.read(ctx)
 		if why := fl.World.Unread + fl.World.NoList; why != "" {
-			return nil, ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, why))
+			return nil, nil, ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, why))
 		}
 		b := busyFleet{name: f.Name, file: f.File}
 		for _, a := range fl.Agents {
@@ -95,7 +106,12 @@ func agentsRunning(ctx context.Context, fleets []spec.EngineFleet) ([]busyFleet,
 			out = append(out, b)
 		}
 	}
-	return out, 0
+	return out, blind, 0
+}
+
+// engineKeeps is whether one of owned has the roster at file.
+func engineKeeps(owned []spec.EngineFleet, file string) bool {
+	return slices.ContainsFunc(owned, func(f spec.EngineFleet) bool { return f.File == file })
 }
 
 // namedRunning is each of busy's fleets with the agents of it that pick
@@ -129,9 +145,9 @@ func agentsFirst(ctx context.Context, d paths.Dirs, o EngineStopOptions, owned [
 		return code
 	}
 	if o.Park {
-		return parkFirst(ctx, fleets)
+		return parkFirst(ctx, d, owned, fleets)
 	}
-	return standFirst(ctx, o.WithAgents, o.Yes, fleets)
+	return standFirst(ctx, d, o.WithAgents, o.Yes, owned, fleets)
 }
 
 // standDownFleet stops a fleet's agents, as stop does.
@@ -140,15 +156,16 @@ var standDownFleet = Stop //nolint:gochecknoglobals // a seam the tests set
 // standFirst is engine stop's answer to running agents: without with, a
 // refusal naming them; with it, each stood down as stop does it, after the
 // word stop typed or --yes. An agent outside its launcher refuses before
-// anything is asked. 0 once nothing runs, or on a dry run that would.
-func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) int {
-	busy, code := agentsRunning(ctx, fleets)
-	if code != 0 || len(busy) == 0 {
+// anything is asked. A fleet with no readable roster can't have an agent
+// stood down: with it, its agents are left open and the plan says so.
+// 0 once nothing runs, or on a dry run that would.
+func standFirst(ctx context.Context, d paths.Dirs, with, yes bool, owned, fleets []spec.EngineFleet) int {
+	busy, blind, code := agentsRunning(ctx, d, owned, fleets)
+	if code != 0 || len(busy)+len(blind) == 0 {
 		return code
 	}
 	if !with {
-		return stillRuns("agents run: " + namedRunning(busy, everyRunning) + ". Stop them first, or " +
-			names.Expand(names.Tool+" engine stop --with-agents") + " stands them down and then stops it")
+		return refuseRunning(busy, blind)
 	}
 	if out := namedRunning(busy, func(b busyFleet) []string { return b.outside }); out != "" {
 		return stillRuns(out + " run outside their launcher, where " + names.Tool + " closes nothing: end them where they were started")
@@ -156,16 +173,15 @@ func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) 
 	if unread := namedRunning(busy, func(b busyFleet) []string { return b.unread }); unread != "" {
 		return stillRuns(unread + " may run: what they do is unread, so none is stood down. " + names.Tool + " " + names.Status + " says why")
 	}
-	all := namedRunning(busy, everyRunning)
-	con.Change("stop %s, then the Engine", all)
+	ask := planStand(busy, blind)
 	if con.DryRun() {
 		return 0
 	}
 	if !yes {
 		if !CanAsk() {
-			return ending.As(ending.Usage, ui.Die("--with-agents stops %s, and there is no terminal here to ask on: pass --yes", all))
+			return ending.As(ending.Usage, ui.Die("--with-agents would %s, and there is no terminal here to ask on: pass --yes", ask))
 		}
-		if ok, _ := con.ConfirmName("stop "+all+" and the Engine", "stop", "--yes"); !ok {
+		if ok, _ := con.ConfirmName(ask, "stop", "--yes"); !ok {
 			return stillRuns("the word stop was not typed, so no agent was stopped")
 		}
 	}
@@ -175,9 +191,43 @@ func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) 
 			return code
 		}
 	}
-	left, code := agentsRunning(ctx, fleets)
+	left, _, code := agentsRunning(ctx, d, owned, fleets)
 	if code != 0 || len(left) == 0 {
 		return code
 	}
 	return stillRuns("still running: " + namedRunning(left, everyRunning))
+}
+
+// refuseRunning is engine stop's refusal without --with-agents, naming what
+// runs and the lines that stop it anyway.
+func refuseRunning(busy []busyFleet, blind []blindFleet) int {
+	anyway := names.Expand(names.Tool + " engine stop --with-agents")
+	var why []string
+	if len(busy) > 0 {
+		why = append(why, "agents run: "+namedRunning(busy, everyRunning)+". Stop them first, or "+anyway+" stands them down and then stops it")
+	}
+	if len(blind) > 0 {
+		why = append(why, blindWords(blind)+". "+anyway+" stops it all the same, leaving "+leftOpenBlind(blind)+" open")
+	}
+	return stillRuns(strings.Join(why, "; "))
+}
+
+// planStand says what --with-agents does, and returns it as the question
+// asks it.
+func planStand(busy []busyFleet, blind []blindFleet) string {
+	all := namedRunning(busy, everyRunning)
+	ask := "stop " + all + " and the Engine"
+	if all != "" {
+		con.Change("stop %s, then the Engine", all)
+	}
+	if len(blind) == 0 {
+		return ask
+	}
+	con.Info("%s", con.Attn(blindWords(blind)))
+	left := "leave " + leftOpenBlind(blind) + " open"
+	con.Change("%s, every tool call of theirs refused", left)
+	if all != "" {
+		return "stop " + all + ", " + left + " and stop the Engine"
+	}
+	return left + " and stop the Engine"
 }
