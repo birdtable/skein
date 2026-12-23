@@ -24,13 +24,18 @@ const (
 	ResultRefused    = "refused"
 	ResultSame       = "same"    // agent diff's: its config is the one it started with
 	ResultDiffers    = "differs" // agent diff's: it is not
+	ResultAdded      = "added"
+	ResultImported   = "imported"
+	ResultRemoved    = "removed"
+	ResultRenamed    = "renamed"
+	ResultAssigned   = "assigned"
 )
 
 // Results is the closed set, in the order above.
 func Results() []string {
 	return []string{ResultPlanned, ResultStarted, ResultResumed, ResultQueued, ResultStopped, ResultParked,
 		ResultSent, ResultHeld, ResultNotStarted, ResultNotStopped, ResultRefused,
-		ResultSame, ResultDiffers}
+		ResultSame, ResultDiffers, ResultAdded, ResultImported, ResultRemoved, ResultRenamed, ResultAssigned}
 }
 
 // Fell is whether result is of an agent the verb did not do its work for,

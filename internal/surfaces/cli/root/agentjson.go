@@ -25,6 +25,30 @@ func agentVerbs() []string {
 	return []string{names.Up, names.Start, names.Run, names.Stop, names.Down, names.Park, names.Send, names.Diff}
 }
 
+// changeVerbs are the commands that change one agent's place in the fleet, by
+// path, each with the result of one that did: their --json is runDoc, with that
+// agent's line in it.
+func changeVerbs() map[string]string {
+	return map[string]string{
+		names.Add: ui.ResultAdded, names.Adopt: ui.ResultImported, names.Remove: ui.ResultRemoved,
+		names.Rename: ui.ResultRenamed, names.Assign: ui.ResultAssigned,
+	}
+}
+
+// changedBy is the one agent c, one of changeVerbs, changes when run with
+// args: the first it names, a rename's by its old name, and an import's by the
+// name it gives. "" for any other command.
+func changedBy(c *cobra.Command, args []string) string {
+	verb := pathOf(c)
+	switch {
+	case changeVerbs()[verb] == "" || len(args) == 0:
+		return ""
+	case verb == names.Adopt:
+		return c.Flag("as").Value.String()
+	}
+	return args[0]
+}
+
 // An asking is a run that answers once it ends (on), an agent's verb with
 // agentDoc and any other (lines) with runDoc: the command it ran, whether
 // dry, the one agent it named, "" for a run of the fleet or of no agent, and
@@ -124,17 +148,23 @@ type agentDoc struct {
 // agentsOf is the answer of a run that exited code, with outcomes told of
 // fleet and the run's token, "" for none.
 func agentsOf(fleet string, outcomes []ui.Outcome, run reasons.Token, code int) agentDoc {
-	d := agentDoc{Fleet: fleet, Agents: []agentLine{}, Ending: ending.Tell(code)}
-	for _, o := range outcomes {
-		l := agentLine{Name: o.Name, Result: o.Result}
-		l.Reason, l.Retry = said(o.Reason)
-		d.Agents = append(d.Agents, l)
-	}
+	d := agentDoc{Fleet: fleet, Agents: agentLines(outcomes), Ending: ending.Tell(code)}
 	if with := ui.Detailed.Load(); with != nil {
 		d.Detail = *with
 	}
 	d.Reason, d.Retry = said(run)
 	return d
+}
+
+// agentLines are outcomes as an answer lists them, [] for none.
+func agentLines(outcomes []ui.Outcome) []agentLine {
+	lines := make([]agentLine, 0, len(outcomes))
+	for _, o := range outcomes {
+		l := agentLine{Name: o.Name, Result: o.Result}
+		l.Reason, l.Retry = said(o.Reason)
+		lines = append(lines, l)
+	}
+	return lines
 }
 
 // resultFor is what the run a for one agent came to, where the command told
@@ -144,6 +174,9 @@ func resultFor(a asking, code int, run reasons.Token) string {
 	ok := code == 0
 	if ok && a.dry && run == "" {
 		return ui.ResultPlanned
+	}
+	if did := changeVerbs()[a.verb]; ok && did != "" {
+		return did
 	}
 	switch a.verb {
 	case names.Start, names.Run, names.Up:

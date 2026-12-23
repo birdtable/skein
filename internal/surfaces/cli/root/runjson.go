@@ -60,7 +60,7 @@ func runJSON(c *cobra.Command) {
 		if !is(c, "json") {
 			return run(c, args)
 		}
-		answering = asking{on: true, dry: is(c, flagDryRun), verb: pathOf(c), lines: true}
+		answering = asking{on: true, dry: is(c, flagDryRun), verb: pathOf(c), lines: true, named: changedBy(c, args)}
 		var said bytes.Buffer
 		var err error
 		_, errOut := cmd.Console().Passthrough()
@@ -96,11 +96,13 @@ func linesOf(text string) []string {
 }
 
 // runDoc is the --json answer of a command with none of its own: the fleet,
-// "" where the command read no roster, each change it made or, in a dry run,
+// "" where the command read no roster, the agent it is of as agentDoc lists
+// one, left out where the command changes none (changeVerbs), each change it made or, in a dry run,
 // would make, the lines a person is told on stdout, the closing words among
 // them, the error it ended on where it said one, null where it did not, and the run's reason, retry and ending as agentDoc has them.
 type runDoc struct {
 	Fleet   string      `json:"fleet"`
+	Agents  []agentLine `json:"agents,omitzero"`
 	DryRun  bool        `json:"dry_run"`
 	Changes []string    `json:"changes"`
 	Lines   []string    `json:"lines"`
@@ -113,6 +115,9 @@ type runDoc struct {
 // runOf is the answer of the run a of fleet that exited code, run its token.
 func runOf(a asking, fleet string, run reasons.Token, code int) runDoc {
 	d := runDoc{Fleet: fleet, DryRun: a.dry, Changes: append([]string{}, a.changed...), Lines: append([]string{}, a.said...), Ending: ending.Tell(code)}
+	if changeVerbs()[a.verb] != "" {
+		d.Agents = agentLines(outcomesOf(a, a.named, code, run))
+	}
 	if e := ui.Died.Load(); e != nil {
 		said := e.What()
 		d.Error = &said

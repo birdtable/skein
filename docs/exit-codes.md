@@ -81,7 +81,7 @@ check among it, under `plan`. `agent diff` says `same` or `differs`, with each c
 
 A line skein can't read, ending on usage, answers with no agents.
 
-An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs.
+An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs, added, imported, removed, renamed, assigned.
 Its reason and retry, and the run's, are the tokens above, or null.
 
 ## Any other command in `--json`
@@ -94,6 +94,12 @@ went. The person's lines go to stderr as well, and the exit code is the text for
      "changes": ["write skein.toml"], "lines": ["write skein.toml"],
      "error": null, "reason": null, "retry": null,
      "ending": {"word": "done", "code": 0}}
+
+`agent add`, `import`, `remove` and `rename`, and `assign`, change one agent, and theirs has
+`agents` too, after `fleet`: that agent's entry, as an agent's verb has it. A rename's is by
+the old name, an import's by the name `--as` gives. A line skein can't read has none.
+
+    "agents": [{"name": "builder-2", "result": "added", "reason": null, "retry": null}]
 
 `changes` is each change made, or in a dry run the ones it would make. `lines` is
 what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is

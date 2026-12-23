@@ -104,6 +104,7 @@ func Adopt(o AdoptOptions) int {
 	if t == nil {
 		return code
 	}
+	ui.Fleet.Store(t.Formation.Project)
 	o.dirs = d
 	ad, code := planAdopt(t, o)
 	if code != 0 {
