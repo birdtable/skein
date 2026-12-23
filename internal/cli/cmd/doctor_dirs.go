@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // readDisk is what doctor says of the disk under d into r: the free space,
@@ -33,8 +34,8 @@ func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
 // orphan, marked.
 func printDirs(folders []doctor.Folder) {
 	owned, orphans := doctor.DirLines(folders)
-	printEach(con.Note, "dirs: ", owned)
-	printEach(con.Attn, "folder no roster owns: ", orphans)
+	printEach(con.Note, "dirs: ", ui.Fold(owned))
+	printEach(con.Attn, "folder no roster owns: ", ui.Fold(orphans))
 }
 
 // prefixed is each of lines after prefix.

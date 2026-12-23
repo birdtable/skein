@@ -29,6 +29,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // DoctorReport is doctor --json, schema 1.
@@ -308,6 +309,9 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	return r
 }
 
+// printDoctor is the report a line a topic: names past three are counted, and
+// lines that say the same of several are one. --json has each. The policy
+// floor's file is last, for a person to copy.
 func printDoctor(r DoctorReport) {
 	if r.Claude.Unread != "" {
 		con.Log("%s %s", con.Column("claude", 14), con.Bad(r.Claude.Unread))
@@ -319,29 +323,11 @@ func printDoctor(r DoctorReport) {
 		con.Log("%s %s, %s", con.Column("claude", 14), r.Claude.Version, tested)
 	}
 	for _, h := range r.Homes {
-		line := h.Source
-		if h.Account != "" {
-			line += ", account " + h.Account
-		}
-		con.Log("%s %s", con.Column(h.Label, 14), con.Note(line))
-		if h.Unread != "" {
-			con.Info("  %s", con.Bad("not read: "+h.Unread))
-		}
-		if len(h.Agents) > 0 {
-			con.Info("  %s %s", con.Column("starts here", 36), strings.Join(h.Agents, ", "))
-		}
-		for _, s := range h.Settings {
-			v := s.Value
-			if s.Default {
-				v += con.Note(" (Claude's default)")
-			}
-			con.Info("  %s %s", con.Column(s.Key, 36), v)
-		}
+		con.Log("%s %s", con.Column(h.Label, 14), homeWords(h))
 	}
 	switch c := r.Cswap; {
 	case c.Present:
-		con.Log("%s %d accounts, %s active", con.Column("cswap", 14), len(c.Accounts), c.Active)
-		printEach(con.Note, "  ", c.Windows)
+		con.Log("%s %s", con.Column("cswap", 14), strings.Join(append([]string{fmt.Sprintf("%d accounts, %s active", len(c.Accounts), c.Active)}, c.Windows...), " · "))
 	case len(c.Unread) > 0:
 		con.Log("%s %s", con.Column("cswap", 14), con.Bad("not read"))
 	default:
@@ -351,20 +337,80 @@ func printDoctor(r DoctorReport) {
 	con.Log("%s %s %s", con.Column("skein", 14), r.Plugin.Installed, con.Note("installed (from "+r.Plugin.From+")"))
 	con.Log("%s %s", con.Column("http hook", 14), con.Note(r.Plugin.HTTPHook))
 	printLocks(r.Locks)
-	printEach(con.Note, "jobs  ", r.Jobs)
+	printEach(con.Note, "jobs  ", ui.Fold(r.Jobs))
 	printAccess(r)
 	printHostLists(r)
 	con.Log("%s %s: %s", con.Column("account guard", 14), r.Guard.Account, con.Note(r.Guard.Verdict))
-	for _, c := range r.Contract {
-		con.Info("%s", con.Attn(fmt.Sprintf("contract: %s was briefed at version %s and its hook is version %s (%s): %s",
-			c.Agent, c.Brief, c.Binary, c.At.Format("2006-01-02 15:04Z"), c.Fix)))
-	}
+	printContract(r.Contract)
 	for _, a := range r.ActsAs {
 		con.Log("%s %s", con.Column("acts as", 14), a)
 	}
-	printEach(con.Attn, "warning: ", r.Warnings)
-	printEach(con.Bad, "not read: ", r.Unread)
-	printEach(con.Bad, "hooks: ", r.Unarmed)
+	printEach(con.Attn, "warning: ", ui.Fold(r.Warnings))
+	printEach(con.Bad, "not read: ", ui.Fold(r.Unread))
+	printEach(con.Bad, "hooks: ", ui.Fold(r.Unarmed))
+	printFloorFile(r.Floor)
+}
+
+// homeWords is what h's line says of a config home: where it was found, its
+// account, the settings skein relies on, those at Claude's default counted,
+// and the agents that start in it.
+func homeWords(h DoctorHome) string {
+	line := h.Source
+	if h.Account != "" {
+		line += ", account " + h.Account
+	}
+	parts, defaults := []string{con.Note(line)}, 0
+	if h.Unread != "" {
+		parts = append(parts, con.Bad("not read: "+h.Unread))
+	}
+	for _, s := range h.Settings {
+		if s.Default {
+			defaults++
+			continue
+		}
+		parts = append(parts, s.Key+" "+s.Value)
+	}
+	if defaults > 0 {
+		parts = append(parts, con.Note(plural(defaults, "setting", "settings")+" at Claude's default"))
+	}
+	if len(h.Agents) > 0 {
+		parts = append(parts, "starts here: "+someAgents(h.Agents))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// someAgents is names, or how many they are past three.
+func someAgents(names []string) string {
+	if len(names) > 3 {
+		return plural(len(names), "agent", "agents")
+	}
+	return strings.Join(names, ", ")
+}
+
+// printContract is a line for each pair of versions agents were briefed at
+// and hooked with, naming the agents and the latest time.
+func printContract(found []DoctorContract) {
+	type pair struct{ brief, binary, fix string }
+	var order []pair
+	of, last := map[pair][]string{}, map[pair]time.Time{}
+	for _, c := range found {
+		k := pair{c.Brief, c.Binary, c.Fix}
+		if _, ok := of[k]; !ok {
+			order = append(order, k)
+		}
+		of[k] = append(of[k], c.Agent)
+		if c.At.After(last[k]) {
+			last[k] = c.At
+		}
+	}
+	for _, k := range order {
+		was, its := "was", "its"
+		if len(of[k]) > 1 {
+			was, its = "were", "their"
+		}
+		con.Info("%s", con.Attn(fmt.Sprintf("contract: %s %s briefed at version %s and %s hook is version %s (%s): %s",
+			someAgents(of[k]), was, k.brief, its, k.binary, last[k].Format("2006-01-02 15:04Z"), k.fix)))
+	}
 }
 
 // deadProjects adds a warning for each registered project whose roster can no

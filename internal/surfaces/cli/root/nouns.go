@@ -69,14 +69,15 @@ func fleetCmd() *cobra.Command {
 	return noun(&cobra.Command{
 		Use:   names.Fleet,
 		Short: "The fleets skein knows, and what acts on a whole one",
-		Long: names.Expand(`Lists every fleet in the machine's registry with the roster it names, and marks
-each whose skein.toml is missing, unreadable or renamed. Run a command on one
-from anywhere with --fleet <name> or SKEIN_FLEET.
+		Long: names.Expand(`Lists what needs you in every fleet, the oldest first, then each fleet in the
+machine's registry: its agents counted and the roster it names. It marks each
+whose skein.toml is missing, unreadable or renamed. Run a command on one from
+anywhere with --fleet <name> or SKEIN_FLEET.
 
   skein fleet
   skein {up} --fleet acme`),
-		RunE: func(*cobra.Command, []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.Projects(d) })
+		RunE: func(c *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.Projects(c.Context(), d) })
 		},
 	}, initCmd(), upCmd(), downCmd(), overviewCmd(), checkCmd(), reportCmd(), usageCmd(), historyCmd(), forgetCmd())
 }

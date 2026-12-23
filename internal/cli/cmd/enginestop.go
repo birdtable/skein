@@ -86,7 +86,11 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	for _, f := range owned.Fleets {
 		sayFleet(d, "runs", f.Name, f.File)
 	}
-	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	if again {
+		con.Info("%s", con.Note("the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"))
+	} else {
+		con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	}
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}

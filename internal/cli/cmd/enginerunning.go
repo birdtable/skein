@@ -130,6 +130,24 @@ func everyRunning(b busyFleet) []string {
 	return append(append(append([]string(nil), b.held...), b.outside...), b.unread...)
 }
 
+// sayRunning prints each of busy's agents, one a line under its fleet's name,
+// with where it runs where skein can't close it, and is how many they are.
+func sayRunning(busy []busyFleet) int {
+	n := 0
+	for _, b := range busy {
+		for _, of := range []struct {
+			names []string
+			says  string
+		}{{b.held, "running"}, {b.outside, "running outside its launcher"}, {b.unread, "may run: what it does is unread"}} {
+			for _, a := range of.names {
+				con.Info("%s %s", con.Column(b.name+"/"+a, 24), con.Note(of.says))
+				n++
+			}
+		}
+	}
+	return n
+}
+
 func stillRuns(why string) int {
 	return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+why).Because(reasons.CauseAgentsRunning)))
 }
@@ -198,13 +216,14 @@ func standFirst(ctx context.Context, d paths.Dirs, with, yes bool, owned, fleets
 	return stillRuns("still running: " + namedRunning(left, everyRunning))
 }
 
-// refuseRunning is engine stop's refusal without --with-agents, naming what
-// runs and the lines that stop it anyway.
+// refuseRunning is engine stop's refusal without --with-agents: it lists each
+// of busy's agents, and says what blind may run and the line that stops it
+// anyway.
 func refuseRunning(busy []busyFleet, blind []blindFleet) int {
 	anyway := names.Expand(names.Tool + " engine stop --with-agents")
 	var why []string
 	if len(busy) > 0 {
-		why = append(why, "agents run: "+namedRunning(busy, everyRunning)+". Stop them first, or "+anyway+" stands them down and then stops it")
+		why = append(why, plural(sayRunning(busy), "agent runs", "agents run")+". Stop what runs first, or "+anyway+" stands them down and then stops it")
 	}
 	if len(blind) > 0 {
 		why = append(why, blindWords(blind)+". "+anyway+" stops it all the same, leaving "+leftOpenBlind(blind)+" open")

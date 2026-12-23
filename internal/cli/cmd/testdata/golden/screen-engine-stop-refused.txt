@@ -1,0 +1,6 @@
+  acme/hub                 running
+  acme/builder             running
+  acme/scout               running outside its launcher
+  shop/api-lead            may run: what it does is unread
+
+  refused    the Engine was not stopped: 4 agents run. Stop what runs first, or skein engine stop --with-agents stands them down and then stops it

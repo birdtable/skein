@@ -79,7 +79,11 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 					line.typed, dry, len(door.sent), unit.starts, stops, starts, code, out)
 			}
 			if line.stops > 0 {
-				for _, want := range []string{"runs acme  hub, builder", "until the Engine is up again, every agent's tool call is refused"} {
+				meanwhile := "until the Engine is up again, every agent's tool call is refused"
+				if line.starts > 0 {
+					meanwhile = "the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"
+				}
+				for _, want := range []string{"runs acme  hub, builder", meanwhile} {
 					if !strings.Contains(out, want) {
 						t.Errorf("%s, dry %v: the plan lacks %q:\n%s", line.typed, dry, want, out)
 					}
@@ -122,11 +126,11 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 		say   string
 		cause reasons.Token
 	}{
-		{name: "no flag", code: ending.Code(ending.Refused), say: "agents run: acme's builder", cause: reasons.CauseAgentsRunning},
+		{name: "no flag", code: ending.Code(ending.Refused), say: "acme/builder             running\n", cause: reasons.CauseAgentsRunning},
 		{name: "with agents, dry", o: EngineStopOptions{WithAgents: true}, dry: true, say: "acme's builder, then the Engine"},
 		{name: "with agents, no terminal", o: EngineStopOptions{WithAgents: true}, code: ending.Code(ending.Usage), say: "pass --yes", cause: reasons.CauseNeedsYes},
 		{name: "both", o: EngineStopOptions{Park: true, WithAgents: true}, code: ending.Code(ending.Usage), say: "not both"},
-		{name: "restart", again: true, sent: 1},
+		{name: "restart", again: true, sent: 1, say: "the agents are untouched"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
