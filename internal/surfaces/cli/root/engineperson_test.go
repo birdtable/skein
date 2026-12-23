@@ -68,7 +68,7 @@ func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
 //
 // What it costs when this fails: the agent that looks into a busy Engine must
 // wait for a person to type the command.
-func TestAnAgentGetsTheEnginesProfile(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineProfiler and sets SKEIN_AGENT
+func TestAnAgentGetsTheEnginesProfile(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "builder")
 	asked := 0
 	was := cmd.EngineProfiler
