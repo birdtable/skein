@@ -27,8 +27,9 @@ const (
 	// does unset, or at worker in a worker process a fleet.
 	loopsEnv = "SKEIN_ENGINE_LOOPS"
 	// loopFaultEnv plants a fault in one fleet's loop: "<fleet>=panic", in a
-	// goroutine a round starts, or "<fleet>=hang", in a step that does not
-	// end when it is told to.
+	// goroutine a round starts, or "<fleet>=hang:<time>", in a step that does
+	// not end when it is told to, given up after time: that fleet's round
+	// limit and the Engine's grace for a loop, 15m and 30s where none is planted.
 	loopFaultEnv = "SKEIN_ENGINE_LOOP_FAULT"
 )
 
@@ -52,8 +53,8 @@ func loopsInside(t *testing.T, more map[string]string) loopFleets {
 	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// the least a round's limit takes, so a planted hang is given up within the case
-	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), enginetest.Machine("[engine]\nround_limit = \"1m\"\n"), 0o600); err != nil {
+	// the least it takes: a kept fleet's next round comes within the case
+	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), enginetest.Machine("[engine]\nsafety_round = \"10s\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	l := loopFleets{env: env, client: engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")), started: filepath.Join(isolate.TempDir(t), "started")}
@@ -144,8 +145,9 @@ func TestTheEngineRunsEachKeptFleetWithNoWorkerProcess(t *testing.T) {
 // call of every project on the machine, or holds their rounds.
 func TestAFaultInOneFleetsLoopLeavesTheEngineAndTheOtherRunning(t *testing.T) {
 	t.Parallel()
-	for _, fault := range []string{"panic", "hang"} {
-		t.Run(fault, func(t *testing.T) {
+	for _, fault := range []string{"panic", "hang:5s"} {
+		name, _, _ := strings.Cut(fault, ":")
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 			defer cancel()
