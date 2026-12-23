@@ -79,7 +79,7 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	if err := r.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "A fleet writes its agents down once") || !strings.Contains(out.String(), names.Status) {
+	if !strings.Contains(out.String(), "An action acts; -n (--dry-run) previews it") || !strings.Contains(out.String(), names.Status) {
 		t.Errorf("bare skein off a terminal printed:\n%s", out.String())
 	}
 	// the app's own words, which its frame holds in colour or in plain text
@@ -114,7 +114,7 @@ func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:parallel
 		if err := r.Execute(); !errors.As(err, &code) || int(code) != ending.Code(ending.Usage) {
 			t.Errorf("at a terminal %t, skein %s ghost ended %v, want %d:\n%s", at, run.flag, err, ending.Code(ending.Usage), out.String())
 		}
-		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "A fleet writes its agents down once") {
+		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "An action acts; -n (--dry-run) previews it") {
 			t.Errorf("at a terminal %t, skein %s ghost doesn't refuse ghost by name, or prints the help:\n%s", at, run.flag, s)
 		}
 	}
