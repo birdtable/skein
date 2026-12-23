@@ -30,6 +30,13 @@ func overviewActions() []action {
 			opens: ScreenStart,
 			verb:  names.Start + " …",
 		},
+		{
+			label: func(Fleet) string { return "Agents" },
+			says:  func(Fleet) string { return "who leads whom, and how each one is" },
+			show:  func(f Fleet) bool { return f.Read && f.Agents > 0 },
+			opens: ScreenAgents,
+			verb:  wordOpen,
+		},
 		{label: func(f Fleet) string { return "Stop " + f.Name }}, // stub: the stand-down's
 	}
 }

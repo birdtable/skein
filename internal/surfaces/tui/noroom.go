@@ -388,7 +388,7 @@ func (m *Model) sawRun() {
 		if m.run.ended() {
 			m.run = starting{asked: m.run.asked}
 		}
-	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop:
+	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents: // none says how
 	}
 }
 

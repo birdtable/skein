@@ -51,6 +51,9 @@ func (m *Model) View() string {
 	if m.screen == ScreenStart {
 		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
 	}
+	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenAgents {
+		title, edge, rows = f.Name+" › Agents", m.treeEdge(f), m.treeRows()
+	}
 	if m.screen == ScreenStarting {
 		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)
 	}
@@ -276,6 +279,8 @@ func (m *Model) typed() string {
 			return "skein start " + m.picked()
 		}
 		return "skein start " + m.picked() + " --project " + m.fleet
+	case m.screen == ScreenAgents:
+		return "skein status --tree --project " + m.fleet
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
 		return "skein status --project " + m.fleet
 	case ok:
@@ -339,6 +344,8 @@ func (m *Model) barKeys() []widgets.Key {
 		if m.stop.typing {
 			return out // q and ? are text
 		}
+	case m.screen == ScreenAgents:
+		out = append(append(out, m.treeKeys()...), find)
 	case m.screen == ScreenFleet:
 		out = append(append(out, m.fleetKeys()...), find)
 	case len(m.world.Fleets) > 0:

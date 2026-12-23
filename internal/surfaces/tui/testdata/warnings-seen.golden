@@ -4,7 +4,7 @@
 │   2 warnings, seen: skein check lists them                                   │
 │                                                                              │
 │▌› Start one agent …                                                          │
-│                                                                              │
+│   Agents   who leads whom, and how each one is                               │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰────────────────────────────────────────────── $ skein status --project acme ─╯
-  esc  fleets   ←→  fleet   ↵  start …   /  find   q  quit   ?  help
+  esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help

@@ -82,7 +82,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
-		if m.screen == ScreenStart || m.screen == ScreenStarting {
+		if m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
 			return tea.Batch(m.read(true), m.readRoster())
 		}
 		return tea.Batch(m.read(true), m.readSince())
@@ -156,10 +156,14 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 		m.help = false
 	case keys.Down, keys.Up:
 		m.move(a)
-	case keys.Left:
-		m.tab(-1)
-	case keys.Right:
-		m.tab(1)
+	case keys.Left, keys.Right:
+		if m.screen == ScreenAgents {
+			m.foldTeam(a == keys.Left)
+		} else if a == keys.Left {
+			m.tab(-1)
+		} else {
+			m.tab(1)
+		}
 	case keys.Open:
 		return m.open()
 	case keys.Back:
@@ -196,6 +200,8 @@ func (m *Model) move(a keys.Action) {
 		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
 	case ScreenMac:
 		m.moveMac(a)
+	case ScreenAgents:
+		m.moveAgent(a)
 	case ScreenStop:
 		m.stop.sel = keys.Selection{Row: m.stop.sel}.Move(a, m.stopRows(), 1).Row
 	case ScreenNewFleet:
@@ -228,7 +234,11 @@ func (m *Model) open() tea.Cmd {
 		}
 		if to, ok := m.opens(); ok && to == ScreenStart {
 			return m.openStart(m.fleet)
+		} else if ok && to == ScreenAgents {
+			return m.openAgents(m.fleet)
 		}
+	case ScreenAgents:
+		return m.startFromTree()
 	case ScreenStart:
 		if m.canAct() {
 			return m.ask(m.picked())
