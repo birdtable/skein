@@ -18,6 +18,9 @@ const (
 	Poll = "forge-poll"
 	// Share is a call past the agent's share of the hour.
 	Share = "forge-share"
+	// Creates is a call that makes something, with no turn soon among those of every
+	// fleet on the machine: the forge limits what a login makes on its own.
+	Creates = "forge-creates"
 )
 
 // Window is the stretch an agent's calls are counted over: the forge's
@@ -25,7 +28,7 @@ const (
 const Window = time.Hour
 
 // A Verdict is whether a call goes ahead: Code is "" for one that does,
-// and Poll or Share for one refused, with Why in words for the agent.
+// and Poll, Share or Creates for one refused, with Why in words for the agent.
 type Verdict struct{ Code, Why string }
 
 // Of is the verdict on c, an agent's call, when the agent made used calls

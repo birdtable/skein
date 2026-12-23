@@ -793,6 +793,10 @@ calls, so creates can be refused while both quotas show room. `skein doctor` cou
 REST calls, GraphQL calls and creates of every fleet on the machine (`forge` in `--json`). It counts
 the `gh` calls of agents: a person's, skein's own and another machine's are not in it.
 
+An agent's create takes its turn among those of every fleet on the machine, one second after the
+last and at most 500 in an hour, the figures GitHub gives. One with no turn within 90 seconds is
+refused, naming when the next goes through, and nothing is made.
+
 ## `[sweep]`
 
 The fleet's loop in the Engine runs a round of the plan whenever something it reads

@@ -47,6 +47,11 @@ type Deps struct {
 	Calls Source
 	// Rule is the share and cache a call goes by (RuleOf); nil is neither.
 	Rule *Rule
+	// Locker is the machine's lock, under which a create takes its turn; nil spaces
+	// none, and says so.
+	Locker spec.Locker
+	// Wait waits as long as it is told, or until ctx ends; nil is the clock's.
+	Wait func(ctx context.Context, long time.Duration) error
 }
 
 // A Rule is machine.toml's [forge] as a call goes by it: the agent's share
@@ -92,7 +97,8 @@ var ErrNoCLI = errors.New("this skein wired no forge program to run")
 // Before that, a call that watches is refused for every caller, the shim
 // being on no PATH but a session's skein started, and an agent's call past
 // its share is refused: each is 1, said on Warn, and a guard.decision line
-// where who is counted. A read the program can keep runs with [forge] cache.
+// where who is counted. A create waits for its turn among every fleet's
+// (createTurn), and one with none in time is refused as they are. A read the program can keep runs with [forge] cache.
 // A call that asks the forge nothing runs as it is: neither counted nor
 // refused.
 func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
@@ -115,7 +121,11 @@ func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 	if counted && !call.Watch && rule.Share > 0 {
 		used, next = d.used(who, rule.Share)
 	}
-	if v := hourshare.Of(call, used, rule.Share, next); v.Code != "" {
+	v := hourshare.Of(call, used, rule.Share, next)
+	if v.Code == "" && call.Create {
+		v = d.createTurn(ctx, d.now().Add(CreateWait))
+	}
+	if v.Code != "" {
 		if counted {
 			if err := d.decide(ctx, who, v); err != nil {
 				d.warnf("skein: this refusal is not recorded: %v\n", err)

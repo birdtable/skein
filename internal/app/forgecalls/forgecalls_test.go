@@ -21,10 +21,12 @@ type fakeCLI struct {
 	ran   [][]string
 	watch bool
 	local bool
+	// create is a call that makes something.
+	create bool
 }
 
 func (f *fakeCLI) Of([]string) spec.ForgeCall {
-	return spec.ForgeCall{API: spec.ForgeREST, Watch: f.watch, Local: f.local}
+	return spec.ForgeCall{API: spec.ForgeREST, Watch: f.watch, Local: f.local, Write: f.create, Create: f.create}
 }
 
 func (f *fakeCLI) Link(string) error { return nil }
