@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/load"
 
 	"github.com/birdtable/skein/internal/adapters/machine"
@@ -60,6 +61,10 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR", "SKEIN_FAKE_SYSTEMCTL_DIR"} {
 		t.Setenv(k, t.TempDir())
 	}
+	// Windows' home is USERPROFILE. git reaches no github.com: a start's access check asks an empty folder.
+	home := os.Getenv("HOME")
+	t.Setenv("USERPROFILE", home)
+	gittest.Rewrite(t, home, filepath.Join(home, "no-remote")+"/", "https://github.com/")
 	if roster != "" {
 		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
 			t.Fatal(err)
