@@ -1,0 +1,3 @@
+body: |-
+  - `skein doctor` under WSL asks whether systemd runs instead of reading `/etc/wsl.conf`, so it no longer calls systemd on before you have restarted WSL. It also says when systemd runs but not for your account, and what to do then.
+time: 2026-12-23T18:30:00Z
