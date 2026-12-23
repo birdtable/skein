@@ -119,13 +119,17 @@ func parkWorking(t *testing.T, env map[string]string, run func(args ...string) c
 
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	enginetest.Settled(t, env)
-	before := tree(t, stateOf(env))
+	before := tree(t, env["XDG_STATE_HOME"])
 	r := run("agent", "pause", "builder", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
+	// the Engine's rounds write beside the dry run
+	after := tree(t, env["XDG_STATE_HOME"])
+	dropRounds(before)
+	dropRounds(after)
 	var wrote []string
-	for p, sum := range tree(t, stateOf(env)) {
+	for p, sum := range after {
 		if before[p] != sum {
 			wrote = append(wrote, p)
 		}
