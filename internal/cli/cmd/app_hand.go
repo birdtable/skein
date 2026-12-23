@@ -203,7 +203,7 @@ func (s *appSource) openAgents(ctx context.Context) ([]tui.OpenAgent, error) {
 func openOf(fleet string, agents []api.Agent) []tui.OpenAgent {
 	var out []tui.OpenAgent
 	for _, a := range agents {
-		if g, _ := contract.GroupOf(contract.State(a.State)); a.Kind == "declared" && g == contract.GroupRunning {
+		if g, _ := contract.GroupOf(contract.State(a.State)); a.Kind == declaredKind && g == contract.GroupRunning {
 			out = append(out, tui.OpenAgent{Name: a.Name, Fleet: fleet})
 		}
 	}

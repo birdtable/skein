@@ -3,7 +3,7 @@ package tui
 import "strings"
 
 // paste puts pasted text where the screen on show takes text: Find, the start
-// screen's filter or the new fleet's folder. Anywhere else, the count typed to
+// screen's filter, the note to an agent or the new fleet's folder. Anywhere else, the count typed to
 // stop the Engine among them, it does nothing.
 func (m *Model) paste(text string) {
 	text = pasted(text)
@@ -13,6 +13,8 @@ func (m *Model) paste(text string) {
 		m.query, m.hit = m.query+text, 0
 	case m.screen == ScreenStart:
 		m.setFilter(m.filter + text)
+	case m.screen == ScreenAgent && m.one.typing:
+		m.one.text += text
 	default:
 		m.typeFolder(text)
 	}
