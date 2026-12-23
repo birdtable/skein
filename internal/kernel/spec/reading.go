@@ -98,10 +98,31 @@ type DiskLimits struct {
 	Default   bool
 }
 
+// A VolumeReading is what holds a folder: Local is Yes for a disk of this
+// machine's, No for a network, FUSE or sync provider's file system, whose locks
+// may not hold, and Unread, with Why, where the system did not say or named one
+// nobody could place. Type is the system's own name for the file system: it is
+// for a person to read, and decides nothing.
+type VolumeReading struct {
+	Local Tri
+	Type  string
+	Why   string
+}
+
 // A DiskReading is the free space of the volume skein's agents' folders are
 // on, as the OS said it: Free nil where it said nothing, and Unread why.
 type DiskReading struct {
 	Path   string
 	Free   *int64
 	Unread string
+}
+
+// A ManagerReading is whether the system's own service manager runs, and, where it
+// does, whether it runs for this account too, whose units start at login. No is a
+// plain no, and Unread one that could not be asked, which is never a no. Why is what
+// was seen where an answer is not Yes, on one line, for a person to read. Account is
+// asked only where System is Yes, and Unread otherwise.
+type ManagerReading struct {
+	System, Account Tri
+	Why             string
 }
