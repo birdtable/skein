@@ -34,9 +34,10 @@ holds the floors to it. In a Linux container the memory that is derived from,
 **A screen is driven only while nobody is at it.** On a machine whose `machine.toml` has
 `[guards.gui]`, a call that drives the screen (a computer-use or browser tool, or a shell line
 that sends keystrokes or clicks) is held while the screen is locked or a person used the
-keyboard or pointer within `idle`. A line that tells an app to type waits until that app is in
-front. A reading the system doesn't give lets the call through, and the event record says what
-was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
+keyboard or pointer within `idle`. A shell line that sends them without `activate` in it is held
+however free the screen is, since they would go to whatever is in front: bring the app to the front
+in the same line, `osascript -e 'tell application "Notes" to activate' && cliclick c:200,300`. A
+reading the system doesn't give doesn't hold a call, and the event record says what was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
 been held is recorded as `measure` under the agent's name, so you can count what holding would
 cost.
 

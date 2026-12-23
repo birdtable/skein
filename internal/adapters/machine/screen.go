@@ -2,10 +2,10 @@ package machine
 
 // The screen as the OS says it, for the GUI guard: whether the
 // console session is locked and how long since a person typed or moved the
-// pointer, from ioreg, and the app in front, from lsappinfo, the two programs
-// this file runs (R8). A machine with neither, or output that does not read,
-// says what it could not read, never "unlocked" or "idle" (R5): the guard
-// then lets the call through and records why (R9).
+// pointer, from ioreg, the one program this file runs (R8). A machine without
+// it, or output that does not read, says what it could not read, never
+// "unlocked" or "idle" (R5): the guard then does not hold on it and records
+// why (R9).
 
 import (
 	"context"
@@ -24,14 +24,11 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ioreg reads the console users and the HID system; lsappinfo the front app.
-const (
-	ioreg     = "ioreg"
-	lsappinfo = "lsappinfo"
-)
+// ioreg reads the console users and the HID system.
+const ioreg = "ioreg"
 
-// screenTimeout bounds one program's run, and screenMaxOutput what is read
-// back: each answers in milliseconds, with a few lines.
+// screenTimeout bounds one run, and screenMaxOutput what is read back: each
+// answers in milliseconds, with a few lines.
 const (
 	screenTimeout   = 2 * time.Second
 	screenMaxOutput = 256 << 10
@@ -40,11 +37,11 @@ const (
 // run runs program with args and gives what it printed.
 type run func(ctx context.Context, program string, args ...string) ([]byte, error)
 
-// Screen is the screen now; front reads the app in front too.
-func Screen(ctx context.Context, front bool) spec.Screen { return screenOf(ctx, front, runProgram) }
+// Screen is the screen now.
+func Screen(ctx context.Context) spec.Screen { return screenOf(ctx, runProgram) }
 
 // screenOf is the Screen as r reads it.
-func screenOf(ctx context.Context, front bool, r run) spec.Screen {
+func screenOf(ctx context.Context, r run) spec.Screen {
 	var s spec.Screen
 	unread := func(what string, err error) { s.Unread = append(s.Unread, what+": "+err.Error()) }
 	if out, err := r(ctx, ioreg, "-n", "Root", "-d1", "-k", "IOConsoleUsers"); err != nil {
@@ -61,18 +58,6 @@ func screenOf(ctx context.Context, front bool, r run) spec.Screen {
 	} else {
 		s.Idle = &idle
 	}
-	if front {
-		asn, err := r(ctx, lsappinfo, "front")
-		if err == nil {
-			var out []byte
-			if out, err = r(ctx, lsappinfo, "info", "-only", "name", strings.TrimSpace(string(asn))); err == nil {
-				s.Front, err = parseFront(out)
-			}
-		}
-		if err != nil {
-			unread("the app in front", err)
-		}
-	}
 	return s
 }
 
@@ -80,8 +65,6 @@ var (
 	consoleUsers = regexp.MustCompile(`"IOConsoleUsers" = \(`)
 	screenLocked = regexp.MustCompile(`"CGSSessionScreenIsLocked"=Yes`)
 	idleTime     = regexp.MustCompile(`"HIDIdleTime" = (\d+)`)
-	displayName  = regexp.MustCompile(`"LSDisplayName"="([^"]*)"`)
-	firstName    = regexp.MustCompile(`^"([^"]+)"`)
 )
 
 // parseLocked is whether ioreg's console users say the screen is locked: a
@@ -104,18 +87,6 @@ func parseIdle(b []byte) (time.Duration, error) {
 		return 0, fmt.Errorf("%s gave HIDIdleTime %s: %w", ioreg, m[1], err)
 	}
 	return time.Duration(ns), nil
-}
-
-// parseFront is the app's name in lsappinfo's info: its display name, or the
-// quoted name its first line opens with.
-func parseFront(b []byte) (string, error) {
-	if m := displayName.FindSubmatch(b); m != nil && len(m[1]) > 0 {
-		return string(m[1]), nil
-	}
-	if m := firstName.FindSubmatch(b); m != nil {
-		return string(m[1]), nil
-	}
-	return "", errors.New(lsappinfo + " named no app")
 }
 
 // runProgram runs program, found on PATH, with no environment of its own.
@@ -148,8 +119,6 @@ func screenTool(program string) (string, error) {
 	switch program {
 	case ioreg:
 		path, err = exec.LookPath(ioreg)
-	case lsappinfo:
-		path, err = exec.LookPath(lsappinfo)
 	default:
 		return "", fmt.Errorf("%s is not a program the screen reader runs", program)
 	}

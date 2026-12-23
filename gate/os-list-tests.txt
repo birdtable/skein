@@ -92,7 +92,7 @@
 1 internal/adapters/launcher/tmux/tmux_test.go
 4 internal/adapters/machine/memory_test.go
 2 internal/adapters/machine/reader_static_test.go
-9 internal/adapters/machine/screen_test.go
+5 internal/adapters/machine/screen_test.go
 29 internal/adapters/machine/trusted_test.go
 1 internal/adapters/machine/wsl_test.go
 18 internal/adapters/proc/args_test.go
@@ -218,7 +218,7 @@
 13 internal/domain/gate/named_test.go
 7 internal/domain/gate/program_test.go
 1 internal/domain/gate/shell_test.go
-5 internal/domain/guard/gui_test.go
+1 internal/domain/guard/gui_test.go
 1 internal/domain/roster/internal/check/denyglob/denyglob_test.go
 1 internal/domain/roster/internal/check/location/location_test.go
 1 internal/domain/roster/internal/resolve/grant/grant_test.go

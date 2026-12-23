@@ -14,7 +14,6 @@ gh internal/adapters/forge/github
 go internal/adapters/hatch internal/tooling/gate
 hatch internal/adapters/hatch
 ioreg internal/adapters/machine
-lsappinfo internal/adapters/machine
 nvidia-smi internal/adapters/machine
 orca internal/adapters/launcher/orca
 ssh internal/adapters/launcher/ssh
