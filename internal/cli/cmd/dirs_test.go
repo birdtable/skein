@@ -30,7 +30,7 @@ func envDirs(t testing.TB) paths.Dirs {
 // isolatedDirs gives a serial test an environment and folders of its own,
 // and keeps the stand-ins TestMain named. It clears every other variable, so
 // a test calls it before it sets any.
-func isolatedDirs(t testing.TB) paths.Dirs {
+func isolatedDirs(t testing.TB) {
 	t.Helper()
 	restore, err := testkit.Isolate(testkit.Keep("SKEIN_CLAUDE", "SKEIN_CSWAP_DIR"))
 	if err != nil {
@@ -41,7 +41,6 @@ func isolatedDirs(t testing.TB) paths.Dirs {
 			t.Error(err)
 		}
 	})
-	return envDirs(t)
 }
 
 // ownDirs is skein's folders under a home of the test's own, read as the
