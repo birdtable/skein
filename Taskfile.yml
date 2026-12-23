@@ -1434,6 +1434,17 @@ tasks:
         env -u GOPROXY TARGET=linux_{{ARCH}} ENGINE_IMAGE={{shellQuote .IMAGE}}
         ENGINE_COMMAND='{{.TASK}} release-engine TARGET="$TARGET" && {{.TASK}} engine-table TARGET="$TARGET"'
         bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"
+  # Never to land: ci-engine-link in go-release's default image, whose libc.a can't reach the table.
+  ci-engine-link-old:
+    desc: Never to land - ci-engine-link in go-release's default image, to see it red
+    dir: '{{.ROOT}}'
+    vars:
+      TASK: go tool -modfile=tools/task.mod task
+    cmds:
+      - >-
+        env -u GOPROXY -u ENGINE_IMAGE TARGET=linux_{{ARCH}}
+        ENGINE_COMMAND='{{.TASK}} release-engine TARGET="$TARGET" && {{.TASK}} engine-table TARGET="$TARGET"'
+        bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"
   ci-licences:
     desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:

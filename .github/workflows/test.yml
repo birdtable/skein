@@ -247,6 +247,7 @@ jobs:
         {"task": "ci-new-tests-17"}, {"task": "ci-new-tests-18"},
         {"task": "ci-new-tests-19"}, {"task": "ci-new-tests-20"},
         {"task": "ci-os-files"},
+        {"task": "ci-engine-link-old", "systems": ["ubuntu-24.04-arm"]},
         {"task": "ci-engine-link", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"],
         "paths": ["go.mod", "go.sum", "Taskfile.yml", "cmd/skein-engine/**", "internal/engine/**", ".github/**"]}]
 
