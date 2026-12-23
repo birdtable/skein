@@ -60,7 +60,26 @@ typed. Without those jobs the runs go as before. The rows are the machine's owne
     cores = 2
     env   = { GOMAXPROCS = "${SKEIN_CORES}", GOFLAGS = "${GOFLAGS} -p=${SKEIN_CORES}" }
 
-A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` lets `skein job tests -- go test ./a ./b` of at most that many named packages start at once beside the queue, which still holds every whole-tree run, `-race`, `-fuzz` and `-bench`. The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT`, else `SKEIN_TEST_TIMEOUT`, which a push hook passes on (180 s unset), not the 60 s of the other test members.
+skein knows none of these tasks: machine.toml's `own` names the runs that take their slot
+themselves, and without it the hook tells an agent to wrap one, which then waits behind its own
+wrapper. For this repo, beside the job's slots and commands, a rule for each way the task is typed:
+
+    [jobs.check]
+    own = [
+      "Bash(task pre-push *)",    "Bash(go tool -modfile=tools/task.mod task pre-push *)",
+      "Bash(task check *)",       "Bash(go tool -modfile=tools/task.mod task check *)",
+      "Bash(task verify *)",      "Bash(go tool -modfile=tools/task.mod task verify *)",
+      "Bash(task release-mac *)", "Bash(go tool -modfile=tools/task.mod task release-mac *)",
+    ]
+
+A quick test run takes no slot either: `quick` on `[jobs.tests]` names the runs that `skein job
+tests` starts at once beside the queue, and `quick_except` those of them that wait all the same:
+
+    [jobs.tests]
+    quick        = ["Bash(go test *)"]
+    quick_except = ["Bash(go test)", "Bash(go *...*)", "Bash(go * -race*)", "Bash(go * -fuzz*)", "Bash(go * -bench*)", "Bash(go * -cover*)"]
+
+The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT`, else `SKEIN_TEST_TIMEOUT`, which a push hook passes on (180 s unset), not the 60 s of the other test members.
 
 `skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
