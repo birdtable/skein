@@ -114,3 +114,57 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 		})
 	}
 }
+
+// A person's skein engine restart ends a running skein-engine of another door
+// number, the release before's after an upgrade or the one after's once skein
+// goes back, and starts the one beside skein, which that skein's engine stop
+// then ends; nothing but those two lines is typed.
+//
+// What it costs when this fails: an upgrade by our own notes leaves the old
+// Engine running, and the line each refusal names is refused too, so every
+// agent's guarded tool call is refused until a person ends the process.
+func TestAPersonsRestartEndsAnEngineOfAnotherDoor(t *testing.T) {
+	t.Parallel()
+	next := strconv.Itoa(spec.DoorVersion + 1)
+	for _, c := range []struct {
+		name       string
+		engineNext bool
+	}{
+		{"after an upgrade", false},
+		{"after going back", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir, env, _ := unkeptFleetMachine(t)
+			env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
+			env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
+			other, otherWorker := enginetest.Program, skeinProgram
+			ours, oursEngine := skeinProgram.X(doorBuilt, next), enginetest.Program.X(doorBuilt, next)
+			if c.engineNext {
+				other, otherWorker, ours, oursEngine = oursEngine, ours, otherWorker, other
+			}
+			release, installed := isolate.TempDir(t), isolate.TempDir(t)
+			engine := other.Install(t, release, "skein-engine")
+			otherWorker.Install(t, release, "skein")
+			oursEngine.Install(t, installed, "skein-engine")
+			skein := ours.Install(t, installed, "skein")
+
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+			defer cancel()
+			p, _ := engineAnswering(ctx, t, engine, dir, env, spec.ErrDoorMismatch)
+
+			r := clitest.RunAt(t, skein, dir, env, "engine", "restart", "--apply")
+			stopsTheEngines(t, r.Out())
+			if r.Code != 0 || !strings.Contains(r.Out(), "the Engine is up") {
+				p.Stop()
+				t.Fatalf("skein engine restart: exit %d, want the other release's Engine ended and this one's up:\n%s", r.Code, r.Out())
+			}
+			if was := p.Wait(); was.Code != 0 || !strings.Contains(was.Stdout, "stopped") {
+				t.Errorf("the Engine that ran before: code %d, want a clean stop:\n%s", was.Code, was.Out())
+			}
+			if r := clitest.RunAt(t, skein, dir, env, "engine", "stop", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped") {
+				t.Errorf("skein engine stop after it: exit %d, want this release's own Engine stopped:\n%s", r.Code, r.Out())
+			}
+		})
+	}
+}

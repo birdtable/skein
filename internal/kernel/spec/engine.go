@@ -119,6 +119,16 @@ var ErrEngineRestarting = fmt.Errorf("%w: it is restarting", ErrEngineDown)
 // reasons.DoorMismatch, which a refused tool call says as it is.
 var ErrDoorMismatch = errors.New("door mismatch")
 
+// EngineSpeaks is the door number of the Engine whose answer err refuses,
+// where err is an ErrDoorMismatch that read it.
+func EngineSpeaks(err error) (int, bool) {
+	var m interface{ EngineSpeaks() int }
+	if !errors.Is(err, ErrDoorMismatch) || !errors.As(err, &m) || m.EngineSpeaks() == 0 {
+		return 0, false
+	}
+	return m.EngineSpeaks(), true
+}
+
 // ErrEngineNotAsked is a hook's question skein-engine is up for and says is
 // not its own, a runtime or an event it does not answer. The hook refuses a
 // tool call it asked about, as with no answer.
