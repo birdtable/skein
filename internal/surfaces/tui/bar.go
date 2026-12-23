@@ -146,10 +146,7 @@ func (m *Model) barKeys() []widgets.Key {
 	case m.screen == ScreenStarting:
 		out = append(out, m.runKeys()...)
 	case m.screen == ScreenNewFleet:
-		out = append(out, m.newFleetKeys()...)
-		if m.nf.typing {
-			return out // q and ? are letters of the folder
-		}
+		return m.newFleetKeys() // q and ? are letters where a field is edited, and help lists them
 	case m.screen == ScreenMac:
 		out = append(out, m.macKeys()...)
 	case m.screen == ScreenCommands:

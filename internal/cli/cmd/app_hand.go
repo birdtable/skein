@@ -74,7 +74,15 @@ func makerFor(d paths.Dirs, run ranSelf) tui.FleetMaker {
 	if ui.Run.DryRun {
 		return nil
 	}
-	return initfleet.Maker{Home: d.Home, Free: func(name, roster string) error { return freeInApp(d, name, resolved(roster)) }, Ready: func(ctx context.Context, roster string) error {
+	return initfleet.Maker{Home: d.Home, RepoAt: repoAt, Look: func(ctx context.Context) (initfleet.Tool, []initfleet.Tool) {
+		return toolsHere(ctx, d)
+	}, RosterOf: func(name string) (string, error) {
+		e, ok, err := registry.Lookup(d, name)
+		if err == nil && !ok {
+			err = errors.New("skein's list no longer has it")
+		}
+		return e.File, err
+	}, Free: func(name, roster string) error { return freeInApp(d, name, resolved(roster)) }, Ready: func(ctx context.Context, roster string) error {
 		did := appHand{run: run}.Run(ctx, names.Argv(names.Init, roster))
 		if !did.OK {
 			return errors.New(did.Says)

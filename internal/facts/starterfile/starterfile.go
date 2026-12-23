@@ -7,8 +7,11 @@ package starterfile
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"slices"
 )
 
 // Cwd is the folder the process is in.
@@ -31,6 +34,35 @@ func Exists(path string) (bool, error) {
 func IsDir(path string) (bool, error) {
 	fi, err := os.Stat(path)
 	return err == nil && fi.IsDir(), err
+}
+
+// Files are the plain files in dir whose names end in one of ends, each by its
+// name with what it holds, none where dir is not there. A link, a folder and a
+// file past maxFile are left to the caller as an error naming it.
+func Files(dir string, maxFile int64, ends ...string) (map[string][]byte, error) {
+	es, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]byte{}
+	for _, e := range es {
+		if !slices.Contains(ends, filepath.Ext(e.Name())) {
+			continue
+		}
+		at := filepath.Join(dir, e.Name())
+		if fi, err := e.Info(); err != nil {
+			return nil, err
+		} else if !fi.Mode().IsRegular() || fi.Size() > maxFile {
+			return nil, fmt.Errorf("%s is not a plain file of at most %d KB", at, maxFile>>10)
+		}
+		if out[e.Name()], err = os.ReadFile(at); err != nil { //nolint:gosec // a kind's file beside the roster a person picked
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // MakeDir makes dir and what is above it.

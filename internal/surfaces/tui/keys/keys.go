@@ -61,6 +61,7 @@ const (
 	NewFleet // the new-fleet steps
 	Next     // the next step
 	Edit     // the folder, edited
+	NextField
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -99,7 +100,8 @@ func Table() []Binding {
 		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this computer"},
 		{Keys: []string{"n"}, Scope: Makes, Action: NewFleet, Help: "new fleet"},
 		{Keys: []string{enter}, Scope: Steps, Action: Next, Help: "next"},
-		{Keys: []string{"e"}, Scope: Folder, Action: Edit, Help: "edit the folder"},
+		{Keys: []string{"e"}, Scope: Folder, Action: Edit, Help: "edit the field"},
+		{Keys: []string{"tab"}, Scope: Folder, Action: NextField, Help: "next field"},
 		{Keys: []string{esc}, Scope: Steps, Action: Back, Help: back},
 		{Keys: []string{enter}, Scope: Edits, Action: Open, Help: "keep the folder"},
 		{Keys: []string{esc}, Scope: Edits, Action: CloseFind, Help: "leave it as it was"},

@@ -148,6 +148,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.ranStop(msg)
 	case appliedMsg:
 		m.applied(msg.err)
+	case placedMsg, toolsMsg, plannedMsg:
+		m.readNewFleet(msg)
 	case tea.PasteMsg:
 		m.paste(msg.Content)
 	case ErrMsg:
@@ -224,7 +226,7 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 	case keys.OpenMac:
 		return m.openMac()
 	case keys.NewFleet:
-		m.openNewFleet()
+		return m.openNewFleet()
 	case keys.Find:
 		m.startFind()
 	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace, keys.Next, keys.Edit, keys.Home, keys.End, keys.Clear:
@@ -323,8 +325,7 @@ func (m *Model) openOnFleets() tea.Cmd {
 		return m.startEngine()
 	}
 	if m.onNew() {
-		m.openNewFleet()
-		return nil
+		return m.openNewFleet()
 	}
 	if m.onAdd() {
 		m.openAddFleet()
