@@ -12,6 +12,8 @@ import (
 type Held struct {
 	Agent string `json:"agent"`
 	Bytes int64  `json:"bytes"`
+	// Entries is how many files and folders it walked.
+	Entries int `json:"entries,omitempty"`
 	// AtLeast is set when the cap on entries, or an item that could not be
 	// read, left part of it out (R5).
 	AtLeast bool `json:"atLeast,omitempty"`
@@ -52,6 +54,7 @@ func Measure(agents string, maxEntries int) ([]Held, error) {
 
 func measure(dir string, left int) Held {
 	var h Held
+	limit := left
 	missed := func(err error) { h.AtLeast, h.Unread = true, err.Error() }
 	for _, sub := range held() {
 		ents, err := agentdir.List(filepath.Join(dir, sub))
@@ -79,6 +82,7 @@ func measure(dir string, left int) Held {
 			h.Largest = append(h.Largest, Part{Name: sub + "/" + e.Name, Bytes: s.Bytes})
 		}
 	}
+	h.Entries = limit - left
 	slices.SortStableFunc(h.Largest, func(a, b Part) int { return cmp.Compare(b.Bytes, a.Bytes) })
 	h.Largest = h.Largest[:min(len(h.Largest), largest)]
 	return h

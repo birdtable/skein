@@ -125,6 +125,12 @@ browser download folder), and doctor's disk lines size each one, "none at" where
 there and "not read" where it could not be walked, and say skein never cleans it. The app's
 Disk row (`m`, then ↵) opens the same folders. `skein fleet check` refuses a path that is not absolute.
 
+**What the agents' own folders hold.** Doctor's disk lines size each agent's scratch and tmp, and it warns
+of one that holds more than `scratch_warn_bytes` or `scratch_warn_files` under `[guards]` in machine.toml
+(2 GiB, or 200,000 files and folders, when unset). `skein fleet check` warns of a limit below 1, which is
+read as unset, and of a lane under `[lanes]` in skein.toml that names an agent the roster lacks, names one
+twice, or joins fewer than two.
+
 **How fast the databases grow.** Every hour the Engine measures the machine's database and each
 owned fleet's, its file with its write-ahead log, into a row a day in the machine's database.
 `skein doctor` says each one's size and how much it grew a day over the last week, and warns of
