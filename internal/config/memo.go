@@ -32,6 +32,15 @@ func (t *Tree) keep() {
 	t.memo = &memo{by: map[string]Effective{}, digests: map[string]digest{}}
 }
 
+// Once is t with each name resolved, and each instruction file read, once: for
+// a command that loaded t for itself, asks for every agent and ends.
+func (t *Tree) Once() *Tree {
+	if t.memo == nil {
+		t.keep()
+	}
+	return t
+}
+
 // resolved is name's Effective as t resolved it before, and true, on a kept
 // tree that has.
 func (t *Tree) resolved(name string) (Effective, bool) {

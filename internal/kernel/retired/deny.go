@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 )
@@ -47,6 +48,10 @@ const flagsHere = "-" + star
 // rule that names nothing retired, or that covers the new names as it is. It
 // is for a deny alone: an allow rule given a new name is a right nobody gave.
 func Denied(rule string) []string {
+	return slices.Clone(keptDenied.of(rule, func() []string { return denied(rule) }))
+}
+
+func denied(rule string) []string {
 	tool, body, ok := ruleBody(rule)
 	if !ok {
 		return nil
@@ -67,6 +72,10 @@ func Denied(rule string) []string {
 // word, where a * alone is any number of words and one within a word stays in
 // that word.
 func DeniedWords(pattern string) []string {
+	return slices.Clone(keptWords.of(pattern, func() []string { return deniedWords(pattern) }))
+}
+
+func deniedWords(pattern string) []string {
 	p := strings.Fields(pattern)
 	if len(p) == 0 {
 		return nil
@@ -101,6 +110,10 @@ func DeniedWords(pattern string) []string {
 // on a list that a noun alone gives now: the hook holds that list with any
 // flags by the rule as it was written (Listed).
 func Replaces(rule string, now []string) bool {
+	return keptReplaces.of(listKey(slices.Concat([]string{rule}, now)...), func() bool { return replaces(rule, now) })
+}
+
+func replaces(rule string, now []string) bool {
 	_, body, ok := ruleBody(rule)
 	lines := typed(body)
 	if !ok || len(lines) == 0 {
@@ -137,6 +150,10 @@ func Covered(rule string, by []string, body string) bool {
 // form of that one, and says nothing itself: once a list has what its old
 // rules said, nothing is missing.
 func Missing(rules []string) [][]string {
+	return cloned(keptMissing.of(listKey(rules...), func() [][]string { return missing(rules) }))
+}
+
+func missing(rules []string) [][]string {
 	out := make([][]string, len(rules))
 	said := map[string]int{}
 	for i, r := range rules {
@@ -147,23 +164,30 @@ func Missing(rules []string) [][]string {
 			}
 		}
 	}
+	// each rule's inside by its tool, read once for the whole list
+	bodies := map[string][]string{}
+	for _, r := range rules {
+		if tool, body, ok := ruleBody(r); ok {
+			bodies[tool] = append(bodies[tool], body)
+		}
+	}
 	for i, r := range rules {
 		if by, ok := said[r]; ok && by != i {
 			out[i] = nil
 			continue
 		}
 		out[i] = slices.DeleteFunc(out[i], func(now string) bool {
-			_, body, _ := ruleBody(now)
-			return Covered(r, rules, body)
+			tool, body, _ := ruleBody(now)
+			return slices.ContainsFunc(bodies[tool], func(held string) bool { return chars.covers(held, body) })
 		})
 	}
 	return out
 }
 
-// current is every command 0.6 has, a noun's own list among them.
-func current() []string {
+// current is every command 0.6 has, a noun's own list among them, made once.
+var current = sync.OnceValue(func() []string { //nolint:gochecknoglobals // read only
 	return append(names.Commands(), names.Team+" "+names.List, names.Agent+" "+names.List, names.Kind+" "+names.List)
-}
+})
 
 // ruleBody is the tool a rule is on and what is in its brackets, the
 // harness's other way to write a prefix, "stop:*", as "stop*".

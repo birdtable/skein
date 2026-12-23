@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
@@ -112,7 +113,9 @@ func (e *Effective) holdRenamed() {
 // RenamedDenies is a warning for each deny rule, in any file of the tree,
 // that names a command by a name 0.6 retires, at the line of its list: what
 // it holds now that its file does not deny yet, and whether to write that in
-// its place or beside it.
+// its place or beside it. A rule without skein's name in it, as
+// "Bash(*; prune *)", names nothing 0.6 renamed: what its * lets stand there
+// is held, and nothing is said of it.
 func (t *Tree) RenamedDenies() []Warning {
 	var out []Warning
 	all, written := t.plainDenies(), map[string][]string{}
@@ -126,7 +129,7 @@ func (t *Tree) RenamedDenies() []Warning {
 	for _, d := range all {
 		now := missing[d.File][0] // in the order its file has them
 		missing[d.File] = missing[d.File][1:]
-		if len(now) == 0 {
+		if len(now) == 0 || !strings.Contains(strings.ToLower(d.Pattern), names.Tool) {
 			continue
 		}
 		write := "write that in its place"

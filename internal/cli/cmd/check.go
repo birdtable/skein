@@ -37,6 +37,7 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 	if t == nil || budgetsRefused(usage.BudgetFindings(t), &code) {
 		return ending.As(ending.Failed, code)
 	}
+	t = t.Once()
 	f := t.Formation
 	con.Log("%s  %s, %s, %s, depth %d", con.Good("ok"), plural(len(f.Agents), "agent", "agents"),
 		plural(len(f.Teams), "team", "teams"), plural(len(t.Declared()), "kind", "kinds"), f.Depth(formation.Operator))
