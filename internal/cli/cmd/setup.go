@@ -39,8 +39,14 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// skeinPath is the binary the plugin's hooks run: this one, by its full
-// path, so a hook never depends on a session's PATH.
+// SetSkein names the skein program by its full path, for a program that is
+// not it and runs its commands: skein-engine, whose loops start agents. It is
+// called as the program is wired, before any command runs.
+func SetSkein(path string) { skeinPath = func() string { return resolved(path) } }
+
+// skeinPath is the binary the plugin's hooks run: this one, or the one
+// SetSkein named, by its full path, so a hook never depends on a session's
+// PATH.
 var skeinPath = func() string {
 	p, err := os.Executable()
 	if err != nil {

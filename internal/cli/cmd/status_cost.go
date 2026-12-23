@@ -5,6 +5,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // markWorkerCost sets why the Engine is up or down, and r's worker cost and whether its rounds fail, from
@@ -28,6 +29,9 @@ func markWorkerCost(ctx context.Context, state, fleet string, r *StatusReport) {
 	for _, p := range run.Processes {
 		if p.Fleet == fleet {
 			r.Cost, r.Failing = statusread.CostOf(p.Rounds, fleetNow()), statusread.FailingOf(p.Rounds)
+			if r.Cost != nil {
+				r.Cost.Shared = p.Role == spec.ProcessLoop
+			}
 			return
 		}
 	}

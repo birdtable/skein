@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -50,20 +51,21 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	return withCommands(ctx, fl, o.Fleet, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
 }
 
-// RoundEnded is told how each round of a fleet's loop inside the Engine
-// ended, by which the Engine knows whether anything still needs it; nil, as
-// in skein's own process, where a worker tells its rounds with their cost,
-// tells nobody.
-var RoundEnded func(fleet string, r spec.EngineRound) //nolint:gochecknoglobals // the binary's wiring, as EngineRows
+// LoopRounds is what the rounds and the Commands of fleet's loop inside the
+// Engine are measured into: made, or what the Engine kept of a loop of the
+// fleet that ended, by which it says their cost and knows whether anything
+// still needs it. nil, as in skein's own process, where a worker tells its
+// rounds at the door, measures none.
+var LoopRounds func(fleet string, made *engine.Rounds) *engine.Rounds //nolint:gochecknoglobals // the binary's wiring, as EngineRows
 
 // FleetLoop is f's worker inside the Engine's own process
 // (spec.Workers.Inside): EngineWorker's Commands and rounds, in the
 // environment ctx carries, until ctx ends. It writes no log of its own, its
 // rounds' lines being their fleet's session's (Lines), and neither holds nor
-// tells the process's Go memory, which is every fleet's, nor measures its
-// rounds' cost, whose counts are the process's too: it tells how each round
-// ended alone (RoundEnded). It returns nil once ctx ended, and otherwise why
-// the loop did not run on.
+// tells the process's Go memory, which is every fleet's. Its rounds' times
+// and steps are its own, and what they count of the process, its CPU and its
+// allocations among them, is every fleet's (LoopRounds). It returns nil once
+// ctx ended, and otherwise why the loop did not run on.
 func FleetLoop(ctx context.Context, f spec.Fleet) error {
 	fl, code := workerFleet(ctx, EngineWorkerOptions{Fleet: f.File})
 	if fl == nil {
@@ -77,14 +79,14 @@ func FleetLoop(ctx context.Context, f spec.Fleet) error {
 		return err
 	}
 	fl.restedAt = f.RestedAt
-	if RoundEnded != nil {
-		project := fl.Roster.Project
-		fl.ended = func(r spec.EngineRound) { RoundEnded(project, r) }
+	var cost *engine.Rounds
+	if LoopRounds != nil {
+		cost = LoopRounds(fl.Roster.Project, workerRounds(fl))
 	}
 	if EngineRows != nil {
 		fl.Rows = agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
 	}
-	code = withCommands(ctx, fl, f.File, nil, func(ctx context.Context) int { return watchMeasured(ctx, fl, nil) })
+	code = withCommands(ctx, fl, f.File, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
 	if ctx.Err() == nil {
 		return fmt.Errorf("its loop ended by itself: exit %d", code)
 	}

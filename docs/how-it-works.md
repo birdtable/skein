@@ -45,9 +45,10 @@ tree is clean and pushed, and says its lines are not recorded.
 `skein-engine` is one program per user, run by the login service: launchd on macOS
 (`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). `skein up --apply
 --watch` writes its unit, loads it and puts the fleet on its list. The Engine runs each listed
-fleet's rounds in a worker process of its own, with the PATH, HOME and config home of the
-shell that ran `up`, so a fault in one fleet's worker ends no other's. A worker that ends runs
-again while its fleet is listed. `skein down --apply` takes the fleet off the list.
+fleet's rounds in its own process, a loop a fleet, with the PATH, HOME and config home of the
+shell that ran `up`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
+again while its fleet is listed. `SKEIN_ENGINE_LOOPS=worker` in the Engine's environment runs each
+fleet's rounds in a worker process instead, to measure the one against the other. `skein down --apply` takes the fleet off the list.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein setup` and `skein up --apply --watch` say so by name.
@@ -234,7 +235,11 @@ served in the round counts in it. A CPU time this build does not read is null, w
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
-mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost. A round that
+mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost.
+A fleet's loop that runs inside the Engine is listed too, `role` `loop`, with the Engine's pid, its rounds and no
+memory of its own, which is in the Engine's figure. Its times and steps are its own; its CPU, allocations, asks and
+processes are the whole Engine's over the round, other fleets' and the tool calls' among them, so the line ends
+`cpu, bytes and processes are the whole Engine's` (`shared` in `--json`). A round that
 failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
 last rounds fail, status says so in a line of its own, `the fleet's rounds fail: the last 3, since
 <time>: <the last reason>` (`failing` in `--json`); the worker says a reason once, and again only
@@ -243,7 +248,8 @@ spell, closing no other notice. `routes` is the door's calls by route and by ask
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
-**A worker's Go memory.** A fleet's worker holds its Go heap to a soft limit, so the collector hands
+**A worker's Go memory.** This is a worker process's alone (`SKEIN_ENGINE_LOOPS=worker`): a loop in the
+Engine shares the Engine's heap, and sets no limit on it. A fleet's worker holds its Go heap to a soft limit, so the collector hands
 back what a first read of every transcript took. The limit follows the worker's live heap: four times
 what the last collection kept, read again every 15 seconds, and never below 64 MiB; before its first collection it holds none. A limit near the
 live heap saves nothing and costs CPU, because the collector runs without end against it while a

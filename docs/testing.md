@@ -105,7 +105,7 @@ says which (`runner CPU:`), and the diff shows the line only where the two sides
 you compare `cpu_core_pct` across the sides, or with a limit set on another run: a slower CPU reads as a
 dearer Engine. Wake-ups are a count, which moves less with the machine.
 
-The same run then builds a regression into skein-engine and the worker
+The same run then builds a regression into skein-engine
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
 a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
 the room between a figure and its limit passes: one more wake-up a second does, on an Engine that

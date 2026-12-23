@@ -1,10 +1,9 @@
 // The silent budget's planted regression, a .txt so that nothing builds it but
 // TestTheSilentBudgetRedsAPlantedRegression, through an overlay that puts it
-// in cmd/skein-engine and in cmd/skein. In the Engine and in a fleet's worker,
-// and in no other run of either program, it works 5 ms each second, wakes 200
-// times a second, and holds memory past the design's target; the worker also
-// writes a ledger line each 10 seconds. What each adds is silentPlants'
-// (silentbudget_test.go), and the two say the same numbers.
+// in cmd/skein-engine and in cmd/skein, whose commands it leaves alone. In the
+// Engine it works 5 ms each second, wakes 200 times a second, holds memory past
+// the design's target, and writes a ledger line each 10 seconds. What each adds
+// is silentPlants' (silentbudget_test.go), and the two say the same numbers.
 package main
 
 import (
@@ -21,15 +20,10 @@ import (
 var silentHeld []byte
 
 func init() {
-	worker := len(os.Args) > 2 && os.Args[1] == "engine" && os.Args[2] == "worker"
-	size := 320 << 20
-	switch {
-	case worker:
-		size = 160 << 20
-	case len(os.Args) > 1: // --version, or any other command of skein's
+	if len(os.Args) > 1 { // --version, or any command of skein's
 		return
 	}
-	silentHeld = make([]byte, size)
+	silentHeld = make([]byte, 320<<20)
 	for i := range silentHeld {
 		silentHeld[i] = byte(i) // touched, so it is held
 	}
@@ -45,15 +39,13 @@ func init() {
 		for range time.Tick(5 * time.Millisecond) { // it wakes, and does nothing
 		}
 	}()
-	if worker {
-		go func() {
-			for range time.Tick(10 * time.Second) {
-				d, err := dirs.ReadHere(os.Getenv)
-				if err != nil {
-					continue
-				}
-				_ = ledger.Append(d, ledger.Line{Project: "tidy", Action: ledger.Watch, Reason: "the silent budget's plant"})
+	go func() {
+		for range time.Tick(10 * time.Second) {
+			d, err := dirs.ReadHere(os.Getenv)
+			if err != nil {
+				continue
 			}
-		}()
-	}
+			_ = ledger.Append(d, ledger.Line{Project: "tidy", Action: ledger.Watch, Reason: "the silent budget's plant"})
+		}
+	}()
 }

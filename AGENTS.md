@@ -427,7 +427,7 @@ funny. The CLI can't.
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
-                           its own (the skein beside it, engine worker), kept in the
+                           its own (a loop in its process), kept in the
                            machine's database so a restart owns them again, and says which,
                            stops on a signal, or by itself once nothing has needed it for
                            [engine] rest_after with no login unit installed, every worker

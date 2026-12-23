@@ -40,7 +40,11 @@ const (
 )
 
 // CLI is the build's spec.ForgeCLI: gh's arguments read, and the real gh run.
-type CLI struct{}
+type CLI struct {
+	// Skein is the skein the shim starts, by its full path, "" for the
+	// running program.
+	Skein string
+}
 
 // graphqlCommands are gh's commands that reach GitHub's GraphQL API for
 // most of what they do; every other command, and gh api with a path,
@@ -182,8 +186,11 @@ func (CLI) Run(ctx context.Context, args []string) (int, error) {
 // it that says skein made it and the sum of its bytes, so one to a skein
 // since replaced is made again as a link is, and a gh a person put there
 // since is not taken for it.
-func (CLI) Link(dir string) error {
-	self, err := os.Executable()
+func (c CLI) Link(dir string) error {
+	self, err := c.Skein, error(nil)
+	if self == "" {
+		self, err = os.Executable()
+	}
 	if err == nil {
 		self, err = filepath.EvalSymlinks(self)
 	}

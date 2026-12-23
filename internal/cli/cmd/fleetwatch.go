@@ -71,7 +71,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
-	planted, ended := fl.planted, fl.ended // fl is another each round
+	planted := fl.planted // fl is another each round
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
 	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
@@ -126,7 +126,6 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.Waits(p.Waits())
 			rd.End()
-			tellEnded(ended, fl.Now(), why, p.Waits(), err)
 		},
 		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()
