@@ -214,7 +214,7 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   holds the `skein` binary, `skein-engine`, `README.md`,
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
   every module the two binaries link, and DuckDB's own licence files, for DuckDB's library and
-  what it holds of other projects (`tools/notices-duckdb.txt`).
+  what it holds of other fleets (`tools/notices-duckdb.txt`).
 - `skein-engine` is built with cgo. On macOS it needs macOS 15.0 or later. On Linux it is
   statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,

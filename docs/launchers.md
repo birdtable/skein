@@ -85,7 +85,7 @@ The suite's start row holds the first four and the version.
 
 ## Start
 
-> Start hosts c for agent and returns its handle, labelled for project. A handle with a Key beside an error is a session that runs, or may, though its start did not finish: the caller keeps a record of it.
+> Start hosts c for agent and returns its handle, labelled for fleet. A handle with a Key beside an error is a session that runs, or may, though its start did not finish: the caller keeps a record of it.
 
 Suite row `start`: the handle is the launcher's, for the agent, with a key and this
 build's version; the launcher holds the session; and the pid it names is the pid the
@@ -113,9 +113,9 @@ closed one is an error; where they say not, it is `ErrNotSupported`.
 
 ## List
 
-> List is every session this launcher holds for project, by its label, never by a name prefix.
+> List is every session this launcher holds for fleet, by its label, never by a name prefix.
 
-Suite row `list`: the project's listing holds the session by its key and another project's
+Suite row `list`: the fleet's listing holds the session by its key and another fleet's
 does not.
 
 ## State
@@ -155,7 +155,7 @@ launcher's does not.
 
 ## Outside
 
-> Outside is every session the launcher holds for project that skein did not start. Where it cannot say, it is ErrOutsideUnread and no list: unread is never an empty list.
+> Outside is every session the launcher holds for fleet that skein did not start. Where it cannot say, it is ErrOutsideUnread and no list: unread is never an empty list.
 
 Suite row `outside`: a session skein did not start is in `Outside` and never in `List`, and
 skein's own is in `List` and never in `Outside` (R2).

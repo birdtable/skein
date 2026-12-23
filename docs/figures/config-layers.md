@@ -12,7 +12,7 @@ how a more specific level's value meets a more general one's.
 | ------- | -------------------- | ---------------------------------------------------------------------------- |
 | default | skein's own          | `remote_control` on. Every other unset key is left to Claude's own default.  |
 | machine | `machine.toml`       | Limits, denies and `env`, never a model. A person writes it.                 |
-| project | `skein.toml`         | `[defaults]` for every agent: model, allow, deny, plugins, account and more. |
+| fleet | `skein.toml`         | `[defaults]` for every agent: model, allow, deny, plugins, account and more. |
 | kind    | `kinds/<kind>.toml`  | What every agent of a kind shares, and the kind's own `max`.                 |
 | agent   | `agents/<name>.toml` | Any key the key table lets an agent set.                                     |
 

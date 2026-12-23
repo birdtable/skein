@@ -2,7 +2,7 @@
 
 ## One file per concern
 
-`skein.toml` holds the roster and the project's `[defaults]`. What a kind of agent runs with
+`skein.toml` holds the roster and the fleet's `[defaults]`. What a kind of agent runs with
 (its model, effort, MCP servers, permission mode and allow rules) goes in
 `kinds/<kind>.toml`, and one agent's exceptions in `agents/<name>.toml`. The machine's own
 limits are in `~/.config/skein/machine.toml`: how many agents may run, the memory and disk
@@ -13,7 +13,7 @@ and where each value came from. [Configuration](configuration.md) says what each
 
 ## Guardrails on every start
 
-A start is checked against the cap, its team's share, its kind's maximum, the project's
+A start is checked against the cap, its team's share, its kind's maximum, the fleet's
 phase, the machine cap, free memory, free disk and the Claude account's usage, in that order.
 A start that doesn't fit is queued, never forced, and the plan says why; `skein agent` names the limit
 that holds it, `skein.toml`'s cap or the machine's. Each team's share is of `skein.toml`'s cap, so
@@ -366,7 +366,7 @@ by the line and not by the file's mtime.
 | the machine's database | `_machine/machine.duckdb` in the state folder |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
-| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the ledger answered that round of each agent, which send, start and a `skein fleet start` the Engine's worker applies plan from while it is a few seconds old and the ledger has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
+| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the ledger answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the ledger has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |

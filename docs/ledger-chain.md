@@ -118,7 +118,7 @@ A line is committed whole or not at all. Each of these is refused with an error,
 nothing is written:
 
 - **No state folder or no fleet.** skein's state folder is not known, or the line names
-  no project.
+  no fleet.
 - **An action that is not skein's.** An action word that is neither one of skein's own
   (`words.LedgerKinds`) nor namespaced, such as `acme.reconciled`.
 - **A number the chain does not hash.** A number that is not an integer, or one past
