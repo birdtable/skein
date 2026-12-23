@@ -57,6 +57,7 @@ restart = false
 	// this, and one that read the dead pane first would rightly read an exit.
 	book := &ledger.Engine{
 		Records: func(state string) spec.LedgerRecorder { return engineclient.AtSocket(state) },
+		Reads:   func(state string) spec.EngineLedger { return engineclient.AtSocket(state) },
 		Machine: event.LocalMachine,
 	}
 	state := paths.Dirs{State: stateOf(env)}
