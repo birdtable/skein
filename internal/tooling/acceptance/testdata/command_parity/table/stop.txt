@@ -6,4 +6,5 @@ exit   0
 
   done       builder is not running
 --- stderr
+--apply isn't needed: skein acts without it. From v0.7 it's refused.
 --- ledger

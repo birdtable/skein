@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -36,6 +37,21 @@ func unkeptFleetMachine(t *testing.T) (string, map[string]string, func(args ...s
 	t.Helper()
 	dir, env, _ := ungrown(t)
 	return withTmux(t, dir, env)
+}
+
+// writtenFleet writes name's one-builder roster and run log in dir, as fleet
+// init's own writer does, and nothing else: fleet init also registers the
+// fleet, which starts an Engine, so a case that holds what skein does with
+// none can't set up through it.
+func writtenFleet(t *testing.T, dir, name, repo string) {
+	t.Helper()
+	p, err := initfleet.Make(initfleet.Options{Dir: dir, Project: name, Repo: repo, Pin: initfleet.DefaultPin})
+	if err == nil {
+		err = p.Apply()
+	}
+	if err != nil {
+		t.Fatalf("the roster of %s: %v", name, err)
+	}
 }
 
 // withTmux puts the fake tmux on the machine at dir and env.
@@ -138,7 +154,7 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 	defer done()
 	wip := filepath.Join(agents, "builder", "wip.txt")
 	_ = os.WriteFile(wip, []byte("x"), 0o600)
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 changed path not committed (R3)") || strings.Contains(calls(t, env), "kill-session") {
+	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder   not stopped: unsaved work\n            1 changed path not committed\n") || strings.Contains(calls(t, env), "kill-session") {
 		t.Fatalf("a dirty stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	_ = os.Remove(wip)
@@ -216,7 +232,7 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	}
 	// The listing says the rule it keeps, across projects
 	if r := clitest.RunIn(t, t.TempDir(), env, "job"); r.Code != 0 || !strings.Contains(r.Stdout, "0 of 1 slots free") || !strings.Contains(r.Stdout, "acme/builder-3") ||
-		!strings.Contains(r.Stdout, "in turn: e2e first, from any project; then whoever asked first, across every project") {
+		!strings.Contains(r.Stdout, "in turn: e2e first, from any fleet; then whoever asked first, across every fleet") {
 		t.Fatalf("job: exit %d:\n%s", r.Code, r.Out())
 	}
 	e2 := map[string]string{}
@@ -238,7 +254,7 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	}
 	_ = standin.Note(pid).Signal(os.Kill) // SIGKILL on Unix, TerminateProcess on Windows
 	r := second.Wait()                    // returns only once the kill freed the slot: a slot held on would hang here, for the test's timeout to end
-	if r.Code != 7 || !strings.Contains(r.Out(), "heavy-test: queued 1st, behind builder-3 (started ") || !strings.Contains(r.Out(), "; it goes first: e2e is in this job's first (in turn: e2e first, from any project;") {
+	if r.Code != 7 || !strings.Contains(r.Out(), "heavy-test: queued 1st, behind builder-3 (started ") || !strings.Contains(r.Out(), "; it goes first: e2e is in this job's first (in turn: e2e first, from any fleet;") {
 		t.Errorf("second: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := first.Wait(); r.Code != 137 {

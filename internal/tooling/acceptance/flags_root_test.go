@@ -96,7 +96,7 @@ func TestTheOneRegisteredProjectIsTheRosterAndSaysSo(t *testing.T) {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
-	if r := clitest.RunIn(t, away, env, "fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "plan alpha:") || !strings.Contains(r.Out(), "project alpha, the only one registered") {
+	if r := clitest.RunIn(t, away, env, "fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "plan alpha:") || !strings.Contains(r.Out(), "fleet alpha, the only one registered") {
 		t.Errorf("the only project: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -109,11 +109,11 @@ func TestTheOneRegisteredProjectIsTheRosterAndSaysSo(t *testing.T) {
 func TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69(t *testing.T) {
 	t.Parallel()
 	f := newRootFleet(t)
-	if r := f.plan(t, f.alpha, nil, "--fleet", "ghost"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "ghost: not a registered project") {
+	if r := f.plan(t, f.alpha, nil, "--fleet", "ghost"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "ghost: not a registered fleet") {
 		t.Errorf("--fleet ghost: exit %d, want usage naming it:\n%s", r.Code, r.Out())
 	}
 	f.stop() // the Engine ran, and does not answer now: the registry is unread, never empty
-	if r := f.plan(t, f.nowhere, nil, "--fleet", "beta"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "could not read the project registry") {
+	if r := f.plan(t, f.nowhere, nil, "--fleet", "beta"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "could not read the list of fleets") {
 		t.Errorf("an unreadable registry: exit %d, want failed saying so:\n%s", r.Code, r.Out())
 	}
 }

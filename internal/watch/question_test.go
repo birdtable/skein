@@ -108,3 +108,26 @@ func TestARecordedQuestionIsKeptAndToldToItsLeadNotAPerson(t *testing.T) {
 		t.Errorf("a state whose tell lists asks: %v, pushed %d; want the hub's question pushed", err, len(push.Sent))
 	}
 }
+
+// A kept question is read back from its open rows once, its words without the
+// line that told its lead how to decide it, the newest first; a row of another
+// finding is none.
+//
+// What it costs when this fails: a person is shown a command in place of the
+// question, or the same question for each one told of it.
+func TestAKeptQuestionIsReadBackFromItsRows(t *testing.T) {
+	t.Parallel()
+	row := func(agent, kind, to, text string, at time.Time) spec.Notice {
+		key := Finding{Agent: agent, Kind: kind, Since: at}.Key()
+		return spec.Notice{Ask: key, Agent: agent, To: to, Text: agent + " " + kind + ": " + text}
+	}
+	old := row("hub", Question, "operator", "Pause the fleet?", t0)
+	told := row("shop-lead", Question, "hub", "Cut v0.4 tonight?", t0.Add(time.Hour))
+	told.Text += " " + notice.DecideLine("shop-lead", told.Ask)
+	again := row("shop-lead", Question, "operator", "Cut v0.4 tonight?", t0.Add(time.Hour))
+	got := AskedOf([]spec.Notice{old, told, again, row("hub", IdleLead, "operator", "idle", t0)})
+	want := []Asked{{Agent: "shop-lead", Key: told.Ask, Text: "Cut v0.4 tonight?", At: t0.Add(time.Hour)}, {Agent: "hub", Key: old.Ask, Text: "Pause the fleet?", At: t0}}
+	if len(got) != 2 || got[0].Key != want[0].Key || got[0].Text != want[0].Text || !got[0].At.Equal(want[0].At) || got[1].Text != want[1].Text || got[1].Agent != "hub" {
+		t.Errorf("the questions read back as %+v, want %+v", got, want)
+	}
+}

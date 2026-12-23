@@ -41,6 +41,7 @@ func Rename(o RenameOptions) int {
 		return code
 	}
 	f := t.Formation
+	ui.Fleet.Store(f.Project)
 	a, ok := f.Agent(o.Old)
 	if !ok {
 		msg := fmt.Sprintf("%s is not an agent in %s", o.Old, t.Formation.Name())

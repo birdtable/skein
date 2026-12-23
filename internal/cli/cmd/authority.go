@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -90,6 +91,9 @@ func authority(fl *crew, project, caller, verb string, targets []string) string 
 	if caller == "" {
 		return ""
 	}
+	if verb == names.VerbPark {
+		verb = pauseVerb
+	}
 	parent := parents(fl)
 	if project != "" && project != fl.Roster.Project {
 		return fmt.Sprintf("%s is %s's agent, not %s's. Here only %s's top agent (one with no reports_to) or a person may %s.\nThis ran in %s's session (SKEIN_AGENT=%s), so skein can't tell a person from %s: run it from a terminal outside any agent session.", caller, project, fl.Roster.Project, fl.Roster.Project, verb, caller, caller, caller)
@@ -105,6 +109,29 @@ func authority(fl *crew, project, caller, verb string, targets []string) string 
 			caller, verb, t, mayList(parent, t), verb)
 	}
 	return ""
+}
+
+// keepToTree has fl's fleet start or fleet stop, verb, act for its caller on
+// fl.tree: every agent, for a person and a top agent, and for another
+// agent itself and the agents under it, which note says. An agent of another
+// project is refused, as mayAct refuses it. It guards against a mistake and is
+// no boundary: SKEIN_AGENT is the session's to set.
+func keepToTree(ctx context.Context, fl *crew, verb string) (note string, code int) {
+	project, who, err := asker(ctx)
+	if err != nil {
+		return "", ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
+	}
+	if why := authority(fl, project, who, verb, nil); why != "" {
+		return "", ending.As(ending.Refused, ui.End(ui.Refused(why)))
+	}
+	if who == "" || top(parents(fl), who) {
+		return "", 0
+	}
+	// the parents are read as it is asked: an instance's is known once fl is read
+	fl.tree = askedFor{who: who + " and the agents under it", was: "were", of: func(name string) bool {
+		return name == who || under(parents(fl), name, who)
+	}}
+	return "only " + fl.tree.who + ": an agent's fleet " + verb + " acts on its own tree", 0
 }
 
 // parents is every agent's parent: the roster's, and the instances' a read

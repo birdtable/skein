@@ -1,9 +1,9 @@
 package cmd
 
-// skein engine stop --park-first: before the Engine stops, each agent of
+// skein engine stop --pause-first: before the Engine stops, each agent of
 // its fleets that skein's launcher holds is parked, idle at its prompt,
 // with its worktree and its conversation kept for its next start. Every
-// agent is read before any is closed: one that can't be parked now, mid
+// agent is read before any is closed: one that can't be paused now, mid
 // turn, unread or running outside the launcher, is named and stops nothing,
 // neither a park nor the stop.
 
@@ -53,19 +53,19 @@ func parkFirst(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFle
 		refused = append(append(refused, why...), leftOpen(fl)...)
 	}
 	if len(refused) > 0 {
-		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was parked: "+strings.Join(refused, "; ")).Because(reasons.CauseAgentsRunning)))
+		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was paused: "+strings.Join(refused, "; ")).Because(reasons.CauseAgentsRunning)))
 	}
 	for _, p := range parks { // each said as it is parked, the order they are done
 		if !con.DryRun() && Park(ctx, ParkOptions{File: p.file, Name: p.name, Quiet: true}) != 0 {
-			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not parked; the agents parked before it stay parked").Because(reasons.CauseAgentsRunning)))
+			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not paused; the agents paused before it stay paused").Because(reasons.CauseAgentsRunning)))
 		}
-		con.Change("park %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", p.name, p.fleet)
+		con.Change("pause %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", p.name, p.fleet)
 	}
 	return 0
 }
 
 // parkable is the agents of fl's roster a park would close, by name, and why
-// each other one its launcher holds, or nothing was read of, can't be parked.
+// each other one its launcher holds, or nothing was read of, can't be paused.
 // One whose session has ended needs no park, and one that runs outside the
 // launcher is leftOpen's.
 func parkable(fl *crew) (idle, refused []string) {
@@ -94,7 +94,7 @@ func leftOpen(fl *crew) []string {
 	for _, name := range slices.Sorted(maps.Keys(fl.World.Observed)) {
 		switch o := fl.World.Observed[name]; {
 		case o.Held && plan.Named(fl.Agents, name).Name == "":
-			open = append(open, name+" is held by "+names.Tool+"'s launcher and is no agent of the roster, so it can't be parked")
+			open = append(open, name+" is held by "+names.Tool+"'s launcher and is no agent of the roster, so it can't be paused")
 		case o.Held:
 		case o.State.Running():
 			open = append(open, outsideWhy(fl, name))
@@ -111,7 +111,7 @@ func leftOpen(fl *crew) []string {
 // is not running: it stops nothing, and so it parks nothing.
 func noneParked(park bool) string {
 	if park {
-		return ", so no agent was parked"
+		return ", so no agent was paused"
 	}
 	return ""
 }

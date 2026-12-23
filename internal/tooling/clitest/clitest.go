@@ -12,7 +12,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -43,14 +45,20 @@ var (
 // it and a build failure surfaces on the test that needed it.
 func Binary(t testing.TB) string {
 	t.Helper()
-	if b := os.Getenv(binaryVar); b != "" { // a shard's child: the parent built it (Shard)
-		return b
-	}
-	p, err := named()
+	p, err := BinaryPath()
 	if err != nil {
 		t.Fatalf("could not build the binary under test:\n%v", err)
 	}
 	return p
+}
+
+// BinaryPath is Binary for what has no case, a TestMain: a failed build is
+// the error.
+func BinaryPath() (string, error) {
+	if b := os.Getenv(binaryVar); b != "" { // a shard's child: the parent built it (Shard)
+		return b, nil
+	}
+	return named()
 }
 
 // Warm builds skein and the claude stand-in, as Binary and FakeClaude do on
@@ -149,6 +157,7 @@ func RunStdin(t *testing.T, dir string, env map[string]string, stdin string, arg
 	if r.left {
 		t.Logf("skein %s left a process running when it exited, ended with its run", strings.Join(args, " "))
 	}
+	endsEngines(t, r.Result)
 	if err != nil {
 		t.Fatalf("could not run the binary: %v", err)
 	}
@@ -166,6 +175,7 @@ func RunAt(t *testing.T, bin, dir string, env map[string]string, args ...string)
 func RunAtStdin(t *testing.T, bin, dir string, env map[string]string, stdin string, args ...string) Result {
 	t.Helper()
 	r, err := run(context.WithoutCancel(t.Context()), proc.Cmd{Path: bin, Args: args, Dir: dir, Env: runEnvFor(t, filepath.Dir(bin), env), Stdin: strings.NewReader(stdin), Timeout: timeoutFor(t)})
+	endsEngines(t, r.Result)
 	if err != nil {
 		t.Fatalf("could not run %s: %v", bin, err)
 	}
@@ -183,7 +193,30 @@ func RunBinary(t *testing.T, bin, dir, stdin string, timeout time.Duration, args
 		timeout = timeoutFor(t)
 	}
 	r, err := run(context.WithoutCancel(t.Context()), proc.Cmd{Path: bin, Args: args, Dir: dir, Env: runEnvFor(t, filepath.Dir(bin), nil), Stdin: strings.NewReader(stdin), Timeout: timeout})
+	endsEngines(t, r.Result)
 	return r.Result, err
+}
+
+// startedEngine is what a command that started the Engine says of it.
+var startedEngine = regexp.MustCompile(`started skein-engine as process (\d+)`)
+
+// endsEngines ends, when t ends, each Engine r says its command started: it
+// is detached, so it outlives the run, and no case's Engine may outlive the
+// case. One the case stopped itself is nothing to end.
+func endsEngines(t *testing.T, r Result) {
+	t.Helper()
+	for _, m := range startedEngine.FindAllStringSubmatch(r.Out(), -1) {
+		pid, err := strconv.Atoi(m[1])
+		if err != nil {
+			t.Fatalf("the Engine's process %q: %v", m[1], err)
+		}
+		engine := standin.Note(pid) // now, while it is the one that was named
+		t.Cleanup(func() {
+			if end, err := engine.End(stopWithin); errors.Is(err, standin.ErrStartUnread) || (err != nil && len(end.Alive) > 0) {
+				t.Errorf("the Engine at %d was not ended: %v", engine.PID, err)
+			}
+		})
+	}
 }
 
 // maxOutput is how much of each stream a run keeps; a binary that writes more
@@ -436,6 +469,13 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	// package's
 	if _, set := env["XDG_CACHE_HOME"]; !set {
 		out = append(out, "XDG_CACHE_HOME="+filepath.Join(homes["HOME"], ".cache"))
+	}
+	// An Engine a run starts puts its socket in the run folder, and with none
+	// in the package's one temp folder, where the first case's Engine holds the
+	// name and every other's ends. Each run has its own, as it has its own
+	// state folder: a client reads the socket's place from the state folder.
+	if _, set := env["XDG_RUNTIME_DIR"]; !set && appdirs.HomeVar == "HOME" {
+		out = append(out, "XDG_RUNTIME_DIR="+testkit.ShortDir(t))
 	}
 	// Where appdirs.HomeVar is not HOME, appdirs reads no XDG variable either,
 	// only LOCALAPPDATA: it follows the state folder the case names, so a

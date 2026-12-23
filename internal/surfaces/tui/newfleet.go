@@ -72,9 +72,9 @@ type madeFleet struct{ name, dir string }
 const initLine = "skein fleet init"
 
 // madeRows is each fleet the app wrote, or found where it was opened, that
-// Fleets does not list yet, since setup, which lists it, is still to run, and
-// the command that is. Whether one found was set up is said only where the
-// fleets skein knows were read (R5).
+// Fleets does not list yet: one written here is set up, and listed at the next
+// reading, and one found still has skein fleet init to run. Whether one found
+// was set up is said only where the fleets skein knows were read (R5).
 func (m *Model) madeRows() []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	for _, f := range m.made {
@@ -84,7 +84,7 @@ func (m *Model) madeRows() []widgets.PanelRow {
 		case f.dir == "":
 			rows = append(rows, m.wrap("This folder's fleet, "+f.name+", isn't set up yet: run skein fleet init.", false)...)
 		default:
-			rows = append(rows, m.wrap(f.name+" is written, not set up yet: run skein fleet init in "+f.dir+".", false)...)
+			rows = append(rows, m.wrap(f.name+" is set up in "+f.dir+": Fleets lists it at the next reading.", false)...)
 		}
 	}
 	return rows
@@ -152,7 +152,7 @@ func (m *Model) newFleetKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) 
 func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 	switch a {
 	case keys.Open:
-		d := strings.TrimSpace(m.nf.draft)
+		d := unquoted(strings.TrimSpace(m.nf.draft))
 		if d == "" {
 			return true // no folder to keep: the step says so
 		}
@@ -179,6 +179,17 @@ func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 		return false
 	}
 	return true
+}
+
+// unquoted is path without the one pair of quotes round it, as a file manager
+// copies one.
+func unquoted(path string) string {
+	for _, q := range []string{`"`, "'"} {
+		if len(path) > 1 && strings.HasPrefix(path, q) && strings.HasSuffix(path, q) {
+			return path[1 : len(path)-1]
+		}
+	}
+	return path
 }
 
 // typeFolder adds typed or pasted text to the folder being edited.
@@ -309,9 +320,20 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 	case m.nf.failed != "":
 		return append(head("Writing"), m.wrap("It did not finish: "+m.nf.failed, false)...)
 	}
-	return append(append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+".", false)...),
-		m.wrap("Put your repo's owner/name in its skein.toml, then run skein fleet init there: it sets this computer up for the fleet, and Fleets lists it.", false)...)
+	rows := append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+", and this computer is set up for it.", false)...)
+	rows = append(rows, m.wrap("Put your repo's owner/name in its skein.toml, then run skein fleet start there to start its agents.", false)...)
+	// skein commits nothing: the person's repo is theirs to write
+	rows = append(rows, m.wrap("skein.toml and the run log in docs/runs aren't committed. To commit them, there:", false)...)
+	rows = append(rows, m.wrap(commitAdd, false)...)
+	return append(rows, m.wrap(commitSave, false)...)
 }
+
+// The lines that commit what a new fleet wrote, two since not every shell joins
+// them.
+const (
+	commitAdd  = "git add skein.toml docs/runs"
+	commitSave = `git commit -m "Add a skein fleet"`
+)
 
 // sentence is a reason as a line of its own: a capital first, a full stop last.
 func sentence(s string) string { return strings.ToUpper(s[:1]) + strings.TrimSuffix(s[1:], ".") + "." }
@@ -326,7 +348,7 @@ func (m *Model) newFleetTyped() string {
 	case m.nf.step == stepWhere:
 		return initLine
 	case m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
-		return initLine
+		return "skein fleet start"
 	}
 	return initLine + " --agents " + strconv.Itoa(m.nf.team+1)
 }

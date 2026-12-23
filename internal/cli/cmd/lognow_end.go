@@ -21,7 +21,7 @@ func nowHeld(r nowline.Runs, a nowline.Ask, why string) int {
 	if err != nil {
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the line was not written: "+why+"; and it could not be kept: "+err.Error())))
 	}
-	return ui.End(ui.NeedsYou("held, not written: "+why+". It is kept on this machine and written once a worker of the fleet runs; don't send it again: "+l.Text, ""))
+	return ui.End(ui.NeedsYou("held, not written: "+why+". It is kept on this machine and written once the fleet's loop runs; don't send it again: "+l.Text, ""))
 }
 
 // nowWritten is the exit code of l's write to r's repo, which made commit

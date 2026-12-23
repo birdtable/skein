@@ -188,7 +188,7 @@ func TestAFleetNotOwnedHasOneWorkerFromItsFirstCommandOn(t *testing.T) {
 	kept, reached := spec.Fleet{Name: "acme", File: acme, Kept: true}, spec.Fleet{Name: "tidy", File: tidy, Env: env}
 	for _, c := range []spec.Fleet{reached, {Name: "acme", File: acme, Env: env}, {Name: "tidy", File: tidy, Env: map[string]string{"PATH": "/usr/bin"}}, {Name: "tidy", File: other, Env: env}} {
 		if err := f.Reach(c.Name, c.File, c.Env); err != nil {
-			t.Errorf("a Command of %s from %s: %v, want it to have its worker", c.Name, c.File, err)
+			t.Errorf("a Command of %s from %s: %v, want it to have its loop", c.Name, c.File, err)
 		}
 	}
 	lists("after four Commands", kept, reached)

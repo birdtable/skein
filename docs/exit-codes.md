@@ -38,7 +38,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 
 | Token | Retry | Meaning |
 |---|---|---|
-| agents_running | no | an agent has to be stopped or parked first, and it still runs |
+| agents_running | no | an agent has to be stopped or paused first, and it still runs |
 | busy | safe | exit 3, busy, where no step named the cause |
 | declined | no | exit 6, declined, where no step named the cause |
 | door_mismatch | no | skein and its Engine are of two releases, and a person restarts the Engine |
@@ -52,14 +52,14 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | fleet_moved | safe | the fleet moved since the plan was made, so nothing was applied |
 | needs_yes | no | the command asks before it acts, and there was no terminal to ask at and no yes given |
 | no_name | no | the command needs an agent's name, and none was given |
-| not_idle | safe | the agent is not idle at its prompt, and only an idle one is parked |
+| not_idle | safe | the agent is not idle at its prompt, and only an idle one is paused |
 | not_ready | no | exit 4, not ready, where no step named the cause |
 | not_set_up | no | skein's Engine keeps no database for the fleet on this machine |
 | queued | no | a guard holds the start, and it waits its turn: the lines above say what for |
 | refused | no | exit 5, refused, where no step named the cause |
 | renamed | no | what was typed has a new name, which the line above gives |
 | start_failed | safe | a start was tried and did not take |
-| unsaved_work | no | the agent's work is not committed or not pushed, so it was not stopped or removed (R3) |
+| unsaved_work | no | the agent's work is not committed or not pushed, or could not be read, so it was not stopped or removed (R3) |
 | usage | no | exit 2, usage, where no step named the cause |
 
 A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. A command that
@@ -81,7 +81,7 @@ check among it, under `plan`. `agent diff` says `same` or `differs`, with each c
 
 A line skein can't read, ending on usage, answers with no agents.
 
-An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs.
+An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs, added, imported, removed, renamed, assigned.
 Its reason and retry, and the run's, are the tokens above, or null.
 
 ## Any other command in `--json`
@@ -94,6 +94,12 @@ went. The person's lines go to stderr as well, and the exit code is the text for
      "changes": ["write skein.toml"], "lines": ["write skein.toml"],
      "error": null, "reason": null, "retry": null,
      "ending": {"word": "done", "code": 0}}
+
+`agent add`, `import`, `remove` and `rename`, and `assign`, change one agent, and theirs has
+`agents` too, after `fleet`: that agent's entry, as an agent's verb has it. A rename's is by
+the old name, an import's by the name `--as` gives. A line skein can't read has none.
+
+    "agents": [{"name": "builder-2", "result": "added", "reason": null, "retry": null}]
 
 `changes` is each change made, or in a dry run the ones it would make. `lines` is
 what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is

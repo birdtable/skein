@@ -67,13 +67,13 @@ func TestStoppingTheEngineAsksByTypingTheCount(t *testing.T) {
 	}
 	f = uitest.Run(s, 80, 24, "enter", "down", "enter", "s", "t", "o", "p", "enter").Frame
 	uitest.Golden(t, "engine-stop-typed-80", f)
-	has(t, f, "Type stop 6 to go on: stop▏", "$ skein engine stop --park-first")
+	has(t, f, "Type stop 6 to go on: stop▏", "$ skein engine stop --pause-first")
 	if len(h.ran) != 0 {
 		t.Fatalf("half the words ran %q", h.ran)
 	}
 	f = uitest.Run(s, 80, 24, "space", "6", "enter").Frame
 	has(t, f, "6 agents are paused and the Engine is stopped.")
-	if want := []string{"engine stop --park-first"}; !slices.Equal(h.ran, want) {
+	if want := []string{"engine stop --pause-first"}; !slices.Equal(h.ran, want) {
 		t.Errorf("it ran %q, not %q", h.ran, want)
 	}
 }
@@ -153,7 +153,7 @@ func TestTheEngineIsNotStoppedOnAnOldOrUnreadCount(t *testing.T) {
 // or it stops with agents paused and no screen says so.
 func TestAStopLeftBeforeItRanStopsNothing(t *testing.T) {
 	t.Parallel()
-	h := &recordingHand{dids: []Did{{Says: "the Engine was not stopped: web-2 was not parked; the agents parked before it stay parked"}}}
+	h := &recordingHand{dids: []Did{{Says: "the Engine was not stopped: web-2 was not paused; the agents paused before it stay paused"}}}
 	m, _ := stopModel(t, h, openWorld(0, 0))
 	read := pressed(m)
 	m.leaveStop()
@@ -165,7 +165,7 @@ func TestAStopLeftBeforeItRanStopsNothing(t *testing.T) {
 		t.Fatal("a stop under way can be left")
 	}
 	m.Update(run())
-	has(t, m.View(), "The Engine wasn't stopped: web-2 was not parked")
+	has(t, m.View(), "The Engine wasn't stopped: web-2 was not paused")
 
 	h = &recordingHand{dids: []Did{{Unsure: true, Says: "skein engine did not finish"}}}
 	m, _ = stopModel(t, h, openWorld(0, 0))

@@ -343,13 +343,13 @@ type Observed struct {
 // plugins as a session starts, and skein's come in on its command line, so
 // skein can't add them to a session that runs.
 const (
-	GuardsOff = "guards off (adopted, runs outside skein)"
+	GuardsOff = "guards off (imported, runs outside skein)"
 	GuardsOn  = "restart through skein to turn them on"
 )
 
 // AdoptedDown is what plan and status say of an adopted agent that does not
 // run: its person ended it, or it ended, and it is theirs.
-const AdoptedDown = "adopted, not running: left to whoever adopted it; skein agent start starts it"
+const AdoptedDown = "imported, not running: left to whoever imported it; skein agent start starts it"
 
 // A World is everything Make reads.
 type World struct {
@@ -400,6 +400,10 @@ type World struct {
 	// Rounds is a plan another round follows by itself, the Engine's
 	// worker's: what one round parks, the next resumes.
 	Rounds bool
+	// Only is the agents this plan acts on, nil for every one. What runs of
+	// the others counts in Fleet and holds a parent up; they have no action,
+	// so none of them takes room, a place in the queue or a park.
+	Only func(agent string) bool
 }
 
 // An Action is one line of the plan.
@@ -684,6 +688,9 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 func (p *Plan) sorted(w World, now time.Time) []Action {
 	var cands []Action
 	for _, a := range w.Agents {
+		if w.Only != nil && !w.Only(a.Name) {
+			continue
+		}
 		act, ok, revival := classify(w, a, w.Observed[a.Name], now)
 		act, gapEnds := w.bound(act, a, w.Observed[a.Name], now)
 		if !revival.IsZero() {
@@ -806,7 +813,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	}
 	switch {
 	case o.Held && a.Asleep && o.Settled:
-		act.Do, act.Reason = Sleep, "asked to stand down, and it has: closes it, once clean and pushed (R3), and leaves it asleep"
+		act.Do, act.Reason = Sleep, "asked to stand down, and it has: closes it, once clean and pushed (R3), and leaves it off until a note or a start wakes it"
 	case o.Held && a.Asleep:
 		act.Do, act.Reason = Leave, "asked to stand down: waits for it to settle, "+string(o.State)
 	case o.Held && a.Stopped != "" && !a.Instance && o.Refusal && o.Settled && !o.StoodDownRefused:
@@ -853,7 +860,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 		act.Do = Restart
 		act.Then, act.Reason = restart(w, a, o)
 	case a.Relinking:
-		act.Do, act.Reason = comes(w, a, o, "parked to be linked to Remote Control under its full name")
+		act.Do, act.Reason = comes(w, a, o, "paused to be linked to Remote Control under its full name")
 	case o.Dead && a.OnDemand && a.Held > 0:
 		// A note held wakes it as it would one with no pane (#90's way):
 		// the pane goes first.
@@ -878,7 +885,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left down until skein agent start"
 	case o.Dead && a.Asleep:
 		// It stood down and its process ended: the pane goes, and it sleeps.
-		act.Do, act.Reason = Sleep, "asleep, and "+LeavesDown
+		act.Do, act.Reason = Sleep, "off, and "+LeavesDown
 	case o.Dead && a.OnDemand:
 		// Only skein start starts it, so a round never does, however it
 		// ended: /exit or a kill.
@@ -892,7 +899,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case a.Adopted:
 		act.Do, act.Reason = Leave, AdoptedDown
 	case o.AdoptedDown:
-		act.Do, act.Reason = comes(w, a, o, "adopted, not running")
+		act.Do, act.Reason = comes(w, a, o, "imported, not running")
 	case a.OnDemand && a.Held > 0:
 		act.Do, act.Reason = woken(w, a, o)
 		act.Dispatch = true
@@ -909,7 +916,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case a.Parked:
 		// Its conversation and its worktree were both kept for this: the
 		// rule resumes it unless a fresh reason holds.
-		act.Do, act.Reason = comes(w, a, o, "parked")
+		act.Do, act.Reason = comes(w, a, o, "paused")
 	case o.State == statecontract.StoppedUnexpectedly:
 		act.Do, act.Reason = comes(w, a, o, "stopped unexpectedly")
 	default:
@@ -1014,7 +1021,7 @@ func sleepy(a Agent, o Observed, now time.Time) (string, bool) {
 	if at, ok := sleepAt(a, o); !ok || now.Before(at) {
 		return "", false
 	}
-	return fmt.Sprintf("idle %s, past its idle_timeout of %s: asks it to stand down, and holds it asleep",
+	return fmt.Sprintf("idle %s, past its idle_timeout of %s: asks it to stand down, and holds it off until a note or a start wakes it",
 		now.Sub(o.IdleSince).Round(time.Minute), a.Effective.IdleTimeout), true
 }
 
@@ -1155,7 +1162,7 @@ func accountNote(a Agent, o Observed) string {
 		if runs == a.Account {
 			return ""
 		}
-		return "; runs on " + runs + "; park it, then start with --account to move it"
+		return "; runs on " + runs + "; pause it, then start with --account to move it"
 	case a.AccountBound:
 		roster := a.Effective.Account
 		if roster == "" {

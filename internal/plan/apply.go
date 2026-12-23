@@ -585,25 +585,29 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			return "", &runningError{agent: a.Name, held: held}
 		}
 	}
-	if act.Do == Restart {
-		// The pane's process has ended, and no session of the agent's runs,
-		// read again just now (Running): closing it ends nothing (R3).
-		if err := d.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
-			return "", fmt.Errorf("closing its dead pane: %w", err)
-		}
-	}
 	if d.Seats != nil {
 		if err := d.Seats(ctx, a, act); err != nil {
 			if full, ok := errors.AsType[*RoomRefusal](err); ok {
 				return "", full
 			}
-			return "", fmt.Errorf("could not read the project's room as %s launched, so it was not launched: %w", a.Name, err)
+			return "", fmt.Errorf("could not read the fleet's room as %s launched, so it was not launched: %w", a.Name, err)
 		}
 	}
 	launched := func(bool) {}
 	if d.Room != nil {
 		if launched, err = d.Room(ctx, a, act); err != nil {
 			return "", err
+		}
+	}
+	if act.Do == Restart {
+		// The pane's process has ended, and no session of the agent's runs,
+		// read again just now (Running): closing it ends nothing (R3). It
+		// goes once the start has its room: a dead pane is all that says an
+		// on-demand agent crashed, so a start queued here keeps it for the
+		// next round.
+		if err := d.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
+			launched(false) // its place in the machine's room is let go
+			return "", fmt.Errorf("closing its dead pane: %w", err)
 		}
 	}
 	session := sp.SessionID

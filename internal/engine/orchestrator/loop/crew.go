@@ -85,6 +85,9 @@ type Crew struct {
 	// send's crew's: a kept world they vouch for is taken older (keptReach).
 	// nil asks none.
 	AgentRows func(ctx context.Context) ([]spec.AgentState, error)
+	// Given is the Engine's reading this command took a moment ago, a send's
+	// crew's: ReadKept takes its world from it and asks for none. nil asks.
+	Given *spec.EngineReading
 	// Mark is where the ledger stood before a watch's round read the world:
 	// the round keeps what it read for the commands between rounds, keyed
 	// to it (snapshot.go).

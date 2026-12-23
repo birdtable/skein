@@ -83,7 +83,7 @@ func TestAQueuedAccountStartKeepsItsAccount(t *testing.T) {
 	work := withWorkHome(t, true)
 	dryRun(t, false)
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Account: "work"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; starts on work: asked for with --account") {
+	if code != 0 || !strings.Contains(out, "; starts on work: asked for with --account") {
 		t.Fatalf("start --account under the floor: exit %d\n%s", code, out)
 	}
 	if q, ok := standingLine(t); !ok || q.Account != "work" {
@@ -141,7 +141,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 	}
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Account: "work"}) })
-	if !strings.Contains(out, "runs on default; park it, then start with --account to move it") {
+	if !strings.Contains(out, "runs on default; pause it, then start with --account to move it") {
 		t.Errorf("the running agent is not left with the words:\n%s", out)
 	}
 	if !strings.Contains(out, "builder") || !strings.Contains(out, "home work") {

@@ -33,7 +33,7 @@ func (r *Reader) HomeAndAgents(ctx context.Context) (api.Home, map[string][]api.
 	if w.projErr != nil {
 		// the registry is the Engine's: with it unread the projects are
 		// unread, not none, and the page still answers (R5)
-		h.Unread = append(h.Unread, unread("the project registry", api.FromRegistry, w.projErr.Error()))
+		h.Unread = append(h.Unread, unread("the list of fleets", api.FromRegistry, w.projErr.Error()))
 		h.Machine = w.machine(0, &h.Unread)
 		return h, agents, nil //nolint:nilerr // the unread registry is the answer, in h
 	}
@@ -45,7 +45,7 @@ func (r *Reader) HomeAndAgents(ctx context.Context) (api.Home, map[string][]api.
 		f := formationOf(rp)
 		if f == nil {
 			if rp.Err != nil {
-				h.Unread = append(h.Unread, unread("project "+rp.Name, api.FromRegistry, rp.Err.Error()))
+				h.Unread = append(h.Unread, unread("fleet "+rp.Name, api.FromRegistry, rp.Err.Error()))
 			}
 			h.Projects = append(h.Projects, s)
 			continue
@@ -77,27 +77,14 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 	beats, tok, toks := 0, int64(0), false
 	day := w.now.Truncate(24 * time.Hour)
 	accts := map[string]bool{}
-	working, unknown, queued, off, read := 0, 0, 0, 0, false
+	count := p.count(snap.Agents[:len(p.agents)]) // the declared agents come first, in roster order
+	working, read := 0, false
 	for i, ag := range p.agents {
-		a := snap.Agents[i] // the declared agents come first, in roster order
-		switch g, _ := contract.GroupOf(contract.State(a.State)); g {
-		case contract.GroupRunning:
-			s.Running++
-		case contract.GroupQueued:
-			queued++
-		case contract.GroupOff:
-			off++
-		case contract.GroupDown:
-			s.Failed++
-		}
+		a := snap.Agents[i]
 		// An unknown state is not counted as not working, since unread is not
 		// idle; when no
 		// agent's was read, the count is unread.
-		if a.State == string(contract.Unknown) {
-			unknown++
-		} else {
-			read = true
-		}
+		read = read || a.State != string(contract.Unknown)
 		if a.State == string(contract.Working) {
 			working++
 		}
@@ -119,7 +106,8 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 			}
 		}
 	}
-	s.Unread, s.Queued, s.Off = new(unknown), new(queued), new(off)
+	s.Running, s.Failed, s.NeedsYou = count.Running, count.Down, count.NeedsYou
+	s.Unread, s.Queued, s.Off = new(count.Unread), new(count.Queued), new(count.Off)
 	if read || len(p.agents) == 0 {
 		s.Working = ptr(working)
 	}
@@ -129,7 +117,7 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 	if toks {
 		s.TokensToday = ptr(tok)
 	}
-	s.NeedsYou, s.Accounts, s.Resources, s.Phase = len(snap.NeedsYou), sorted(accts), snap.Usage, snap.Phase
+	s.Accounts, s.Resources, s.Phase = sorted(accts), snap.Usage, snap.Phase
 	return snap
 }
 
@@ -191,7 +179,7 @@ func (r *Reader) Registry() (api.Registry, error) {
 	}
 	ps, err := r.cfg.Projects()
 	if err != nil {
-		g.Unread = append(g.Unread, unread("the project registry", api.FromRegistry, err.Error()))
+		g.Unread = append(g.Unread, unread("the list of fleets", api.FromRegistry, err.Error()))
 		return g, nil
 	}
 	for _, p := range ps {
@@ -323,7 +311,7 @@ func (r *Reader) Capacity(ctx context.Context, profile string) (api.Capacity, er
 	out.Usable = int64(float64(out.Profile.RAM-out.Profile.Reserve) * (1 - pr.Headroom))
 	if w.projErr != nil {
 		// No roster, no roles: the plan says why rather than fitting none.
-		out.Unread = append(out.Unread, unread("the roles", api.FromRegistry, "the project registry could not be read: "+w.projErr.Error()))
+		out.Unread = append(out.Unread, unread("the roles", api.FromRegistry, "the list of fleets could not be read: "+w.projErr.Error()))
 	}
 	roles, order := w.roleCosts()
 	for _, name := range order {

@@ -41,7 +41,7 @@ func Codes() map[string]Code {
 	}
 	return map[string]Code{
 		// The start checks (R4), in decision 51's order.
-		"cap.reached": c("cap", Deny, "the project's cap is reached"),
+		"cap.reached": c("cap", Deny, "the fleet's cap is reached"),
 		"cap.invalid": c("cap", Unread, "skein.toml's cap is not one of at least 1"),
 		"cap.unread":  c("cap", Unread, "what runs could not be counted"),
 
@@ -124,8 +124,12 @@ func NotKept(project, folder, refusal string) string {
 	if refusal != "" {
 		return fmt.Sprintf("the Engine can't look after %s, so nothing restarts its agents, and tries again every minute: %s", project, refusal)
 	}
-	return fmt.Sprintf("the Engine isn't looking after %s, so nothing restarts its agents. In %s, run: %s",
-		project, folder, names.Expand(names.Tool+" {up}"))
+	where := "In " + folder
+	if folder == "." {
+		where = "Here"
+	}
+	return fmt.Sprintf("the Engine isn't looking after %s, so nothing restarts its agents. %s, run: %s",
+		project, where, names.Expand(names.Tool+" {up}"))
 }
 
 // RestartEngine is the command a person types to stop the Engine and start

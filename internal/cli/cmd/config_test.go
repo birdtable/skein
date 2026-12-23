@@ -158,9 +158,10 @@ builder = { kind = "builder", repo = "me/tidy" }
 func TestGoldenInit(t *testing.T) {
 	dryRun(t, false)
 	for _, n := range []int{1, 3, 4} {
+		freshMachine(t) // each is called tidy, and a machine has one of a name
 		dir := t.TempDir()
 		o := InitOptions{Dir: dir, Project: "tidy", Repo: "me/tidy", Pin: "0.1", Team: n, Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
-		out, code := capture(t, func() int { return Init(o) })
+		out, code := capture(t, func() int { return Init(t.Context(), o) })
 		if code != 0 {
 			t.Fatalf("--team %d: exit %d:\n%s", n, code, out)
 		}
@@ -169,8 +170,6 @@ func TestGoldenInit(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "kinds")); err == nil {
 			t.Errorf("--team %d wrote kinds/", n)
 		}
-		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-		t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 		if out, code := capture(t, func() int { return Check(filepath.Join(dir, "skein.toml")) }); code != 0 || strings.Contains(out, "warning") {
 			t.Errorf("--team %d: check exit %d:\n%s", n, code, out)
 		}
@@ -178,7 +177,7 @@ func TestGoldenInit(t *testing.T) {
 	if n := strings.Count(soloRoster, "\n"); n > 8 {
 		t.Errorf("the smallest roster is %d lines", n)
 	}
-	if out, code := capture(t, func() int { return Init(InitOptions{Dir: t.TempDir(), Pin: "0.1", Team: 9}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--agents 9: a team") {
+	if out, code := capture(t, func() int { return Init(t.Context(), InitOptions{Dir: t.TempDir(), Pin: "0.1", Team: 9}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--agents 9: a team") {
 		t.Errorf("--agents 9: exit %d:\n%s", code, out)
 	}
 }

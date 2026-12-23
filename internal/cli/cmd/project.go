@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
 	"os"
 
 	look "github.com/birdtable/go-console/ui"
@@ -39,9 +38,9 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 func unreadRegistry(asked string, err error) int {
 	hint := "--file names a skein.toml without it"
 	if errors.Is(err, spec.ErrEngineDown) {
-		hint = names.Tool + " " + names.EngineStart + " starts the Engine, which keeps it; " + hint
+		hint = names.Tool + " " + names.EngineStart + " starts the Engine, which holds it; " + hint
 	}
-	return ending.As(ending.Failed, ui.Die("could not read the project registry, so %s was not looked up and nothing ran: %v\n%s", asked, err, hint))
+	return ending.As(ending.Failed, ui.Die("could not read the list of fleets, so %s was not looked up and nothing ran: %v\n%s", asked, err, hint))
 }
 
 // isFleets is whether file is the skein.toml of the project called name.
@@ -97,7 +96,7 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	if len(entries) != 1 {
 		return a.File, 0
 	}
-	fmt.Fprintf(os.Stderr, "project %s, the only one registered\n", entries[0].Name)
+	ui.Aside("fleet " + entries[0].Name + ", the only one registered")
 	return entries[0].File, 0
 }
 
@@ -134,7 +133,7 @@ func pickProject(entries []registry.Entry, file string) string {
 	for _, e := range entries {
 		choices = append(choices, look.Choice{Label: e.Name, Blurb: e.File, Value: e.File})
 	}
-	if f, ok := con.Pick("Which project?", choices, "--file"); ok {
+	if f, ok := con.Pick("Which fleet?", choices, "--file"); ok {
 		return f
 	}
 	return file

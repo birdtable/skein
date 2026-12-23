@@ -31,6 +31,12 @@ const runJSONDoc = "\n" +
 	"     \"error\": null, \"reason\": null, \"retry\": null,\n" +
 	"     \"ending\": {\"word\": \"done\", \"code\": 0}}\n" +
 	"\n" +
+	"`agent add`, `import`, `remove` and `rename`, and `assign`, change one agent, and theirs has\n" +
+	"`agents` too, after `fleet`: that agent's entry, as an agent's verb has it. A rename's is by\n" +
+	"the old name, an import's by the name `--as` gives. A line skein can't read has none.\n" +
+	"\n" +
+	"    \"agents\": [{\"name\": \"builder-2\", \"result\": \"added\", \"reason\": null, \"retry\": null}]\n" +
+	"\n" +
 	"`changes` is each change made, or in a dry run the ones it would make. `lines` is\n" +
 	"what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is\n" +
 	"empty where the command does not say its fleet. `config` alone, `hook`,\n" +

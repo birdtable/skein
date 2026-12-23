@@ -47,8 +47,8 @@ idle_timeout = "never"
 		}
 		return out
 	}
-	says(t, "check", run(roster), "idle_timeout = never does not keep e2e from being parked for room", "3m0s", "30s")
-	if out := run(roster + "park_after = \"never\"\n"); strings.Contains(out, "parked for room") {
+	says(t, "check", run(roster), "idle_timeout = never does not stop pausing: a start short of room can pause e2e once idle 30s", `Set park_after = "never"`)
+	if out := run(roster + "park_after = \"never\"\n"); strings.Contains(out, "does not stop pausing") {
 		t.Errorf("park_after is set, yet check warns:\n%s", out)
 	}
 }

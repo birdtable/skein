@@ -79,7 +79,7 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	if err := r.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "A project writes its agents down once") || !strings.Contains(out.String(), names.Status) {
+	if !strings.Contains(out.String(), "A fleet writes its agents down once") || !strings.Contains(out.String(), names.Status) {
 		t.Errorf("bare skein off a terminal printed:\n%s", out.String())
 	}
 	// the app's own words, which its frame holds in colour or in plain text
@@ -103,7 +103,7 @@ func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:parallel
 	for _, run := range []struct {
 		flag, want string
 		at         bool
-	}{{"--project", "skein --project: now --fleet", false}, {"--project", "skein --project: now --fleet", true}, {"--fleet", "ghost: not a registered project", false}, {"--fleet", "ghost: not a registered project", true}} {
+	}{{"--project", "skein --project: now --fleet", false}, {"--project", "skein --project: now --fleet", true}, {"--fleet", "ghost: not a registered fleet", false}, {"--fleet", "ghost: not a registered fleet", true}} {
 		at := run.at
 		var out bytes.Buffer
 		useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: at, Accessible: at}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))
@@ -114,31 +114,34 @@ func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:parallel
 		if err := r.Execute(); !errors.As(err, &code) || int(code) != ending.Code(ending.Usage) {
 			t.Errorf("at a terminal %t, skein %s ghost ended %v, want %d:\n%s", at, run.flag, err, ending.Code(ending.Usage), out.String())
 		}
-		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "A project writes its agents down once") {
+		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "A fleet writes its agents down once") {
 			t.Errorf("at a terminal %t, skein %s ghost doesn't refuse ghost by name, or prints the help:\n%s", at, run.flag, s)
 		}
 	}
 }
 
-// Help lists what a person comes for, then the rest, and never help or
-// completion.
+// Help lists what a person comes for, then this machine's, then what agents
+// run, and never help.
 func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
-	var main, more []string
+	var main, mac, agents []string
 	for _, c := range newRoot("", "").Commands() {
 		switch c.GroupID {
 		case groupMain:
 			main = append(main, c.Name())
-		case groupMore:
-			more = append(more, c.Name())
+		case groupMac:
+			mac = append(mac, c.Name())
+		case groupAgents:
+			agents = append(agents, c.Name())
 		}
 		if c.Name() == "help" && !c.Hidden {
 			t.Errorf("`%s` is listed in help", c.Name())
 		}
 	}
 	wantMain := []string{names.Fleet, names.Team, names.Agent, names.Kind, names.Engine}
-	wantMore := []string{names.Doctor, names.Prune, names.Data, names.Job, names.Log, names.Warm, names.Assign, names.Version}
-	if !sameSet(main, wantMain) || !sameSet(more, wantMore) {
-		t.Errorf("help lists %v, then %v", main, more)
+	wantMac := []string{names.Doctor, names.Prune, names.Data, names.Version, "completion"}
+	wantAgents := []string{names.Job, names.Log, names.Warm, names.Assign} // warm and assign hidden
+	if !sameSet(main, wantMain) || !sameSet(mac, wantMac) || !sameSet(agents, wantAgents) {
+		t.Errorf("help lists %v, then %v, then %v", main, mac, agents)
 	}
 }
 
@@ -341,7 +344,7 @@ func TestEverySubcommandsHelpIsItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	walk(hook, []string{names.Hook})
-	for _, want := range [][]string{names.Argv(names.Show), names.Argv(names.KindShow), names.Argv(names.Up), {names.Hook, names.HookList}, {names.Hook, "claude"}} {
+	for _, want := range [][]string{names.Argv(names.Show), names.Argv(names.KindShow), names.Argv(names.Up), {names.Hook, "claude"}} {
 		if !slices.ContainsFunc(paths, func(p []string) bool { return slices.Equal(p, want) }) {
 			t.Errorf("no `skein %s` to ask for help", strings.Join(want, " "))
 		}
@@ -410,7 +413,7 @@ func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:parallelt
 	}
 }
 
-// up's help says what idle_timeout does now: asked, held asleep,
+// up's help says what idle_timeout does now: asked, held off,
 // closed once clean and pushed, and never an adopted agent; and neither help
 // keeps the old loose promise of standing down "what is idle".
 //
@@ -430,7 +433,7 @@ func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"idle_timeout", "asleep", "adopted", "R3"} {
+	for _, want := range []string{"idle_timeout", "held off", "imported", "R3"} {
 		if !strings.Contains(up.Long, want) {
 			t.Errorf("skein fleet start --help does not say %q of the idle stand-down:\n%s", want, up.Long)
 		}
@@ -447,7 +450,7 @@ func TestTheEnginesHelpLine(t *testing.T) { //nolint:paralleltest // builds the 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "Engine: skein's background service; it runs while your agents do"; engine.Short != want {
+	if want := "skein's background service; runs while your agents do"; engine.Short != want {
 		t.Errorf("skein engine's help line is %q, want %q", engine.Short, want)
 	}
 }
@@ -528,7 +531,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 // would do, and every `skein assign` refuses.
 func TestANotBuiltCommandsHelpSaysSoFirst(t *testing.T) {
 	r := newRoot("", "")
-	for _, at := range [][]string{{names.Assign}, {names.Hook, names.HookList}} {
+	for _, at := range [][]string{{names.Assign}} {
 		c, _, err := r.Find(at)
 		if err != nil {
 			t.Fatal(err)

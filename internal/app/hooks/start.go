@@ -170,7 +170,7 @@ func BindAtStart(e spec.SpoolEvent, old spec.Binding, err error, alive spec.Live
 	case old.SessionID != e.Session && e.TS.Before(old.At):
 		return spec.Binding{}, false, "kept: session " + old.SessionID + " was bound after this start"
 	case alive != nil && state.Kept(old, pid, alive):
-		return spec.Binding{}, false, "kept: adopted session " + old.SessionID + " still runs"
+		return spec.Binding{}, false, "kept: imported session " + old.SessionID + " still runs"
 	}
 	if b.Source == "resume" && old.RunID != "" {
 		b.RunID = old.RunID
@@ -179,7 +179,7 @@ func BindAtStart(e spec.SpoolEvent, old spec.Binding, err error, alive spec.Live
 		b.Step = old.Step
 		if old.Source == bound.SourceAdoptClosed && old.Transcript != "" {
 			b.Source, b.Transcript = old.Source, old.Transcript
-			note = "resumes by the transcript adopt --closed named"
+			note = "resumes by the transcript import --closed named"
 		}
 	}
 	return b, true, note

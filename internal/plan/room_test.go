@@ -76,6 +76,32 @@ func TestAWaitParksTheLongestIdleInItsScope(t *testing.T) {
 	}
 }
 
+// A plan for some of the agents (World.Only) parks one of them for a start
+// that waits, though one outside has been idle longer, and says nothing of
+// those outside.
+//
+// What it costs when this fails: the park falls on an agent the plan's caller
+// may not touch, is dropped, and the start waits with no room made for it.
+func TestAPlanForSomeParksOneOfThem(t *testing.T) {
+	t.Parallel()
+	idle := func(d time.Duration) Observed {
+		return Observed{Held: true, State: statecontract.Idle, Session: "s", IdleSince: t0.Add(-d)}
+	}
+	p := Make(t.Context(), World{Project: "acme",
+		Agents: []Agent{agent("hub", "lead", "", "", 0, 0), agent("builder-1", "builder", "", "hub", 1, 0),
+			agent("lead-a", "lead", "", "hub", 2, 0), agent("builder-2", "builder", "", "lead-a", 3, 0), agent("builder-3", "builder", "", "lead-a", 4, 0)},
+		Observed: map[string]Observed{"hub": idle(time.Hour), "builder-1": idle(time.Hour), "lead-a": idle(time.Hour), "builder-2": idle(time.Minute)},
+		Only:     func(name string) bool { return name == "lead-a" || name == "builder-2" || name == "builder-3" },
+		Fleet:    contract.Fleet{Running: 4, Machine: 4}}, guards(4), t0)
+	got := map[string]string{}
+	for _, a := range p.Actions {
+		got[a.Agent] = a.Do
+	}
+	if len(got) != 3 || got["lead-a"] != Leave || got["builder-2"] != Park || got["builder-3"] != Queued {
+		t.Errorf("want lead-a left, builder-2 parked and builder-3 queued: %v", got)
+	}
+}
+
 // A start waiting on the cap, with every idle agent in its scope under
 // ParkFloor, is a time the plan comes due on its own: the first of them to
 // reach the floor, named for the waiter. A plan that parked for its waiter,

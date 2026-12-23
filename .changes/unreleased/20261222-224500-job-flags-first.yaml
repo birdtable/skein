@@ -1,2 +1,2 @@
 body: '- A heavy command wrapped in the wrong job is refused wherever the wrapper''s own flags stand: `skein job --shell build -- <a test run>` rode in a build slot, since the flag was read as the job''s name.'
-time: 2026-12-22T22:45:00Z
+time: 2026-12-01T00:36:00Z

@@ -1,4 +1,3 @@
 body: |-
-  - `skein fleet start` starts a held fleet's worker again. The Engine stops running a worker that ended too often (5 times in 30 minutes), and handing the fleet over again did nothing, though the command said its watch runs; only a restart of the Engine, and so of every fleet's worker, brought it back. Its ends are now counted anew and the other fleets' workers run on. An agent's hand-over of a held fleet is refused, so a crash loop stays stopped until a person has looked.
-  - `skein agent` says when the fleet's worker is held, since when, and the line that starts it again; `skein engine` names that line too.
-time: 2026-12-23T00:05:00.000000+01:00
+    - `skein fleet start` starts a fleet again when the Engine has stopped running it after 5 failures in 30 minutes. Before, handing the fleet over again did nothing, and only a restart of the Engine brought it back. An agent's hand-over of such a fleet is refused, so a crash loop stays stopped until a person has looked. `skein agent` and `skein engine` say since when, and name the command.
+time: 2026-12-01T00:15:00Z

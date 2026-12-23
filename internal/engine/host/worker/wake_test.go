@@ -42,9 +42,9 @@ func TestAMovedListIsReadAtOnce(t *testing.T) {
 	c.Moved, c.Every = moved, time.Hour
 	inBackground(t, c)
 	list(fleetIn(t, dir, "b"))
-	until(t, s, nil, "fleet b's worker, listed", func() bool { return s.has("b's worker starts") })
+	until(t, s, nil, "fleet b's worker, listed", func() bool { return s.has("b's loop starts") })
 	list(fleetIn(t, dir, "d"))
-	until(t, s, nil, "fleet b's worker ended and d's started", func() bool { return s.has("b's worker is ended") && s.has("d's worker starts") })
+	until(t, s, nil, "fleet b's loop ended and d's started", func() bool { return s.has("b's loop is ended") && s.has("d's loop starts") })
 	if n := ran.of("b"); n > 1 {
 		t.Errorf("fleet b's worker ran %d times, want once at most:\n%s", n, s)
 	}
@@ -55,7 +55,7 @@ func TestAMovedListIsReadAtOnce(t *testing.T) {
 // is acted on, with an hour between readings and no move told.
 //
 // What it costs when this fails: a fleet taken back and handed over again
-// as its worker ended has no worker until the next reading.
+// as its worker ended has no loop until the next reading.
 func TestAWorkersEndIsActedOnAtOnce(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
@@ -72,6 +72,6 @@ func TestAWorkersEndIsActedOnAtOnce(t *testing.T) {
 	c.Every = time.Hour
 	inBackground(t, c)
 	until(t, s, nil, "fleet a's worker started anew", func() bool {
-		return s.has("a is off the list: its worker does not run again") && s.count("a's worker starts") >= 2
+		return s.has("a is off the list: its loop does not run again") && s.count("a's loop starts") >= 2
 	})
 }

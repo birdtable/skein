@@ -61,7 +61,7 @@ func (f FleetLook) Says() string {
 		case f.Acting:
 			s += fmt.Sprintf(" · its queue stopped at %s: something its last loop began still runs, and it starts again by itself once that ends", at.Local().Format("15:04"))
 		default:
-			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up}"))
+			s += fmt.Sprintf(" · its queue stopped at %s, after its loop ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up}"))
 		}
 	}
 	return s
@@ -215,9 +215,11 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 // IsDown is whether err says the Engine does not run.
 func IsDown(err error) bool { return errors.Is(err, spec.ErrEngineDown) }
 
-// Lines is the plain-words block.
+// Lines is the plain-words block: since when the Engine is up and how it was
+// started, what it does for itself, then each fleet and its settings.
 func (o Looked) Lines() []string {
-	ls := []string{fmt.Sprintf("The Engine is running, since %s · answered in %d ms", o.run.StartedAt.Local().Format("15:04"), o.AnswerMS), "  " + Stays(o.run), "Fleets"}
+	ls := []string{fmt.Sprintf("Engine   up since %s · %s", o.run.StartedAt.Local().Format("15:04"), Stays(o.run)), ""}
+	ls = append(append(ls, o.jobLines()...), "Fleets")
 	switch {
 	case o.kerr != nil:
 		ls = append(ls, fmt.Sprintf("  unread: %v", o.kerr))
@@ -244,7 +246,7 @@ func (o Looked) Lines() []string {
 	if o.HTTPHook != "" {
 		ls = append(ls, "HTTP hook", "  "+o.HTTPHook)
 	}
-	ls = append(ls, o.jobLines()...)
+	ls = append(ls, o.waitLines()...)
 	ls = append(ls, processLines(o.Processes)...)
 	ls = append(ls, databaseLines(o.Databases, o.GoMemory)...)
 	return append(ls, routeLines(o.Routes)...)
@@ -253,9 +255,9 @@ func (o Looked) Lines() []string {
 // auditWords is what a worker's audits found, in the block's words.
 func auditWords(a spec.EngineAudit) string {
 	if a.LastAt == nil {
-		return "no audit yet since its worker started"
+		return "no audit yet since its loop started"
 	}
-	w := fmt.Sprintf("last at %s, %d since its worker started · no event missed", a.LastAt.Local().Format("15:04"), a.Audits)
+	w := fmt.Sprintf("last at %s, %d since its loop started · no event missed", a.LastAt.Local().Format("15:04"), a.Audits)
 	if a.Misses == 0 {
 		return w
 	}
@@ -286,20 +288,48 @@ func (o Looked) jobLook(j spec.JobState) JobLook {
 	return l
 }
 
-// jobLines is the Background, Waiting and hook lines of the block.
+// jobNames is the Engine's own jobs in a person's words, by the names the
+// Engine gives them. Any other is said by its own name.
+var jobNames = map[string]string{"writer": "Saves changes", "intake": "Takes in events", "compaction": "Tidies its data"} //nolint:gochecknoglobals // a table, read only
+
+// jobLines is each job the Engine does for itself, the machine's first and
+// then each fleet's under its name, in the Engine's order.
 func (o Looked) jobLines() []string {
-	ls := []string{"Background"}
 	switch {
 	case o.jerr != nil:
-		return append(ls, fmt.Sprintf("  unread: %v", o.jerr), "Waiting", "  unread", "Hook answers", "  p99 unread")
+		return []string{fmt.Sprintf("  its own jobs are unread: %v", o.jerr)}
 	case len(o.jobs.Jobs) == 0:
-		ls = append(ls, "  none read")
+		return []string{"  its own jobs: none read"}
 	}
+	of := map[string][]string{}
+	var whose []string
 	for _, j := range o.jobs.Jobs {
-		ls = append(ls, fmt.Sprintf("  %-14s %s", j.Name, o.jobWords(j)))
+		name, fleet, _ := strings.Cut(j.Name, " ")
+		if fleet == "" {
+			fleet = "this computer"
+		}
+		if w, ok := jobNames[name]; ok {
+			name = w
+		}
+		if _, ok := of[fleet]; !ok {
+			whose = append(whose, fleet)
+		}
+		of[fleet] = append(of[fleet], fmt.Sprintf("    %-18s %s", name, jobWords(j)))
 	}
-	ls = append(ls, "Waiting")
-	if len(o.jobs.Waiting) == 0 {
+	var ls []string
+	for _, w := range whose {
+		ls = append(append(ls, "  "+w), of[w]...)
+	}
+	return ls
+}
+
+// waitLines is what waits on the Engine, and how fast it answers a hook.
+func (o Looked) waitLines() []string {
+	ls := []string{"Waiting"}
+	switch {
+	case o.jerr != nil:
+		return append(ls, "  unread", "Hook answers", "  p99 unread")
+	case len(o.jobs.Waiting) == 0:
 		ls = append(ls, "  nothing")
 	}
 	for _, w := range o.jobs.Waiting {
@@ -309,31 +339,53 @@ func (o Looked) jobLines() []string {
 	if o.HookP99 != nil {
 		p99 = fmt.Sprintf("p99 %d ms", *o.HookP99)
 	}
-	return append(ls, "Hook answers", "  "+p99)
+	return append(ls, "Hook answers", "  "+p99+fmt.Sprintf(" · this page in %d ms", o.AnswerMS))
 }
 
-// jobWords says j in the block's words: what it does, what waits for it.
-func (o Looked) jobWords(j spec.JobState) string {
+// jobWords says j: idle or busy since when, what waits for it, when it last
+// ran, and a last run that failed. What it is busy with is --json's.
+func jobWords(j spec.JobState) string {
 	if j.Unread != "" {
 		return "unread: " + j.Unread
 	}
 	w := "idle"
-	if j.BusySince != nil {
-		w = "busy with " + j.BusyWith + " since " + j.BusySince.Local().Format("15:04")
+	switch {
+	case j.BusySince != nil:
+		w = "busy since " + j.BusySince.Local().Format("15:04")
+	case j.Failed != "":
+		w = failedWords(j.Failed)
+	case j.LastAt != nil:
+		w = "last at " + j.LastAt.Local().Format("15:04")
+		if j.LastUnit != nil {
+			w += ", took " + took(*j.LastUnit)
+		}
 	}
-	if j.Waiting != nil {
+	if j.Waiting != nil && *j.Waiting > 0 {
 		w += fmt.Sprintf(" · %d waiting", *j.Waiting)
-		if j.LongestWait != nil && *j.Waiting > 0 {
+		if j.LongestWait != nil {
 			w += ", the oldest " + age(*j.LongestWait)
 		}
 	}
-	if j.LastAt != nil {
-		w += " · last at " + j.LastAt.Local().Format("15:04")
-	}
-	if j.LastUnit != nil {
-		w += fmt.Sprintf(" · last took %d ms", j.LastUnit.Milliseconds())
-	}
 	return w
+}
+
+// failedWords is a job's last run that failed, "<when>: <why>" as the store
+// says it, with its time in this computer's.
+func failedWords(failed string) string {
+	if at, why, ok := strings.Cut(failed, ": "); ok {
+		if t, err := time.Parse(time.RFC3339, at); err == nil {
+			failed = t.Local().Format("15:04") + ": " + why
+		}
+	}
+	return "failed at " + failed + ". The data is as it was."
+}
+
+// took is d in milliseconds under a second, else as age says it.
+func took(d time.Duration) string {
+	if d < time.Second {
+		return fmt.Sprintf("%d ms", d.Milliseconds())
+	}
+	return age(d)
 }
 
 // age is d in whole seconds under two minutes, else in whole minutes.

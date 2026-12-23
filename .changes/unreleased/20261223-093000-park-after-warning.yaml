@@ -1,0 +1,3 @@
+body: |-
+  - The warning about `idle_timeout = never` with no `park_after` says in one short line what will happen and what to set.
+time: 2026-12-23T09:30:00.000000+01:00

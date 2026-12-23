@@ -22,7 +22,7 @@ func TestAProjectCapBelowTheMachineCapIsSaid(t *testing.T) {
 	forty, twenty, ten := 40, 20, 10
 	got := CapBelow(f, &forty)
 	want := "skein.toml's cap 20 is below machine.toml's cap 40, so acme starts no more than 20 at once and each team's share is of 20: " +
-		"team core's share 0.5 gives 10 seats at 20 and 20 at 40; team ui's share 0.35 gives 7 seats at 20 and 14 at 40; " +
+		"team core's share 0.5 gives room for 10 at 20 and 20 at 40; team ui's share 0.35 gives room for 7 at 20 and 14 at 40; " +
 		"if that is not meant, raise skein.toml's cap"
 	if len(got) != 1 || got[0] != want {
 		t.Errorf("CapBelow at 20 under 40 =\n%q\nwant\n%q", got, want)

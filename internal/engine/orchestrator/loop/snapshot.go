@@ -184,12 +184,33 @@ func (c *Crew) seedIndex(s Snapshot) {
 // index of the ledger from it. A world that does not decode, or keeps no
 // index, seeds nothing, and the ledger is read as before.
 func SeedIndex(d paths.Dirs, project string, world json.RawMessage) {
+	if s := indexIn(world); s != nil {
+		ledger.IndexOf(d, project).Seed(*s)
+	}
+}
+
+// indexIn is the index of the ledger that world, a kept world, keeps; nil
+// where it does not decode or keeps none.
+func indexIn(world json.RawMessage) *ledger.IndexState {
 	var s struct {
 		Index *ledger.IndexState `json:"index"`
 	}
-	if len(world) > 0 && json.Unmarshal(world, &s) == nil && s.Index != nil {
-		ledger.IndexOf(d, project).Seed(*s.Index)
+	if len(world) == 0 || json.Unmarshal(world, &s) != nil {
+		return nil
 	}
+	return s.Index
+}
+
+// HoldsIn is observe.Holds as world, a kept world, had it: from the index of
+// the ledger it keeps, asking the Engine nothing and leaving this process's
+// own index where it is. false where world keeps none.
+func HoldsIn(world json.RawMessage) (holding func(agent string) (string, bool), ok bool) {
+	s := indexIn(world)
+	if s == nil {
+		return nil, false
+	}
+	x := new(ledger.Index)
+	return x.Holding, x.Seed(*s)
 }
 
 // SeedFromKept starts this process's index of project's ledger from the
@@ -220,12 +241,12 @@ const KeptYoung = 15 * time.Second
 // holds its session and the project's room (R4). past is the ledger as that
 // is asked of it, once this process's index is seeded from the kept world.
 func (c *Crew) ReadKept(ctx context.Context, h Host, past plan.Ledger) []string {
-	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
+	if s, err := c.sendWorld(ctx); err == nil {
 		c.seedIndex(s)
 		now := c.Now()
 		reach, vouched := c.keptReach(ctx, s, now)
 		if c.ReadFrom(ctx, h, s, now, reach, past) {
-			line := "what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
+			line := "what runs, as the Engine read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
 			if vouched {
 				line += ", no agent moved since"
 			}
@@ -279,6 +300,25 @@ func (c *Crew) keepWorld() {
 // readingWithin bounds sendWorld's ask of the Engine: a send never waits on it.
 const readingWithin = 2 * time.Second
 
+// sendWorld is the world in the reading c was given, taken once, else
+// sendWorld's.
+func (c *Crew) sendWorld(ctx context.Context) (Snapshot, error) {
+	if got := c.Given; got != nil {
+		c.Given = nil
+		if s, ok := worldIn(*got); ok {
+			return s, nil
+		}
+	}
+	return sendWorld(ctx, c.Dirs, c.Roster.Project)
+}
+
+// worldIn is the world got keeps: false for none, one a Command outdated, and
+// one that does not decode.
+func worldIn(got spec.EngineReading) (s Snapshot, ok bool) {
+	ok = !got.None && !got.Stale && len(got.World) > 0 && json.Unmarshal(got.World, &s) == nil
+	return s, ok // after the decode: Go leaves open whether one return reads s before it
+}
+
 // sendWorld is the world a send plans from: the Engine's reading's, where the
 // Engine holds one not stale, else Kept's.
 func sendWorld(ctx context.Context, d paths.Dirs, project string) (Snapshot, error) {
@@ -286,8 +326,7 @@ func sendWorld(ctx context.Context, d paths.Dirs, project string) (Snapshot, err
 		ctx, cancel := context.WithTimeout(ctx, readingWithin)
 		got, err := r.Reading(ctx, project)
 		cancel()
-		var s Snapshot
-		if err == nil && !got.None && !got.Stale && len(got.World) > 0 && json.Unmarshal(got.World, &s) == nil {
+		if s, ok := worldIn(got); err == nil && ok {
 			return s, nil
 		}
 	}

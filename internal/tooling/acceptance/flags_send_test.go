@@ -20,22 +20,23 @@ import (
 // it; a flag with no agent named is refused by its argument rule, a usage error.
 var sendFlagRows = []flagRow{
 	{name: "a note of 1001 bytes names --body-file", args: []string{"agent", "send", "builder", strings.Repeat("x", 1001), "--apply"}, flags: []string{"--apply"},
-		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 bytes, and one note holds 1000", "skein agent send builder --body-file <file>. Or"}},
+		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 bytes, and one note holds 1000", "skein agent send builder --body-file <file>. Or",
+			"--apply isn't needed: skein acts without it. From v0.7 it's refused."}},
 	{name: "a note of 990 characters, 20 of them two bytes, is refused at the 1010 bytes the limit compared",
 		args: []string{"agent", "send", "builder", strings.Repeat("x", 970) + strings.Repeat("é", 20), "--apply"}, flags: []string{"--apply"},
 		code: ending.Code(ending.Usage), stderr: []string{"the note is 1010 bytes, and one note holds 1000"}},
 	{name: "send --held names no agent", args: []string{"agent", "send", "--held", "--dry-run"}, flags: []string{"--held"},
-		code: ending.Code(ending.Usage), stderr: []string{"accepts 1 arg(s), received 0"}},
+		code: ending.Code(ending.Usage), stderr: []string{"name an agent"}},
 }
 
 // send's refusals that need no fleet hold through the binary, in parallel; and send with an
-// agent and no text ends usage, its argument rule asking for two.
+// agent, no text and nothing on stdin ends usage, saying how to give one.
 //
 // What it costs when this fails: a long brief is cut, or refused with no way past it named.
 func TestSendsRefusalsAreRows(t *testing.T) {
 	t.Parallel()
 	runFlagRows(t, sendFlagRows)
-	if r := clitest.RunIn(t, t.TempDir(), nil, "agent", "send", "builder"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Stderr, "accepts 2 arg(s), received 1") {
+	if r := clitest.RunIn(t, t.TempDir(), nil, "agent", "send", "builder"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Stderr, "the note has no text") {
 		t.Errorf("send builder with no text: exit %d, want usage:\n%s", r.Code, r.Out())
 	}
 }
@@ -86,8 +87,8 @@ func posted(t *testing.T, r clitest.Result) string {
 //     a pointer note to it;
 //   - --ticket records the ticket on the note;
 //   - --decides keeps the note as the decision of the question it answers, with --opinion's agent;
-//   - --held lists the sender's held notes: an agent's own alone, and every sender's for the
-//     operator, a person, who may withdraw any;
+//   - --held lists every note held, and marks the ones the caller may withdraw: an agent's own,
+//     and every sender's for the operator, a person;
 //   - --withdraw takes one back by its id;
 //   - a newer note about the same ticket from the same sender replaces the held one, and the
 //     ledger says so.
@@ -106,7 +107,7 @@ func TestSendsFlagsAreRows(t *testing.T) {
 		{"--body-file - reads the body from stdin", false, sendBodyStdin},
 		{"--ticket records the ticket", false, sendTicket},
 		{"--decides and --opinion record the decision", false, sendDecides},
-		{"--held lists the sender's held notes", false, sendHeld},
+		{"--held lists every note held", false, sendHeld},
 		{"--withdraw takes one back by id", false, sendWithdraw},
 		{"a newer note on the ticket replaces the held one", false, sendReplaces},
 	} {
@@ -207,22 +208,22 @@ func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...
 	b := posted(t, run("agent", "send", "builder", "the second", "--apply"))
 	enginetest.Hold(t, env, "tidy", "builder", spec.HeldNote{ID: "send-1ead0001",
 		At: time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC), From: "lead", Text: "the lead's"})
-	// the operator, a person, lists every sender's held notes, and may withdraw any
+	// the operator, a person, may withdraw any sender's
 	r := run("agent", "send", "builder", "--held", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), a) || !strings.Contains(r.Out(), b) || !strings.Contains(r.Out(), "send-1ead0001") ||
 		!strings.Contains(r.Out(), "3 notes held for builder, 3 of which operator may withdraw") {
 		t.Errorf("the operator's --held: exit %d, want %s, %s and the lead's:\n%s", r.Code, a, b, r.Out())
 	}
-	// an agent lists the notes it sent, and no other sender's
+	// an agent reads every sender's too, its own marked
 	asLead := map[string]string{"SKEIN_AGENT": "lead"}
 	for k, v := range env {
 		asLead[k] = v
 	}
 	asLead["SKEIN_AGENT"] = "lead"
 	l := clitest.RunIn(t, dir, asLead, "agent", "send", "builder", "--held", "--dry-run")
-	if l.Code != 0 || strings.Contains(l.Out(), a) || strings.Contains(l.Out(), b) || !strings.Contains(l.Out(), "send-1ead0001") ||
+	if l.Code != 0 || !strings.Contains(l.Out(), a) || !strings.Contains(l.Out(), b) || strings.Count(l.Out(), "yours to --withdraw") != 1 ||
 		!strings.Contains(l.Out(), "3 notes held for builder, 1 of which lead may withdraw") {
-		t.Errorf("the lead's --held: exit %d, want its own note alone:\n%s", l.Code, l.Out())
+		t.Errorf("the lead's --held: exit %d, want all three, its own marked:\n%s", l.Code, l.Out())
 	}
 }
 

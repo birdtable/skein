@@ -41,9 +41,7 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 	}
 	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
-		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
-	}
+	writtenFleet(t, dir, "tidy", "me/tidy")
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	if beside {
 		engineBesideSkein(t, env)
@@ -94,8 +92,8 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	env, run := engineless(t, true)
 	r := run("agent", "start", "builder", "--apply")
 	stopsTheEngines(t, r.Out())
-	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine's worker applied it") {
-		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its worker, not the command:\n%s", r.Code, r.Out())
+	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine applied it") {
+		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its loop, not the command:\n%s", r.Code, r.Out())
 	}
 	for _, want := range []string{"start at login is off: skein engine enable turns it on", "skein engine stop stops it"} {
 		if !strings.Contains(r.Out(), want) {
@@ -178,7 +176,7 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 }
 
 // A first up on a machine where the Engine runs nowhere starts the Engine,
-// skein-engine beside skein, and the Engine's worker starts the agents, the
+// skein-engine beside skein, and the Engine's loop starts the agents, the
 // session id each launched kept in the fleet's database, where a resume
 // reads it.
 //

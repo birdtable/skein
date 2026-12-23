@@ -112,12 +112,13 @@ func enginePage(got engine.Looked, waits eventsWaiting, log *tui.MacPage, now ti
 	if g := run.Gap; g != nil {
 		row("Last down", clockWords(g.From, now)+"–"+clockWords(g.To, now)+", "+agoWords(g.To.Sub(g.From)))
 	}
-	switch {
-	case got.AtLogin == nil: // said among the unread below
-	case *got.AtLogin:
-		row("Start at login", "on · it starts when you log in")
-	default:
-		row("Start at login", "off · you start it, or a command that needs it")
+	if on := got.AtLogin; on != nil { // nil is said among the unread below
+		says := "off · you start it, or a command that needs it"
+		if *on {
+			says = "on · it starts when you log in"
+		}
+		row("Start at login", says)
+		lines[len(lines)-1].Login, lines[len(lines)-1].On = true, *on
 	}
 	for _, u := range got.Unread {
 		lines = append(lines, tui.MacLine{Text: "unread: " + account.Pathless(errors.New(u)), Dim: true})

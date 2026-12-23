@@ -208,7 +208,7 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 	if r := run("agent", "show", "poc"); r.Code != 0 || !strings.Contains(r.Stdout, "agents/poc.toml:2") {
 		t.Errorf("poc's account: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "import", "aaaaaaaa-1111-4111-8111-111111111111", "--as", "spike", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "outside the project's home") {
+	if r := run("agent", "import", "aaaaaaaa-1111-4111-8111-111111111111", "--as", "spike", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "outside the fleet's home") {
 		t.Errorf("outside: exit %d:\n%s", r.Code, r.Out())
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "skein.toml")); strings.Contains(string(b), "spike") {
@@ -314,16 +314,16 @@ func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 	// builder's folder is there, so its start needs no worktree
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "would start      builder") ||
-		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (adopted, runs outside skein); restart through skein to turn them on") {
+		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (imported, runs outside skein); restart through skein to turn them on") {
 		t.Errorf("plan after adopt: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "show"); r.Code != 0 || !strings.Contains(r.Out(), "guards off (adopted, runs outside skein); restart through skein to turn them on") {
+	if r := run("fleet", "show"); r.Code != 0 || !strings.Contains(r.Out(), "guards off (imported, runs outside skein); restart through skein to turn them on") {
 		t.Errorf("status: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "show", "--json"); !strings.Contains(r.Stdout, `"adopted": true`) {
 		t.Errorf("status --json:\n%s", r.Out())
 	}
-	if r := run("doctor"); !strings.Contains(r.Out(), "warning: hub: guards off (adopted, runs outside skein): no ask guard and no push gate") {
+	if r := run("doctor"); !strings.Contains(r.Out(), "warning: hub: guards off (imported, runs outside skein): no ask guard and no push gate") {
 		t.Errorf("doctor: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -382,7 +382,7 @@ func TestABoundHubBesideAnotherSessionInItsFolderIsTheHub(t *testing.T) {
 	}
 	r = run("fleet", "start", "-n")
 	if strings.Contains(r.Out(), "start      hub") ||
-		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (adopted, runs outside skein); restart through skein to turn them on") ||
+		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (imported, runs outside skein); restart through skein to turn them on") ||
 		!strings.Contains(r.Out(), "queued 1st   builder             cap 1 reached (1 running)") {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}

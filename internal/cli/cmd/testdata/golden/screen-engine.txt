@@ -1,0 +1,9 @@
+Engine   up since 12:05 · started by hand; it stays up for this: acme's hub runs
+
+  this computer
+    Saves changes      idle
+    Takes in events    idle
+  acme
+    Saves changes      busy since 13:02 · 3 waiting, the oldest 4 s
+    Takes in events    idle
+    Tidies its data    last at 13:02, took 2 s

@@ -13,7 +13,7 @@ func dataCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   names.Data,
-		Short: "The record's health: its size, its last backup and whether it answers",
+		Short: "The record's size, last backup and whether it answers",
 		Long: names.Expand(`Says each database the Engine holds, its size and how old its newest backup
 is. It asks nothing and changes nothing. Only the Engine opens the databases,
 so a person's command starts a stopped Engine and says so; an agent's says the
@@ -59,7 +59,7 @@ terminal and no --yes it exits 2. An agent's is refused.
 	}
 	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in (default: [backup] to in machine.toml)")
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup to restore, by its file's name (default: the newest)")
-	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
+	c.Flags().BoolVar(&o.Machine, "machine-db", false, "Restore the machine's own database, not the fleet's")
 	planJSON(c, &o.JSON)
 	c.PreRunE = func(c *cobra.Command, _ []string) error {
 		o.Yes, o.Preview = is(c, flagYes), is(c, flagDryRun)

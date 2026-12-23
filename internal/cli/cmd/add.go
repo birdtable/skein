@@ -53,6 +53,7 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 		return code
 	}
 	f := t.Formation
+	ui.Fleet.Store(f.Project)
 	if why := addRefusal(t, o); why != "" {
 		return ending.As(ending.Usage, ui.Die("%s", why))
 	}
@@ -245,7 +246,7 @@ func planKindFile(path, kind string) {
 	if _, ok := config.Starter(kind); ok {
 		from = "skein's starter " + kind
 	}
-	con.Change("write %s/%s.toml  from %s, to change as the project needs", config.KindsDir, kind, from)
+	con.Change("write %s/%s.toml  from %s, to change as the fleet needs", config.KindsDir, kind, from)
 }
 
 // writeKindFile writes the kind's file at path, when there is one to write.

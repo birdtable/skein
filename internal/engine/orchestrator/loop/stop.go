@@ -120,8 +120,11 @@ type StopOutcome struct {
 	Stood bool
 	// Unsaved is whether it was left running for work not saved (R3).
 	Unsaved bool
-	Why     string
-	Code    int
+	// Unchecked is whether that is because its work could not be read, which
+	// refuses as unsaved work does.
+	Unchecked bool
+	Why       string
+	Code      int
 }
 
 // EndedWords is what a close says of a session that ended during the wait,
@@ -143,8 +146,8 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 	if why != "" {
 		c.Stand.Log(ctx, s.Name, RefusedStop, "refused stop: "+why, nil)
 		c.Stand.Refuse(ctx, s.Name, s.Request)
-		c.Stand.Attn("unsaved: " + why)
-		return StopOutcome{Unsaved: true, Why: why, Code: ending.Code(ending.Refused)}
+		unread := settled.Dirty == nil || *settled.Dirty == 0 && settled.Unpushed == nil
+		return StopOutcome{Unsaved: true, Unchecked: unread, Why: why, Code: ending.Code(ending.Refused)}
 	}
 	// accepted: a session resumed outside skein becomes the record's now,
 	// so its next start resumes it; a refused stop moves nothing
@@ -279,7 +282,7 @@ func (c *Crew) askAsleep(ctx context.Context, agent, session, why string) error 
 			return fmt.Errorf("writing the stand-down request: %w", err)
 		}
 		if err := c.Stand.Holds().HoldAsleep(ctx, agent, c.Now()); err != nil {
-			return fmt.Errorf("holding it asleep: %w", err)
+			return fmt.Errorf("holding it off: %w", err)
 		}
 		c.Stand.Log(ctx, agent, Requested, "asked by "+r.By+": "+why, nil)
 		return nil
@@ -329,17 +332,17 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		if err := c.askAsleep(ctx, a.Name, session, act.Reason); err != nil {
 			return "", err
 		}
-		return "asked to stand down, held asleep", nil
+		return "asked to stand down, held off until a note or a start wakes it", nil
 	}
 	out, err := c.closeAsked(ctx, a)
 	switch {
 	case err != nil:
 		return "", err
 	case out.Closed:
-		return out.Said() + ", closed, asleep", nil
+		return out.Said() + ", closed, off until a note or a start", nil
 	case out.Code == ending.Code(ending.Refused):
 		if err := holds.LetGo(ctx, a.Name); err != nil {
-			return "", fmt.Errorf("%s; and letting its asleep hold go: %w", out.Why, err)
+			return "", fmt.Errorf("%s; and letting its off hold go: %w", out.Why, err)
 		}
 		return "left running: " + out.Why + " (R3)", nil
 	}
@@ -352,5 +355,9 @@ func (c *Crew) closeAsked(ctx context.Context, a plan.Agent) (StopOutcome, error
 	if err != nil {
 		return StopOutcome{}, fmt.Errorf("reading its stand-down request: %w", err)
 	}
-	return c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r}), nil
+	out := c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r})
+	if out.Unsaved {
+		c.Stand.Attn("unsaved: " + out.Why)
+	}
+	return out, nil
 }

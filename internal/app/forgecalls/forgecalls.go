@@ -111,11 +111,11 @@ func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 	if counted && rule.Unread != nil {
 		d.warnf("skein: this agent's share of the forge is not checked: %v\n", rule.Unread)
 	}
-	used := -1
+	used, next := -1, time.Time{}
 	if counted && !call.Watch && rule.Share > 0 {
-		used = d.used(who)
+		used, next = d.used(who, rule.Share)
 	}
-	if v := hourshare.Of(call, used, rule.Share); v.Code != "" {
+	if v := hourshare.Of(call, used, rule.Share, next); v.Code != "" {
 		if counted {
 			if err := d.decide(ctx, who, v); err != nil {
 				d.warnf("skein: this refusal is not recorded: %v\n", err)
@@ -141,14 +141,16 @@ func (d Deps) warnf(format string, a ...any) {
 }
 
 // used is how many calls who made in the last Window, -1 where it cannot be
-// read, which is said on Warn (R9).
-func (d Deps) used(who Caller) int {
-	n, err := d.count(who)
+// read, which is said on Warn (R9), and, at or past share, when the next one
+// goes through.
+func (d Deps) used(who Caller, share int) (int, time.Time) {
+	at, err := d.times(who.Project)
 	if err != nil {
 		d.warnf("skein: this agent's share of the forge is not checked: %v\n", err)
-		return -1
+		return -1, time.Time{}
 	}
-	return n
+	mine := at[who.Agent]
+	return len(mine), nextAt(mine, share)
 }
 
 // Top is the agents of project that called the forge's program most in
@@ -156,25 +158,67 @@ func (d Deps) used(who Caller) int {
 // status's read, and the count below.
 func (d Deps) Top(project string, n int) ([]Spend, error) {
 	if d.Calls == nil {
-		return nil, errors.New("no events to count the calls from")
+		return nil, errNoEvents
 	}
-	now := time.Now()
-	if d.Now != nil {
-		now = d.Now()
-	}
-	return Spenders(d.Calls, project, now, n)
+	return Spenders(d.Calls, project, d.now(), n)
 }
 
-// count is how many calls who made in the last Window.
-func (d Deps) count(who Caller) (int, error) {
-	all, err := d.Top(who.Project, 0)
-	for _, s := range all {
-		if s.Agent == who.Agent {
-			return s.Calls(), err
+// PastShare is, by agent of project, when the next call of each agent at or
+// past share goes through; no entry for an agent under it, and none at all
+// for a share of 0, which is no bound.
+func (d Deps) PastShare(project string, share int) (map[string]time.Time, error) {
+	if share <= 0 {
+		return nil, nil
+	}
+	at, err := d.times(project)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]time.Time{}
+	for agent, mine := range at {
+		if next := nextAt(mine, share); !next.IsZero() {
+			out[agent] = next
 		}
 	}
-	return 0, err
+	return out, nil
 }
+
+// nextAt is when an agent whose counted calls were made at, oldest first,
+// is under share again, to the minute after, zero where it is under it now.
+func nextAt(at []time.Time, share int) time.Time {
+	if share <= 0 || len(at) < share {
+		return time.Time{}
+	}
+	return at[len(at)-share].Add(Window).Truncate(time.Minute).Add(time.Minute)
+}
+
+// times is when each agent of project made its counted calls in the last
+// Window, oldest first.
+func (d Deps) times(project string) (map[string][]time.Time, error) {
+	if d.Calls == nil {
+		return nil, errNoEvents
+	}
+	calls, err := counted(d.Calls, project, d.now())
+	at := map[string][]time.Time{}
+	for _, e := range calls {
+		at[e.Agent] = append(at[e.Agent], e.TS)
+	}
+	for _, mine := range at {
+		slices.SortFunc(mine, time.Time.Compare)
+	}
+	return at, err
+}
+
+// now is Now's time, or the clock's.
+func (d Deps) now() time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
+}
+
+// errNoEvents is a Deps with nothing to count the calls from.
+var errNoEvents = errors.New("no events to count the calls from")
 
 // decide writes v, a refusal of who's call, as a guard.decision line in
 // who's project's spool.
@@ -215,9 +259,8 @@ type Spend struct {
 // Calls is every call s counts.
 func (s Spend) Calls() int { return s.REST + s.GraphQL }
 
-// Window is the stretch status counts an agent's calls over: the forge's
-// quotas are an hour's.
-const Window = time.Hour
+// Window is the stretch an agent's calls are counted over (hourshare's).
+const Window = hourshare.Window
 
 // Wired is where the calls under d are counted from: the build's wired
 // events, skein-engine's rows, asked by kind where they can be. Where none
@@ -255,6 +298,28 @@ type Source interface {
 	OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error)
 }
 
+// counted is project's calls in the Window before now that count against an
+// agent: the forge.call events src reads, less those with no agent or of an
+// API skein does not meter. A day src could not read is an error beside what
+// it did read.
+func counted(src Source, project string, now time.Time) ([]spec.SpoolEvent, error) {
+	since := now.Add(-Window)
+	rd, err := src.OfKind(project, event.ForgeCall, since, now)
+	if err == nil && len(rd.Unread) > 0 {
+		err = errors.New(strings.Join(rd.Unread, "; "))
+	}
+	out := make([]spec.SpoolEvent, 0, len(rd.Events))
+	for _, e := range rd.Events {
+		api := e.Str(event.KeyForgeAPI)
+		if e.Kind != event.ForgeCall || e.Src != event.SrcForge || e.Agent == "" || e.TS.Before(since) || e.TS.After(now) ||
+			(api != spec.ForgeREST && api != spec.ForgeGraphQL) {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out, err
+}
+
 // Spenders are the agents of project that called the forge's program most
 // in the Window before now, at most n of them (0: every one), most calls
 // first, then by agent: the forge.call events src reads, counted. A call
@@ -262,18 +327,10 @@ type Source interface {
 // the index's table refused one. A day src could not read is an error
 // beside what it did read, and so is an Engine that did not answer.
 func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error) {
-	since := now.Add(-Window)
-	rd, err := src.OfKind(project, event.ForgeCall, since, now)
-	if err == nil && len(rd.Unread) > 0 {
-		err = errors.New(strings.Join(rd.Unread, "; "))
-	}
+	calls, err := counted(src, project, now)
 	by := map[string]*Spend{}
-	for _, e := range rd.Events {
+	for _, e := range calls {
 		api := e.Str(event.KeyForgeAPI)
-		if e.Kind != event.ForgeCall || e.Src != event.SrcForge || e.Agent == "" || e.TS.Before(since) || e.TS.After(now) ||
-			(api != spec.ForgeREST && api != spec.ForgeGraphQL) {
-			continue
-		}
 		s := by[e.Agent]
 		if s == nil {
 			s = &Spend{Project: project, Agent: e.Agent}

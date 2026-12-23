@@ -52,13 +52,11 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			dir, env, run := unkeptFleetMachine(t)
+			dir, env, _ := unkeptFleetMachine(t)
 			env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
 			launchctl, systemctl := isolate.TempDir(t), isolate.TempDir(t)
 			env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = launchctl, systemctl
-			if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
-				t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
-			}
+			writtenFleet(t, dir, "tidy", "me/tidy") // no Engine but the one the case starts at its own number
 			folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 			pushed(t, folder)
 

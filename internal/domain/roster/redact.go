@@ -74,7 +74,7 @@ func CompileRedact(r Redact, known []string) ([]CompiledPattern, []RedactFinding
 	}
 	for _, tool := range r.Tools {
 		if !strings.HasPrefix(tool, mcpPrefix) && !slices.Contains(known, tool) {
-			refuse("tools", r.File, r.Line, fmt.Sprintf("%s.tools names %q, a tool no runtime of the project has; its tools are %s, and MCP tools start %s", RedactKey, tool, strings.Join(known, ", "), mcpPrefix))
+			refuse("tools", r.File, r.Line, fmt.Sprintf("%s.tools names %q, a tool no runtime of the fleet has; its tools are %s, and MCP tools start %s", RedactKey, tool, strings.Join(known, ", "), mcpPrefix))
 		}
 	}
 	var out []CompiledPattern

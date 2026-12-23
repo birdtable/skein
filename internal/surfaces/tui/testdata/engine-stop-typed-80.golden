@@ -7,7 +7,7 @@
 │                                                                              │
 │   Type stop 6 to go on: stop▏                                                │
 │                                                                              │
-│   $ skein engine stop --park-first                                           │
+│   $ skein engine stop --pause-first                                          │
 │                                                                              │
 │                                                                              │
 │                                                                              │

@@ -15,7 +15,7 @@ import (
 // a rename there renames it everywhere, and no name the scaffold had.
 func TestTheTreeHoldsEveryNamedCommand(t *testing.T) { //nolint:paralleltest // the test below renames a command while it runs
 	tree := newRoot("v0.1.0", "6b0dd94")
-	for _, path := range append(names.Commands(), names.Fleet, names.Team, names.Kind, names.Hook+" "+names.HookList) {
+	for _, path := range append(names.Commands(), names.Fleet, names.Team, names.Kind) {
 		if c, _, err := tree.Find(names.Argv(path)); err != nil || pathOf(c) != path {
 			t.Errorf("no skein %s: %v", path, err)
 		}
@@ -80,7 +80,6 @@ func TestBannerAndHelpFollowTheCommand(t *testing.T) {
 		{[]string{"hook", "claude", "SessionStart"}, false},
 		{[]string{"hook", "claude", "PreToolUse", "gate"}, false},
 		{[]string{"hook", "claude", "--help"}, true},
-		{[]string{"hook", "list"}, false},
 		{[]string{"completion", "zsh"}, false},
 		{[]string{"agent", "start", "--help"}, true},
 	} {

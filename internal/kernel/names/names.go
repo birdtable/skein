@@ -90,7 +90,6 @@ const (
 	Now       = "now"     // log now
 	JobStop   = "stop"    // job stop
 	JobRuns   = "history" // job history
-	HookList  = "list"    // hook list: what is passed where
 )
 
 // The verbs the record, a plan and the Engine's own messages hold. They are

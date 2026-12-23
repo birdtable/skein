@@ -9,10 +9,10 @@ import (
 // place of the banner: the glyph in teal, skein in bold, the version dim, and
 // where it is when the command knows (the view's address, a fleet's
 // project). Only for a person at a terminal: nothing into a pipe or under
-// --json or --quiet. No glyph for a screen reader or a terminal without Unicode.
+// --json or --quiet, and none with no place under a banner. No glyph for a screen reader or a terminal without Unicode.
 func runningLine(where string) {
 	t := con.Terminal()
-	if con.JSON() || !t.Interactive || ui.Run.Quiet {
+	if con.JSON() || !t.Interactive || ui.Run.Quiet || where == "" && bannered.Load() == con {
 		return
 	}
 	line := con.Bold(names.Tool) + " " + con.Note(thisBuild.Version)

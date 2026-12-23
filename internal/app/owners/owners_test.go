@@ -80,9 +80,9 @@ func TestAnAgentOfAnyProjectReadsWithItsLeadAndRoster(t *testing.T) {
 		{"acme", "builder-2", Owner{Project: "acme", Agent: "builder-2", Lead: "acme/hub", Roster: files["acme"]}, ""},
 		{"shop", "lead-b", Owner{Project: "shop", Agent: "lead-b", Lead: formation.Operator, Roster: files["shop"]}, ""},
 		{"shop", "builder-z", Owner{}, files["shop"] + " declares no agent called builder-z"},
-		{"gone", "builder-a", Owner{}, "no project called gone is registered on this machine"},
+		{"gone", "builder-a", Owner{}, "no fleet called gone is registered on this machine"},
 		{"broken", "builder-a", Owner{}, files["broken"] + " does not load"},
-		{"", "builder-a", Owner{}, "it names no project"},
+		{"", "builder-a", Owner{}, "it names no fleet"},
 	} {
 		got := b.Of(c.project, c.agent)
 		if c.unread == "" {
@@ -115,7 +115,7 @@ func TestASendToAnotherProjectNamesItsLeadAndYours(t *testing.T) {
 		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's: send it from here with skein agent send --fleet shop builder-a \"<text>\" --apply"}},
 		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "skein agent send --fleet shop builder-a \"<text>\" --apply"}},
 		{"shop/builder-a", formation.Operator, []string{"whose lead is shop/lead-b", "skein agent send --fleet shop builder-a"}},
-		{"gone/builder-a", "builder-2", []string{"gone/builder-a is gone's agent, whose lead is unread: no project called gone is registered on this machine", "ask your own lead, hub"}},
+		{"gone/builder-a", "builder-2", []string{"gone/builder-a is gone's agent, whose lead is unread: no fleet called gone is registered on this machine", "ask your own lead, hub"}},
 		{"builder-z", "builder-2", nil},
 		{"acme/builder-9", "builder-2", nil},
 	} {
@@ -153,7 +153,7 @@ func TestEachHolderAndWaiterReadsWithItsLead(t *testing.T) {
 	person := spec.SlotHolder{Slot: -1, PID: 42}
 	for h, want := range map[spec.SlotHolder]string{
 		builderA: "lead shop/lead-b, in " + files["shop"] + "; ",
-		stranger: "lead unread: no project called gone is registered on this machine; ",
+		stranger: "lead unread: no fleet called gone is registered on this machine; ",
 		person:   "",
 	} {
 		if got := b.Note(h); got != want {

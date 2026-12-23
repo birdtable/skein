@@ -80,8 +80,8 @@ After one, skein links each such agent again once it is idle at its prompt, in t
    made that is gone later is made again; one your start made, and you turned off, is left. Since Claude Code
    2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its fleet.
    Before that version skein types the full name after it.
-2. The full name, `<project> · <agent>`, which only a start gives. Once the agent has been idle
-   30 seconds, a round of the fleet's loop in the Engine parks it and the next one
+2. The full name, `<fleet> · <agent>`, which only a start gives. Once the agent has been idle
+   30 seconds, a round of the fleet's loop in the Engine pauses it and the next one
    resumes its conversation. That shares the conversation with the new account, so skein does
    it only with `approve_moves` on, or `account_dialog = "resume"` in the roster, and only when
    the resume would pass every guard at that moment.
@@ -135,7 +135,7 @@ kind = "tmux"   # or superset, orca or claude
 
 It is over the roster's launcher and over each one a kind's or an agent's file names, so every
 agent on this machine runs on it. `skein doctor` says which launcher is used and the file and
-line that named it, and `skein agent show NAME` says so for one agent. Park the fleet's agents
+line that named it, and `skein agent show NAME` says so for one agent. Pause the fleet's agents
 before you change it: a running session stays on the launcher that started it.
 
 **The ssh launcher, opt-in.** machine.toml can name another machine of yours that skein
@@ -181,7 +181,7 @@ What it can't do:
   characters a line, and a start with a longer command or variable is refused.
 
 We have run two agents in it for four minutes, which is not a long time. That was on Windows, with
-Orca 1.4.259 and its server without the window: they started, took notes, were parked and resumed
+Orca 1.4.259 and its server without the window: they started, took notes, were paused and resumed
 their conversations, and no second copy ran when we ended Orca's server, or its terminal host,
 under them. On macOS and Linux the start file is one for `sh`, tested by itself and never yet
 inside Orca. A stop after a stand-down, an update of Orca, and what closing its window does to a
@@ -384,13 +384,13 @@ bytes, in the order listed) differs from its last run's. That hash, when the run
 code are all skein records, in the agent's folder in skein's state. `skein warm`, in an agent's
 worktree, says whether the step is due and why, runs it there under `skein job <job>`, with `env`
 set, and records the run; `--dry-run` only says it. `--again` runs it whether it is due or not.
-While it is due, the agent's brief says so in a `skein fleet init` line, with what `skein warm` would
+While it is due, the agent's brief says so in its `setup` line, with what `skein warm` would
 run.
 
 With `create`, the start that makes an agent's worktree runs the step itself: the plan says so on
 the start's line, and once the session is started the step runs beside it, as `skein warm`
 in a tmux window of the session's own, so the session never waits on the job's slot or the step.
-Until the run ends, the brief's `skein fleet init` line says it is running and since when, and `skein warm`
+Until the run ends, the brief's `setup` line says it is running and since when, and `skein warm`
 refuses a second run (`--again` runs one anyway, should the first have died). A launcher
 that runs nothing beside a session (Superset) says so on the start's line, and the brief says the
 step is due.
@@ -741,13 +741,14 @@ every Claude session on the machine, so skein writes it only on a machine whose
 ```
 # ~/.config/skein/machine.toml
 [floor]
-write = true    # skein fleet init writes the managed file; missing or false writes nothing
+write = true    # fleet init and fleet start write the managed file; missing or false writes nothing
 ```
 
-Without the key `skein fleet init` says what it would write and where, and a person installs the
-file as admin. With it, `skein fleet init` writes the file where you can already write its
-folder. Where you can't, setup writes nothing, names the path and leaves it to a person with
-admin rights. skein never asks for sudo and never changes a folder's rights.
+Without the key `skein fleet init`, and the dry run of `skein fleet start`, say what skein would
+write and where, and a person installs the file as admin. With it, `skein fleet init` writes the file where you can already write its
+folder, and so does a person's `skein fleet start` while it is missing or differs. Where
+you can't, neither writes anything: each names the path and leaves it to a person with admin
+rights. skein never asks for sudo and never changes a folder's rights.
 
 A lead whose team's run log lives in another repo writes it from its own worktree, and each
 of those commands needs a rule. For a lead in `acme/shop` whose team's log is in
@@ -771,12 +772,28 @@ hub in the other class sets `cross_session_inbound = "accept"`, which skein writ
 agent's settings; `skein fleet start -n` and `skein doctor` warn while it is missing. See Claude's
 [cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages).
 
+## `[forge]` share and cache (machine.toml)
+
+An agent's `gh` is skein's link, which counts its calls, since every fleet on a machine shares one
+GitHub quota an hour.
+
+```toml
+[forge]
+share = 500   # calls an agent makes in an hour before the next is refused; 0 is no bound
+cache = "1m"  # how long `gh api` keeps a read's answer; "0" is no cache
+```
+
+Unset, each is the value above. What asks GitHub nothing is never counted or refused: `auth token`,
+`auth git-credential`, `config`, `alias`, `completion`, `help`, `version` and any `--help` or
+`--version`. A refusal says when the agent's next call goes through, `skein fleet show` names an agent
+past its share, and its lead is told once.
+
 ## `[sweep]`
 
 The fleet's loop in the Engine runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
-- a ledger line the plan reads (a start, stop, park, note or queue change,
+- a ledger line the plan reads (a start, stop, pause, note or queue change,
   but not the watch's own line, a guard's answer or a job's slot let go);
 - a session's start, end, turn's end or wait;
 - the end of an agent's process, by the system's own notice, so a crash or a
@@ -785,12 +802,12 @@ round starts on:
 - a file the roster was read from changing: skein.toml, machine.toml, a
   kind's or an agent's file, or one of the instruction files;
 - memory freed while a start waits on it;
-- an agent of another fleet on the machine closed, parked or ended, while a
+- an agent of another fleet on the machine closed, paused or ended, while a
   start waits on the machine cap, memory or the disk, since that room is the
   machine's;
 - a held start's time;
 - a rule's time coming for an agent with nothing else happening: its
-  `idle_timeout`, `restart_after` or restart gap, its park for a start that
+  `idle_timeout`, `restart_after` or restart gap, its pause for a start that
   waits on room, a stall, a held note, a wait on a person, a turn to
   continue, or the end of your focus on it;
 - a working agent unheard for `silence_read`.
@@ -798,7 +815,7 @@ round starts on:
 A round started by one agent's session, process, ledger line or time reads that agent
 alone: its session in the launcher, its status and its folder. The rest of
 the plan is made from the last read of the whole fleet, and an agent the
-plan would start, stop or park that this round has not read is read first
+plan would start, stop or pause that this round has not read is read first
 and the plan made again. The first round, the safety round, a changed file,
 freed memory and another fleet's end read the whole
 fleet, and so does any round whose last whole read left something unread.
@@ -843,7 +860,7 @@ feed_for = "5s"        # the longest a round reads the agents' transcripts for
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `every` | `1m` | The longest the worker goes between rounds when nothing changes. A change to it takes effect at the next round. `skein fleet check` refuses a value that is not a time, or one outside 10s to 1h. |
+| `every` | `1m` | The longest the loop goes between rounds when nothing changes. A change to it takes effect at the next round. `skein fleet check` refuses a value that is not a time, or one outside 10s to 1h. |
 | `restart` | `true` | A round starts again an on-demand agent that went down with live work: it crashed, or it exited on its own. The start goes through the plan, under every one of R4's checks. |
 | `restart_after` | `30m` | The least time from such an agent's last start to its restart. An agent that ends as soon as it starts is not started every round. `skein fleet check` refuses a value that is not a time. |
 | `restart_max` | `5` | An agent, on-demand or always-on, that went down by itself after each of its last this many starts in `restart_window` is held: no round starts it again, its lead is told once, and `skein agent start` naming it starts it. `skein fleet check` refuses a negative count. |
@@ -852,18 +869,18 @@ feed_for = "5s"        # the longest a round reads the agents' transcripts for
 | `restart_gap` | `1m` | The pause before a restart of an agent that went down by itself twice or more in the window, doubled for each further start: 1m, 2m, 4m. The first restart is at once. `skein fleet check` refuses a value that is not a time. |
 
 Live work is a commit or a change in the agent's folder that no remote holds.
-Neither its ticket nor an open pull request is live work: a worker's rounds
+Neither its ticket nor an open pull request is live work: a loop's rounds
 make no call of the forge, so they read no ticket's state, no pull request and
 no CI run (B-722).
 
-An agent stays down when a person or a lead stopped it, parked it or asked it to stand down
-since its last start: the next round never undoes a park. An agent whose live
+An agent stays down when a person or a lead stopped it, paused it or asked it to stand down
+since its last start: the next round never undoes a pause. An agent whose live
 work could not be read stays down too, and `skein fleet start -n` says why. An always-on agent
 was already started again whenever it went down. `[sweep]` adds only the
 on-demand ones.
 
 Only starts that ended by themselves count toward `restart_max`. A close, a
-park, a stand-down asked for or a session that expired ends the run, and the
+pause, a stand-down asked for or a session that expired ends the run, and the
 count starts again from the next start.
 
 ## `[notify]` quiet_after (machine.toml)

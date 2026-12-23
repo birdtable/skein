@@ -70,7 +70,7 @@ func forRoster(ctx context.Context, only string, gone bool, d Deps) ([]Item, err
 			case d.Alive == nil:
 				return false, "no reader of what runs"
 			case herr != nil:
-				return false, "the project's home could not be named: " + herr.Error()
+				return false, "the fleet's home could not be named: " + herr.Error()
 			}
 			return d.Alive(ctx, agent, filepath.Join(home, "agents", agent))
 		},

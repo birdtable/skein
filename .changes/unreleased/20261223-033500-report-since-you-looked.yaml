@@ -1,3 +1,3 @@
 body: |-
   - `skein fleet report` with no `--since` now starts where you last looked at the fleet in the app, and at 18:00 only where you never did. `--check` still judges from 18:00.
-time: 2026-12-23T03:35:00.000000Z
+time: 2026-12-01T00:21:00Z

@@ -33,8 +33,14 @@ func seenOf(d paths.Dirs, project string, agents []AgentStatus) []contract.Seen 
 // seenWith is seenOf, with each thing it could not read, so no agent's mark
 // being absent reads as none needed (R5).
 func seenWith(d paths.Dirs, project string, agents []AgentStatus) ([]contract.Seen, []string) {
-	var unread []string
 	holding, err := holdsRead(d, project)
+	return seenHeld(d, project, agents, holding, err)
+}
+
+// seenHeld is seenWith with the holds on starts read already, err where they
+// could not be.
+func seenHeld(d paths.Dirs, project string, agents []AgentStatus, holding func(agent string) (string, bool), err error) ([]contract.Seen, []string) {
+	var unread []string
 	if err != nil {
 		unread = append(unread, "the guards that hold a start: "+err.Error())
 	}

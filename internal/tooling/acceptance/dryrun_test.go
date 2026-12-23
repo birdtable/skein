@@ -19,25 +19,25 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// helpEntry is a command's line under COMMANDS or MORE in help: its name and
+// helpEntry is a command's line under a group of help: its name and
 // arguments, then (after two spaces or more) what it does.
 var helpEntry = regexp.MustCompile(`^ {4}(\S.*?)(?:\s{2,}.*)?$`)
 
-// subcommands reads a help text's commands: the entries under COMMANDS and
-// MORE, each as its usage tokens (name first). The flags and "[command]" are
+// subcommands reads a help text's commands: the entries under its groups, each as its usage tokens (name first). The flags and "[command]" are
 // not commands.
 func subcommands(help string) [][]string {
 	var out [][]string
 	in := false
 	for _, line := range strings.Split(help, "\n") {
 		if h := strings.TrimSpace(line); strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "   ") {
-			in = h == "COMMANDS" || h == "MORE"
+			in = h == "COMMANDS" || h == "THIS COMPUTER" || h == "FOR AGENTS"
 			continue
 		}
 		if !in {
 			continue
 		}
-		if m := helpEntry.FindStringSubmatch(line); m != nil {
+		// completion prints a shell's script: cobra's own, with no flags of skein's
+		if m := helpEntry.FindStringSubmatch(line); m != nil && !strings.HasPrefix(m[1], "completion") {
 			out = append(out, strings.Fields(m[1]))
 		}
 	}
@@ -166,9 +166,7 @@ func TestEveryCommandThatActsWritesNothingInADryRun(t *testing.T) {
 		"CLAUDE_CONFIG_DIR": claude,
 	}
 	run := func(args ...string) clitest.Result { return clitest.RunIn(t, dir, env, args...) }
-	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
-		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
-	}
+	writtenFleet(t, dir, "acme", "me/acme") // fleet init starts an Engine, whose own writes the sweep would take for a dry run's
 	for _, args := range [][]string{
 		{"agent", "add", "builder-2", "--kind", "builder", "--apply"},
 		{"agent", "add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},

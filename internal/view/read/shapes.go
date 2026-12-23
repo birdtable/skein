@@ -34,15 +34,15 @@ const maxFeed = 50
 
 func (w *world) open(name string, since time.Time) (*project, error) {
 	if w.projErr != nil {
-		return nil, fmt.Errorf("the project registry could not be read: %w", w.projErr)
+		return nil, fmt.Errorf("the list of fleets could not be read: %w", w.projErr)
 	}
 	rp, ok := w.project(name)
 	if !ok {
-		return nil, Fail(ErrNotServed, "no project %s is served here", name)
+		return nil, Fail(ErrNotServed, "no fleet %s is served here", name)
 	}
 	f := formationOf(rp)
 	if f == nil {
-		return nil, Fail(ErrNotServed, "project %s is %s (%v)", name, rp.Status, rp.Err)
+		return nil, Fail(ErrNotServed, "fleet %s is %s (%v)", name, rp.Status, rp.Err)
 	}
 	return w.gather(f, since, true), nil
 }
@@ -128,7 +128,7 @@ func phaseOf(r spec.PhaseSight) (*api.Phase, []api.Unread) {
 	}
 	out := &api.Phase{Name: r.Name, Since: dateOf(r.Since), Source: api.FromGit}
 	if r.Stale {
-		return out, []api.Unread{unread("the phase", api.FromGit, "as of the clone's last fetch: the cached read is older than max_age, and the view does not fetch")}
+		return out, []api.Unread{unread("the phase", api.FromGit, "as of the clone's last fetch: the cached read is older than max_age, and this read does not fetch")}
 	}
 	return out, nil
 }
@@ -187,7 +187,7 @@ func (p *project) sources(live bool) []api.Source {
 func (p *project) common(live bool) []api.Unread {
 	var out []api.Unread
 	if !p.rows {
-		out = append(out, unread("the hook events", api.FromHook, "no data: the view reads no hook events"))
+		out = append(out, unread("the hook events", api.FromHook, "no data: no hook events are read here"))
 	}
 	switch {
 	case live && p.hooksErr != nil:
@@ -235,14 +235,7 @@ func (p *project) common(live bool) []api.Unread {
 func needsYou(project string, agents []api.Agent, heldBy func(name string) string) []api.NeedsYou {
 	out := []api.NeedsYou{}
 	for _, a := range agents {
-		seen := contract.Seen{State: contract.State(a.State)}
-		if len(a.Annotate) > 0 {
-			seen.WaitingFor = a.Annotate[0]
-		}
-		if seen.State == contract.Queued {
-			seen.HeldBy = heldBy(a.Name)
-		}
-		need, ok := contract.NeedFor(seen)
+		need, ok := contract.NeedFor(seenOf(a, heldBy))
 		if !ok {
 			continue
 		}
@@ -254,6 +247,34 @@ func needsYou(project string, agents []api.Agent, heldBy func(name string) strin
 	}
 	sortNeeds(out)
 	return out
+}
+
+// seenOf is a as contract.NeedFor and contract.Tally read it, but for a
+// stalled slot, which no agent's state says.
+func seenOf(a api.Agent, heldBy func(name string) string) contract.Seen {
+	seen := contract.Seen{State: contract.State(a.State)}
+	if len(a.Annotate) > 0 {
+		seen.WaitingFor = a.Annotate[0]
+	}
+	if seen.State == contract.Queued {
+		seen.HeldBy = heldBy(a.Name)
+	}
+	return seen
+}
+
+// count is the project's count line, contract.Tally's over its declared
+// agents: an agent with two needs counts once, and the notices to the operator,
+// which the list holds, are no agent's and not counted.
+func (p *project) count(declared []api.Agent) contract.Count {
+	seen := make([]contract.Seen, 0, len(declared))
+	for _, a := range declared {
+		s := seenOf(a, p.heldBy)
+		for _, slot := range p.w.stalledSlots().slots {
+			s.Stalled = s.Stalled || slot.Holder.Project == p.f.Project && slot.Holder.Agent == a.Name
+		}
+		seen = append(seen, s)
+	}
+	return contract.Tally(seen, errors.Is(p.hooksErr, spec.ErrEngineDown))
 }
 
 // engineDown adds the fleet's item for an Engine that is down, read from

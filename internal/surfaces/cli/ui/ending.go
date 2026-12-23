@@ -70,6 +70,11 @@ func Refused(why string) Ending { return Ending{word: wordRefused, what: why} }
 // Failed means it tried and could not.
 func Failed(what string) Ending { return Ending{word: wordFailed, what: what} }
 
+// TryAgain is Failed with the line that tries it again.
+func TryAgain(what, line string) Ending {
+	return Ending{word: wordFailed, what: what, next: "try again: " + line}
+}
+
 // Worded is the ending another process of this program closed on, from
 // its Word, What and Next.
 func Worded(word, what, next string) Ending { return Ending{word: word, what: what, next: next} }
@@ -190,9 +195,15 @@ func End(e Ending) int {
 var reword atomic.Pointer[func(Ending) Ending] //nolint:gochecknoglobals // the one run's, as Ended is
 
 // Rewording is run with each ending End prints in it said as f gives it. The
-// exit code stays the ending's own: only the words are f's.
+// exit code stays the ending's own: only the words are f's. Inside another's
+// run, that one rewords what f gives.
 func Rewording(f func(Ending) Ending, run func() int) int {
-	was := reword.Swap(&f)
+	was := reword.Load()
+	both := f
+	if was != nil {
+		both = func(e Ending) Ending { return (*was)(f(e)) }
+	}
+	reword.Store(&both)
 	defer reword.Store(was)
 	return run()
 }

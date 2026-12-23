@@ -21,11 +21,15 @@ type engineLooks struct {
 	ks   []spec.Keeping
 	err  error
 	kerr error
+	jobs []spec.JobState // one idle writer where nil
 }
 
 func (l engineLooks) OwnRun(context.Context) (spec.EngineOwnRun, error) { return l.run, l.err }
 func (l engineLooks) Keeping(context.Context) ([]spec.Keeping, error)   { return l.ks, l.kerr }
 func (l engineLooks) Jobs(context.Context) (spec.EngineJobs, error) {
+	if l.jobs != nil {
+		return spec.EngineJobs{Jobs: l.jobs}, nil
+	}
 	return spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer"}}}, nil
 }
 
@@ -63,8 +67,8 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 		not  []string
 	}{
 		{"block", engineLooks{run: run, ks: ks}, false, 0, []string{
-			"The Engine is running, since 13:02 · answered in 0 ms", "started by hand", "Start at login: off", "acme     2 running (1 needs you) · 3 queued", "ops      unread: its file does not open: ops.toml",
-			"rules    2 running (1 needs you) · 3 queued · its queue stopped at 13:02, after its worker ended 5 times (see engine.log); skein fleet start starts it again", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, []string{"keep", "Keep"}},
+			"Engine   up since 13:02 · started by hand\n\n", "p99 unread: the Engine has answered no hook call yet · this page in 0 ms", "Start at login: off", "acme     2 running (1 needs you) · 3 queued", "ops      unread: its file does not open: ops.toml",
+			"rules    2 running (1 needs you) · 3 queued · its queue stopped at 13:02, after its loop ended 5 times (see engine.log); skein fleet start starts it again", "  this computer\n    Saves changes      idle\n", "Waiting", "Hook answers", "p99 unread"}, []string{"keep", "Keep", "kept"}},
 		{"fleets unread", engineLooks{run: run, kerr: errors.New("no answer in 1 s")}, false, 0, []string{"unread: no answer in 1 s"}, []string{"Fleets\n  none"}},
 		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"start_at_login": false`, `"last_round_s": 4`, `"running": 2`, `"queued": 3`, `"hook_p99_ms": null`}, nil},
 		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start"}, []string{"since"}},

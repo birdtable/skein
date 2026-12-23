@@ -263,7 +263,7 @@ func FromRegistry(m Deps, d paths.Dirs) Deps {
 		e, ok, err := registry.Lookup(d, project) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		switch {
 		case err != nil: // which roster to judge is unread: the gate refuses (R9)
-			return true, fmt.Errorf("%w: the registry of projects: %w", hooks.ErrRosterUnread, err)
+			return true, fmt.Errorf("%w: the list of fleets: %w", hooks.ErrRosterUnread, err)
 		case !ok: // the registry holds no such project, so no roster of its own
 			return false, nil
 		}
@@ -295,7 +295,7 @@ func loadAt(d paths.Dirs, name, file string) (*Project, error) {
 		return nil, err
 	}
 	if t.Formation.Project != name {
-		return nil, fmt.Errorf("the roster file for %s holds project %s", name, t.Formation.Project)
+		return nil, fmt.Errorf("the roster file for %s holds fleet %s", name, t.Formation.Project)
 	}
 	gitread.SetFetchTimeout(machine.Of(t.Machine).Git.FetchTimeoutDur())
 	return &Project{Tree: t}, nil

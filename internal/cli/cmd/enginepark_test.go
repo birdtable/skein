@@ -30,7 +30,7 @@ func withParkWorker(t *testing.T, door *fakeDoor, file string) {
 	}
 }
 
-// engine stop --park-first parks each agent idle at its prompt before the
+// engine stop --pause-first parks each agent idle at its prompt before the
 // Engine stops, and a dry run names the park and does neither; an agent
 // mid turn or waiting on a person is named, and nothing is parked or
 // stopped. Each park is one line, above the stop, the order they come in.
@@ -49,12 +49,12 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 		stops        int
 		say          string
 	}{
-		{name: "idle, dry", state: "idle", park: true, dry: true, say: "would park       builder  acme's, idle at its prompt"},
-		{name: "idle", state: "idle", park: true, closes: 1, stops: 1, say: "park       builder  acme's, idle at its prompt"},
-		{name: "busy", state: "busy", park: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is working, not idle at its prompt"},
-		{name: "waiting, dry", state: "waiting", park: true, dry: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is waiting"},
-		{name: "idle, no flag", state: "idle", code: ending.Code(ending.Refused), say: "agents run: acme's builder"},
-		{name: "idle, Engine down", state: "idle", park: true, down: true, say: "the Engine is not running, so no agent was parked"},
+		{name: "idle, dry", state: "idle", park: true, dry: true, say: "would pause      builder  acme's, idle at its prompt"},
+		{name: "idle", state: "idle", park: true, closes: 1, stops: 1, say: "pause      builder  acme's, idle at its prompt"},
+		{name: "busy", state: "busy", park: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was paused: builder is left running: it is working, not idle at its prompt"},
+		{name: "waiting, dry", state: "waiting", park: true, dry: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was paused: builder is left running: it is waiting"},
+		{name: "idle, no flag", state: "idle", code: ending.Code(ending.Refused), say: "1 agent runs. Stop what runs first"},
+		{name: "idle, Engine down", state: "idle", park: true, down: true, say: "the Engine is not running, so no agent was paused"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newProject(t, parkRoster)
@@ -86,15 +86,15 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			if _, held := heldParked(t); held != (c.closes == 1) {
 				t.Errorf("held parked %v after %d closes", held, p.closes())
 			}
-			if c.park && c.code == 0 && !c.down && (strings.Count(out, "builder  acme's") != 1 || strings.Contains(out, "worker applied") ||
-				strings.Index(out, "park       builder") > strings.Index(out, "stop       the Engine")) {
+			if c.park && c.code == 0 && !c.down && (strings.Count(out, "builder  acme's") != 1 || strings.Contains(out, "the Engine applied it") ||
+				strings.Index(out, "pause      builder") > strings.Index(out, "stop       the Engine")) {
 				t.Errorf("not one line per park above the stop:\n%s", out)
 			}
 		})
 	}
 }
 
-// engine stop --park-first names a session the launcher doesn't hold, one
+// engine stop --pause-first names a session the launcher doesn't hold, one
 // whose state is unknown and one held under a name the roster lacks, and
 // then parks nothing and stops nothing, dry or not, though another agent
 // could be parked. An agent that is down is no reason to refuse.
@@ -152,7 +152,7 @@ solo = { kind = "builder", repo = "me/acme" }
 					return
 				}
 				if code != ending.Code(ending.Refused) || p.closes() != 0 || len(door.sent) != 0 ||
-					!strings.Contains(out, "the Engine was not stopped, and no agent was parked: ") || !strings.Contains(out, c.say) {
+					!strings.Contains(out, "the Engine was not stopped, and no agent was paused: ") || !strings.Contains(out, c.say) {
 					t.Errorf("exit %d, %d closes, %d Commands, want none and %q:\n%s", code, p.closes(), len(door.sent), c.say, out)
 				}
 			})

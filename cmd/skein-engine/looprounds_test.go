@@ -89,7 +89,7 @@ func TestAFleetLetGoIsNoLongerListedAsALoop(t *testing.T) {
 	ran, gone, moved := make(chan string, 8), make(chan struct{}), make(chan struct{})
 	var faulted atomic.Bool
 	w := looped(workers(paths.Dirs{State: dir}, nil, func(format string, a ...any) {
-		if fmt.Sprintf(format, a...) == "acme's worker is ended" {
+		if fmt.Sprintf(format, a...) == "acme's loop is ended" {
 			close(gone)
 		}
 	}), fleetLoop{flush: func(context.Context) {}, run: func(ctx context.Context, f spec.Fleet) error {

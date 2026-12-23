@@ -1,3 +1,0 @@
-body: |-
-  - The app's Disk row opens the folders listed as `watch` under `[disk]` in machine.toml, each with its size. The Data page checks each fleet's history as `skein fleet history --check` does and says that it is whole, or where it was changed. Both are read when the page is opened, not every few seconds.
-time: 2026-12-23T05:30:00Z

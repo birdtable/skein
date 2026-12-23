@@ -74,7 +74,7 @@ var instance = regexp.MustCompile(`^([a-z][a-z0-9-]*)-[0-9a-f]{4}$`)
 func Folders(reg Registry, d paths.Dirs) ([]Folder, []string) {
 	ps, err := reg.Projects(d)
 	if err != nil {
-		return nil, []string{"the project registry: " + err.Error()}
+		return nil, []string{"the list of fleets: " + err.Error()}
 	}
 	var out []Folder
 	var unread []string
@@ -97,7 +97,7 @@ func Folders(reg Registry, d paths.Dirs) ([]Folder, []string) {
 		}
 		home := filepath.Join(d.Data, e.Name)
 		if agents, err := agentdir.List(filepath.Join(home, "agents")); err == nil && len(agents) > 0 {
-			why := "no project skein knows is named " + e.Name
+			why := "no fleet skein knows is named " + e.Name
 			out = append(out, Folder{Path: home, Where: InHome, Project: e.Name, Orphan: true, Why: why, Real: Real(home)})
 			out = append(out, agentFolders(home, InHome, e.Name, "", func(string) (bool, string) { return true, why }, &unread)...)
 		}
@@ -145,7 +145,7 @@ func projectFolders(d paths.Dirs, p Registered) ([]Folder, []string) {
 	case p.Unreadable:
 		unread = append(unread, fmt.Sprintf("%s's roster, so whose its agents' folders are: %v", p.Name, p.Err))
 	default:
-		why := fmt.Sprintf("project %s is %s: %v", p.Name, p.Status, p.Err)
+		why := fmt.Sprintf("fleet %s is %s: %v", p.Name, p.Status, p.Err)
 		orphan = func(string) (bool, string) { return true, why }
 	}
 	var out []Folder

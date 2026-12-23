@@ -78,7 +78,7 @@ var machineFlagRows = []flagRow{
 	{name: "bare skein under SKEIN_AGENT prints the help and asks nothing", args: []string{"--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		env: map[string]string{"SKEIN_AGENT": "builder"}, stdout: []string{"USAGE", "COMMANDS"}},
 	{name: "bare skein --fleet of no fleet is usage", args: []string{"--fleet", "ghost"}, flags: []string{"--fleet"},
-		code: ending.Code(ending.Usage), stdout: []string{"ghost: not a registered project"}},
+		code: ending.Code(ending.Usage), stdout: []string{"ghost: not a registered fleet"}},
 }
 
 // The machine-side commands' flags and variables hold through the binary, in

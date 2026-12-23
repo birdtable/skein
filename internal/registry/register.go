@@ -28,12 +28,31 @@ func Register(d paths.Dirs, name, file string, now time.Time) (bool, error) {
 	if !errors.Is(err, spec.ErrEngineDown) || Up == nil {
 		return wrote, err
 	}
-	ctx, cancel := bounded(spec.EngineStartWait * 2)
-	defer cancel()
-	if err := Up(ctx, d); err != nil {
+	if err := up(d); err != nil {
 		return false, err
 	}
 	return RegisterIn(d.State, name, file, now)
+}
+
+// LookupToWrite is Lookup for a command that writes by its answer: it starts
+// the Engine where it is down, as Register does, so a name is judged before
+// the first write and not after it.
+func LookupToWrite(d paths.Dirs, name string) (Entry, bool, error) {
+	e, ok, err := Lookup(d, name)
+	if !errors.Is(err, spec.ErrEngineDown) || Up == nil {
+		return e, ok, err
+	}
+	if err := up(d); err != nil {
+		return Entry{}, false, err
+	}
+	return Lookup(d, name)
+}
+
+// up is Up within its own wait.
+func up(d paths.Dirs) error {
+	ctx, cancel := bounded(spec.EngineStartWait * 2)
+	defer cancel()
+	return Up(ctx, d)
 }
 
 // Up starts the Engine of d's state folder and waits for its socket, as a
@@ -50,7 +69,7 @@ const Reserved = paths.MachineScope
 // RegisterIn is Register under the state folder state.
 func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 	if name == Reserved {
-		return false, fmt.Errorf("a project cannot be called %s: it is the machine scope's spool folder, <state>/%s", name, Reserved)
+		return false, fmt.Errorf("a fleet cannot be called %s: it is the machine scope's spool folder, <state>/%s", name, Reserved)
 	}
 	abs, err := filepath.Abs(file)
 	if err != nil {
@@ -67,7 +86,7 @@ func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 	defer cancel()
 	entries, err := rows.Projects(ctx)
 	if err != nil {
-		return false, fmt.Errorf("the registry of projects is not read: %w", err)
+		return false, fmt.Errorf("the list of fleets is not read: %w", err)
 	}
 	for _, e := range entries {
 		if e.Name != name {
@@ -77,7 +96,7 @@ func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 			return false, nil
 		}
 		if _, err := os.Stat(e.File); err == nil {
-			return false, fmt.Errorf("a project called %s is registered already, at %s, and %s is another: two projects of one name would share a state folder", name, e.File, abs)
+			return false, fmt.Errorf("a fleet called %s is registered already, at %s, and %s is another: two fleets of one name would share a state folder", name, e.File, abs)
 		}
 		break // the old file is gone: this one takes the name
 	}

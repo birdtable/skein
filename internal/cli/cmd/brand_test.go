@@ -76,6 +76,27 @@ func TestTheRunningLine(t *testing.T) { //nolint:paralleltest // swaps the sessi
 	}
 }
 
+// A bare skein on a terminal gives the version once, under a banner that can
+// be read: where the terminal has no Unicode there is no banner, and where one
+// is drawn the app's running line stays away.
+//
+// What it costs when this fails: quitting the app leaves a banner of quotes
+// and underscores, or the version twice.
+func TestTheVersionIsSaidOnce(t *testing.T) { //nolint:paralleltest // swaps the session (useConsole), so serial
+	was := thisBuild
+	t.Cleanup(func() { thisBuild = was })
+	SetBuild("v0.4.0", "abc1234")
+	for _, unicode := range []bool{true, false} {
+		var out strings.Builder
+		useConsole(t, NewConsole(ui.On(ui.Terminal{Interactive: true, Colour: true, Width: 96, Unicode: unicode}), ui.Out(&out)))
+		drew := Arrive("v0.4.0")
+		opening(0)
+		if got := out.String(); drew != unicode || strings.Count(got, "v0.4.0") != 1 || strings.ContainsAny(got, `#"`) {
+			t.Errorf("unicode %v: drew %v, printed %q", unicode, drew, got)
+		}
+	}
+}
+
 // The block letters shade from teal to indigo, left to right, on a terminal
 // of 256 colours or more: one pair of stops on a dark ground, another on a
 // light one. Sixteen colours draw them in the action colour, teal, all of a

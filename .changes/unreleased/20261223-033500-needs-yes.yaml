@@ -1,4 +1,0 @@
-body: |-
-  - A command that asks before it acts, such as `skein prune` or `skein data restore`, now ends on `reason: needs_yes · retry: no` where nobody can answer, so a script can tell a missing `--yes` from a line it typed wrong. It said `usage` before, and the exit code is still 2.
-  - A tool call refused because the Engine is from an older skein names `skein engine restart`, the command as a person types it, without `--apply`.
-time: 2026-12-23T03:35:00Z

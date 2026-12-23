@@ -99,8 +99,12 @@ func TestARunNamesTheAgentItIsOf(t *testing.T) { //nolint:paralleltest // builds
 		"agent stop hub":                      "hub",
 		"agent stop hub builder-2":            "",
 		"agent pause hub":                     "hub",
-		"agent send hub hello":                "hub",
+		"agent send hub":                      "hub",
+		"agent send hub hello":                "", // the send tells it, once it has read the roster
+		"agent send hub builder-2":            "",
 		"agent send hub --body-file brief.md": "hub",
+		"agent send hub builder-2 noon":       "",
+		"agent send hub builder-2 --held":     "",
 		"agent send hub --held --dry-run":     "",
 		"agent send hub --held":               "hub",
 		"agent send hub --withdraw send-1a":   "",
@@ -187,23 +191,28 @@ func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:parallelt
 
 // A line the tree refuses before its command runs, a flag it does not have or
 // an argument too few, answers --json as any other run does: one object, no
-// agent in it, the reason usage. One that did not ask for --json, or whose
-// --json is past a --, has nothing on stdout.
+// agent in it, the reason usage, or no_name where the agent it needs is not
+// named. One that did not ask for --json, or whose --json is past a --, has
+// nothing on stdout.
 //
 // What it costs when this fails: a script with a typo in it parses an empty
 // stdout, and fails on that and not on the line skein would have told it of.
 func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for _, line := range []string{
-		"agent pause hub --nope --json", "agent pause --json --nope hub", "agent pause --json", "agent send hub --json=true", "fleet start --json --nope",
+		"agent pause hub --nope --json", "agent pause --json --nope hub", "agent pause --json", "agent send --json=true", "fleet start --json --nope",
 		"agent start a b c --json --account", "agent run --json",
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
+		want := string(reasons.CauseUsage)
+		if line == "agent pause --json" || line == "agent send --json=true" {
+			want = string(reasons.CauseNoName)
+		}
 		var d agentDoc
 		if err := json.Unmarshal([]byte(out), &d); err != nil {
 			t.Errorf("%s: exit %d, stdout is no one object: %v\n%s\nstderr:\n%s", line, code, err, out, errOut)
 			continue
 		}
-		if code != 2 || d.Ending.Code != 2 || len(d.Agents) != 0 || d.Reason == nil || *d.Reason != string(reasons.CauseUsage) || !strings.Contains(errOut, "reason: usage") {
+		if code != 2 || d.Ending.Code != 2 || len(d.Agents) != 0 || d.Reason == nil || *d.Reason != want || !strings.Contains(errOut, "reason: "+want) {
 			t.Errorf("%s: exit %d answered %+v\nstderr:\n%s", line, code, d, errOut)
 		}
 	}
@@ -221,10 +230,10 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 // What it costs when this fails: a script that reads every agent's verb by
 // one shape finds another for this one, or loses the changes.
 func TestADiffAnswersAsAnAgentsVerb(t *testing.T) { // it swaps os.Args and the process's streams, as the binary has them
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
 	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
-	roster := filepath.Join(t.TempDir(), "skein.toml")
+	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

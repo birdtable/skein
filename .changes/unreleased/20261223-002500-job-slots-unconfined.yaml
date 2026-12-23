@@ -1,3 +1,0 @@
-body: |-
-  - The terminal app's Job slots page now marks a holder whose command can signal any process of yours with `(signals not confined)`, as `skein job` does.
-time: 2026-12-23T00:25:00.000000+01:00

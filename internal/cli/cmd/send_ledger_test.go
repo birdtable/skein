@@ -2,12 +2,14 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/derived"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -86,7 +88,9 @@ type sendCost struct {
 // postedSend is one posted send, from an agent outside builder's chain, in
 // a process of its own, its index of the ledger cold, over a fleet whose
 // ledger holds history lines and, where world, whose worker kept a world.
-func postedSend(t *testing.T, history int, world bool) sendCost {
+// first runs in that process before the send, its asks counted too; worker
+// is true while the Engine's worker runs, whose asks are its own.
+func postedSend(t *testing.T, history int, world bool, first ...func(file string, worker *atomic.Bool)) sendCost {
 	t.Helper()
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
@@ -119,7 +123,12 @@ func postedSend(t *testing.T, history int, world bool) sendCost {
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
 	t.Cleanup(spec.RegisterEvents(func(string) spec.EventSource { return countedEvents{&events} }))
 	t.Setenv("SKEIN_AGENT", "hub")
-	out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "take the next"}) })
+	out, code := capture(t, func() int {
+		for _, f := range first {
+			f(p.file, &worker)
+		}
+		return Send(SendOptions{File: p.file, Name: "builder", Text: "take the next"})
+	})
 	if code != 0 || !strings.Contains(out, "posted to builder's inbox") {
 		t.Fatalf("the send: exit %d\n%s", code, out)
 	}
@@ -147,13 +156,65 @@ func TestAPostedSendAsksTheLedgerOnce(t *testing.T) { //nolint:paralleltest // s
 			if c.events != 1 {
 				t.Errorf("the send read the hook events %d times, want once", c.events)
 			}
-			if !strings.Contains(c.out, "as the Engine's worker read it") {
+			if !strings.Contains(c.out, "as the Engine read it") {
 				t.Errorf("the send did not plan from the world the worker kept:\n%s", c.out)
 			}
 		})
 	}
 	if len(handed) != 2 || handed[0] != handed[1] || handed[0] == 0 {
 		t.Errorf("a send was handed %v lines over a history of 100 and one of 10,000, want the same few", handed)
+	}
+}
+
+// worldReadings is an Engine that hands on the world the fleet's worker kept,
+// with a report of a queued builder, the asks outside the worker counted.
+type worldReadings struct {
+	ReadingRows
+	d      paths.Dirs
+	worker *atomic.Bool
+	asks   *atomic.Int64
+}
+
+func (k worldReadings) Reading(_ context.Context, project string) (spec.EngineReading, error) {
+	if !k.worker.Load() {
+		k.asks.Add(1)
+	}
+	s, err := loop.Kept(k.d, project)
+	if err != nil {
+		return spec.EngineReading{}, err
+	}
+	world, err := json.Marshal(s) //nolint:forbidigo // the reading the Engine keeps, as its worker writes it
+	if err != nil {
+		return spec.EngineReading{}, err
+	}
+	report, err := json.Marshal(StatusReport{Schema: 1, Project: project, Agents: []AgentStatus{{Name: "builder", State: "queued"}}}) //nolint:forbidigo // as above
+	return spec.EngineReading{At: s.At, World: world, Report: report}, err
+}
+
+// The count line a send opens on costs the Engine one ask, its reading: the
+// guards that hold a start are that reading's own, and the send plans from the
+// same reading, so the two ask for it once and for the ledger once.
+//
+// What it costs when this fails: every note an agent sends asks for the
+// fleet's reading twice and for its ledger three times, on a fleet that sends
+// all day.
+func TestASendAndItsCountLineAskForOneReadingAndOneLedger(t *testing.T) { //nolint:paralleltest // serial: as above, and it swaps EngineReadings
+	var asks atomic.Int64
+	c := postedSend(t, 100, true, func(file string, worker *atomic.Bool) {
+		at := worldReadings{d: envDirs(t), worker: worker, asks: &asks}
+		swap(t, &EngineReadings, func(string) ReadingRows { return at })
+		t.Cleanup(spec.RegisterReadings(func(string) spec.Readings { return at }))
+		// a round's line past the world kept, which a count line that read the ledger would move this process's index over
+		if err := ledger.Append(envDirs(t), ledger.Line{Project: "acme", Action: ledger.Watch, Reason: "a round"}); err != nil {
+			t.Error(err)
+		}
+		AnswerFirst(t.Context(), envDirs(t), RosterAsk{File: file}, file)
+	})
+	if !strings.Contains(c.out, "acme   nothing running · 1 queued") || !strings.Contains(c.out, "as the Engine read it") {
+		t.Errorf("the send has no count line, or did not plan from the world kept:\n%s", c.out)
+	}
+	if n := asks.Load(); n != 1 || c.whole != 0 || c.past != 1 {
+		t.Errorf("asked for the reading %d times, the whole ledger %d and past a place %d, want 1, 0 and 1\n%s", n, c.whole, c.past, c.out)
 	}
 }
 

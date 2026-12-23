@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -41,7 +40,7 @@ const (
 // lastAction is the worker's last action, its words for how it ended.
 func lastAction(a spec.EngineApplied) spec.EngineAction {
 	if len(a.Actions) == 0 {
-		return spec.EngineAction{Action: fmt.Sprintf("the Engine's worker ended on %d", a.Code)}
+		return spec.EngineAction{Action: fmt.Sprintf("the Engine's run of it ended on %d", a.Code)}
 	}
 	return a.Actions[len(a.Actions)-1]
 }
@@ -49,6 +48,9 @@ func lastAction(a spec.EngineApplied) spec.EngineAction {
 // closeOwn is the command's own close of s, settled.
 func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 	out := fl.CloseStopped(ctx, s)
+	if out.Unsaved {
+		con.Info("%s", con.Attn("unsaved: "+out.Why))
+	}
 	if out.Closed {
 		clearAccountBy(ctx, fl.Dirs, fl.Roster.Project, s.Name)
 	}
@@ -78,7 +80,7 @@ func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop,
 		ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked here", t.again).Because(sentCause(err)))
 		return ending.Code(ending.NotReady), true
 	case done.Code != 0:
-		return stopSaid(done), true
+		return stopSaid("", done), true // an ask's, which names each agent
 	}
 	gone, pending := askedTeam(fl, agents, done, tally)
 	tally.closeBy = fl.closeHanded(door)
@@ -138,7 +140,9 @@ func (fl *crew) closeHanded(door spec.EngineDoor) func(context.Context, stopping
 		case done.Code == 0:
 			return stopOutcome{Closed: true, Stood: last.Reason == closeStood}
 		case done.Code == ending.Code(ending.Refused):
-			return stopOutcome{Code: done.Code, Why: strings.TrimSuffix(strings.TrimPrefix(last.Reason, r3Before), r3After), Unsaved: stopCause(last) == reasons.CauseUnsavedWork}
+			if out, ok := refusedFrom(last); ok {
+				return out
+			}
 		}
 		return stopOutcome{Code: done.Code, Why: last.Reason}
 	}

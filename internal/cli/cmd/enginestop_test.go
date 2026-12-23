@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/tooling/ask"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
@@ -79,7 +80,11 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 					line.typed, dry, len(door.sent), unit.starts, stops, starts, code, out)
 			}
 			if line.stops > 0 {
-				for _, want := range []string{"runs acme  hub, builder", "until the Engine is up again, every agent's tool call is refused"} {
+				meanwhile := "until the Engine is up again, every agent's tool call is refused"
+				if line.starts > 0 {
+					meanwhile = "the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"
+				}
+				for _, want := range []string{"runs acme  hub, builder", meanwhile} {
 					if !strings.Contains(out, want) {
 						t.Errorf("%s, dry %v: the plan lacks %q:\n%s", line.typed, dry, want, out)
 					}
@@ -122,11 +127,11 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 		say   string
 		cause reasons.Token
 	}{
-		{name: "no flag", code: ending.Code(ending.Refused), say: "agents run: acme's builder", cause: reasons.CauseAgentsRunning},
+		{name: "no flag", code: ending.Code(ending.Refused), say: "acme/builder             running\n", cause: reasons.CauseAgentsRunning},
 		{name: "with agents, dry", o: EngineStopOptions{WithAgents: true}, dry: true, say: "acme's builder, then the Engine"},
 		{name: "with agents, no terminal", o: EngineStopOptions{WithAgents: true}, code: ending.Code(ending.Usage), say: "pass --yes", cause: reasons.CauseNeedsYes},
 		{name: "both", o: EngineStopOptions{Park: true, WithAgents: true}, code: ending.Code(ending.Usage), say: "not both"},
-		{name: "restart", again: true, sent: 1},
+		{name: "restart", again: true, sent: 1, say: "the agents are untouched"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
@@ -245,7 +250,7 @@ func TestEngineStopCountsWhatItCannotRead(t *testing.T) { //nolint:paralleltest 
 	}
 	p := newProject(t, parkRoster)
 	d := envDirs(t)
-	if _, err := registry.Register(d, "gone", filepath.Join(t.TempDir(), "skein.toml"), time.Unix(1, 0)); err != nil {
+	if _, err := registry.Register(d, "gone", filepath.Join(isolate.TempDir(t), "skein.toml"), time.Unix(1, 0)); err != nil {
 		t.Fatal(err)
 	}
 	door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
@@ -287,7 +292,7 @@ func TestAnEngineStopSaysWhichWorkerItWaitsFor(t *testing.T) { //nolint:parallel
 	dryRun(t, false)
 	// the lock is let go once the stop has said it waits, and not by the
 	// clock: a slow runner reaches the wait after any time set here
-	want := "waiting for acme's worker to end, which the Engine gives up to 30s"
+	want := "waiting for acme's loop to end, which the Engine gives up to 30s"
 	released := make(chan error, 1)
 	out, code := captureThen(t, want, func() { released <- held.Release() },
 		func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
@@ -328,7 +333,7 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 			"the Engine was not stopped: tidy's skein.toml can't be read, and agents run there: builder",
 			"skein fleet check --fleet tidy", "skein engine stop --with-agents",
 		}},
-		{name: "an agent runs, --park-first", held: true, o: EngineStopOptions{Park: true}, code: ending.Code(ending.Refused), say: []string{"skein fleet check --fleet tidy"}},
+		{name: "an agent runs, --pause-first", held: true, o: EngineStopOptions{Park: true}, code: ending.Code(ending.Refused), say: []string{"skein fleet check --fleet tidy"}},
 		{name: "an agent runs, --with-agents", held: true, o: EngineStopOptions{WithAgents: true, Yes: true}, stops: 1, say: []string{"tidy's agents open, every tool call of theirs refused", "the Engine is stopped"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -338,7 +343,7 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 			if err := os.MkdirAll(d.State, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			bad := filepath.Join(t.TempDir(), "skein.toml")
+			bad := filepath.Join(isolate.TempDir(t), "skein.toml")
 			if err := os.WriteFile(bad, []byte("skein = \"0.1\"\nproject = \"tidy\"\nnot_a_key = 1\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}

@@ -32,6 +32,10 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
+	// init registered the fleet; forgotten, it is a second machine's clone
+	if r := from("fleet", "remove", "tidy", "--yes"); r.Code != 0 {
+		t.Fatalf("forget after init: exit %d:\n%s", r.Code, r.Out())
+	}
 	if r := from("fleet", "init", dir, "--dry-run"); !strings.Contains(r.Out(), "would register") {
 		t.Errorf("dry add: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -41,7 +45,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("fleet", "init", dir, "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := from("fleet", "list"); r.Code != 0 || !strings.Contains(r.Out(), "tidy") || !strings.Contains(r.Out(), "ok") || !strings.Contains(r.Out(), roster) {
+	if r := from("fleet", "list"); r.Code != 0 || !strings.Contains(r.Out(), "tidy") || !strings.Contains(r.Out(), roster) {
 		t.Errorf("list: exit %d:\n%s", r.Code, r.Out())
 	}
 
@@ -60,7 +64,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("fleet", "list"); !strings.Contains(r.Out(), "missing") || !strings.Contains(r.Out(), "fleet remove") {
 		t.Errorf("a missing roster: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := from("doctor"); !strings.Contains(r.Out(), "project tidy is missing") {
+	if r := from("doctor"); !strings.Contains(r.Out(), "fleet tidy is missing") {
 		t.Errorf("doctor does not name the dead project:\n%s", r.Out())
 	}
 	if r := from("fleet", "remove", "tidy", "--dry-run"); !strings.Contains(flat(r.Out()), "would forget tidy") {

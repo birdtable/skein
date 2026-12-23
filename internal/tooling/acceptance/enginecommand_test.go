@@ -84,8 +84,8 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 		t.Fatalf("the worker's round started no session for builder:\n%s", c)
 	}
 	r := run("agent", "pause", "builder", "--apply")
-	if r.Code != 0 || !strings.Contains(r.Out(), "the Engine's worker applied it") || strings.Contains(r.Out(), "itself") {
-		t.Fatalf("park builder --apply: exit %d, want the Engine's worker to park it:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
+	if r.Code != 0 || !strings.Contains(r.Out(), "the Engine applied it") || strings.Contains(r.Out(), "itself") {
+		t.Fatalf("park builder --apply: exit %d, want the Engine to park it:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
 	enginetest.Stop(t, env)
 }

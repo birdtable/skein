@@ -87,7 +87,7 @@ func TestAnUnreadRegistryStopsACommandAndNeverFallsToTheFolder(t *testing.T) {
 		{name: "the Engine's start", project: "acme", args: names.Argv(names.EngineStart, "--apply"), ran: true},
 		{name: "a job", project: "acme", args: []string{names.Job, "tests", "--", "true"}, ran: true},
 		{name: "the data's health", project: "acme", args: []string{names.Data}, ran: true},
-		{name: "data's restore of the machine's", project: "acme", args: names.Argv(names.Restore, "--machine"), ran: true},
+		{name: "data's restore of the machine's", project: "acme", args: names.Argv(names.Restore, "--machine-db"), ran: true},
 		{name: "data's restore of a fleet's", project: "acme", args: names.Argv(names.Restore)},
 		{name: "data's export of this folder's fleet", project: "acme", args: names.Argv(names.Export, "--apply")},
 		{name: "a tier's proof", project: "acme", args: []string{names.Proven, "--tier", "stop", "abc"}, ran: true},

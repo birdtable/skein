@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
@@ -48,7 +49,31 @@ func printMachine(d paths.Dirs, project string, resting bool) {
 	printStalled(d, project, fleetNow())
 	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, project)
 	printEach(con.Note, "spends ", forgeLines(spent))
-	printEach(con.Note, "not read: ", slices.DeleteFunc([]string{unread}, func(s string) bool { return s == "" }))
+	held, heldUnread := pastShareLines(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, project, forgecalls.RuleOf(thisMachineConfig(d)))
+	printEach(con.Note, "refused ", held)
+	if heldUnread == unread {
+		heldUnread = ""
+	}
+	printEach(con.Note, "not read: ", slices.DeleteFunc([]string{unread, heldUnread}, func(s string) bool { return s == "" }))
+}
+
+// pastShareLines are status's lines for the agents at or past their share of
+// the hour, whose next gh call is refused, by name, and what could not be
+// read of them.
+func pastShareLines(deps forgecalls.Deps, project string, rule *forgecalls.Rule) ([]string, string) {
+	if rule.Unread != nil {
+		return nil, "the agents' share of GitHub calls: " + rule.Unread.Error()
+	}
+	next, err := deps.PastShare(project, rule.Share)
+	if err != nil {
+		return nil, "the forge's calls: " + err.Error()
+	}
+	out := make([]string, 0, len(next))
+	for _, agent := range slices.Sorted(maps.Keys(next)) {
+		out = append(out, fmt.Sprintf("%s: past its share of GitHub calls, %d an hour; next one at %s",
+			agent, rule.Share, next[agent].Local().Format("15:04")))
+	}
+	return out, ""
 }
 
 // forgeLines are status's lines for the spenders: who called the forge's

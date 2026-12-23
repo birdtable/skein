@@ -87,7 +87,7 @@ func TestAnApplyTheEngineNeverAnswersIsNotReady(t *testing.T) { //nolint:paralle
 			t.Errorf("%s: ended %d, %d own rounds, %d sent: %s", name, code, own, len(door.sent), out)
 		}
 		says(t, name, out, "the Engine took this and has not said it is done")
-		if applying := strings.Count(out, "the Engine's worker is applying this"); applying != map[bool]int{true: 1, false: 0}[door.applyErr == nil] {
+		if applying := strings.Count(out, "the Engine is applying this"); applying != map[bool]int{true: 1, false: 0}[door.applyErr == nil] {
 			t.Errorf("%s: said it applies %d times: %s", name, applying, out)
 		}
 	}
@@ -111,7 +111,7 @@ func TestTheCommandRefusesWhereTheEngineAnsweredAndTookNothing(t *testing.T) { /
 	if code != 4 || own != 0 {
 		t.Errorf("no worker: ended %d, %d own rounds", code, own)
 	}
-	says(t, "no worker", out, "the Engine took nothing, so nothing was done", "no worker for that fleet")
+	says(t, "no worker", out, "the Engine took nothing, so nothing was done", "no loop for that fleet")
 	code, own, out = handOff(t, &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
 		return spec.EngineApplied{Declined: "the command names Claude's home \"/box/c2\""}, true
 	}}, "")

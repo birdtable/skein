@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // doneDoor is an Engine that is up and whose worker does every Command.
@@ -65,7 +66,7 @@ func TestAFleetStartHasTheEngineOwnTheFleet(t *testing.T) {
 		}
 	}
 	was := handed(t)[0]
-	t.Setenv("PATH", t.TempDir())
+	t.Setenv("PATH", isolate.TempDir(t))
 	t.Setenv("SKEIN_AGENT", "hub")
 	if up(); !handed(t)[0].Same(was) {
 		t.Errorf("an agent's start changed the fleet's settings: %v, was %v", handed(t)[0].Env, was.Env)
@@ -143,6 +144,32 @@ func TestAnAgentsStartLeavesTheOthersOff(t *testing.T) { //nolint:paralleltest /
 	}
 	if out := start(); len(held()) != 0 || strings.Contains(out, "left off") {
 		t.Errorf("a start in a fleet the Engine owns held %v:\n%s", held(), out)
+	}
+}
+
+// The start of an agent that runs already has the Engine own the fleet as any
+// start does, and tells --json that the agent is started.
+//
+// What it costs when this fails: a person starts an agent that runs in a fleet
+// the Engine does not own, is told it runs, and it stays down once it falls;
+// and a script that asked for JSON reads of no agent.
+func TestAStartOfAnAgentThatRunsHasTheEngineOwnTheFleet(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	p, _ := ownedHere(t)
+	p.worktree(t, "hub")
+	p.fake.Hold("acme", "hub")
+	p.session(t, map[string]string{"hub": "idle"})
+	dryRun(t, false)
+	was := ui.SwapOutcomes(nil)
+	t.Cleanup(func() { ui.SwapOutcomes(was) })
+	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) })
+	if code != 0 || !strings.Contains(out, "hub   already running, idle.") || len(p.starts()) != 0 {
+		t.Fatalf("start hub, which runs: exit %d, started %v\n%s", code, p.starts(), out)
+	}
+	if got := handed(t); len(got) != 1 || got[0].Name != "acme" {
+		t.Errorf("the Engine owns %v, want acme\n%s", got, out)
+	}
+	if told := ui.Outcomes(); !slices.Contains(told, ui.Outcome{Name: "hub", Result: ui.ResultStarted}) {
+		t.Errorf("--json is told %+v, want hub started", told)
 	}
 }
 

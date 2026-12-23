@@ -80,6 +80,10 @@ func TestSetupWritesOnceAndCountsWhatIsLeft(t *testing.T) {
 		})
 		return n
 	}
+	// init wrote the plugin already; a clone that never ran init has none
+	if err := os.RemoveAll(plugins); err != nil {
+		t.Fatal(err)
+	}
 	if r := run("fleet", "init", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would write") || files() != 0 {
 		t.Fatalf("setup dry run: exit %d, %d plugin files:\n%s", r.Code, files(), r.Out())
 	}

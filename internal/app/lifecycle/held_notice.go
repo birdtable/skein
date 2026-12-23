@@ -74,11 +74,11 @@ func HeldFor(dirs paths.Dirs, project, agent string, now time.Time) []string {
 	return HeldList(notes, err, now)
 }
 
-// DownWord is the held line's word for what keeps an agent down: parked for
-// a park, stopped for a stop or a stand-down.
+// DownWord is the held line's word for what keeps an agent down: paused for
+// a pause, stopped for a stop or a stand-down.
 func DownWord(parked bool) string {
 	if parked {
-		return "parked"
+		return "paused"
 	}
 	return "stopped"
 }

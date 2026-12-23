@@ -1,8 +1,0 @@
-body: |-
-  - In the app, a fleet that is written and not set up yet is listed under Needs you, and one in the folder you open skein in is still named after you quit.
-  - ↵ on an agent in Find opens on that agent, and ctrl+u clears what you typed.
-  - With the Engine down, Fleets says so once, with the one command that starts it.
-  - On This computer, ↓ stops on every row, and the key bar offers ↵ only on a row that opens.
-  - A quoted path, as Windows copies it, is taken for a new fleet's folder.
-  - Why a fleet's settings warnings are unread is shown in full.
-time: 2026-12-23T02:00:00.000000Z

@@ -1,0 +1,17 @@
+claude         2.1.340, tested
+default        ~/.claude, account work · autoContinueAtUsageLimit on · 1 setting at Claude's default · starts here: 4 agents
+spare          machine.toml · not read: it is not there · starts here: e2e
+cswap          2 accounts, work active · work: session 41%, week 10% · spare: week 96%
+machine.toml   read
+skein          v0.6.0 installed (from /usr/local/bin/skein)
+http hook      off
+  jobs  tests catches go test
+  jobs  build catches go build
+git            1 of 1 roster repos reached (ls-remote, the machine's login)
+layout         superset clone: hub · about 2 to 3 git launches a minute idle
+orphan         2 workspaces of agents not in the roster: acme-old-1, acme-old-2; skein fleet init archives each
+  disk: 212 GiB free
+account guard  on: work has room
+  contract: hub, e2e were briefed at version 1 and their hook is version 2 (2026-12-22 10:00Z): skein agent start hub --fresh
+  warning: hub runs in bypassPermissions: deny rules and skein's guards still hold (4 times: hub, builder-1, builder-2, reviewer)
+  not read: the list of fleets: no answer

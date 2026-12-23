@@ -74,7 +74,7 @@ func TestTheBriefSaysTheLadderTheChainAndThePhase(t *testing.T) {
 		"the ladder       " + brief.Ladder,
 		"questions        AskUserQuestion is refused in this phase. " + brief.Unattended,
 		"phase            night, since 2026-10-20 (acme-14): the fleet runs unattended until 07:00",
-		"folder           You work in /data/skein/acme/agents/builder-2 (branch skein/builder-2).",
+		"folder           You work in " + filepath.FromSlash("/data/skein/acme/agents/builder-2") + " (branch skein/builder-2).",
 		"Work only here.",
 		"left off         NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead  (docs/runs/shop/2026-10-21.md:2)",
 		"Past 4 to one agent in 10 minutes, the rest wait in its inbox; the 31st is refused.",
@@ -151,7 +151,7 @@ func TestSessionStartBindsRecordsAndBriefs(t *testing.T) {
 	}
 	var o sessionStartOut
 	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || !strings.Contains(o.HookSpecificOutput.AdditionalContext, "you are          builder-2") ||
-		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/wake") {
+		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(filepath.ToSlash(o.HookSpecificOutput.WatchPaths[0]), "agents/builder-2/wake") {
 		t.Errorf("%v %s", err, x.out.String())
 	}
 	x.loadErr = errAny
@@ -162,7 +162,7 @@ func TestSessionStartBindsRecordsAndBriefs(t *testing.T) {
 	// briefed that the roster is unread, and the inbox is still watched (#290, B-561)
 	o = sessionStartOut{}
 	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || !strings.HasPrefix(o.HookSpecificOutput.AdditionalContext, "roster          ") ||
-		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/wake") {
+		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(filepath.ToSlash(o.HookSpecificOutput.WatchPaths[0]), "agents/builder-2/wake") {
 		t.Errorf("an unreadable project: %v %q", err, x.out.String())
 	}
 	x.d.Env.InstanceOf = "reviewer"
@@ -200,7 +200,7 @@ func TestAnAdoptedSessionKeepsItsBindingWhileItRuns(t *testing.T) {
 	if len(x.bindings) != 0 {
 		t.Errorf("a resume in another process took the adopted hub's binding: %+v", x.bindings)
 	}
-	if len(x.events) != 1 || !strings.Contains(x.events[0].Str("binding"), "adopted session 8e849c56 still runs") {
+	if len(x.events) != 1 || !strings.Contains(x.events[0].Str("binding"), "imported session 8e849c56 still runs") {
 		t.Errorf("the start does not say the binding was kept: %+v", x.events)
 	}
 	x.d.Env.PID = 4242

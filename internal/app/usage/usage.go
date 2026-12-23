@@ -20,19 +20,8 @@ import (
 	"github.com/birdtable/skein/internal/domain/budget"
 	"github.com/birdtable/skein/internal/domain/budget/contract"
 	"github.com/birdtable/skein/internal/facts/roster/read"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// A NotBuiltError is a question this version cannot answer: the
-// command as a person types it.
-type NotBuiltError struct {
-	Command string
-}
-
-func (e *NotBuiltError) Error() string {
-	return e.Command + " is not built"
-}
 
 // A Ceiling is an agent's per_run as it was read: none where no file sets
 // it, and one that could not be read says why in Unread, its Tokens meaning
@@ -279,12 +268,6 @@ func (a Ask) row(name string) *Row {
 		row.item = contract.Budget{Limit: l.Tokens, WarnAt: row.WarnAt}
 	}
 	return row
-}
-
-// Resources is each agent's, role's and project's memory and CPU over the
-// sampler's history. Not built: it answers with a NotBuiltError.
-func Resources(context.Context) error {
-	return &NotBuiltError{Command: names.Usage + " --resources"}
 }
 
 // Leads is items with each Lead the roster names none for filled from

@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // StatusReport is the --json form, schema 1.
@@ -65,6 +66,8 @@ type StatusReport struct {
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	NotKept string `json:"notKept,omitempty"` // that the Engine does not keep the fleet while an agent runs or is queued, and why
 	RunLog  string `json:"runLog,omitempty"`  // the run-log lines held too long and why; "" while they go
+	// OrcaDown says Orca is not running, so its agents can't be acted on.
+	OrcaDown string `json:"orcaDown,omitempty"`
 	// ForgeLimit is that GitHub's limit for the login is used up, and until when skein asks nothing; "" while it may.
 	ForgeLimit string `json:"forgeLimit,omitempty"`
 	Channel    string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
@@ -166,6 +169,15 @@ type StatusOptions struct {
 	JSON   bool
 	Tree   bool
 	Others bool
+	// Team is the one team whose agents are said, "" for every agent.
+	Team string
+	// Plain is one agent a line and no tree, for a script.
+	Plain bool
+	// AllFleets is every registered fleet's agents (allFleets), not File's.
+	AllFleets bool
+	// Above is the rows printed before the report (AnswerFirst), which the
+	// tree leaves free.
+	Above int
 	// Format is the --json shape.
 	Format string
 }
@@ -176,39 +188,82 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		return statusFormatted(o)
 	}
 	o.JSON = o.JSON || o.Format == FormatSkein
-	r, line, code := readStatusKept(context.Background(), d, o.File) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
+	if o.AllFleets {
+		return allFleets(d, o)
+	}
+	r, line, resting, code := readSaid(context.Background(), d, o) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	if code != 0 {
 		return code
 	}
-	r.settleEngineless(r.everRan(context.Background(), d)) //nolint:forbidigo // as ReadStatus above (status_down.go)
-	r.markNeeds(d)                                         // before quietEngine takes out what says the Engine is down
-	resting := r.quietEngine()
 	if o.JSON {
 		if code := printJSON(r); code != 0 || r.NoList == "" {
 			return code
 		}
 		return ending.Code(ending.Failed)
 	}
-	printEach(con.Note, "", line)
+	return sayStatus(d, r, o, line, resting)
+}
+
+// readSaid is the report o asks for as status says it, each agent marked with
+// what it needs, with the line said first and whether the Engine rests.
+func readSaid(ctx context.Context, d paths.Dirs, o StatusOptions) (r StatusReport, line []string, resting bool, code int) {
+	if o.Team != "" {
+		f, code := load(d, o.File) //nolint:contextcheck // reads the roster file, as readStatusKept's same call does
+		if f == nil {
+			return r, nil, false, code
+		}
+		if why := noTeam(f, o.Team); why != "" {
+			return r, nil, false, ending.As(ending.Usage, ui.End(ui.Refused(why)))
+		}
+	}
+	r, line, code = readStatusKept(ctx, d, o.File)
+	if code != 0 {
+		return r, line, false, code
+	}
+	if o.Team != "" {
+		r.Agents = slices.DeleteFunc(r.Agents, func(a AgentStatus) bool { return a.Team != o.Team })
+	}
+	r.settleEngineless(r.everRan(ctx, d))
+	r.markNeeds(d) // before quietEngine takes out what says the Engine is down
+	return r, line, r.quietEngine(), 0
+}
+
+// sayStatus says r as a person reads it, or under o.Plain as a script does, and
+// is the exit code.
+func sayStatus(d paths.Dirs, r StatusReport, o StatusOptions, line []string, resting bool) int {
+	if o.Plain {
+		return printPlain(r, o.AllFleets)
+	}
+	first, last := func() { printEach(con.Note, "", line) }, underAgents(r, o)
+	first()
 	if o.Tree { // the tree is the formation alone
-		printTree(r)
+		printTree(r, o.Above+printedRows(first)+printedRows(last))
 	} else {
 		for _, a := range r.Agents {
 			printAgent("", a)
 		}
 		printMachine(d, r.Project, resting) // status_forge.go
 	}
-	printWarnings(r) // status_budgets.go
-	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
-	printEach(con.Note, "", r.CostLine())
-	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
-	printEach(con.Attn, "", r.HeldLine(upLine()))
-	printEach(con.Note, "", r.Running())
-	if r.Engine != "" {
-		printEach(con.Note, "the Engine: ", []string{r.Engine})
+	last()
+	return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as Status's read (status_down.go)
+}
+
+// underAgents prints what r says under its agents. What it reads of the
+// machine it reads once, here, so the tree can count its rows before it prints.
+func underAgents(r StatusReport, o StatusOptions) func() {
+	drift := statusread.RuntimeDrift(context.Background()) //nolint:forbidigo // as ReadStatus: the command has no context of its own
+	return func() {
+		printWarnings(r, drift) // status_budgets.go
+		printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
+		printEach(con.Note, "", r.CostLine())
+		printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
+		printEach(con.Attn, "", r.HeldLine(upLine()))
+		printEach(con.Note, "", r.Running())
+		if r.Engine != "" {
+			printEach(con.Note, "the Engine: ", []string{r.Engine})
+		}
+		printStrangers(r, o)
 	}
-	printStrangers(r, o)
-	return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
 
 // ReadStatus is the report read live, every config home's sessions under d.
@@ -226,6 +281,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 	if code == 0 {
 		markDrift(ctx, f, &r)
 		markPanes(ctx, f, &r)
+		markOrca(ctx, d, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)

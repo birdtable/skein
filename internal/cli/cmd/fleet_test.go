@@ -83,7 +83,7 @@ func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // seria
 	p.worktree(t, "builder")
 	con.SetDryRun(false)
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || strings.Join(p.starts(), " ") != "hub" || !strings.Contains(out, "started 1, 1 queued") {
+	if code != 0 || strings.Join(p.starts(), " ") != "hub" || !strings.Contains(out, "1 started, 1 queued") {
 		t.Fatalf("apply: exit %d %v\n%s", code, p.starts(), out)
 	}
 	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "started hub: declared, not running") || !strings.Contains(got, "queued builder: waits for its parent hub") {
@@ -119,7 +119,7 @@ func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // seria
 }
 
 // T-105, R4 through the commands: above the cap a start is queued with
-// the cap and the count, refused for start; an unreadable launcher
+// the cap and the count, start too; an unreadable launcher
 // fails the plan; a missing folder fails the start and logs it.
 //
 // What it costs when this fails: a start goes ahead above the cap, an unreadable launcher plans as if it were fine, or a missing folder starts and is not logged (R4).
@@ -140,11 +140,11 @@ b = { kind = "builder", repo = "me/acme" }
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "b"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "b is queued 1st: cap 1 reached") {
+	if code != 0 || !strings.Contains(out, "b   queued 1st: cap 1 reached") {
 		t.Errorf("start b: exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "a"}) })
-	if code != 0 || !strings.Contains(out, "a is "+"unknown") && !strings.Contains(out, "a is ") {
+	if code != 0 || !strings.Contains(out, "a   already running, starting.  talk to it: skein agent attach a") {
 		t.Errorf("start a, running: exit %d\n%s", code, out)
 	}
 	p.fake.Fail["listall"] = errors.New("no server")
@@ -375,7 +375,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	// G-624: a command chose its home; a refused stop leaves that as it is
 	commandBinding(t, r.Session)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "left running: 1 changed path not committed (R3)") || closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not stopped: unsaved work\n            1 changed path not committed\n") || closes() != 0 {
 		t.Fatalf("dirty: exit %d closes %d\n%s", code, closes(), out)
 	}
 	wantAccountBy(t, bound.AccountByCommand)
@@ -513,14 +513,14 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	pd, _ := pluginDir(envDirs(t))
 	if code != 0 || exists(pd) || !strings.Contains(out, "would write") || strings.Contains(out, "gh repo clone") ||
 		strings.Contains(out, "worktree add") || strings.Contains(out, "trust it once") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	con.SetDryRun(false)
-	if _, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); code != 0 {
+	if _, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) }); code != 0 {
 		t.Fatal(code)
 	}
 	b, err := os.ReadFile(filepath.Join(pd, "hooks", "hooks.json"))
@@ -536,7 +536,7 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
 	_ = os.MkdirAll(filepath.Join(p.home, "repos", "me", "acme", ".git"), 0o700)
-	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, _ = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	if strings.Contains(out, "write      "+pd) || strings.Contains(out, "gh repo clone") || strings.Contains(out, "worktree add") {
 		t.Errorf("a second setup:\n%s", out)
 	}
@@ -559,7 +559,7 @@ func TestSetupNamesTheTrustStepOnlyWithTrustFoldersOff(t *testing.T) { //nolint:
 		swap(t, &skeinPath, func() string { return bin })
 		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 		dryRun(t, true)
-		out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+		out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 		clone := filepath.Join(p.home, "repos", "me", "acme")
 		want := "trust it once: claude in " + clone + ", accept the dialog, then /exit"
 		if got := strings.Count(out, "trust it once"); code != 0 || (off && (got != 1 || !strings.Contains(out, want))) || (!off && got != 0) {
@@ -587,7 +587,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	docs := filepath.Join(p.home, "repos", "me", "docs")
 	if want := "make " + notes + " (add_dirs of builder)"; code != 0 || strings.Count(out, want) != 1 {
 		t.Errorf("setup lacks %q once: exit %d\n%s", want, code, out)
@@ -604,7 +604,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	for _, d := range []string{filepath.Join(docs, ".git"), filepath.Join(p.home, "repos", "me", "acme", ".git"), notes} {
 		_ = os.MkdirAll(d, 0o700)
 	}
-	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "add_dirs") {
+	if out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) }); strings.Contains(out, "add_dirs") {
 		t.Errorf("setup, every folder there:\n%s", out)
 	}
 	if out, _ := capture(t, func() int { return Check(p.file) }); strings.Contains(out, "add_dirs") {
@@ -630,8 +630,8 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	}
 	// B-657: each job is headed by its own turn, from its own first
 	out, code := capture(t, func() int { return Job(envDirs(t), JobOptions{}) })
-	if code != 0 || !strings.Contains(out, "heavy-test: 1 of 1 slots free, 0 waiting; in turn: e2e first, from any project; then whoever asked first, across every project") ||
-		!strings.Contains(out, "check: 2 of 2 slots free, 0 waiting; in turn: hub first, from any project; then whoever asked first, across every project") {
+	if code != 0 || !strings.Contains(out, "heavy-test: 1 of 1 slots free, 0 waiting; in turn: e2e first, from any fleet; then whoever asked first, across every fleet") ||
+		!strings.Contains(out, "check: 2 of 2 slots free, 0 waiting; in turn: hub first, from any fleet; then whoever asked first, across every fleet") {
 		t.Errorf("list: %d\n%s", code, out)
 	}
 	if out, _ := capture(t, func() int { return Job(envDirs(t), JobOptions{JSON: true}) }); !strings.Contains(out, `"free": 1`) {
@@ -835,7 +835,7 @@ func TestTheStopHookBlocksOnce(t *testing.T) {
 	}
 }
 
-// hidden is a launcher that cannot list other projects' sessions.
+// hidden is a launcher that cannot list other fleets' sessions.
 type hidden struct{ spec.Launcher }
 
 // The strict MCP set from mcp.json, a roster's [phase] refusing every start
@@ -918,7 +918,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("cap = 4\n"), 0o600)
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return hidden{p.fake}, nil })
-	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "cannot list other projects' sessions") {
+	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "cannot list other fleets' sessions") {
 		t.Errorf("machine count:\n%s", out)
 	}
 	roster, _ := os.ReadFile(p.file)
@@ -1174,10 +1174,10 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 		t.Errorf("the adopted hub's process runs: %+v", a)
 	}
 	proc.StartOf = func(int) (string, error) { return "", proc.ErrGone }
-	if a := up()["hub"]; a.Do != plan.Leave || !strings.Contains(a.Reason, "adopted") {
+	if a := up()["hub"]; a.Do != plan.Leave || !strings.Contains(a.Reason, "imported") {
 		t.Errorf("the adopted hub's process ended: %+v", a)
 	}
-	if pl, _ := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); len(pl.Actions) == 0 || !strings.HasPrefix(pl.Actions[0].Reason, "adopted, not running; fresh: its session ") {
+	if pl, _ := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); len(pl.Actions) == 0 || !strings.HasPrefix(pl.Actions[0].Reason, "imported, not running; fresh: its session ") {
 		t.Errorf("skein agent start hub does not start it:\n%+v", pl)
 	}
 }
@@ -1372,7 +1372,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	beside := filepath.Join(filepath.Dir(fleet), "acme")
 	git(t, "", "init", "-q", beside)
 	git(t, beside, "remote", "add", "origin", "git@github.com:me/acme.git")
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	flat := strings.Join(strings.Fields(out), " ")
 	want := fmt.Sprintf("suggested: your clone %s is me/acme; to hang its worktrees off it and clone nothing, add to machine.toml's [clones]: %q = %q", beside, "me/acme", beside)
 	if code != 0 || !strings.Contains(flat, want) || strings.Contains(out, "gh repo clone") {
@@ -1388,7 +1388,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(fmt.Sprintf("[clones]\n%q = %q\n", "me/acme", beside)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, code = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	if code != 0 || strings.Contains(out, "gh repo clone") || strings.Contains(out, "trust it once") || strings.Contains(out, "suggested") ||
 		strings.Contains(out, "worktree add") {
 		t.Errorf("with [clones]: exit %d, want no clone and no worktree line:\n%s", code, out)

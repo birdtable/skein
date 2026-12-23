@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -110,20 +111,24 @@ func TestACommandNotBuiltRefuses(t *testing.T) {
 // init writes nothing in a dry run (R1), writes a starter that passes its own
 // check, and refuses to write over a skein.toml that is there.
 //
-// What it costs when this fails: a dry init writes (R1), init writes a starter its own check refuses, or overwrites a skein.toml.
+// What it costs when this fails: a dry init writes or registers (R1), init writes a starter its own check refuses, or overwrites a skein.toml.
 func TestInitWritesNothingInADryRunAndNeverOverAnother(t *testing.T) { //nolint:paralleltest // serial: it sets con.DryRun()
+	freshMachine(t)
 	dir := t.TempDir()
 	o := InitOptions{Dir: dir, Project: "tidy", Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
 
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Init(o) })
-	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "dry run, nothing written")
+	out, code := capture(t, func() int { return Init(t.Context(), o) })
+	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "plugin.json", "would register   tidy", "dry run, nothing written")
+	if _, ok, err := registry.Lookup(envDirs(t), "tidy"); ok || err != nil {
+		t.Errorf("a dry run registered tidy: %v, %v", ok, err)
+	}
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}
 
 	con.SetDryRun(false)
-	out, code = capture(t, func() int { return Init(o) })
+	out, code = capture(t, func() int { return Init(t.Context(), o) })
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
@@ -138,8 +143,23 @@ func TestInitWritesNothingInADryRunAndNeverOverAnother(t *testing.T) { //nolint:
 		t.Error(err)
 	}
 
+	if e, ok, err := registry.Lookup(envDirs(t), "tidy"); !ok || err != nil || e.File != rosterPath(f) {
+		t.Errorf("init registered %+v, %v, %v", e, ok, err)
+	}
+	if plugin, err := pluginDir(envDirs(t)); err != nil {
+		t.Error(err)
+	} else if _, err := os.Stat(filepath.Join(plugin, "hooks", "hooks.json")); err != nil {
+		t.Errorf("init wrote no plugin: %v", err)
+	}
+	other := t.TempDir()
+	out, code = capture(t, func() int { return Init(t.Context(), InitOptions{Dir: other, Project: "tidy", Pin: "0.1"}) })
+	if es, _ := os.ReadDir(other); code != 1 || len(es) != 0 {
+		t.Errorf("a name another fleet has: exit %d, wrote %v", code, es)
+	}
+	says(t, "init of a taken name", out, "refused", "a fleet called tidy is registered already")
+
 	before, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	out, code = capture(t, func() int { return Init(InitOptions{Dir: dir, Project: "other", Pin: "0.1"}) })
+	out, code = capture(t, func() int { return Init(t.Context(), InitOptions{Dir: dir, Project: "other", Pin: "0.1"}) })
 	after, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
 	if code != 1 || string(before) != string(after) {
 		t.Errorf("init wrote over skein.toml (exit %d):\n%s", code, out)
@@ -155,7 +175,7 @@ func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
 	}
 	says(t, "roster", out, "ok  3 agents, 2 teams, 2 kinds, depth 3")
 
-	bad := filepath.Join(t.TempDir(), "skein.toml")
+	bad := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(bad, []byte("launcher = \"screen\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +274,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", Tree: true})
 	})
 	says(t, "status --tree", out, "operator", "`- hub", "`- builder-2", "may be this agent's", "1 session here that skein did not start",
-		"2 other sessions on this machine, outside the project's folders")
+		"2 other sessions on this machine, outside the fleet's folders")
 
 	bindings.Of(envDirs(t).State).Break(errors.New("the binding's row could not be read"))
 	out, _ = capture(t, func() int {

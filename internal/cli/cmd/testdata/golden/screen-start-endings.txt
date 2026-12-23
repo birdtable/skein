@@ -1,0 +1,9 @@
+
+  stopped at 3 started, 10 queued
+    skein agent shows them: each starts by itself as room frees
+
+  failed     1 started, 1 failed
+    try again: skein agent start hub
+
+  failed     2 started, 10 queued, 2 failed
+    try again: skein fleet start

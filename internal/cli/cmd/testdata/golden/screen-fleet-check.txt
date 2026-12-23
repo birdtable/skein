@@ -1,0 +1,5 @@
+ok  2 agents, 0 teams, 0 kinds, depth 2
+warning: skein.toml:1: skein.toml's project: now fleet, refused from v0.7
+store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
+renamed  kinds/builder.md:2  skein send: now skein agent send (2 times: kinds/builder.md:2, kinds/builder.md:4)
+error: 2 lines of what the agents read type a name 0.6 retires, and each is refused: change them to the new names

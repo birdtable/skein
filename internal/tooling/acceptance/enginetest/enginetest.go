@@ -55,6 +55,24 @@ var beside struct { //nolint:gochecknoglobals // one link per process, as the bu
 func Beside(t *testing.T) string {
 	t.Helper()
 	to := engine.Beside(clitest.Binary(t))
+	if err := link(to); err != nil {
+		t.Fatalf("could not put skein-engine beside skein: %v", err)
+	}
+	return to
+}
+
+// WarmBeside is Beside for a TestMain, before any case: whether a command
+// finds skein-engine then never turns on which case ran first.
+func WarmBeside() error {
+	skein, err := clitest.BinaryPath()
+	if err != nil {
+		return err
+	}
+	return link(engine.Beside(skein))
+}
+
+// link makes Beside's link at to, once for the process.
+func link(to string) error {
 	beside.once.Do(func() {
 		p := Program.Path()
 		if p == "" {
@@ -65,10 +83,7 @@ func Beside(t *testing.T) string {
 			beside.err = err
 		}
 	})
-	if beside.err != nil {
-		t.Fatalf("could not put skein-engine beside skein: %v", beside.err)
-	}
-	return to
+	return beside.err
 }
 
 // Start gives env a state folder short enough for a socket's path, starts
