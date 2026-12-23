@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -63,6 +64,41 @@ func TestACommandOpensOnTheFleetsCount(t *testing.T) { //nolint:paralleltest // 
 			t.Errorf("%s: the line reads %q in %d rows, want %q in 2", c.name, out, rows, c.want)
 		}
 	}
+}
+
+// A fleet with every agent off opens on nothing running and an Engine up, at
+// the right, and fleet show is one more line: how many it has and the start.
+// One queued, or one unread, is not at rest.
+//
+// What it costs when this fails: a fleet at rest reads as one that is broken,
+// or one nobody could read as at rest (R5).
+func TestAFleetAtRestSaysHowToStartIt(t *testing.T) { //nolint:paralleltest // serial: golden and captured output
+	rests := restingLine("rules", 0)
+	if got := "rules   " + rests; len(got) != restingWide || !strings.HasPrefix(got, "rules   nothing running   ") || !strings.HasSuffix(got, "   Engine up") {
+		t.Errorf("the line is %q, %d cells", got, len(got))
+	}
+	if got := restingLine("rules", 40); len("rules   "+got) != 40 {
+		t.Errorf("on 40 cells it is %q", got)
+	}
+	if got := restingLine("rules", 10); got != "nothing running   Engine up" {
+		t.Errorf("on 10 cells it is %q", got)
+	}
+	agents := []AgentStatus{{Name: "hub", State: "off", Team: "a"}, {Name: "one", State: "off", Team: "a"}, {Name: "two", State: "off", Team: "b"}}
+	if got, want := restingFleet("rules", agents), "3 agents in 2 teams. Start them: skein fleet start rules"; got != want {
+		t.Errorf("it says %q, want %q", got, want)
+	}
+	if got, want := restingFleet("rules", []AgentStatus{{Name: "hub"}}), "1 agent. Start them: skein fleet start rules"; got != want {
+		t.Errorf("with no team it says %q, want %q", got, want)
+	}
+	for c, want := range map[contract.Count]bool{
+		{Off: 3}: true, {}: false, {Off: 3, Running: 1}: false, {Off: 3, Queued: 1}: false,
+		{Off: 3, Down: 1}: false, {Off: 3, Unread: 1}: false, {Off: 3, NeedsYou: 1}: false,
+	} {
+		if atRest(c) != want {
+			t.Errorf("%+v is at rest: %v, want %v", c, !want, want)
+		}
+	}
+	golden(t, "screen-fleet-resting.txt", "rules   "+rests+"\npicked by --fleet · this folder's fleet is acme\n\n"+restingFleet("rules", agents)+"\n")
 }
 
 // Under the count line, what picked the fleet and this folder's own, only

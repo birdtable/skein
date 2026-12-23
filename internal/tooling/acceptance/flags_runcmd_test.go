@@ -72,7 +72,7 @@ func TestRunOfAnAgentsNameIsAUsageError(t *testing.T) {
 func TestRunWithNoRoomIsRefusedAtOnceOrExpires(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	started := strings.Count(calls(t, env), "new-session")

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	look "github.com/birdtable/go-console/ui"
+
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/plan"
@@ -16,7 +18,8 @@ import (
 
 // fleet start ends on how many agents it started, and on how many it left
 // paused with the line that starts one. With none started it says so and why,
-// never that the roster runs, exit 0, and the app is told the same.
+// never that the roster runs, exit 0. The app, which runs it with --json, is
+// told so in the closing words it reads.
 //
 // What it costs when this fails: after a stop that paused every agent a
 // person starts the fleet, nothing starts, and skein says that it runs.
@@ -26,16 +29,16 @@ func TestAFleetStartSaysWhoStaysPaused(t *testing.T) { //nolint:paralleltest // 
 		name, roster string
 		paused       []string
 		starts       int
-		says         string
+		says, app    string
 	}{
-		{"all paused", parkRoster + second, []string{"builder", "tester"}, 0, "nothing was started: 2 agents are paused; skein agent start NAME starts one"},
-		{"one paused, one started", parkRoster + second, []string{"tester"}, 1, "started 1; 1 agent is paused; skein agent start NAME starts one"},
-		{"none paused", parkRoster, nil, 1, "started 1; the roster runs"},
+		{"all paused", parkRoster + second, []string{"builder", "tester"}, 0, "nothing was started: 2 agents are paused; skein agent start NAME starts one.  1 warning", "nothing was started: 2 agents are paused; skein agent start NAME starts one"},
+		{"one paused, one started", parkRoster + second, []string{"tester"}, 1, "1 started. 1 agent is paused; skein agent start NAME starts one.  4 warnings", "started 1; 1 agent is paused; skein agent start NAME starts one"},
+		{"none paused", parkRoster, nil, 1, "1 started.  4 warnings", "started 1; the roster runs"},
 	} {
 		for _, byApp := range []bool{false, true} {
-			name := c.name
+			name, says := c.name, c.says
 			if byApp {
-				name += ", by the app"
+				name, says = name+", by the app", c.app
 			}
 			t.Run(name, func(t *testing.T) {
 				p, _ := enginedOver(t, c.roster, nil)
@@ -52,16 +55,21 @@ func TestAFleetStartSaysWhoStaysPaused(t *testing.T) { //nolint:paralleltest // 
 				var did tui.Did
 				up := func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }
 				if byApp {
-					hand := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
+					hand := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+						if slices.Contains(args, "--json") {
+							was := con
+							SetConsole(NewConsole(look.JSON()))
+							defer SetConsole(was)
+						}
 						out, code = capture(t, up)
-						return out, "", code, nil
+						return "", out, code, nil // --json says its lines on stderr
 					}}
 					did = hand.Run(t.Context(), []string{"fleet", "start"})
 				} else {
 					out, code = capture(t, up)
 				}
-				if code != 0 || len(p.starts()) != c.starts || !strings.Contains(out, c.says) || byApp && (!did.OK || did.Says != c.says) {
-					t.Errorf("exit %d, starts %v, the app is told %+v; want %d started, saying %q:\n%s", code, p.starts(), did, c.starts, c.says, out)
+				if code != 0 || len(p.starts()) != c.starts || !strings.Contains(out, says) || byApp && (!did.OK || did.Says != says) {
+					t.Errorf("exit %d, starts %v, the app is told %+v; want %d started, saying %q:\n%s", code, p.starts(), did, c.starts, says, out)
 				}
 				var told []string // what --json lists
 				for _, o := range ui.Outcomes() {

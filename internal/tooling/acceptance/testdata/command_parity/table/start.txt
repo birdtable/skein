@@ -2,7 +2,7 @@ action start
 run    skein agent start builder --apply
 exit   0
 --- stdout
-  builder   queued 1st: machine cap 0 reached (none counted). It starts by itself when room frees.
+  builder   queued: this computer runs 0 agents at most, and 0 are running. It starts by itself when room frees.
 --- stderr
 --apply isn't needed: skein acts without it. From v0.7 it's refused.
 reason: queued · retry: no

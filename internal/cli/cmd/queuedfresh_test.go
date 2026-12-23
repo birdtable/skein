@@ -50,7 +50,7 @@ func queuedFresh(t *testing.T, fresh bool, want string) {
 	dryRun(t, false)
 	if fresh {
 		out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: true}) })
-		if code != 0 || !strings.Contains(out, "builder   queued 1st: ") || !strings.Contains(out, "; starts fresh: asked for with --fresh") {
+		if code != 0 || !strings.Contains(out, "builder   queued: ") || !strings.Contains(out, "; starts fresh: asked for with --fresh") {
 			t.Fatalf("start --fresh under the floor: exit %d\n%s", code, out)
 		}
 	} else {
@@ -191,10 +191,10 @@ func TestAPlainQueuedStartLogsItsReason(t *testing.T) { //nolint:paralleltest //
 	}
 	dryRun(t, false)
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || !strings.Contains(out, "builder   queued 1st: ") {
+	if code != 0 || !strings.Contains(out, "builder   queued: ") {
 		t.Fatalf("start under the floor: exit %d\n%s", code, out)
 	}
-	if q, ok := standingLine(t); !ok || q.Reason == "" || q.Fresh || q.Account != "" || !strings.Contains(out, "builder   queued 1st: "+q.Reason) {
+	if q, ok := standingLine(t); !ok || q.Reason == "" || q.Fresh || q.Account != "" || !strings.Contains(out, "builder   queued: "+q.Reason) {
 		t.Errorf("the queue line: %+v %v, want one with the reason the start printed and no flags\n%s", q, ok, out)
 	}
 }

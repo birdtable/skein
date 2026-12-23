@@ -250,7 +250,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("started %d", silentAgents)) {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("%d started", silentAgents)) {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {

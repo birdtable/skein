@@ -52,12 +52,12 @@ func TestAFleetStartHasTheEngineOwnTheFleet(t *testing.T) {
 		return out
 	}
 	dryRun(t, true)
-	if out := up(); strings.Count(out, "Start at login: off") != 1 || len(handed(t)) != 0 {
+	if out := up(); strings.Count(strings.ToLower(out), "start at login: off") != 1 || len(handed(t)) != 0 {
 		t.Fatalf("the dry run: listed %v\n%s", handed(t), out)
 	}
 	con.SetDryRun(false)
 	out := up()
-	if got := handed(t); len(got) != 1 || got[0].Name != "acme" || got[0].File != realOf(t, p.file) || strings.Count(out, "Start at login: off") != 1 {
+	if got := handed(t); len(got) != 1 || got[0].Name != "acme" || got[0].File != realOf(t, p.file) || strings.Count(strings.ToLower(out), "start at login: off") != 1 {
 		t.Fatalf("listed %v\n%s", got, out)
 	}
 	for _, word := range []string{"keep", "kept"} {

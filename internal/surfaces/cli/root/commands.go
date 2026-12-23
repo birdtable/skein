@@ -314,7 +314,7 @@ open pull requests; new work is on skein/<new-name>.
 func upCmd() *cobra.Command {
 	var o cmd.PlanOptions
 	c := acts(&cobra.Command{
-		Use:        names.Last(names.Up),
+		Use:        names.Last(names.Up) + " [fleet]",
 		SuggestFor: []string{"apply"}, // the scaffold's name for it
 		Short:      "Start every agent; crashes restart until you stop it",
 		Long: names.Expand(`Starts what is declared and not running, and starts again what crashed. An
@@ -364,8 +364,9 @@ the fleet yet, the agents outside that tree who are down are left off, as
 
   skein {up} --dry-run
     would start      builder-2  declared, not running  · home work (account-1)
-  skein {up}`),
-		Args: cobra.NoArgs,
+  skein {up}
+  skein {up} acme`),
+		Args: fleetAfter,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
 			if is(c, flagDryRun) && !o.PastLimit && o.Account == "" {
@@ -428,7 +429,7 @@ start needs is missing.
 func checkCmd() *cobra.Command {
 	var o cmd.CheckOptions
 	c := &cobra.Command{
-		Use:        names.Last(names.Check),
+		Use:        names.Last(names.Check) + " [fleet]",
 		SuggestFor: []string{"roster"}, // the scaffold's name for it
 		Short:      "Check skein.toml for mistakes; changes nothing",
 		Long: names.Expand(`Reads skein.toml, machine.toml, kinds/ and agents/, and checks every key and
@@ -447,7 +448,7 @@ rule on an old name denies nothing.
 
   skein {check}
   skein {check} --file ../fleet/skein.toml`),
-		Args: cobra.NoArgs,
+		Args: fleetAfter,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
 			return withDirs(func(d paths.Dirs) int { return cmd.CheckWith(c.Context(), d, o) })
@@ -974,7 +975,7 @@ func assignCmd() *cobra.Command {
 func reportCmd() *cobra.Command {
 	var o cmd.ReportOptions
 	c := &cobra.Command{
-		Use:   names.Last(names.Report),
+		Use:   names.Last(names.Report) + " [fleet]",
 		Short: "Morning report: what needs you, what was proven, failures",
 		Long: names.Expand(`What needs you leads, with about how many minutes it takes: agents waiting on
 a person, stalled agents, failed proofs. Then what the e2e agents proved
@@ -992,7 +993,7 @@ read is listed as not read. It only reads.
 unanswered, no limit or stall unhandled, no note lost. It prints why and ends
 0 for a clean night, 1 when something stands open, and 4 when a record could not
 be read, which is never taken for clean.`),
-		Args: cobra.NoArgs,
+		Args: fleetAfter,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
 			return withDirs(func(d paths.Dirs) int { return cmd.MorningReport(d, o) })
@@ -1195,7 +1196,7 @@ job history that cannot be read is no proof.
 func usageCmd() *cobra.Command {
 	var o cmd.UsageOptions
 	c := &cobra.Command{
-		Use:   names.Last(names.Usage),
+		Use:   names.Last(names.Usage) + " [fleet]",
 		Short: "Tokens per agent, today and this week",
 		Long: names.Expand(`Reads skein-engine's rows: each agent's tokens (input, output and cache
 writes; cache reads left out) over [budgets]' day_window and week_window, the
@@ -1209,7 +1210,7 @@ agent's memory and CPU.
 
   skein {usage}
   skein {usage} --json`),
-		Args: cobra.NoArgs,
+		Args: fleetAfter,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
 			return withDirs(func(d paths.Dirs) int { return cmd.Usage(c.Context(), d, o) })

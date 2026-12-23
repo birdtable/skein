@@ -54,7 +54,7 @@ func fullAutoStall(t *testing.T) {
 	}
 	_, after := f.SweepRestart()
 	pauseFor(t, after+time.Second) // a start younger than restart_after is not made again, so one that ends as it starts is not started every round
-	if r := upApplied(t, run); r.Code != 0 || !strings.Contains(r.Out(), "resumed helper: on-demand, down with live work") {
+	if r := upApplied(t, run); r.Code != 0 || !strings.Contains(r.Out(), "✓ started, resumed its conversation") {
 		t.Fatalf("helper went down holding work, and up did not start it again: exit %d:\n%s", r.Code, r.Out())
 	}
 

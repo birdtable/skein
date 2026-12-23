@@ -42,7 +42,7 @@ func fullAutoRestart(t *testing.T) {
 	for i := 1; i < most; i++ {
 		downByItself(t, env, "builder-1", filepath.Join(agents, "builder-1"))
 		pauseFor(t, gap<<(i-1))
-		if r := upApplied(t, run); r.Code != 0 || !strings.Contains(r.Out(), "started 1") || strings.Contains(r.Out(), restartHeld) {
+		if r := upApplied(t, run); r.Code != 0 || !strings.Contains(r.Out(), "1 started") || strings.Contains(r.Out(), restartHeld) {
 			t.Fatalf("start %d of %d, after builder-1 went down: exit %d:\n%s", i+1, most, r.Code, r.Out())
 		}
 	}

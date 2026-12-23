@@ -92,6 +92,8 @@ type crew struct {
 	// tree, its of nil for every one, and treeNote the plan's note that says so (keepToTree).
 	tree     askedFor
 	treeNote string
+	// starting is a fleet start's lines, said as they land; nil for any other command.
+	starting *startLines
 }
 
 // openFleet reads the project at file: its config, kept while its files

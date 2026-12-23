@@ -43,7 +43,7 @@ func TestTheLinesAnAgentIsGivenActForIt(t *testing.T) {
 	out, _ := capture(t, func() int {
 		return endUnsaved("builder", stopOutcome{Unsaved: true, Why: "1 changed path not committed"})
 	})
-	for _, want := range []string{"skein agent pause builder --apply\n", `skein agent send builder "save your work and stand down" --apply` + "\n"} {
+	for _, want := range []string{"skein agent pause builder --apply\n", `skein agent send builder "push and stand down" --apply` + "\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("a refused stop in an agent's session lacks %q:\n%s", want, out)
 		}
@@ -91,7 +91,7 @@ func TestARefusedStopsAgentCanBePaused(t *testing.T) { //nolint:paralleltest // 
 	}
 	tellNextRequest("acme", "builder")
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder   not stopped: unsaved work\n            1 changed path not committed\n            Nothing was touched.\n") || p.closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder   not stopped: 1 changed path not committed. Nothing was touched.\n") || p.closes() != 0 {
 		t.Fatalf("stop: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	if n := strings.Count(out, "1 changed path not committed"); n != 1 {

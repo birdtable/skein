@@ -27,7 +27,8 @@ func TestPlainOutputCarriesWhatColourDoes(t *testing.T) { //nolint:paralleltest 
 	for _, args := range [][]string{{"--help"}, {"stauts"}, {"agent", "start"}, {"fleet", "show", "--bogus"}} {
 		plain := run(t, look.Terminal{}, args)
 		painted := run(t, look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: 100, Unicode: true}, args)
-		if !strings.Contains(painted, "\x1b[") {
+		// a verb given no name answers in one sentence, which has no colour
+		if !strings.Contains(painted, "\x1b[") && !strings.Contains(plain, "name an agent.") {
 			t.Errorf("skein %s painted nothing:\n%s", strings.Join(args, " "), painted)
 		}
 		bare := words(unpaint.ReplaceAllString(painted, ""))

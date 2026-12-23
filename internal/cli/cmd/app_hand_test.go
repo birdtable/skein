@@ -103,8 +103,8 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 	}{
 		{out: "  started web-lead\n\n  done       the Engine applied it\n", want: tui.Did{OK: true, Says: "the Engine applied it"}},
 		{
-			out: "acme   6 running\n\n  web-lead   queued 1st: cap 6 reached (6 running). It starts by itself when room frees.\n\n  make room now    skein agent pause e2e   idle for 40 min\n", errs: "reason: queued · retry: no\n",
-			want: tui.Did{Queued: true, Says: "web-lead is queued 1st: cap 6 reached (6 running). It starts by itself when room frees."},
+			out: "acme   6 running\n\n  web-lead   queued: acme's share of this computer is 6 agents, and 6 are running. It starts by itself when room frees.\n\n  make room now    skein agent pause e2e   idle for 40 min\n", errs: "reason: queued · retry: no\n",
+			want: tui.Did{Queued: true, Says: "web-lead is queued: acme's share of this computer is 6 agents, and 6 are running. It starts by itself when room frees."},
 		},
 		{
 			out: "\n  refused    web-lead was not started: its folder is gone\n", code: ending.Code(ending.Refused),

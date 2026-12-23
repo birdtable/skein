@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -171,6 +172,8 @@ type StatusOptions struct {
 	Others bool
 	// Team is the one team whose agents are said, "" for every agent.
 	Team string
+	// Fleet is fleet show's reading: at rest it is one line and the start.
+	Fleet bool
 	// Plain is one agent a line and no tree, for a script.
 	Plain bool
 	// AllFleets is every registered fleet's agents (allFleets), not File's.
@@ -234,6 +237,11 @@ func sayStatus(d paths.Dirs, r StatusReport, o StatusOptions, line []string, res
 	if o.Plain {
 		return printPlain(r, o.AllFleets)
 	}
+	if o.Fleet && r.NoList == "" && atRest(contract.Tally(seenOf(d, r.Project, r.Agents), false)) {
+		con.Log("%s", restingFleet(r.Project, r.Agents))
+		underAgents(r, o)()
+		return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "") //nolint:forbidigo // as below
+	}
 	first, last := func() { printEach(con.Note, "", line) }, underAgents(r, o)
 	first()
 	if o.Tree { // the tree is the formation alone
@@ -246,6 +254,22 @@ func sayStatus(d paths.Dirs, r StatusReport, o StatusOptions, line []string, res
 	}
 	last()
 	return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as Status's read (status_down.go)
+}
+
+// restingFleet is a fleet with nothing running, counted, and the line that
+// starts it.
+func restingFleet(project string, agents []AgentStatus) string {
+	teams := map[string]bool{}
+	for _, a := range agents {
+		if a.Team != "" {
+			teams[a.Team] = true
+		}
+	}
+	in := ""
+	if len(teams) > 0 {
+		in = " in " + plural(len(teams), "team", "teams")
+	}
+	return plural(len(agents), "agent", "agents") + in + ". Start them: " + con.Action(nextLine(names.Tool+" "+names.Up+" "+project))
 }
 
 // underAgents prints what r says under its agents. What it reads of the

@@ -22,8 +22,8 @@ var v04 = []string{ //nolint:gochecknoglobals // the frozen names, read by one t
 // command row.
 //
 // What it costs when this fails: a renamed command's old name answers
-// "unknown command", with no line naming the new one, and the help's
-// "Renamed in 0.6" block and fleet check leave it out.
+// "unknown command", with no line naming the new one, and fleet check leaves
+// it out.
 func TestEveryNameNamesLeftIsHere(t *testing.T) {
 	t.Parallel()
 	now := map[string]bool{}

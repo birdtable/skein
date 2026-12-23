@@ -62,7 +62,7 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 			t.Errorf("sent %+v, want %s's", c, command)
 		}
 	}
-	says(t, "up", out, "builder, held down by a stop", "the Engine applied it", "the roster runs")
+	says(t, "up", out, "builder, held down by a stop", "✓ started", "1 started.")
 }
 
 // start's release of a stop's hold is the worker's: with an Engine

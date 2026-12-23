@@ -141,7 +141,7 @@ b = { kind = "builder", repo = "me/acme" }
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "b"}) })
-	if code != 0 || !strings.Contains(out, "b   queued 1st: cap 1 reached") {
+	if code != 0 || !strings.Contains(out, "b   queued: acme's share of this computer is 1 agent, and 1 is running") {
 		t.Errorf("start b: exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "a"}) })
@@ -376,7 +376,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	// G-624: a command chose its home; a refused stop leaves that as it is
 	commandBinding(t, r.Session)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not stopped: unsaved work\n            1 changed path not committed\n") || closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not stopped: 1 changed path not committed. Nothing was touched.\n") || closes() != 0 {
 		t.Fatalf("dirty: exit %d closes %d\n%s", code, closes(), out)
 	}
 	wantAccountBy(t, bound.AccountByCommand)

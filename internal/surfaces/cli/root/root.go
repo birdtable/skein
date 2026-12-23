@@ -333,22 +333,9 @@ const (
 
 func newRoot(version, commit string) *cobra.Command {
 	root := &cobra.Command{
-		Use:   names.Tool,
-		Short: "Agents that fly in formation: a fleet's AI coding agents declared in a roster, started from it and kept to it",
-		Long: names.Expand(`A fleet writes its agents down once, in skein.toml: each one's name, role,
-team, repo, model and first prompt. skein compares that roster with what runs
-and closes the gap through a launcher: tmux, Superset or Orca. Status is read
-from Claude Code's own session records, whichever launcher started a session.
-
-A command does what it says when you type it, and with --dry-run it says what
-it would do and changes nothing. At a terminal skein on its own opens the app.
-
-  skein {init}            a starter skein.toml for one builder
-  skein {check}           check the roster is one clean tree
-  skein {status}                 every agent and its state
-  skein {up}           start what is missing or crashed
-
-`) + verbsMark + "\n\n" + renamedBlock() + "\n\n" + exitLine(),
+		Use:           names.Tool,
+		Short:         "Agents that fly in formation: a fleet's AI coding agents declared in a roster, started from it and kept to it",
+		Long:          verbsMark + "\n\n" + actsBlock() + "\n\n" + exitLine() + "\n\n" + renamedBlock(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          unknownCommand,
