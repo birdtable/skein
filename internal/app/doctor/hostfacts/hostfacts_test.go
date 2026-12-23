@@ -37,7 +37,7 @@ func TestFindingsAskTheMachineUnderWSLAlone(t *testing.T) {
 			Manager: func(context.Context) spec.ManagerReading { asked++; return c.manager },
 		})
 		if !one(warnings, c.warns) || !one(unread, c.notRead) || asked != c.asked {
-			t.Errorf("WSL %v, %+v: warnings %q, unread %q, asked %d times", c.wsl, c.manager, warnings, unread, asked)
+			t.Errorf("under WSL %v, %+v: warnings %q, unread %q, asked %d times", c.wsl, c.manager, warnings, unread, asked)
 		}
 	}
 }

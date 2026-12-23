@@ -123,7 +123,6 @@
 4 internal/adapters/service/units_test.go
 3 internal/adapters/signalblock/signalblock_test.go
 1 internal/adapters/source/ciforge/runs_test.go
-1 internal/app/doctor/hostfacts/hostfacts_test.go
 2 internal/app/doctor/shared_test.go
 1 internal/app/doctor/ssh_test.go
 22 internal/app/doctor/wsl_test.go
