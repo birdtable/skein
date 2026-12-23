@@ -70,7 +70,7 @@ func TestUnavailableWritesNoFile(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service on this machine"))
 	dir := isolate.TempDir(t)
 	t.Chdir(dir)
-	t.Setenv("HOME", dir)
+	isolate.Home(t, dir)
 	t.Setenv("TMPDIR", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	k := Keychain{}
