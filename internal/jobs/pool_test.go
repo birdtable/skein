@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +44,7 @@ func TestAPoolsJobsShareItsSlots(t *testing.T) {
 	a, _ := DirOf(dirs, "check", pooled()["check"])
 	b, _ := DirOf(dirs, "heavy-test", pooled()["heavy-test"])
 	c, _ := DirOf(dirs, "build", pooled()["build"])
-	if a != b || !strings.HasSuffix(a, "/jobs/heavy") || !strings.HasSuffix(c, "/jobs/build") {
+	if a != b || a != filepath.Join(dirs.State, "jobs", "heavy") || c != filepath.Join(dirs.State, "jobs", "build") {
 		t.Fatalf("the folders: %s %s %s", a, b, c)
 	}
 	ctx := context.Background()

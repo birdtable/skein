@@ -30,6 +30,10 @@ func TestSetKey(t *testing.T) {
 	if err := os.WriteFile(path, src, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	c, err := SetKey(roster, read.Kind, "builder", "model", "opus", config.CheckSetting)
 	if err != nil {
@@ -55,8 +59,10 @@ func TestSetKey(t *testing.T) {
 	if c.Path != path || !bytes.Equal(c.Before, src) || !bytes.Equal(c.After, got) {
 		t.Errorf("change %s, before %d bytes, after %d bytes: want %s, the file before and after", c.Path, len(c.Before), len(c.After), path)
 	}
-	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0o600 {
-		t.Errorf("the file's mode after the write: %v %v, want 0600 kept", st.Mode(), err)
+	if st, err := os.Stat(path); err != nil {
+		t.Errorf("the file's mode after the write: %v", err)
+	} else if st.Mode() != before.Mode() {
+		t.Errorf("the file's mode after the write: %v, want %v kept", st.Mode(), before.Mode())
 	}
 
 	// A value the key table refuses is refused in its words, and nothing
