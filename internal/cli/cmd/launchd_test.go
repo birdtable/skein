@@ -206,7 +206,7 @@ func TestDoctorReadsTheEnginesLaunchdAgent(t *testing.T) {
 		t.Errorf("doctor, looked after and running: %v", w)
 	}
 	loadedJob(t, "dev.skein.engine", plist, 0)
-	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "the Engine does not run, so neither does acme's watch") || !strings.Contains(w, "skein engine start --apply") {
+	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "the Engine does not run, so neither does acme's watch") || !strings.Contains(w, "skein engine start runs it again") {
 		t.Errorf("doctor, the Engine not running: %s", w)
 	}
 }
