@@ -169,7 +169,6 @@
 7 internal/cli/cmd/doctor_hooks_test.go
 3 internal/cli/cmd/doctor_host_test.go
 6 internal/cli/cmd/doctor_test.go
-5 internal/cli/cmd/engineatlogin_test.go
 1 internal/cli/cmd/enginedoor_test.go
 2 internal/cli/cmd/enginewake_test.go
 2 internal/cli/cmd/engineworker_notkept_test.go

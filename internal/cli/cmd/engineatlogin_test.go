@@ -25,7 +25,7 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 		name, who string
 		on, dry   bool
 		enabled   bool
-		manager   spec.ServiceManager
+		forgets   bool
 		code      int
 		say       string
 		wrote     string
@@ -37,14 +37,14 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 		// A person is not told start at login is on while the system never loads it.
 		{name: "enable, switched off", on: true, code: ending.Code(ending.Failed), say: "switch the unit on", wrote: "enable",
 			off: fmt.Errorf("switch the unit on: %w", spec.ErrServiceSwitchedOff)},
-		{name: "disable", enabled: true, manager: spec.ManagerSystemd, say: "start at login is off", wrote: "disable"},
-		{name: "disable on macOS", enabled: true, manager: spec.ManagerLaunchd, say: "start at login is off", wrote: "disable"},
-		{name: "disable on macOS, no unit", manager: spec.ManagerLaunchd, say: "start at login is off", wrote: "disable"},
+		{name: "disable", enabled: true, say: "start at login is off", wrote: "disable"},
+		{name: "disable on macOS", enabled: true, forgets: true, say: "start at login is off", wrote: "disable"},
+		{name: "disable on macOS, no unit", forgets: true, say: "start at login is off", wrote: "disable"},
 		{name: "disable, off already", say: "already off"},
 		{name: "an agent", who: "hub", on: true, code: ending.Code(ending.Refused), say: "hub is an agent"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			unit := &fakeEngineUnit{job: spec.ServiceJob{Enabled: c.enabled}, manager: c.manager, offErr: c.off}
+			unit := &fakeEngineUnit{job: spec.ServiceJob{Enabled: c.enabled}, forgets: c.forgets, offErr: c.off}
 			door := &fakeDoor{}
 			engineHere(t, door, unit)
 			programHere(t, door, nil)
@@ -52,8 +52,8 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 			dryRun(t, c.dry)
 			d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}
 			out, code := capture(t, func() int { return engineAtLogin(t.Context(), d, c.who, c.on) })
-			if kept := c.manager == spec.ManagerLaunchd; heldOff(d) != kept {
-				t.Errorf("kept off: %t, want %t", !kept, kept)
+			if heldOff(d) != c.forgets {
+				t.Errorf("kept off: %t, want %t", !c.forgets, c.forgets)
 			}
 			if code != c.code || unit.starts != 0 || unit.wrote != c.wrote || !strings.Contains(out, c.say) {
 				t.Errorf("exit %d, %d starts, wrote %q; want %d, none, %q, saying %q:\n%s", code, unit.starts, unit.wrote, c.code, c.wrote, c.say, out)
@@ -80,7 +80,7 @@ func TestAMacDisableIsKept(t *testing.T) { //nolint:paralleltest // serial: it s
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			job := spec.ServiceJob{Installed: c.installed, PID: c.pid}
-			unit := &fakeEngineUnit{job: job, differs: true, manager: spec.ManagerLaunchd}
+			unit := &fakeEngineUnit{job: job, differs: true, forgets: true}
 			engineHere(t, &fakeDoor{err: spec.ErrEngineDown}, unit)
 			d := paths.Dirs{State: isolate.TempDir(t)}
 			if err := keepOff(d, false); err != nil {

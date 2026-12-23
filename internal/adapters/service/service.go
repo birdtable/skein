@@ -139,12 +139,13 @@ func (h Host) Units() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	end := strings.TrimPrefix(filepath.Base(path), h.EngineLabel()) // what the system adds to a label for its file
 	var out []string
 	for _, e := range entries {
 		name := e.Name()
 		if !h.linux() {
 			var ok bool
-			if name, ok = strings.CutSuffix(name, ".plist"); !ok {
+			if name, ok = strings.CutSuffix(name, end); !ok {
 				continue
 			}
 		}

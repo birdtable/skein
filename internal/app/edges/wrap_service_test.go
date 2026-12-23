@@ -19,6 +19,7 @@ type stubService struct {
 
 func (stubService) Label(project string) string  { return "dev.skein." + project }
 func (stubService) Manager() spec.ServiceManager { return spec.ManagerLaunchd }
+func (stubService) Ways() spec.ServiceWays       { return spec.ServiceWays{} }
 func (stubService) EngineLabel() string          { return "dev.skein.engine" }
 
 func (s stubService) Install(_ context.Context, u spec.ServiceUnit) error {
