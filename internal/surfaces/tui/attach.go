@@ -18,8 +18,13 @@ type Enterer interface {
 }
 
 // enteredMsg is the person back from an agent's session, or why they never got
-// there.
-type enteredMsg struct{ err error }
+// there. The agent's own screen names the agent, and whether its session opened
+// in a window of its own.
+type enteredMsg struct {
+	fleet, name string
+	window      bool
+	err         error
+}
 
 // needAt is the need selected on the overview, false for none.
 func (m *Model) needAt() (Need, bool) {

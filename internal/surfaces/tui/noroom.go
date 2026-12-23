@@ -375,15 +375,19 @@ func (m *Model) lastRows() []widgets.PanelRow {
 // leftRows is how a start left before its end goes, for Fleets and an overview:
 // by its fleet's name where that is not the one on show.
 func (m *Model) leftRows() []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	if says := m.leftDeed(); says != "" {
+		rows = m.wrap(says, false)
+	}
 	words := m.toldWords()
 	if len(words) == 0 {
-		return nil
+		return rows
 	}
 	of := ""
 	if m.screen != ScreenFleet || m.run.fleet != m.fleet {
 		of = m.run.fleet + ": "
 	}
-	return m.wrap(of+strings.Join(words, " "), false)
+	return append(rows, m.wrap(of+strings.Join(words, " "), false)...)
 }
 
 // sawRun forgets a start that ended, once the person leaves a screen that said
@@ -394,7 +398,10 @@ func (m *Model) sawRun() {
 		if m.run.ended() {
 			m.run = starting{asked: m.run.asked}
 		}
-	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents: // none says how
+		if m.screen != ScreenStart {
+			m.sawDeed()
+		}
+	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents, ScreenAgent: // none says how
 	}
 }
 

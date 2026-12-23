@@ -224,6 +224,24 @@ func (m *Model) startsAgent() bool {
 	return ok && b.Status != StatusRunning
 }
 
+// opensAgent is whether ↵ on the tree opens the selected agent's screen: one
+// that runs, where the app can read it.
+func (m *Model) opensAgent() bool {
+	b, ok := m.onAgent()
+	return ok && b.Status == StatusRunning && m.agentSrc != nil
+}
+
+// openFromTree is ↵ on the tree: the agent's screen where it runs, else its
+// start.
+func (m *Model) openFromTree() tea.Cmd {
+	if !m.opensAgent() {
+		return m.startFromTree()
+	}
+	b, _ := m.onAgent()
+	m.agents.sel = b.Name
+	return m.openAgent(b.Name)
+}
+
 // startFromTree is the Start screen on the tree's selected agent, which esc
 // leaves for the tree.
 func (m *Model) startFromTree() tea.Cmd {
@@ -234,7 +252,7 @@ func (m *Model) startFromTree() tea.Cmd {
 	m.agents.sel = b.Name
 	m.opened = &Hit{Fleet: m.fleet, Agent: b.Name} // its overview names it, where it runs by then
 	cmd := m.startOn(m.fleet)
-	m.pickNext, m.startedFromTree = b.Name, true
+	m.pickNext, m.startOpenedFrom = b.Name, ScreenAgents
 	return cmd
 }
 
@@ -376,6 +394,17 @@ func (m *Model) treeKeys() []widgets.Key {
 	}
 	if m.startsAgent() {
 		out = append(out, widgets.Key{Cap: "↵", Words: "start …"})
+	} else if m.opensAgent() {
+		out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
+	}
+	return out
+}
+
+// treeScopes is the keys the Agents screen takes.
+func (m *Model) treeScopes() []keys.Scope {
+	out := []keys.Scope{keys.Tree, keys.Rows, keys.Finds, keys.All}
+	if m.startsAgent() || m.opensAgent() {
+		out = append(out, keys.Move)
 	}
 	return out
 }

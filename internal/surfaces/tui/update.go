@@ -85,7 +85,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
 			return tea.Batch(m.read(true), m.readRoster())
 		}
+		if m.screen == ScreenAgent {
+			return tea.Batch(m.read(true), m.readAgent())
+		}
 		return tea.Batch(m.read(true), m.readSince())
+	case agentMsg, agentLogMsg, deedMsg:
+		return m.agentSaid(msg)
 	case sinceMsg:
 		if msg.since.Fleet == m.Fleet() {
 			m.since = msg.since
@@ -122,10 +127,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case didMsg:
 		return m.did(msg)
 	case enteredMsg:
-		if msg.err != nil {
-			m.err = msg.err.Error()
-		}
-		return m.read(true)
+		return m.entered(msg)
 	}
 	return nil
 }
@@ -138,6 +140,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	if m.screen == ScreenStop && m.stop.typing {
 		return m.stopKey(msg)
+	}
+	if m.screen == ScreenAgent && m.one.typing {
+		return m.noteKey(msg)
 	}
 	a := keys.Lookup(msg.String(), m.scopes()...)
 	if m.screen == ScreenStart && !m.help && m.startKey(a, msg) {
@@ -209,6 +214,11 @@ func (m *Model) move(a keys.Action) {
 		m.moveMac(a)
 	case ScreenAgents:
 		m.moveAgent(a)
+	case ScreenAgent:
+		rows := m.agentRows()
+		if len(rows) > 0 {
+			m.one.sel = rows[keys.Selection{Row: m.agentAt(rows)}.Move(a, len(rows), 1).Row].act
+		}
 	case ScreenStop:
 		m.stop.sel = keys.Selection{Row: m.stop.sel}.Move(a, m.stopRows(), 1).Row
 	case ScreenNewFleet:
@@ -248,7 +258,9 @@ func (m *Model) open() tea.Cmd {
 			return m.openAgents(m.fleet)
 		}
 	case ScreenAgents:
-		return m.startFromTree()
+		return m.openFromTree()
+	case ScreenAgent:
+		return m.chooseAct()
 	case ScreenStart:
 		if m.canAct() {
 			return m.ask(m.picked())

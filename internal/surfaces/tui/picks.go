@@ -99,7 +99,7 @@ func (m *Model) action() int {
 }
 
 // opens is the screen ↵ opens from the overview's selected row, and whether
-// it opens one: a need opens none yet.
+// it opens one: a need has a verb of its own (needVerb).
 func (m *Model) opens() (Screen, bool) {
 	f, ok := m.world.find(m.fleet)
 	at := m.action()
