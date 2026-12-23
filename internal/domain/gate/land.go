@@ -50,7 +50,7 @@ func PushRemote(words []string) string {
 // value, the remote first, and false for words that are no push or a push
 // that names what it sends in a way not read here (--all, --mirror).
 func pushArgs(words []string) ([]string, bool) {
-	if len(words) < 2 || words[0] != gitCmd || words[1] != "push" {
+	if len(words) < 2 || words[0] != gitCmd || words[1] != pushCmd {
 		return nil, false
 	}
 	var pos []string

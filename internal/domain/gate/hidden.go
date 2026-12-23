@@ -24,7 +24,7 @@ func Hidden(patterns []string, line string) string {
 		if len(w) == 0 || !slices.ContainsFunc(w, saysPush) {
 			continue
 		}
-		if expands(w[0]) {
+		if expands(w[0]) && pushes(w) {
 			return w[0]
 		}
 		if !c.Literal {
@@ -34,6 +34,36 @@ func Hidden(patterns []string, line string) string {
 		}
 	}
 	return ""
+}
+
+// pushes is whether w, the words of a program the shell expands, may be a push:
+// its name says so, a word is push and not stash's, or a word is a script that
+// says so, one given by -c or one that runs git. Prose that only says push is
+// none.
+func pushes(w []string) bool {
+	if saysPush(w[0]) {
+		return true
+	}
+	for i := 1; i < len(w); i++ {
+		switch {
+		case w[i] == pushCmd:
+			if w[i-1] != "stash" {
+				return true
+			}
+		case !saysPush(w[i]):
+		case scriptFlag.MatchString(w[i-1]) || runsGit(w[i]):
+			return true
+		}
+	}
+	return false
+}
+
+// scriptFlag is the option that gives a shell its script, joined to others or not.
+var scriptFlag = regexp.MustCompile(`^-[A-Za-z]*c$`)
+
+// runsGit is whether a word of script is the program git.
+func runsGit(script string) bool {
+	return slices.ContainsFunc(strings.Fields(script), func(f string) bool { return Program(f) == gitCmd })
 }
 
 // hiddenFromShell is the first word the shell expands of those a shell, the program of w, is given
@@ -57,7 +87,7 @@ func hiddenFromShell(w []string) string {
 // gatesPush is whether pattern is one of a git push.
 func gatesPush(pattern string) bool {
 	f := strings.Fields(pattern)
-	return len(f) >= 2 && Program(f[0]) == gitCmd && f[1] == "push"
+	return len(f) >= 2 && Program(f[0]) == gitCmd && f[1] == pushCmd
 }
 
 // plainTail is a path whose last part is a name as written.
@@ -74,5 +104,5 @@ func expands(word string) bool {
 func saysPush(word string) bool {
 	return slices.Contains(strings.FieldsFunc(word, func(r rune) bool {
 		return strings.ContainsRune(" \t\n;&|()<>'\"`", r)
-	}), "push")
+	}), pushCmd)
 }

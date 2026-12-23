@@ -54,6 +54,15 @@ func TestTheRosterIsReadInTheRepoGitIsTold(t *testing.T) { //nolint:paralleltest
 		{"GIT_WORK_TREE=" + s + " git -C " + f + " push origin HEAD:main", true},
 		{"GIT_DIR=" + s + "/.git git -C " + f + " push origin HEAD:main", false},
 		{"GIT_DIR=" + s + "/.git make; git -C " + f + " push origin HEAD:main", true},
+		{"set -P; cd " + f + " && git push origin HEAD:main", true},
+		{"set -P; cd " + s + " && git push origin HEAD:main", false},
+		{"export CDPATH=x; cd " + f + " && git push origin HEAD:main", true},
+		{"export CDPATH=x; cd " + s + " && git push origin HEAD:main", false},
+		{"unset CDPATH; cd " + f + " && git push origin HEAD:main", true},
+		{"unset CDPATH; cd " + s + " && git push origin HEAD:main", false},
+		{"export CDPATH=x; cd " + f + "/../fleet && git push origin HEAD:main", true},
+		{"cd " + f + " && export CDPATH=x && cd . && git push origin HEAD:main", true},
+		{"cd " + s + " && export CDPATH=x && cd ../fleet && git push origin HEAD:main", true},
 	} {
 		x.run("PreToolUse", GuardGate, bash(c.line))
 		if r := denied(t, x); strings.Contains(r, "a roster that does not load") != c.refused {

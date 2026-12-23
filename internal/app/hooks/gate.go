@@ -334,6 +334,9 @@ func pushedFrom(c dir.Command) []dir.Command {
 	var out []dir.Command
 	if !c.Own {
 		here := c
+		if c.Unknown != "" && len(c.Maybe) == 0 {
+			here.Maybe = []dir.Place{c.Place} // not certain, so its roster repairs nothing
+		}
 		here.Unknown = ""
 		out = append(out, here)
 	}

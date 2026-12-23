@@ -78,7 +78,9 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 	}
 	var cds []step
 	from := startAt(sys, cwd)
-	aside, moved := setAside(cmds), cdAside(line, cmds)
+	aside := setAside(cmds)
+	physical, named := cdAside(line, cmds)
+	adrift := "" // why a cd before may not have gone where its text says
 	lineDirs, wrapped := lineGitDirs(cmds), wrapperMoves(cmds)
 	out := make([]Command, 0, len(cmds))
 	for _, c := range cmds {
@@ -105,18 +107,17 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 				unknown = aside
 			}
 		}
-		if next != (step{}) && moved != "" {
-			next = step{unknown: moved}
-		}
 		cmd.Place, cmd.Maybe, cmd.Unknown = where(from, cds, own)
 		cmd.Folder = folder && !wrapped && cmd.Unknown == ""
 		if cmd.Folder && path.Base(w[0]) == "git" {
 			cmd.Told, cmd.Own = told(from, cds, own, c, repo, lineDirs)
 		}
-		if cmd.Unknown == "" {
-			cmd.Unknown = unknown
-		}
+		cmd.Unknown = cmp.Or(cmd.Unknown, unknown, adrift)
 		if next != (step{}) {
+			adrift = cmp.Or(adrift, physical)
+			if next.to != "" && !whole(sys, next.to) {
+				adrift = cmp.Or(adrift, named)
+			}
 			cds = append(cds, next)
 		}
 		out = append(out, cmd)
