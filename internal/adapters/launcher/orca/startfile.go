@@ -8,6 +8,7 @@ package orca
 // of an agent.
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-shell/shell"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -39,8 +41,8 @@ const orcaPrefix = "ORCA_"
 // skein removed first, exits with, its program not run.
 const notRemoved = 97
 
-// inherited are the variables a session takes from skein's own environment,
-// as it would from a tmux server skein started: where claude and skein are
+// inherited are the variables a session takes from the environment its start
+// carries, its fleet's where the Engine starts it, as it would from a tmux server skein started: where claude and skein are
 // found, and each that moves a folder of skein's on this system. Orca may have
 // been started with others, and the session's hooks would then look for
 // another Engine.
@@ -64,13 +66,17 @@ const cmdLine = 8191
 
 var varName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// environment is what c's session is given: skein's own of inherited, then
+// environment is what c's session is given: the start's own of inherited, then
 // c's. A value no line of a file carries, or one that reads as a secret, is
 // refused by its name alone.
-func (l *Launcher) environment(c spec.Command) (map[string]string, error) {
+func (l *Launcher) environment(ctx context.Context, c spec.Command) (map[string]string, error) {
 	get := l.Env
 	if get == nil {
-		get = os.Getenv //nolint:forbidigo // the default reader of skein's own environment, nil in a test
+		e, err := environ.From(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("the environment the session starts in: %w", err)
+		}
+		get = e.Get
 	}
 	env := map[string]string{}
 	for _, k := range inherited() {
@@ -93,8 +99,8 @@ func (l *Launcher) environment(c spec.Command) (map[string]string, error) {
 }
 
 // script is c as a start file for d.
-func (l *Launcher) script(d shell.Dialect, c spec.Command) (string, error) {
-	env, err := l.environment(c)
+func (l *Launcher) script(ctx context.Context, d shell.Dialect, c spec.Command) (string, error) {
+	env, err := l.environment(ctx, c)
 	if err != nil {
 		return "", err
 	}
