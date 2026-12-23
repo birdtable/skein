@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -36,24 +37,55 @@ type Agents struct {
 // could not be read says so (R5): a weight never kept, or kept unreadable,
 // is not read, never nothing held.
 func Said(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, a Agents) []string {
+	lines, _ := SaidPast(r, limits, limitsErr, a, Past{})
+	return lines
+}
+
+// A Past is the size past which an agent's scratch and tmp are warned of: bytes, and
+// files and folders. Zero warns of none.
+type Past struct{ Bytes, Files int64 }
+
+// entries is the most entries a walk that judges by p takes in one agent's folders: one
+// more than its limit where that is past diskEntries, so a folder over it is seen to be.
+func (p Past) entries() int {
+	return max(diskEntries, int(min(p.Files, math.MaxInt32-1))+1)
+}
+
+// warnings is one for each of held past p.
+func (p Past) warnings(held []Held) []string {
+	var out []string
+	for _, h := range held {
+		if p.Bytes > 0 && h.Bytes > p.Bytes {
+			out = append(out, fmt.Sprintf("%s's scratch and tmp hold %s, past %s ([guards] scratch_warn_bytes)", h.Agent, sized(h.Bytes, h.AtLeast), size(p.Bytes)))
+		}
+		if p.Files > 0 && int64(h.Entries) > p.Files {
+			out = append(out, fmt.Sprintf("%s's scratch and tmp hold more than %s files and folders ([guards] scratch_warn_files)", h.Agent, humanize.Comma(p.Files)))
+		}
+	}
+	return out
+}
+
+// SaidPast is Said, and from the same walk a warning for each agent whose folders hold
+// more than past. Folders as the Engine last weighed them (Kept) warn of none.
+func SaidPast(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, a Agents, past Past) (lines, warnings []string) {
 	out := freeLine(r, limits, limitsErr)
 	if !a.Kept {
-		held, err := Measure(filepath.Join(a.Dirs.State, a.Project, "agents"), diskEntries)
+		held, err := Measure(filepath.Join(a.Dirs.State, a.Project, "agents"), past.entries())
 		if err != nil {
-			return append(out, "scratch and tmp: not read: "+err.Error())
+			return append(out, "scratch and tmp: not read: "+err.Error()), nil
 		}
-		return append(out, heldLines(held, a.Project, "")...)
+		return append(out, heldLines(held, a.Project, "")...), past.warnings(held)
 	}
 	m, err := Kept(a.Dirs, a.Project)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return append(out, NotWeighed)
+		return append(out, NotWeighed), nil
 	case err != nil:
-		return append(out, "scratch and tmp: not read: "+err.Error())
+		return append(out, "scratch and tmp: not read: "+err.Error()), nil
 	case m.Unread != "":
-		return append(out, "scratch and tmp: not read: "+m.Unread)
+		return append(out, "scratch and tmp: not read: "+m.Unread), nil
 	}
-	return append(out, heldLines(m.Held, a.Project, ", weighed "+ago(a.Now.Sub(m.At))+" ago")...)
+	return append(out, heldLines(m.Held, a.Project, ", weighed "+ago(a.Now.Sub(m.At))+" ago")...), nil
 }
 
 // freeLine is the free space r against the floor of limits.
