@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
 // A watch lives through round after round whose session list is unread,
@@ -73,4 +75,34 @@ func TestTheWatchStartsNothingWhileTheListStaysUnread(t *testing.T) { //nolint:p
 		return <-done
 	})
 	says(t, "the watch with its list unread", out, "claude's session list is unread")
+}
+
+// With claude's session list unread no plan could be made, so a start of one
+// agent ends failed and starts nothing, on a dry run too, as fleet start's
+// dry run does; once the list reads, the same dry run ends done.
+//
+// What it costs when this fails: a script that previews a start reads exit 0
+// from a plan nobody could make, and goes on.
+func TestADryStartEndsFailedWhileTheListIsUnread(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
+	p := newProject(t, fmt.Sprintf(twoTops, 10))
+	p.worktree(t, "hub")
+	mode := filepath.Join(p.claude, "fake-mode")
+	if err := os.WriteFile(mode, []byte("fail"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	start := func(dry bool) (string, int) {
+		dryRun(t, dry)
+		return capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) })
+	}
+	for _, dry := range []bool{true, false} {
+		if out, code := start(dry); code != ending.Code(ending.Failed) || !strings.Contains(out, "claude's session list is unread") || len(p.starts()) != 0 {
+			t.Errorf("start hub, dry %v, the list unread: exit %d, %d started, want failed and none:\n%s", dry, code, len(p.starts()), out)
+		}
+	}
+	if err := os.Remove(mode); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := start(true); code != 0 || !strings.Contains(out, "dry run, nothing started") {
+		t.Errorf("a dry start of hub, the list read: exit %d:\n%s", code, out)
+	}
 }
