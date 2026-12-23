@@ -109,6 +109,9 @@ func (h *hookState) given(e spec.SpoolEvent) {
 	if e.Src != sourceHook || e.Session == "" || e.Project == "" {
 		return
 	}
+	if e.Kind == spec.SpoolSessionStart && e.Data["source"] == spec.SourceCompact {
+		return // notCompaction
+	}
 	last := hookLast{mark: hookMark{at: rowTime(e.TS), id: e.ID}, agent: e.Agent}
 	if data := hookData(e.Data); data != "" {
 		last.why, last.call, last.badWhy = readWhy(data)
@@ -208,7 +211,7 @@ func (w *Writer) seedHooks(ctx context.Context, project string, now time.Time) (
 	rows, err := w.s.db.QueryContext(ctx, `SELECT session_id, kind, id, "at", agent, fields::VARCHAR, named FROM (
 			SELECT *, row_number() OVER (PARTITION BY session_id, kind ORDER BY "at" DESC, id DESC) = 1 AS latest,
 				agent IS NOT NULL AND row_number() OVER (PARTITION BY session_id, kind, agent IS NULL ORDER BY "at" DESC, id DESC) = 1 AS named
-			FROM events WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ?)
+			FROM events WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND `+notCompaction+`)
 		WHERE latest OR named`, project, from)
 	if err != nil {
 		return fmt.Errorf("read %s's hook events: %w", project, err)

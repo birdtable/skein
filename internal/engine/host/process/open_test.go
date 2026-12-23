@@ -234,7 +234,7 @@ func TestKeepingSaysWhoLastUsedAFleetAndWhen(t *testing.T) {
 		t.Fatal(err)
 	}
 	at = at.Add(time.Minute)
-	if _, err := f.Rows(door.WithAsker(context.Background(), door.WorkerAsker), "acme"); err != nil {
+	if _, err := f.Rows(door.WithAsker(context.Background(), door.OwnWork), "acme"); err != nil {
 		t.Fatal(err)
 	}
 	got := f.Keeping()[0]

@@ -150,5 +150,5 @@ who may.
    first when you are unsure.
 
 Do this whenever an agent of yours finishes a ticket, and before you ask for a new agent:
-a seat held by an idle agent is a seat another start waits for.
+an idle agent holds room that another start waits for.
 `

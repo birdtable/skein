@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // The plugin's spec, what the runtime's adapter writes the plugin from
@@ -259,6 +261,27 @@ func TestTheNowLineIsWrittenByTheCommandNeverByGit(t *testing.T) {
 	for what, text := range map[string]string{"the skill's step 2": step, "the brief's log line": line} {
 		if !strings.Contains(text, "skein log now") || strings.Contains(text, "git push") || strings.Contains(text, "git commit") {
 			t.Errorf("%s does not name the command alone:\n%s", what, text)
+		}
+	}
+}
+
+// What it costs when this fails: a skill tells an agent a command skein now
+// refuses, or calls a thing by a word the CLI no longer says.
+func TestTheSkillsUseTheCLIsWords(t *testing.T) {
+	t.Parallel()
+	old := regexp.MustCompile(`(?i)\b(seats?|parks?)\b`)
+	for name, text := range Skills() {
+		if w := old.FindString(text); w != "" {
+			t.Errorf("the %s skill says %q", name, w)
+		}
+		for _, cmd := range quoted(text) {
+			words, ok := strings.CutPrefix(cmd, "skein ")
+			if !ok {
+				continue
+			}
+			if r, was := retired.Typed(strings.Fields(words)); was {
+				t.Errorf("the %s skill names skein %s, retired for skein %s", name, r.Old, r.New)
+			}
 		}
 	}
 }

@@ -52,7 +52,7 @@ func keepsOf(w *tui.World, ks []spec.Keeping, handed func(string) tui.Keeps) {
 		for _, k := range ks {
 			switch {
 			case k.Fleet != f.Name:
-			case k.State == spec.KeepingKept:
+			case k.State == spec.KeepingKept, k.State == spec.KeepingHeld && k.Acting: // the second starts again by itself
 				f.Keeps = tui.KeepsYes
 			case k.State == spec.KeepingHeld:
 				f.Keeps, f.Ends = tui.KeepsStopped, k.Ends

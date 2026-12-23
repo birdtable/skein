@@ -117,7 +117,7 @@ func TestAWorkersRoundTakesTheTurnAndAPersonsCommandBesideItDoesNot(t *testing.T
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	rounds := 0
-	withCommands(ctx, fl, file, workerRounds(fl), func(ctx context.Context) int {
+	withCommands(ctx, fl, file, loopCost(fl), func(ctx context.Context) int {
 		rounds++
 		if _, ok := turnWithin(ctx, "acme", 50*time.Millisecond); ok {
 			t.Error("a worker's round went on while the fleet's turn was held")

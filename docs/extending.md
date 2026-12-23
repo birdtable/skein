@@ -103,7 +103,12 @@ It never runs the switcher, never writes its files and never opens a credential.
 
 An opener says how a person opens a session where they can talk to it. It returns a
 `spec.Command` (`internal/kernel/spec`), built as argv, and runs nothing: `skein agent attach`
-prints it.
+prints it where it can't take the person there.
+
+A launcher that can take a person into a session is a `spec.Attacher` too: `Back` says how they
+come back, before they go, and `Attach` runs the launcher's own program at their terminal, or shows
+the session in the launcher's window. tmux and Superset are; one that is not is reached by the line
+its `Open` names.
 
 1. Implement `spec.Opener` (`Name()`, `Open(Target) (spec.Command, bool)`). Return false for a
    session it does not hold. A Claude opener runs in the session's own config home

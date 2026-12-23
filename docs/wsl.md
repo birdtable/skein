@@ -135,7 +135,7 @@ skein's own file with a marker beside it, `.gh.exe.skein`. Other POSIX shells on
 mount a drive elsewhere (`/cygdrive/c`, `/mnt/c`), and skein does not write the folder their
 way.
 
-**`skein agent attach` prints a line for the shell you ran it from**: PowerShell, `cmd` or Git Bash,
+**Where `skein agent attach` prints a line, it is for the shell you ran it from**: PowerShell, `cmd` or Git Bash,
 as read from the processes above skein. Where the command needs a variable set first and the
 shell has no `env`, the line says so in words.
 
@@ -145,7 +145,7 @@ shell has no `env`, the line says so in words.
   session of the console that started it ends. Start it from a shell with a clean
   environment: a session inherits what that shell had.
 - **A shell in a job that lets nothing leave it starts no Engine and no session.** Sessions
-  outlive the Engine and its worker because each is started outside their Windows jobs. Some
+  outlive the Engine because each is started outside their Windows jobs. Some
   hosts, a CI runner among them, hold what they start in a job that forbids that, and skein
   then starts nothing and says so. Use a terminal window opened from the Start menu.
 - **The gate reads no PowerShell line**, so it refuses every PowerShell tool call. Agents

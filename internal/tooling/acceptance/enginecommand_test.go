@@ -46,10 +46,9 @@ func TestEngineStopIsACommandTheRunningEngineApplies(t *testing.T) {
 }
 
 // A fleet Command, through the built programs: with the running
-// skein-engine owning the fleet, its worker (the skein beside it) starts
-// builder in its own round, and a person's park builder --apply hands the
-// park to the Engine. The worker parks builder and says so, and the command
-// closes nothing itself.
+// skein-engine owning the fleet, its loop starts builder in its own round,
+// and a person's park builder --apply hands the park to the Engine. The loop
+// parks builder and says so, and the command closes nothing itself.
 //
 // What it costs when this fails: a command hands a Command no worker ever
 // applies, or quietly applies it itself beside the worker, and the Engine

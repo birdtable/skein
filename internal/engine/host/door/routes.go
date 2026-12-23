@@ -159,7 +159,6 @@ func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
 	ownRunRoute(mux, k, stats)
-	workerMemoryRoute(mux, stats)
 	hostQueueRoutes(mux, k)
 	return stats.middleware(mux)
 }

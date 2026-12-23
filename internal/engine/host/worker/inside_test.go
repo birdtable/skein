@@ -22,7 +22,7 @@ import (
 // each with its name in WHO and its crash log beside its roster.
 func insides(s *said, loop func(context.Context, spec.Fleet) error, fleets ...spec.Fleet) spec.Workers {
 	return spec.Workers{
-		Inside: loop,
+		Loop:   loop,
 		Env:    func(f spec.Fleet) []string { return []string{"WHO=" + f.Name} },
 		Log:    func(f spec.Fleet) (string, error) { return filepath.Join(filepath.Dir(f.File), "crash.log"), nil },
 		Fleets: func() ([]spec.Fleet, error) { return fleets, nil },
@@ -130,7 +130,7 @@ func TestALoopInsideWithAStuckActHoldsItsFleetAlone(t *testing.T) {
 	w.Grace, w.Keeping = 20*time.Millisecond, &spec.KeepingBook{}
 	held := func() bool {
 		all := w.Keeping.All()
-		return len(all) > 0 && all[0].Fleet == "a" && all[0].State == spec.KeepingHeld
+		return len(all) > 0 && all[0].Fleet == "a" && all[0].State == spec.KeepingHeld && all[0].Acting
 	}
 	stop := inBackground(t, w)
 	until(t, s, nil, "a held", func() bool { return s.has("a has no worker until") && held() })
@@ -166,7 +166,8 @@ func TestAStuckActIsWaitedForWithinABound(t *testing.T) {
 // A round past its limit in a loop inside the Engine ends that fleet's loop,
 // left behind where the round never returns, with every goroutine's stack in
 // the log, and the fleet has a loop again. Another fleet's loop runs on, and
-// a round in time keeps when it finished.
+// a round in time keeps when it finished. The round that was left can do
+// nothing if it ever wakes.
 //
 // What it costs when this fails: one fleet's hung round ends the Engine and
 // every fleet with it, or is never given up on and its fleet's agents are
@@ -175,8 +176,7 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 	t.Parallel()
 	dir, s, state := isolate.TempDir(t), newSaid(), isolate.TempDir(t)
 	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
-	hung := make(chan struct{})
-	defer close(hung)
+	hung, acted := make(chan struct{}), make(chan error, 1)
 	var log bytes.Buffer // a's loop alone writes it, and the test reads it after
 	var runs atomic.Int32
 	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
@@ -186,7 +186,8 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 		}
 		done := Rounds(ctx, state, f.Name, limit, &log)("the floor timer")
 		if limit < time.Hour {
-			<-hung
+			<-hung // deaf to ctx
+			acted <- step.Act(ctx, func(context.Context) error { return nil })
 		}
 		done()
 		<-ctx.Done()
@@ -207,6 +208,15 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's worker starts") == 2 && s.has("b's worker starts") })
 	if !s.has("a's worker ended: the step ran past its limit and was left behind (a's round (the floor timer) ran past engine.round_limit, 20ms)") {
 		t.Errorf("why a's loop ended was not said:\n%s", s)
+	}
+	close(hung) // the round left wakes beside the fleet's new loop
+	select {
+	case err := <-acted:
+		if !errors.Is(err, step.ErrLeft) {
+			t.Errorf("an act of the round that was left, its fleet's next loop running: %v, want it refused", err)
+		}
+	case <-time.After(time.Minute):
+		t.Fatalf("the round that was left did not act within a minute of waking:\n%s", s)
 	}
 	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
 		t.Errorf("b's loop did not run on:\n%s", s)

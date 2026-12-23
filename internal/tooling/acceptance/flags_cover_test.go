@@ -36,7 +36,7 @@ var pendingAtV06 = []string{ //nolint:gochecknoglobals // a fixed list the tests
 	"agent", "agent add", "agent brief", "agent diff", "agent import", "agent remove", "agent rename", "agent show",
 	"fleet", "fleet check", "fleet list", "fleet remove", "fleet report", "fleet show", "fleet usage",
 	"team", "team update", "kind", "kind show", "data backup", "data export", "data restore",
-	"engine", "engine disable", "engine enable", "engine logs", "engine restart", "engine start", "engine status", "engine stop", "engine worker",
+	"engine", "engine disable", "engine enable", "engine logs", "engine restart", "engine start", "engine status", "engine stop",
 	"job", "job history", "job stop", "job wait", "log now", "doctor", "hook", "proven", "version",
 }
 

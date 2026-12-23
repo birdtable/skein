@@ -5,7 +5,7 @@ package perf
 // table of it, and the limits it is held to. Counts are the same on every
 // machine, and a ratio of two sizes on one machine cancels its speed, so
 // neither is noise on a hosted runner. The run itself, a real skein-engine
-// and worker on the fleet's database, is the acceptance case
+// on the fleet's database, is the acceptance case
 // TestTheBudgetRunHoldsARoundAndEachCommand.
 
 import (
@@ -17,10 +17,9 @@ import (
 )
 
 // The counts a Cost holds: the ledger's asks and the lines they handed
-// back, the bytes allocated, the Engine's calls into C, the processes a
-// round started (git, a launcher, the runtime's list), and, of a round,
-// the worker's Go heap in use once its rounds ran, what a day of events
-// in its window keeps. Of a command line, too, the calls its own process
+// back, the bytes allocated, the Engine's calls into C and the processes a
+// round started (git, a launcher, the runtime's list). Of a command line,
+// too, the calls its own process
 // made to the launcher, tmux or Superset, and git's reads, as its trace
 // says them (TraceCounts).
 const (
@@ -29,14 +28,13 @@ const (
 	AllocBytes    = "alloc_bytes"
 	CgoCalls      = "cgo_calls"
 	Processes     = "processes"
-	HeapInuse     = "heap_inuse_bytes"
 	LauncherCalls = "launcher_calls"
 	GitReads      = "git_reads"
 )
 
 // counts is the order the table prints them in.
 func counts() []string {
-	return []string{LedgerAsks, LedgerLines, AllocBytes, CgoCalls, Processes, HeapInuse, LauncherCalls, GitReads}
+	return []string{LedgerAsks, LedgerLines, AllocBytes, CgoCalls, Processes, LauncherCalls, GitReads}
 }
 
 // A Cost is what one thing the Engine does spent, the mean over its Runs:

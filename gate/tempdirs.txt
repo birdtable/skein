@@ -158,7 +158,6 @@
 10 internal/cli/cmd/status_homes_test.go
 1 internal/cli/cmd/stillheld_test.go
 2 internal/cli/cmd/throwaway_test.go
-1 internal/cli/cmd/watchdaylog_test.go
 3 internal/cli/cmd/watchhost_test.go
 1 internal/cli/cmd/withyou_test.go
 1 internal/config/config_test.go
