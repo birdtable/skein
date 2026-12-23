@@ -1433,15 +1433,17 @@ tasks:
   # The release's own link of the engine, in a drain: birdtable/ci's engine-check.sh, which builds an
   # engine target as go-release does (go-lib's checkout holds it), in release.yml's image, for the
   # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.
+  # The script's line is the one the gate's no-script rule lets through (taskfile_test.go).
   ci-engine-link:
-    desc: test.yml's engine link (a go-lib extra-check) - skein-engine for this runner's arch, linked as the release links it, in release.yml's engine-image, and the size of its table of addresses
+    desc: test.yml's engine link (a go-lib extra-check, on Linux in CI only) - skein-engine for this runner's arch, linked as the release links it, in release.yml's engine-image, and the size of its table of addresses
+    deps: [gate-bin]
     dir: '{{.ROOT}}'
     vars:
-      IMAGE: {sh: "sed -n 's/^      engine-image: //p' .github/workflows/release.yml"}
       TASK: go tool -modfile=tools/task.mod task
     cmds:
       - >-
-        env -u GOPROXY TARGET=linux_{{ARCH}} ENGINE_IMAGE={{shellQuote .IMAGE}}
+        image=$({{.G}} engine-image .github/workflows/release.yml) || exit 1;
+        env -u GOPROXY TARGET=linux_{{ARCH}} ENGINE_IMAGE="$image"
         ENGINE_COMMAND='{{.TASK}} release-engine TARGET="$TARGET" && {{.TASK}} engine-table TARGET="$TARGET"'
         bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"
   ci-licences:

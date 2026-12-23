@@ -528,7 +528,7 @@ func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
 		}
 	}
 	link := ciTaskBlock(t, "ci-engine-link")
-	for _, want := range []string{"engine-image: ", ".github/workflows/release.yml", "release-engine TARGET=", "engine-table TARGET=", "go-lib/engine-check.sh"} {
+	for _, want := range []string{"engine-image .github/workflows/release.yml", "release-engine TARGET=", "engine-table TARGET=", "go-lib/engine-check.sh"} {
 		if !strings.Contains(link, want) {
 			t.Errorf("Taskfile.yml's ci-engine-link lacks %q", want)
 		}
