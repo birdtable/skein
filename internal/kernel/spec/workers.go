@@ -22,6 +22,9 @@ type Fleet struct {
 	// alive, where this fleet's worker is its first since then: its first
 	// round waits for something to move. Zero for every other worker.
 	RestedAt time.Time
+	// Handed counts the times the fleet was handed to this Engine while its
+	// worker was held: one held after its ends runs again once it moves.
+	Handed int
 }
 
 // Same is whether f and g are one fleet, as listed: name, file and
@@ -72,7 +75,7 @@ type Workers struct {
 	Again, Grace time.Duration
 	// Most and Window bound a worker that keeps ending: Again doubles for
 	// each other end in Window, and one that ended Most times in it is
-	// held, said once, until its fleet is listed anew. Most 0 is no bound.
+	// held, said once, until its fleet is handed over again. Most 0 is no bound.
 	Most   int
 	Window time.Duration
 	// RestedAt is when the Engine's last run stopped by itself, where this
@@ -87,6 +90,10 @@ type Workers struct {
 	// returned, and how, before any run again: the Commands it took and did
 	// not answer are answered for it.
 	Ended func(f Fleet, why string)
+	// Ending, when not nil, is told as the workers are ended for good which
+	// fleets' have not ended yet, by name, and how long each has to: once
+	// they are all told to, again as some end, and with none at the last.
+	Ending func(fleets []string, within time.Duration)
 }
 
 // Engine is the Engine's host half, as cmd/skein wires it: the list of

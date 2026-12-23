@@ -51,7 +51,12 @@ type Fleets struct {
 	// restedAt is when the run before this one stopped by itself, zero
 	// where it ended in another way (runs.go).
 	restedAt time.Time
-	ends     closings // the closes running now (endlimit.go)
+	// handed counts each fleet's hand-overs at the door while its worker was
+	// held (spec.Fleet.Handed).
+	handed map[string]int
+	// leavesEnding leaves which workers a stop still waits for (runs.go).
+	leavesEnding func(fleets []string, within time.Duration)
+	ends         closings // the closes running now (endlimit.go)
 	// copyWait is how long the stop's closes wait for copying (closeAll).
 	copyWait time.Duration
 	sends    spec.SendLog // the machine's database, under mu: a restore changes it
@@ -129,7 +134,7 @@ type Fleets struct {
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
-		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]unkept{}, reached: map[string]spec.Fleet{}}
+		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]unkept{}, reached: map[string]spec.Fleet{}, handed: map[string]int{}}
 	f.stream = newStream(f.ownedNames)
 	f.taken, f.timed, f.fresh, f.listed = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
@@ -195,7 +200,7 @@ func (f *Fleets) moved(name string) {
 // Own owns the fleet fl, whose roster is fl.File: an absolute, clean path
 // to a file that is there, its worker run in fl.Env over the engine's own.
 // Owning a fleet owned with the same file and environment again changes
-// nothing; with the same file and another environment its worker takes the
+// nothing, but that its worker runs again where it is held; with the same file and another environment its worker takes the
 // new one, kept on the list; with another file it is refused, and the fleet
 // is left as it was. A fleet is owned with its database open, and put on
 // the list a new process owns again: one whose database can't be opened,
@@ -227,6 +232,10 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 			}
 		}
 		f.env[fl.Name] = maps.Clone(fl.Env)
+		f.listMoved()
+	}
+	if listing && ok && f.keeping.Held(fl.Name) { // one that runs has nothing to start, and a later hold is not lifted by it
+		f.handed[fl.Name]++
 		f.listMoved()
 	}
 	return f.list(), nil
@@ -379,7 +388,7 @@ func (f *Fleets) Workers() ([]spec.Fleet, error) {
 	defer f.mu.Unlock()
 	out := make([]spec.Fleet, 0, len(f.owned)+len(f.reached))
 	for _, o := range f.list() {
-		out = append(out, spec.Fleet{Name: o.Name, File: o.File, Env: f.env[o.Name], Kept: true})
+		out = append(out, spec.Fleet{Name: o.Name, File: o.File, Env: f.env[o.Name], Kept: true, Handed: f.handed[o.Name]})
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.reached)) {
 		out = append(out, f.reached[name])

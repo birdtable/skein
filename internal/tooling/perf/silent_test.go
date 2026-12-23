@@ -119,7 +119,7 @@ func TestEverySilentFigureHasALimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, u := range silentUnits {
-		read := []string{"engine", "worker"}
+		read := []string{"engine"}
 		switch u.figure {
 		case SilentCallsPre, SilentCallsPost:
 			read = SilentTools
@@ -424,5 +424,5 @@ func silentOf(figure, of string) bool {
 	case SilentRows:
 		return of != ""
 	}
-	return of == "engine" || of == "worker"
+	return of == "engine"
 }

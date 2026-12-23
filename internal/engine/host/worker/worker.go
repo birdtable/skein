@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -92,14 +93,7 @@ func Run(ctx context.Context, w spec.Workers) error {
 	}
 	workers := map[string]*running{}
 	done := make(chan struct{}, 1) // told as a worker is done, so its fleet, listed again meanwhile, has one again
-	defer func() {
-		for _, w := range workers {
-			w.end()
-		}
-		for _, w := range workers {
-			<-w.done
-		}
-	}()
+	defer c.endAll(workers, done)
 	tick := time.NewTicker(c.Every)
 	defer tick.Stop()
 	for {
@@ -119,62 +113,130 @@ func Run(ctx context.Context, w spec.Workers) error {
 	}
 }
 
+// endAll ends every one of workers and waits for each, telling Ending which
+// it still waits for, and none once all have ended. done is told, without
+// waiting, after each one's end.
+func (c pool) endAll(workers map[string]*running, done <-chan struct{}) {
+	for _, w := range workers {
+		w.end()
+	}
+	told := 0
+	for left := slices.Sorted(maps.Keys(workers)); ; <-done {
+		left = slices.DeleteFunc(left, func(name string) bool {
+			select {
+			case <-workers[name].done:
+				return true
+			default:
+				return false
+			}
+		})
+		if c.Ending != nil && len(left) != told {
+			told = len(left)
+			if told == 0 {
+				c.Ending(nil, 0)
+				return
+			}
+			c.Ending(slices.Clone(left), c.within())
+		}
+		if len(left) == 0 {
+			return
+		}
+	}
+}
+
+// within is the longest a worker told to end is waited for: its grace, and
+// for one inside this process an act still in flight past it.
+func (c pool) within() time.Duration {
+	if c.Inside != nil {
+		return c.Grace + stuckWait(c.Grace)
+	}
+	return c.Grace
+}
+
 // match starts a worker for each fleet in fleets that has none, and ends
 // the worker of each fleet no longer in it, or kept with another file or
-// environment than the worker runs with (serves), or kept now where its
-// worker was held before it was. A worker that
+// environment than the worker runs with (serves), or, where its worker is
+// held, kept now and not before or handed over again since. A worker that
 // ended is forgotten, so its fleet listed again has one again. Once ctx
 // has ended, no worker starts: a stop that came while match waited on a
 // worker's end has ended the others too, and fleets is the list from
-// before it. Each worker it starts tells done, without waiting, once it is
-// done.
+// before it. Each worker it starts tells done (start).
 func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet, done chan<- struct{}) {
 	listed := map[string]spec.Fleet{}
 	for _, f := range fleets {
 		listed[f.Name] = f
 	}
 	for name, w := range workers {
-		select {
-		case <-w.done:
-			c.ended(workers, name)
-			continue
-		default:
+		if !w.isDone() {
+			f, ok := listed[name]
+			held := w.held.Load()
+			if ok && c.runsOn(w, f, held) {
+				continue
+			}
+			if ok && held {
+				c.say("%s is handed over again: its worker is held no more", name)
+			} else {
+				c.say("%s is off the list, or listed anew: its worker ends", name)
+			}
+			w.end()
+			<-w.done
 		}
-		f, ok := listed[name]
-		anew := w.held.Load() && f.Kept && !w.fleet.Kept
-		if ok && !anew && c.serves(w.fleet, f) {
-			continue
-		}
-		c.say("%s is off the list, or listed anew: its worker ends", name)
-		w.end()
-		<-w.done
 		c.ended(workers, name)
 	}
 	if ctx.Err() != nil {
 		return
 	}
 	for _, f := range fleets {
-		if _, ok := workers[f.Name]; ok {
-			continue
+		if _, ok := workers[f.Name]; !ok {
+			workers[f.Name] = c.start(ctx, f, done)
 		}
-		if f.Kept {
-			f.RestedAt = c.RestedAt
-		}
-		wctx, end := context.WithCancel(ctx)
-		w, after := &running{fleet: f, end: end, done: make(chan struct{})}, c.stuck[f.Name]
-		delete(c.stuck, f.Name)
-		workers[f.Name] = w
-		go func() {
-			defer func() {
-				close(w.done)
-				select {
-				case done <- struct{}{}:
-				default: // a tell not taken yet stands for this one too
-				}
-			}()
-			w.quiet = c.keep(wctx, f, &w.held, after)
-		}()
 	}
+}
+
+// isDone is whether w has ended.
+func (w *running) isDone() bool {
+	select {
+	case <-w.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// runsOn is whether w, held or not, stays the worker of its fleet, listed now
+// as f. A hand-over while it runs is taken in here, so it starts nothing, now
+// or once w is held.
+func (c pool) runsOn(w *running, f spec.Fleet, held bool) bool {
+	anew := held && (f.Kept && !w.fleet.Kept || f.Handed != w.fleet.Handed)
+	if anew || !c.serves(w.fleet, f) {
+		return false
+	}
+	if !held {
+		w.fleet.Handed = f.Handed
+	}
+	return true
+}
+
+// start runs a worker for f until ctx ends or it is ended, and tells done,
+// without waiting, once it is done.
+func (c pool) start(ctx context.Context, f spec.Fleet, done chan<- struct{}) *running {
+	if f.Kept {
+		f.RestedAt = c.RestedAt
+	}
+	wctx, end := context.WithCancel(ctx)
+	w, after := &running{fleet: f, end: end, done: make(chan struct{})}, c.stuck[f.Name]
+	delete(c.stuck, f.Name)
+	go func() {
+		defer func() {
+			close(w.done)
+			select {
+			case done <- struct{}{}:
+			default: // a tell not taken yet stands for this one too
+			}
+		}()
+		w.quiet = c.keep(wctx, f, &w.held, after)
+	}()
+	return w
 }
 
 // ended forgets name's worker, which is done, keeping what its fleet's next
@@ -217,7 +279,7 @@ func (c pool) gone(f spec.Fleet, quiet <-chan struct{}) {
 // keep runs f's worker, and again after each end while f is listed, until
 // ctx ends. The pause is Again, doubled for each other end in Window; a
 // worker that ended Most times in Window is held, said once, until ctx
-// ends: its fleet listed anew has a keep of its own. It runs none before
+// ends: its fleet handed over again has a keep of its own. It runs none before
 // after, where that is not nil, and answers the same for the next keep of f:
 // what is closed once the acts its last worker left in flight have ended.
 func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool, after <-chan struct{}) <-chan struct{} {
@@ -357,7 +419,7 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, quiet <-chan 
 // inside runs f's worker in this process to its end and is how it ended. A
 // panic's stack goes to out, the worker's crash log, where it has one. One
 // that has not returned Grace after its end is left behind, able to act no
-// more (step.Run); an act of it still in flight is waited for stuckWait
+// more (step.Run), and said; an act of it still in flight is waited for stuckWait
 // more, and past that quiet is closed once it has ended.
 func (c pool) inside(ctx context.Context, f spec.Fleet, out io.Writer) (why string, quiet <-chan struct{}) {
 	trace := func(p *step.Panic) {
@@ -377,6 +439,9 @@ func (c pool) inside(ctx context.Context, f spec.Fleet, out io.Writer) (why stri
 	}
 	if s, ok := errors.AsType[*step.Stuck](err); ok {
 		quiet = s.Quiet
+	}
+	if ctx.Err() != nil && errors.Is(err, step.ErrLeft) {
+		c.say("%s's worker had not returned %s after it was told to end, and is left behind", f.Name, c.Grace)
 	}
 	if err != nil {
 		return strings.ReplaceAll(err.Error(), "\n", "; "), quiet

@@ -18,16 +18,16 @@ type planted struct {
 
 func (p planted) Reading(context.Context, string) (spec.EngineReading, error) { return p.r, p.err }
 
-// A command takes the Engine's reading only where it is whole and young,
-// and says its age first; a stale one is said so, with why the rounds since
-// failed to build another, and read live, and no
-// reading, no report or no Engine is read live (R5: never an empty
-// reading taken for a fleet with nothing in it).
+// Status takes the Engine's reading only where it is whole and young, and
+// says its age first; one past 15 s is said so, with why the rounds since
+// failed to build another, and read live, and is handed on for a live read
+// that does not end while it is no older than two minutes. No reading, no
+// report or no Engine is read live (R5: never an empty reading taken for a
+// fleet with nothing in it).
 //
-// What it costs when this fails: status and send answer from a reading
-// minutes old without saying so, or print an empty fleet where the Engine
-// had not read it yet; or a reading hours old says only its age, and a
-// person asks whether the Engine runs its rounds at all.
+// What it costs when this fails: status answers from a reading minutes old
+// though it could read the fleet, or from one hours old when it could not; or
+// it prints an empty fleet where the Engine had not read it yet.
 func TestACommandTakesOnlyAWholeYoungReading(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 17, 0, 0, 0, time.UTC)
@@ -35,22 +35,27 @@ func TestACommandTakesOnlyAWholeYoungReading(t *testing.T) {
 	for name, c := range map[string]struct {
 		p        planted
 		live     bool
+		older    bool
 		wantLine string
 	}{
-		"young":      {planted{r: spec.EngineReading{At: now.Add(-1200 * time.Millisecond), Report: report}}, false, "the fleet, as the Engine read it 1.2s ago"},
-		"rebuilding": {planted{r: spec.EngineReading{At: now.Add(-2 * time.Second), Report: report, Rebuilding: true}}, false, "the fleet, as the Engine read it 2s ago, a newer one building"},
-		"failed":     {planted{r: spec.EngineReading{At: now.Add(-3 * time.Second), Report: report, Failed: "claude's list timed out"}}, false, "the fleet, as the Engine read it 3s ago; its last build failed: claude's list timed out"},
-		"stale":      {planted{r: spec.EngineReading{At: now.Add(-42 * time.Second), Report: report, Stale: true}}, true, "the Engine's reading is 42s old, past 15s: read live"},
-		"stale, failed": {planted{r: spec.EngineReading{At: now.Add(-4 * time.Hour), Report: report, Stale: true, Failed: "the round's world was not read whole: the agents' contexts"}}, true,
-			"the Engine's reading is 4h0m0s old, past 15s: read live; its last build failed: the round's world was not read whole: the agents' contexts"},
-		"old":       {planted{r: spec.EngineReading{At: now.Add(-20 * time.Second), Report: report}}, true, "the Engine's reading is 20s old, past 15s: read live"},
-		"none":      {planted{r: spec.EngineReading{None: true}}, true, ""},
-		"no report": {planted{r: spec.EngineReading{At: now}}, true, ""},
-		"no engine": {planted{err: errors.New("skein is not up")}, true, ""},
+		"young":      {planted{r: spec.EngineReading{At: now.Add(-1200 * time.Millisecond), Report: report}}, false, false, "the fleet, as the Engine read it 1.2s ago"},
+		"rebuilding": {planted{r: spec.EngineReading{At: now.Add(-2 * time.Second), Report: report, Rebuilding: true}}, false, false, "the fleet, as the Engine read it 2s ago, a newer one building"},
+		"failed":     {planted{r: spec.EngineReading{At: now.Add(-3 * time.Second), Report: report, Failed: "claude's list timed out"}}, false, false, "the fleet, as the Engine read it 3s ago; its last build failed: claude's list timed out"},
+		"stale": {planted{r: spec.EngineReading{At: now.Add(-47 * time.Second), Report: report, Stale: true, Failed: "claude's list timed out"}}, true, true,
+			"the Engine's reading is 47s old, past 15s: read live; its last build failed: claude's list timed out"},
+		"old, not told stale": {planted{r: spec.EngineReading{At: now.Add(-20 * time.Second), Report: report}}, true, true,
+			"the Engine's reading is 20s old, past 15s: read live"},
+		"at the oldest": {planted{r: spec.EngineReading{At: now.Add(-2 * time.Minute), Report: report, Stale: true}}, true, true,
+			"the Engine's reading is 2m0s old, past 15s: read live"},
+		"too old": {planted{r: spec.EngineReading{At: now.Add(-4 * time.Hour), Report: report, Stale: true, Failed: "claude's list timed out"}}, true, false,
+			"the Engine's reading is 4h0m0s old, past 15s: read live; its last build failed: claude's list timed out"},
+		"none":      {planted{r: spec.EngineReading{None: true}}, true, false, ""},
+		"no report": {planted{r: spec.EngineReading{At: now}}, true, false, ""},
+		"no engine": {planted{err: errors.New("skein is not up")}, true, false, ""},
 	} {
 		got := KeptOf(t.Context(), c.p, "acme", now)
-		if got.Live != c.live || got.Line != c.wantLine || (!c.live && string(got.Reading.Report) != string(report)) {
-			t.Errorf("%s: live %v, line %q, report %s; want live %v, line %q", name, got.Live, got.Line, got.Reading.Report, c.live, c.wantLine)
+		if got.Live != c.live || got.Older != c.older || got.Line != c.wantLine || ((!c.live || c.older) && string(got.Reading.Report) != string(report)) {
+			t.Errorf("%s: live %v, older %v, line %q, report %s; want live %v, older %v, line %q", name, got.Live, got.Older, got.Line, got.Reading.Report, c.live, c.older, c.wantLine)
 		}
 	}
 }

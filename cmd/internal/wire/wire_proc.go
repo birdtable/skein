@@ -4,7 +4,7 @@ package wire
 // liveness of a record's pid and the command lines of the runtime's
 // program, each read recorded; the notice of a process's end, which wakes
 // a worker's round; the Engine's start where no service
-// runs it, each start recorded; whether this process runs as root (R6); and its own
+// runs it, each start recorded; a detached heavy job's start; whether this process runs as root (R6); and its own
 // CPU time, which a worker's round reads.
 
 import (
@@ -30,6 +30,8 @@ func wireProc() {
 	cmd.ProcFootprint = proc.Footprint
 	cmd.OwnCPU = proc.OwnCPU
 	cmd.ProcessEnds = proc.WatchExits
+	// skein job --detach's run, and whether it still runs
+	cmd.StartJobRun, cmd.JobRunAlive = proc.StartDetached, proc.Alive
 	// the view's reads of the table, as it has always made them, unrecorded
 	read.Wired.Procs, read.Wired.Alive, read.Wired.Footprint, read.Wired.ProcStart = proc.ReadTable, proc.Alive, proc.Footprint, proc.When
 }

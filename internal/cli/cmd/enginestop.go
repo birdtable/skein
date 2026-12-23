@@ -19,7 +19,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// How long an Engine told to stop is waited for.
+// How long an Engine told to stop is waited for, past what it gives a worker
+// that is still ending.
 const engineStopWait = 10 * time.Second
 
 // What a down Engine does to an agent: its hook refuses an unanswered call.
@@ -103,7 +104,13 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 
 // stopEngine stops the running Engine and says what it refused.
 func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, state string) int {
-	a, err := engine.Stop(ctx, door, shown, state, engineStopWait)
+	left := func() (spec.EngineStop, bool, error) { return spec.EngineStop{}, false, nil }
+	if EngineTraces != nil {
+		left = EngineTraces(state).LastStop
+	}
+	a, err := engine.Stop(ctx, door, shown, state, engineStopWait, engine.Workers{Left: left, Waiting: func(fleets []string, within time.Duration) {
+		con.Info("%s", con.Note("waiting for "+engine.WorkersOf(fleets)+" to end, which the Engine gives up to "+within.String()))
+	}})
 	for _, act := range a.Actions {
 		if act.Outcome != spec.EngineActionDone {
 			con.Info("%s", con.Attn(act.Reason))

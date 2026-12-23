@@ -13,13 +13,18 @@ const routesShown = 12
 // each process it started, its footprint (what the system counts it, as
 // `footprint -p` does) before its RSS (which counts memory the allocator
 // freed and the system has not taken back), then its own Go heap where it
-// said it.
+// said it. A fleet's loop inside the Engine is a line with no figure, since
+// what it holds is in the Engine's.
 func processLines(ps []spec.EngineProcess) []string {
 	ls := []string{"Processes"}
 	if len(ps) == 0 {
 		return append(ls, "  none read")
 	}
 	for _, p := range ps {
+		if p.Role == spec.ProcessLoop {
+			ls = append(ls, fmt.Sprintf("  %-18s in the Engine, its memory in the Engine's", p.Role+" "+p.Fleet))
+			continue
+		}
 		name := p.Role
 		if p.Name != "" {
 			name += " " + p.Name

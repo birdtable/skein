@@ -28,6 +28,9 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	}
 	l := sessions(ctx, homes)
 	unread = append(unread, l.Unread...)
+	if ctx.Err() != nil { // cut off (readLive): what is unread is the cut's, and no one is told
+		return StatusReport{}, nil, ending.Code(ending.Failed)
+	}
 	if len(homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, homes)) {
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
 	}
@@ -114,9 +117,21 @@ func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, 
 		if skip(r.Agents[i].Name) {
 			continue
 		}
-		r.Agents[i].Context, r.Agents[i].ContextRise = got[r.Agents[i].Name].Context, got[r.Agents[i].Name].Rise
+		r.Agents[i].Context, r.Agents[i].ContextRise = got[r.Agents[i].Name].Context, riseOf(r.Agents[i].State, got[r.Agents[i].Name].Rise)
 	}
 	r.Unread = append(r.Unread, unread...)
+}
+
+// riseOf is rise as an agent in state has it: an idle one's context has
+// stopped rising, whatever slope the replies in the window still make. Its
+// warning stands.
+func riseOf(state string, rise *spec.ContextRise) *spec.ContextRise {
+	if rise == nil || state != string(contract.Idle) {
+		return rise
+	}
+	still := *rise
+	still.PerMinute = 0
+	return &still
 }
 
 // contextAsks is each agent's ask for its context, its candidates found by

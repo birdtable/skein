@@ -16,7 +16,7 @@ const (
 	// KeepingKept is a worker that runs, or runs again after its pause.
 	KeepingKept = "kept"
 	// KeepingHeld is a worker that ended too often: it runs again once its fleet is
-	// listed anew or the Engine starts again, and no agent queued for it starts
+	// handed over again or the Engine starts again, and no agent queued for it starts
 	// until then. It is also one that ended, inside the Engine, with a write or a
 	// launch of it still under way: it runs again once that has ended.
 	KeepingHeld = "held"
@@ -42,7 +42,7 @@ type Keeping struct {
 // Say is the one line engine.log gives k's held state, so the log and the
 // door's answer carry the same words.
 func (k Keeping) Say(why string, window time.Duration) string {
-	return fmt.Sprintf("%s's worker ended: %s; held since %s after %d ends in %s, and runs again once its fleet is listed anew or the Engine starts again",
+	return fmt.Sprintf("%s's worker ended: %s; held since %s after %d ends in %s, and runs again once its fleet is handed over again or the Engine starts again",
 		k.Fleet, why, k.Since.UTC().Format(time.RFC3339), k.Ends, window)
 }
 
@@ -83,6 +83,16 @@ func (b *KeepingBook) Forget(fleet string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	delete(b.by, fleet)
+}
+
+// Held is whether fleet's worker is held; false in no book.
+func (b *KeepingBook) Held(fleet string) bool {
+	if b == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.by[fleet].State == KeepingHeld
 }
 
 // All is every state, by fleet name.

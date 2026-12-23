@@ -45,6 +45,12 @@ const (
 
 const goTestCmd = "test"
 
+// go test's own flags the helper's runs share; new-tests and windows-tests take -timeout too.
+const (
+	flagJSON    = "-json"
+	flagTimeout = "-timeout"
+)
+
 // A span is the lines of a test file a diff touched: the lines a hunk added (lo to hi), or, for a
 // hunk that only removed lines, the gap between line lo and line hi = lo+1 it left.
 type span struct {
@@ -188,7 +194,7 @@ func readNewRun(stream []byte) newRun {
 			continue
 		}
 		top, _, _ := strings.Cut(ev.Test, "/")
-		if ev.Action == "pass" || ev.Action == statusFail {
+		if ev.Action == statusPass || ev.Action == statusFail {
 			switch ev.Test {
 			case "":
 				r.pkgTook += ev.Elapsed
@@ -211,11 +217,11 @@ func readNewRun(stream []byte) newRun {
 			}
 			_, _ = r.out[top].WriteString(ev.Output) // a Builder's write never fails
 		case ev.Test != top:
-		case ev.Action == "pass":
+		case ev.Action == statusPass:
 			r.passed[top]++
 		case ev.Action == statusFail:
 			r.failed[top]++
-		case ev.Action == "skip":
+		case ev.Action == statusSkip:
 			r.skipped[top]++
 		}
 	}
@@ -463,7 +469,7 @@ func newTestsArgs(args []string) (newTestsWords, bool) {
 		}
 		w.part, args = p, args[2:]
 	}
-	if len(args) < 3 || args[0] != "-timeout" {
+	if len(args) < 3 || args[0] != flagTimeout {
 		return w, false
 	}
 	limit, err := time.ParseDuration(args[1])
@@ -495,7 +501,7 @@ func newTestsArgs(args []string) (newTestsWords, bool) {
 // tests, each test's run given perRun, so the one -timeout over them is runsLimit's: a machine's
 // load then slows the check without using up a time limit the runs share.
 func newTestArgs(names []string, count int, race bool, perRun time.Duration) []string {
-	a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(count), "-timeout", runsLimit(names, count, perRun).String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
+	a := []string{goTestCmd, flagJSON, "-shuffle=on", "-count=" + strconv.Itoa(count), flagTimeout, runsLimit(names, count, perRun).String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
 	if race {
 		a = append(a, "-race")
 	}

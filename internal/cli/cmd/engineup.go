@@ -38,7 +38,7 @@ func handHere(ctx context.Context, fl *crew) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hand %s to the Engine: %v", project, err))
 	}
-	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}, func() error { _, _, down := wakeEngine(ctx, fl.Dirs, project, "nothing is handed to it"); return down }); code != 0 {
+	if code := handOver(ctx, fl.Dirs.State, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}, func() error { _, _, down := wakeEngine(ctx, fl.Dirs, project, "nothing is handed to it"); return down }); code != 0 {
 		return code
 	}
 	return ui.End(ui.Done(fmt.Sprintf("%s is handed to the Engine, and no login service runs the Engine on this system: %s in a terminal runs every fleet handed to it; %s takes %s back",

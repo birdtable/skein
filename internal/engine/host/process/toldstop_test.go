@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -135,5 +137,59 @@ func TestAPersonsStopEndsTheWorkersBeforeTheDoorCutsTheirCalls(t *testing.T) {
 		}
 	case <-time.After(time.Minute):
 		t.Fatal("the engine did not end within a minute of the stop")
+	}
+}
+
+// While a stop waits for a worker, the Engine's record names its fleet and
+// how long it has, which is all a command can read with the socket closed;
+// once the run has ended the record names none.
+//
+// What it costs when this fails: skein engine stop gives up 10 s into a
+// worker's 30, and says the Engine did not stop.
+func TestAStopLeavesWhichWorkerItWaitsFor(t *testing.T) {
+	t.Parallel()
+	runs, waits := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	kept := make(chan spec.EngineStop, 1)
+	addr, _ := engine(t, Config{
+		Stopped: func(s spec.EngineStop) error {
+			switch {
+			case s.Reason != "":
+				kept <- s
+			case slices.Equal(s.Ending, []string{"acme"}) && s.Within >= 10*time.Second:
+				once.Do(func() { close(waits) })
+			}
+			return nil
+		},
+		Workers: spec.Workers{
+			Inside: func(ctx context.Context, _ spec.Fleet) error {
+				close(runs)
+				<-ctx.Done()
+				<-waits // it ends only once the record says it is waited for
+				return nil
+			},
+			Env:   func(spec.Fleet) []string { return nil },
+			Every: time.Hour, Again: time.Hour, Grace: 10 * time.Second,
+		},
+	})
+	owns(t, addr, "acme", roster(t, "skein.toml"))
+	select {
+	case <-runs:
+	case <-time.After(time.Minute):
+		t.Fatal("acme's worker did not run within a minute")
+	}
+	tellStop(t, addr)
+	select {
+	case <-waits:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no record named acme's worker as waited for")
+	}
+	select {
+	case s := <-kept:
+		if len(s.Ending) != 0 || s.Within != 0 {
+			t.Errorf("the ended run's record still waits for %v", s.Ending)
+		}
+	case <-time.After(time.Minute):
+		t.Fatal("the engine did not end within a minute of its worker")
 	}
 }

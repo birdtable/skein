@@ -57,20 +57,45 @@ func (s *told) count(part string) int {
 }
 
 // until waits for ok, read again at each line told, failing t with what
-// was told after a minute.
+// was told after a minute. The signal of the next line is taken before ok is
+// read, so a line told while ok reads wakes it: taken after, it is the signal
+// of the line after that one.
 func (s *told) until(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	deadline := time.After(time.Minute)
-	for !ok() {
+	for {
 		s.mu.Lock()
 		next := s.changed
 		s.mu.Unlock()
+		if ok() {
+			return
+		}
 		select {
 		case <-next:
 		case <-deadline:
 			t.Fatalf("%s did not come within a minute; told:\n%s", what, s)
 		}
 	}
+}
+
+// A line told after until reads what it waits for, and before it waits,
+// wakes it to read again.
+//
+// What it costs when this fails: a test of the workers waits its whole
+// minute and fails for a line it was not woken by (a fleet held, and nothing
+// told after), though the workers did right.
+func TestToldUntilWakesForALineToldWhileItReads(t *testing.T) {
+	t.Parallel()
+	s := newTold()
+	reads := 0
+	s.until(t, "the read after a line told while it read", func() bool {
+		reads++
+		if reads == 1 {
+			s.say("told after the read, before the wait")
+			return false
+		}
+		return true
+	})
 }
 
 // engine runs an engine with c in a short folder of its own until the
@@ -210,6 +235,103 @@ func TestARestartOwnsTheFleetsTheListNames(t *testing.T) {
 	listed, err := list.Read(t.Context())
 	if err != nil || len(listed) != 1 || listed[0].Name != "tidy" {
 		t.Errorf("the list after acme was let go: %+v %v, want tidy alone", listed, err)
+	}
+}
+
+// readList is a list that tells read each time it is read.
+type readList struct {
+	*heldList
+	read chan struct{}
+}
+
+func (l readList) Read(ctx context.Context) ([]spec.Fleet, error) {
+	select {
+	case l.read <- struct{}{}:
+	default:
+	}
+	return l.heldList.Read(ctx)
+}
+
+// A fleet held after its worker's ends has its worker again, its ends
+// counted anew, once it is handed over again as it was; the other fleet's
+// worker runs on. A hand-over of a fleet that is not held, and a reading of
+// the list, start nothing, now or once it is held.
+//
+// What it costs when this fails: up --apply --watch says a fleet is handed
+// over and its worker never runs, or a crash loop is never held.
+func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	s := newTold()
+	fl := NewFleets(time.Now)
+	list := readList{&heldList{}, make(chan struct{}, 1)}
+	readings := func() { // the workers matched to the list, whole, since the call
+		t.Helper()
+		for range 3 {
+			select {
+			case <-list.read:
+			case <-time.After(time.Minute):
+				t.Fatal("the list was not read within a minute")
+			}
+		}
+	}
+	end := make(chan struct{})
+	ctx, stop := context.WithCancel(t.Context())
+	ended := runWorkers(ctx, Config{List: list, Workers: spec.Workers{
+		Inside: func(ctx context.Context, f spec.Fleet) error {
+			if f.Name == "tidy" {
+				<-ctx.Done()
+				return nil
+			}
+			select {
+			case <-end:
+			case <-ctx.Done():
+			}
+			return nil
+		},
+		Env:   func(spec.Fleet) []string { return nil },
+		Every: 20 * time.Millisecond, Again: time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Most: 2, Window: time.Hour,
+	}}, fl, func(string, string) {})
+	t.Cleanup(func() {
+		stop()
+		if err := <-ended; err != nil {
+			t.Errorf("the workers' end: %v", err)
+		}
+	})
+	own := func(name string) {
+		t.Helper()
+		f := spec.Fleet{Name: name, File: filepath.Join(dir, name+".toml")}
+		if _, err := list.Hand(t.Context(), f); err != nil { // the Engine's own list, as it keeps a fleet owned
+			t.Fatal(err)
+		}
+		if _, err := fl.Own(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"acme", "tidy"} {
+		if err := os.WriteFile(filepath.Join(dir, name+".toml"), []byte("[project]\nname = \""+name+"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		own(name)
+	}
+	starts := func(name string) int { return s.count(name + "'s worker starts") }
+	s.until(t, "both workers", func() bool { return starts("acme") == 1 && starts("tidy") == 1 })
+
+	own("acme") // it runs: nothing to start again
+	readings()
+	close(end)
+	s.until(t, "acme held", func() bool { return s.count("held since") == 1 })
+	readings()
+	if got := starts("acme"); got != 2 {
+		t.Fatalf("acme's worker started %d times before a hand-over of it held, want 2:\n%s", got, s)
+	}
+
+	own("acme")
+	s.until(t, "acme's worker again, and held again", func() bool { return starts("acme") == 4 && s.count("held since") == 2 })
+	readings()
+	if a, b := starts("acme"), starts("tidy"); a != 4 || b != 1 {
+		t.Errorf("acme's worker started %d times and tidy's %d, want 4 and 1:\n%s", a, b, s)
 	}
 }
 

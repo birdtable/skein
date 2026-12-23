@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -71,7 +72,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
-	planted, ended := fl.planted, fl.ended // fl is another each round
+	planted := fl.planted // fl is another each round
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
 	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
@@ -126,9 +127,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.Waits(p.Waits())
 			rd.End()
-			tellEnded(ended, fl.Now(), why, p.Waits(), err)
 		},
-		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, cmp.Or(fl.roundLimit, machineOf(fl.Tree.Machine).Engine.Rounds()), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()
 			rd = cost.Start(why)
 			if planted != nil {
@@ -217,12 +217,22 @@ func (c *toldContexts) say(fl *crew, unread []string) {
 	}
 }
 
+// contextsUnreadPrefix starts each line that says contexts were not read.
+const contextsUnreadPrefix = "the agents' contexts:"
+
+// besideContexts is unread without its contexts' lines. No world holds a
+// context, so one unread leaves the round's reading whole: each row says its
+// own is unread.
+func besideContexts(unread []string) []string {
+	return slices.DeleteFunc(slices.Clone(unread), func(u string) bool { return strings.HasPrefix(u, contextsUnreadPrefix) })
+}
+
 // contextsUnread is what of unread says the agents' contexts were not read,
 // which the watch says once: a round that reads none finds no warning.
 func contextsUnread(unread []string) string {
 	var said []string
 	for _, u := range unread {
-		if strings.HasPrefix(u, "the agents' contexts:") {
+		if strings.HasPrefix(u, contextsUnreadPrefix) {
 			said = append(said, u)
 		}
 	}

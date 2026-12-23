@@ -6,9 +6,9 @@
 // to the state folder's engine/socket, where every client reads it, answers
 // "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
-// with its database open and a worker of its own, the skein beside it as
-// `skein engine worker --apply --fleet <roster>`, or a loop in its own
-// process where SKEIN_ENGINE_LOOPS is inside, and lets them go, says
+// with its database open and a loop in its own process, or, where
+// SKEIN_ENGINE_LOOPS is worker, a worker of its own, the skein beside it as
+// `skein engine worker --apply --fleet <roster>`, and lets them go, says
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
@@ -53,6 +53,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -179,18 +180,20 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	rows, own := &ownRows{}, withoutUnit(os.Environ())
 	wireSeams(rows, d.State, say)
 	work, answers := bounded(d, workers(d, skein, own, say), say), decide(getenv, skein)
-	var last func(fleet string) (spec.EngineRound, bool) // nil with a worker process a fleet, which tells its rounds at the door
-	switch on, err := runsLoops(getenv); {
-	case err != nil:
+	work.Grace = loop.PlantedLimit(getenv(loop.PlantedFaultEnv), work.Grace) // a test's planted hang names its own
+	var last func(fleet string) (spec.EngineRound, bool)                     // nil with a worker process a fleet, which tells its rounds at the door
+	listed := processes
+	on, err := runsLoops(getenv)
+	if err != nil {
 		say("%v", err)
-	case on:
+	}
+	if on {
 		logs, rounds := &loopLogs{state: d.State, errw: errw}, &loopRounds{}
 		defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
-		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
+		loopsWiring{commands: wire.Commands, getenv: getenv, skein: skein, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
 		ctx = environ.With(ctx, "", own) // the Engine's own work; a fleet's loop has its fleet's over it
 		work, answers = inside(work, cmd.FleetLoop, wire.Flush), answersIn(own, answers)
-		last = rounds.of
-		say("%s=%s: the fleets' loops run in this process", loopsEnv, loopsInside)
+		last, listed = rounds.of, func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) }
 	}
 	if err := unwired(d.State); err != nil {
 		say("does not start: %v", err)
@@ -219,7 +222,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		},
 		Databases:      held,
 		HandRows:       rows.hand,
-		Processes:      processes,
+		Processes:      listed,
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
