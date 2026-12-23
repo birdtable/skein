@@ -1,6 +1,8 @@
 package read
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // FuzzParse: whatever a record file holds, mid-write or hostile, the
@@ -83,5 +86,30 @@ func TestRecordsAreReadAndUnreadableOnesKept(t *testing.T) {
 	none, err := Records(filepath.Join(dir, "missing"))
 	if err != nil || none != nil {
 		t.Errorf("a missing folder: %v %v", none, err)
+	}
+}
+
+// A sessions folder that is a file, or lies below one, was not read, on
+// every system, and its error is not that nothing is there. One that is
+// missing, its home too, is no sessions.
+//
+// What it costs when this fails: on Windows an agent whose sessions can't be
+// read is called stopped, and a second one starts beside it (R5).
+func TestAFileWhereTheSessionsFolderGoesIsUnread(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, []byte("not a folder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{file, filepath.Join(file, "sessions"), filepath.Join(file, "home", "sessions")} {
+		if reads, err := Records(at); err == nil || errors.Is(err, fs.ErrNotExist) || reads != nil {
+			t.Errorf("%s: %v %v, want it unread", at, reads, err)
+		}
+	}
+	for _, at := range []string{filepath.Join(dir, "missing"), filepath.Join(dir, "missing", "sessions")} {
+		if reads, err := Records(at); err != nil || reads != nil {
+			t.Errorf("%s: %v %v, want no sessions", at, reads, err)
+		}
 	}
 }

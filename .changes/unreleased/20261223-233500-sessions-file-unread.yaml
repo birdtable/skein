@@ -1,0 +1,3 @@
+body: |-
+  - Fixed on Windows: where Claude's sessions folder is a file, or lies below one, skein says the sessions could not be read. It said there were none, so a running agent could read as stopped.
+time: 2026-12-23T23:35:00Z

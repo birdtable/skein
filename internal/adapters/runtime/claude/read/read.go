@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/nowait"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -48,12 +49,18 @@ const MaxRecord = 64 << 10
 
 // Records reads every <pid>.json in dir, newest pid order not implied. A
 // missing dir is no sessions, not an error: Claude makes it on its first run.
+// One that is a file, or lies below one, was not read and is an error: Windows
+// answers "not there" for it too, so the folders above are asked.
 // Files that are not <pid>.json, such as the .key files beside them, are not
 // opened.
 func Records(dir string) ([]spec.SessionRead, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		// Nearest stops at a file on its way up; what it looks for is no matter
+		if _, err = confine.Nearest(dir, filepath.Base(dir), ""); err == nil || errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
 	}
 	if err != nil {
 		return nil, err
