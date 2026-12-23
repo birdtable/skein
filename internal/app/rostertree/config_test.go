@@ -150,7 +150,7 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 	cases := []struct {
 		file, body, want string
 	}{
-		{"kinds/builder.toml", "denny = [\"Bash(rm*)\"]\n", "kinds/builder.toml:1: denny is not a key skein knows (expected a top-level key). Did you mean deny?"},
+		{"kinds/builder.toml", "denny = [\"Bash(rm*)\"]\n", "kinds/builder.toml:1: denny is not a key skein knows (expected a key of a kind's file). Did you mean deny?"},
 		{"skein.toml", roster + "[defaults]\nalow = [\"Bash(go*)\"]\n", "skein.toml:11: alow is not a key skein knows (expected a key of [defaults]). Did you mean allow?"},
 		{"kinds/builder.toml", "[runtime.claude]\nsandbox_mod = \"x\"\n", "kinds/builder.toml:2: sandbox_mod is not a key of [runtime.claude]"},
 		{"machine.toml", "[defaults]\nmcp_dney = [\"x\"]\n", "machine.toml:2: mcp_dney is not a key skein knows (expected a key of [defaults]). Did you mean mcp_deny?"},
@@ -198,8 +198,8 @@ func TestAnUnknownKeyIsAWarningOutsideTheSecurityClass(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"}
 	for _, c := range []struct{ file, body, want string }{
-		{"kinds/builder.toml", "moddel = \"opus\"\n", "kinds/builder.toml:1: moddel is not a key skein knows (expected a top-level key). Did you mean model?"},
-		{"agents/builder-2.toml", "\ncontxt = 200_000\n", "agents/builder-2.toml:2: contxt is not a key skein knows (expected a top-level key). Did you mean context?"},
+		{"kinds/builder.toml", "moddel = \"opus\"\n", "kinds/builder.toml:1: moddel is not a key skein knows (expected a key of a kind's file). Did you mean model?"},
+		{"agents/builder-2.toml", "\ncontxt = 200_000\n", "agents/builder-2.toml:2: contxt is not a key skein knows (expected a key of an agent's file). Did you mean context?"},
 		{"skein.toml", roster + "[defaults]\nmoddel = \"opus\"\n", "skein.toml:11: moddel is not a key skein knows (expected a key of [defaults]). Did you mean model?"},
 		{"kinds/builder.toml", "[runtime.claude]\nremote_contrl = true\n", "kinds/builder.toml:2: remote_contrl is not a key of [runtime.claude]. Did you mean remote_control?"},
 		{"skein.toml", "capp = 3\n" + roster, "skein.toml:1: capp is not a key skein knows (expected a top-level key). Did you mean cap?"},

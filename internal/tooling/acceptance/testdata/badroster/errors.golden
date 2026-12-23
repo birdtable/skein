@@ -20,7 +20,7 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: kinds/builder.toml:1: modell is not a key skein knows (expected a top-level key). Did you mean model?
+warning: kinds/builder.toml:1: modell is not a key skein knows (expected a key of a kind's file). Did you mean model?
 warning: kinds/lead.toml:2: idle_timeout = never does not stop pausing: a start short of room can pause shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 3. misspelt key in an agent (agents/web-builder.toml)
 exit 0
@@ -32,7 +32,7 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: agents/web-builder.toml:1: contxt is not a key skein knows (expected a top-level key). Did you mean context?
+warning: agents/web-builder.toml:1: contxt is not a key skein knows (expected a key of an agent's file). Did you mean context?
 warning: kinds/lead.toml:2: idle_timeout = never does not stop pausing: a start short of room can pause shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 4. misspelt key in machine.toml (xdg/skein/machine.toml)
 exit 0

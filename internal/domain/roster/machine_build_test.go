@@ -133,6 +133,8 @@ func TestAnUnknownMachineKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		"[accounts]\nhomes = []\nthreshold = 9\n": "machine.toml:3: accounts.threshold is not a key skein knows (expected a key of [accounts])",
 		// A warned key beside a refused one: the refusal names only its own.
 		"capp = 2\nlockd = [\"cap\"]\n": "machine.toml:2: lockd is not a key skein knows (expected a top-level key)",
+		// a number skein can't hold, under a key it does not know: refused, not warned of
+		"[future]\nx = 1e999\n": "machine.toml:2: unable to parse float: strconv.ParseFloat: parsing \"1e999\": value out of range",
 		// under [runtimes] too, a guard's name is not read past
 		"runtimes.deny = [\"x\"]\n":  "machine.toml:1: runtimes.deny is not a key skein knows (expected a top-level key)",
 		"runtimes.claud = \"2.1\"\n": "machine.toml:1: runtimes.claud is not a key skein knows (expected a top-level key)",

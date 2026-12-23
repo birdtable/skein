@@ -420,7 +420,7 @@ func (t *Tree) placed(k string, s *File, prefix string, line int) (def Key, read
 		return Key{}, false, ""
 	}
 	if !ok || !slices.Contains(def.Levels, s.Level) {
-		return Key{}, false, t.misplaced(k, tableAt(prefix), def, ok, s.Level, s.Name)
+		return Key{}, false, t.misplaced(k, tableAt(prefix, s.Level), def, ok, s.Level, s.Name)
 	}
 	return def, true, ""
 }
@@ -451,7 +451,7 @@ func (t *Tree) unknownKey(k string, known bool, lv Level, s *File, prefix string
 	if keyclass.Refused(strings.Split(prefix+k, "."), nearKey(k, lv)) {
 		return Warning{}, false
 	}
-	return Warning{File: s.Show, Line: line, Msg: t.misplaced(k, tableAt(prefix), Key{}, false, lv, "")}, true
+	return Warning{File: s.Show, Line: line, Msg: t.misplaced(k, tableAt(prefix, lv), Key{}, false, lv, "")}, true
 }
 
 // nearKey is the key k likely meant at level lv, "" for none: a setting,
@@ -468,16 +468,23 @@ func nearKey(k string, lv Level) string {
 	return nearest.Name(k, names)
 }
 
-// tableAt is the header of the table whose keys' paths begin with prefix, ""
-// for a file's top level.
-func tableAt(prefix string) string {
-	if prefix == "" {
+// tableAt is the header of the table whose keys' paths begin with prefix. A
+// kind's and an agent's file is one table, so its top level is told as the
+// file it is; another file's is "".
+func tableAt(prefix string, lv Level) string {
+	switch {
+	case prefix != "":
+	case lv == LevelKind:
+		return "a kind's file"
+	case lv == LevelAgent:
+		return "an agent's file"
+	default:
 		return ""
 	}
 	return header(strings.TrimSuffix(prefix, "."), false)
 }
 
-// misplaced says what is wrong with a key of table, its header, that a level
+// misplaced says what is wrong with a key of table, as tableAt names it, that a level
 // does not take, and where it goes.
 func (t *Tree) misplaced(k, table string, def Key, known bool, lv Level, owner string) string {
 	kindFile := KindsDir + "/<kind>.toml"

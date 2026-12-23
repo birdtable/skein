@@ -16,7 +16,8 @@ import (
 )
 
 // unknownKey says key is none skein knows. table is the table it is in, as
-// the file writes its header, "" for a file's top level, and near the known
+// the file writes its header, or the kind of file whose top level it is, ""
+// where that is no table of its own, and near the known
 // key it likely meant, "" for none.
 func unknownKey(key, table, near string) string {
 	want := "a top-level key"
