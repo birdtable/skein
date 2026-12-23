@@ -1115,6 +1115,7 @@ func engineCmd() *cobra.Command {
 	stop.PreRunE = func(c *cobra.Command, _ []string) error { o.Yes = is(c, flagYes); return nil }
 	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.EngineRestart, "Restart the Engine; never touches agents", cmd.EngineRestart))
+	c.AddCommand(engineVerb(names.EngineProfile, "Write the Engine's CPU and memory use over 30 s to files", cmd.EngineProfile))
 	var follow bool
 	logs := &cobra.Command{
 		Use:     names.Last(names.EngineLogs),

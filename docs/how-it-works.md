@@ -371,6 +371,7 @@ by the line and not by the file's mtime.
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |
+| the Engine's profiles | `engine/profiles`, a folder for each `skein engine profile`, the newest five kept; no rule, prompt, message, config text or credential is in one |
 
 ## Root and credentials
 
