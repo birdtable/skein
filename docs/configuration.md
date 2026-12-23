@@ -812,6 +812,11 @@ round starts on:
   continue, or the end of your focus on it;
 - a working agent unheard for `silence_read`.
 
+An agent whose own `skein job` holds or waits for a slot is not idle: no
+`idle_timeout` stands it down and no waiting start pauses it, and its idle time
+counts from when its last job let its slot go. A job's slots that could not be
+read keep it up too, said so.
+
 A round started by one agent's session, process, ledger line or time reads that agent
 alone: its session in the launcher, its status and its folder. The rest of
 the plan is made from the last read of the whole fleet, and an agent the

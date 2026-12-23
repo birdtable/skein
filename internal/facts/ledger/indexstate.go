@@ -56,6 +56,7 @@ type AgentFolds struct {
 	HasReason  bool        `json:"has_reason,omitempty"`  // since its last start or resume (Apply's deps)
 	Holding    bool        `json:"holding,omitempty"`     // Holding: whether a hold stands,
 	HoldReason string      `json:"hold_reason,omitempty"` // and its last queue line's reason
+	JobEnded   time.Time   `json:"job_ended,omitzero"`    // JobEnded
 }
 
 // State is x as another process starts from it, and whether it has one: an

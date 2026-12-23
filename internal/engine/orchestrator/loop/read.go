@@ -42,6 +42,9 @@ type Seen struct {
 	// Busy is plan.Observed's.
 	Busy      bool
 	IdleSince time.Time
+	// Job and JobEnded are plan.Observed's.
+	Job      string
+	JobEnded time.Time
 }
 
 // A Listing is the runtime's sessions as read, and each roster agent's state
@@ -308,6 +311,7 @@ func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr
 		o.BoundRuns = a.BoundRuns
 		o.AdoptedDown = a.AdoptedDown
 		o.IdleSince, o.Busy = a.IdleSince, a.Busy
+		o.Job, o.JobEnded = a.Job, a.JobEnded
 		o.Limited = strings.HasPrefix(a.Note, contract.LimitPrefix)
 		if s, err := h.StandDown(a.Name); err == nil {
 			c.StandingDown(&o, s)
