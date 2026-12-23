@@ -256,7 +256,8 @@ Two rows of the table are for tests alone:
 
 `filepath.Separator` is a hit only where it is compared with a fixed character, since that asks which
 system this is. Splitting, joining and trimming a path with it are fine. The check follows it one
-step into a function it is given to, and no further.
+step into a function it is given to, and no further. A place it misses that you know of gets a row
+with a count of 0, which allows nothing and says why the check can't see it.
 
 In a test, take `clitest`'s environment for a run of skein, `enginetest` for one with an Engine, and
 put a path or a line that is only read under `testdata`, which the scan skips. After a merge, `git

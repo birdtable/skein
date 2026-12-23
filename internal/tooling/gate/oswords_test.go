@@ -207,6 +207,9 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		{"a file that is gone", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1"), ""), nil, "p/b.go path-etc has a row and nothing"},
 		{"two rows", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1")+row("p/a.go", "1"), ""), nil, "has two rows"},
 		{"a test file with no row", map[string]string{"p/a_test.go": one}, lists(etc, "", ""), nil, "in a test: clitest's environment for a run of skein, enginetest"},
+		{"places the check can't see", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "0")+row("p/a.go", "1")+row("p/a.go", "0"), ""), lists(etc, row("p/a.go", "1"), ""), ""},
+		{"a row of 0 allows nothing", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "0"), ""), nil, "its row allows 0"},
+		{"a row of 0 for a file that is gone", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "0"), ""), nil, "p/b.go path-etc has a row of 0 and the file is gone"},
 		{"as the base has it", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), ""},
 		{"fallen", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1"), ""), lists(etc, row("p/a.go", "2")+row("p/b.go", "1"), ""), ""},
 		{"a count that rose", map[string]string{"p/a.go": two}, lists(etc, row("p/a.go", "2"), ""), lists(etc, row("p/a.go", "1"), ""), "says 2 and the list at the merge base 1"},
@@ -245,5 +248,26 @@ func TestTheTreeIsWithinItsOSLists(t *testing.T) {
 	var out bytes.Buffer
 	if code := oswords(osTree(), isolate.TempDir(t), "", strings.NewReader(files), &lines{w: &out}, &lines{w: &out}); code != 0 {
 		t.Errorf("%s\nafter a merge: git ls-files '*.go' | go run ./internal/tooling/gate oswords -write", out.String())
+	}
+}
+
+// oswords -write keeps the rows of 0, which no hit of the scan's would bring back, each once and in
+// its place.
+func TestTheOSListIsWrittenWithThePlacesItCannotSee(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	rows := "# head\np/a.go path-etc 0 - one\np/a.go path-etc 0 - two\np/a.go path-etc 5 - why\np/b.go path-etc 0 - three\n"
+	for p, text := range map[string]string{
+		"p/a.go": "package p\n\nvar a = \"/zz/x\"\n", "p/b.go": "package p\n", osListFile: rows, osTestsFile: "# tests\n",
+		osTableFile: "path-etc | path | /zz | rooted | - | why | use\n",
+	} {
+		write(t, root, p, text)
+	}
+	var out bytes.Buffer
+	if code := oswords(root, "", "-write", strings.NewReader("p/a.go\np/b.go\n"), &lines{w: &out}, &lines{w: &out}); code != 0 {
+		t.Fatalf("exit %d: %s", code, out.String())
+	}
+	if got, want := textOf(t, filepath.Join(root, filepath.FromSlash(osListFile))), strings.Replace(rows, " 5 ", " 1 ", 1); got != want {
+		t.Errorf("the list is written as\n%s\nwant\n%s", got, want)
 	}
 }

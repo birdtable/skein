@@ -21,7 +21,8 @@ import (
 // An osKey is what a row is for: a file and a word's id, "" for all of a test file's words.
 type osKey struct{ file, id string }
 
-// osRow is a row of the first list: "<file> <id> <count> <ticket or -> <what removes it>".
+// osRow is a row of the first list: "<file> <id> <count> <ticket or -> <what removes it>". A count of 0
+// is a place a person found and the scan can't see: it allows nothing, and a file may have several.
 type osRow struct {
 	key   osKey
 	count int
@@ -37,8 +38,8 @@ func osRows(text []byte) ([]osRow, error) {
 			return fmt.Errorf("is not \"<file> <id> <count> <ticket or -> <what removes it>\"")
 		}
 		n, err := strconv.Atoi(f[2])
-		if err != nil || n < 1 {
-			return fmt.Errorf("has no count above 0")
+		if err != nil || n < 0 {
+			return fmt.Errorf("has no count")
 		}
 		out = append(out, osRow{osKey{f[0], f[1]}, n, f[3] + " " + f[4]})
 		return nil
@@ -76,9 +77,10 @@ func osLines(text []byte, read func(string) error) error {
 
 // An osGate is the table and the two lists, at HEAD or at the merge base.
 type osGate struct {
-	table []osWord
-	rows  []osRow // the first list's
-	tests []osRow // the second's
+	table  []osWord
+	rows   []osRow // the first list's
+	unseen []osRow // the first list's rows of 0
+	tests  []osRow // the second's
 }
 
 // readOSGate reads the three files' text.
@@ -91,6 +93,12 @@ func readOSGate(table, list, tests []byte) (osGate, error) {
 	if g.rows, err = osRows(list); err != nil {
 		return g, fmt.Errorf("the list: %w", err)
 	}
+	for _, r := range g.rows {
+		if r.count == 0 {
+			g.unseen = append(g.unseen, r)
+		}
+	}
+	g.rows = slices.DeleteFunc(g.rows, func(r osRow) bool { return r.count == 0 })
 	if g.tests, err = osCounts(tests); err != nil {
 		return g, fmt.Errorf("the tests' list: %w", err)
 	}
@@ -313,6 +321,11 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 	}
 	found := osFound(hits)
 	bad := g.problems(found)
+	for _, r := range g.unseen {
+		if !slices.Contains(files, r.key.file) {
+			bad = append(bad, r.key.String()+" has a row of 0 and the file is gone: take the row off")
+		}
+	}
 	was, has, err := osGateAt(base)
 	if err != nil {
 		return fail(fmt.Errorf("at the merge base: %w", err))
@@ -330,7 +343,7 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 		o.f("oswords: what a system alone knows belongs to a platform library (arch.ports.24): docs/testing.md, \"What a system alone knows\"\n")
 		return 1
 	}
-	o.f("oswords: %d Go files read; %d rows and %d test files' counts are exact, %s\n", len(files), len(g.rows), len(g.tests), held)
+	o.f("oswords: %d Go files read; %d rows and %d test files' counts are exact, %s; %d places it can't see are listed\n", len(files), len(g.rows), len(g.tests), held, len(g.unseen))
 	return 0
 }
 
@@ -351,7 +364,20 @@ func osWrite(root string, g osGate, found map[osKey][]osHit, o, e *lines) int {
 		head, _ := listHead(old)
 		b.WriteString(head)
 	}
-	for _, k := range sortedKeys(found) {
+	keys := map[osKey][]osHit{}
+	maps.Copy(keys, found)
+	for _, r := range g.unseen {
+		keys[r.key] = found[r.key]
+	}
+	for _, k := range sortedKeys(keys) {
+		for _, r := range g.unseen {
+			if r.key == k {
+				text[osListFile].WriteString(k.file + " " + k.id + " 0 " + r.rest + "\n")
+			}
+		}
+		if len(found[k]) == 0 {
+			continue
+		}
 		n := strconv.Itoa(len(found[k]))
 		if k.id == "" {
 			text[osTestsFile].WriteString(n + " " + k.file + "\n")
