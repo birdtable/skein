@@ -89,6 +89,12 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 that old. `skein doctor` says how old each database's newest copy is and which file it is, or
 that no backup is set.
 
+**Folders others can write.** A session takes its umask from the tmux server or the shell that hosts it, and
+0002, common on Debian, would leave each file an agent makes writable by its group. So an agent's command starts through
+`umask g-w,o-w`, which only takes rights away: a stricter umask stays. A clone or a worktree skein makes itself
+still takes the umask skein runs under. `skein doctor` names each worktree, main clone and state folder its
+group or others can write, with one `chmod` line that mends them all.
+
 **Folders to watch.** `skein doctor` names no tool's cache; `watch` under `[disk]` in machine.toml
 lists the absolute paths of the folders that fill this machine's disk (a Go build cache, a
 browser download folder), and doctor's disk lines size each one, "none at" where it is not

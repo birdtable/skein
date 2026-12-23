@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // landingKey holds, in the context a Command is done in, what tells the
@@ -42,7 +43,7 @@ func landing(ctx context.Context, cmds spec.EngineCommands, id string) (context.
 		next <- so
 	}
 	ended := make(chan struct{})
-	go func() {
+	step.Go(ctx, func() {
 		defer close(ended)
 		for {
 			select {
@@ -52,7 +53,7 @@ func landing(ctx context.Context, cmds spec.EngineCommands, id string) (context.
 				return
 			}
 		}
-	}()
+	})
 	return context.WithValue(ctx, landingKey{}, tell), func() {
 		stop()
 		<-ended

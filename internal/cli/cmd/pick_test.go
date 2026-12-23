@@ -18,13 +18,13 @@ import (
 // What it costs when this fails: a picker nobody can answer hangs a script,
 // or a person is sent to retype a project name the machine already knows.
 func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
-	state := t.TempDir()
+	state := isolate.TempDir(t)
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_AGENT", "")
-	t.Chdir(t.TempDir())
+	t.Chdir(isolate.TempDir(t))
 	for _, n := range []string{"acme", "zeta"} {
 		if _, err := registry.Register(envDirs(t), n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
 			t.Fatal(err)
@@ -57,10 +57,10 @@ func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 // What it costs when this fails: a person who names a fleet in an agent's
 // session starts or stops another fleet's agents.
 func TestTheFleetIsNamedByTheEnvironment(t *testing.T) {
-	state := t.TempDir()
+	state := isolate.TempDir(t)
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("SKEIN_FILE", "")
-	t.Chdir(t.TempDir())
+	t.Chdir(isolate.TempDir(t))
 	for _, n := range []string{"acme", "zeta"} {
 		if _, err := registry.Register(envDirs(t), n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
 			t.Fatal(err)
@@ -125,13 +125,13 @@ func TestNoInputAsksNobody(t *testing.T) {
 // What it costs when this fails: an agent that ran a skein command from the
 // wrong folder hangs on "Which project?" until it is killed.
 func TestAnAgentsSessionIsNeverAskedWhichProject(t *testing.T) {
-	state := t.TempDir()
+	state := isolate.TempDir(t)
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_AGENT", "builder-2")
-	t.Chdir(t.TempDir())
+	t.Chdir(isolate.TempDir(t))
 	for _, n := range []string{"acme", "zeta"} {
 		if _, err := registry.Register(envDirs(t), n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
 			t.Fatal(err)

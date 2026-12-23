@@ -66,7 +66,7 @@ func TestTmuxHostsTheCommandAndLabelsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"tmux new-session -d -s acme_builder-2 -c /w/builder-2 -e SKEIN_AGENT=builder-2 -e SKEIN_PROJECT=acme -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT -u CLAUDE_CONFIG_DIR claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110 -- 'Pick up your next ticket.'",
+		"tmux new-session -d -s acme_builder-2 -c /w/builder-2 -e SKEIN_AGENT=builder-2 -e SKEIN_PROJECT=acme -- env -u SKEIN_ENGINE_FLEET -u SKEIN_WATCH_UNIT -u CLAUDE_CONFIG_DIR sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110 -- 'Pick up your next ticket.'",
 		"tmux set-option -t '=acme_builder-2:' @skein-project acme",
 		"tmux set-option -t '=acme_builder-2:' @skein-agent builder-2",
 		"tmux set-option -t '=acme_builder-2:' remain-on-exit on",
