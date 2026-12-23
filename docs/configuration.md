@@ -723,7 +723,8 @@ A deny rule on a skein command's name from before 0.6 still holds: skein adds th
 names the command has now, in what Claude is started with, in the hook's answer and for a `[rules]`
 line. An allow rule gains nothing. `skein fleet check` names both, and `skein fleet start -n` each
 deny, with the file and line to change
-([commands.md](./commands.md#names-06-changed)).
+([commands.md](./commands.md#names-06-changed)). A deny whose `*` also holds a command 0.6 has, such as
+`Bash(skein *park*)`, stays, and what skein prints goes beside it.
 
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file
 (`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an

@@ -244,7 +244,7 @@ func TestADenyOnARetiredCommandRefusesItsNewName(t *testing.T) { //nolint:parall
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(kind, append([]byte("deny = [\"Bash(skein stop*)\", \"Bash(skein release*)\"]\n"), b...), 0o600); err != nil {
+	if err := os.WriteFile(kind, append([]byte("deny = [\"Bash(skein stop*)\", \"Bash(skein release*)\", \"Bash(skein *rename* *)\"]\n"), b...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ cmd, rule string }{
@@ -252,7 +252,9 @@ func TestADenyOnARetiredCommandRefusesItsNewName(t *testing.T) { //nolint:parall
 		{"cd /tmp && skein fleet stop", "Bash(skein stop*), so Bash(skein fleet stop*) too (kinds/builder.toml:1 deny)"},
 		{"skein agent send web --held --apply", "Bash(skein release*), so Bash(skein agent send * --held*) too"},
 		{"skein agent send web hi", ""},
+		{"skein agent rename web api", "Bash(skein *rename* *), so Bash(skein agent rename *) too"},
 		{"skein agent pause web", ""},
+		{"skein agent start web", ""},
 	} {
 		x := newFixture(t, "builder-2", "building")
 		x.d.Load = func(string) (*Project, error) {

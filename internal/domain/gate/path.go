@@ -35,13 +35,17 @@ func Patterns(rules []string, unread error) []string {
 	}
 	out := slices.Clone(builtIn)
 	for _, r := range rules {
-		for _, held := range append([]string{r}, retired.Denied(r)...) {
-			if p, ok := RulePattern(held); ok {
-				out = append(out, p)
-			}
+		if p, ok := RulePattern(r); ok {
+			out = append(out, Held(p)...)
 		}
 	}
 	return out
+}
+
+// Held is every pattern a deny of pattern holds: itself, and what it says
+// under the 0.6 names of the commands it names, as Match reads both.
+func Held(pattern string) []string {
+	return append([]string{pattern}, retired.DeniedWords(pattern)...)
 }
 
 // MatchPath is whether p, a path relative to the repo, matches pattern,

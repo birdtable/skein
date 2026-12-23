@@ -105,7 +105,7 @@ func (e *Effective) holdRenamed() {
 
 // RenamedDenies is a warning for each deny rule, in any file of the tree,
 // that names a command by a name 0.6 retires, at the line of its list: what
-// it holds now, and so what to write there.
+// it holds now, and whether to write that in its place or beside it.
 func (t *Tree) RenamedDenies() []Warning {
 	var out []Warning
 	for _, d := range t.plainDenies() {
@@ -113,7 +113,11 @@ func (t *Tree) RenamedDenies() []Warning {
 		if len(now) == 0 {
 			continue
 		}
-		w := Warning{File: d.File, Line: d.Line, Msg: "deny " + d.Pattern + " names what 0.6 renamed, so skein also denies " + strings.Join(now, ", ") + ": write that in its place"}
+		write := "write that in its place"
+		if !retired.Replaces(d.Pattern, now) { // it names a command 0.6 has too
+			write = "write that beside it, since it also holds commands 0.6 has"
+		}
+		w := Warning{File: d.File, Line: d.Line, Msg: "deny " + d.Pattern + " names what 0.6 renamed, so skein also denies " + strings.Join(now, ", ") + ": " + write}
 		if !slices.Contains(out, w) {
 			out = append(out, w)
 		}

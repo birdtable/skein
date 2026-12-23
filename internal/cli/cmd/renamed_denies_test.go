@@ -71,29 +71,22 @@ func TestADenyOnARetiredNameHoldsItsNewOnes(t *testing.T) {
 		}
 		checked++
 		old := "skein " + named.Replace(r.Old)
-		for _, form := range []string{"*", " *", ""} {
-			rule := `["Bash(` + old + form + `)"]`
-			_, deny := harnessRules(t, "deny = "+rule+"\n")
-			if !ruled(deny, old) {
-				t.Errorf("%s denies %q no more", rule, old)
+		// where else a * may stand: retired's TestADenyHoldsTheNewNameWhereverItsStarStands
+		rule := "Bash(" + old + "*)"
+		allow, deny := harnessRules(t, `allow = ["`+rule+`"]`+"\n"+`deny = ["`+rule+`"]`+"\n")
+		lines := []string{old}
+		for _, now := range []string{r.New, r.Also} {
+			if now != "" {
+				lines = append(lines, "skein "+named.Replace(now), "skein "+named.Replace(now)+" --apply")
 			}
-			for _, now := range []string{r.New, r.Also} {
-				if now == "" {
-					continue
-				}
-				lines := []string{"skein " + named.Replace(now)}
-				if form != "" {
-					lines = append(lines, lines[0]+" --apply")
-				}
-				for _, l := range lines {
-					if !ruled(deny, l) {
-						t.Errorf("deny %s: %q runs, of %q", rule, l, deny)
-					}
-				}
+		}
+		for _, l := range lines {
+			if !ruled(deny, l) {
+				t.Errorf("deny %s: %q runs, of %q", rule, l, deny)
 			}
-			if allow, _ := harnessRules(t, "allow = "+rule+"\n"); !slices.Equal(allow, []string{"Bash(" + old + form + ")"}) {
-				t.Errorf("allow %s grew to %q", rule, allow)
-			}
+		}
+		if !slices.Equal(allow, []string{rule}) {
+			t.Errorf("allow %s grew to %q", rule, allow)
 		}
 	}
 	if checked < 40 {
@@ -156,10 +149,13 @@ func TestADenyOnARetiredNameHoldsNoMoreThanItsOwn(t *testing.T) {
 func TestCheckAndAStartNameADenyOnARetiredName(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newAsleepProject(t)
 	kind := filepath.Join(filepath.Dir(p.file), "agents", "builder.toml")
-	writeFile(t, kind, "allow = [\"Bash(skein send *)\"]\ndeny = [\"Bash(skein stop*)\"]\n")
-	want := "agents/builder.toml:2: deny Bash(skein stop*) names what 0.6 renamed, so skein also denies Bash(skein agent stop*), Bash(skein fleet stop*)"
+	writeFile(t, kind, "allow = [\"Bash(skein send *)\"]\ndeny = [\"Bash(skein stop*)\", \"Bash(skein *park*)\", \"Bash(skein team list)\"]\n")
+	want := "agents/builder.toml:2: deny Bash(skein stop*) names what 0.6 renamed, so skein also denies Bash(skein agent stop*), Bash(skein fleet stop*): write that in its place"
 	out, _ := capture(t, func() int { return Check(p.file) })
 	says(t, "check", out, want, "agents/builder.toml:1", "skein send: now skein agent send")
+	if strings.Contains(out, "deny Bash(skein team list") {
+		t.Errorf("a command 0.6 has is said to be renamed:\n%s", out)
+	}
 	if strings.Contains(out, "deny Bash(skein send") || strings.Contains(out, "Bash(skein agent send") {
 		t.Errorf("an allow rule is given its new name:\n%s", out)
 	}
