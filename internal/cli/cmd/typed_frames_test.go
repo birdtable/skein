@@ -90,7 +90,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		AnswerFirst(t.Context(), envDirs(t), ask, p.file)
 	}
 
-	t.Run("a fleet at rest", func(t *testing.T) {
+	t.Run("a fleet at rest", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		shop := newProject(t, strings.Replace(asleepRoster, `project = "acme"`, `project = "shop"`, 1))
 		var rests []AgentStatus
 		for i, a := range pageAgents(30, contract.Exited) {
@@ -119,23 +119,23 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	swap(t, &launchd, func() spec.Service { return &fakeEngineUnit{} })
 	done := func(verb, name string) spec.EngineAction { return did(verb, name, spec.EngineActionDone, "") }
-	t.Run("a fleet start", func(t *testing.T) {
+	t.Run("a fleet start", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		typedFrame(t, "8.1", "skein fleet start", func() int {
 			ask.Counts = true
 			count("")
-			return startPlays(t, 13, true, 0, heldEnding(3, 10), []string{"the disk is nearly full", "memory is low"}, done("resumed", "hub"), done("started", "steward"), done("started", "e2e"))
+			return startPlays(t, played{13, true}, 0, heldEnding(3, 10), []string{"the disk is nearly full", "memory is low"}, done("resumed", "hub"), done("started", "steward"), done("started", "e2e"))
 		})
 	})
-	t.Run("a fleet start whose lead fails", func(t *testing.T) {
+	t.Run("a fleet start whose lead fails", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		typedFrame(t, "8.2", "skein fleet start", func() int {
 			count("")
-			return startPlays(t, 13, true, ending.Code(ending.Failed), applyFailed(1, 0, 0, []string{"hub"}), nil,
+			return startPlays(t, played{13, true}, ending.Code(ending.Failed), applyFailed(1, 0, 0, []string{"hub"}), nil,
 				did("queued", "e2e", spec.EngineActionRefused, "hub is not up"), did("failed", "hub", spec.EngineActionFailed, "skein waited 30 s for the Engine"), done("started", "steward"))
 		})
 	})
 
 	ask.Counts = false
-	t.Run("a start at the share", func(t *testing.T) {
+	t.Run("a start at the share", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		pageCounts(t, "acme", append(pageFleet(), AgentStatus{Name: "api-lead", State: string(contract.Exited)}))
 		idle := func(d time.Duration) plan.Observed {
 			return plan.Observed{Held: true, State: contract.Idle, IdleSince: now.Add(-d)}
@@ -152,7 +152,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 			return queuedStart(t.Context(), fl, plan.Action{Do: plan.Queued, Agent: "api-lead", Guard: guard.NameCap, Reason: "cap 6 reached", Verdicts: []guardcontract.Verdict{full}}, "")
 		})
 	})
-	t.Run("a start of one that runs", func(t *testing.T) {
+	t.Run("a start of one that runs", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		pageCounts(t, "acme", pageFleet())
 		p.fake.Hold("acme", "hub")
 		p.session(t, map[string]string{"hub": "busy"})
@@ -161,7 +161,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 			return Start(StartOptions{File: p.file, Name: "hub"})
 		})
 	})
-	t.Run("a stop that would lose work", func(t *testing.T) {
+	t.Run("a stop that would lose work", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		pageCounts(t, "acme", pageFleet())
 		typedFrame(t, "8.6", "skein agent stop web-builder", func() int {
 			count("")

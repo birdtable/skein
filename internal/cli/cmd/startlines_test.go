@@ -17,16 +17,22 @@ import (
 // Engine answers with acts, one more each time, and closes on e with code.
 func startSaid(t *testing.T, code int, e ui.Ending, warnings []string, acts ...spec.EngineAction) string {
 	t.Helper()
-	out, got := capture(t, func() int { return startPlays(t, 3, false, code, e, warnings, acts...) })
+	out, got := capture(t, func() int { return startPlays(t, played{size: 3}, code, e, warnings, acts...) })
 	if got != code {
 		t.Errorf("exit %d, want %d", got, code)
 	}
 	return out
 }
 
-// startPlays says that start in a fleet of size agents, with the Engine's row
-// where engine is set, and gives its exit code.
-func startPlays(t *testing.T, size int, engine bool, code int, e ui.Ending, warnings []string, acts ...spec.EngineAction) int {
+// played is the fleet a start is played in: its size, and whether the Engine's
+// row is said.
+type played struct {
+	size   int
+	engine bool
+}
+
+// startPlays says that start in the fleet in, and gives its exit code.
+func startPlays(t *testing.T, in played, code int, e ui.Ending, warnings []string, acts ...spec.EngineAction) int {
 	t.Helper()
 	was := ui.SwapOutcomes(nil)
 	t.Cleanup(func() { ui.SwapOutcomes(was) })
@@ -39,14 +45,14 @@ func startPlays(t *testing.T, size int, engine bool, code int, e ui.Ending, warn
 	fl := &crew{}
 	fl.Roster = &formation.Formation{Project: "acme"}
 	fl.Agents = []plan.Agent{{Name: "hub"}, {Name: "steward", Parent: "hub"}, {Name: "e2e", Parent: "hub"}}
-	for i := len(fl.Agents); i < size; i++ {
+	for i := len(fl.Agents); i < in.size; i++ {
 		fl.Agents = append(fl.Agents, plan.Agent{Name: "b-" + strconv.Itoa(i), Parent: "hub"})
 	}
 	p := plan.Plan{Project: "acme", Warnings: warnings, Actions: []plan.Action{
 		{Do: plan.Resume, Agent: "hub"}, {Do: plan.Start, Agent: "steward"}, {Do: plan.Wait, Agent: "e2e"},
 	}}
 	s := startingLines(fl, p)
-	if engine {
+	if in.engine {
 		s.engine(t.Context())
 	}
 	d := sayingLanded(g, s)
