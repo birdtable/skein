@@ -381,6 +381,36 @@ func TestAHeldWorkerRunsAgainOnceItsFleetIsKept(t *testing.T) {
 	until(t, s, read, "tidy's worker run again, and held again", func() bool { return ran.of("tidy") == 4 && s.count("held since") == 2 })
 }
 
+// A kept fleet's worker held after its ends runs again once the fleet is
+// handed over again, which skein fleet start does.
+//
+// What it costs when this fails: a person starts a stopped fleet, is told it
+// started, and its queued agents wait for good.
+func TestAHeldWorkerRunsAgainOnceItsFleetIsHandedOverAgain(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	var ran runs
+	tidy := fleetIn(t, dir, "tidy")
+	tidy.Kept = true
+	var handed atomic.Int64
+	read := make(chan struct{}, 1)
+	s := newSaid()
+	c := looping(ran.dies, func() ([]spec.Fleet, error) {
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		f := tidy
+		f.Handed = int(handed.Load())
+		return []spec.Fleet{f}, nil
+	}, s)
+	c.Most, c.Window = 2, time.Hour
+	inBackground(t, c)
+	until(t, s, read, "tidy's worker held", func() bool { return s.count("held since") == 1 })
+	handed.Add(1)
+	until(t, s, read, "tidy's worker run again, and held again", func() bool { return ran.of("tidy") == 4 && s.count("held since") == 2 })
+}
+
 // A fleet's worker that ends at every start runs again after a pause that
 // doubles with each end in the window, and once it has ended Most times
 // in the window it is held, said once, and not run again before Run ends.

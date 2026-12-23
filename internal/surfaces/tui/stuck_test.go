@@ -27,11 +27,11 @@ func stuckAcme(ends int) World {
 // Where skein has stopped starting a fleet's queued agents, its overview says
 // so first, with how many times it ended, and the row that starts the fleet is
 // selected, with the exact command and that it touches every fleet. ↵ runs
-// that once, and the panel says how it ended.
+// that once, and the panel says how it ended. The row touches this fleet alone.
 //
 // What it costs when this fails: agents stay queued for good while the app
 // says they start by themselves, or ↵ restarts the Engine under every fleet
-// with nobody told.
+// where a fleet start would do.
 func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	t.Parallel()
 	h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up again"}, {Says: "no answer in 10 s"}}}
@@ -60,7 +60,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
 	uitest.Golden(t, "stuck-80", f)
-	for _, want := range []string{"Queued agents won't start by themselves: this fleet's ended 5 times.", "▌› Start acme", "$ skein engine restart", "of every fleet", "↵  start"} {
+	for _, want := range []string{"Queued agents won't start by themselves: this fleet's ended 5 times.", "▌› Start acme", "$ skein fleet start", "↵  start"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the overview lacks %q:\n%s", want, f)
 		}
@@ -76,7 +76,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 		t.Errorf("the start under way is not said:\n%s", f)
 	}
 	m.Update(answered(run))
-	if !slices.Equal(h.ran, []string{"engine restart"}) {
+	if !slices.Equal(h.ran, []string{"fleet start"}) {
 		t.Errorf("↵ ran %q", h.ran)
 	}
 	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "The Engine is up again.") || strings.Contains(f, "Start acme") {
@@ -93,8 +93,8 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 // and skein starts none. With no agent queued, a fleet it keeps, or one unread, the overview
 // has no such row, and an unread one is never said to start by itself (R5).
 //
-// What it costs when this fails: a healthy fleet offers a restart of the
-// Engine, or an unread state is told as a good one.
+// What it costs when this fails: a healthy fleet offers a start it does not
+// need, or an unread state is told as a good one.
 func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 	t.Parallel()
 	draw := func(change func(*Fleet), look func(*World)) string {

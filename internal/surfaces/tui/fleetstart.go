@@ -45,8 +45,7 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 		}
 		return fleetStart{
 			why:  "Queued agents won't start by themselves: this fleet's ended " + times + ".",
-			line: names.Argv(names.EngineRestart), // a stopped fleet starts again only with the Engine
-			also: "It restarts the Engine, which starts the queued agents of every fleet.",
+			line: up(),
 		}, true
 	case f.Queued > 0 && f.Keeps == KeepsNot:
 		return fleetStart{
