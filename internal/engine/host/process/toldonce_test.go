@@ -102,7 +102,7 @@ func TestALeadThatRunsIsToldOnceThatItsFleetIsNotKept(t *testing.T) {
 	}
 	p.rounds(t, e, 5*time.Minute)
 	p.rounds(t, p.engine(t), 10*time.Minute)
-	if n := p.box["hub"]; len(n) != 1 || !strings.Contains(n[0].Text, "isn't keeping acme") || !strings.Contains(n[0].Text, "up --watch") {
+	if n := p.box["hub"]; len(n) != 1 || !strings.Contains(n[0].Text, "isn't looking after acme") || !strings.Contains(n[0].Text, "fleet start") {
 		t.Fatalf("hub is told %+v, want once, with the line that hands the fleet over", n)
 	}
 	if n := p.box["lead"]; len(n) != 0 {
@@ -164,7 +164,7 @@ func TestAFleetThatCantBeOwnedSaysWhy(t *testing.T) {
 	}
 	p.fl.dbs["acme"] = p.db // open for the hooks since
 	p.rounds(t, p.engine(t), 5*time.Minute)
-	if n := p.box["hub"]; len(n) != 1 || !strings.Contains(n[0].Text, "can't keep acme") || !strings.Contains(n[0].Text, "the disk is away") {
+	if n := p.box["hub"]; len(n) != 1 || !strings.Contains(n[0].Text, "can't look after acme") || !strings.Contains(n[0].Text, "the disk is away") {
 		t.Errorf("hub is told %+v, want once, with the reason", n)
 	}
 	p.fl.restore([]spec.Fleet{{Name: "acme", File: file}}, t.Logf)

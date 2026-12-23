@@ -40,7 +40,7 @@ func TestEachLineWithARetiredNameIsOneFinding(t *testing.T) {
 		{"a prompt of several lines", "k.toml", "first = \"\"\"\nRun `skein check` first.\n\"\"\"\ny = 'skein up'\n", "2: skein check: now skein fleet check|4: skein up: now skein fleet start"},
 		{"a flag on one of today's commands", "a.md", "`skein agent send hub hi --project acme`\n", "1: skein --project: now --fleet"},
 		{"a variable", "a.md", "Set `SKEIN_PROJECT=acme`.\n", "1: SKEIN_PROJECT: now SKEIN_FLEET"},
-		{"a flag that hands the fleet over", "a.md", "`skein up --apply --watch`, `skein down`\n", "1: skein up --watch: now skein fleet start --watch; skein down: now skein fleet stop, which stands every agent down too"},
+		{"a flag that hands the fleet over", "a.md", "`skein up --apply --watch`, `skein down`\n", "1: skein up --watch: now skein fleet start, which starts what waits or falls from then on; skein down: now skein fleet stop, which stands every agent down too"},
 		{"a noun's old form", "a.md", "`skein team core --lead hub`\n", "1: skein team <team>: now skein team update <team> --lead"},
 	} {
 		if got := strings.Join(found(c.path, c.src), "|"); got != c.want {

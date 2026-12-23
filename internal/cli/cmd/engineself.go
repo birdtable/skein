@@ -119,10 +119,13 @@ func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted
 	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
 	ran, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
 	if err == nil {
-		tell.note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, ran.PID, upWatchLine(), names.Expand(names.Tool+" engine stop"), log))
+		tell.note(fmt.Sprintf("started %s as process %d, and start at login is off: %s turns it on; %s stops it; it logs to %s", engine.Program, ran.PID, enableLine(), names.Expand(names.Tool+" engine stop"), log))
 	}
 	return ran, err
 }
+
+// enableLine is the line that has the Engine start at login.
+func enableLine() string { return names.Tool + " " + names.EngineEnable }
 
 // handUp is hand, where the Engine is down started first (bringUp) and c
 // handed again; one that can't be started is NoWorker with bringUp's
@@ -150,7 +153,7 @@ func looseEngine(ctx context.Context, d paths.Dirs) []string {
 	if EngineDoor == nil || d.State == "" || EngineDoor(d.State).Up(ctx) != nil || keptAtLogin(ctx) {
 		return nil
 	}
-	return []string{engine.Program + " runs, started by a command, not kept up at login: " + upWatchLine() + " keeps it"}
+	return []string{engine.Program + " runs, started by a command, and start at login is off: " + enableLine() + " turns it on"}
 }
 
 // stoppedEngine is doctor's finding while the Engine is down: what doctor
@@ -159,7 +162,7 @@ func stoppedEngine(ctx context.Context, d paths.Dirs) []string {
 	if EngineDoor == nil || d.State == "" || !errors.Is(EngineDoor(d.State).Up(ctx), spec.ErrEngineDown) {
 		return nil
 	}
-	return []string{"the Engine is not running, so its records, the databases' sizes and the fleets it keeps are not read. " + reasons.StartIt()}
+	return []string{"the Engine is not running, so its records, the databases' sizes and the fleets it looks after are not read. " + reasons.StartIt()}
 }
 
 // unitInstalled is whether the Engine's unit is installed; one that can't

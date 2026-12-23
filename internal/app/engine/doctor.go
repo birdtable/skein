@@ -35,20 +35,21 @@ type Doctor struct {
 	EngineErr error
 	// ListErr is the list's, when Find could not read it.
 	ListErr error
-	// Project, the folder of its roster (Folder), the line that has the
-	// Engine keep it (Up), where its logs say why (Why), and the login
-	// service's own limit (Login).
-	Project, Folder, Up, Why, Login string
+	// Project, the folder of its roster (Folder), where its logs say why
+	// (Why), and the login service's own limit (Login).
+	Project, Folder, Why, Login string
 	// Program is the program the Engine's unit runs, "" when unread, and
 	// Installed the Engine's program beside the installed skein, Skein,
 	// named by From.
 	Program, Installed, Skein, From string
+	// Start is the line that starts the Engine.
+	Start string
 	// Setup is the line that moves the Engine's unit to its program.
 	Setup string
 }
 
 // Warnings are doctor's lines for d: the Engine's unit that runs skein itself, as engine run did, the
-// fleet not handed over, the Engine not installed, failed or
+// fleet not handed over, the Engine's installed unit failed or
 // not running, or running another program than the installed skein's
 // Engine; and with
 // none of those, that the Engine runs the watch, with the login service's
@@ -68,17 +69,16 @@ func (d Doctor) Warnings() []string {
 	case d.EngineErr != nil:
 		return append(out, fmt.Sprintf("whether the Engine is loaded could not be read: %v", d.EngineErr))
 	case !job.Installed:
-		return append(out, fmt.Sprintf("%s is not installed: %s is handed to it, and nothing runs its watch, and a reboot brings none back; %s installs it",
-			d.Engine, d.Project, d.Up))
+		return out // start at login is off, and doctor says apart whether the Engine runs
 	case job.Phase == spec.PhaseFailed && job.PID == 0:
-		return append(out, fmt.Sprintf("%s is failed (%s): %s, and %s runs it again", d.Engine, job.Reason, d.Why, d.Up))
+		return append(out, fmt.Sprintf("%s is failed (%s): %s, and %s runs it again", d.Engine, job.Reason, d.Why, d.Start))
 	case job.PID == 0:
-		return append(out, fmt.Sprintf("%s is %s: the Engine does not run, so neither does %s's watch; %s, and %s runs it again", d.Engine, job.Phase, d.Project, d.Why, d.Up))
+		return append(out, fmt.Sprintf("%s is %s: the Engine does not run, so neither does %s's watch; %s, and %s runs it again", d.Engine, job.Phase, d.Project, d.Why, d.Start))
 	}
 	out = append(out, d.Engine+" is running "+d.Project+"'s watch; "+d.Login)
 	if d.Program != "" && d.Program != d.Installed {
 		out = append(out, fmt.Sprintf("%s runs %s, not %s beside the installed skein (named by %s): %s from the installed skein takes it back",
-			d.Engine, d.Program, d.Installed, d.From, d.Up))
+			d.Engine, d.Program, d.Installed, d.From, d.Setup))
 	}
 	return out
 }

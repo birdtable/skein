@@ -19,7 +19,7 @@ import (
 )
 
 // Retry is how long a running session's hook has to take what was put into
-// its inbox before it is nudged again: one round of up --watch, which nudges
+// its inbox before it is nudged again: one round of the fleet's worker, which nudges
 // an idle agent's held notes today.
 const Retry = 30 * time.Second
 

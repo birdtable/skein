@@ -5,7 +5,7 @@ down: each agent declared once in `skein.toml`, started through a launcher (tmux
 Superset), briefed on who it is as it starts, and stopped when it goes idle with its work
 pushed. Claude Code is the only runtime today.
 
-**The CLI starts and stops a roster through tmux or Superset.** `skein fleet start -n`, `skein fleet start` (and `--watch`),
+**The CLI starts and stops a roster through tmux or Superset.** `skein fleet start -n`, `skein fleet start`,
 `skein agent start`, `skein agent run`, `skein agent stop`, `skein agent pause`, `skein agent send`, `skein agent send --held`, `skein fleet init`, `job` and `prune` are built, inside R4's guards; how
 to add to them is [docs/extending.md](./docs/extending.md). tmux and Superset run, one
 fleet can mix them (`launcher` in a kind's or an agent's file, and machine.toml's `[launcher]` over them all on its machine), `claude --bg` is a stub that runs nothing (it says what it would

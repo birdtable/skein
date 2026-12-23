@@ -71,8 +71,8 @@ func engineAnswering(ctx context.Context, t *testing.T, engine, dir string, env 
 }
 
 // The whole way an agent's state takes, with nothing faked on it but tmux
-// and claude: a person's up --apply starts builder in its one round, their
-// up --apply --watch hands the fleet to the running skein-engine, the
+// and claude: a person's fleet start starts builder and hands the fleet to the
+// running skein-engine, the
 // Engine runs the fleet's worker inside itself, whose round reads builder
 // running and puts its row, with the fleet's Orchestrator row, this machine,
 // before it, and the Engine's one writer commits both into the fleet's database, where they are read once the

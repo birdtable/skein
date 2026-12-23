@@ -177,7 +177,7 @@ func TestADenyHoldsTheNewNameHoweverItWritesTheProgram(t *testing.T) {
 		{`SKEIN.EXE stop*`, `SKEIN.EXE agent stop web`},
 		{`skein* down*`, "skein fleet stop --apply"},
 		{`skein* down*`, "skein --fleet acme fleet stop"},
-		{`skein up*--watch*`, "skein fleet start --fleet acme --watch"},
+		{`skein up*--watch*`, "skein fleet start --fleet acme"},
 		{`skein send*hub*`, "skein agent send hub hi"},
 		{`skein --project* stop*`, "skein --fleet acme agent stop web"},
 		{`sk* stop*`, "skein agent stop web"},

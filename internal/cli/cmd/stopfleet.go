@@ -27,7 +27,7 @@ import (
 // StopFleet stands every running agent down, or o.Team's.
 func StopFleet(o StopOptions) int {
 	ctx := rootCtx()
-	fl, code := stopsFleet(ctx, o)
+	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code
 	}
@@ -76,6 +76,7 @@ func StopFleet(o StopOptions) int {
 	}
 	tally := fleetTally{held: hold, dirs: fl.Dirs, closeBy: fl.closeOwn}
 	if code, handed := fl.teamHanded(ctx, agents, teamStop{by: by, again: again, wait: waitOr(o.Wait)}, &tally); handed {
+		fl.letGo(ctx, tally.down)
 		return code
 	}
 	if code := holdStopped(ctx, fl, hold, by); code != 0 {
@@ -111,9 +112,11 @@ func StopFleet(o StopOptions) int {
 	}
 	if con.DryRun() {
 		for _, s := range asking {
+			tally.down = append(tally.down, s.Name)
 			dryStop(ctx, s, fl.World.Observed[s.Name].State.MidTurn())
 			ui.AddOutcome(s.Name, ui.ResultPlanned, "")
 		}
+		fl.letGo(ctx, tally.down)
 		return dryRan(fmt.Sprintf("nothing asked: %s to stand down, %d not running", plural(len(asking), "agent", "agents"), len(gone)))
 	}
 	pending := map[string]stopping{}
@@ -125,7 +128,9 @@ func StopFleet(o StopOptions) int {
 		pending[asking[i].Name] = asking[i]
 	}
 	closeLeavesFirst(ctx, fl, agents, pending, waitOr(o.Wait), &tally)
-	return tally.end(len(gone), again, fl.Roster.Project)
+	code = tally.end(len(gone), again, fl.Roster.Project)
+	fl.letGo(ctx, tally.down)
+	return code
 }
 
 // closeLeavesFirst waits for each pending stand-down to settle and ends it
@@ -293,9 +298,9 @@ func fleetStopLine(o StopOptions) string {
 // holdsOf is the project's stop holds, in its fleet database.
 func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p) }
 
-// holdStopped holds agents down from the plan, by the command by, so a
-// running up --watch leaves them stopped until up or
-// start releases them. A dry run says it would; an apply says what
+// holdStopped holds agents down from the plan, by the command by, so the
+// Engine's rounds leave them stopped until up or start releases
+// them. A dry run says it would; an apply says what
 // it held once the stop's outcome is known (heldNote).
 func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
 	if len(agents) == 0 {
@@ -363,13 +368,19 @@ func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 		}
 		return ending.As(ending.Failed, ui.Die("%s", why))
 	}
-	var stopped, parked []string
+	var stopped, parked, off []string
 	for _, a := range out {
-		if holds[a].Reason == plan.Parked {
+		switch h := holds[a]; {
+		case h.Reason == plan.Parked:
 			parked = append(parked, a)
-		} else {
+		case h.For == plan.NotAsked:
+			off = append(off, a)
+		default:
 			stopped = append(stopped, a)
 		}
+	}
+	if len(off) > 0 {
+		lifted(ctx, "release "+strings.Join(off, ", ")+", off until asked for")
 	}
 	if len(stopped) > 0 {
 		lifted(ctx, "release "+strings.Join(stopped, ", ")+", held down by a stop")

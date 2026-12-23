@@ -61,6 +61,40 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 	}
 }
 
+// An agent nobody asked for is left off by a hold a start of the fleet lifts,
+// with every person's stop and no agent asleep or parked. Written over a
+// person's stop, it leaves the stop.
+//
+// What it costs when this fails: the fleet's start leaves an agent down that no
+// person stopped, or wakes one that is asleep.
+func TestAFleetStartLiftsAnAgentNobodyAskedFor(t *testing.T) {
+	t.Parallel()
+	holds := HoldsIn(&holdfake.Holds{}, "acme")
+	for _, err := range []error{
+		holds.HoldStopped(t.Context(), []string{"hub"}, "stop", t0),
+		holds.HoldAsleep(t.Context(), "builder-3", t0),
+		holds.HoldParked(t.Context(), "builder-4", "operator", "", t0),
+		holds.HoldNotAsked(t.Context(), []string{"hub", "builder-2"}, "start", t0),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if h, err := holds.ReadStopped(); err != nil || h["hub"].For == NotAsked || h["builder-2"].For != NotAsked {
+		t.Fatalf("held %+v, %v, want hub's stop kept and builder-2 left off", h, err)
+	}
+	want := []string{"builder-2", "hub"}
+	if can, err := holds.Liftable(nil); err != nil || !slices.Equal(can, want) {
+		t.Errorf("Liftable = %v, %v, want %v", can, err, want)
+	}
+	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || !slices.Equal(out, want) {
+		t.Errorf("released %v, %v, want %v", out, err, want)
+	}
+	if h, err := holds.ReadStopped(); err != nil || len(h) != 2 {
+		t.Errorf("held after the release: %+v, %v, want the asleep and the parked one", h, err)
+	}
+}
+
 // A person's stop outranks a park and an idle stand-down. Written
 // over it, either one keeps the stop, so a note never wakes what a person
 // stopped; LetGo, which undoes a park or a stand-down and follows a wake,

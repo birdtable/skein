@@ -324,49 +324,37 @@ parked nor stood down idle. {up} leaves it asleep; {start}, or a note sent to it
 start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory and the account first (R4), in the queue's order: a crashed
 agent's restart, then priority, then who queued first, then the roster's.
-While claude's session list can't be read, nothing starts and it ends failed (exit 1);
---watch waits for a round that reads it. With --dry-run it is the plan alone:
-each difference between the roster and what runs, with the action that closes
-it and the rule behind it, each start with the config home and account it runs
-on. With --watch
-it plans and applies again whenever room may have freed or skein.toml
-changed, reading the file again each round. The Engine runs one worker per
-fleet, and a command that needs the fleet's turn while a round holds it ends
-busy (exit 3) and says so.
+While claude's session list can't be read, nothing starts and it ends failed (exit 1).
+With --dry-run it is the plan alone: each difference between the roster and
+what runs, with the action that closes it and the rule behind it, each start
+with the config home and account it runs on.
 
-With --watch, under launchd on macOS or systemd's user manager on Linux,
-the watch goes to skein's Engine, one per user on the machine: it
-lists the fleet in the Engine's list, with this shell's PATH, HOME and the
-launcher's and runtime's settings (a login service sources no profile),
-writes the Engine's own unit, which runs skein-engine from this skein's
-folder, never from PATH, loads it and returns, where none is loaded; where
-skein-engine is not there, as after go install, it says so and changes nothing.
-An Engine that runs is never unloaded or run again by it, whatever this shell's
-PATH or git: a changed unit or a newer binary is said, and {engine} restart,
-a person's, loads it. An agent's session is refused any load, unload or run
-again of the Engine. The Engine runs at every login and again if it dies, and
-runs each listed fleet's watch in a loop of its own, so a fault in one
-fleet's watch ends no other's, and a loop that ends runs again within ten
-seconds. The watch writes its lines to watch.log in the project's state
-folder, a new file at midnight and seven kept, and a crash trace
-goes to watch.crash.log beside it. Run again, it hands the
-fleet over again when its file or settings changed, and leaves the rest
-alone (installing a new skein is then a person's {engine} restart). A project's own watch
-unit from before the Engine is removed as its fleet is handed over.
-{down} stands every agent down and takes the fleet off the Engine.
+From then on skein's Engine, one per user on the machine, looks after the
+fleet: it plans and applies again whenever room may have freed, an agent fell or
+skein.toml changed, reading the file again each round, until {down}, or until
+the last agent running is stopped or paused. {start} NAME has it look after
+the fleet too, and leaves every agent nobody asked for off. The Engine runs
+one loop per fleet, with this shell's PATH, HOME and the launcher's and
+runtime's settings, and a command that needs the fleet's turn while a round
+holds it ends busy (exit 3) and says so. A loop that ends runs again within
+ten seconds; one that ended too often is started again by {up}, a person's.
 
-An agent {stop} held down is left down, by the watch too. {up}, without
---watch, releases every hold first and starts them; the watch never releases
-one, since the Engine runs it again on its own.
+It starts the Engine where none runs: skein-engine from this skein's folder,
+never from PATH, and where it is not there, as after go install, it says so.
+It says whether the Engine starts at login, which it never changes: that is
+off until {engineenable} turns it on, and while it is off the Engine stops by
+itself when nothing needs it.
+
+{up} releases the hold of every agent {stop} or {down} held down, and
+starts it; a paused one stays paused.
 
   skein {up} --dry-run
     would start      builder-2  declared, not running  · home work (account-1)
-  skein {up}
-  skein {up} --watch`),
+  skein {up}`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
-			if is(c, flagDryRun) && !o.Watch && !o.PastLimit && o.Account == "" {
+			if is(c, flagDryRun) && !o.PastLimit && o.Account == "" {
 				// asked for as a preview it is the plan alone
 				return withDirs(func(d paths.Dirs) int { return cmd.Plan(d, o) })
 			}
@@ -374,9 +362,7 @@ one, since the Engine runs it again on its own.
 		},
 	})
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
-	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
-	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
-	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
+	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for the agents this command starts")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or, where it acts, what came of each agent")
 	return c
 }
@@ -469,7 +455,9 @@ func startCmd() *cobra.Command {
 		Use:   names.Last(names.Start) + " <name>",
 		Short: "Start one declared agent, inside the checks on a start",
 		Long: names.Expand(`Starts the agent the roster declares under that name, through the project's
-launcher, with Remote Control on unless the roster says otherwise.
+launcher, with Remote Control on unless the roster says otherwise. The Engine
+looks after the fleet from then on. In a fleet it did not look after yet, the
+other agents that are down stay off until skein {up} starts them.
 
   skein {start} builder
   skein {start} reviewer
@@ -878,8 +866,8 @@ func sendCmd() *cobra.Command {
 through the hook of an agent that runs, or as the first
 prompt of one started or resumed for it, inside the checks on a start. A session
 that is not running cannot be sent a message any other way. A stop holds an
-agent down: the note waits until it starts. A running skein {up} --watch
-wakes an on-demand agent for a note too.
+agent down: the note waits until it starts. A round of the
+Engine's wakes an on-demand agent for a note too.
 
 send waits for the fleet's turn no longer than the roster's [send] wait (30s
 unless it says, at most 45s, short of the Engine's minute on a command). Past it,

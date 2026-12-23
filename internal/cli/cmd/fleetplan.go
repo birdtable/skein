@@ -23,12 +23,8 @@ import (
 
 // PlanOptions are fleet start's flags.
 type PlanOptions struct {
-	File  string
-	JSON  bool
-	Watch bool
-	// WatchBinary "this" has a binary that is not the installed skein load
-	// the watch under launchd all the same.
-	WatchBinary string
+	File string
+	JSON bool
 	// PastLimit lifts the account limit's hold on up's first round.
 	PastLimit bool
 	// Account puts the agents up's rounds start on this account, a label or
@@ -253,29 +249,4 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 		return blindEnd()
 	}
 	return 0
-}
-
-// watchThis is --watch-binary's one value: run this binary for the watch,
-// though it is not the installed skein.
-const watchThis = "this"
-
-// dryWatch is up --watch under --dry-run: what the hand-over would write, and
-// the refusal it would make.
-func dryWatch(d paths.Dirs, o PlanOptions) int {
-	sayHand(d)
-	if why := watchRefusal(d); launchdHere && why != "" && o.WatchBinary != watchThis {
-		con.Info("%s", con.Attn("it would refuse: "+why))
-	}
-	return dryRan("nothing handed over")
-}
-
-// watchFlag is the flag of up the Engine's worker cannot carry, "" for none.
-func watchFlag(o PlanOptions) string {
-	switch {
-	case o.PastLimit:
-		return "--past-limit"
-	case o.Account != "":
-		return "--account"
-	}
-	return ""
 }

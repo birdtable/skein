@@ -13,7 +13,7 @@ import (
 // statusBudgets is what status reads of the budgets: Budgets, a line for
 // each agent or open item at warn_at of its budget or past it, which
 // status and the morning report print and which stop nothing, and the
-// usage report each round of up --watch tells the item budgets from.
+// usage report each round of the Engine's worker tells the item budgets from.
 type statusBudgets struct {
 	Budgets []string `json:"budgets,omitempty"`
 	usage   usage.Report

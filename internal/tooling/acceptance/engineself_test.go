@@ -83,7 +83,7 @@ func endEngine(t *testing.T, engine standin.Noted) {
 // A first start on a machine where the Engine runs nowhere starts the
 // Engine itself, skein-engine beside skein, and then the Engine's worker
 // starts the agent, never the command's own round; it says the
-// Engine is not kept up at login and how to keep it; doctor says the same
+// Engine does not start at login and how to turn that on; doctor says the same
 // while it runs so; engine stop and engine start work on it with no unit.
 //
 // What it costs when this fails: a person's first start refuses, or runs
@@ -97,7 +97,7 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine's worker applied it") {
 		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its worker, not the command:\n%s", r.Code, r.Out())
 	}
-	for _, want := range []string{"not kept up at login: skein fleet start --apply --watch keeps it", "skein engine stop --apply stops it"} {
+	for _, want := range []string{"start at login is off: skein engine enable turns it on", "skein engine stop --apply stops it"} {
 		if !strings.Contains(r.Out(), want) {
 			t.Errorf("the start lacks %q:\n%s", want, r.Out())
 		}
@@ -105,7 +105,7 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
 		t.Errorf("no session was started:\n%s", c)
 	}
-	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, not kept up at login") {
+	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, and start at login is off") {
 		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
 	}
 	defer clitest.ClaudeHooks(t, env, "tidy")()

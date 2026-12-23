@@ -120,7 +120,7 @@ not start shows its tokens with the verdict `none`; then the week's tokens by th
 and the share of input the cache served, by model. `--json` prints the same. Without
 skein-engine, the tokens are unread. `skein agent` and the morning report name each agent whose day is
 at `warn_at` of its ceiling or past it, and each open work item at `warn_at` of its `per_item` or
-past it. Each round of `skein fleet start --watch` tells the agent's lead once per item and budget,
+past it. Each round of the fleet's loop tells the agent's lead once per item and budget,
 through its inbox and never a person's channel, and the ledger keeps a `budget.warned` line. None
 of this stops an agent.
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -69,6 +70,37 @@ func TestAStopClosesOnlyACleanTree(t *testing.T) {
 		out := fl.CloseStopped(t.Context(), Stopping{Name: "builder"})
 		if out.Closed != (c.closed == 1) || l.n != c.closed || !slices.Equal(s.done, c.done) {
 			t.Errorf("unsaved %q: %+v, %d closes, did %q", c.unsaved, out, l.n, s.done)
+		}
+	}
+}
+
+// A round leaves an agent nobody asked for off, on demand and not asleep, and
+// the start of the fleet plans it as one to start.
+//
+// What it costs when this fails: the start of one agent has the next round
+// start them all, or the fleet's start leaves one off.
+func TestARoundLeavesAnAgentNobodyAskedForOff(t *testing.T) {
+	t.Parallel()
+	rows := &oneHold{rows: &holdfake.Holds{}}
+	if err := rows.Holds().HoldNotAsked(t.Context(), []string{"builder"}, "start", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name               string
+		releases, watching bool
+		off                bool
+	}{
+		{"a round", true, true, true},
+		{"a plan of one agent", false, false, true},
+		{"the fleet's start", true, false, false},
+	} {
+		// SweepOnly another agent: no note of builder's is counted here
+		crew := &Crew{Stand: rows, Agents: []plan.Agent{{Name: "builder"}}, Releases: c.releases, Watching: c.watching, SweepOnly: "hub"}
+		if err := crew.HoldStopped(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if a := crew.Agents[0]; a.OnDemand != c.off || a.Asleep || a.Stopped != "" {
+			t.Errorf("%s: on demand %v, asleep %v, stopped %q, want on demand %v alone", c.name, a.OnDemand, a.Asleep, a.Stopped, c.off)
 		}
 	}
 }

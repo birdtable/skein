@@ -13,18 +13,14 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// On Linux up --watch hands the fleet to the Engine, writes the
-// Engine's systemd user unit, has systemctl --user enable and start it,
-// says the linger step for a person, and returns; doctor reads the Engine
-// as running the fleet's watch; down takes the fleet off the Engine and,
-// with none left, leaves the Engine running and its unit, which every
-// fleet shares. With no systemd user
-// session, up says so in one line with the step and ends failed, and
-// writes nothing: neither the unit nor the Engine's list.
+// On Linux engine enable writes the Engine's systemd user unit, and says the
+// linger step for a person; doctor reads the loaded unit as running the
+// fleet's rounds. With no systemd user session it says so in one line with
+// the step, ends failed, and writes nothing.
 //
-// What it costs when this fails: a Linux watch that dies stays dead and a
-// reboot brings none back, or up fails half-way where systemd can't run.
-func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
+// What it costs when this fails: a Linux Engine that dies stays dead and a
+// reboot brings none back, or enable fails half-way where systemd can't run.
+func TestTheEnginesSystemdUnitOnLinux(t *testing.T) {
 	if m := Service.Manager(); m != spec.ManagerSystemd {
 		t.Skipf("go-proc/service drives %q here, and systemctl is systemd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
 	}
@@ -41,38 +37,33 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 	runsAs(t, bin)
 	t.Setenv("PATH", "/usr/bin:/bin")
 	unit := filepath.Join(cfg, "systemd", "user", "skein-engine.service")
-	up := func() (string, int) {
+	enable := func() (string, int) {
 		t.Helper()
-		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+		out, code := capture(t, func() int { return EngineEnable(t.Context(), envDirs(t)) })
 		return strings.Join(strings.Fields(out), " "), code
 	}
 
 	dryRun(t, true)
-	if out, _ := up(); !strings.Contains(out, "it hands the fleet to the Engine and writes its systemd user unit") ||
-		strings.Contains(out, "launchd") || exists(unit) || len(handed(t)) != 0 {
-		t.Fatalf("a dry up --watch on Linux names launchd, or wrote the unit or the list:\n%s", out)
+	if out, _ := enable(); strings.Contains(out, "launchd") || exists(unit) {
+		t.Fatalf("a dry engine enable on Linux names launchd, or wrote the unit:\n%s", out)
 	}
 	con.SetDryRun(false)
 
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_FAULT", "1")
-	if out, code := up(); code != ending.Code(ending.Failed) || !strings.Contains(out, "with no systemd user session") || exists(unit) || len(handed(t)) != 0 {
-		t.Fatalf("no user session: exit %d, the list %v\n%s", code, handed(t), out)
+	if out, code := enable(); code != ending.Code(ending.Failed) || !strings.Contains(out, "with no systemd user session") || exists(unit) {
+		t.Fatalf("no user session: exit %d\n%s", code, out)
 	}
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_FAULT", "")
 
-	out, code := up()
-	for _, want := range []string{"hand acme to the Engine", "load skein-engine.service", "runs in the Engine's worker under systemd", "loginctl enable-linger you"} {
-		if code != 0 || !strings.Contains(out, want) {
-			t.Errorf("up --watch lacks %q: exit %d\n%s", want, code, out)
-		}
+	if out, code := enable(); code != 0 || !strings.Contains(out, "loginctl enable-linger you") || !strings.Contains(out, "start at login is on") {
+		t.Errorf("engine enable: exit %d\n%s", code, out)
 	}
 	if b, err := os.ReadFile(unit); err != nil || !strings.Contains(string(b), "ExecStart="+engine.Beside(bin)+"\n") ||
 		!strings.Contains(string(b), watchUnitVar+"=skein-engine.service") {
 		t.Fatalf("the unit: %v\n%s", err, b)
 	}
-	if got := handed(t); len(got) != 1 || got[0].Name != "acme" {
-		t.Errorf("the Engine's list: %v", got)
-	}
+	loadedEngine(t)
+	ownsAcme(t, p.file)
 	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, "skein-engine.service is running acme's watch") {
 		t.Errorf("doctor: %s", w)
 	}

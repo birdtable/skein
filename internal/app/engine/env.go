@@ -3,7 +3,6 @@ package engine
 // What a fleet's loop runs with: its environment.
 
 import (
-	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -74,11 +73,4 @@ func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 		}
 	}
 	return NoAgentEnv(append(env, fleetVar+"="+f.Name))
-}
-
-// Listed is whether f is on the list as it is: its file and its
-// environment.
-func Listed(ctx context.Context, list spec.FleetList, f spec.Fleet) (bool, error) {
-	have, err := list.Read(ctx)
-	return slices.ContainsFunc(have, f.Same), err
 }

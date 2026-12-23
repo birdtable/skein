@@ -129,7 +129,7 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 }
 
 // A round's own watch line does not trigger the next round: up
-// --watch logs one to the ledger every round, and in the first live trial
+// logged one to the ledger every round, and in the first live trial
 // that write ran a round every two seconds for as long as the watch ran.
 // Any other line still runs one, named by the ledger alone. It fails
 // against the trigger that fired on any change of the file.
