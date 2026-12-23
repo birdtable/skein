@@ -13,12 +13,12 @@ import (
 // run was of one, and exits as its text form does, not ready. up with
 // --apply is upFlagRows'.
 var agentJSONFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the tests read
-	agentJSONRow(`"agents": []`, "agent", "run", "reviewer", "read the diff", "--json"),
-	agentJSONRow(`"result": "not_stopped"`, "agent", "stop", "builder", "--json"),
-	agentJSONRow(`"agents": []`, "fleet", "stop", "--json"),
-	agentJSONRow(`"result": "refused"`, "agent", "pause", "builder", "--json"),
-	agentJSONRow(`"result": "refused"`, "agent", "send", "builder", "ticket 41 is yours", "--json"),
-	agentJSONRow(`"result": "refused"`, "agent", "send", "--held", "builder", "--json"),
+	agentJSONRow(`"agents": []`, "agent", "run", "reviewer", "read the diff", "--json", "--dry-run"),
+	agentJSONRow(`"result": "not_stopped"`, "agent", "stop", "builder", "--json", "--dry-run"),
+	agentJSONRow(`"agents": []`, "fleet", "stop", "--json", "--dry-run"),
+	agentJSONRow(`"result": "refused"`, "agent", "pause", "builder", "--json", "--dry-run"),
+	agentJSONRow(`"result": "refused"`, "agent", "send", "builder", "ticket 41 is yours", "--json", "--dry-run"),
+	agentJSONRow(`"result": "refused"`, "agent", "send", "--held", "builder", "--json", "--dry-run"),
 }
 
 // agentJSONRow is the row of args, whose answer says agents.

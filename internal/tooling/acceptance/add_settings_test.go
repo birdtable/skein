@@ -3,6 +3,7 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,9 +29,9 @@ func TestAddWritesAnAgentsSettingsAndCheckAndPlanStayGreen(t *testing.T) {
 	add := []string{"agent", "add", "builder-2", "--kind", "builder", "--model", "sonnet", "--effort", "high", "--context", "200000",
 		"--summary", "Fixes the small tickets", "--start", "on-demand"}
 
-	r := run(add...)
+	r := run(append(slices.Clone(add), "--dry-run")...)
 	if r.Code != 0 || !strings.Contains(r.Out(), "agents/builder-2.toml") || !strings.Contains(r.Out(), `model = "sonnet"`) ||
-		!strings.Contains(r.Out(), "--effort high") || !strings.Contains(r.Out(), "--apply") {
+		!strings.Contains(r.Out(), "--effort high") {
 		t.Fatalf("a dry add: exit %d:\n%s", r.Code, r.Out())
 	}
 	if now, _ := os.ReadFile(roster); string(now) != string(was) {
@@ -54,8 +55,7 @@ func TestAddWritesAnAgentsSettingsAndCheckAndPlanStayGreen(t *testing.T) {
 	if r := run("fleet", "check"); r.Code != 0 {
 		t.Errorf("check after add: exit %d:\n%s", r.Code, r.Out())
 	}
-	// 2 is plan's drift: the roster's builder is not running, which no add changed
-	if r := run("fleet", "start", "-n"); (r.Code != 0 && r.Code != 2) || !strings.Contains(r.Out(), "builder-2") || !strings.Contains(r.Out(), "on-demand") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "builder-2") || !strings.Contains(r.Out(), "on-demand") {
 		t.Errorf("plan after add: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "show", "builder-2"); r.Code != 0 || !strings.Contains(r.Out(), "sonnet") || !strings.Contains(r.Out(), "200,000") {

@@ -142,7 +142,7 @@ func (Plugin) PluginFiles(s spec.PluginSpec) (map[string][]byte, error) {
 }
 
 // WritePlugin writes PluginFiles under dir, each 0600 in 0700 folders.
-// setup calls it with --apply, after printing the plan.
+// setup calls it, but in a dry run, after printing the plan.
 func (p Plugin) WritePlugin(dir string, s spec.PluginSpec) error {
 	files, err := p.PluginFiles(s)
 	if err != nil {

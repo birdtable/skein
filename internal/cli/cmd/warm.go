@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// Warm plans, and with --apply runs, the setup step of the worktree it runs
+// Warm runs, or under --dry-run plans, the setup step of the worktree it runs
 // in, as file's roster declares its agent's repo's step.
 func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 	f, code := load(d, file) //nolint:contextcheck // the roster's load bounds its own registry read, as every command's does
@@ -41,7 +41,7 @@ func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 		return ui.End(ui.Done(p.Line()))
 	case con.DryRun():
 		con.Info("%s", p.Line())
-		return ui.End(ui.NeedsYou("dry run, nothing made", applyLine("skein warm --apply")))
+		return dryRan("nothing made")
 	}
 	said, err := warm.Apply(ctx, p, func(_ context.Context, dir, job string, argv []string, env map[string]string) (int, error) {
 		if err := warm.Enter(dir, env, os.Chdir, os.Setenv); err != nil {

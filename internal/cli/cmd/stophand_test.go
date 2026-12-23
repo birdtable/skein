@@ -69,7 +69,7 @@ func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltes
 	}
 	tick(t)
 	out, code = stop(agentStopDoor(asked, func() (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }))
-	if code != 4 || !strings.Contains(out, "skein agent stop builder --apply") {
+	if code != 4 || !strings.Contains(out, "skein agent stop builder") {
 		t.Errorf("an unanswered close: exit %d, want 4 with the line to type\n%s", code, out)
 	}
 	out, code = stop(agentStopDoor(asked, func() (spec.EngineApplied, bool) {

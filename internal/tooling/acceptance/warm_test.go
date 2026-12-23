@@ -45,8 +45,8 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	caller := asCaller(env, "builder-2")
-	dry := clitest.RunIn(t, wt, caller, "warm")
-	if !strings.Contains(dry.Out(), "in "+wt+" under skein job build with DEPS_DIR set") || !strings.Contains(dry.Out(), "skein warm --apply") {
+	dry := clitest.RunIn(t, wt, caller, "warm", "--dry-run")
+	if !strings.Contains(dry.Out(), "in "+wt+" under skein job build with DEPS_DIR set") {
 		t.Errorf("warm's dry run: exit %d\n%s", dry.Code, dry.Out())
 	}
 	if _, err := os.Stat(filepath.Join(wt, "vendor")); err == nil {
@@ -69,16 +69,16 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	if taken != 1 {
 		t.Errorf("the setup run took the build slot %d times in the ledger, want once", taken)
 	}
-	if again := clitest.RunIn(t, wt, caller, "warm"); again.Code != 0 || !strings.Contains(again.Out(), "is not due") {
+	if again := clitest.RunIn(t, wt, caller, "warm", "--dry-run"); again.Code != 0 || !strings.Contains(again.Out(), "is not due") {
 		t.Errorf("warm after its run: exit %d\n%s", again.Code, again.Out())
 	}
-	if asked := clitest.RunIn(t, wt, caller, "warm", "--again"); asked.Code != 0 || !strings.Contains(asked.Out(), "under skein job build with DEPS_DIR set: asked again") {
+	if asked := clitest.RunIn(t, wt, caller, "warm", "--again", "--dry-run"); asked.Code != 0 || !strings.Contains(asked.Out(), "under skein job build with DEPS_DIR set: asked again") {
 		t.Errorf("warm --again after its run: exit %d\n%s", asked.Code, asked.Out())
 	}
 	if err := os.WriteFile(filepath.Join(wt, "deps.lock"), []byte("v2"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if moved := clitest.RunIn(t, wt, caller, "warm"); !strings.Contains(moved.Out(), "its inputs changed (deps.lock)") {
+	if moved := clitest.RunIn(t, wt, caller, "warm", "--dry-run"); !strings.Contains(moved.Out(), "its inputs changed (deps.lock)") {
 		t.Errorf("warm after an input changed: exit %d\n%s", moved.Code, moved.Out())
 	}
 }

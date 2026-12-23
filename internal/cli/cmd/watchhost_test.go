@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// On Linux up --apply --watch hands the fleet to the Engine, writes the
+// On Linux up --watch hands the fleet to the Engine, writes the
 // Engine's systemd user unit, has systemctl --user enable and start it,
 // says the linger step for a person, and returns; doctor reads the Engine
 // as running the fleet's watch; down takes the fleet off the Engine and,
@@ -48,7 +48,7 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 	}
 
 	dryRun(t, true)
-	if out, _ := up(); !strings.Contains(out, "--apply hands the fleet to the Engine and writes its systemd user unit") ||
+	if out, _ := up(); !strings.Contains(out, "it hands the fleet to the Engine and writes its systemd user unit") ||
 		strings.Contains(out, "launchd") || exists(unit) || len(handed(t)) != 0 {
 		t.Fatalf("a dry up --watch on Linux names launchd, or wrote the unit or the list:\n%s", out)
 	}
@@ -63,7 +63,7 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 	out, code := up()
 	for _, want := range []string{"hand acme to the Engine", "load skein-engine.service", "runs in the Engine's worker under systemd", "loginctl enable-linger you"} {
 		if code != 0 || !strings.Contains(out, want) {
-			t.Errorf("up --apply --watch lacks %q: exit %d\n%s", want, code, out)
+			t.Errorf("up --watch lacks %q: exit %d\n%s", want, code, out)
 		}
 	}
 	if b, err := os.ReadFile(unit); err != nil || !strings.Contains(string(b), "ExecStart="+engine.Beside(bin)+"\n") ||

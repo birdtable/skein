@@ -86,7 +86,7 @@ func TestAHookAskPastItsDeadlineIsSlowOrDownByTheLock(t *testing.T) {
 func TestAHookAskForAFleetNeverSetUpSaysSo(t *testing.T) {
 	t.Parallel()
 	resp := &http.Response{StatusCode: http.StatusInternalServerError, Status: "500 Internal Server Error",
-		Body: io.NopCloser(strings.NewReader(`{"error":"tidy was never set up on this machine. A person sets it up with: skein fleet init --apply"}`))}
+		Body: io.NopCloser(strings.NewReader(`{"error":"tidy was never set up on this machine. A person sets it up with: skein fleet init"}`))}
 	err := refusal(resp, http.MethodPost, spec.HookAskPath)
 	if !errors.Is(err, spec.ErrFleetNotSetUp) || errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("%v, want the fleet named not set up", err)

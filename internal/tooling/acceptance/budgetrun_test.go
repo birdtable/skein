@@ -174,7 +174,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		t.Fatal("a status with nothing kept read no clone with git, so the reads of those after it say nothing")
 	}
 	out := perf.Run{Agents: s.Agents, Days: s.Days}
-	for _, args := range [][]string{{"fleet", "show"}, {"agent", "send", "agent-001", "the tests are green"}, {"fleet", "start"}} {
+	for _, args := range [][]string{{"fleet", "show"}, {"agent", "send", "agent-001", "the tests are green", "--dry-run"}, {"fleet", "start", "--dry-run"}} {
 		out.Costs = append(out.Costs, served(ctx, t, client, traced, args))
 	}
 	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))

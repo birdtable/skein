@@ -26,13 +26,13 @@ func TestCheckNamesEachRetiredNameTheAgentsRead(t *testing.T) { //nolint:paralle
 			t.Fatal(err)
 		}
 	}
-	write("Tell your lead:\n`skein send hub \"done\" --apply`\n")
+	write("Tell your lead:\n`skein send hub \"done\"`\n")
 	out, code := capture(t, func() int { return Check(p.file) })
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("a card on an old name: exit %d", code)
 	}
 	says(t, "check", out, "kinds/builder.md:2", "skein send: now skein agent send", "1 line")
-	write("Tell your lead:\n`skein agent send hub \"done\" --apply`\n")
+	write("Tell your lead:\n`skein agent send hub \"done\"`\n")
 	if out, _ := capture(t, func() int { return Check(p.file) }); strings.Contains(out, "renamed") {
 		t.Errorf("a card on today's name is still a finding:\n%s", out)
 	}

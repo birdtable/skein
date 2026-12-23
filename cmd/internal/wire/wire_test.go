@@ -309,7 +309,7 @@ func insideWrap(stack []ast.Node) bool {
 	})
 }
 
-// R1: the recorder writes an edge event only on a run given --apply, or on
+// R1: the recorder writes an edge event only on a run given, or on
 // the hook a runtime runs, which has no dry run. A dry run's reads, and a
 // command's that changes nothing, write nothing.
 //

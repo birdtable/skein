@@ -23,7 +23,7 @@ func TestAStartThatMakesAWorktreeNamesItsSetupStep(t *testing.T) {
 	made := &workspace.Workspace{Project: "acme", Agent: "builder-2", Repo: "acme/shop", Dir: "/a/builder-2"}
 	s, said := setupAt(f, made)
 	if s == nil || *s != (workspace.Setup{Project: "acme", Agent: "builder-2", Repo: "acme/shop", Dir: "/a/builder-2"}) ||
-		!strings.Contains(said, "then runs acme/shop's setup step, make deps, beside its session under skein job build (skein warm --apply)") {
+		!strings.Contains(said, "then runs acme/shop's setup step, make deps, beside its session under skein job build (skein warm)") {
 		t.Errorf("a made worktree: %+v %q", s, said)
 	}
 	for name, w := range map[string]*workspace.Workspace{

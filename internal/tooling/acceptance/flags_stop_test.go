@@ -14,17 +14,17 @@ import (
 // stopFlagRows are stop's refusals of its flags, each through the binary with its exit code and
 // words (hard rule 12). None needs a roster: stop refuses these before it opens one.
 var stopFlagRows = []flagRow{
-	{name: "stop NAME --team is one or the other", args: []string{"agent", "stop", "builder", "--team", "core"}, flags: []string{"--team"},
+	{name: "stop NAME --team is one or the other", args: []string{"agent", "stop", "builder", "--team", "core", "--dry-run"}, flags: []string{"--team"},
 		code: ending.Code(ending.Usage), stderr: []string{"stop takes agents' names or --team, not both"}},
-	{name: "stop NAMES --team is names or --team", args: []string{"agent", "stop", "builder", "e2e", "--team", "core"}, flags: []string{"--team"},
+	{name: "stop NAMES --team is names or --team", args: []string{"agent", "stop", "builder", "e2e", "--team", "core", "--dry-run"}, flags: []string{"--team"},
 		code: ending.Code(ending.Usage), stderr: []string{"stop takes agents' names or --team, not both"}},
-	{name: "stop with neither says what it needs", args: []string{"agent", "stop"}, flags: []string{"stop"},
+	{name: "stop with neither says what it needs", args: []string{"agent", "stop", "--dry-run"}, flags: []string{"stop"},
 		code: ending.Code(ending.Usage), stderr: []string{"stop needs an agent's name, or --team <team>"}},
 	{name: "stop --all is the fleet's, and is refused", args: []string{"stop", "--all"}, flags: []string{"--all"},
 		code: ending.Code(ending.Usage), stdout: []string{"now skein fleet stop"}},
-	{name: "fleet stop takes no agent", args: []string{"fleet", "stop", "builder"}, flags: []string{"stop"},
+	{name: "fleet stop takes no agent", args: []string{"fleet", "stop", "builder", "--dry-run"}, flags: []string{"stop"},
 		code: ending.Code(ending.Usage), stderr: []string{`unknown command "builder" for "skein fleet stop"`}},
-	{name: "fleet stop takes no team", args: []string{"fleet", "stop", "--team", "core"}, flags: []string{"--team"},
+	{name: "fleet stop takes no team", args: []string{"fleet", "stop", "--team", "core", "--dry-run"}, flags: []string{"--team"},
 		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --team"}},
 }
 
@@ -167,7 +167,7 @@ func stopTwoNames(t *testing.T) {
 // stopAllLeavesFirst is the row "fleet stop closes leaves before leads, one summary, ends refused".
 func stopAllLeavesFirst(t *testing.T) {
 	env, run, agents := stopTeam(t, false)
-	dry := run("fleet", "stop")
+	dry := run("fleet", "stop", "--dry-run")
 	if out := dry.Out(); dry.Code != 0 || strings.Index(out, "e2e to stand down") > strings.Index(out, "lead to stand down") ||
 		strings.Index(out, "builder to stand down") > strings.Index(out, "lead to stand down") {
 		t.Fatalf("the dry run, leaves first: exit %d:\n%s", dry.Code, out)
@@ -227,7 +227,7 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	}
 	enginetest.Settled(t, env)
 	before := tree(t, state)
-	if r := run("agent", "stop", "builder"); r.Code != 0 {
+	if r := run("agent", "stop", "builder", "--dry-run"); r.Code != 0 {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
 	}
 	var wrote []string

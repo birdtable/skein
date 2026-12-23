@@ -2,7 +2,7 @@ package cmd
 
 // add, one agent into the roster: a line under [agents], and its kind's
 // file from a template when the project has none. A dry
-// run until --apply (R1). It starts nothing: skein up does.
+// run under --dry-run (R1). It starts nothing: skein up does.
 
 import (
 	"errors"
@@ -91,7 +91,7 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 		ui.Warn("%d agents and cap %d in %s: the rest wait their turn, or raise the cap", n, f.Cap, t.Formation.Name())
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {add} "+o.Name+" --kind "+o.Kind+" --apply"))))
+		return dryRan("nothing written")
 	}
 	if code := writeKindFile(kindFile, o.Kind); code != 0 {
 		return code
@@ -112,7 +112,7 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 		}
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
-	return ui.End(ui.Done(fmt.Sprintf("added %s, %s %s; %s starts it", o.Name, article(o.Kind), o.Kind, names.Expand(names.Tool+" {start} "+o.Name+" --apply"))))
+	return ui.End(ui.Done(fmt.Sprintf("added %s, %s %s; %s starts it", o.Name, article(o.Kind), o.Kind, names.Expand(names.Tool+" {start} "+o.Name+""))))
 }
 
 // addRefusal is why o can't be added, "" when it can.

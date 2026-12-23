@@ -46,6 +46,9 @@ func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
 		if len(line) == 1 || strings.Join(line, " ") == names.EngineStatus {
 			continue // the Engine's reading, open to an agent: TestAnAgentReadsTheEnginesStateAndCannotRestartIt holds it
 		}
+		if one, _, err := newRoot("", "").Find(line); err == nil && one.Flags().Lookup(flagApply) != nil {
+			line = append(line, "--apply") // a bare one is refused as unsaid first
+		}
 		tree := newRoot("", "")
 		tree.SetArgs(line)
 		tree.SetOut(new(strings.Builder))

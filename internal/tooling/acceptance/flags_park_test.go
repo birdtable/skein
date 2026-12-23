@@ -19,7 +19,7 @@ import (
 var parkFlagRows = []flagRow{
 	{name: "assign is not built", args: []string{"assign", "builder", "41", "--apply"}, flags: []string{"--apply"},
 		code: 1, stdout: []string{"skein assign is not built"}},
-	{name: "park refuses a wait that is no duration", args: []string{"agent", "pause", "builder", "--wait", "soon"}, flags: []string{"--wait"},
+	{name: "park refuses a wait that is no duration", args: []string{"agent", "pause", "builder", "--wait", "soon", "--dry-run"}, flags: []string{"--wait"},
 		code: 2, stderr: []string{"soon"}},
 }
 
@@ -120,7 +120,7 @@ func parkWorking(t *testing.T, env map[string]string, run func(args ...string) c
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	enginetest.Settled(t, env)
 	before := tree(t, stateOf(env))
-	r := run("agent", "pause", "builder")
+	r := run("agent", "pause", "builder", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}

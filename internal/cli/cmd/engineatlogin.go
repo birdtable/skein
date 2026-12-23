@@ -126,7 +126,7 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	}
 	con.Change("%s %s  start at login %s; it starts and stops nothing now", verb, label, word)
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing changed", applyLine(names.Tool+" "+names.Engine+" "+verb+" --apply")))
+		return dryRan("nothing changed")
 	}
 	if on {
 		con.Info("%s", con.Note(loginItemLine()))

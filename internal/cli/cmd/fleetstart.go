@@ -46,7 +46,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	if o.JSON && !con.DryRun() {
-		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
+		return jsonActs("add --dry-run")
 	}
 	if _, ok := fl.Roster.Agent(o.Name); !ok {
 		msg := fmt.Sprintf("%s declares no agent called %s", fl.Roster.Project, o.Name)
@@ -85,22 +85,13 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	keep := stepsFor(p, o.Name)
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
 	if o.JSON {
-		// The exit is the human form's: a queued or held start ends on its
-		// action's code in both, so a script reads one.
-		if c := printJSON(keep); c != 0 {
-			return c
-		}
-		if a.Do != plan.Leave && !a.Starts() {
-			if heldBack(a) {
-				return a.Code
-			}
-			return because(reasons.CauseQueued, a.Code)
-		}
-		return 0
+		return printJSON(keep) // a dry run's, whose plan says what is queued or refused
 	}
 	switch {
 	case a.Do == plan.Leave:
 		return ui.End(ui.Done(leftLine(o.Name, a.Reason)))
+	case heldBack(a) && con.DryRun():
+		return dryRan(fmt.Sprintf("nothing started: %s would be refused: %s", o.Name, a.Reason))
 	case heldBack(a):
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))
 	case !a.Starts():
@@ -111,7 +102,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		return ui.Die("could not write skein's plugin: %v", err)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {start} "+o.Name+" --apply"))))
+		return dryRan("nothing started")
 	}
 	return handOrApply(ctx, fl, names.VerbStart, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) })
 }
@@ -120,28 +111,29 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 // place and why, and room, the room made for it.
 func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int {
 	con.Info("%s", a.Reason)
+	if con.DryRun() {
+		return dryRan(fmt.Sprintf("nothing started: %s would be queued: %s%s%s", a.Agent, a.Reason, a.Asked(), room))
+	}
 	lost := ""
-	if !con.DryRun() {
-		// why it waits, as up's round logs it, with any --fresh and --account it keeps
-		if err := ledger.AppendContext(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: callerOf(ctx), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
-			lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
-		} else if err != nil {
-			flags, then := "--fresh", "resumes"
-			if a.AccountPin != "" {
-				flags = "--account " + a.AccountPin
-				then = "follows the roster's account"
-				if a.Fresh {
-					flags, then = "--fresh --account "+a.AccountPin, "resumes on the roster's account"
-				}
+	// why it waits, as up's round logs it, with any --fresh and --account it keeps
+	if err := ledger.AppendContext(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: callerOf(ctx), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
+		lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
+	} else if err != nil {
+		flags, then := "--fresh", "resumes"
+		if a.AccountPin != "" {
+			flags = "--account " + a.AccountPin
+			then = "follows the roster's account"
+			if a.Fresh {
+				flags, then = "--fresh --account "+a.AccountPin, "resumes on the roster's account"
 			}
-			lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
 		}
+		lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
 	}
 	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room)).Because(reasons.CauseQueued)))
 }
 
 // makeRoom is what a queued start adds to its line: the agents the
-// plan parks for it, which --apply parks (what the dry run listed), and
+// plan parks for it, which the start parks (what a dry run lists), and
 // a park that is refused, an agent gone busy since the plan, said so;
 // landed is whether a park landed, after which start plans again.
 func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words string, landed bool) {

@@ -130,7 +130,7 @@ func (f *Fleets) hookRows(ctx context.Context, name string) (door.Rows, error) {
 		}
 	}
 	if !known {
-		return nil, fmt.Errorf("%s %w. A person sets it up with: skein fleet init --apply", name, spec.ErrFleetNotSetUp)
+		return nil, fmt.Errorf("%s %w. A person sets it up with: skein fleet init", name, spec.ErrFleetNotSetUp)
 	}
 	return f.Ledger(ctx, name, true)
 }

@@ -87,17 +87,17 @@ func TestACommandNotBuiltRefuses(t *testing.T) {
 	says(t, "start", out, "refused", "skein agent start is not built")
 }
 
-// init is a dry run until --apply (R1), writes a starter that passes its own
+// init writes nothing in a dry run (R1), writes a starter that passes its own
 // check, and refuses to write over a skein.toml that is there.
 //
-// What it costs when this fails: init writes without --apply (R1), writes a starter its own check refuses, or overwrites a skein.toml.
-func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
+// What it costs when this fails: a dry init writes (R1), init writes a starter its own check refuses, or overwrites a skein.toml.
+func TestInitWritesNothingInADryRunAndNeverOverAnother(t *testing.T) { //nolint:paralleltest // serial: it sets con.DryRun()
 	dir := t.TempDir()
 	o := InitOptions{Dir: dir, Project: "tidy", Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Init(o) })
-	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "skein fleet init --apply")
+	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "dry run, nothing written")
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}

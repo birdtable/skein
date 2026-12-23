@@ -144,7 +144,7 @@ var ErrNotRecorded = errors.New("not recorded")
 type Accepter interface {
 	Accept(ctx context.Context, home, mode string) (recorded string, err error)
 	// Unaccepted is, where the home has not made mode's acceptance, what
-	// --apply does about it, ready to follow a sentence ("" where nothing is
+	// a start does about it, ready to follow a sentence ("" where nothing is
 	// missing or it cannot be told): it records it, or says why it does not.
 	Unaccepted(ctx context.Context, home, mode string) string
 }

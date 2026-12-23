@@ -83,7 +83,7 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		"python3 - <<'E'\ns = open('a.go').read()\ns = s.replace('go test ./...', 'npx vitest run')\nopen('a.go', 'w').write(s)\nE",
 		"skein job heavy-test -- sh -c 'git checkout x && go test ./...'",
 		`gh pr comment 7 --body "ran go test ./... and npx vitest run, both green"`,
-		`skein agent send hub "go test ./... is green at 3f2a9c1" --apply`,
+		`skein agent send hub "go test ./... is green at 3f2a9c1"`,
 		`node -e "console.log('go test ./...')"`,
 		// the hand parser lost its place on the apostrophe in a heredoc
 		// inside $( ) and matched the whole line as one string

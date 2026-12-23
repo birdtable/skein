@@ -34,7 +34,7 @@ func TestAdoptClosedResumesTheTranscriptByItsPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := run("agent", "import", id, "--as", "builder", "--closed")
+	r := run("agent", "import", id, "--as", "builder", "--closed", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "claude --resume "+old) || !strings.Contains(r.Out(), "the transcript is 3 B") || strings.Contains(r.Out(), "over 50") {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
 	}

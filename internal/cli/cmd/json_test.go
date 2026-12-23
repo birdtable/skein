@@ -75,7 +75,7 @@ func jsonForm(t *testing.T, name string, want int, f func() int, paths ...string
 // made-up project: status (and --tree and --others, which add nothing to
 // the document), plan, up's dry run, start's plan, job, doctor, version
 // and config diff, unread and changed. Each prints one JSON document on
-// stdout and exits as its human form does; --json with --apply on up and
+// stdout and exits as its human form does; --json of a real up and
 // start is refused, since the form is the plan's.
 //
 // What it costs when this fails: a script reads a shape that moved, or an
@@ -95,7 +95,7 @@ func TestGoldenJSONForms(t *testing.T) {
 			t.Errorf("status --json with %+v differs from status --json: exit %d\n%s", o, code, out)
 		}
 	}
-	jsonForm(t, "plan.json", ending.Code(ending.Failed), func() int { return Plan(envDirs(t), PlanOptions{File: p.file, JSON: true}) }, dirs...)
+	jsonForm(t, "plan.json", 0, func() int { return Plan(envDirs(t), PlanOptions{File: p.file, JSON: true}) }, dirs...)
 	jsonForm(t, "up-dry-run.json", 0, func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) }, dirs...)
 	jsonForm(t, "start-hub.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) }, dirs...)
 	jsonForm(t, "start-builder-dispatch.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true}) }, dirs...)
@@ -114,8 +114,8 @@ func TestGoldenJSONForms(t *testing.T) {
 
 	con.SetDryRun(false)
 	for name, f := range map[string]func() int{
-		"up --apply --json":    func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) },
-		"start --apply --json": func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) },
+		"up --json":    func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) },
+		"start --json": func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) },
 	} {
 		out, code := capture(t, f)
 		if code != ending.Code(ending.Usage) || !strings.Contains(out, "--json is the plan's form") {

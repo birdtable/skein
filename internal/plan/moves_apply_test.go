@@ -60,7 +60,7 @@ func TestAStartApprovesItsHomesAccountMovesFirst(t *testing.T) {
 	if _, res = run(mover{n: 2, homes: &homes}, true); res[0].Err != "" || len(homes) != 0 {
 		t.Errorf("approve_moves off approved moves: %v", homes)
 	}
-	if got := UnapprovedMoves(ctx, mover{n: 3, homes: &homes}, p, true); len(got) != 1 || !strings.Contains(got[0], "--apply approves 3 moves") {
+	if got := UnapprovedMoves(ctx, mover{n: 3, homes: &homes}, p, true); len(got) != 1 || !strings.Contains(got[0], "its start approves 3 moves") {
 		t.Errorf("the plan's line: %q", got)
 	}
 	if got := UnapprovedMoves(ctx, mover{n: 3, homes: &homes}, p, false); len(got) != 1 || got[0] != MovesOffLine {

@@ -100,7 +100,7 @@ func asleepHold(t *testing.T) (plan.Stop, bool) {
 	return s, ok && s.Reason == plan.Asleep
 }
 
-// An idle sleep is skein's, whoever ran the round: up --apply from a
+// An idle sleep is skein's, whoever ran the round: up from a
 // person's shell, where every command of theirs says operator, holds builder
 // asleep by skein for idle_timeout at the round's time, and asks its stand-down
 // as skein; and a person's own stop still records the command they ran.
@@ -122,7 +122,7 @@ func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // ser
 	}
 	before := time.Now().Add(-time.Second)
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "past its idle_timeout of 30m") {
-		t.Fatalf("up --apply: exit %d:\n%s", code, out)
+		t.Fatalf("up: exit %d:\n%s", code, out)
 	}
 	h, ok := asleepHold(t)
 	if !ok || h.By != plan.BySkein || h.For != plan.IdleTimeout || h.At.Before(before) || h.At.After(time.Now()) {
@@ -140,14 +140,14 @@ func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // ser
 	}
 }
 
-// Through up --apply: an agent idle past its idle_timeout is asked to
+// Through up: an agent idle past its idle_timeout is asked to
 // stand down and held asleep, left while it has not settled, closed once it
-// has, clean and pushed (R3); up --apply leaves it asleep, status says so,
+// has, clean and pushed (R3); up leaves it asleep, status says so,
 // and start NAME wakes it.
 //
 // What it costs when this fails: idle_timeout turns nothing, and an idle
 // agent holds its seat all night; or an agent put to sleep is woken by the
-// next up --apply, or never woken at all.
+// next up, or never woken at all.
 func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 	p := newAsleepProject(t)
 	p.worktree(t, "builder")
@@ -161,7 +161,7 @@ func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 		t.Helper()
 		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 		if code != 0 || !strings.Contains(out, want) {
-			t.Fatalf("up --apply: exit %d, want %q:\n%s", code, want, out)
+			t.Fatalf("up: exit %d, want %q:\n%s", code, want, out)
 		}
 		return out
 	}
@@ -199,10 +199,10 @@ func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 	_ = os.Remove(filepath.Join(p.claude, "sessions", fmt.Sprintf("%d.json", alive())))
 	up(plan.AsleepNote)
 	if len(p.starts()) != 0 {
-		t.Fatalf("up --apply woke it: %v", p.starts())
+		t.Fatalf("up woke it: %v", p.starts())
 	}
 	if _, ok := asleepHold(t); !ok {
-		t.Fatal("up --apply let the asleep hold go")
+		t.Fatal("up let the asleep hold go")
 	}
 	rep, code := ReadStatus(context.Background(), envDirs(t), p.file)
 	if code != 0 || len(rep.Agents) != 2 || rep.Agents[1].Note != plan.AsleepNote {
@@ -358,7 +358,7 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	}
 }
 
-// Through up --apply: an on-demand agent's pane left dead, by /exit
+// Through up: an on-demand agent's pane left dead, by /exit
 // or a kill, is closed and nothing starts.
 //
 // What it costs when this fails: the watch restarts an on-demand agent
@@ -380,7 +380,7 @@ func TestUpClosesAnOnDemandAgentsDeadPane(t *testing.T) {
 	}
 }
 
-// Through up --apply: an on-demand agent's pane left dead by a host
+// Through up: an on-demand agent's pane left dead by a host
 // reboot is restarted, and its worktree untouched; with no reboot since its
 // last start, or with the boot time unread, it is closed and left down.
 //
@@ -441,7 +441,7 @@ func memoryShort(t *testing.T) {
 	})
 }
 
-// Through up --apply: a start that waits on the cap, or on memory,
+// Through up: a start that waits on the cap, or on memory,
 // parks the agent idle longest at its prompt, its unsaved work kept, with
 // the run log and status saying for whom; the next round starts the waiter.
 // The hub, a top agent, is never parked.
@@ -524,7 +524,7 @@ reports_to = "hub"
 }
 
 // skein agent start NAME on a full cap names the agent that makes room, and
-// --apply parks it; a dry run parks nothing; a park the launcher refuses is
+// parks it; a dry run parks nothing; a park the launcher refuses is
 // said, and the start stays queued, refused.
 //
 // What it costs when this fails: a named start says it is queued and nobody
@@ -551,7 +551,7 @@ reports_to = "hub"
 	}
 	dryRun(t, true)
 	out, code := start()
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "newbie is queued 1st: cap 2 reached") || !strings.Contains(out, "room would be made by parking builder") || p.closes() != 0 {
+	if code != 0 || !strings.Contains(out, "newbie would be queued: cap 2 reached") || !strings.Contains(out, "room would be made by parking builder") || p.closes() != 0 {
 		t.Fatalf("dry run: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	dryRun(t, false)

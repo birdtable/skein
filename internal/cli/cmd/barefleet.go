@@ -30,7 +30,7 @@ func (fl *crew) bareNotes(ctx context.Context) []string {
 
 // bareWarnings are the clones of the roster at file that have a work tree
 // and core.bare=true, each as the line that names it and its repair. A round
-// repairs one itself under --apply; doctor changes none (R1).
+// repairs one itself; doctor changes none (R1).
 func bareWarnings(ctx context.Context, folders paths.Dirs, file string) []string {
 	f := rosterAt(folders, file)
 	if f == nil {

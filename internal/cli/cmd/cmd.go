@@ -2,6 +2,7 @@
 package cmd
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,23 +28,23 @@ func printJSON(v any) int {
 	return 0
 }
 
-// Typed is the command line that does what this dry run shows: the line as
-// it was typed, every flag it was given, --file too, ending on --apply. The
-// root sets it before each command that takes --apply.
+// Typed is the command line that does what was asked, as it was typed: every
+// flag it was given, --file too, but --dry-run and a program's --json. The
+// root sets it before each command that acts.
 var Typed string
 
-// Offered is whether this run's dry run ended on its --apply line, which
-// the root offers to run at a terminal instead of having it retyped.
-var Offered bool
+// typedLine is Typed, or fallback for a caller that came in without the
+// root, as the tests do.
+func typedLine(fallback string) string { return cmp.Or(Typed, fallback) }
 
-// applyLine is the line a dry run ends on: Typed, or fallback for a caller
-// that came in without the root, as the tests do.
-func applyLine(fallback string) string {
-	Offered = true
-	if Typed != "" {
-		return Typed
+// dryRan ends a dry run: what is what it left undone, and on what account
+// where the run itself would not have done it.
+func dryRan(what string) int {
+	if asking != nil {
+		asking.left = what
+		return 0
 	}
-	return fallback
+	return ui.End(ui.Done("dry run, " + what))
 }
 
 // NotBuilt is every command this build declares and does not do. It

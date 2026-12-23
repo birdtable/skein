@@ -52,7 +52,7 @@ func TestAFleetStopAsksOnceAndClosesThroughTheWorker(t *testing.T) { //nolint:pa
 		t.Errorf("sent the ask %+v and the close %+v", ask.Args, cl.Args)
 	}
 	out, code = stop(door(func() (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }))
-	if code != 4 || !strings.Contains(out, "the Engine took its close and has not said it is done") || !strings.Contains(out, "skein fleet stop --apply") {
+	if code != 4 || !strings.Contains(out, "the Engine took its close and has not said it is done") || !strings.Contains(out, "skein fleet stop") {
 		t.Errorf("an unanswered close: exit %d, want 4 with the line to type\n%s", code, out)
 	}
 	out, code = stop(door(func() (spec.EngineApplied, bool) {

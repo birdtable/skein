@@ -60,7 +60,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
 	uitest.Golden(t, "stuck-80", f)
-	for _, want := range []string{"Queued agents won't start by themselves: this fleet's ended 5 times.", "▌› Start acme", "$ skein engine restart --apply", "of every fleet", "↵  start"} {
+	for _, want := range []string{"Queued agents won't start by themselves: this fleet's ended 5 times.", "▌› Start acme", "$ skein engine restart", "of every fleet", "↵  start"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the overview lacks %q:\n%s", want, f)
 		}
@@ -76,7 +76,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 		t.Errorf("the start under way is not said:\n%s", f)
 	}
 	m.Update(answered(run))
-	if !slices.Equal(h.ran, []string{"engine restart --apply"}) {
+	if !slices.Equal(h.ran, []string{"engine restart"}) {
 		t.Errorf("↵ ran %q", h.ran)
 	}
 	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "The Engine is up again.") || strings.Contains(f, "Start acme") {
@@ -142,9 +142,9 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		change     func(*Fleet)
 		want       string
 	}{
-		{"never handed over", "fleet start --watch --apply", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
-		{"nothing runs", "fleet start --apply", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
-		{"nothing runs, from elsewhere", "fleet start --fleet acme --apply", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
+		{"never handed over", "fleet start --watch", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
+		{"nothing runs", "fleet start", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
+		{"nothing runs, from elsewhere", "fleet start --fleet acme", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
 		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "3 queued   start by themselves"},
 		{"one unread", "", func(f *Fleet) { f.Running, f.Unread = 0, 1 }, "Start one agent …"},
 	} {

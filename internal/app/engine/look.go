@@ -61,7 +61,7 @@ func (f FleetLook) Says() string {
 		case f.Acting:
 			s += fmt.Sprintf(" · its queue stopped at %s: something its last loop began still runs, and it starts again by itself once that ends", at.Local().Format("15:04"))
 		default:
-			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up} --apply --watch"))
+			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up} --watch"))
 		}
 	}
 	return s

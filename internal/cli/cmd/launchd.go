@@ -1,6 +1,6 @@
 package cmd
 
-// The watch under the Engine: up --apply --watch hands its fleet to the
+// The watch under the Engine: up --watch hands its fleet to the
 // Engine and writes the Engine's one launchd agent into
 // ~/Library/LaunchAgents and loads it, so every fleet's watch runs in a
 // worker of one process per user, which comes back at every login and after
@@ -43,7 +43,7 @@ func UseService(s spec.Service) {
 
 var launchd = func() spec.Service { return Service } //nolint:gochecknoglobals // a test swaps the Engine's host
 
-// loadWatch is up --apply --watch from a person or an agent (watchReady
+// loadWatch is up --watch from a person or an agent (watchReady
 // refuses it first): the Engine's one unit installed and running, and only
 // then the fleet handed to it, so a host that can't run the unit, as
 // systemd with no user session, is refused with nothing handed over. A unit that changed replaces the one the host holds; the
@@ -70,7 +70,7 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	}
 	log, _ := projectFile(fl.Dirs, project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (the line only takes the run's Dirs)
 	return ui.End(ui.Done(fmt.Sprintf("%s's watch runs in the Engine's worker under %s, logging to %s; %s stops it", project, hostName(), log,
-		names.Expand(names.Tool+" {down} --apply"))))
+		names.Expand(names.Tool+" {down}"))))
 }
 
 // watchBinary is 0 when this binary may be the watch's: it is the
@@ -86,14 +86,14 @@ func watchBinary(d paths.Dirs, this bool) int {
 	case self == installed:
 		return 0
 	case this:
-		con.Info("%s", con.Attn(fmt.Sprintf("the watch runs this binary, %s, not the installed skein %s (named by %s): --watch-binary=this; the installed one's up --apply --watch takes it back", self, installed, from)))
+		con.Info("%s", con.Attn(fmt.Sprintf("the watch runs this binary, %s, not the installed skein %s (named by %s): --watch-binary=this; the installed one's up --watch takes it back", self, installed, from)))
 		return 0
 	}
 	return ending.As(ending.Refused, ui.End(ui.Refused(watchRefusal(d))))
 }
 
 // watchRefusal is why this binary may not load the watch, "" when it is the
-// installed skein: the refusal --apply makes, which a dry run says first.
+// installed skein: the refusal the hand-over makes, which a dry run says first.
 func watchRefusal(d paths.Dirs) string {
 	self := resolved(skeinPath())
 	installed, from := installedSkein(d)
@@ -124,7 +124,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	}
 	project, l := t.Formation.Project, launchd()
 	doc := engine.Doctor{Engine: l.EngineLabel(), Project: project, Folder: filepath.Dir(file), Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: engine.LogsSay(d.State, project), Setup: names.Expand(names.Tool + " {init} --apply")}
+		Up: names.Expand(names.Tool + " {up} --watch"), Why: engine.LogsSay(d.State, project), Setup: names.Expand(names.Tool + " {init}")}
 	list, err := fleets(d)
 	if err == nil {
 		doc.Found, err = engine.Find(ctx, list, project)
