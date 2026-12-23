@@ -18,9 +18,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// engine worker is one fleet's rounds as the Engine runs them: without
-// --apply, or with a roster by a relative path, it is refused and runs no
-// round; with --apply it makes the fleet's round, its lines in its log and
+// engine worker is one fleet's rounds as the Engine runs them: a dry
+// run, or a roster by a relative path, is refused and runs no
+// round; else it makes the fleet's round, its lines in its log and
 // none on its streams, and says in its log when it stops.
 //
 // What it costs when this fails: the Engine's worker for a fleet plans
@@ -33,8 +33,8 @@ func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltes
 	}
 	dryRun(t, true)
 	out, code := capture(t, func() int { return EngineWorker(t.Context(), envDirs(t), EngineWorkerOptions{Roster: file}) })
-	if code != ending.Code(ending.Usage) || !strings.Contains(out, "runs with --apply") {
-		t.Errorf("a worker without --apply, exit %d:\n%s", code, out)
+	if code != ending.Code(ending.Usage) || !strings.Contains(out, "it has no dry run") {
+		t.Errorf("a worker's dry run, exit %d:\n%s", code, out)
 	}
 	dryRun(t, false)
 	p.worktree(t, "hub")

@@ -57,7 +57,7 @@ func TestLook(t *testing.T) {
 		return contract.Count{Queued: 1}, nil
 	})
 	said := strings.Join(got.Lines(), "\n")
-	for _, w := range []string{"since 13:02", "Fleets", "acme     6 running (2 need you) · 10 queued · 11 off · 1 down", "ops      nothing running · 1 queued · its queue stopped at 13:05, after its worker ended 5 times (see engine.log); skein fleet start --apply --watch starts it again",
+	for _, w := range []string{"since 13:02", "Fleets", "acme     6 running (2 need you) · 10 queued · 11 off · 1 down", "ops      nothing running · 1 queued · its queue stopped at 13:05, after its worker ended 5 times (see engine.log); skein fleet start --watch starts it again",
 		"writer         busy with a transaction since 13:04 · 2 waiting, the oldest 4 s · last took 12 ms", "intake         unread: no answer",
 		"measures acme  idle · last at 13:04", "3 starts for room since 13:04", "p99 unread"} {
 		if !strings.Contains(said, w) {

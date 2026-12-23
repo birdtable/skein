@@ -2,7 +2,7 @@ package cmd
 
 // plan, up, start and run: the roster against what runs, and the starts that
 // close the gap, inside the start checks and in the queue's order. Each is a
-// plan until --apply, and the plan printed is the plan applied.
+// plan, printed and then applied, and under --dry-run the plan alone.
 
 import (
 	"context"
@@ -224,8 +224,8 @@ func blindEnd() int {
 // doctorLine is where a person looks when claude can't be read.
 var doctorLine = names.Expand(names.Tool+" {doctor}") + " checks claude"
 
-// Plan prints the plan and changes nothing: failed when something differs,
-// and when a start was refused unread.
+// Plan prints the plan and changes nothing: failed only when what runs could
+// not be read, so nothing is known to start.
 func Plan(d paths.Dirs, o PlanOptions) int {
 	fl, code := openFleet(d, o.File)
 	if fl == nil {
@@ -251,9 +251,6 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	case p.Blind():
 		return blindEnd()
 	}
-	if p.Drift() {
-		return because(planCause(p), ending.Code(ending.Failed))
-	}
 	return 0
 }
 
@@ -261,14 +258,14 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 // though it is not the installed skein.
 const watchThis = "this"
 
-// dryWatch is up --watch without --apply: what --apply would write, and the
-// refusal it would make, then the refusal of the dry run itself.
+// dryWatch is up --watch under --dry-run: what the hand-over would write, and
+// the refusal it would make.
 func dryWatch(d paths.Dirs, o PlanOptions) int {
 	sayHand(d)
 	if why := watchRefusal(d); launchdHere && why != "" && o.WatchBinary != watchThis {
-		con.Info("%s", con.Attn("--apply would refuse: "+why))
+		con.Info("%s", con.Attn("it would refuse: "+why))
 	}
-	return ending.As(ending.Usage, ui.Die("--watch applies each round, so it needs --apply"))
+	return dryRan("nothing handed over")
 }
 
 // watchFlag is the flag of up the Engine's worker cannot carry, "" for none.

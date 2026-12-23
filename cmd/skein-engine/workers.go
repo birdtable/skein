@@ -1,7 +1,7 @@
 package main
 
 // Each owned fleet's worker: the skein beside this program, as
-// `skein engine worker --apply --roster <roster>`, its lines in the fleet's
+// `skein engine worker --roster <roster>`, its lines in the fleet's
 // watch log and a crash's trace in its crash log, both in skein's state
 // folder, as the Engine inside skein runs it.
 

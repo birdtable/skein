@@ -19,7 +19,7 @@ func (d downList) Read(context.Context) ([]spec.Fleet, error) { return nil, d.er
 // A hand-over reads the list only once the Engine is there, and a dry run
 // reads a down Engine as listing nothing, so it says what it would hand over.
 //
-// What it costs when this fails: up --apply --watch hands a fleet to an
+// What it costs when this fails: up --watch hands a fleet to an
 // Engine that never answered, or a dry run fails where it should plan.
 func TestAHandOverReadsTheListOnceTheEngineIsThere(t *testing.T) {
 	t.Parallel()

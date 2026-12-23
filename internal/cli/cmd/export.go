@@ -2,7 +2,7 @@ package cmd
 
 // export: an owned fleet's database written to Parquet by skein-engine,
 // which alone has it open, into a new folder beside the database, and
-// checked before it answers. A dry run until --apply (R1), naming the fleet
+// checked before it answers. --dry-run names the fleet
 // and the new folder.
 
 import (
@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -45,11 +44,11 @@ type exportPlan struct {
 	Folder string `json:"folder"`
 }
 
-// Export plans an export of a fleet's database, and with --apply has
+// Export plans an export of a fleet's database, and without --dry-run has
 // skein-engine write it, check it and say what it holds.
 func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
 	if o.JSON && !con.DryRun() {
-		return jsonActs("--apply")
+		return jsonActs("add --dry-run")
 	}
 	if o.Fleet == "" {
 		f, code := load(d, o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
@@ -71,7 +70,7 @@ func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
 	con.Change("export %s's database to Parquet, one file a table, as %s", o.Fleet, ui.Name(name))
 	con.Info("%s", con.Note("skein-engine writes it "+where+" and checks it before it answers; a fleet it does not own is not exported"))
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {export} --fleet ")+o.Fleet+" --apply")))
+		return dryRan("nothing written")
 	}
 	return exported(ctx, d, o.Fleet, name)
 }

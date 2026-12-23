@@ -38,11 +38,11 @@ func TestAContextPastResumeMaxStartsFreshAndAnUnreadOneResumes(t *testing.T) {
 	if r := run("agent", "pause", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("park: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder"); !strings.Contains(r.Out(), "fresh: its last context, 200k tokens, is past resume_max, 180k") {
+	if r := run("agent", "start", "builder", "--dry-run"); !strings.Contains(r.Out(), "fresh: its last context, 200k tokens, is past resume_max, 180k") {
 		t.Errorf("past resume_max: exit %d:\n%s", r.Code, r.Out())
 	}
 	writeFile(t, tx, "{}\n")
-	if r := run("agent", "start", "builder"); !strings.Contains(r.Out(), "resume: its conversation") || strings.Contains(r.Out(), "resume_max") {
+	if r := run("agent", "start", "builder", "--dry-run"); !strings.Contains(r.Out(), "resume: its conversation") || strings.Contains(r.Out(), "resume_max") {
 		t.Errorf("an unread context: exit %d:\n%s", r.Code, r.Out())
 	}
 }

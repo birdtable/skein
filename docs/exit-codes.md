@@ -13,7 +13,7 @@ line.
 | Code | Word | Meaning |
 |---|---|---|
 | 0 | done | it did what was asked, or there was nothing to do |
-| 0 | needs you | it finished, and something waits for a person: the line it printed, such as a dry run's --apply |
+| 0 | needs you | it finished, and something waits for a person: what it said last, or the line it printed |
 | 0 | stopped at | it hit a limit or an interruption, can be resumed, and printed the line that does |
 | 1 | failed | it tried and could not, a reading could not be taken, or what it checked does not pass |
 | 2 | usage | the command line is wrong: a typo, a flag, an argument, a name the roster does not declare |
@@ -93,7 +93,7 @@ went. The person's lines go to stderr as well, and the exit code is the text for
      "error": null, "reason": null, "retry": null,
      "ending": {"word": "done", "code": 0}}
 
-`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is
+`changes` is each change made, or in a dry run the ones it would make. `lines` is
 what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is
 empty where the command does not say its fleet. `config` alone, `hook`, `engine worker`,
 `tui` and the shell's completion take no `--json`.

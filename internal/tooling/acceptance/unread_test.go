@@ -49,7 +49,7 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 
 // With claude missing, or failing, the builder tmux holds is
 // left with its state unread, the hub is refused with what could not be
-// read, and plan, up, up --apply and status end failed. No second session
+// read, and plan, up, its dry run and status end failed. No second session
 // starts, and status says unknown, never idle. The same fleet with the list
 // read plans the hub's start, so the refusal is the list's alone.
 //
@@ -59,7 +59,7 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 	t.Parallel()
 	_, env, run := heldAndDeclared(t)
 	home := env["CLAUDE_CONFIG_DIR"]
-	if r := run("fleet", "start", "-n"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "would start      hub") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "would start      hub") {
 		t.Fatalf("with the list read, the hub's start is planned: exit %d:\n%s", r.Code, r.Out())
 	}
 	fails := func() { _ = os.WriteFile(filepath.Join(home, "fake-mode"), []byte("fail"), 0o600) }
@@ -121,14 +121,14 @@ func TestTheWatchWaitsOutAnUnreadList(t *testing.T) {
 // the builder is left, the hub refused, and only the builder's session ran.
 func nothingStarts(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
-	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start"}, {"fleet", "start", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start", "--dry-run"}, {"fleet", "start", "--apply"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "builder             held by the launcher; its state is unread: ") ||
 			!strings.Contains(r.Out(), "refused      hub                 claude's session list is unread: default: claude agents --json") {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
-	for _, args := range [][]string{{"fleet", "start", "-n", "--json"}, {"fleet", "start", "--json"}} {
+	for _, args := range [][]string{{"fleet", "start", "-n", "--json"}, {"fleet", "start", "--json", "--dry-run"}} {
 		if r := run(args...); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Stdout, `"do": "refused"`) {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}

@@ -76,7 +76,7 @@ func TestWokenBy(t *testing.T) {
 		t.Parallel()
 		_, as := wokenMachine(t, wokenRoster(t, false))
 		for _, who := range []string{"lead", ""} {
-			if r := as(who, "send", "reviewer", "review PR 41"); r.Code != 0 || !strings.Contains(r.Out(), "would post to reviewer's inbox") {
+			if r := as(who, "send", "reviewer", "review PR 41", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would post to reviewer's inbox") {
 				t.Errorf("a dry send from %q: exit %d:\n%s", who, r.Code, r.Out())
 			}
 		}
@@ -100,7 +100,7 @@ func refusedWake(t *testing.T) {
 	if r := as("", "check"); r.Code != 0 {
 		t.Fatalf("check of a roster with woken_by: exit %d:\n%s", r.Code, r.Out())
 	}
-	for _, args := range [][]string{{"agent", "send", "reviewer", "review PR 41"}, {"agent", "send", "reviewer", "review PR 41", "--apply"}} {
+	for _, args := range [][]string{{"agent", "send", "reviewer", "review PR 41", "--dry-run"}, {"agent", "send", "reviewer", "review PR 41", "--apply"}} {
 		r := as("builder", args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "lead") || !strings.Contains(r.Out(), "woken_by") {
 			t.Errorf("builder %v: exit %d, want refused naming lead and woken_by:\n%s", args, r.Code, r.Out())
@@ -109,7 +109,7 @@ func refusedWake(t *testing.T) {
 	if c := calls(t, env); strings.Contains(c, "new-session") {
 		t.Fatalf("a refused wake started a session:\n%s", c)
 	}
-	if r := as("", "send", "reviewer", "review PR 41"); r.Code != 0 {
+	if r := as("", "send", "reviewer", "review PR 41", "--dry-run"); r.Code != 0 {
 		t.Errorf("a person's dry send: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := as("lead", "send", "reviewer", "review PR 41", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {

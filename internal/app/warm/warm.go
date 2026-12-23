@@ -179,6 +179,6 @@ func Enter(dir string, env map[string]string, chdir func(string) error, setenv f
 // the command's own line: what ended how, in which job's run, where, and
 // what frees the agent's next start.
 func Failure(run []string, rec warmed.Record) string {
-	return fmt.Sprintf("%s ended %d in skein job %s, run %s, in %s. The agent's next start is held until a person runs skein warm --apply there and it ends 0",
+	return fmt.Sprintf("%s ended %d in skein job %s, run %s, in %s. The agent's next start is held until a person runs skein warm there and it ends 0",
 		strings.Join(run, " "), rec.Code, rec.Job, rec.ID(), rec.Dir)
 }

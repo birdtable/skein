@@ -84,7 +84,7 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps Engin
 				}
 				was := unit.starts
 				t.Setenv("SKEIN_AGENT", k.agent)
-				dryRun(t, true) // as the root leaves a command with no --apply
+				dryRun(t, true) // as the root leaves a command with no
 				ui.Run.DryRun, ui.Run.Quiet = k.dry, k.quiet
 				out, code := capture(t, func() int { return c.run(k.json) })
 				if got := unit.starts - was; got != k.starts {

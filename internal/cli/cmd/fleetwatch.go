@@ -178,7 +178,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			return p, nil
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
-	return ui.EndOn(fl.out(), ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))
+	return ui.EndOn(fl.out(), ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --watch")+" starts it again"))
 }
 
 // toldRoster is what the rounds last said of the roster's standing against

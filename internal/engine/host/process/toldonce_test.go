@@ -102,7 +102,7 @@ func TestALeadThatRunsIsToldOnceThatItsFleetIsNotKept(t *testing.T) {
 	}
 	p.rounds(t, e, 5*time.Minute)
 	p.rounds(t, p.engine(t), 10*time.Minute)
-	if n := p.box["hub"]; len(n) != 1 || !strings.Contains(n[0].Text, "isn't keeping acme") || !strings.Contains(n[0].Text, "up --apply --watch") {
+	if n := p.box["hub"]; len(n) != 1 || !strings.Contains(n[0].Text, "isn't keeping acme") || !strings.Contains(n[0].Text, "up --watch") {
 		t.Fatalf("hub is told %+v, want once, with the line that hands the fleet over", n)
 	}
 	if n := p.box["lead"]; len(n) != 0 {

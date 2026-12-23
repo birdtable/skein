@@ -382,23 +382,23 @@ The step is due in a worktree it has never run in, after a run that failed, and,
 the hash of the system and processor skein was built for and the inputs (each one's path, size and
 bytes, in the order listed) differs from its last run's. That hash, when the run ended and its exit
 code are all skein records, in the agent's folder in skein's state. `skein warm`, in an agent's
-worktree, says whether the step is due and why; `skein warm --apply` runs it there under
-`skein job <job>`, with `env` set, and records the run. `--again` runs it whether it is due or not.
-While it is due, the agent's brief says so in a `skein fleet init` line, with what `skein warm --apply` would
+worktree, says whether the step is due and why, runs it there under `skein job <job>`, with `env`
+set, and records the run; `--dry-run` only says it. `--again` runs it whether it is due or not.
+While it is due, the agent's brief says so in a `skein fleet init` line, with what `skein warm` would
 run.
 
 With `create`, the start that makes an agent's worktree runs the step itself: the plan says so on
-the start's line, and once the session is started the step runs beside it, as `skein warm --apply`
+the start's line, and once the session is started the step runs beside it, as `skein warm`
 in a tmux window of the session's own, so the session never waits on the job's slot or the step.
-Until the run ends, the brief's `skein fleet init` line says it is running and since when, and `skein warm
---apply` refuses a second run (`--again` runs one anyway, should the first have died). A launcher
+Until the run ends, the brief's `skein fleet init` line says it is running and since when, and `skein warm`
+refuses a second run (`--again` runs one anyway, should the first have died). A launcher
 that runs nothing beside a session (Superset) says so on the start's line, and the brief says the
 step is due.
 
 A run that fails is recorded with its job and when it ended, `build@2026-12-12T22:00:00Z`, the
 same as the ledger's `job taken` line for it. skein tells the agent and its lead at once, a note to
 each, and holds the agent's next start: the setup check, the last of a start's checks, queues it
-with `setup failed:`, the run, the worktree, and that a person runs `skein warm --apply` there to
+with `setup failed:`, the run, the worktree, and that a person runs `skein warm` there to
 free it. A run that ends 0 frees it.
 
 skein keeps no cache, install or store of its own, and copies nothing between worktrees. A repo
@@ -485,7 +485,7 @@ names the kinds a person is still sent then; it is empty by default, and `skein 
 that is not info, ask or approval and a `tell` on a state that is not unattended.
 
 A question that reaches the lead then says how to decide it: `skein agent send <asker> "<answer>"
---decides <ask> --apply`, with `--opinion <agent>` when another agent's view decided it. The
+--decides <ask>`, with `--opinion <agent>` when another agent's view decided it. The
 answer goes to the asker as any note does, and the fleet's database keeps it as the question's
 decision, with who answered, when it was asked and decided, the answer's digest and whose opinion
 it took, and a line in the ledger. `skein fleet report` puts what was decided first, then the questions
@@ -728,11 +728,11 @@ every Claude session on the machine, so skein writes it only on a machine whose
 ```
 # ~/.config/skein/machine.toml
 [floor]
-write = true    # skein fleet init --apply writes the managed file; missing or false writes nothing
+write = true    # skein fleet init writes the managed file; missing or false writes nothing
 ```
 
 Without the key `skein fleet init` says what it would write and where, and a person installs the
-file as admin. With it, `skein fleet init --apply` writes the file where you can already write its
+file as admin. With it, `skein fleet init` writes the file where you can already write its
 folder. Where you can't, setup writes nothing, names the path and leaves it to a person with
 admin rights. skein never asks for sudo and never changes a folder's rights.
 

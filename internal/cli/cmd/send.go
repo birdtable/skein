@@ -46,7 +46,7 @@ type ReleaseOptions struct {
 // for stdin, in place of Text. Ticket is the ticket the note is about
 // (default: the first one its text names), Withdraw the id of a held note
 // to take back and Held delivers every note held for the agent, posting none:
-// without --apply it lists them.
+// under --dry-run it lists them.
 type SendOptions struct {
 	File, Name, Text, BodyFile, Ticket, Withdraw, Decides, Opinion string
 	Held                                                           bool
@@ -196,12 +196,16 @@ func noteText(o SendOptions) (text string, long bool, code int) {
 	}
 	long = o.BodyFile != "" && inbox.Long(text)
 	if inbox.Long(text) && !long {
+		applies := ""
+		if os.Getenv("SKEIN_AGENT") != "" { //nolint:forbidigo // cli.config.3: nothing hands the command its environment
+			applies = " --apply" // an agent's line acts with it alone, until v0.7
+		}
 		// The limit stays, and the way past it is in the refusal (#158).
 		return "", false, ending.As(ending.Usage, ui.Die("the note is %d bytes, and one note holds %d: a note is a pointer, not a report. "+
 			"Split it, or put the text in a file the agent reads and send that, which keeps it and sends a pointer to it: %s. Or put it in a ticket and send the pointer: %s",
 			len(text), inbox.MaxText,
-			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
-			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
+			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file>"+applies),
+			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\""+applies)))
 	}
 	return text, long, 0
 }
@@ -350,26 +354,26 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	switch {
 	case a.Do == plan.Leave && o.Held:
 		if con.DryRun() {
-			return ui.End(ui.NeedsYou(name+" runs: its hook would be nudged to deliver "+notes+plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()), applyLine(heldLine(name))))
+			return dryRan("nothing delivered: " + name + " runs, and its hook would be nudged to deliver " + notes + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
 		}
 		return through(stepsFor(p, name), func() int { return nudge(ctx, fl, name, notes, string(o.State)) })
 	case a.Do == plan.Leave:
 		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
+		return stays(ending.Refused, ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes))))
 	case heldBack(a):
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.Failed, ui.End(ui.Refused(fmt.Sprintf("%s was not woken: %s", name, a.Reason))))
+		return stays(ending.Failed, ui.Refused(fmt.Sprintf("%s was not woken: %s", name, a.Reason)))
 	case a.Guard == guard.NameHolder && !a.Starts():
 		// the note cannot be delivered: no hook runs in a session skein did not open
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s: %s waits in its inbox", a.Reason, upper(notes)))))
+		return stays(ending.KindOf(a.Code), ui.Refused(fmt.Sprintf("%s: %s waits in its inbox", a.Reason, upper(notes))))
 	case !a.Starts():
 		con.Info("%s", a.Reason)
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
-			names.Expand(names.Tool+" {up} --apply --watch"))).Because(reasons.CauseQueued)))
+		return stays(ending.KindOf(a.Code), ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
+			names.Expand(names.Tool+" {up} --watch"))).Because(reasons.CauseQueued))
 	}
 	keep := stepsFor(p, name)
 	keep.Warnings = fl.homeWrites(ctx, keep)
@@ -378,9 +382,17 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 		return ui.Die("could not write skein's plugin: %v", err)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(heldLine(name))))
+		return dryRan("nothing started")
 	}
 	return through(keep, func() int { return applyPlan(ctx, fl, keep, nil) })
+}
+
+// stays ends a wake that wakes nobody: as e, or a dry run on e's words.
+func stays(kind string, e ui.Ending) int {
+	if con.DryRun() {
+		return dryRan("nothing delivered: " + e.What())
+	}
+	return ending.As(kind, ui.End(e))
 }
 
 func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

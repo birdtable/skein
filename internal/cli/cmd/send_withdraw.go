@@ -1,6 +1,6 @@
 package cmd
 
-// A sender's held notes: send --held without --apply lists them, and send
+// A sender's held notes: send --held --dry-run lists them, and send
 // --withdraw takes one back while it is held.
 
 import (
@@ -48,10 +48,7 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 			con.Info("%s  %s  from %s  %s", n.ID, n.At.UTC().Format("Jan 2 15:04Z"), n.From, first)
 		}
 		listed := fmt.Sprintf("%s held for %s, %d of which %s may withdraw", plural(len(all), "note", "notes"), o.Name, len(mine), from)
-		if len(all) == 0 {
-			return ui.End(ui.Done(listed))
-		}
-		return ui.End(ui.NeedsYou(listed, applyLine(heldLine(o.Name))))
+		return ui.End(ui.Done(listed))
 	}
 	i := slices.IndexFunc(mine, func(n inbox.Note) bool { return n.ID == o.Withdraw })
 	if i < 0 {
@@ -59,11 +56,10 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 			return ending.As(ending.Refused, ui.Die("the note %s was sent by %s, and only its sender withdraws it", o.Withdraw, all[j].From))
 		}
 		return ending.As(ending.Usage, ui.Die("no note %s is held for %s: it was delivered already, withdrawn, or never posted. %s lists what is held", o.Withdraw, o.Name,
-			names.Expand(names.Tool+" {send} "+o.Name+" --held")))
+			names.Expand(names.Tool+" {send} "+o.Name+" --held --dry-run")))
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou(fmt.Sprintf("would withdraw the note %s held for %s", o.Withdraw, o.Name),
-			applyLine(names.Expand(names.Tool+" {send} "+o.Name+" --withdraw "+o.Withdraw+" --apply"))))
+		return dryRan(fmt.Sprintf("nothing withdrawn: it would take back the note %s held for %s", o.Withdraw, o.Name))
 	}
 	n, at, why := mine[i], fleetNow(), "withdrawn by "+from
 	if err := step.Act(ctx, func(ctx context.Context) error {
@@ -76,9 +72,4 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 		return ending.As(ending.Failed, ui.Die("could not withdraw the note %s: %v", n.ID, err))
 	}
 	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
-}
-
-// heldLine is the line that delivers the notes held for name.
-func heldLine(name string) string {
-	return names.Expand(names.Tool + " {send} " + name + " --held --apply")
 }

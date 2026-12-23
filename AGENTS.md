@@ -272,10 +272,9 @@ the drain's hosted proof is the tag's tree, which the release's `verdict` job fi
 
 ## Rules
 
-**R1. Nothing changes without --apply**, and the plan shows first. A reconcile that runs on
-its own applies only what its last plan said, and logs each action with its reason. At a
-terminal a dry run asks "Apply?" after its plan, and a yes is the --apply line it printed;
-with no terminal, or `SKEIN_AGENT` set, nothing is asked.
+**R1. Nothing changes except through the apply path, which records each action before it acts.**
+--dry-run shows any command's effect and writes nothing. A person's verb is the consent; an
+agent's or a learner's change needs the approval its level names.
 
 **R2. Every agent comes from the roster**, as a named agent or as an instance of a declared
 kind, and skein never starts anything else. A session skein did not start is listed and
@@ -346,7 +345,7 @@ the copy of the ignored files `.worktreeinclude` names into it, and `git merge -
 only when it is behind and nothing of its own, ignored files too, is where the commits write, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
 logged with the commits it applied, and `git worktree remove`, never forced, of
-an agent's folder skein added under the agents folder, on `skein agent remove --apply` once the
+an agent's folder skein added under the agents folder, on `skein agent remove` once the
 agent stood down and the folder reads clean and pushed; git's own check refuses a tree with
 a changed or untracked file, and no other folder is removed (R3),
 `git config --local core.bare false` of a fleet clone with a work tree that a repo's own hook or test wrote bare, a round's step, never while another git holds its config.lock, which it never removes,
@@ -385,7 +384,7 @@ started. An answer ready too near that limit is not given, and its record never 
 and `skein doctor` counts the last hour's tool calls answered alone and refused for want of
 an answer. The engine
 answers for any fleet that has a database or is set up on this machine, handed over or not; for
-one with neither a tool call is refused, naming `skein fleet init --apply`. The hook decides nothing
+one with neither a tool call is refused, naming `skein fleet init`. The hook decides nothing
 it put to the engine. In what the hook answers itself (a session start, a watched file's change
 and the wait at a stop) and what the engine runs, a hook that only records fails open: it exits 0
 within its budget, whatever went wrong. The push and deploy gate fails closed, through the

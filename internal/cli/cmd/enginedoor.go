@@ -2,7 +2,7 @@ package cmd
 
 // skein-engine's socket from a person's command: up and start find the
 // Engine up as they open the fleet, and start its unit where it does not
-// answer, saying so; up --apply --watch hands the fleet over, and stop --all
+// answer, saying so; up --watch hands the fleet over, and stop --all
 // has the Engine let it go. Up and start refuse to apply what they could not
 // start or read (R4). A dry run sends and starts nothing (R1); an agent's
 // command, the Engine's own worker and the hook never start it.
@@ -56,7 +56,7 @@ func woken(ctx context.Context, fl *crew) (*crew, int) {
 		return nil, ending.As(ending.NotReady, ui.End(ui.Refused("nothing was done: "+down.Error()).Because(engineCause(down))))
 	}
 	fl.Unread = unread
-	// a dry run's Engine, down, is one its --apply starts
+	// a dry run's Engine, down, is one the run itself starts
 	fl.LedgerLater = door == nil && !unread && con.DryRun() && personsDoor(ctx, fl.Dirs, fl.Roster.Project) != nil
 	return fl, 0
 }
@@ -154,4 +154,4 @@ func engineNotTold(project string) string {
 }
 
 // upWatchLine is the line that installs the Engine and hands it the fleet.
-func upWatchLine() string { return names.Expand(names.Tool + " {up} --apply --watch") }
+func upWatchLine() string { return names.Expand(names.Tool + " {up} --watch") }

@@ -36,7 +36,7 @@ func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 	return p, door
 }
 
-// up --apply's round is applied by the Engine's worker, once, an agent an
+// up's round is applied by the Engine's worker, once, an agent an
 // earlier stop held among it, and the command ends as the worker did.
 //
 // What it costs when this fails: up starts sessions beside the Engine that
@@ -59,7 +59,7 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it", "the roster runs")
 }
 
-// start --apply's release of a stop's hold is the worker's: with an Engine
+// start's release of a stop's hold is the worker's: with an Engine
 // that takes nothing, or one down that can't be started, the command is
 // refused and the hold stands, and a worker's own start releases none.
 //
@@ -123,7 +123,7 @@ func TestTheWorkersUpLiftsNoLaterStop(t *testing.T) { //nolint:paralleltest // s
 	}
 }
 
-// release --apply by an agent goes to the worker under that agent's name,
+// release by an agent goes to the worker under that agent's name,
 // and what came of the nudge comes back to the caller.
 //
 // What it costs when this fails: a lead reads "applied" with no word of
@@ -165,7 +165,7 @@ func TestAnUnansweredUpStartsNothingItself(t *testing.T) { //nolint:paralleltest
 	}
 }
 
-// send --apply's wake of a down agent is applied by the Engine's worker, as
+// send's wake of a down agent is applied by the Engine's worker, as
 // release's Command; the note is posted by the send itself.
 //
 // What it costs when this fails: a send starts a session beside the Engine
@@ -254,9 +254,8 @@ func TestTheWorkerStandsDown(t *testing.T) { //nolint:paralleltest // serial: it
 	}
 }
 
-// An Engine whose answer can't be read refuses up --apply and start
-// --apply, naming what was unread, and nothing starts; a dry run still
-// plans.
+// An Engine whose answer can't be read refuses up and start,
+// naming what was unread, and nothing starts; a dry run still plans.
 //
 // What it costs when this fails: up or start applies itself beside a
 // worker that may be mid round, and the agent starts twice.

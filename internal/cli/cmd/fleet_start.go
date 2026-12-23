@@ -87,7 +87,7 @@ func (st starting) Plugin(ctx context.Context, a plan.Agent, c spec.HookCaller, 
 		return "", nil, nil //nolint:nilerr // no folder for a plugin is a start without one
 	}
 	if _, err := os.Stat(filepath.Join(pd, ".claude-plugin", "plugin.json")); err != nil {
-		return "", nil, fmt.Errorf("skein's plugin is not at %s: skein fleet init --apply writes it", pd)
+		return "", nil, fmt.Errorf("skein's plugin is not at %s: skein fleet init writes it", pd)
 	}
 	c.LaunchContract = strconv.Itoa(brief.Contract)
 	folder, env, err := httphook.Session(httphook.Start{Port: httpHookPort(st.fl.Dirs), State: st.fl.Dirs.State, Engine: startsEngine(ctx, st.fl.Dirs), Caller: c,

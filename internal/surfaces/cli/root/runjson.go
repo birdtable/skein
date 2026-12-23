@@ -61,7 +61,7 @@ func runJSON(c *cobra.Command) {
 		if !is(c, "json") {
 			return run(c, args)
 		}
-		answering = asking{on: true, dry: isDry(c), verb: pathOf(c), lines: true}
+		answering = asking{on: true, dry: is(c, flagDryRun), verb: pathOf(c), lines: true}
 		var said bytes.Buffer
 		var err error
 		_, errOut := cmd.Console().Passthrough()
@@ -69,6 +69,8 @@ func runJSON(c *cobra.Command) {
 			err = run(c, args)
 			answering.changed = cmd.Console().Changes()
 		})
+		// one that acts and stopped before it did, at its question, changed nothing
+		answering.dry = answering.dry || c.Annotations[annotationActs] != "" && cmd.Console().DryRun()
 		answering.said = linesOf(said.String())
 		return err
 	}

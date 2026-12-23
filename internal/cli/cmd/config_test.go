@@ -162,7 +162,7 @@ func TestGoldenInit(t *testing.T) {
 	}
 }
 
-// add is a dry run until --apply, then a line in [agents] and the kind's
+// add writes nothing in a dry run, and else a line in [agents] and the kind's
 // file from its starter; the agent already there keeps its config to the
 // hash, so a project grows without one restart.
 //

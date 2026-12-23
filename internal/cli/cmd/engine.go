@@ -3,7 +3,7 @@ package cmd
 // The Engine, one per user on a machine: the one login unit runs
 // skein-engine, beside this skein, never from PATH, which runs a worker for
 // each fleet it owns. Each worker is that fleet's rounds, skein engine
-// worker --apply --roster on its roster (EngineWorker), in a process of its
+// worker --roster on its roster (EngineWorker), in a process of its
 // own, so a fault in one fleet's ends no other's; the Engine runs it again
 // after a pause while the fleet is listed, and the service manager brings
 // the Engine itself back after a crash.

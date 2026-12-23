@@ -66,7 +66,7 @@ text{font-family:-apple-system,Helvetica,Arial,sans-serif}
 <text x="516" y="372" class="numt" text-anchor="middle">6</text>
 <text x="216" y="398" class="lab" text-anchor="start"></text>
 <path d="M314 420 L926 420" class="ad" marker-end="url(#ah)"/>
-<text x="620.0" y="412" class="lab" text-anchor="middle">start on work, with --apply only (R1)</text>
+<text x="620.0" y="412" class="lab" text-anchor="middle">start on work, never in a dry run (R1)</text>
 <circle cx="308" cy="420" r="11" class="numc"/>
 <text x="308" y="424" class="numt" text-anchor="middle">7</text>
 <path d="M938 472 L1134 472" class="a" marker-end="url(#ah)"/>

@@ -263,7 +263,7 @@ func TestAMissingGlobalFileIsNotTrustedAndNotAcceptedTheSameAsAnEmptyObject(t *t
 			say, why := cl.Unaccepted(ctx, "work", Bypass), cl.WriteRefusal("work")
 			gotRoot, terr := cl.Trust(ctx, "work", repo)
 			if c.refused {
-				if why == "" || terr == nil || !strings.Contains(say, "refuses this start") {
+				if why == "" || terr == nil || !strings.Contains(say, "this start is refused") {
 					t.Errorf("plan %q / %q, apply %v", say, why, terr)
 				}
 				return

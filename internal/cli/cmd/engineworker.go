@@ -31,9 +31,8 @@ type EngineWorkerOptions struct{ Roster, Log, RestedAt string }
 // and while the Engine keeps the fleet its rounds, a round now and one on
 // each trigger, each planned and applied in the fleet's turn (loop.Turn),
 // until ctx ends, as a stop's signal ends it: the Engine sends one to end
-// it. A fleet nobody handed over gets no round of its own (R1). It applies,
-// so it runs with --apply, as the Engine starts it; without, it plans
-// nothing and says so (workerFleet).
+// it. A fleet nobody handed over gets no round of its own (R1). It applies
+// each round, so under --dry-run it is refused (workerFleet).
 func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int {
 	fl, code := workerFleet(ctx, o)
 	if fl == nil {
@@ -97,10 +96,10 @@ func FleetLoop(ctx context.Context, f spec.Fleet) error {
 }
 
 // workerFleet is the fleet o's worker runs, opened, or the code it ends on:
-// refused without --apply, or with a roster not by its full path.
+// refused under --dry-run, or with a roster not by its full path.
 func workerFleet(ctx context.Context, o EngineWorkerOptions) (*crew, int) {
 	if con.DryRun() {
-		return nil, ending.As(ending.Usage, ui.Die("the Engine's worker applies each round's plan, so it runs with --apply, as the Engine starts it; %s shows one round's plan", names.Expand(names.Tool+" {up}")))
+		return nil, ending.As(ending.Usage, ui.Die("the Engine's worker applies each round's plan, so it has no dry run: %s shows one round's plan", names.Expand(names.Tool+" {up} --dry-run")))
 	}
 	if o.Roster == "" || !filepath.IsAbs(o.Roster) {
 		return nil, ending.As(ending.Usage, ui.Die("--roster is the fleet's skein.toml by its full path, not %q", o.Roster))

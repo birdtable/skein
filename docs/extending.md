@@ -157,8 +157,8 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
   list", so every watcher is in the one list the brief returns. The stand-down request
   is the second, `hook.StandDown`; a busy session's `Stop` is blocked once per request
   (`stopBlock`).
-- **The plugin** is `hook.Files(skein)` and `hook.WritePlugin(dir, skein)`, which `setup
-  --apply`, `up --apply` and `start --apply` show and then write; it carries the standdown
+- **The plugin** is `hook.Files(skein)` and `hook.WritePlugin(dir, skein)`, which `fleet init`,
+  `fleet start` and `agent start` write, and show under `--dry-run`; it carries the standdown
   skill. `skein` is the binary's absolute path.
 - **The heavy-job slot** answers in the recording `PreToolUse` entry for `Bash`, through
   `Deps.Jobs` (`hook.MachineJobs`): a deny naming `skein job <name> -- <command>`, failing

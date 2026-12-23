@@ -35,7 +35,7 @@ func hostName() string {
 	return "launchd"
 }
 
-// watchUnitName is what --apply writes for the Engine, as a person reads it.
+// watchUnitName is what the hand-over writes for the Engine, as a person reads it.
 func watchUnitName() string {
 	if systemdHere {
 		return "systemd user unit"

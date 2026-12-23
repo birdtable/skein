@@ -33,7 +33,7 @@ func (f Fleet) Same(g Fleet) bool {
 	return f.Name == g.Name && f.File == g.File && maps.Equal(f.Env, g.Env)
 }
 
-// A FleetList is the fleets the Engine was handed: up --apply --watch hands
+// A FleetList is the fleets the Engine was handed: up --watch hands
 // one over, down takes it back, and the Engine keeps it in the machine's
 // database. A person's command reaches it through the Engine's door alone,
 // so with the Engine down it is unread, never empty.

@@ -352,7 +352,7 @@ type Disk struct {
 	// absolute path.
 	Watch []string `toml:"watch"`
 	// PruneEvery is how often the Engine prunes every project's agents'
-	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
+	// folders, as skein prune does; unset is DefaultPruneEvery.
 	PruneEvery string `toml:"prune_every"`
 	// PruneFloorEvery is how often it prunes again while the disk is below
 	// available, where a start or a job waits; unset is
@@ -1195,7 +1195,7 @@ type Launcher struct {
 func (l Launcher) SSH() (string, bool) { return l.Host, l.Kind == LauncherSSH }
 
 // Floor is [floor], the policy floor's managed file.
-// Write lets setup --apply write it at the runtime's admin location,
+// Write lets setup write it at the runtime's admin location,
 // where the person running skein may already write (operator, 6 Dec: "build
 // the managed-settings writer OFF by default, turned on per machine by a
 // machine.toml key. Without the key, skein reports what it would write and

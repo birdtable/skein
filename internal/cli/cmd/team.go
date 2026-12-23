@@ -2,7 +2,7 @@ package cmd
 
 // team, promote: every agent on no team becomes a team under a new lead of
 // skein's starter kind lead, each keeping its name, its worktree and its
-// session. A dry run until --apply (R1).
+// session. --dry-run says it and writes nothing.
 
 import (
 	"cmp"
@@ -109,7 +109,7 @@ func Team(o TeamOptions) int {
 		ui.Warn("%d agents and cap %d in %s: the rest wait their turn, or raise the cap with --cap %d", n, after.Formation.Cap, t.Formation.Name(), n)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(teamLine(o)+" --apply")))
+		return dryRan("nothing written")
 	}
 	if code := writeKindFile(kindFile, leadKind); code != 0 {
 		return code
@@ -121,7 +121,7 @@ func Team(o TeamOptions) int {
 		return ending.As(ending.Refused, ui.End(ui.Refused("wrote "+t.Formation.Name()+", and "+why)))
 	}
 	return ui.End(ui.Done(fmt.Sprintf("%s is a team of %d under %s; %s grows it", o.Team, len(members)+1, o.Lead,
-		names.Expand(names.Tool+" {add} <name> --kind builder --team "+o.Team+" --apply"))))
+		names.Expand(names.Tool+" {add} <name> --kind builder --team "+o.Team+""))))
 }
 
 // teamRefusal is the agents that become the team, or why there are none.
@@ -296,7 +296,7 @@ func (r restarter) restart(ctx context.Context, f *formation.Formation, moves []
 // restartWrites are the writes in a config home each of moves' restarts
 // makes before its start, for the plan to name first (R1): the
 // restart of an agent that runs places its start as start does, so its
-// --apply trusts its folder and accepts its mode where the home has not.
+// a start trusts its folder and accepts its mode where the home has not.
 // A roster that can't be read names none; the restart says what it could
 // not do.
 func restartWrites(d paths.Dirs, file string, moves []move) []string {

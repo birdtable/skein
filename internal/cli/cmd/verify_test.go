@@ -96,7 +96,7 @@ func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // seri
 		anchoring.Door = anchorsOf(c.rows...)
 		out, code := capture(t, func() int { return Verify(t.Context(), envDirs(t), VerifyOptions{File: roster}) })
 		for _, say := range c.say {
-			if strings.Contains(out, "would start the Engine") { // verify has no --apply, so it starts nothing and promises nothing
+			if strings.Contains(out, "would start the Engine") { // verify has no, so it starts nothing and promises nothing
 				t.Errorf("%s: promised a start:\n%s", c.name, out)
 			}
 			if code != c.code || !strings.Contains(out, say) {

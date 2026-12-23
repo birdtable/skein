@@ -32,7 +32,7 @@ func Env(home string, environ []string, keys ...string) map[string]string {
 // applying, logging to log when it is not "", and told where it is the first
 // since the Engine stopped by itself.
 func WorkerArgs(f spec.Fleet, log string) []string {
-	args := names.Argv(names.EngineWorker, "--apply", "--roster", f.File)
+	args := names.Argv(names.EngineWorker, "--roster", f.File)
 	if log != "" {
 		args = append(args, "--log", log)
 	}

@@ -60,7 +60,7 @@ type loopsWiring struct {
 
 // wire gives the loops what skein gives its commands, once a process and
 // before any runs: their adapters, and a session that applies, as a worker
-// is started with --apply. What the Engine answers in its own way is wired
+// is started. What the Engine answers in its own way is wired
 // after it, since the last one wired stands. No loop takes the process's
 // streams, which are every fleet's here: its lines go to its fleet's log.
 // From here on work that carries no environment is refused one, since this

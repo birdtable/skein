@@ -30,7 +30,7 @@ const setupKind = "add_dirs = [\"notes\", \"refs\"]\n"
 // for a person is counted: the clone's trust is one step, and each
 // add_dirs folder that is not there is one more.
 var setupFlagRows = []flagRow{
-	{name: "setup dry run says which plugin files it would write", args: []string{"fleet", "init", "--file", "skein.toml"}, flags: []string{"--file"},
+	{name: "setup dry run says which plugin files it would write", args: []string{"fleet", "init", "--file", "skein.toml", "--dry-run"}, flags: []string{"--file"},
 		files: map[string]string{"skein.toml": setupRoster}, code: 0,
 		stdout: []string{"would write", "hooks/hooks.json", "would register   tidy", "dry run, nothing written", "--apply"}},
 	{name: "setup --apply writes the plugin and registers the project", args: []string{"fleet", "init", "--apply"}, flags: []string{"--apply"}, engine: true,
@@ -80,7 +80,7 @@ func TestSetupWritesOnceAndCountsWhatIsLeft(t *testing.T) {
 		})
 		return n
 	}
-	if r := run("fleet", "init"); r.Code != 0 || !strings.Contains(r.Out(), "would write") || files() != 0 {
+	if r := run("fleet", "init", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would write") || files() != 0 {
 		t.Fatalf("setup dry run: exit %d, %d plugin files:\n%s", r.Code, files(), r.Out())
 	}
 	if r := run("fleet", "init", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "  write ") {

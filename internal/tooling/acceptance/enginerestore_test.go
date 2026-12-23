@@ -71,7 +71,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		}
 	}
 	// The dry run's exit is not 0 (it needs a person), so its words are read.
-	if r := run("data", "backup"); !strings.Contains(r.Out(), "dry run, nothing written") {
+	if r := run("data", "backup", "--dry-run"); !strings.Contains(r.Out(), "dry run, nothing written") {
 		t.Errorf("backup's plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if found, err := os.ReadDir(folder); len(found) != 0 {

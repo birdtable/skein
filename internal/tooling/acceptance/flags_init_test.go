@@ -16,9 +16,9 @@ import (
 // only a new skein.toml and leaves the one that is there as it was, and a name
 // or a team the roster's check would refuse writes nothing and says why.
 var initFlagRows = []flagRow{
-	{name: "init --name --repo dry run writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy"}, flags: []string{"--name", "--repo"},
+	{name: "init --name --repo dry run writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run"}, flags: []string{"--name", "--repo"},
 		code: 0, stdout: []string{"would write      skein.toml", "dry run, nothing written"}},
-	{name: "init --agents 3 dry run says the team and writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--agents", "3"}, flags: []string{"--name", "--agents"},
+	{name: "init --agents 3 dry run says the team and writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--agents", "3", "--dry-run"}, flags: []string{"--name", "--agents"},
 		code: 0, stdout: []string{"3 agents (a lead, a builder and e2e)", "dry run, nothing written"}},
 	{name: "init --apply refuses over a skein.toml", args: []string{"fleet", "init", "--name", "tidy", "--apply"}, flags: []string{"--apply"},
 		files: map[string]string{"skein.toml": "kept\n"}, code: 1, stdout: []string{"is there already, and init writes only a new one"}},

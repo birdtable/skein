@@ -55,7 +55,7 @@ func (f FleetLook) Says() string {
 	if f.QueueStoppedAt != "" {
 		at, err := time.Parse(time.RFC3339, f.QueueStoppedAt)
 		if err == nil {
-			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up} --apply --watch"))
+			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up} --watch"))
 		}
 	}
 	return s

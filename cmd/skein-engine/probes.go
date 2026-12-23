@@ -66,6 +66,6 @@ func wakes(program string, environ []string) func(context.Context, spec.EngineFl
 	return func(ctx context.Context, f spec.EngineFleet, agent string) error {
 		env := engine.WorkerEnv(environ, spec.Fleet{Name: f.Name, File: f.File, Env: f.Env}, fleetVar)
 		env = slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, fleetVar+"=") })
-		return worker.Command(ctx, program, filepath.Dir(f.File), names.Argv(names.Send, agent, "--held", "--file", f.File, "--apply"), env)
+		return worker.Command(ctx, program, filepath.Dir(f.File), names.Argv(names.Send, agent, "--held", "--file", f.File), env)
 	}
 }

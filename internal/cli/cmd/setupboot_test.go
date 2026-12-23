@@ -11,7 +11,7 @@ import (
 // setup says, where a login service runs the Engine, that the Engine starts
 // at a login and not at boot with nobody logged in, and the step that turns
 // that on, which is a person's and never skein's (R6): in its dry run and
-// with --apply. Where no login service runs, it says nothing of it.
+// its real one. Where no login service runs, it says nothing of it.
 //
 // What it costs when this fails: a machine nobody logs into reboots, and
 // every fleet on it stays down until someone logs in, with nothing having

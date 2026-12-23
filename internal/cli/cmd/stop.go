@@ -125,7 +125,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 		return ending.As(ending.Refused, ui.End(ui.Refused(outsideWhy(fl, a.Name))))
 	case stopPane:
 		if con.DryRun() {
-			return ui.End(ui.NeedsYou("dry run, nothing closed", stopLine(a.Name)))
+			return dryRan("nothing closed")
 		}
 		say(true)
 		return ui.End(ui.Done(a.Name + "'s pane is closed"))
@@ -135,7 +135,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	}
 	if con.DryRun() {
 		dryStop(ctx, s, fl.World.Observed[a.Name].State.MidTurn())
-		return ui.End(ui.NeedsYou("dry run, nothing asked", stopLine(a.Name)))
+		return dryRan("nothing asked")
 	}
 	if code := askStop(ctx, fl, &s); code != 0 {
 		say(false)
@@ -316,7 +316,7 @@ func unsettled(ctx context.Context, fl *crew, s stopping, waited time.Duration) 
 }
 
 func stopLine(name string) string {
-	return applyLine(names.Expand(names.Tool + " {stop} " + name + " --apply"))
+	return typedLine(names.Expand(names.Tool + " {stop} " + name))
 }
 
 // logStopExit logs a stop; exit, for a close of a pane whose process had

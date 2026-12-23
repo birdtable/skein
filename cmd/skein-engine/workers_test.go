@@ -11,7 +11,7 @@ import (
 )
 
 // A fleet's worker is the skein beside skein-engine, with its extension,
-// run as `skein engine worker --apply --roster <roster>`, its lines in the
+// run as `skein engine worker --roster <roster>`, its lines in the
 // fleet's watch log and its environment naming the fleet.
 //
 // What it costs when this fails: the engine runs a skein of another
@@ -30,7 +30,7 @@ func TestAFleetsWorkerIsTheSkeinBesideIt(t *testing.T) {
 	state := filepath.Join(string(filepath.Separator), "s")
 	w := workers(paths.Dirs{State: state}, "skein", []string{"HOME=/h"}, nil)
 	f := spec.Fleet{Name: "acme", File: filepath.Join(string(filepath.Separator), "acme", "skein.toml")}
-	if got, want := w.Args(f), []string{"engine", "worker", "--apply", "--roster", f.File, "--log", filepath.Join(state, "acme", "watch.log")}; !slices.Equal(got, want) {
+	if got, want := w.Args(f), []string{"engine", "worker", "--roster", f.File, "--log", filepath.Join(state, "acme", "watch.log")}; !slices.Equal(got, want) {
 		t.Errorf("the worker's line: %q, want %q", got, want)
 	}
 	if env := w.Env(f); !slices.Contains(env, "SKEIN_ENGINE_FLEET=acme") || !slices.Contains(env, "HOME=/h") {

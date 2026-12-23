@@ -378,7 +378,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	clitest.Pushed(t, filepath.Join(home, "fleet", "agents", "hub"))
-	// skein's own plugin, as its setup --apply writes it: this engine's, by its own path, is nowhere
+	// skein's own plugin, as its setup writes it: this engine's, by its own path, is nowhere
 	skein := beside(program.Path())
 	sum := sha256.Sum256([]byte(skein))
 	files, err := claude.Plugin{}.PluginFiles(hook.Plugin(skein))

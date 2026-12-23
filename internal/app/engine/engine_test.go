@@ -85,7 +85,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	t.Parallel()
 	f := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml", Env: map[string]string{"PATH": "/opt/acme/bin", "SKEIN_TMUX": "/opt/tmux"}}
-	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "engine worker --apply --roster /srv/acme/skein.toml --log /s/acme/watch.log" {
+	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "engine worker --roster /srv/acme/skein.toml --log /s/acme/watch.log" {
 		t.Errorf("WorkerArgs = %s", got)
 	}
 	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {
@@ -95,7 +95,7 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 		t.Errorf("WorkerArgs for a fleet the Engine keeps = %v, and for one it does not = %v, want one worker's", kept, not)
 	}
 	rested := spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", RestedAt: time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)}
-	if got := strings.Join(WorkerArgs(rested, ""), " "); got != "engine worker --apply --roster /srv/tidy/skein.toml --rested-at 2026-12-22T03:00:00Z" {
+	if got := strings.Join(WorkerArgs(rested, ""), " "); got != "engine worker --roster /srv/tidy/skein.toml --rested-at 2026-12-22T03:00:00Z" {
 		t.Errorf("WorkerArgs after the Engine's own stop = %s", got)
 	}
 	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
@@ -129,7 +129,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 		t.Errorf("Find with no list = %+v, %v", found, err)
 	}
 
-	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Folder: "/srv/acme", Up: "skein fleet start --apply --watch",
+	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Folder: "/srv/acme", Up: "skein fleet start --watch",
 		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein-engine", From: "PATH"}
 	for _, c := range []struct {
 		job  spec.ServiceJob
@@ -149,14 +149,14 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /tmp/candidate/skein-engine, not /usr/local/bin/skein-engine beside the installed skein") {
 		t.Errorf("another skein: %q", w)
 	}
-	d.Program, d.Skein, d.Setup = "/usr/local/bin/skein", "/usr/local/bin/skein", "skein fleet init --apply"
+	d.Program, d.Skein, d.Setup = "/usr/local/bin/skein", "/usr/local/bin/skein", "skein fleet init"
 	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /usr/local/bin/skein, the installed skein, as engine run did") ||
-		!strings.HasSuffix(w[len(w)-1], "skein fleet init --apply moves it to /usr/local/bin/skein-engine") {
+		!strings.HasSuffix(w[len(w)-1], "skein fleet init moves it to /usr/local/bin/skein-engine") {
 		t.Errorf("the unit of engine run: %q", w)
 	}
 	d.Program = "/tmp/candidate/skein-engine"
 	d.Handed = false
-	if w := d.Warnings(); w[len(w)-1] != "the Engine isn't keeping acme: nothing restarts its agents or brings them back after a reboot. In /srv/acme, run: skein fleet start --apply --watch" {
+	if w := d.Warnings(); w[len(w)-1] != "the Engine isn't keeping acme: nothing restarts its agents or brings them back after a reboot. In /srv/acme, run: skein fleet start --watch" {
 		t.Errorf("not handed: %q", w)
 	}
 }

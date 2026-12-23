@@ -48,7 +48,7 @@ func TestANowLineFromAFileLandsAndIsNotSaid(t *testing.T) { //nolint:paralleltes
 	door := logNowDoor(t)
 	dryRun(t, true)
 	out, code := capture(t, func() int { return LogNow(t.Context(), LogNowOptions{File: p.file, BodyFile: body}) })
-	if code != 0 || strings.Contains(out, "forbidden-thing") || !strings.Contains(out, "--body-file") {
+	if code != 0 || strings.Contains(out, "forbidden-thing") || !strings.Contains(out, "from the file, not shown") {
 		t.Errorf("a dry run: exit %d\n%s", code, out)
 	}
 

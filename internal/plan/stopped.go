@@ -2,18 +2,18 @@ package plan
 
 // A stop's hold: stop NAME, stop --team and stop --all write the
 // agents they stand down into the fleet's holds table, and the plan
-// leaves each one down, so a running up --apply --watch does not start
-// again what a person just stopped. The next up --apply, without --watch,
-// releases them all, and start NAME --apply releases one. The watch never
+// leaves each one down, so a running up --watch does not start
+// again what a person just stopped. The next up, without --watch,
+// releases them all, and start NAME releases one. The watch never
 // releases: launchd restarts it on its own, and a restart is not a
 // person asking for the fleet back.
 //
 // An idle stand-down holds its agent asleep in the same table: the
-// watch put it down, so up --apply leaves it down, and start NAME wakes it
+// watch put it down, so up leaves it down, and start NAME wakes it
 // (a note, once notes wake an agent). A person's stop is never woken.
 //
 // A park holds its agent parked: closed at its prompt with no
-// stand-down, so up --apply leaves it down, and start NAME or a note
+// stand-down, so up leaves it down, and start NAME or a note
 // resumes its conversation.
 //
 // A person's stop outranks both: a park or an idle stand-down of an
@@ -100,7 +100,7 @@ const Asleep = "asleep"
 const Parked = "parked"
 
 // Wakes is whether a hold of reason is lifted by a note or a start, and
-// left by up --apply: asleep or parked, never a person's stop.
+// left by up: asleep or parked, never a person's stop.
 func Wakes(reason string) bool { return reason == Asleep || reason == Parked }
 
 // ReadStopped is the holds, none when there are none.
@@ -195,7 +195,7 @@ func (h Holds) Liftable(agents []string) ([]string, error) {
 
 // ReleaseStopped takes agents out of the holds, and returns those it
 // released, sorted. agents nil is every person's stop, and no agent asleep
-// or parked: up --apply asks for the fleet back, and an idle agent stays
+// or parked: up asks for the fleet back, and an idle agent stays
 // down until something wakes it.
 func (h Holds) ReleaseStopped(ctx context.Context, agents []string) (out []string, err error) {
 	scope := spec.ReleaseNamed
@@ -211,7 +211,7 @@ func (h Holds) ReleaseStopped(ctx context.Context, agents []string) (out []strin
 
 // LetGo takes agent's own asleep or parked hold out: a park or an idle
 // stand-down undone, or a note that woke it. A person's stop is left, since
-// only start and up --apply release one.
+// only start and up release one.
 func (h Holds) LetGo(ctx context.Context, agent string) error {
 	return h.within(ctx, func(ctx context.Context, rows spec.HoldRows) error {
 		_, err := rows.ReleaseHolds(ctx, h.project, []string{agent}, spec.ReleaseWaking)

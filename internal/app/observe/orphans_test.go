@@ -36,7 +36,7 @@ type bare struct{ spec.Launcher }
 // other name: not an instance of a kind it lacks, nor a kind's name with a
 // suffix that is not four hex digits.
 //
-// What it costs when this fails: setup --apply archives the workspace of
+// What it costs when this fails: setup archives the workspace of
 // an agent the roster declares, or keeps one of an agent it dropped.
 func TestARosterDeclaresItsAgentsAndItsKindsInstances(t *testing.T) {
 	t.Parallel()
@@ -55,7 +55,7 @@ func TestARosterDeclaresItsAgentsAndItsKindsInstances(t *testing.T) {
 // agent is not an orphan, and one made for no agent or for a gone one is.
 //
 // What it costs when this fails: a declared agent's workspace is archived
-// on setup's --apply.
+// on setup's.
 func TestAnOrphanIsNeverADeclaredAgents(t *testing.T) {
 	t.Parallel()
 	l := leaving{orphans: []spec.Orphan{{Agent: "hub", Name: "a"}, {Agent: "builder-3", Name: "b"}, {Name: "c"}, {Agent: "reviewer-0a3f", Name: "d"}}}

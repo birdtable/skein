@@ -34,7 +34,7 @@ func TestStatusSaysAFleetIsNotKept(t *testing.T) { //nolint:paralleltest // seri
 		return r.NotKept
 	}
 	for _, up := range []string{"idle", "queued"} {
-		if got := says(up); !strings.Contains(got, "isn't keeping acme") || !strings.Contains(got, "skein fleet start --apply --watch") {
+		if got := says(up); !strings.Contains(got, "isn't keeping acme") || !strings.Contains(got, "skein fleet start --watch") {
 			t.Errorf("with an agent %s status says %q", up, got)
 		}
 	}

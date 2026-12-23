@@ -37,7 +37,7 @@ func TestKeptAnswersWithinTheirP50(t *testing.T) {
 		return
 	}
 	run, _, _ := keptFleet(t)
-	for _, args := range [][]string{{"agent", "send", "agent07", "the tests are green"}, {"fleet", "show"}} {
+	for _, args := range [][]string{{"agent", "send", "agent07", "the tests are green", "--dry-run"}, {"fleet", "show"}} {
 		took := make([]time.Duration, 0, p50Runs)
 		for range p50Runs {
 			began := time.Now()

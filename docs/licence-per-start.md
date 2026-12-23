@@ -98,7 +98,7 @@ A start is held while a window is at the reserve, 95% by default, and the only w
 Usage that can't be read still refuses (R5). It is on
 `skein agent start`, `skein agent run` and `skein fleet start`. It is a person's: an agent (`SKEIN_AGENT` set) is refused it with
 exit 5. Nothing stores it, so `up --past-limit` covers its first round only, a start held in
-the queue is released with `skein agent start NAME --past-limit --apply`, and with `--watch` it
+the queue is released with `skein agent start NAME --past-limit`, and with `--watch` it
 is refused, since the Engine's worker takes no flags. The plan says `past it by --past-limit`, the start's ledger line
 carries `past_limit`, and where the flag would change nothing the plan says `--past-limit
 lifted nothing`. Claude still stops at the real limit, so being

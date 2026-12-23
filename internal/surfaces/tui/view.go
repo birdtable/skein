@@ -277,7 +277,7 @@ func (m *Model) typed() string {
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
 	case m.onNew():
-		return "skein fleet init"
+		return initLine
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
 	case m.screen == ScreenStarting:

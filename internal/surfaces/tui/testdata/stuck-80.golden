@@ -3,7 +3,7 @@
 ╭─ acme ──────────────────────────────────────────────── 6 running · 3 queued ─╮
 │   Queued agents won't start by themselves: this fleet's ended 5 times.       │
 │▌› Start acme                                                                 │
-│   $ skein engine restart --apply                                             │
+│   $ skein engine restart                                                     │
 │   It restarts the Engine, which starts the queued agents of every fleet.     │
 │                                                                              │
 │ Not running                                                                  │

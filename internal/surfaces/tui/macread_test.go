@@ -58,7 +58,7 @@ func TestARowTheEngineReadsStartsItOnEnter(t *testing.T) {
 	if run == nil {
 		t.Fatalf("↵ on Data starts nothing:\n%s", m.View())
 	}
-	has(t, m.View(), "This computer › Data", "Starting the Engine…", "$ skein engine start --apply")
+	has(t, m.View(), "This computer › Data", "Starting the Engine…", "$ skein engine start")
 	if again := pressed(m); again != nil {
 		t.Error("↵ while it starts starts it again")
 	}
@@ -69,7 +69,7 @@ func TestARowTheEngineReadsStartsItOnEnter(t *testing.T) {
 	m.Update(m.readMac(m.macOpening)())
 	uitest.Golden(t, "mac-data-started-80", m.View())
 	has(t, m.View(), "Started the Engine to read this.", "acme   400 MB")
-	if want := []string{"engine start --apply"}; !slices.Equal(h.ran, want) {
+	if want := []string{"engine start"}; !slices.Equal(h.ran, want) {
 		t.Errorf("it ran %q, not %q", h.ran, want)
 	}
 	if f := uitest.Run(s, 80, 24, "esc", "enter").Frame; strings.Contains(f, "Started the Engine") || !strings.Contains(f, "acme   400 MB") {

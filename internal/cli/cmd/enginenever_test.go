@@ -17,7 +17,7 @@ type unreadUnit struct{ *fakeEngineUnit }
 func (unreadUnit) UnitProgram(string) (string, error) { return "", errors.New("no such file") }
 
 // The commands that stand alone or read the present never start a stopped
-// Engine, though a person types them with --apply; and doctor says it is not
+// Engine, though a person types them; and doctor says it is not
 // running, what it could not read for it, and the line that starts it.
 //
 // What it costs when this fails: a look at the machine leaves a program

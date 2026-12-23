@@ -119,7 +119,7 @@ func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted
 	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
 	ran, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
 	if err == nil {
-		tell.note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, ran.PID, upWatchLine(), engineStopLine(false, EngineStopOptions{}), log))
+		tell.note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, ran.PID, upWatchLine(), names.Expand(names.Tool+" engine stop"), log))
 	}
 	return ran, err
 }

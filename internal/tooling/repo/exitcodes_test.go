@@ -31,7 +31,7 @@ const runJSONDoc = "\n" +
 	"     \"error\": null, \"reason\": null, \"retry\": null,\n" +
 	"     \"ending\": {\"word\": \"done\", \"code\": 0}}\n" +
 	"\n" +
-	"`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is\n" +
+	"`changes` is each change made, or in a dry run the ones it would make. `lines` is\n" +
 	"what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is\n" +
 	"empty where the command does not say its fleet. `config` alone, `hook`, `engine worker`,\n" +
 	"`tui` and the shell's completion take no `--json`.\n" +

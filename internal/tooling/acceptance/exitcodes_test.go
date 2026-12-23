@@ -8,8 +8,7 @@ import (
 )
 
 // Each exit code a command ends on is what a script was told it is, through
-// the binary: 0 for a run that did what it could, a dry run that waits for a
-// person included; 1 for a check that does not pass; 2 for a command line
+// the binary: 0 for a run that did what it could, a dry run included; 1 for a check that does not pass; 2 for a command line
 // misread; 4 for a roster that won't load; 5 for a guard that held. 3, a park the
 // Engine's worker refused while a round held the fleet's turn, has its case in
 // cli/cmd (TestAParkGivesUpOnAHeldTurnInTime). The numbers are written out here on purpose:
@@ -21,9 +20,9 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
 
-	asks := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
-	if asks.Code != 0 || !strings.Contains(asks.Out(), "--apply") {
-		t.Errorf("0, needs you: a dry run exits %d, want 0 with its --apply line:\n%s", asks.Code, asks.Out())
+	dry := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run")
+	if dry.Code != 0 || !strings.Contains(dry.Out(), "dry run, nothing written") {
+		t.Errorf("0, done: a dry run exits %d, want 0 and that it wrote nothing:\n%s", dry.Code, dry.Out())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); !os.IsNotExist(err) {
 		t.Errorf("a dry run wrote skein.toml: %v", err)
@@ -47,5 +46,5 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 	expect("4, not ready", 4, "broken.toml", "fleet", "show", "--file", broken)
 
 	env["SKEIN_AGENT"] = "builder"
-	expect("5, refused", 5, "a person's to give", "fleet", "start", "--past-limit")
+	expect("5, refused", 5, "a person's to give", "fleet", "start", "--past-limit", "--apply")
 }

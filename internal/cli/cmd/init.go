@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -24,7 +23,7 @@ type InitOptions = initfleet.Options
 const InitPin = initfleet.DefaultPin
 
 // Init writes skein.toml and docs/runs/<date>.md, under the rule that nothing
-// changes without --apply: a dry run says what it would write. It refuses to
+// changes under --dry-run, which says what it would write. It refuses to
 // write over a skein.toml that is there.
 func Init(o InitOptions) int {
 	p, err := initfleet.Make(o)
@@ -45,7 +44,7 @@ func Init(o InitOptions) int {
 	con.Change("write %s  %s", formation.FileName, p.What)
 	con.Change("write %s", filepath.FromSlash(p.Runlog))
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {init} --apply"))))
+		return dryRan("nothing written")
 	}
 	if err := p.Apply(); err != nil {
 		if w, ok := errors.AsType[*initfleet.WriteFailure](err); ok {
@@ -72,7 +71,7 @@ const (
 // AskInit is init's wizard, asked through a: at a terminal, the project's name, its
 // repo and its team, each one no flag gave, with the answer init would
 // take as the one return gives. It returns the flags answered, as name and
-// value, so the line a yes to Apply? runs carries them; false when the
+// value, as if they were typed; false when the
 // person backed out. It asks nothing where Init would refuse: a folder
 // with a skein.toml, or one it can't tell. given is whether a flag was.
 func AskInit(a InitAsker, o InitOptions, given func(flag string) bool) ([][2]string, bool) {

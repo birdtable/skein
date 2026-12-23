@@ -30,7 +30,7 @@ type restorePlan struct {
 // started where it is stopped.
 func askedRestore(ctx context.Context, d paths.Dirs, t restoreTarget, folder string, o RestoreOptions) int {
 	if o.JSON && o.Yes {
-		return jsonActs("--yes")
+		return jsonActs("drop --yes")
 	}
 	if code := wakeForPast(ctx, d, "to read the backups", o.JSON); code != 0 {
 		return code

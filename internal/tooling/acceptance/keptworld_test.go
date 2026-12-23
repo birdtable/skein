@@ -31,7 +31,7 @@ import (
 func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	t.Parallel()
 	run, _, kept := keptFleet(t)
-	r := run("agent", "send", "agent07", "the tests are green")
+	r := run("agent", "send", "agent07", "the tests are green", "--dry-run")
 	if !strings.Contains(r.Out(), "what runs, as the Engine's worker read it") {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -67,13 +67,13 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	// past the 2 minutes the Engine's agent rows can vouch for a world
 	// (loop.KeptStill), however long the case took to get here
 	stale(t, kept, 3*time.Minute)
-	if r := run("agent", "send", "agent07", "the tests are green"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
+	if r := run("agent", "send", "agent07", "the tests are green", "--dry-run"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
 		t.Errorf("a send with the world kept 3 minutes ago planned\n%s\nwant it read live:\n%s", r.Out(), fromKept)
 	}
 	if err := os.Remove(kept); err != nil {
 		t.Fatal(err)
 	}
-	r = run("agent", "send", "agent07", "the tests are green")
+	r = run("agent", "send", "agent07", "the tests are green", "--dry-run")
 	if strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
 		t.Errorf("a send with no world kept planned\n%s\nwant it read live and planned as from the kept world:\n%s", r.Out(), fromKept)
 	}

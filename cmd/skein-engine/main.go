@@ -8,7 +8,7 @@
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a loop in its own process, or, where
 // SKEIN_ENGINE_LOOPS is worker, a worker of its own, the skein beside it as
-// `skein engine worker --apply --roster <roster>`, and lets them go, says
+// `skein engine worker --roster <roster>`, and lets them go, says
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
