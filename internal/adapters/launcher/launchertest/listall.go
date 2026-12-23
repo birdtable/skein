@@ -1,6 +1,7 @@
 package launchertest
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -10,7 +11,9 @@ import (
 // project's sessions lists the session skein started once, not twice, and
 // the one it did not start as well, for the machine cap counts both (R2:
 // listed and left alone). It is exported so a test can show the row fails
-// a launcher that hides the outside session or lists one twice.
+// a launcher that hides the outside session or lists one twice. A launcher
+// that LeavesOutside is held to that instead: ListAll has skein's alone, and
+// Outside names the other.
 func ListAll(t testing.TB, c Case) {
 	t.Helper()
 	al, ok := c.Launcher.(spec.AllLister)
@@ -39,10 +42,24 @@ func ListAll(t testing.TB, c Case) {
 			}
 		case theirs:
 			outside++
+		default:
+			if c.LeavesOutside {
+				outside++
+			}
 		}
 	}
 	if mine != 1 {
 		t.Errorf("ListAll holds the session skein started %d times, want once: %+v", mine, all)
+	}
+	if c.LeavesOutside {
+		if outside != 0 {
+			t.Errorf("ListAll holds a session skein did not start, which this launcher says it leaves out: %+v", all)
+		}
+		outs, err := c.Launcher.Outside(t.Context(), Project)
+		if err != nil || !slices.ContainsFunc(outs, func(o spec.Outside) bool { return o.Name == theirs }) {
+			t.Errorf("Outside(%s): %+v, %v; want %s, which ListAll leaves out", Project, outs, err, theirs)
+		}
+		return
 	}
 	if outside != 1 {
 		t.Errorf("ListAll holds the session skein did not start %d times, want once: %+v", outside, all)
