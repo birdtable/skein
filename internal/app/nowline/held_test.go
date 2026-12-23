@@ -25,14 +25,14 @@ func heldRuns(t *testing.T, every time.Duration) nowline.Runs {
 		Pause: func(context.Context, time.Duration) error { return nil }}
 }
 
-// Twenty NOW lines handed to a worker inside a minute are one commit on the
+// Twenty NOW lines handed to a worker between two of its turns are one commit on the
 // day's log, in the order they came, and none is written before the
 // writer's turn; a team whose day log is in its own folder gets its lines
 // there, in a commit of its own.
 //
 // What it costs when this fails: every NOW line is a commit of its own, 6
 // to 8 of the forge's calls each, about 7,000 calls a day on a budget every
-// fleet of the login shares; or the lines of a minute land out of order.
+// fleet of the login shares; or the lines of a turn land out of order.
 func TestTwentyNowLinesInsideAMinuteAreOneCommit(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
@@ -60,7 +60,7 @@ func TestTwentyNowLinesInsideAMinuteAreOneCommit(t *testing.T) {
 		t.Fatalf("the writer wrote %d lines, %v; want 21", n, err)
 	}
 	if forge.Puts != 2 {
-		t.Errorf("%d commits for the minute's lines in two files, want 2", forge.Puts)
+		t.Errorf("%d commits for the turn's lines in two files, want 2", forge.Puts)
 	}
 	if got := forge.Files["docs/runs/2026-12-09.md"]; got != want.String() {
 		t.Errorf("the day's log reads\n%s\nwant\n%s", got, want.String())
@@ -76,7 +76,7 @@ func TestTwentyNowLinesInsideAMinuteAreOneCommit(t *testing.T) {
 // A file the forge fails on keeps its held lines, and the next write puts
 // them on the log once, in order, though the failed write had landed.
 //
-// What it costs when this fails: a minute's NOW lines vanish with one bad
+// What it costs when this fails: a turn's NOW lines vanish with one bad
 // answer from GitHub, or land twice.
 func TestHeldLinesTheForgeFailsOnAreWrittenOnceByTheNextWrite(t *testing.T) {
 	t.Parallel()
@@ -276,7 +276,7 @@ func TestAHeldFolderThatCantBeListedTellsTheLead(t *testing.T) {
 
 // A line no worker took is kept with why, and the next writer puts it on
 // the log once, in its team's file where the day's is there, whether a
-// writer's turn or another line's write takes it. Held for 3 minutes it is
+// writer's turn or another line's write takes it. Held for LeadAfter it is
 // overdue, for its writer to be told once and for status until it is
 // written.
 //

@@ -314,6 +314,41 @@ const LandVerdict = "verdict"
 type Runs struct {
 	Repo string `toml:"repo"`
 	Dir  string `toml:"dir"`
+	// Tiers are the tiers a train's verdict line owes, each by its key on the
+	// line, and as key=word where that word may stand for its seconds
+	// ("vuln=reused"). They are the project's: a team's runs takes none.
+	Tiers []string `toml:"tiers"`
+}
+
+// ProofTiers are the tiers a train line must hold to prove its tree: [runs]
+// tiers, none where it is unset, and then no train line proves one.
+func (f *Formation) ProofTiers() []string {
+	if f.Runs == nil {
+		return nil
+	}
+	return f.Runs.Tiers
+}
+
+// tiersToAdd is the key a roster with no tiers is told to add, with two made-up
+// tiers that show both forms.
+const tiersToAdd = `tiers = ["race", "vuln=reused"], with the tiers your train owes,`
+
+// NoTiers says that no train line proves a tree and the lines to add, where the
+// roster keeps run logs or holds a landing for a verdict and names no tiers; ""
+// elsewhere. check, status and doctor say it.
+func (f *Formation) NoTiers() string {
+	held := f.Gate != nil && f.Gate.LandRequires == LandVerdict
+	switch {
+	case len(f.ProofTiers()) > 0:
+		return ""
+	case f.Runs != nil && held:
+		return "[runs] names no tiers, so no train line proves a tree and [gate] land_requires has a landing refused for want of one: add " + tiersToAdd + " under [runs] in skein.toml"
+	case f.Runs != nil:
+		return "[runs] names no tiers, so no train line proves a tree: add " + tiersToAdd + " under [runs] in skein.toml"
+	case held:
+		return "[gate] land_requires holds a landing for a verdict and there is no [runs], so no run proves a tree: add [runs] with repo = \"<owner>/<name>\" and " + tiersToAdd + " to skein.toml"
+	}
+	return ""
 }
 
 // RunsFor is where team's run logs are: the team's own runs, else the

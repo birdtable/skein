@@ -4,7 +4,7 @@
 // launcher that makes no folder of its own, the copy of the ignored
 // files a repo's .worktreeinclude names into it (D26), `git merge
 // --ff-only` of the roster's own clone to its origin's default branch when
-// it is clean and behind, and `git
+// it is behind and has nothing of its own where those commits write, and `git
 // worktree remove` of an agent's folder skein added, never forced, on
 // `skein remove --apply` once it stood down clean and pushed (R3). It
 // reads nothing and decides nothing: what to add or remove, and whether to,

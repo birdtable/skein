@@ -10,7 +10,7 @@ import (
 
 func wireGithub() {
 	d, _ := readDirs() //nolint:errcheck // folders not read are a Reader with no state folder, which keeps no shared cache
-	f, err := edges.WrapForge(github.Reader{StateDir: d.State}, recorder, edges.Link{Adapter: "forge/github", Direction: "out, network",
+	f, err := edges.WrapForge(github.New(d.State), recorder, edges.Link{Adapter: "forge/github", Direction: "out, network",
 		Protocol: "gh over HTTPS, read-only", R9: "closed at the gate"})
 	if err != nil {
 		panic(err)

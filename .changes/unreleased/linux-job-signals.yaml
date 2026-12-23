@@ -1,0 +1,3 @@
+body: |-
+    - On Linux, a command run by `skein job` can now signal only the processes of its own run, as on macOS. It takes Linux 6.12, or a kernel with the same fixes. An older one runs the job as before, and `skein job` and `skein doctor` say in one line that it isn't held. Inside a held run, `sudo` and other programs that run as another user get no extra rights. A job that has to signal other processes, a restart or a deploy, sets `signals_outside = true` under its `[jobs.<name>]` in machine.toml.
+time: 2026-12-23T00:00:00Z

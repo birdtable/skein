@@ -2,7 +2,7 @@ exit 0
 --- stdout
 hub  kind orchestrator  config 2850a24de85e
 
-  summary          Delivery: tickets in, dispatche... skein.toml:44
+  summary          Delivery: tickets in, dispatche... skein.toml:45
   model            opus                               kinds/orchestrator.toml:1
   effort           high                               kinds/orchestrator.toml:2
   context          400,000                            kinds/orchestrator.toml:3

@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -23,6 +24,7 @@ import (
 	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
+	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
@@ -64,7 +66,15 @@ type cached struct {
 // a test's Reader{} does, so a test never writes the machine's.
 type Reader struct {
 	StateDir string
+	// kept is what this Reader remembers between reads (New), nil for
+	// nothing.
+	kept *memory
 }
+
+// New is a Reader over the state folder state that lives as long as its
+// process and asks nothing twice: what a read answered is used again until
+// its age or GitHub says otherwise.
+func New(state string) Reader { return Reader{StateDir: state, kept: &memory{}} }
 
 var (
 	_ tickets.Tickets = Reader{}
@@ -180,13 +190,30 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 	if slices.Contains(args, rawAccept) {
 		most = wholeMost // a blob's bytes, its size asked for first
 	}
-	c := proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: most, Env: e.Only(slices.Concat(proc.Needed(), keep)...)}
+	c := proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: most + headerMost, Env: e.Only(slices.Concat(proc.Needed(), keep)...)}
 	if stdin != nil {
 		c.Stdin = bytes.NewReader(stdin)
 	}
-	runcost.Started(runcost.Name("gh", args...))
+	reader, now := readerOf(ctx), time.Now()
+	if err := reader.mayAsk(ctx, args, now); err != nil {
+		return nil, fmt.Errorf("gh was not asked to %s %s: %w", verb, what, err)
+	}
+	was := versioned{}
+	if len(args) > 0 {
+		c.Args = slices.Concat(args[:1], []string{"--include"}, args[1:])
+		if was = reader.kept.version(args); stdin == nil && was.etag != "" {
+			c.Args = append(c.Args, "-H", "If-None-Match: "+was.etag)
+		}
+	}
+	runcost.Started(callName(args))
 	defer runcost.Trace("gh " + verb + " " + what)()
 	r, err := proc.Run(ctx, c)
+	a := answered(r.Stdout)
+	until, used := a.usedUp(now, string(r.Stderr))
+	var unkept string
+	if used {
+		unkept = reader.hold(args, now, until)
+	}
 	var ended proc.Ended
 	switch {
 	case errors.As(err, &ended) && ended.Why == proc.WhyDeadline:
@@ -195,12 +222,28 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 		return nil, fmt.Errorf("gh could not %s %s: it wrote past %d bytes, so it was ended", verb, what, most)
 	case err != nil:
 		return nil, fmt.Errorf("gh could not %s %s: %w", verb, what, err)
+	case a.status == http.StatusNotModified && was.etag != "":
+		return was.body, nil
+	case r.Code != 0 && used:
+		return nil, fmt.Errorf("gh could not %s %s: %w%s: %s", verb, what, &forgelimit.UsedUp{Resource: resource(args), Until: until}, unkept, strings.TrimSpace(string(r.Stderr)))
 	case r.Code != 0 && len(r.Stderr) > 0:
 		return nil, fmt.Errorf("gh could not %s %s: %s", verb, what, strings.TrimSpace(string(r.Stderr)))
 	case r.Code != 0:
 		return nil, fmt.Errorf("gh could not %s %s: gh exited %d", verb, what, r.Code)
 	}
-	return r.Stdout, nil
+	if stdin == nil {
+		reader.kept.keep(args, a)
+	}
+	return a.body, nil
+}
+
+// callName is a call as runcost counts it: "gh api", and a query apart,
+// "gh api graphql", since GitHub counts it apart.
+func callName(args []string) string {
+	if resource(args) == forgelimit.GraphQL {
+		return "gh api graphql"
+	}
+	return runcost.Name("gh", args...)
 }
 
 // graphqlRead is what is wrong with args as a GraphQL read, "" for one:

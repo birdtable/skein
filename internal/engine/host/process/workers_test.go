@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -333,6 +335,57 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 	if a, b := starts("acme"), starts("tidy"); a != 4 || b != 1 {
 		t.Errorf("acme's worker started %d times and tidy's %d, want 4 and 1:\n%s", a, b, s)
 	}
+}
+
+// A fleet nobody handed over that is sent a Command a minute, each from a
+// shell of its own, has the worker its first Command started, for as long as
+// they come: the workers are read again after each, and none is started or
+// ended.
+//
+// What it costs when this fails: each Command of such a fleet starts a
+// worker, seconds of the machine each, and ends the one still at the last.
+func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
+	t.Parallel()
+	dir, tidy := isolate.TempDir(t), roster(t, "tidy.toml")
+	var minutes atomic.Int64
+	began := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	fl := NewFleets(func() time.Time { return began.Add(time.Duration(minutes.Load()) * time.Minute) })
+	s, list := newTold(), readList{&heldList{}, make(chan struct{}, 1)}
+	ctx, stop := context.WithCancel(t.Context())
+	ended := runWorkers(ctx, Config{List: list, Workers: spec.Workers{
+		Program: fake.Program(t, dir, "worker", fake.Sleep(time.Hour)),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Every:   10 * time.Millisecond, Again: 10 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+	}}, fl, func(string, string) {})
+	t.Cleanup(func() {
+		stop()
+		if err := <-ended; err != nil {
+			t.Errorf("the workers' end: %v", err)
+		}
+	})
+	one := func(when string) {
+		t.Helper()
+		if starts, ends := s.count("tidy's worker starts"), s.count("its worker ends"); starts > 1 || ends != 0 {
+			t.Fatalf("%s: %d workers started and %d ended, want one started:\n%s", when, starts, ends, s)
+		}
+	}
+	for minute := range 15 {
+		minutes.Store(int64(minute))
+		if err := fl.Reach("tidy", tidy, map[string]string{"SHELL_OF": strconv.Itoa(minute)}); err != nil {
+			t.Fatalf("minute %d: %v", minute, err)
+		}
+		for range 3 { // the reading told before the Command, one after it, and that one matched
+			select {
+			case <-list.read:
+			case <-time.After(time.Minute):
+				t.Fatalf("minute %d: the list was not read within a minute", minute)
+			}
+			one("minute " + strconv.Itoa(minute))
+		}
+	}
+	s.until(t, "tidy's worker", func() bool { return s.count("tidy's worker starts") > 0 })
+	one("after the last")
 }
 
 // The workers are matched to the fleets as each is owned and let go, with

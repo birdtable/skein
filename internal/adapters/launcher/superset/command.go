@@ -29,7 +29,8 @@ func inherited() []string {
 // line is c as the one shell line --command takes: exec, so the terminal
 // ends when the session does, then env with skein's environment and c's.
 // What skein has unset is unset (-u), CLAUDE_CONFIG_DIR among them unless c
-// sets it, since the person's shell may export another account's.
+// sets it, since the person's shell may export another account's. The command
+// runs narrowed (spec.Narrowed), for the umask is that shell's.
 // An argv a shell line cannot carry, a newline, a NUL or a rune that does not
 // show, is refused, and nothing runs.
 func (s *Launcher) line(c spec.Command) (string, error) {
@@ -63,5 +64,5 @@ func (s *Launcher) line(c spec.Command) (string, error) {
 	for _, k := range keys {
 		argv = append(argv, k+"="+env[k])
 	}
-	return shell.Quote(shell.POSIX, append(argv, c.Argv...))
+	return shell.Quote(shell.POSIX, append(argv, spec.Narrowed(c.Argv)...))
 }

@@ -24,6 +24,7 @@ func TestAJobsEnvTableIsReadAndChecked(t *testing.T) {
 	for body, want := range map[string]string{
 		"SKEIN_CORES = \"4\"":  "jobs.t.env: SKEIN_CORES is set by skein job",
 		"TMPDIR = \"/var/x\"":  "jobs.t.env: TMPDIR is set by skein job",
+		"SKEIN_JOB = \"x\"":    "jobs.t.env: SKEIN_JOB is set by skein job",
 		"\"A B\" = \"1\"":      "jobs.t.env: \"A B\" is not a name",
 		"GOFLAGS = \"-p=${N\"": "jobs.t.env.GOFLAGS: \"-p=${N\" opens ${ with no }",
 	} {
