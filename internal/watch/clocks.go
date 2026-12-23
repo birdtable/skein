@@ -13,15 +13,18 @@ const StallWhy = "reaches stall_after with no event"
 
 // Clocks is when each of a's findings comes due with nothing else
 // happening: its stall or silence (StallDue), its wait on a person reaching
-// the operator past th.WaitAfter, its held notes told past th.HeldAfter, and
+// the operator past th.WaitAfter, its held notes told past th.HeldAfter, its
+// session found deaf (Deaf), and
 // skein's continue after its account's limit or a turn the API failed. One
 // already due is none: Assess has found it.
 func Clocks(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []spec.Clocked {
 	cont, contWhy := continueDue(a, events, now, th)
+	_, deaf := deafDue(a, events, now)
 	return ahead(now, []spec.Clocked{
 		{Agent: a.Name, Rule: spec.ClockSilence, At: StallDue(a, events, now, th), Why: a.Name + " " + StallWhy},
 		{Agent: a.Name, Rule: spec.ClockWait, At: waitDue(a, events, th), Why: a.Name + " has waited on a person for wait_after"},
 		{Agent: a.Name, Rule: spec.ClockNote, At: heldDue(a, th), Why: a.Name + " has held a note for held_after"},
+		{Agent: a.Name, Rule: spec.ClockNote, Ref: "deaf", At: deaf, Why: a.Name + "'s session has reported no note for a minute"},
 		{Agent: a.Name, Rule: spec.ClockContinue, At: cont, Why: a.Name + " " + contWhy},
 	})
 }

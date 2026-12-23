@@ -58,7 +58,7 @@ func TestStatusNamesARunningAgentsHeldNotes(t *testing.T) {
 		if a.Name != "hub" {
 			continue
 		}
-		if !strings.Contains(a.Note, "running, 2 notes held for 25m") || !strings.Contains(a.Note, "held: send-1 from shop-lead") {
+		if !strings.Contains(a.Note, "running, 2 notes held for 25m: not yet taken by its hook.") || !strings.Contains(a.Note, "pause it and start it") || !strings.Contains(a.Note, "held: send-1 from shop-lead") {
 			t.Errorf("hub runs (%s) with 2 notes held: its note %q does not say so", a.State, a.Note)
 		}
 		return

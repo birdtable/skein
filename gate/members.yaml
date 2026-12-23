@@ -33,6 +33,7 @@ members:
   - {id: new-tests, tier: pre-push, kind: tests, run: new-tests, cost: 10, os: [darwin, linux, windows], net: false, compiles: true}
   - {id: tempdirs, tier: pre-push, kind: scan, run: tempdirs, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: os-files, tier: pre-push, kind: scan, run: os-files, cost: 3, os: [darwin, linux, windows], net: false, compiles: true}
+  - {id: os-words, tier: pre-push, kind: scan, run: os-words, cost: 2, os: [darwin, linux, windows], net: false}
   - {id: secrets, tier: pre-push, kind: scan, run: secrets, cost: 10, os: [darwin, linux, windows], net: false}
   - {id: lint, tier: pre-push, kind: lint, run: lint, cost: 30, weight: 2, os: [darwin, linux, windows], net: false, proof: go, compiles: true}
   - {id: tests, tier: pre-push, kind: tests, run: tests, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}
@@ -61,7 +62,7 @@ members:
   - {id: secrets-history, tier: release, kind: scan, run: secrets-history, cost: 30, os: [darwin, linux, windows], net: false}
   # The install smoke: the snapshot archive for this system, run in a fresh home.
   - {id: smoke-install, tier: release, kind: tests, run: smoke-install, cost: 150, weight: 2, os: [darwin, linux], net: false}
-  - {id: licences, tier: release, kind: supply, run: licences, cost: 60, os: [darwin, linux], net: true}
+  - {id: licences, tier: release, kind: supply, run: licences, cost: 60, os: [darwin, linux, windows], net: true}
   # on-demand: no hook runs these.
   # A proof's own runs: go test over every package, and the race on three packages, which
   # proof-go and proof-mac run.

@@ -1,15 +1,15 @@
 package tui
 
 // The find screen: "/" opens a filter over every fleet's agents by name, and
-// enter opens the fleet of the agent it is on.
+// enter opens the screen of the agent it is on.
 
 import (
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -69,38 +69,21 @@ func (m *Model) findKey(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// openHit leaves the filter on the hit under the selection, held as the agent
-// opened: on what it needs of a person, on its fleet's overview, else on its
-// row of the start screen, or, once that is read and says it runs, on the
-// overview, which says so. Where there is no hit it stays in the filter.
+// openHit leaves the filter for the screen of the agent under the selection,
+// whatever it is doing, or for its fleet's overview where the app reads no
+// agent. Where there is no hit it stays in the filter.
 func (m *Model) openHit() tea.Cmd {
 	hs := m.world.hits(m.query)
 	if len(hs) == 0 {
 		return nil
 	}
 	h := hs[min(m.hit, len(hs)-1)]
-	m.opened, m.finding = &h, false
-	at := slices.IndexFunc(m.world.needsOf(h.Fleet), func(n Need) bool { return n.Agent == h.Agent })
-	if at < 0 && m.rosterSrc != nil {
-		m.sawRun()
-		cmd := m.startOn(h.Fleet)
-		m.pickNext = h.Agent
-		return cmd
+	m.finding = false
+	if m.agentSrc == nil {
+		m.openFleet(h.Fleet)
+		return nil
 	}
-	m.openFleet(h.Fleet)
-	if at >= 0 {
-		m.act, m.placed = m.topRow()+at, true
-	}
-	return nil
-}
-
-// Opened is the agent the person opened from the filter, and whether they
-// opened one.
-func (m *Model) Opened() (Hit, bool) {
-	if m.opened == nil {
-		return Hit{}, false
-	}
-	return *m.opened, true
+	return m.openAgentIn(h.Fleet, h.Agent)
 }
 
 // findRows is the find screen: the query as typed, then a row for each agent
@@ -133,12 +116,17 @@ func (m *Model) findRows() []widgets.PanelRow {
 	return rows
 }
 
-// findTyped is the command a person types for the hit under the selection:
-// its fleet's status, or the fleets skein knows.
+// findTyped is the command a person types for the hit under the selection: the
+// one that shows the agent, its fleet's status where the app reads no agent, or
+// the fleets skein knows.
 func (m *Model) findTyped() string {
 	hs := m.world.hits(m.query)
 	if len(hs) == 0 {
 		return "skein fleet list"
 	}
-	return "skein fleet show --fleet " + hs[min(m.hit, len(hs)-1)].Fleet
+	h := hs[min(m.hit, len(hs)-1)]
+	if m.agentSrc != nil {
+		return asTyped(m.lineIn(h.Fleet, names.Show, h.Agent))
+	}
+	return "skein fleet show --fleet " + h.Fleet
 }

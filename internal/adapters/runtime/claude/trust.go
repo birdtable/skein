@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/birdtable/go-files/nowait"
 
@@ -89,15 +88,7 @@ func Boundary(dir string) string {
 // 2.1.x's own keys, read off a real file) and the path itself where it is /.
 // A key written with the system's own separator is one Claude no longer
 // writes, and is read by nobody here.
-func ProjectKey(dir string) string { return projectKey(dir, filepath.Separator) }
-
-// projectKey is ProjectKey on a system whose separator is sep.
-func projectKey(dir string, sep rune) string {
-	if sep == '/' {
-		return dir
-	}
-	return strings.ReplaceAll(dir, string(sep), "/")
-}
+func ProjectKey(dir string) string { return filepath.ToSlash(dir) }
 
 // ParseTrusted is Trusted over a .claude.json's bytes: root is trusted where
 // it, or a folder above it up to and including upTo, is. upTo "" is no bound;

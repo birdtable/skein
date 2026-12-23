@@ -65,7 +65,8 @@ func TestFleetsListsWhatNeedsYouOldestFirst(t *testing.T) {
 	}
 }
 
-// ↵ on a need opens its fleet on that need, not on the fleet's oldest.
+// ↵ on a need whose agent has no screen here opens its fleet on that need, not
+// on the fleet's oldest. TestANeedOpensItsAgentsScreen holds every other need.
 //
 // What it costs when this fails: a person picks builder-2's stalled job and the
 // screen has the hub's row selected, so the next ↵ is on another agent.

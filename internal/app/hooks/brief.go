@@ -32,7 +32,8 @@ func Brief(ctx context.Context, p *Project, agent string, d Deps) string {
 }
 
 // briefFetch is the most the brief's phase fetch may take of the SessionStart
-// hook's 10 seconds.
+// hook's hookask.TimeoutBrief: the rest is left for a loaded machine to
+// start the hook, read the roster and write the answer.
 const briefFetch = 8 * time.Second
 
 // Gather is the brief's input for agent.
@@ -101,7 +102,7 @@ func readPhase(ctx context.Context, f *formation.Formation, a formation.Agent, m
 	}
 	r := phase.Reading{}
 	if src, err := d.Phase(f); err == nil {
-		// The brief hook has 10 seconds: its fetch gets 8, once, and a
+		// The brief hook has 20 seconds: its fetch gets 8, once, and a
 		// stale phase serves.
 		fctx, cancel := context.WithTimeout(ctx, briefFetch)
 		r = phase.Read(fctx, f, src, phase.Options{Fetch: true, TakeStale: true, Now: now, Dirs: d.Dirs})

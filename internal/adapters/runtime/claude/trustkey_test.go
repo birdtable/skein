@@ -3,37 +3,30 @@ package claude
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A folder's key in Claude's projects is its path with the system's
-// separator written /, whatever that separator is, and a path already so
-// written is left as it is.
+// separator written /, and a path already so written is left as it is.
 //
 // What it costs when this fails: on a system whose separator is \ skein
 // trusts a key Claude never reads, and every start sits at the trust dialog
 // until a person answers it.
 func TestAFoldersKeyIsWrittenAsClaudeWritesIt(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		dir  string
-		sep  rune
-		want string
-	}{
-		{`C:\Users\someone\acme\agents\hub`, '\\', "C:/Users/someone/acme/agents/hub"},
-		{`C:\`, '\\', "C:/"},
-		{`C:/Users/someone/acme`, '\\', "C:/Users/someone/acme"},
-		{"/someone/acme/agents/hub", '/', "/someone/acme/agents/hub"},
-		{`/someone/ac\me`, '/', `/someone/ac\me`},
-	}
-	if len(cases) == 0 {
-		t.Fatal("no case was read")
-	}
-	for _, tc := range cases {
-		if got := projectKey(tc.dir, tc.sep); got != tc.want {
-			t.Errorf("projectKey(%q, %q) = %q, want %q", tc.dir, tc.sep, got, tc.want)
+	for _, parts := range [][]string{
+		{"", "someone", "acme", "agents", "hub"},
+		{"C:", "Users", "someone", "acme"},
+		{"C:", ""},
+	} {
+		want := strings.Join(parts, "/")
+		for _, dir := range []string{strings.Join(parts, string(filepath.Separator)), want} {
+			if got := ProjectKey(dir); got != want {
+				t.Errorf("ProjectKey(%q) = %q, want %q", dir, got, want)
+			}
 		}
 	}
 }

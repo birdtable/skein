@@ -311,3 +311,39 @@ func TestAStopTellsWhichWorkersHaveNotEnded(t *testing.T) {
 		t.Errorf("told %q, want both, then a, then none", got)
 	}
 }
+
+// A stop that comes while a fleet taken off the list has a loop that has not
+// ended tells that fleet as one it waits for, then none.
+//
+// What it costs when this fails: skein engine stop --pause-first, whose last
+// pause has the Engine let the fleet go, gives up on an Engine that is ending
+// as it was told, saying only that a process holds its lock.
+func TestAStopTellsOfAFleetLetGoWhoseLoopHasNotEnded(t *testing.T) {
+	t.Parallel()
+	dir, s := isolate.TempDir(t), newSaid()
+	ending := make(chan struct{})
+	w := insides(s, func(ctx context.Context, _ spec.Fleet) error {
+		<-ctx.Done()
+		<-ending
+		return nil
+	})
+	var list atomic.Pointer[[]spec.Fleet]
+	list.Store(&[]spec.Fleet{fleetIn(t, dir, "a")})
+	w.Fleets = func() ([]spec.Fleet, error) { return *list.Load(), nil }
+	w.Grace = 2 * time.Second // what the loop is left behind after, where the stop tells nobody of it
+	var told []string
+	w.Ending = func(fleets []string, _ time.Duration) {
+		told = append(told, strings.Join(fleets, " "))
+		if len(told) == 1 {
+			close(ending)
+		}
+	}
+	stop := inBackground(t, w)
+	until(t, s, nil, "a's loop", func() bool { return s.has("a's loop starts") })
+	list.Store(&[]spec.Fleet{})
+	until(t, s, nil, "a off the list", func() bool { return s.has("a is off the list") })
+	stop()
+	if got := strings.Join(told, ", "); got != "a, " {
+		t.Errorf("told %q, want a, then none", got)
+	}
+}

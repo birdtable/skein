@@ -130,7 +130,7 @@ func TestABranchPushRunsOnlyTheFastGates(t *testing.T) {
 	}
 	fast := fastMembers(ms)
 	want := []string{"markers", "fmt", "secrets-staged", "armed", "names", "merge-subjects", "register-placeholder", "golden-ticket", "budget-rise",
-		"repo-checks", "new-tests", "tempdirs", "os-files", "secrets", "lint", "actionlint"}
+		"repo-checks", "new-tests", "tempdirs", "os-files", "os-words", "secrets", "lint", "actionlint"}
 	if !slices.Equal(fast, want) {
 		t.Errorf("a branch push runs %v, want %v", fast, want)
 	}

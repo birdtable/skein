@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/birdtable/go-files/trust/trusttest"
 )
 
 // What it costs when this fails: a brief carries an instruction file whose
@@ -38,16 +40,14 @@ func TestCompanions(t *testing.T) {
 	}
 
 	locked := filepath.Join(dir, KindsDir, "lead.md")
-	if err := os.Chmod(locked, 0o000); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(locked, 0o600) })
+	trusttest.Held(t)
+	trusttest.Deny(t, locked)
 	for _, c := range Companions(f) {
 		if c.Path != "kinds/lead.md" {
 			continue
 		}
 		if !c.Unread || c.Digest != "" || c.Bytes != 0 {
-			t.Errorf("a mode 000 file: unread %v, digest %q, %d bytes: want unread, no digest, no size", c.Unread, c.Digest, c.Bytes)
+			t.Errorf("a file this account cannot read: unread %v, digest %q, %d bytes: want unread, no digest, no size", c.Unread, c.Digest, c.Bytes)
 		}
 	}
 }

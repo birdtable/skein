@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
+	"time"
 )
 
 // killByName is a line that ends a process by what it is called or what its command line
@@ -59,7 +59,8 @@ func TestLiveDownStopsOnlyWhatItSavedByPid(t *testing.T) {
 		out, err := exec.Command("sh", append([]string{script}, args...)...).CombinedOutput() //nolint:gosec // the repo's own script
 		return string(out), err
 	}
-	file := filepath.Join(t.TempDir(), "pids")
+	dir := t.TempDir()
+	file := filepath.Join(dir, "pids")
 
 	if out, err := run("save", file, "claude"); err == nil || !strings.Contains(out, "never a name or a pattern") {
 		t.Errorf("a name was taken: %v %s", err, out)
@@ -68,25 +69,40 @@ func TestLiveDownStopsOnlyWhatItSavedByPid(t *testing.T) {
 		t.Error("a refused save wrote the file")
 	}
 
-	mine := exec.Command("sleep", "600")
-	other := exec.Command("sleep", "600")
-	for _, c := range []*exec.Cmd{mine, other} {
+	// each is reaped as it ends, so one that ended has no pid left to save
+	start := func() (pid string, ended <-chan struct{}) {
+		c, done := exec.CommandContext(t.Context(), "sleep", "600"), make(chan struct{})
 		if err := c.Start(); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = c.Process.Kill(); _ = c.Wait() })
+		go func() { defer close(done); _ = c.Wait() }()
+		t.Cleanup(func() { _ = c.Process.Kill(); <-done })
+		return strconv.Itoa(c.Process.Pid), done
 	}
-	if out, err := run("save", file, strconv.Itoa(mine.Process.Pid)); err != nil {
+	mine, ended := start()
+	other, _ := start()
+
+	// a pid saved with another start is a process that took the pid since
+	reused := filepath.Join(dir, "reused")
+	if err := os.WriteFile(reused, []byte(other+"\t1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run("stop", reused); err != nil || !strings.Contains(out, "left alone") {
+		t.Errorf("a pid another process has now: %v %s", err, out)
+	}
+	if out, err := run("save", file, mine); err != nil {
 		t.Fatalf("save: %v %s", err, out)
 	}
-	if out, err := run("stop", file); err != nil || !strings.Contains(out, "asked to end") {
+	if out, err := run("stop", file); err != nil || !strings.Contains(out, "was stopped") {
 		t.Fatalf("stop: %v %s", err, out)
 	}
-	if err := mine.Wait(); err == nil {
+	select {
+	case <-ended:
+	case <-time.After(30 * time.Second):
 		t.Error("the saved process was not ended")
 	}
-	if err := other.Process.Signal(syscall.Signal(0)); err != nil {
-		t.Errorf("the other process is gone: %v", err)
+	if out, err := run("save", filepath.Join(dir, "other"), other); err != nil {
+		t.Errorf("the other process is gone: %v %s", err, out)
 	}
 	if _, err := os.Stat(file); err == nil {
 		t.Error("stop left the file")

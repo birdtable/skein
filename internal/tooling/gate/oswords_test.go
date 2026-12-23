@@ -1,0 +1,301 @@
+package main
+
+import (
+	"bytes"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// osTree is the clone's root from this package.
+func osTree() string { return filepath.Join("..", "..", "..") }
+
+// osRealTable is gate/os-words.txt as it stands.
+func osRealTable(t *testing.T) []osWord {
+	t.Helper()
+	g, has, err := osGateAt(osTree(), false)
+	if err != nil || !has {
+		t.Fatalf("the table is not read: %v %v", has, err)
+	}
+	return g.table
+}
+
+// osIDs is the ids of the hits in each of files, sorted, each as often as it was hit.
+func osIDs(t *testing.T, table []osWord, files map[string]string) map[string][]string {
+	t.Helper()
+	found, err := osScan(table, slices.Sorted(maps.Keys(files)), func(p string) ([]byte, error) { return []byte(files[p]), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]string{}
+	for f, hits := range found {
+		for _, h := range hits {
+			out[f] = append(out[f], h.id)
+		}
+		slices.Sort(out[f])
+	}
+	return out
+}
+
+// An osPlant is a Go file under testdata/oswords, where the scan does not look: its path, the ids it
+// is red for ("-" for none), and what it shows.
+type osPlant struct{ rel, want, name, src string }
+
+// osPlants reads a file of them: "-- <path> | <ids> | <name>", then the source.
+func osPlants(t *testing.T, file string) []osPlant {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "oswords", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []osPlant
+	for _, part := range strings.Split("\n"+string(b), "\n-- ")[1:] {
+		head, src, _ := strings.Cut(part, "\n")
+		f := strings.Split(head, " | ")
+		if len(f) != 3 {
+			t.Fatalf("%s: %q is no plant's head", file, head)
+		}
+		out = append(out, osPlant{f[0], strings.TrimPrefix(f[1], "-"), f[2], src})
+	}
+	return out
+}
+
+// Each plant is red by its own ids and no other: a word of each kind, matched each way, with the near
+// miss beside it (words.txt); a path separator, a hit where it is compared with a fixed one, one step
+// into a function it is given to included, and none where it splits, joins or trims (separators.txt,
+// as the rule's owner has it); a test that sets a folder's variable without its twin, reads a file's
+// mode, or compares a path with one written with / (tests.txt); a program a Taskfile or a script
+// builds with no .exe (recipes.txt).
+//
+// What it costs when this fails: a system's folder, program or name goes into skein with no row, or
+// a file that knows no system is refused.
+func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
+	t.Parallel()
+	table := osRealTable(t)
+	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
+		for _, p := range osPlants(t, file) {
+			if got := strings.Join(osIDs(t, table, map[string]string{p.rel: p.src})[p.rel], " "); got != p.want {
+				t.Errorf("%s, %s: the scan reads %q, want %q in\n%s", file, p.name, got, p.want, p.src)
+			}
+		}
+	}
+}
+
+// Every kind of the table has a plant that is red for it, so a kind cannot stop being read unseen.
+func TestEveryOSKindAndMatchHasARedPlant(t *testing.T) {
+	t.Parallel()
+	red := map[string]bool{}
+	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
+		for _, p := range osPlants(t, file) {
+			for id := range strings.FieldsSeq(p.want) {
+				red[id] = true
+			}
+		}
+	}
+	kinds := map[string]bool{}
+	for _, w := range osRealTable(t) {
+		kinds[w.kind+", "+w.match] = kinds[w.kind+", "+w.match] || red[w.id]
+	}
+	for kind, planted := range kinds {
+		if !planted && kind != "waits, id" { // it hits nothing: TestTheOSListsAreExactAndOnlyFall holds it
+			t.Errorf("no plant is red for a row of %s", kind)
+		}
+	}
+}
+
+// A word split over a + is seen, through the constants of the file and of its package's other files,
+// once, where the join is.
+//
+// What it costs when this fails: a program's name in two halves is no program to the check.
+func TestAJoinedConstantIsReadWhole(t *testing.T) {
+	t.Parallel()
+	files, plants := map[string]string{}, osPlants(t, "joined.txt")
+	for _, p := range plants {
+		files[p.rel] = p.src
+	}
+	got := osIDs(t, osRealTable(t), files)
+	for _, p := range plants {
+		if ids := strings.Join(got[p.rel], " "); ids != p.want {
+			t.Errorf("%s: the scan reads %q, want %q", p.name, ids, p.want)
+		}
+	}
+}
+
+// The scan refuses what it cannot read: a table's row that is not whole, an id twice, a match it does
+// not know, a Go file that does not parse. None is a pass.
+func TestTheOSScanRefusesWhatItCannotRead(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"a | path | /zz | rooted | - | why":                                       "line 1 is not",
+		"a | path | /zz | sideways | - | why | use":                               "sideways is no way to match",
+		"a | path | /zz | rooted | - | w | u\na | path | /x | rooted | - | w | u": "line 2: the id a is given twice",
+		"a | code | ( | text | - | why | use":                                     "no way to match",
+	} {
+		if _, err := osTable([]byte(text), false); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the table %q: %v, want %q", text, err, want)
+		}
+	}
+	if old, err := osTable([]byte("a | path | /zz | sideways | - | why | use"), true); err != nil || len(old) != 0 {
+		t.Errorf("a match this gate no longer knows, in the merge base's table: %v, %v, want it passed over", old, err)
+	}
+	for _, src := range []string{"package", "//go:build linux &&\n\npackage p\n"} {
+		if _, err := osScan(nil, []string{"p/a.go"}, func(string) ([]byte, error) { return []byte(src), nil }); err == nil {
+			t.Errorf("%q reads as a pass", src)
+		}
+	}
+	if _, err := osRows([]byte("p/a.go path-etc 1 -\n")); err == nil {
+		t.Error("a row with no words for what removes it is taken")
+	}
+	if _, err := osCounts([]byte("0 p/a_test.go\n")); err == nil {
+		t.Error("a test file's row of 0 is taken")
+	}
+}
+
+// osRun is what gate oswords says of a tree of files under lists, held to base, a tree's lists and
+// what git says changed since, or nil for a base that has none.
+func osRun(t *testing.T, files, lists, base map[string]string) (int, string) {
+	t.Helper()
+	root, was := isolate.TempDir(t), isolate.TempDir(t)
+	put := func(dir string, files map[string]string) {
+		for p, text := range files {
+			at := filepath.Join(dir, filepath.FromSlash(p))
+			if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(at, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	put(root, files)
+	put(root, lists)
+	for p, text := range base {
+		put(was, map[string]string{filepath.Base(osBase("", p)): text})
+	}
+	var out bytes.Buffer
+	code := oswords(root, was, "", strings.NewReader(strings.Join(slices.Sorted(maps.Keys(files)), "\n")), &lines{w: &out}, &lines{w: &out})
+	return code, out.String()
+}
+
+// The lists are exact and only fall: each way a list and the tree, or a list and the merge base's,
+// can differ is red with its reason, and what may change is green.
+//
+// What it costs when this fails: a file gains a system's word under an old row, a dead row hides the
+// next one, or a branch adds a row for itself.
+func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
+	t.Parallel()
+	const etc = "path-etc | path | /zz | rooted | - | Unix's settings | appdirs.System\n"
+	const linux = "name-linux | system | yy | first-any | - | a system's name | the capability\n"
+	const wait = "new-test | waits | name-linux | id | - | why | until\n"
+	other := "package p\n\nvar a = \"yy\"\n"
+	one, two := "package p\n\nvar a = \"/zz/x\"\n", "package p\n\nvar a, b = \"/zz/x\", \"/zz/y\"\n"
+	lists := func(table, rows, tests string) map[string]string {
+		return map[string]string{osTableFile: table, osListFile: rows, osTestsFile: tests}
+	}
+	row := func(p, n string) string { return p + " path-etc " + n + " - the move\n" }
+	for _, c := range []struct {
+		name             string
+		files, now, base map[string]string
+		want             string // "" is green
+		git              string // what git says was added or moved since the base
+	}{
+		{"exact", map[string]string{"p/a.go": one, "p/a_test.go": two}, lists(etc, row("p/a.go", "1"), "2 p/a_test.go\n"), nil, "", ""},
+		{"no row", map[string]string{"p/a.go": one}, lists(etc, "", ""), nil, `its row allows 0:` + "\n" + `    line 3, path-etc "/zz/x": Unix's settings. Use appdirs.System`, ""},
+		{"above its row", map[string]string{"p/a.go": two}, lists(etc, row("p/a.go", "1"), ""), nil, "2 times, and its row allows 1", ""},
+		{"below its row", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "2"), ""), nil, "now holds 1: lower the row", ""},
+		{"a dead row", map[string]string{"p/a.go": "package p\n"}, lists(etc, row("p/a.go", "1"), ""), nil, "take the row off", ""},
+		{"a file that is gone", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1"), ""), nil, "p/b.go path-etc has a row and nothing", ""},
+		{"two rows", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1")+row("p/a.go", "1"), ""), nil, "has two rows", ""},
+		{"a test file with no row", map[string]string{"p/a_test.go": one}, lists(etc, "", ""), nil, "in a test: clitest's environment for a run of skein, enginetest", ""},
+		{"places the check can't see", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "0")+row("p/a.go", "1")+row("p/a.go", "0"), ""), lists(etc, row("p/a.go", "1"), ""), "", ""},
+		{"a row of 0 allows nothing", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "0"), ""), nil, "its row allows 0", ""},
+		{"a row of 0 for a file that is gone", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "0"), ""), nil, "p/b.go path-etc has a row of 0 and the file is gone", ""},
+		{"as the base has it", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "", ""},
+		{"fallen", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1"), ""), lists(etc, row("p/a.go", "2")+row("p/b.go", "1"), ""), "", ""},
+		{"a count that rose", map[string]string{"p/a.go": two}, lists(etc, row("p/a.go", "2"), ""), lists(etc, row("p/a.go", "1"), ""), "p/a.go path-etc: 1 more than the list at the merge base allows", ""},
+		{"a row the base lacks", map[string]string{"p/a.go": one, "p/b.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "p/b.go path-etc: 1 more than", "A\tp/b.go\n"},
+		{"a test's count that rose", map[string]string{"p/a_test.go": two}, lists(etc, "", "2 p/a_test.go\n"), lists(etc, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
+		{"a swap in one file", map[string]string{"p/a.go": other}, lists(etc+linux, "p/a.go name-linux 1 - x\n", ""), lists(etc+linux, row("p/a.go", "1"), ""), "p/a.go name-linux: 1 more than", ""},
+		{"a file that moved", map[string]string{"q/a.go": one}, lists(etc, row("q/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "", "R090\tp/a.go\tq/a.go\n"},
+		{"a file that moved and grew", map[string]string{"q/a.go": two}, lists(etc, row("q/a.go", "2"), ""), lists(etc, row("p/a.go", "1"), ""), "q/a.go path-etc: 1 more than", "R090\tp/a.go\tq/a.go\n"},
+		{"a file that was copied", map[string]string{"p/a.go": one, "q/a.go": one}, lists(etc, row("p/a.go", "1")+row("q/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "q/a.go path-etc: 1 more than", "A\tq/a.go\n"},
+		{"a move onto a file that had a row", map[string]string{"q/a.go": two}, lists(etc, row("q/a.go", "2"), ""), lists(etc, row("p/a.go", "1")+row("q/a.go", "1"), ""), "q/a.go path-etc: 1 more than", ""},
+		{"a file that was split", map[string]string{"p/a.go": one, "p/b.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1"), ""), lists(etc, row("p/a.go", "2"), ""), "", "A\tp/b.go\n"},
+		{"a split that grew", map[string]string{"p/a.go": one, "p/b.go": two}, lists(etc, row("p/a.go", "1")+row("p/b.go", "2"), ""), lists(etc, row("p/a.go", "2"), ""), "p/b.go path-etc: 2 more than", "A\tp/b.go\n"},
+		{"a new test file whose word waits", map[string]string{"p/a_test.go": other}, lists(linux+wait, "", "1 p/a_test.go\n"), lists(linux+wait, "", ""), "", "A\tp/a_test.go\n"},
+		{"a new test file with another word too", map[string]string{"p/a_test.go": other + "\nvar b = \"/zz\"\n"}, lists(etc+linux+wait, "", "2 p/a_test.go\n"), lists(etc+linux+wait, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
+		{"an old test file whose word waits", map[string]string{"p/a_test.go": other + "\nvar b = \"yy\"\n"}, lists(linux+wait, "", "2 p/a_test.go\n"), lists(linux+wait, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
+		{"a new test file that sets a word that waits for itself", map[string]string{"p/a_test.go": "package p\n\nfunc TestA(t *testing.T) { t.Setenv(\"yy\", \"\") }\n"}, lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", "2 p/a_test.go\n"), lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
+		{"a new test file that asks a mode", map[string]string{"p/a_test.go": "package p\n\nvar m = fi.Mode()\n\nvar b = m.Perm()\n"}, lists("code-mode | code | Mode | mode | - | why | use\n", "", "1 p/a_test.go\n"), lists("code-mode | code | Mode | mode | - | why | use\n", "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a Taskfile's program with no row", map[string]string{"Taskfile.yml": "tasks:\n  a:\n    cmds: [go build -o x ./x]\n"}, lists("build-exe | program | go build -o | output | - | why | {{exeExt}}\n", "", ""), nil, `line 3, build-exe "x": why. Use {{exeExt}}`, ""},
+		{"a word new to the table", map[string]string{"p/a.go": other}, lists(etc+linux, "p/a.go name-linux 1 - x\n", ""), lists(etc, "", ""), "", ""},
+		{"a word new to the table, in a test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "", ""},
+		{"a word new to the table, in a new test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a word new to the table frees no test's count", map[string]string{"p/a_test.go": two}, lists(etc+linux, "", "2 p/a_test.go\n"), lists(etc, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
+		{"a word new to the table frees no new test", map[string]string{"p/a_test.go": one}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a word that changed frees no other's count", map[string]string{"p/a.go": two}, lists(etc+linux, row("p/a.go", "2"), ""), lists(etc+strings.Replace(linux, "yy", "xx", 1), row("p/a.go", "1"), ""), "p/a.go path-etc: 1 more than", ""},
+		{"a test that went gives a new one nothing", map[string]string{"p/b_test.go": other}, lists(etc+linux, "", "1 p/b_test.go\n"), lists(etc+linux, "", "2 p/a_test.go\n"), "p/b_test.go: 1 more than", "A\tp/b_test.go\n"},
+		{"a test that fell gives a new one nothing", map[string]string{"p/a_test.go": one, "p/b_test.go": one}, lists(etc, "", "1 p/a_test.go\n1 p/b_test.go\n"), lists(etc, "", "2 p/a_test.go\n"), "p/b_test.go: 1 more than", "A\tp/b_test.go\n"},
+		{"a test that moved", map[string]string{"q/a_test.go": two}, lists(etc, "", "2 q/a_test.go\n"), lists(etc, "", "2 p/a_test.go\n"), "", "R090\tp/a_test.go\tq/a_test.go\n"},
+		{"a file that went gives another nothing", map[string]string{"q/b.go": one}, lists(etc, row("q/b.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "q/b.go path-etc: 1 more than", "A\tq/b.go\n"},
+		{"a split into the folder below", map[string]string{"p/a.go": one, "p/q/b.go": one}, lists(etc, row("p/a.go", "1")+row("p/q/b.go", "1"), ""), lists(etc, row("p/a.go", "2"), ""), "", "A\tp/q/b.go\n"},
+		{"a split into another folder", map[string]string{"p/a.go": one, "q/b.go": one}, lists(etc, row("p/a.go", "1")+row("q/b.go", "1"), ""), lists(etc, row("p/a.go", "2"), ""), "q/b.go path-etc: 1 more than", "A\tq/b.go\n"},
+		{"a split of two files", map[string]string{"p/a.go": one, "p/b.go": one, "p/c.go": two}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1")+row("p/c.go", "2"), ""), lists(etc, row("p/a.go", "2")+row("p/b.go", "2"), ""), "p/c.go path-etc: 2 more than", "A\tp/c.go\n"},
+	} {
+		if c.base != nil {
+			c.base[osChangesFile] = c.git
+		}
+		code, out := osRun(t, c.files, c.now, c.base)
+		if (code == 0) != (c.want == "") || !strings.Contains(out, c.want) {
+			t.Errorf("%s: exit %d, want %q in\n%s", c.name, code, c.want, out)
+		}
+	}
+	if code, out := osRun(t, map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), "")); code != 1 || !strings.Contains(out, "base-os-changes.txt") {
+		t.Errorf("a base with lists and nothing of git's reads as a pass: %d %s", code, out)
+	}
+	if code, out := osRun(t, nil, lists(etc, "", ""), nil); code != 1 || !strings.Contains(out, "no file was handed in") {
+		t.Errorf("a run handed no file reads as a pass: %d %s", code, out)
+	}
+}
+
+// The tree is within its lists, tests and all. The member reads it on a branch's push; here it is
+// read by the drain's go test too, where two branches' counts meet.
+func TestTheTreeIsWithinItsOSLists(t *testing.T) {
+	t.Parallel()
+	files, code := isolate.Exec(t, osTree(), testkit.Clean(os.Environ()), "", "git", "ls-files")
+	if code != 0 {
+		t.Fatalf("git ls-files: %s", files)
+	}
+	var out bytes.Buffer
+	if code := oswords(osTree(), isolate.TempDir(t), "", strings.NewReader(files), &lines{w: &out}, &lines{w: &out}); code != 0 {
+		t.Errorf("%s\nafter a merge: git ls-files | go run ./internal/tooling/gate oswords -write", out.String())
+	}
+}
+
+// oswords -write keeps the rows of 0, which no hit of the scan's would bring back, each once and in
+// its place.
+func TestTheOSListIsWrittenWithThePlacesItCannotSee(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	rows := "# head\np/a.go path-etc 0 - one\np/a.go path-etc 0 - two\np/a.go path-etc 5 - why\np/b.go path-etc 0 - three\n"
+	for p, text := range map[string]string{
+		"p/a.go": "package p\n\nvar a = \"/zz/x\"\n", "p/b.go": "package p\n", osListFile: rows, osTestsFile: "# tests\n",
+		osTableFile: "path-etc | path | /zz | rooted | - | why | use\n",
+	} {
+		write(t, root, p, text)
+	}
+	var out bytes.Buffer
+	if code := oswords(root, "", "-write", strings.NewReader("p/a.go\np/b.go\n"), &lines{w: &out}, &lines{w: &out}); code != 0 {
+		t.Fatalf("exit %d: %s", code, out.String())
+	}
+	if got, want := textOf(t, filepath.Join(root, filepath.FromSlash(osListFile))), strings.Replace(rows, " 5 ", " 1 ", 1); got != want {
+		t.Errorf("the list is written as\n%s\nwant\n%s", got, want)
+	}
+}

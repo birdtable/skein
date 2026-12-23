@@ -256,7 +256,7 @@
               "claude",
               "SessionStart"
             ],
-            "timeout": 10
+            "timeout": 20
           },
           {
             "type": "command",

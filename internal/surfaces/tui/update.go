@@ -274,7 +274,7 @@ func (m *Model) openOnFleets() tea.Cmd {
 		return nil
 	}
 	if n, ok := m.needPicked(); ok && m.hasScreen(n) {
-		return m.openNeedsAgent(n)
+		return m.openAgentIn(n.Fleet, n.Agent)
 	}
 	if f, ok := m.selected(); ok {
 		on := m.selKey()
