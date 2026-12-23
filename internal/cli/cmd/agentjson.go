@@ -69,6 +69,16 @@ func toldApply(p plan.Plan, res []plan.Result) []plan.Result {
 	return res
 }
 
+// toldPaused tells each agent an applied p left paused, which no action of
+// its apply names.
+func toldPaused(p plan.Plan) {
+	for _, a := range p.Actions {
+		if leftPaused(a) {
+			ui.AddOutcome(a.Agent, ui.ResultParked, "")
+		}
+	}
+}
+
 // toldPlan tells what a dry run's p would come to for each agent it would
 // act on or holds back, and keeps p for the answer.
 func toldPlan(p plan.Plan) {
