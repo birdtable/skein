@@ -11,7 +11,7 @@ import (
 
 // asked counts the runs of the counting test in this process, so each run's
 // rules are ones nothing has worked out before (go test -count).
-var asked atomic.Int64
+var asked atomic.Int64 //nolint:gochecknoglobals // a run of the test in one process is told from the last
 
 // A hundred agents that are given one list of denies cost one list's work,
 // and a tree loaded again costs none: each rule's 0.6 names are worked out

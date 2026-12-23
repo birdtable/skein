@@ -171,7 +171,6 @@
 3 internal/cli/cmd/enginedoor_test.go
 1 internal/cli/cmd/enginelook_test.go
 1 internal/cli/cmd/enginenever_test.go
-1 internal/cli/cmd/engineotherdoor_test.go
 3 internal/cli/cmd/enginepast_test.go
 1 internal/cli/cmd/enginerestart_test.go
 1 internal/cli/cmd/engineself_test.go
@@ -348,7 +347,7 @@
 1 internal/tooling/acceptance/dispatch_skill_test.go
 1 internal/tooling/acceptance/doctor_edges_test.go
 2 internal/tooling/acceptance/doctor_exit_test.go
-3 internal/tooling/acceptance/doornumber_test.go
+2 internal/tooling/acceptance/doornumber_test.go
 4 internal/tooling/acceptance/dryrun_test.go
 3 internal/tooling/acceptance/edges_test.go
 5 internal/tooling/acceptance/engine_test.go
