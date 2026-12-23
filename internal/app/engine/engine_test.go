@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -63,11 +64,8 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/opt/g/bin:/usr/bin" || u.Env[spec.EngineServiceEnv] != "1" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
-	for skein, want := range map[string]string{
-		filepath.Join("/usr/local/bin", "skein"): filepath.Join("/usr/local/bin", "skein-engine"),
-		filepath.Join("/opt/b", "skein.exe"):     filepath.Join("/opt/b", "skein-engine.exe"),
-		filepath.Join("/opt/b", "skein-v1.2"):    filepath.Join("/opt/b", "skein-engine"),
-	} {
+	for _, name := range []string{proc.LocalFileName("skein"), "skein-v1.2"} {
+		skein, want := filepath.Join("/opt/b", name), filepath.Join("/opt/b", proc.LocalFileName("skein-engine"))
 		if got := Beside(skein); got != want {
 			t.Errorf("Beside(%s) = %s, want %s", skein, got, want)
 		}

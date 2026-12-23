@@ -11,7 +11,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
+
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -21,14 +22,10 @@ import (
 const Program = names.Tool + "-engine"
 
 // Beside is the Engine's program in the folder of skein, the running
-// skein's full path, with .exe where skein has it: where a release puts
-// it, and the only place the Engine's unit looks, never PATH.
+// skein's full path: where a release puts it, and the only place the
+// Engine's unit looks, never PATH.
 func Beside(skein string) string {
-	ext := ""
-	if e := filepath.Ext(skein); strings.EqualFold(e, ".exe") {
-		ext = e
-	}
-	return filepath.Join(filepath.Dir(skein), Program+ext)
+	return filepath.Join(filepath.Dir(skein), proc.LocalFileName(Program))
 }
 
 // ErrNoProgram is the Engine's program missing beside skein.

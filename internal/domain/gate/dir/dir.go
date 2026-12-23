@@ -184,10 +184,7 @@ func (at spot) move(s step) spot {
 	if s.to == "" {
 		return at
 	}
-	relative := s.to[0] != '/'
-	if at.sys == shell.SystemWindows {
-		relative = relative && s.to[0] != '\\' && (len(s.to) < 2 || s.to[1] != ':')
-	}
+	relative := shell.Relative(at.sys, s.to)
 	at.linked = s.physical || relative && at.linked
 	windows := at.sys == shell.SystemWindows
 	switch dir, err := shell.SystemPath(at.sys, at.from, s.to); {
