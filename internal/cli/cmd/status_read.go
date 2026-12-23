@@ -28,6 +28,9 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	}
 	l := sessions(ctx, homes)
 	unread = append(unread, l.Unread...)
+	if ctx.Err() != nil { // cut off (readLive): what is unread is the cut's, and no one is told
+		return StatusReport{}, nil, ending.Code(ending.Failed)
+	}
 	if len(homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, homes)) {
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
 	}
