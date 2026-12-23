@@ -221,7 +221,7 @@ func stopWaitNeverSettles(t *testing.T) {
 func TestADryStopHoldsNothing(t *testing.T) {
 	t.Parallel()
 	env, run, _ := stopTeam(t, false)
-	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
+	state := env["XDG_STATE_HOME"]
 	held := func() bool {
 		return strings.Contains(run("fleet", "start", "-n").Out(), "held down by skein agent stop")
 	}
@@ -230,8 +230,12 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	if r := run("agent", "stop", "builder", "--dry-run"); r.Code != 0 {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
 	}
+	// the Engine's rounds write beside the dry run; the plan below says it held nothing
+	after := tree(t, state)
+	dropRounds(before)
+	dropRounds(after)
 	var wrote []string
-	for p, sum := range tree(t, state) {
+	for p, sum := range after {
 		if before[p] != sum {
 			wrote = append(wrote, p)
 		}
