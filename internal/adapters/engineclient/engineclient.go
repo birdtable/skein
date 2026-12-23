@@ -52,8 +52,9 @@ const Timeout = 3 * time.Second
 // at once, not waited for.
 const OwnTimeout = spec.EngineWriteWait
 
-// maxAnswer is the most bytes an answer may hold: the fleets, by name.
-const maxAnswer = 1 << 20
+// maxAnswer is the most bytes an answer may hold: the configs of a fleet's
+// agents, which the door takes up to 8 MiB of in one put.
+const maxAnswer = 16 << 20
 
 // maxRecord is the most bytes the socket's record may hold: one path.
 const maxRecord = 4 << 10

@@ -179,6 +179,10 @@ func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, m any, contra
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(m); err != nil {
+		if tooBig := new(http.MaxBytesError); errors.As(err, &tooBig) {
+			refuse(w, http.StatusBadRequest, tooLarge(r, limit))
+			return false
+		}
 		refuse(w, http.StatusBadRequest, fmt.Errorf("the request is not the message %s takes: %w", r.URL.Path, err))
 		return false
 	}
@@ -191,6 +195,20 @@ func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, m any, contra
 		return false
 	}
 	return true
+}
+
+// tooLarge is the refusal of r's body past limit bytes: its size where r
+// says it, the limit, and for an agent's config what to shorten.
+func tooLarge(r *http.Request, limit int64) error {
+	size := "its size not said"
+	if r.ContentLength >= 0 {
+		size = strconv.FormatInt(r.ContentLength, 10) + " bytes"
+	}
+	shorten := ""
+	if r.URL.Path == ConfigPutPath || r.URL.Path == GivenPath {
+		shorten = "; shorten the agent's settings in the roster, its deny and allow lists first"
+	}
+	return fmt.Errorf("the request is not the message %s takes: it is too large, %s, and at most %d bytes are taken%s", r.URL.Path, size, limit, shorten)
 }
 
 // kept answers a Keeper's Own or LetGo: the fleets owned, or its refusal.

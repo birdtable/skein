@@ -23,13 +23,18 @@ const (
 	ConfigMovePath = spec.EngineConfigMovePath
 )
 
+// configMax is the most bytes a config's put may hold: an agent's whole
+// config, its settings and launch flags, 70 KB and more where its deny list is
+// long. 8 MiB is past any roster a person writes.
+const configMax = 8 << 20
+
 // errNoConfigs is a fleet whose rows keep no configs.
 var errNoConfigs = errors.New("this fleet's database keeps no configs")
 
 // configRoutes adds the configs' put, move and read to mux.
 func configRoutes(mux *http.ServeMux, k Keeper) {
 	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
-	writeInto(mux, into, ConfigPutPath, maxBody, configHead, putConfig)
+	writeInto(mux, into, ConfigPutPath, configMax, configHead, putConfig)
 	writeInto(mux, into, ConfigMovePath, maxBody, moveHead, moveConfigs)
 	askRoute(mux, k, ConfigReadPath, func(m *spec.EngineConfigAsk) *int { return &m.Contract }, configRead)
 }
