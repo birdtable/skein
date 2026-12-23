@@ -6,7 +6,24 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/confine"
 )
+
+// runnable is whether this system would run the file at path.
+func runnable(t *testing.T, path string) bool {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	ok, err := confine.IsRunnableFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ok
+}
 
 // The members run copies of the Go tools, not the build cache's own,
 // which another checkout's build may hold open for writing. A copy is made
@@ -19,7 +36,8 @@ import (
 func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	t.Parallel()
 	cache, dir := t.TempDir(), filepath.Join(t.TempDir(), "bin")
-	src := filepath.Join(cache, "hatch")
+	// .exe on every system: Windows runs a file by its extension, Unix by its bit
+	src := filepath.Join(cache, "hatch.exe")
 	if err := os.WriteFile(src, []byte("one"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -28,12 +46,12 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	if code := tools(dir, []string{src}, &e); code != 0 {
 		t.Fatalf("tools: exit %d: %s", code, buf.String())
 	}
-	dst := filepath.Join(dir, "hatch")
+	dst := filepath.Join(dir, "hatch.exe")
 	if got := textOf(t, dst); got != "one" {
 		t.Fatalf("the copy holds %q, not the cache's", got)
 	}
-	if fi, err := os.Stat(dst); err != nil || fi.Mode().Perm()&0o100 == 0 {
-		t.Fatalf("the copy is not a program: %v %v", fi, err)
+	if !runnable(t, dst) {
+		t.Fatal("the copy is not a program")
 	}
 	before, err := os.Stat(dst)
 	if err != nil {
