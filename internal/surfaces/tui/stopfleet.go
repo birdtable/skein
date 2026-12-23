@@ -5,8 +5,10 @@ package tui
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -82,10 +84,11 @@ func (m *Model) readWork() tea.Cmd {
 	if m.screen != ScreenFleet || !ok || !f.Read || f.Running == 0 || m.workSrc == nil || m.ctx == nil {
 		return nil
 	}
-	key := ""
+	var states strings.Builder
 	for _, r := range f.Runs {
-		key += r.Agent + ":" + r.State + " "
+		states.WriteString(r.Agent + ":" + r.State + " ")
 	}
+	key := states.String()
 	if m.work.fleet == f.Name && m.work.key == key {
 		return nil
 	}
@@ -108,9 +111,7 @@ func (m *Model) seeWork(msg workMsg) {
 		return
 	}
 	of := map[string]Work{}
-	for a, w := range m.work.of {
-		of[a] = w
-	}
+	maps.Copy(of, m.work.of)
 	for _, w := range msg.work {
 		of[w.Agent] = w
 	}
@@ -319,7 +320,7 @@ func (m *Model) allSaved(s *fleetStop) bool {
 // keptRows is f's overview where a stop left agents running: who stood down, who
 // didn't and why, and what a person can do, the row that changes nothing first.
 func (m *Model) keptRows(f Fleet, s *fleetStop, kept []AgentDid) []widgets.PanelRow {
-	var says, rows []widgets.PanelRow
+	var says []widgets.PanelRow
 	down := 0
 	for _, a := range s.agents {
 		if a.Result == AgentDown && slices.Contains(s.ran, a.Agent) {
@@ -340,6 +341,12 @@ func (m *Model) keptRows(f Fleet, s *fleetStop, kept []AgentDid) []widgets.Panel
 		}
 		says = append(says, m.marked(markFailed, a.Agent+" "+why+". "+keepsRunning)...)
 	}
+	return spaced(m.leftRows(), says, m.keptPickRows(f, s, kept))
+}
+
+// keptPickRows is the rows of that overview that select.
+func (m *Model) keptPickRows(f Fleet, s *fleetStop, kept []AgentDid) []widgets.PanelRow {
+	var rows []widgets.PanelRow
 	on, _ := m.overOn()
 	for _, p := range m.keptPicks(f) {
 		text, about := "Leave it running", "its work is kept"
@@ -361,7 +368,7 @@ func (m *Model) keptRows(f Fleet, s *fleetStop, kept []AgentDid) []widgets.Panel
 		}
 		rows = append(rows, widgets.PanelRow{Text: text, Sel: on.key() == p.key()})
 	}
-	return spaced(m.leftRows(), says, rows)
+	return rows
 }
 
 // keptPicks is those rows that select.

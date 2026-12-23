@@ -46,12 +46,9 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if m.world.resting(f) && !m.engine.doing {
 		return slices.Concat([]widgets.PanelRow{{}}, spaced(m.leftRows(), since, m.restingRows(f)), top, acts)
 	}
-	var found, about []widgets.PanelRow
+	found, about := m.aboutFleet(f)
 	if stop != nil {
 		since = append(m.stoppedRows(stop), since...)
-	}
-	if m.openedRuns {
-		found = m.wrap(m.opened.Agent+" is running.", false)
 	}
 	if f.Read && f.Agents > 0 {
 		since = append(since, m.says(m.world.running(f), false)...)
@@ -59,13 +56,22 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	for _, l := range m.world.waitsOn(f) {
 		since = append(since, m.says(l, false)...)
 	}
+	return spaced(m.leftRows(), since, top, found, needy, running, about, acts)
+}
+
+// aboutFleet is that the agent asked for runs already, and what f is, with its
+// folder.
+func (m *Model) aboutFleet(f Fleet) (found, about []widgets.PanelRow) {
+	if m.openedRuns {
+		found = m.wrap(m.opened.Agent+" is running.", false)
+	}
 	if says := m.world.overview(f); says != "" {
 		about = append(about, m.wrap(says, false)...)
 		if f.Dir != "" {
 			about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 		}
 	}
-	return spaced(m.leftRows(), since, top, found, needy, running, about, acts)
+	return found, about
 }
 
 // spaced is parts one after another, a blank row after each that has rows.

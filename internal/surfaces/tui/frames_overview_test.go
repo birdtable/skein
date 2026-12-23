@@ -350,7 +350,7 @@ func TestStoppingAFleetIsThePages(t *testing.T) {
 	f.Runs = []AtWork{{"hub", "working", ago(0)}, {"web-lead", "idle", ago(5 * time.Minute)}, {"ops-designer", "idle", ago(12 * time.Minute)}, {"e2e", "idle", ago(40 * time.Minute)}, {"steward", "idle", ago(2 * time.Hour)}, {"web-builder", "working", ago(2 * time.Minute)}}
 	full := *f
 	off := false
-	h := &enteringHand{recordingHand: recordingHand{dids: []Did{{OK: true, Says: "6 stood down clean"}, {OK: true}}}}
+	h := &enteringHand{dids: []Did{{OK: true, Says: "6 stood down clean"}, {OK: true}}}
 	m := planned(pageApp(t, w).Acting(h).Opening(&oneAgent{}).Saving(allClean).OpenHere(), Soon{AtLogin: &off})
 	m.Reading(t.Context(), func(context.Context, bool) World { return w })
 	m.Showing(w)

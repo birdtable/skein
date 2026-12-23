@@ -4,31 +4,28 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ErrNoEditor is a person who named no editor: neither VISUAL nor EDITOR is set.
+// ErrNoEditor is a person who named no editor.
 var ErrNoEditor = errors.New("set EDITOR to the editor you want files opened in")
 
-// Edit opens the file at path in the person's own editor, on this process's own
-// terminal, and returns once that editor does. It opens at line where line is
+// Edit opens the file at path in the editor named, the person's own, on t, and
+// returns once that editor does. It opens at line where line is
 // not 0 and the editor is one whose way of taking a line is known.
-func Edit(ctx context.Context, path string, line int) error {
-	named := os.Getenv("VISUAL")
-	if named == "" {
-		named = os.Getenv("EDITOR")
-	}
+func Edit(ctx context.Context, t spec.Terminal, named, path string, line int) error {
 	argv := editorLine(named, path, line, func(p string) bool { _, err := exec.LookPath(p); return err == nil })
 	if len(argv) == 0 {
 		return ErrNoEditor
 	}
 	c := exec.CommandContext(context.WithoutCancel(ctx), argv[0], argv[1:]...) //nolint:forbidigo,gosec // the person's own editor, by the variable they set, in the terminal's own process group
-	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	c.Stdin, c.Stdout, c.Stderr = t.In, t.Out, t.Err
 	if err := c.Run(); err != nil {
 		return fmt.Errorf("%s: %w", filepath.Base(argv[0]), err)
 	}

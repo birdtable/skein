@@ -87,7 +87,7 @@ func (p overPick) key() string {
 	case overLog:
 		return "log " + p.run
 	case overLeave:
-		return "leave"
+		return wordLeave
 	case overPause:
 		return "pause " + p.run
 	case overTalk:

@@ -4,6 +4,7 @@ package cmd
 // warning that skein fleet check prints, whole, the deny rules of one list as one.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/redact"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -145,9 +147,12 @@ func lineAt(path string, line int) string {
 	return redact.Shapes().String(strings.TrimSpace(lines[line-1]))
 }
 
-// Edit is the run that opens path in the person's own editor.
+// Edit is the run that opens path in the person's own editor, which VISUAL or
+// else EDITOR names.
 func (h appHand) Edit(ctx context.Context, path string, line int) tui.ExecCommand {
-	return editing(func() error { return proc.Edit(ctx, path, line) })
+	named := cmp.Or(os.Getenv("VISUAL"), os.Getenv("EDITOR"))           //nolint:forbidigo // the person's own choice of editor, which nothing hands the surface
+	term := spec.Terminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr} //nolint:forbidigo // the editor takes over the process's own terminal, which the app has given up
+	return editing(func() error { return proc.Edit(ctx, term, named, path, line) })
 }
 
 // editing is one visit to the editor, on the process's own streams.

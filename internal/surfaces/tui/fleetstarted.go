@@ -189,7 +189,7 @@ func (m *Model) rowVerb() string {
 	if p.kind == overAct && p.act.stops && m.canStop() {
 		return p.act.verb
 	}
-	return map[overKind]string{overTry: "try", overLog: "show", overTalk: VerbTalk, overLeave: "leave", overPause: names.Last(names.Park)}[p.kind]
+	return map[overKind]string{overTry: "try", overLog: "show", overTalk: VerbTalk, overLeave: wordLeave, overPause: names.Last(names.Park)}[p.kind]
 }
 
 // endRows is how f's start ended, in words, and the rows that follow from it.
@@ -269,6 +269,7 @@ func (e *fleetEnd) upSays(f Fleet) string {
 			if f.runs(a.Agent) {
 				up = append(up, a.Agent)
 			}
+		case AgentDown, AgentKept: // a stop's
 		}
 	}
 	var leads []string

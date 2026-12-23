@@ -134,10 +134,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.seeRoster(msg.roster)
 	case macMsg, slowMsg, macTickMsg:
 		return m.macSaid(msg)
-	case stopReadMsg:
-		return m.seeStop(msg)
-	case stoppedMsg:
-		return m.ranStop(msg)
+	case stopReadMsg, stoppedMsg:
+		return m.stopSaid(msg)
 	case appliedMsg:
 		m.applied(msg.err)
 	case tea.PasteMsg:
@@ -149,10 +147,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case tea.KeyPressMsg:
 		return m.key(msg)
-	case holdMsg:
-		return m.seeHold(msg)
-	case didMsg:
-		return m.did(msg)
+	case holdMsg, didMsg:
+		return m.startSaid(msg)
 	case enteredMsg:
 		return m.entered(msg)
 	}
@@ -171,6 +167,28 @@ func (m *Model) readAgain() tea.Cmd {
 	default:
 		return tea.Batch(m.read(true), m.readSince())
 	}
+}
+
+// stopSaid takes what an Engine's stop would do, or how it ended.
+func (m *Model) stopSaid(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case stopReadMsg:
+		return m.seeStop(msg)
+	case stoppedMsg:
+		return m.ranStop(msg)
+	}
+	return nil
+}
+
+// startSaid takes what one agent's start would meet, or how a step of it ended.
+func (m *Model) startSaid(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case holdMsg:
+		return m.seeHold(msg)
+	case didMsg:
+		return m.did(msg)
+	}
+	return nil
 }
 
 // macSaid takes what was read for This computer.

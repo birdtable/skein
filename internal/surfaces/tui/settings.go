@@ -250,7 +250,7 @@ func (m *Model) settingVerb() string {
 	case n == 0:
 		return ""
 	case one && m.setting.pick >= n-1:
-		return "leave"
+		return wordLeave
 	}
 	return wordOpen
 }

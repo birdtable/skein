@@ -112,6 +112,7 @@ const (
 	wordMove   = "move"
 	wordStart  = "start"
 	wordBack   = "back"
+	wordLeave  = "leave"
 	wordFleets = "fleets"
 )
 
