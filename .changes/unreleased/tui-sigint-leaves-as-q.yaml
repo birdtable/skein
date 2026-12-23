@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: a SIGINT sent to the TUI from outside could leave while it was still reading the keyboard. It now leaves the way q does.
-time: 2026-12-23T02:05:00.000000Z

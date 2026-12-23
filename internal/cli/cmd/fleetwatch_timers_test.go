@@ -347,7 +347,7 @@ func TestAPlantedMissIsOneInTheEnginesJSON(t *testing.T) { //nolint:paralleltest
 	cost.Audit(&spec.EngineAudit{Audits: 1, LastAt: &at, Misses: 1, ByEvent: map[string]int{spec.SpoolTurnEnd: 1}})
 	run := spec.EngineOwnRun{StartedAt: at, Processes: []spec.EngineProcess{{Role: spec.ProcessChild, PID: 7, Fleet: "acme", Audit: cost.Audited()}}}
 	swap(t, &EngineLooks, func(string) spec.EngineLook { return engineLooks{run: run} })
-	for asJSON, want := range map[bool]string{true: `"misses": 1`, false: "1 since its worker started · events missed 1: turn.end 1"} {
+	for asJSON, want := range map[bool]string{true: `"misses": 1`, false: "1 since its loop started · events missed 1: turn.end 1"} {
 		said, code := capture(t, func() int { return EngineLookRun(t.Context(), envDirs(t), asJSON) })
 		if code != 0 || !strings.Contains(said, want) {
 			t.Errorf("json %v: exit %d, no %q:\n%s", asJSON, code, want, said)

@@ -64,7 +64,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("fleet", "list"); !strings.Contains(r.Out(), "missing") || !strings.Contains(r.Out(), "fleet remove") {
 		t.Errorf("a missing roster: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := from("doctor"); !strings.Contains(r.Out(), "project tidy is missing") {
+	if r := from("doctor"); !strings.Contains(r.Out(), "fleet tidy is missing") {
 		t.Errorf("doctor does not name the dead project:\n%s", r.Out())
 	}
 	if r := from("fleet", "remove", "tidy", "--dry-run"); !strings.Contains(flat(r.Out()), "would forget tidy") {

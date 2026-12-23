@@ -56,20 +56,20 @@ func endedAs(a spec.EngineApplied) int {
 		}
 	}
 	if words != nil {
-		con.Info("%s", con.Note("the Engine's worker applied it"))
+		con.Info("%s", con.Note("the Engine applied it"))
 		if a.Code == 0 {
 			return ui.End(*words)
 		}
 		return ending.As(ending.KindOf(a.Code), ui.End(*words))
 	}
 	if a.Code == 0 {
-		return ui.End(ui.Done("the Engine's worker applied it"))
+		return ui.End(ui.Done("the Engine applied it"))
 	}
 	if len(a.Replan) > 0 {
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(a.Replan[0]).Because(reasons.CauseFleetMoved)))
 	}
 	if last == "" {
-		last = fmt.Sprintf("the Engine's worker ended on %d", a.Code)
+		last = fmt.Sprintf("the Engine's run of it ended on %d", a.Code)
 	}
 	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last)))
 }

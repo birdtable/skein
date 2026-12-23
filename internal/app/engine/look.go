@@ -61,7 +61,7 @@ func (f FleetLook) Says() string {
 		case f.Acting:
 			s += fmt.Sprintf(" · its queue stopped at %s: something its last loop began still runs, and it starts again by itself once that ends", at.Local().Format("15:04"))
 		default:
-			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up}"))
+			s += fmt.Sprintf(" · its queue stopped at %s, after its loop ended %d times (see engine.log); %s starts it again", at.Local().Format("15:04"), f.Ends, names.Expand(names.Tool+" {up}"))
 		}
 	}
 	return s
@@ -255,9 +255,9 @@ func (o Looked) Lines() []string {
 // auditWords is what a worker's audits found, in the block's words.
 func auditWords(a spec.EngineAudit) string {
 	if a.LastAt == nil {
-		return "no audit yet since its worker started"
+		return "no audit yet since its loop started"
 	}
-	w := fmt.Sprintf("last at %s, %d since its worker started · no event missed", a.LastAt.Local().Format("15:04"), a.Audits)
+	w := fmt.Sprintf("last at %s, %d since its loop started · no event missed", a.LastAt.Local().Format("15:04"), a.Audits)
 	if a.Misses == 0 {
 		return w
 	}

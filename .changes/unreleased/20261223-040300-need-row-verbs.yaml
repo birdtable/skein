@@ -1,3 +1,0 @@
-body: |-
-  - In the app, a needs-you row on a fleet's screen now does something on ↵: answer or talk takes you into that agent's session (the same as `skein agent attach`), and a start a limit is holding opens Start on that agent. The key bar names which, and shows the command.
-time: 2026-12-23T04:03:00.000000+01:00

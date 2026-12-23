@@ -1,2 +1,3 @@
-body: '- Needs you, on the page and in its `--json`, now also lists a start held by a guard only a person can lift (the cap, a team''s share, a kind''s max, the machine''s cap, memory, the disk, a failed setup step) and the Engine down; a start queued behind its lead or an account''s limit, and a paused or stopped agent, still never are. The morning report reads the same rule, and lists a stalled job slot too.'
-time: 2026-12-15T22:30:00.000000+01:00
+body: |-
+    - **One rule says who needs you**, in the app, `skein agent`, `skein fleet show`, their `--json`, and the morning report. It includes a start held by a limit only a person can lift (the cap, a team's share, a kind's max, the machine's cap, memory, the disk, a failed setup step) and the Engine being down. A start queued behind its lead or an account's limit, and a paused or stopped agent, never count. The report also lists a stalled job slot.
+time: 2026-12-01T00:10:00Z

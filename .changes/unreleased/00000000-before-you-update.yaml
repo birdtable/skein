@@ -1,0 +1,17 @@
+body: |-
+    - **Before you update.** 0.6 renames skein's commands and a command now acts when you type it. Read this part first.
+
+      - **Make a backup, with the version you have:** `skein backup --to <folder> --apply` (from 0.6 on, `skein data backup`). 0.6 raises the version of each fleet's database, and an older skein-engine does not start on it. Without the backup you can't go back.
+      - **Install skein and skein-engine together, then restart the Engine** (`skein engine restart`). They speak door 50, and two different releases refuse each other.
+      - **Old command names are refused.** `skein up` is now `skein fleet start`, `skein status` is `skein agent`, `skein send` is `skein agent send` and `skein park` is `skein agent pause`. The app opens with bare `skein`. `--project` is `--fleet`. An old name runs nothing, exit 2, and names the new one. Change your cards, skills, scripts and cron lines: `skein fleet check` lists what a fleet's own files still type.
+      - **`skein down` became `skein fleet stop`, which stands every agent down.** `down` stopped none. Look for it in scripts before one runs.
+      - **A command acts without `--apply`.** To see what it would do, type `--dry-run` (`-n`). A line you kept as a preview because it lacked `--apply` now acts. In an agent's session a command still needs one of the two, until v0.7.
+      - **A script that runs `skein prune`, `data restore`, `agent remove`, `fleet remove` or `engine stop --with-agents` with no terminal needs `--yes`**, and exits 2 without it.
+      - **A `SKEIN_PROJECT` you set yourself is refused.** Use `SKEIN_FLEET`. Sessions that skein started still carry both.
+      - **An allow rule on an old command name allows nothing now.** Rewrite it, or the agent is asked. A deny rule keeps holding.
+      - **`skein fleet start` no longer sets the Engine to start at login.** On a new machine run `skein engine enable` if you want that.
+      - **If your fleet proves trees with train lines in its run logs**, name its `tiers` under `[runs]`, or `land_requires` refuses the push (below).
+      - **If a command of yours starts a `skein job` of its own**, such as a push gate, name it under that job's `own` in machine.toml (below).
+      - **Scripts that read `--json` or exit codes:** a dry run of `fleet start` now exits 0 where it exited 1, and `fleet start` and `agent diff` put the plan and the changes under `plan` and `diff`. `skein engine --json` no longer gives a fleet's `kept` and `since`.
+      - The old `worker_*` keys in machine.toml, and `project =` in skein.toml, only warn. Delete the first and rename the second to `fleet =` when you like.
+time: 2026-12-01T00:00:00Z

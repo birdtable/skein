@@ -27,7 +27,7 @@ func IsName(s string) bool { return safeName.MatchString(s) }
 // folder is no one's.
 func AgentIn(state, project, agent string) (string, error) {
 	if !safeName.MatchString(project) || !safeName.MatchString(agent) {
-		return "", fmt.Errorf("%q and %q are not a project and an agent skein.toml allows", project, agent)
+		return "", fmt.Errorf("%q and %q are not a fleet and an agent skein.toml allows", project, agent)
 	}
 	if state == "" {
 		return "", ErrNoState
@@ -51,7 +51,7 @@ func (d Dirs) LastRound(fleet string) (string, error) { return d.inFleet(fleet, 
 // inFleet is name in fleet's own folder of the state folder.
 func (d Dirs) inFleet(fleet, name string) (string, error) {
 	if !safeName.MatchString(fleet) {
-		return "", fmt.Errorf("%q is not a project skein.toml allows", fleet)
+		return "", fmt.Errorf("%q is not a fleet skein.toml allows", fleet)
 	}
 	if d.State == "" {
 		return "", ErrNoState

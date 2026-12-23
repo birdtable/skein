@@ -79,7 +79,7 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	if err := r.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "A project writes its agents down once") || !strings.Contains(out.String(), names.Status) {
+	if !strings.Contains(out.String(), "A fleet writes its agents down once") || !strings.Contains(out.String(), names.Status) {
 		t.Errorf("bare skein off a terminal printed:\n%s", out.String())
 	}
 	// the app's own words, which its frame holds in colour or in plain text
@@ -103,7 +103,7 @@ func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:parallel
 	for _, run := range []struct {
 		flag, want string
 		at         bool
-	}{{"--project", "skein --project: now --fleet", false}, {"--project", "skein --project: now --fleet", true}, {"--fleet", "ghost: not a registered project", false}, {"--fleet", "ghost: not a registered project", true}} {
+	}{{"--project", "skein --project: now --fleet", false}, {"--project", "skein --project: now --fleet", true}, {"--fleet", "ghost: not a registered fleet", false}, {"--fleet", "ghost: not a registered fleet", true}} {
 		at := run.at
 		var out bytes.Buffer
 		useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: at, Accessible: at}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))
@@ -114,7 +114,7 @@ func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:parallel
 		if err := r.Execute(); !errors.As(err, &code) || int(code) != ending.Code(ending.Usage) {
 			t.Errorf("at a terminal %t, skein %s ghost ended %v, want %d:\n%s", at, run.flag, err, ending.Code(ending.Usage), out.String())
 		}
-		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "A project writes its agents down once") {
+		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "A fleet writes its agents down once") {
 			t.Errorf("at a terminal %t, skein %s ghost doesn't refuse ghost by name, or prints the help:\n%s", at, run.flag, s)
 		}
 	}
@@ -413,7 +413,7 @@ func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:parallelt
 	}
 }
 
-// up's help says what idle_timeout does now: asked, held asleep,
+// up's help says what idle_timeout does now: asked, held off,
 // closed once clean and pushed, and never an adopted agent; and neither help
 // keeps the old loose promise of standing down "what is idle".
 //
@@ -433,7 +433,7 @@ func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"idle_timeout", "asleep", "adopted", "R3"} {
+	for _, want := range []string{"idle_timeout", "held off", "imported", "R3"} {
 		if !strings.Contains(up.Long, want) {
 			t.Errorf("skein fleet start --help does not say %q of the idle stand-down:\n%s", want, up.Long)
 		}

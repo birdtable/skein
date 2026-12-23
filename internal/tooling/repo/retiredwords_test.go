@@ -88,6 +88,9 @@ func passages(t *testing.T) []passage {
 				t.Fatal(err)
 			}
 			ast.Inspect(file, func(n ast.Node) bool {
+				if f, ok := n.(*ast.Field); ok && f.Tag != nil {
+					return false // a key of --json, which the renames leave
+				}
 				if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
 					if s, err := strconv.Unquote(lit.Value); err == nil {
 						out = append(out, passage{p, fset.Position(lit.Pos()).Line, s})

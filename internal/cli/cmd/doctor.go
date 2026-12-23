@@ -418,12 +418,12 @@ func printContract(found []DoctorContract) {
 func deadProjects(d paths.Dirs, r *DoctorReport) {
 	ps, err := registry.Projects(d)
 	if err != nil {
-		r.Unread = append(r.Unread, "the project registry: "+err.Error())
+		r.Unread = append(r.Unread, "the list of fleets: "+err.Error())
 		return
 	}
 	for _, p := range ps {
 		if p.Status == registry.Missing || p.Status == registry.Unreadable || p.Status == registry.Renamed {
-			r.Warnings = append(r.Warnings, fmt.Sprintf("project %s is %s: %v; skein fleet remove %s drops it", p.Name, p.Status, p.Err, p.Name))
+			r.Warnings = append(r.Warnings, fmt.Sprintf("fleet %s is %s: %v; skein fleet remove %s drops it", p.Name, p.Status, p.Err, p.Name))
 		}
 	}
 }

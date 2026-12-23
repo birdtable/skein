@@ -61,7 +61,7 @@ func TestPrecedence(t *testing.T) {
 		{"the machine's cap is stricter than the project's",
 			map[string]string{"machine.toml": "cap = 2\n", "skein.toml": roster, "kinds/builder.toml": ""},
 			"hub", "cap", "2", "machine.toml:1"},
-		{"the project's cap is stricter than the machine's",
+		{"the fleet's cap is stricter than the machine's",
 			map[string]string{"machine.toml": "cap = 9\n", "skein.toml": roster, "kinds/builder.toml": ""},
 			"hub", "cap", "4", "skein.toml:4"},
 		{"a granted list is replaced whole, never joined",

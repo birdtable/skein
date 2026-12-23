@@ -31,7 +31,7 @@ func TestRedactKey(t *testing.T) {
 	}}
 	got, finds := CompileRedact(r, claudeTools())
 	want := []string{
-		`skein.toml:20: rules.redact.tools names "Shell", a tool no runtime of the project has`,
+		`skein.toml:20: rules.redact.tools names "Shell", a tool no runtime of the fleet has`,
 		"skein.toml:23: rules.redact.patterns bad does not compile: error parsing regexp: missing closing )",
 		`skein.toml:24: rules.redact.patterns empty, "x*", matches the empty string`,
 		"skein.toml:25: rules.redact.patterns pattern 4 has no name",

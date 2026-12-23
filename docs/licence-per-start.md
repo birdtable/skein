@@ -30,7 +30,7 @@ roster, since a lead can't use the flag. A plain start, with no `--account`, kee
 completed `skein agent stop` or `skein agent remove` makes the roster's the one again (`ClearAccountBy`, which
 rewrites `account_by` to `roster` and never deletes the binding). `skein agent pause` and the idle sleep
 keep it, since the conversation and the worktree stay and the next start resumes them. A
-whole fleet on a licence for good is a line in the fleet. An adopted hub runs outside this, since skein never chose its account.
+whole fleet on a licence for good is a line in the fleet. An imported hub runs outside this, since skein never chose its account.
 
 ![From a pin to a licence](licence-per-start-figures/pin-to-licence.svg)
 
@@ -86,7 +86,7 @@ resumes whatever `account_resume` says. A move is skein's own when the account i
 unset, and that one is the fresh branch above unless `account_resume` is set. Where a resume lands in a home that holds no copy of the transcript,
 it names the binding's own path.
 
-An agent that runs is never moved by `--account`: the plan leaves it and says so, and a park
+An agent that runs is never moved by `--account`: the plan leaves it and says so, and a pause
 then a start moves it (R3). A changed fleet pin already acts at a clean stand-down, through
 the rollout (`team.go`), and takes the same rule.
 

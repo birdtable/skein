@@ -21,7 +21,7 @@ import (
 // see what has committed.
 
 // errNoProject is a row handed in with no fleet.
-var errNoProject = fmt.Errorf("%w: a fleet's row names no project", spec.ErrRefusedRow)
+var errNoProject = fmt.Errorf("%w: a row of a fleet's database names no fleet", spec.ErrRefusedRow)
 
 // refusedRow is err, marked spec.ErrRefusedRow where it is the record
 // refusing the row: one of its tables' checks or keys.

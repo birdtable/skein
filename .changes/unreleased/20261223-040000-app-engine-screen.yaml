@@ -1,3 +1,0 @@
-body: |-
-  - The app's Engine page has the Engine's log, opened at its newest line, and Restart, which asks nothing: the Engine comes back by itself, and agents keep running while their tool calls wait for it. It also says how many events wait to be taken in and how old the oldest is, and after a time down that it is catching up, with none lost. ↑ and ↓ move between the page's rows.
-time: 2026-12-23T04:00:00Z

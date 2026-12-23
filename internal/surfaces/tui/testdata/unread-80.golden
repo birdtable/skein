@@ -9,7 +9,7 @@
  builder-3 │ not started │ unread: list    │ unread: git not │ unread: git not
            │             │ not readable    │ readable        │ readable
 
-the hook events: no data: the view reads no hook events
+the hook events: no data: no hook events are read here
 assignments: skein assign is not built
 the process table: ps: exit status 1
 the session list: claude agents --json: exit status 1

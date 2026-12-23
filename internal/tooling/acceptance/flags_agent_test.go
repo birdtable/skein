@@ -59,7 +59,7 @@ func TestAnAgentActsOnlyOnItselfAndTheAgentsUnderIt(t *testing.T) {
 	}{
 		{"a leaf is refused a start of another", "builder", []string{"agent", "start", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may start only itself and the agents under it, and other is not one: hub (a top agent, no reports_to) or a person may start it"},
 		{"a leaf is refused a stop of another", "builder", []string{"agent", "stop", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may stop only itself and the agents under it"},
-		{"a leaf is refused a park of another", "builder", []string{"agent", "pause", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may park only itself and the agents under it"},
+		{"a leaf is refused a park of another", "builder", []string{"agent", "pause", "other", "--dry-run"}, ending.Code(ending.Refused), "builder may pause only itself and the agents under it"},
 		{"a lead is refused an agent not under it", "lead", []string{"agent", "start", "other", "--dry-run"}, ending.Code(ending.Refused), "lead may start only itself and the agents under it"},
 		{"a lead stops its report", "lead", []string{"agent", "stop", "builder", "--dry-run"}, 0, "builder is not running"},
 		{"a lead starts its report", "lead", []string{"agent", "start", "builder", "--dry-run"}, 0, "dry run, nothing started: builder would be refused: git: me/tidy"},

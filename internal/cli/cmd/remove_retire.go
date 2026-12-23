@@ -83,7 +83,7 @@ func ignoredNames(ignored []string) string {
 func planRetireOf(ctx context.Context, tg Target, l spec.Launcher, lerr error, running bool) {
 	switch {
 	case lerr != nil:
-		planRetire(lifecycle.Retiring{Dir: tg.Dir, Kept: fmt.Sprintf("the project's launchers could not be read (%v)", lerr)}, tg.Agent.Name, running)
+		planRetire(lifecycle.Retiring{Dir: tg.Dir, Kept: fmt.Sprintf("the fleet's launchers could not be read (%v)", lerr)}, tg.Agent.Name, running)
 	case running:
 		planRetire(retiringOf(ctx, tg, l, cleanAfter(tg.Agent.Name)), tg.Agent.Name, true)
 	default:

@@ -189,7 +189,7 @@ type notAllLister struct{ name string }
 func cannotListAll(name string) error { return notAllLister{name: name} }
 
 func (e notAllLister) Error() string {
-	return "the " + e.name + " launcher cannot list other projects' sessions"
+	return "the " + e.name + " launcher cannot list other fleets' sessions"
 }
 
 func (notAllLister) Unwrap() error { return spec.ErrNotSupported }

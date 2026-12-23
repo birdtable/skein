@@ -152,14 +152,14 @@ func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
 	}
 	if code != 0 {
 		says := closingLine(out, errs)
-		for _, open := range []string{"the Engine was not stopped, and no agent was parked: ", "the Engine was not stopped: "} {
+		for _, open := range []string{"the Engine was not stopped, and no agent was paused: ", "the Engine was not stopped: "} {
 			says = strings.TrimPrefix(says, open)
 		}
 		return tui.Pausable{Why: says}
 	}
 	parks := map[tui.OpenAgent]bool{}
 	for l := range strings.Lines(out) {
-		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == names.VerbPark {
+		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == pauseVerb {
 			fleet, _, _ := strings.Cut(f[3], "'s")
 			parks[tui.OpenAgent{Name: f[2], Fleet: fleet}] = true
 		}

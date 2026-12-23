@@ -3,5 +3,5 @@ body: |-
   - `skein fleet check` and `skein fleet start -n` name each of those rules, with its file and line and what to write in its place, or beside it where the rule holds more than that. Once the new rules are written, neither names them again.
   - `Bash(skein up*)`, on what is now `skein fleet start`, also denies `skein fleet start -n`, the dry run that was `skein plan`.
   - An allow rule gains nothing from the rename. `skein fleet check` names it, and the new command stays unallowed until you change the rule.
-  - An agent with such a deny rule gets a new config hash, so `skein fleet start --apply` restarts it once.
-time: 2026-12-23T03:00:00.000000+01:00
+  - An agent with such a deny rule gets a new config hash, so `skein fleet start` restarts it once.
+time: 2026-12-01T00:04:00Z

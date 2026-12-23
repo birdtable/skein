@@ -232,7 +232,7 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	}
 	// The listing says the rule it keeps, across projects
 	if r := clitest.RunIn(t, t.TempDir(), env, "job"); r.Code != 0 || !strings.Contains(r.Stdout, "0 of 1 slots free") || !strings.Contains(r.Stdout, "acme/builder-3") ||
-		!strings.Contains(r.Stdout, "in turn: e2e first, from any project; then whoever asked first, across every project") {
+		!strings.Contains(r.Stdout, "in turn: e2e first, from any fleet; then whoever asked first, across every fleet") {
 		t.Fatalf("job: exit %d:\n%s", r.Code, r.Out())
 	}
 	e2 := map[string]string{}
@@ -254,7 +254,7 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	}
 	_ = standin.Note(pid).Signal(os.Kill) // SIGKILL on Unix, TerminateProcess on Windows
 	r := second.Wait()                    // returns only once the kill freed the slot: a slot held on would hang here, for the test's timeout to end
-	if r.Code != 7 || !strings.Contains(r.Out(), "heavy-test: queued 1st, behind builder-3 (started ") || !strings.Contains(r.Out(), "; it goes first: e2e is in this job's first (in turn: e2e first, from any project;") {
+	if r.Code != 7 || !strings.Contains(r.Out(), "heavy-test: queued 1st, behind builder-3 (started ") || !strings.Contains(r.Out(), "; it goes first: e2e is in this job's first (in turn: e2e first, from any fleet;") {
 		t.Errorf("second: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := first.Wait(); r.Code != 137 {

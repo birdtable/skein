@@ -14,7 +14,7 @@ import (
 // boxTitlesLink is a launcher's titles row, as cmd/skein's wiring names one.
 func boxTitlesLink() Link {
 	return Link{Adapter: "box/titles", Direction: localExecAndFiles, Protocol: "process: box snapshot --json",
-		R9: "open: titles unread add no description to the view's outside sessions"}
+		R9: "open: titles unread add no description to the sessions skein did not start"}
 }
 
 // The wrapped titles' Runner returns what the bare one returns, its error

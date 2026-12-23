@@ -68,7 +68,7 @@ func (g Cap) Check(_ context.Context, s contract.Start) contract.Verdict {
 		return v
 	}
 	if g.Max <= 0 {
-		return unreadV("the project's cap is %d, and skein.toml must give one of at least 1", g.Max)
+		return unreadV("the fleet's cap is %d, and skein.toml must give one of at least 1", g.Max)
 	}
 	if s.Fleet.Running >= g.Max {
 		return refusedV("cap %d reached (%d running)", g.Max, s.Fleet.Running).At(s.Fleet.Running, g.Max)
@@ -102,7 +102,7 @@ func (g Share) Check(_ context.Context, s contract.Start) contract.Verdict {
 	if n >= seats {
 		return refusedV("team %s's share %g of cap %d is %d, and %d run", s.Team, share, g.Cap, seats, n).At(n, seats)
 	}
-	return contract.Verdict{Reason: fmt.Sprintf("team %s: %d of %d seats", s.Team, n, seats)}
+	return contract.Verdict{Reason: fmt.Sprintf("team %s: %d of %d running", s.Team, n, seats)}
 }
 
 // KindMax is a kind's max: never more of its instances at once.

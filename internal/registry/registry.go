@@ -78,7 +78,7 @@ func Read(d paths.Dirs) ([]Entry, error) {
 	defer cancel()
 	got, err := rows.Projects(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("the registry of projects under %s is not read: %w", d.State, err)
+		return nil, fmt.Errorf("the list of fleets under %s is not read: %w", d.State, err)
 	}
 	out := make([]Entry, 0, len(got))
 	for _, e := range got {
@@ -122,7 +122,7 @@ func Open(d paths.Dirs, e Entry) Project {
 	case err != nil:
 		p.Status, p.Err = Unreadable, err
 	case f.Project != e.Name:
-		p.Status, p.Err = Renamed, fmt.Errorf("%s names the project %s now", e.File, f.Project)
+		p.Status, p.Err = Renamed, fmt.Errorf("%s names the fleet %s now", e.File, f.Project)
 		p.Formation = f
 	default:
 		p.Status, p.Formation = OK, f

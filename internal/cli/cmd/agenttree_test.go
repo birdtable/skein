@@ -153,8 +153,8 @@ func TestATreesRowSaysTheFactThatMatters(t *testing.T) { //nolint:paralleltest /
 		a         AgentStatus
 		want, not string
 	}{
-		"queued":          {AgentStatus{State: string(contract.Queued), Why: "queued: behind hub", Context: &used}, "held by behind hub", "40,000"},
-		"a note":          {AgentStatus{State: string(contract.Idle), Note: "parked for room", Context: &used}, "parked for room", "40,000"},
+		"queued":          {AgentStatus{State: string(contract.Queued), Why: "queued: behind hub", Context: &used}, "behind hub", "held by"},
+		"a note":          {AgentStatus{State: string(contract.Idle), Note: "paused for room", Context: &used}, "paused for room", "40,000"},
 		"down today":      {down(contract.StoppedUnexpectedly, 2*time.Hour), "down since 10:00", "Dec"},
 		"down since long": {down(contract.Exited, 48*time.Hour), "down since 21 Dec 12:00", ""},
 		"running":         {AgentStatus{State: string(contract.Idle), Context: &used}, "40,000", "down since"},

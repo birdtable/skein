@@ -156,7 +156,7 @@ func TestAPostedSendAsksTheLedgerOnce(t *testing.T) { //nolint:paralleltest // s
 			if c.events != 1 {
 				t.Errorf("the send read the hook events %d times, want once", c.events)
 			}
-			if !strings.Contains(c.out, "as the Engine's worker read it") {
+			if !strings.Contains(c.out, "as the Engine read it") {
 				t.Errorf("the send did not plan from the world the worker kept:\n%s", c.out)
 			}
 		})
@@ -210,7 +210,7 @@ func TestASendAndItsCountLineAskForOneReadingAndOneLedger(t *testing.T) { //noli
 		}
 		AnswerFirst(t.Context(), envDirs(t), RosterAsk{File: file}, file)
 	})
-	if !strings.Contains(c.out, "acme   nothing running · 1 queued") || !strings.Contains(c.out, "as the Engine's worker read it") {
+	if !strings.Contains(c.out, "acme   nothing running · 1 queued") || !strings.Contains(c.out, "as the Engine read it") {
 		t.Errorf("the send has no count line, or did not plan from the world kept:\n%s", c.out)
 	}
 	if n := asks.Load(); n != 1 || c.whole != 0 || c.past != 1 {

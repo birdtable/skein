@@ -135,7 +135,7 @@ reports_to) leads the whole roster. Act only on your own: skein refuses the rest
 who may.
 
 1. See them: run ` + "`skein agent`" + `, and read the branch under your name. Each
-   agent is working, idle, waiting on you, parked, asleep, queued or stopped.
+   agent is working, idle, waiting on you, paused, off, queued or stopped.
 2. Pause any idle agent with nothing to do, or whose ticket is done and pushed:
    ` + "`skein agent pause <name> --apply`" + `. It closes the agent at its prompt with no stand-down and
    keeps its worktree and its conversation. skein refuses a pause mid turn or waiting on a
@@ -144,7 +144,7 @@ who may.
    ` + "`skein agent stop <name> --apply`" + `. It asks for a stand-down, and closes the agent once its
    tree is clean and pushed (R3). A refused stop says what is unsaved: tell the agent.
 4. Wake an agent you need with its ticket: ` + "`skein agent send <name> \"<the ticket, and what to do>\" --apply`" + `.
-   A parked or asleep agent is resumed with the note as its first prompt, inside the
+   A paused or off agent is resumed with the note as its first prompt, inside the
    guards. A stopped one waits for ` + "`skein agent start <name> --apply`" + `.
 5. With ` + "`--dry-run`" + ` in place of ` + "`--apply`" + `, each command says what it would do and
    changes nothing. Run that first when you are unsure.

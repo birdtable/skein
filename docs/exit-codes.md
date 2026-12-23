@@ -38,7 +38,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 
 | Token | Retry | Meaning |
 |---|---|---|
-| agents_running | no | an agent has to be stopped or parked first, and it still runs |
+| agents_running | no | an agent has to be stopped or paused first, and it still runs |
 | busy | safe | exit 3, busy, where no step named the cause |
 | declined | no | exit 6, declined, where no step named the cause |
 | door_mismatch | no | skein and its Engine are of two releases, and a person restarts the Engine |
@@ -52,7 +52,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | fleet_moved | safe | the fleet moved since the plan was made, so nothing was applied |
 | needs_yes | no | the command asks before it acts, and there was no terminal to ask at and no yes given |
 | no_name | no | the command needs an agent's name, and none was given |
-| not_idle | safe | the agent is not idle at its prompt, and only an idle one is parked |
+| not_idle | safe | the agent is not idle at its prompt, and only an idle one is paused |
 | not_ready | no | exit 4, not ready, where no step named the cause |
 | not_set_up | no | skein's Engine keeps no database for the fleet on this machine |
 | queued | no | a guard holds the start, and it waits its turn: the lines above say what for |

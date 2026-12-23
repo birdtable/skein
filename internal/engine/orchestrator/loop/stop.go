@@ -282,7 +282,7 @@ func (c *Crew) askAsleep(ctx context.Context, agent, session, why string) error 
 			return fmt.Errorf("writing the stand-down request: %w", err)
 		}
 		if err := c.Stand.Holds().HoldAsleep(ctx, agent, c.Now()); err != nil {
-			return fmt.Errorf("holding it asleep: %w", err)
+			return fmt.Errorf("holding it off: %w", err)
 		}
 		c.Stand.Log(ctx, agent, Requested, "asked by "+r.By+": "+why, nil)
 		return nil
@@ -332,17 +332,17 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		if err := c.askAsleep(ctx, a.Name, session, act.Reason); err != nil {
 			return "", err
 		}
-		return "asked to stand down, held asleep", nil
+		return "asked to stand down, held off until a note or a start wakes it", nil
 	}
 	out, err := c.closeAsked(ctx, a)
 	switch {
 	case err != nil:
 		return "", err
 	case out.Closed:
-		return out.Said() + ", closed, asleep", nil
+		return out.Said() + ", closed, off until a note or a start", nil
 	case out.Code == ending.Code(ending.Refused):
 		if err := holds.LetGo(ctx, a.Name); err != nil {
-			return "", fmt.Errorf("%s; and letting its asleep hold go: %w", out.Why, err)
+			return "", fmt.Errorf("%s; and letting its off hold go: %w", out.Why, err)
 		}
 		return "left running: " + out.Why + " (R3)", nil
 	}

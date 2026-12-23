@@ -123,7 +123,7 @@ func AskInit(a InitAsker, o InitOptions, given func(flag string) bool) ([][2]str
 	var set [][2]string
 	project := o.Project
 	if !given(initProject) {
-		got, ok := a.AskForText("The project's name", "lower case, as skein names it everywhere", initfleet.ProjectOf(dir), initfleet.CheckName)
+		got, ok := a.AskForText("The fleet's name", "lower case, as skein names it everywhere", initfleet.ProjectOf(dir), initfleet.CheckName)
 		if !ok {
 			return nil, false
 		}

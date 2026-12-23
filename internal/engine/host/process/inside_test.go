@@ -78,7 +78,7 @@ func TestAnActLeftAtTheStopOpensNoDatabaseAgain(t *testing.T) {
 				})
 			},
 			Say: func(format string, _ ...any) {
-				if format == "%s's worker is ended, and something it had begun has not" {
+				if format == "%s's loop is ended, and something it had begun has not" {
 					dbs.say("the loop is left")
 				}
 			},

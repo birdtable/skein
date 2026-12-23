@@ -11,7 +11,7 @@ import (
 // small project is this file and nothing else. version is the skein the
 // project pins, repo the owner/name it works in.
 func Starter(project, version, repo string) []byte {
-	return fmt.Appendf(nil, `# The agents this project has, for skein. The README's "How it works" says what goes in each file.
+	return fmt.Appendf(nil, `# The agents this fleet has, for skein. The README's "How it works" says what goes in each file.
 fleet    = %q
 skein    = %q
 launcher = "tmux"
@@ -61,7 +61,7 @@ const MaxTeam = 6
 // that stands in for a person's review. n is from 2 to
 // MaxTeam; Starter is the team of one.
 func TeamStarter(project, version, repo string, n int) []byte {
-	b := fmt.Appendf(nil, `# The agents this project has, for skein. The README's "How it works" says what goes in each file.
+	b := fmt.Appendf(nil, `# The agents this fleet has, for skein. The README's "How it works" says what goes in each file.
 fleet    = %q
 skein    = %q
 launcher = "tmux"

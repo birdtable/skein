@@ -25,7 +25,7 @@ var ErrNoCache = errors.New("skein's cache folder is not known")
 func path(d paths.Dirs, fleet, name string) (string, error) {
 	switch {
 	case !paths.IsName(fleet):
-		return "", fmt.Errorf("%q is not a project skein.toml allows", fleet)
+		return "", fmt.Errorf("%q is not a fleet skein.toml allows", fleet)
 	case d.Cache == "":
 		return "", ErrNoCache
 	}

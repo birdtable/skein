@@ -129,12 +129,12 @@ func TestANowLineIsNeverWrittenByTheCommandItself(t *testing.T) { //nolint:paral
 	}
 	dryRun(t, false)
 	out, code = capture(t, func() int { return LogNow(t.Context(), LogNowOptions{File: p.file, Text: "picked up the fix"}) })
-	if code != 0 || !strings.Contains(out, "held, not written") || !strings.Contains(out, "under the Engine") {
+	if code != 0 || !strings.Contains(out, "held, not written") || !strings.Contains(out, "in the Engine writes it") {
 		t.Errorf("no Engine: exit %d\n%s", code, out)
 	}
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return &fakeDoor{upAt: 1} })
 	out, code = capture(t, func() int { return LogNow(t.Context(), LogNowOptions{File: p.file, Text: "and the next"}) })
-	if code != 0 || !strings.Contains(out, "held, not written: skein-engine has no worker for that fleet") {
+	if code != 0 || !strings.Contains(out, "held, not written: the Engine runs no loop for that fleet") {
 		t.Errorf("no worker: exit %d\n%s", code, out)
 	}
 	fl, code := openFleet(envDirs(t), p.file)

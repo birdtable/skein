@@ -51,7 +51,7 @@ type entryLine struct {
 // an action calls it in its own transaction, before or after its row.
 func chainWrite(ctx context.Context, tx *sql.Tx, project string, e spec.LedgerEntry) error {
 	if project == "" || e.Machine == "" || e.Action == "" || e.At.IsZero() {
-		return fmt.Errorf("%w: a ledger entry names no project, machine, action or time: %+v", ErrRefusedLine, e)
+		return fmt.Errorf("%w: a ledger entry names no fleet, machine, action or time: %+v", ErrRefusedLine, e)
 	}
 	b, err := json.Marshal(entryLine{
 		Schema: chainSchema, At: e.At.UTC().Truncate(time.Microsecond), Project: project, Agent: e.Agent,

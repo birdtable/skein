@@ -1,3 +1,0 @@
-body: |-
-  - A fleet's screen in the app has an Agents row. It opens the fleet's agents as a tree by who leads whom, each with its state and what matters for it: what it needs of you, which lead it waits for, or when it last did something. A tree too long for the terminal folds a team into one counted row; → shows it.
-time: 2026-12-23T07:00:00Z

@@ -40,7 +40,7 @@ func WiredProjectRosters(state string) (ProjectRosters, error) {
 	projectsMu.Lock()
 	defer projectsMu.Unlock()
 	if projectsAt == nil {
-		return nil, fmt.Errorf("the machine's registry of projects: %w", ErrNotRegistered)
+		return nil, fmt.Errorf("the machine's list of fleets: %w", ErrNotRegistered)
 	}
 	return projectsAt(state), nil
 }

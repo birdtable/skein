@@ -44,7 +44,7 @@ func Resolve(project, kind, agent []Hook) ([]Hook, []Finding) {
 		for _, h := range hs {
 			if p, ok := declared[h.Name]; ok {
 				finds = append(finds, Finding{At: h.At, Text: fmt.Sprintf(
-					"hook %s is refused: %s declares it for every agent, and a %s file can't drop or change a project hook; give this one a name of its own",
+					"hook %s is refused: %s declares it for every agent, and a %s file can't drop or change a hook of the fleet's; give this one a name of its own",
 					h.Name, p.At, h.Level)})
 				continue
 			}

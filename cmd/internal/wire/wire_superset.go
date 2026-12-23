@@ -18,7 +18,7 @@ func titlesLink() edges.Link {
 		Adapter:   "superset/titles",
 		Direction: "local exec and files",
 		Protocol:  "process: superset snapshot --json",
-		R9:        "open: titles unread add no description to the view's outside sessions",
+		R9:        "open: titles unread add no description to the sessions skein did not start",
 	}
 }
 

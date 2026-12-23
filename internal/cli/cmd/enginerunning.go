@@ -27,7 +27,7 @@ import (
 func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, int) {
 	projects, err := registry.Registered(d)
 	if err != nil {
-		return nil, ending.As(ending.Failed, ui.Die("the Engine was not stopped: the projects on this machine could not be read: %v", err))
+		return nil, ending.As(ending.Failed, ui.Die("the Engine was not stopped: the fleets on this machine could not be read: %v", err))
 	}
 	all := append([]spec.EngineFleet(nil), owned...)
 	seen := map[string]bool{}
@@ -39,7 +39,7 @@ func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, 
 		case seen[p.File]:
 		case p.Status != registry.OK && p.Status != registry.Unreadable:
 			return nil, stillRuns("what " + p.Name + " runs is unread: its file does not open: " + p.File +
-				". Mend it, or where the project is gone " + names.Expand(names.Tool+" {forget} "+p.Name+"") + " drops it")
+				". Mend it, or where the fleet is gone " + names.Expand(names.Tool+" {forget} "+p.Name+"") + " drops it")
 		default:
 			all = append(all, spec.EngineFleet{Name: p.Name, File: p.File})
 		}

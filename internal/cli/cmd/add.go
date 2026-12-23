@@ -246,7 +246,7 @@ func planKindFile(path, kind string) {
 	if _, ok := config.Starter(kind); ok {
 		from = "skein's starter " + kind
 	}
-	con.Change("write %s/%s.toml  from %s, to change as the project needs", config.KindsDir, kind, from)
+	con.Change("write %s/%s.toml  from %s, to change as the fleet needs", config.KindsDir, kind, from)
 }
 
 // writeKindFile writes the kind's file at path, when there is one to write.

@@ -41,7 +41,7 @@ func TestATerminalsQueryReplyIsNotThePromptsAnswer(t *testing.T) {
 	}
 	const reply = "\x1b[?2027;0$y"
 	send(reply)
-	waitQuiet("The project's name")
+	waitQuiet("The fleet's name")
 	send(reply + "acme\r")
 	if code := p.Wait(); code != 0 {
 		t.Errorf("exit %d, want 0:\n%s", code, p.Screen())

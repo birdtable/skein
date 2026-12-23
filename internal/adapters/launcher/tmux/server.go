@@ -154,7 +154,7 @@ func startBrokenAway(start func(proc.Detached) (proc.Tree, error), d proc.Detach
 		tree, err = start(d)
 	}
 	if errors.Is(err, proc.ErrNoBreakaway) {
-		return proc.Tree{}, fmt.Errorf("the session host could not start outside skein's job, so its sessions would die when the worker ends: %w", err)
+		return proc.Tree{}, fmt.Errorf("the session host could not start outside skein's job, so its sessions would die when skein ends: %w", err)
 	}
 	return tree, err
 }

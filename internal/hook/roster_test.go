@@ -141,7 +141,7 @@ func TestAPushIsRefusedWhenTheRegistryIsUnread(t *testing.T) { //nolint:parallel
 	t.Cleanup(func() { rows.Down = nil })
 	x.run("PreToolUse", GuardGate, line)
 	r := denied(t, x)
-	for _, w := range []string{hooks.ErrRosterUnread.Error(), "the registry of projects", "the Engine did not answer"} {
+	for _, w := range []string{hooks.ErrRosterUnread.Error(), "the list of fleets", "the Engine did not answer"} {
 		if !strings.Contains(r, w) {
 			t.Errorf("a push with the registry unread: %q, want it refused naming %q", r, w)
 		}

@@ -257,7 +257,7 @@ func (f *Formation) checkRuns() []error {
 		at := f.line("teams." + name)
 		runs(*r, "team "+name+": runs", at)
 		if len(r.Tiers) > 0 {
-			bad(at, "team %s: runs tiers is not read: a train proves the project's tree, so list its tiers in [runs]", name)
+			bad(at, "team %s: runs tiers is not read: a train proves the fleet's tree, so list its tiers in [runs]", name)
 		}
 	}
 	return errs

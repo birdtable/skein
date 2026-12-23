@@ -24,7 +24,7 @@ func (l listing) List(context.Context, string) ([]spec.Handle, error) { return n
 func TestStatusSaysOrcaIsDown(t *testing.T) {
 	t.Parallel()
 	down := listing{err: fmt.Errorf("listing: %w", spec.ErrOrcaDown)}
-	if got := orcaDown(t.Context(), down, "acme"); got != "Orca isn't running: skein can't start, park or stop its agents until it is." {
+	if got := orcaDown(t.Context(), down, "acme"); got != "Orca isn't running: skein can't start, pause or stop its agents until it is." {
 		t.Errorf("with Orca down status says %q", got)
 	}
 	for _, err := range []error{nil, errors.New("cut short")} {

@@ -238,7 +238,7 @@ func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words st
 		who[i] = a.Agent
 	}
 	if con.DryRun() {
-		return "; room would be made by parking " + strings.Join(who, ", "), false
+		return "; room would be made by pausing " + strings.Join(who, ", "), false
 	}
 	var parked, refused []string
 	for _, r := range plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: parks}, fl.Agents, fl.World.Observed, fl.deps(ctx, nil)) {
@@ -250,10 +250,10 @@ func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words st
 	}
 	out := ""
 	if len(parked) > 0 {
-		out += "; room is being made by parking " + strings.Join(parked, ", ")
+		out += "; room is being made by pausing " + strings.Join(parked, ", ")
 	}
 	if len(refused) > 0 {
-		out += "; not parked: " + strings.Join(refused, ", ") + ", so it stays queued"
+		out += "; not paused: " + strings.Join(refused, ", ") + ", so it stays queued"
 	}
 	return out, len(parked) > 0
 }

@@ -328,7 +328,7 @@ func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	// session neither asks.
 	for _, agent := range []string{"", "builder"} {
 		for _, argv := range [][]string{{"fleet", "show"}, {}} {
-			want := []string{"Which project?"}
+			want := []string{"Which fleet?"}
 			if agent != "" || len(argv) == 0 {
 				want = nil
 			}
@@ -523,7 +523,7 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 		}
 	}
 	p := &ask.Person{Reply: func(title string) (string, bool) {
-		got, ok := map[string]string{"Which project?": "zeta"}[title]
+		got, ok := map[string]string{"Which fleet?": "zeta"}[title]
 		return got, ok
 	}}
 	atTerminal(t, p)

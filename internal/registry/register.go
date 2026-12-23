@@ -69,7 +69,7 @@ const Reserved = paths.MachineScope
 // RegisterIn is Register under the state folder state.
 func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 	if name == Reserved {
-		return false, fmt.Errorf("a project cannot be called %s: it is the machine scope's spool folder, <state>/%s", name, Reserved)
+		return false, fmt.Errorf("a fleet cannot be called %s: it is the machine scope's spool folder, <state>/%s", name, Reserved)
 	}
 	abs, err := filepath.Abs(file)
 	if err != nil {
@@ -86,7 +86,7 @@ func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 	defer cancel()
 	entries, err := rows.Projects(ctx)
 	if err != nil {
-		return false, fmt.Errorf("the registry of projects is not read: %w", err)
+		return false, fmt.Errorf("the list of fleets is not read: %w", err)
 	}
 	for _, e := range entries {
 		if e.Name != name {
@@ -96,7 +96,7 @@ func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 			return false, nil
 		}
 		if _, err := os.Stat(e.File); err == nil {
-			return false, fmt.Errorf("a project called %s is registered already, at %s, and %s is another: two projects of one name would share a state folder", name, e.File, abs)
+			return false, fmt.Errorf("a fleet called %s is registered already, at %s, and %s is another: two fleets of one name would share a state folder", name, e.File, abs)
 		}
 		break // the old file is gone: this one takes the name
 	}

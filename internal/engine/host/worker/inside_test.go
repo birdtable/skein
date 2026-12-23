@@ -52,11 +52,11 @@ func TestAPanicInOneFleetsLoopInsideEndsNoOther(t *testing.T) {
 		<-ctx.Done()
 		return nil
 	}, a, b))
-	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's worker starts") == 2 && s.has("b's worker starts") })
-	if !s.has("a's worker ended: panicked: boom") {
+	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's loop starts") == 2 && s.has("b's loop starts") })
+	if !s.has("a's loop ended: panicked: boom") {
 		t.Errorf("how a's loop ended was not said:\n%s", s)
 	}
-	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
+	if s.count("b's loop starts") != 1 || s.has("b's loop ended") {
 		t.Errorf("b's loop did not run on:\n%s", s)
 	}
 	if log, err := os.ReadFile(filepath.Join(dir, "a", "crash.log")); err != nil || !strings.Contains(string(log), "boom") || !strings.Contains(string(log), "inside_test.go") {
@@ -80,10 +80,10 @@ func TestALoopInsideThatDoesNotEndIsLeftAndActsNoMore(t *testing.T) {
 	}, fleetIn(t, isolate.TempDir(t), "a"))
 	w.Grace = 20 * time.Millisecond
 	stop := inBackground(t, w)
-	until(t, s, nil, "a's loop", func() bool { return s.has("a's worker starts") })
+	until(t, s, nil, "a's loop", func() bool { return s.has("a's loop starts") })
 	stop()
 	close(hung)
-	if !s.has("a's worker had not returned 20ms after it was told to end, and is left behind") {
+	if !s.has("a's loop had not returned 20ms after it was told to end, and is left behind") {
 		t.Errorf("the stop did not name the loop it left:\n%s", s)
 	}
 	if err := <-acted; !errors.Is(err, step.ErrLeft) {
@@ -133,18 +133,18 @@ func TestALoopInsideWithAStuckActHoldsItsFleetAlone(t *testing.T) {
 		return len(all) > 0 && all[0].Fleet == "a" && all[0].State == spec.KeepingHeld && all[0].Acting
 	}
 	stop := inBackground(t, w)
-	until(t, s, nil, "a held", func() bool { return s.has("a has no worker until") && held() })
+	until(t, s, nil, "a held", func() bool { return s.has("a has no loop until") && held() })
 	list.Store(&[]spec.Fleet{b})
-	until(t, s, nil, "a taken off and b taken on", func() bool { return s.has("a's worker is ended") && s.has("b's worker starts") })
+	until(t, s, nil, "a taken off and b taken on", func() bool { return s.has("a's loop is ended") && s.has("b's loop starts") })
 	list.Store(&[]spec.Fleet{a, b})
-	until(t, s, nil, "a listed anew and held", func() bool { return s.count("a has no worker until") == 2 && held() })
-	if n := s.count("a's worker starts"); n != 1 {
+	until(t, s, nil, "a listed anew and held", func() bool { return s.count("a has no loop until") == 2 && held() })
+	if n := s.count("a's loop starts"); n != 1 {
 		t.Errorf("a's loop was started %d times with an act of the first in flight:\n%s", n, s)
 	}
 	close(on)
-	until(t, s, nil, "a's loop once the act ended", func() bool { return s.count("a's worker starts") == 2 && !held() })
+	until(t, s, nil, "a's loop once the act ended", func() bool { return s.count("a's loop starts") == 2 && !held() })
 	stop() // b's act is stuck still, and a stop that waited for it would never end
-	if !s.has("b's worker is ended, and something it had begun has not") {
+	if !s.has("b's loop is ended, and something it had begun has not") {
 		t.Errorf("the stop did not say that b's act was left:\n%s", s)
 	}
 }
@@ -205,8 +205,8 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 		return []spec.Fleet{a, b}, nil
 	}
 	stop := inBackground(t, w)
-	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's worker starts") == 2 && s.has("b's worker starts") })
-	if !s.has("a's worker ended: the step ran past its limit and was left behind (a's round (the floor timer) ran past engine.round_limit, 20ms)") {
+	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's loop starts") == 2 && s.has("b's loop starts") })
+	if !s.has("a's loop ended: the step ran past its limit and was left behind (a's round (the floor timer) ran past engine.round_limit, 20ms)") {
 		t.Errorf("why a's loop ended was not said:\n%s", s)
 	}
 	close(hung) // the round left wakes beside the fleet's new loop
@@ -218,7 +218,7 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 	case <-time.After(time.Minute):
 		t.Fatalf("the round that was left did not act within a minute of waking:\n%s", s)
 	}
-	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
+	if s.count("b's loop starts") != 1 || s.has("b's loop ended") {
 		t.Errorf("b's loop did not run on:\n%s", s)
 	}
 	// A loop not back within the grace is left behind, and may not have kept
@@ -305,7 +305,7 @@ func TestAStopTellsWhichWorkersHaveNotEnded(t *testing.T) {
 		}
 	}
 	stop := inBackground(t, w)
-	until(t, s, nil, "both loops", func() bool { return s.has("a's worker starts") && s.has("b's worker starts") })
+	until(t, s, nil, "both loops", func() bool { return s.has("a's loop starts") && s.has("b's loop starts") })
 	stop()
 	if got := strings.Join(told, ", "); got != "a b, a, " {
 		t.Errorf("told %q, want both, then a, then none", got)

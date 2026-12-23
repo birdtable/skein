@@ -1,2 +1,2 @@
 body: '- A heavy run can outlast the call that starts it: `skein job <name> --detach -- <command>` starts it in a session of its own and prints its id at once, and `skein job wait <id>` says how it ended, with the last of its log, and exits with the command''s own status. A gate longer than a tool''s time limit is read from a later call and not run again. `wait --timeout 9m` bounds one wait, and a run''s exit and log are kept for a week. On Windows an agent''s session can use it once its tmux server was started by this version.'
-time: 2026-12-22T15:00:00Z
+time: 2026-12-01T00:37:00Z

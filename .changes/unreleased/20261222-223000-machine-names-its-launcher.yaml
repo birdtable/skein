@@ -1,3 +1,3 @@
 body: |-
   - New: machine.toml can name this machine's launcher, `kind = "tmux"`, `"superset"`, `"orca"` or `"claude"` under `[launcher]`. It is over the roster's, so a roster that names a launcher this machine does not have starts its agents here with no edit to skein.toml. `skein doctor` says which launcher is used and which file named it.
-time: 2026-12-22T22:30:00Z
+time: 2026-12-01T00:31:00Z

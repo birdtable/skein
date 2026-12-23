@@ -153,7 +153,7 @@ func TestTheEngineIsNotStoppedOnAnOldOrUnreadCount(t *testing.T) {
 // or it stops with agents paused and no screen says so.
 func TestAStopLeftBeforeItRanStopsNothing(t *testing.T) {
 	t.Parallel()
-	h := &recordingHand{dids: []Did{{Says: "the Engine was not stopped: web-2 was not parked; the agents parked before it stay parked"}}}
+	h := &recordingHand{dids: []Did{{Says: "the Engine was not stopped: web-2 was not paused; the agents paused before it stay paused"}}}
 	m, _ := stopModel(t, h, openWorld(0, 0))
 	read := pressed(m)
 	m.leaveStop()
@@ -165,7 +165,7 @@ func TestAStopLeftBeforeItRanStopsNothing(t *testing.T) {
 		t.Fatal("a stop under way can be left")
 	}
 	m.Update(run())
-	has(t, m.View(), "The Engine wasn't stopped: web-2 was not parked")
+	has(t, m.View(), "The Engine wasn't stopped: web-2 was not paused")
 
 	h = &recordingHand{dids: []Did{{Unsure: true, Says: "skein engine did not finish"}}}
 	m, _ = stopModel(t, h, openWorld(0, 0))

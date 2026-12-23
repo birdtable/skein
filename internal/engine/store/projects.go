@@ -78,13 +78,13 @@ func (w *Writer) Projects(ctx context.Context) ([]spec.ProjectEntry, error) {
 func (w *Writer) readProjects(ctx context.Context) (out []spec.ProjectEntry, err error) {
 	rows, err := w.s.db.QueryContext(ctx, `SELECT name, roster, registered_at FROM projects ORDER BY name`)
 	if err != nil {
-		return nil, fmt.Errorf("read the registry of projects: %w", err)
+		return nil, fmt.Errorf("read the list of fleets: %w", err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var e spec.ProjectEntry
 		if err := rows.Scan(&e.Name, &e.File, &e.Registered); err != nil {
-			return nil, fmt.Errorf("read the registry of projects: %w", err)
+			return nil, fmt.Errorf("read the list of fleets: %w", err)
 		}
 		e.Registered = e.Registered.UTC()
 		out = append(out, e)
@@ -107,7 +107,7 @@ func (w *Writer) PutProject(ctx context.Context, e spec.ProjectEntry) error {
 			ON CONFLICT (name) DO UPDATE SET roster = excluded.roster, registered_at = excluded.registered_at`,
 			e.Name, e.File, e.Registered.UTC())
 		if err != nil {
-			return fmt.Errorf("register the project %s: %w", e.Name, refusedRow(err))
+			return fmt.Errorf("register the fleet %s: %w", e.Name, refusedRow(err))
 		}
 		return nil
 	})
@@ -121,7 +121,7 @@ func (w *Writer) ForgetProject(ctx context.Context, name string) (bool, error) {
 	err := w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE name = ?`, name)
 		if err != nil {
-			return fmt.Errorf("forget the project %s: %w", name, err)
+			return fmt.Errorf("forget the fleet %s: %w", name, err)
 		}
 		n, err := res.RowsAffected()
 		gone = n > 0
