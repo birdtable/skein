@@ -112,3 +112,19 @@ func TestTheNoteNamesThePathTheMergeWaitsOn(t *testing.T) { //nolint:paralleltes
 		})
 	}
 }
+
+// Status answered from the Engine's reading names an edit of a clone in step,
+// as a live read does.
+//
+// What it costs when this fails: a machine runs a roster nobody pushed, and
+// status says so or not by which way it was answered.
+func TestTheEnginesReadingNamesAnEditOfARosterInStep(t *testing.T) { //nolint:paralleltest // serial: it swaps GitWrite and sets the environment
+	roster, clone := editedRoster(t, "card.md")
+	swap(t, &keptGitWithin, time.Minute) // a loaded machine's git is not what this asks
+	gitAs(t, clone, "merge", "-q", "--ff-only", "origin/main")
+	var r StatusReport
+	markKeptGit(t.Context(), envDirs(t), rosterOf(t, roster), &r)
+	if r.Roster != "roster differs from origin/main here: skein.toml is changed and not committed" {
+		t.Errorf("status from the Engine's reading says %q, unread %q", r.Roster, r.Unread)
+	}
+}

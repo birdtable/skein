@@ -217,12 +217,22 @@ func (c *toldContexts) say(fl *crew, unread []string) {
 	}
 }
 
+// contextsUnreadPrefix starts each line that says contexts were not read.
+const contextsUnreadPrefix = "the agents' contexts:"
+
+// besideContexts is unread without its contexts' lines. No world holds a
+// context, so one unread leaves the round's reading whole: each row says its
+// own is unread.
+func besideContexts(unread []string) []string {
+	return slices.DeleteFunc(slices.Clone(unread), func(u string) bool { return strings.HasPrefix(u, contextsUnreadPrefix) })
+}
+
 // contextsUnread is what of unread says the agents' contexts were not read,
 // which the watch says once: a round that reads none finds no warning.
 func contextsUnread(unread []string) string {
 	var said []string
 	for _, u := range unread {
-		if strings.HasPrefix(u, "the agents' contexts:") {
+		if strings.HasPrefix(u, contextsUnreadPrefix) {
 			said = append(said, u)
 		}
 	}
