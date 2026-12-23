@@ -21,7 +21,7 @@ func TestFleetsEndsOnTheNewFleetRow(t *testing.T) {
 	model := func(w World) *Model { return New(widgets.Look{Plain: true}).Showing(w) }
 	m := model(fourFleets()).Making(&fakeMaker{dir: "/src/shop"})
 	s := uitest.ModelScreen(m)
-	f := uitest.Run(s, 80, 24, "down", "down", "down", "down", "down").Frame
+	f := uitest.Run(s, 80, 24, "down", "down", "down", "down").Frame
 	uitest.Golden(t, "fleets-new-80", f)
 	has(t, f, "▌› + New fleet …", "$ skein fleet init")
 	if uitest.Run(s, 80, 24, "enter"); m.Screen() != ScreenNewFleet {
