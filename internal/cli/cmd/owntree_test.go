@@ -79,6 +79,42 @@ func TestAnAgentsFleetStartPlansItsOwnTree(t *testing.T) { //nolint:paralleltest
 	}
 }
 
+// The agents outside an agent's tree take no room in its fleet start's plan:
+// with one place left under the cap, b1 has it though a1, of the other team,
+// comes before it in the roster. A person's start gives the place to a1.
+//
+// What it costs when this fails: a lead brings its team up, is told its
+// builder waits behind another team's agent that nobody is starting, and
+// nothing starts at all.
+func TestAnAgentsFleetStartCountsRoomForItsOwnTree(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_AGENT and con.DryRun()
+	p := newProject(t, strings.Replace(twoTeams, "cap = 6", "cap = 4", 1))
+	up := map[string]string{"hub": "idle", "lead-a": "idle", "lead-b": "idle"}
+	for a := range up {
+		p.worktree(t, a)
+		p.fake.Hold("acme", a)
+	}
+	p.session(t, up)
+	dryRun(t, true)
+	for _, c := range []struct{ who, starts, queued string }{{"lead-b", "b1", ""}, {"", "a1", "b1"}} {
+		asAgent(t, c.who)
+		swapDetail(t)
+		out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
+		got, _ := ui.Detailed.Load().Plan.(plan.Plan)
+		var starts, queued []string
+		for _, a := range got.Actions {
+			switch {
+			case a.Starts():
+				starts = append(starts, a.Agent)
+			case a.Do == plan.Queued:
+				queued = append(queued, a.Agent)
+			}
+		}
+		if s, q := strings.Join(starts, " "), strings.Join(queued, " "); s != c.starts || q != c.queued {
+			t.Errorf("%q's fleet start: exit %d, starts %q and queues %q, want %q and %q\n%s", c.who, code, s, q, c.starts, c.queued, out)
+		}
+	}
+}
+
 // swapDetail clears the run's --json detail, and puts it back after the test.
 func swapDetail(t *testing.T) {
 	t.Helper()

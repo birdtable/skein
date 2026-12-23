@@ -167,7 +167,9 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 // With the trace on, each of its steps is a line, "trace step plan <what>".
 func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	end := runcost.Trace("step plan make")
-	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
+	world := fl.World
+	world.Only = fl.tree.of
+	p := plan.Make(ctx, world, fl.guards(), fl.Now())
 	end()
 	if p.Unread != "" {
 		if fl.Watching {
@@ -175,9 +177,6 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 			return p, ending.Code(ending.Failed)
 		}
 		return p, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
-	}
-	if fl.tree.of != nil { // an action of no agent, which any start may need, stays
-		p.Actions = slices.DeleteFunc(p.Actions, func(a plan.Action) bool { return a.Agent != "" && !fl.tree.of(a.Agent) })
 	}
 	planStep("place", func() { place(ctx, fl, &p) })
 	planStep("inbound", func() { p.Warnings = append(p.Warnings, fl.inbound(ctx)...) })
