@@ -1,4 +1,4 @@
 body: |-
-  - `skein engine enable` makes the Engine start at login, and `skein engine disable` stops that. Neither starts or stops the Engine now. `skein setup` and `skein up --watch` leave start at login off once you turn it off.
+  - `skein engine enable` makes the Engine start at login, and `skein engine disable` stops that. Neither starts or stops the Engine now. `skein fleet init` and `skein fleet start --watch` leave start at login off once you turn it off.
   - `skein engine` says whether start at login is on, and apart from that whether the running Engine was started at login or by hand. Before, an Engine started by hand was said to have start at login off.
 time: 2026-12-22T23:38:00.000000+01:00
