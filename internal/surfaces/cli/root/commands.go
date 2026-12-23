@@ -974,7 +974,7 @@ be read, which is never taken for clean.`),
 			return withDirs(func(d paths.Dirs) int { return cmd.MorningReport(d, o) })
 		},
 	}
-	c.Flags().StringVar(&o.Since, "since", "", "Where the night starts: 18:00, 12h, or a date and time (default 18:00)")
+	c.Flags().StringVar(&o.Since, "since", "", "Where the report starts: 18:00, 12h, or a date and time (default when you last looked in the app, else 18:00)")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
 	c.Flags().BoolVar(&o.Check, "check", false, "Judge the night: exit 0 clean, 1 something open, 4 something unread")
 	return c

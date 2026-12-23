@@ -22,9 +22,9 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 | `skein fleet start -n` | the roster against what runs, and each guard's verdict |
 | `skein fleet start` | start what the roster names and isn't running, a line for each agent as it lands; from then on the Engine starts what waits for room and what falls, until the last agent is stopped or paused. It says whether the Engine starts at login |
 | `skein fleet stop` | stand every running agent down, leads last, and nothing starts them again; one with unsaved work is refused with what the stop check answered, stays up, and the Engine goes on looking after its fleet (exit 5, `unsaved_work`). The Engine runs on while another fleet needs it |
-| `skein fleet show` | each agent and its state, and the machine they run on |
+| `skein fleet show` | each agent and its state, with what it needs of you where it needs you, and the machine they run on |
 | `skein fleet check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on, and each line of a card, a skill or an allow or deny rule that types a name 0.6 retired, with today's: exit 1 for any |
-| `skein fleet report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
+| `skein fleet report` | the morning report, since you last looked at the fleet in the app (18:00 where you never did, and for `--check`): what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein fleet usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
 | `skein fleet history --check` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein fleet remove NAME` | take a fleet off the list of those skein knows; its files and state stay |
@@ -33,7 +33,7 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 
 | Command | What it does |
 |---|---|
-| `skein agent` | the reporting tree, each agent with its state; `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when |
+| `skein agent` | the reporting tree, each agent with its state and what it needs of you (`needs` and `needsYou` in `--json`); `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when |
 | `skein agent add NAME --kind KIND` | add an agent to the roster |
 | `skein agent import SESSION --as NAME` | bring a Claude session skein did not start into the roster |
 | `skein agent rename OLD NEW` | call an agent something else once it stands down, and no other session works in its folder or below it: its roster lines, files, state, session and worktree move; its branch stays |

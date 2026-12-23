@@ -9,8 +9,6 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/app/observe"
-	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/registry"
@@ -42,24 +40,9 @@ func tallyFleet(ctx context.Context, d paths.Dirs, name string) (contract.Count,
 		if code != 0 {
 			return contract.Count{}, errors.New("its agents could not be read")
 		}
-		return contract.Tally(seenOf(d, name, st.Agents), false), nil
+		st.settleEngineless(st.everRan(d))
+		count, _ := st.countNeeds(d) // a count line has no room for what was not read; status says it
+		return count, nil
 	}
 	return contract.Count{}, errors.New("no project of that name is registered on this machine")
-}
-
-// seenOf is agents as contract.Tally counts them, a queued one with the
-// guard that holds its start, left out where the ledger is unread.
-func seenOf(d paths.Dirs, project string, agents []AgentStatus) []contract.Seen {
-	holding, err := observe.Holds(d, project)
-	out := make([]contract.Seen, 0, len(agents))
-	for _, a := range agents {
-		s := contract.Seen{State: contract.State(a.State), WaitingFor: a.Note}
-		if s.State == contract.Queued && err == nil {
-			if reason, ok := holding(a.Name); ok {
-				s.HeldBy = guardcontract.HoldGuard(reason)
-			}
-		}
-		out = append(out, s)
-	}
-	return out
 }
