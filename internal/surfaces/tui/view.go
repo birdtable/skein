@@ -63,7 +63,7 @@ func (m *Model) View() string {
 		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.counted(m.runPanel(m.height-frameRows-1))
 	}
 	if m.screen == ScreenNewFleet {
-		title, edge, rows = "New fleet", m.newFleetEdge(), m.newFleetRows()
+		title, edge, rows = m.nf.title(), m.newFleetEdge(), m.newFleetRows()
 	}
 	if m.finding {
 		title, edge, rows = findTitle, m.world.total(), m.findRows()
@@ -137,12 +137,12 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case len(m.world.Fleets) == 0 && len(m.madeRows()) > 0:
 		rows = append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true})
 		if m.offersNew() {
-			rows = append(rows, m.newRow())
+			rows = append(rows, m.newRows()...)
 		}
 		return rows
 	case len(m.world.Fleets) == 0:
 		if m.offersNew() {
-			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}, m.newRow())
+			return append(append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}), m.newRows()...)
 		}
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein fleet init makes one.", Dim: true})
 	}
@@ -154,14 +154,18 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: m.engineRow()+len(m.world.Needs)+i == m.sel})
 	}
 	if m.offersNew() {
-		rows = append(rows, m.newRow())
+		rows = append(rows, m.newRows()...)
 	}
 	return rows
 }
 
-// newRow is the row that makes a new fleet.
-func (m *Model) newRow() widgets.PanelRow {
-	return widgets.PanelRow{Text: "+ New fleet …", Sel: m.onNew()}
+// newRows is the row that makes a new fleet, and the one that adds a fleet
+// whose skein.toml is there already.
+func (m *Model) newRows() []widgets.PanelRow {
+	return []widgets.PanelRow{
+		{Text: "+ New fleet …", Sel: m.onNew()},
+		{Text: "+ Add a fleet …   one that already has a skein.toml", Sel: m.onAdd()},
+	}
 }
 
 // unreadForEngine is whether no fleet was read and the row that starts the
@@ -325,7 +329,7 @@ func (m *Model) typed() string {
 		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
-	case m.onNew():
+	case m.onNew(), m.onAdd():
 		return initLine
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
@@ -435,7 +439,7 @@ func (m *Model) barKeys() []widgets.Key {
 	default:
 		if m.canStartEngine() {
 			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.Start)})
-		} else if m.onNew() {
+		} else if m.onNew() || m.onAdd() {
 			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 		}
 		if m.maker != nil {

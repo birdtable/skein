@@ -26,8 +26,11 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := Maker{Home: home}
-	if lines, err := m.Plan("~/acme", 2); err != nil || len(lines) != 4 || !strings.HasSuffix(lines[0], "run in tmux, at most 2 at once") || !strings.Contains(lines[2], `"me/acme", which stands in for yours`) {
+	if lines, err := m.Plan("~/acme", 2); err != nil || len(lines) != 5 || !strings.HasSuffix(lines[0], "run in tmux, at most 2 at once") || !strings.Contains(lines[2], `"me/acme", which stands in for yours`) {
 		t.Fatalf("the plan is %q, %v", lines, err)
+	}
+	if lines, _ := m.Plan("~/acme", 2); len(lines) == 5 && (!strings.Contains(lines[3], "skein fleet init") || !strings.Contains(lines[3], "plugin") || !strings.Contains(lines[4], "trust") || !strings.Contains(lines[4], "skein fleet start")) {
+		t.Errorf("the plugin or the folders' trust is not said with the command that writes it: %q", lines[3:])
 	}
 	if name, shown, err := m.Check("~/acme"); err != nil || name != "acme" || shown != "~/acme" {
 		t.Errorf("~/acme is %q at %q, %v", name, shown, err)
@@ -52,6 +55,65 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 		if _, err := m.Plan(typed, 1); !errors.Is(err, want) {
 			t.Errorf("%s is planned in, or refused with %v, not %v", typed, err, want)
 		}
+	}
+}
+
+// A folder's own fleet is added by its roster's name, from the folder or the
+// file typed, and the roster is left as it was. A folder with none, a roster
+// that can't be read and a name another fleet has are refused, and nothing is
+// made ready.
+//
+// What it costs when this fails: adding a fleet writes over its roster, or
+// takes the name of another.
+func TestTheMakerAddsAFleetThatIsThere(t *testing.T) {
+	t.Parallel()
+	home := isolate.TempDir(t)
+	for _, name := range []string{"acme", "bare", "broken"} {
+		if err := os.Mkdir(filepath.Join(home, name), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (Maker{Home: home}).Apply(t.Context(), "~/acme", 2); err != nil {
+		t.Fatal(err)
+	}
+	roster := filepath.Join(home, "acme", formation.FileName)
+	was, err := os.ReadFile(roster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "broken", formation.FileName), []byte("= broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var readied []string
+	m := Maker{Home: home, Ready: func(_ context.Context, roster string) error {
+		readied = append(readied, roster)
+		return nil
+	}}
+	for _, typed := range []string{"~/acme", "~/acme/" + formation.FileName} {
+		if name, shown, err := m.Found(typed); err != nil || name != "acme" || shown != "~/acme" {
+			t.Errorf("%s holds %q at %q, %v", typed, name, shown, err)
+		}
+		if err := m.Add(t.Context(), typed); err != nil {
+			t.Errorf("%s is not added: %v", typed, err)
+		}
+	}
+	if len(readied) != 2 || readied[0] != roster || readied[1] != roster {
+		t.Errorf("made ready for %q, not twice for %s", readied, roster)
+	}
+	if now, err := os.ReadFile(roster); err != nil || string(now) != string(was) {
+		t.Errorf("the roster changed (%v):\n%s", err, now)
+	}
+	readied = nil
+	if err := m.Add(t.Context(), "~/bare"); !errors.Is(err, errNoRoster) {
+		t.Errorf("a folder with no roster ends %v", err)
+	}
+	if err := m.Add(t.Context(), "~/broken"); err == nil {
+		t.Error("a roster that can't be read is added")
+	}
+	taken := errors.New("a fleet called acme is registered already")
+	m.Free = func(string, string) error { return taken }
+	if err := m.Add(t.Context(), "~/acme"); !errors.Is(err, taken) || len(readied) != 0 {
+		t.Errorf("a taken name ends %v, and made ready for %q", err, readied)
 	}
 }
 
