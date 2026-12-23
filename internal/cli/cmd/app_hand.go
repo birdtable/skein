@@ -148,17 +148,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 		}
 		return tui.Did{Unsure: true, Says: "skein " + strings.Join(command, " ") + " did not finish: " + why}
 	}
-	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
-	unsure := code == ending.Code(ending.NotReady) || code != 0 && silent
-	if why := failedWith(errs); code != 0 && why != "" {
-		says = why
-		if strings.Contains(why, proc.NoWayOut) { // nothing was started there, for sure
-			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+".", false
-		}
-	}
-	if strings.HasPrefix(says, "the Engine was not stopped") { // a refusal, whatever its code
-		unsure = false
-	}
+	says, unsure := endedWords(out, errs, code)
 	queued := ""
 	if len(args) > len(command) {
 		queued = queuedWords(out+errs, args[len(command)]) // --json says its lines on stderr
@@ -170,6 +160,23 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 		says = kept
 	}
 	return tui.Did{OK: code == 0, Says: says, Unsure: unsure, Agents: agents}
+}
+
+// endedWords is a run's own word of how it ended with code, and whether it may
+// have done what it was asked all the same.
+func endedWords(out, errs string, code int) (says string, unsure bool) {
+	silent := strings.TrimSpace(out+errs) == ""
+	says, unsure = closingLine(out, errs), code == ending.Code(ending.NotReady) || code != 0 && silent
+	if why := failedWith(errs); code != 0 && why != "" {
+		says = why
+		if strings.Contains(why, proc.NoWayOut) { // nothing was started there, for sure
+			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+".", false
+		}
+	}
+	if strings.HasPrefix(says, "the Engine was not stopped") { // a refusal, whatever its code
+		unsure = false
+	}
+	return says, unsure
 }
 
 // perAgent is how each agent of a start or a stop that began at began ended,
