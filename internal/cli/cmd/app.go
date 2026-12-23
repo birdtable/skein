@@ -40,7 +40,7 @@ func App(roster string) int {
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
 	// the fleets are read before the screen opens, so it opens on this
 	// folder's fleet and never on Fleets for a moment first
-	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).
+	return ShowApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).
 		Making(initfleet.Maker{Home: d.Home}).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 
@@ -55,6 +55,10 @@ func appLook() widgets.Look {
 	l.Mark = ui.Wordmark()
 	return l
 }
+
+// ShowApp is what App hands its model: the terminal, and in a test a stand-in
+// that reads the screen the app opens on.
+var ShowApp = runApp //nolint:gochecknoglobals // the one seam on the terminal, set only by a test
 
 // runApp runs m, an ending for each way it stops.
 func runApp(m *tui.Model) int {

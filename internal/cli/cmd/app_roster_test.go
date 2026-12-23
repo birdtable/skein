@@ -5,7 +5,11 @@ import (
 	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/tui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Each of the eleven states stands where a start sees it: the five running
@@ -23,16 +27,35 @@ func TestTheStartScreenReadsEachState(t *testing.T) {
 		"not started": tui.StatusOff, "held by you": tui.StatusHeld, "queued": tui.StatusQueued,
 		"unknown": tui.StatusUnread, "new to this build": tui.StatusUnread,
 	} {
-		if got := memberOf(api.Agent{Name: "hub", State: s}).Status; got != want {
+		if got := memberOf(api.Agent{Name: "hub", State: s}, time.Time{}).Status; got != want {
 			t.Errorf("%q stands as %d, not %d", s, got, want)
 		}
 	}
 	last := time.Date(2026, 12, 15, 10, 2, 0, 0, time.UTC)
-	m := memberOf(api.Agent{Name: "hub", ReportsTo: "operator", State: "exited", Desired: "on demand", Last: &api.Doing{Since: last}})
-	if m.Lead != "" || m.Status != tui.StatusOff || !m.OnDemand || m.Last == nil || !m.Last.Equal(last) {
+	m := memberOf(api.Agent{Name: "hub", ReportsTo: "operator", State: "exited", Desired: "on demand", Last: &api.Doing{Since: last}}, last.Add(-time.Hour))
+	if m.Lead != "" || m.Status != tui.StatusOff || !m.OnDemand || m.Last == nil || !m.Last.Equal(last) || m.Started == nil || !m.Started.Equal(last.Add(-time.Hour)) {
 		t.Errorf("hub reads as %+v", m)
 	}
-	if m := memberOf(api.Agent{Name: "builder-2", ReportsTo: "hub", State: "unknown"}); m.Lead != "hub" || m.Status != tui.StatusUnread || m.Last != nil {
+	if m := memberOf(api.Agent{Name: "builder-2", ReportsTo: "hub", State: "unknown"}, time.Time{}); m.Lead != "hub" || m.Status != tui.StatusUnread || m.Last != nil || m.Started != nil {
 		t.Errorf("builder-2 reads as %+v", m)
+	}
+}
+
+// The roster's last start of an agent is the ledger's last start, resume or
+// adopt of it, not a later line of another kind.
+//
+// What it costs when this fails: with none down, the Start screen opens on an
+// agent because skein last parked or queued it.
+func TestTheStartScreenReadsTheLastStart(t *testing.T) {
+	t.Parallel()
+	s := &appSource{d: paths.Dirs{State: isolate.TempDir(t)}}
+	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	for i, action := range []string{ledger.Started, ledger.Resumed, ledger.Parked} {
+		if err := ledger.Append(s.d, ledger.Line{At: at.Add(time.Duration(i) * time.Hour), Project: "acme", Agent: "hub", Action: action, Reason: "asked"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := statusread.LastStart(s.starts("acme"), "hub"), at.Add(time.Hour); !got.Equal(want) {
+		t.Errorf("hub was last started %s, want %s", got, want)
 	}
 }
