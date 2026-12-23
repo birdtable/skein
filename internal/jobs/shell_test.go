@@ -3,6 +3,9 @@ package jobs
 import (
 	"context"
 	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -39,6 +42,38 @@ func TestARunThroughTheShellHandsTheHostTheShellAndArgvAsGiven(t *testing.T) {
 	}
 	if !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("the host was handed\n%q\nwant\n%q", got, want)
+	}
+}
+
+// A function of the shell's startup file runs as the command, and an alias
+// there does not: the shell finds no such program, and what a run says first
+// promises functions alone.
+//
+// What it costs when this fails: a person's alias that sets a token is
+// passed over in a job that said it would apply, or their function is.
+func TestAStartupFilesFunctionRunsThroughTheShellAndItsAliasDoesNot(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	startup := filepath.Join(isolate.TempDir(t), "startup.sh")
+	if err := os.WriteFile(startup, []byte("byfunction() { echo \"function $1\"; }\nalias byalias='echo alias'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ENV", filepath.ToSlash(startup)) // the startup file of an interactive sh
+	run := func(argv ...string) (string, error) {
+		a := ShellArgv(sh, filepath.Dir(sh), argv)
+		out, err := exec.CommandContext(t.Context(), a[0], a[1:]...).Output() //nolint:gosec // the test's own startup file
+		return strings.TrimSpace(string(out)), err
+	}
+	if out, err := run("byfunction", "a b"); err != nil || out != "function a b" {
+		t.Errorf("the function: %q, %v; want it run", out, err)
+	}
+	if out, err := run("byalias", "a b"); err == nil || out != "" {
+		t.Errorf("the alias: %q, %v; it applies now, so the words can promise it", out, err)
+	}
+	if note := ShellNote(sh); !strings.Contains(note, "aliases do not") {
+		t.Errorf("a run says %q, and an alias does not apply", note)
 	}
 }
 

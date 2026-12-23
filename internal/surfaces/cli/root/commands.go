@@ -705,7 +705,9 @@ The command's program runs itself, so a shell function or alias of the
 caller's (a wrapper that sets a registry's token for one program alone) does not.
 --shell, or shell = true on the job in machine.toml, runs it through the
 caller's $SHELL, interactive: its startup files run first, then the
-command, with the caller's PATH. Each run pays the shell's start.
+command, with the caller's PATH. Their functions apply and their aliases do
+not, so write an alias the command needs as a function. Each run pays the
+shell's start.
 A command a job's [jobs.<name>.proves] names for a tier proves that tier of
 the tree it runs on, where its worktree is clean: a run that exits 0 and
 leaves the tree as it found it is kept as the proof (skein {proven} --tier).
@@ -747,7 +749,7 @@ wait <id> reads how it ended from any later call.
 		},
 	}
 	ownJSON(c, &asJSON)
-	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions and aliases apply")
+	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions apply (aliases do not)")
 	c.Flags().BoolVar(&again, "again", false, "Run a command that proves a tier even on a tree the job history holds its proof of")
 	c.Flags().BoolVar(&detach, "detach", false, "Start the run in a session of its own and print its id, which skein job wait reads")
 	c.Flags().StringVar(&runID, cmd.RunIDFlag, "", "The detached run this process is; --detach gives it")
