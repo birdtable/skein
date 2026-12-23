@@ -63,7 +63,7 @@
 2 internal/adapters/gitread/fsmonitor_test.go
 2 internal/adapters/gitread/gitread_test.go
 1 internal/adapters/gitread/hooks_fifo_test.go
-35 internal/adapters/gitread/hooks_test.go
+33 internal/adapters/gitread/hooks_test.go
 1 internal/adapters/gitread/kept_test.go
 1 internal/adapters/gitread/locks_test.go
 6 internal/adapters/gitread/loginaccount_test.go
@@ -102,7 +102,6 @@
 4 internal/adapters/proc/table_test.go
 2 internal/adapters/proc/table_windows_test.go
 1 internal/adapters/runtime/claude/accept_test.go
-13 internal/adapters/runtime/claude/envfile_test.go
 9 internal/adapters/runtime/claude/floor_test.go
 2 internal/adapters/runtime/claude/nowait_test.go
 1 internal/adapters/runtime/claude/plugin/manifest_test.go
@@ -132,7 +131,7 @@
 2 internal/app/edges/wrap_runtime_test.go
 6 internal/app/edges/wrap_service_test.go
 3 internal/app/edges/wrap_sessionlister_test.go
-54 internal/app/engine/engine_test.go
+48 internal/app/engine/engine_test.go
 14 internal/app/hooks/gate_folder_test.go
 1 internal/app/hooks/links_test.go
 2 internal/app/host/host_test.go

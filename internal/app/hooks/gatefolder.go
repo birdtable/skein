@@ -9,7 +9,6 @@ import (
 	"cmp"
 	"fmt"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -38,7 +37,7 @@ type heldCommand struct {
 // each command a pattern gates, in each folder it may run in. A line that
 // can't be read as a shell reads it is one command, in a folder not known.
 func heldCommands(in spec.Event, patterns []string, g guard.GateInput) []heldCommand {
-	cmds, err := dir.Of(system(), in.Cwd, in.Command)
+	cmds, err := dir.Of(shell.LocalSystem(), in.Cwd, in.Command)
 	if err != nil {
 		return []heldCommand{{rule: g.Rule, words: g.Words, dir: in.Cwd, unread: err.Error()}}
 	}
@@ -61,14 +60,6 @@ func heldCommands(in spec.Event, patterns []string, g guard.GateInput) []heldCom
 		}
 	}
 	return out
-}
-
-// system is whose paths a line's folders are, for go-shell.
-func system() shell.System {
-	if filepath.Separator == '\\' {
-		return shell.SystemWindows
-	}
-	return shell.SystemUnix
 }
 
 // sameFolder is whether a and b are one folder, by the disk: the text can't
