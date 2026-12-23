@@ -8,6 +8,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -81,6 +82,9 @@ func StopFleet(o StopOptions) int {
 	}
 	if code := holdStopped(ctx, fl, hold, by); code != 0 {
 		return code
+	}
+	if fl.unheld {
+		tally.held = nil
 	}
 
 	// What is not running is said and left; an exited process's pane is
@@ -301,7 +305,9 @@ func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p
 // holdStopped holds agents down from the plan, by the command by, so the
 // Engine's rounds leave them stopped until up or start releases
 // them. A dry run says it would; an apply says what
-// it held once the stop's outcome is known (heldNote).
+// it held once the stop's outcome is known (heldNote). Where no Engine ever ran
+// there is no hold to keep and no round to keep it from, so nothing is held,
+// which fl says (unheld), and the stop goes on.
 func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
 	if len(agents) == 0 {
 		return 0
@@ -314,7 +320,8 @@ func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int 
 	// between two of its rounds: a round under way reads the agent running,
 	// and the next reads it held. The fleet's one writer keeps two stops
 	// at once from writing over each other.
-	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(ctx, agents, by, fleetNow()); err != nil {
+	err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(ctx, agents, by, fleetNow())
+	if fl.unheld = errors.Is(err, spec.ErrEngineNeverRan); err != nil && !fl.unheld {
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
 	return 0

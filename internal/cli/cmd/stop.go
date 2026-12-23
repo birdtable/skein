@@ -114,7 +114,7 @@ func Stop(o StopOptions) int {
 // from the watch, which an applied stop says once its outcome is known.
 func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held bool) int {
 	say := func(down bool) {
-		if held && !con.DryRun() {
+		if held && !fl.unheld && !con.DryRun() {
 			heldNote([]string{a.Name}, down, plan.NotesLeft(fl.Dirs, fl.Roster.Project, []string{a.Name}))
 		}
 	}

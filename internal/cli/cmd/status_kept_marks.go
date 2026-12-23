@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bareclone"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -23,6 +24,7 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(d, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(d, f)))
 	r.Tiers = f.NoTiers()
+	markHeld(f, r)
 	if err := markAsleep(f, r); err != nil { //nolint:contextcheck // reads the stop files, as readStatus's same call does
 		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
 	}
@@ -37,6 +39,20 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	markAsked(f, r)
 	r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 	markKeptGit(ctx, d, f, r)
+}
+
+// markHeld has each agent's note say the notes held for it now, in place of
+// those the round that built the reading found (statusread's report says them
+// as it is built): one is held, and one delivered, between two rounds.
+func markHeld(f *formation.Formation, r *StatusReport) {
+	now := fleetNow()
+	for i := range r.Agents {
+		a := &r.Agents[i]
+		note := lifecycle.WithoutHeld(a.Note)
+		note = lifecycle.WithRunningHeld(r.dirs, note, f.Project, a.Name, contract.State(a.State).Running(), now)
+		note = lifecycle.WithHeld(note, lifecycle.HeldFor(r.dirs, f.Project, a.Name, now))
+		a.Note = lifecycle.WithWaiting(note, r.dirs, f.Project, a.Name)
+	}
 }
 
 // keptGitWithin bounds the git checks status makes beside the Engine's

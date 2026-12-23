@@ -82,6 +82,23 @@ type commands struct {
 	// exitIn is how long after one it waits for the answer to be taken.
 	stop   func()
 	exitIn time.Duration
+	// changed, where set, is told of a fleet a Command did something to, before
+	// its caller is told so.
+	changed func(fleet string)
+}
+
+// tells has c tell changed of each fleet a Command did something to.
+func (c *commands) tells(changed func(fleet string)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.changed = changed
+}
+
+// did tells of h's fleet; c.mu is held, which changed never waits for.
+func (c *commands) did(h *held) {
+	if c.changed != nil && h.cmd.Fleet != "" {
+		c.changed(h.cmd.Fleet)
+	}
 }
 
 func newCommands(now func() time.Time) *commands {
@@ -333,6 +350,7 @@ func (c *commands) land(m spec.EngineLanded) error {
 		return nil
 	}
 	h.landed = m.Actions
+	c.did(h)
 	if h.more != nil {
 		close(h.more)
 		h.more = nil
@@ -376,6 +394,7 @@ func (c *commands) answer(m spec.EngineApplied) error {
 	}
 	m.Contract = spec.DoorVersion
 	h.applied = m
+	c.did(h)
 	close(h.done)
 	return nil
 }
@@ -393,6 +412,7 @@ func (c *commands) ended(fleet, why string) {
 		h.applied = spec.EngineApplied{Contract: spec.DoorVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
 			Actions: []spec.EngineAction{{Action: h.cmd.Command, Outcome: spec.EngineActionNotAnswered,
 				Reason: fmt.Sprintf("its worker ended (%s) before it said it is done, so it may be partly applied", why)}}}
+		c.did(h)
 		close(h.done)
 	}
 }

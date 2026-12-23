@@ -145,7 +145,7 @@ func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler
 	launchRoutes(mux, k)
 	bindingRoutes(mux, k)
 	configRoutes(mux, k)
-	readingRoutes(mux, k, time.Now)
+	c.tells(readingRoutes(mux, k, time.Now).change)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
 	c.stop = stop
