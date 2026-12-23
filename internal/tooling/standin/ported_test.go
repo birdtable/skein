@@ -83,6 +83,7 @@ func TestTheSystemctlStandInHoldsAUnitWhileItsFileIsThere(t *testing.T) {
 	}{
 		{nil, []string{"status"}, 64, "", "fake systemctl: --user only: status\n"},
 		{nil, []string{"--user", "bogus"}, 64, "", "fake systemctl: no such call: bogus\n"},
+		{nil, []string{"--user", "show", "-p", "Version"}, 0, "Version=257\n", ""},
 		{nil, []string{"--user", "enable", "u.service"}, 1, "", "Failed to enable unit: Unit file u.service does not exist.\n"},
 		{nil, []string{"--user", "enable", "--now", "u.service"}, 1, "", "Failed to enable unit: Unit file u.service does not exist.\n"},
 		{nil, []string{"--user", "show", "-p", all, "u.service"}, 0, "LoadState=not-found\nUnitFileState=\nActiveState=inactive\nSubState=dead\nResult=success\nMainPID=0\nFragmentPath=\n", ""},

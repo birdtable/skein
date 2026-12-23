@@ -1,21 +1,51 @@
 package hostfacts
 
 import (
-	"errors"
-	"io/fs"
+	"context"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// What it costs when this fails: a machine with no wsl.conf is told its
-// systemd is unread, or one it could not read is told it is off.
-func TestConfTellsAMissingConfFromAnUnreadOne(t *testing.T) {
+// Under WSL the folders and the service manager are asked and each answer is a warning
+// with its fix or an unread one; off WSL neither is asked, and a machine nobody could
+// read says so and asks nothing.
+//
+// What it costs when this fails: a Mac's doctor runs a Linux tool, or a WSL machine with
+// systemd off hears nothing.
+func TestFindingsAskTheMachineUnderWSLAlone(t *testing.T) {
 	t.Parallel()
-	missing := func(string) ([]byte, error) { return nil, fs.ErrNotExist }
-	denied := func(string) ([]byte, error) { return nil, errors.New("permission denied") }
-	if text, unread := Conf(missing); text != "" || unread != "" {
-		t.Errorf("no file: %q, unread %q, want an empty conf, read", text, unread)
+	for _, c := range []struct {
+		wsl            spec.Tri
+		manager        spec.ManagerReading
+		warns, notRead string
+		asked          int
+	}{
+		{spec.Yes, spec.ManagerReading{System: spec.No}, "systemd is off", "", 2},
+		{spec.Yes, spec.ManagerReading{Why: "permission denied"}, "", "whether systemd runs could not be read: permission denied", 2},
+		{spec.No, spec.ManagerReading{System: spec.No}, "", "", 0},
+		{spec.Unread, spec.ManagerReading{System: spec.No}, "", "WSL: the kernel's version line was not read", 0},
+	} {
+		asked := 0
+		warnings, unread := Findings(t.Context(), &roster.Tree{}, paths.Dirs{State: "/state"}, Machine{
+			WSL:     c.wsl,
+			Volume:  func(string) spec.VolumeReading { asked++; return spec.VolumeReading{Local: spec.Yes} },
+			Manager: func(context.Context) spec.ManagerReading { asked++; return c.manager },
+		})
+		if !one(warnings, c.warns) || !one(unread, c.notRead) || asked != c.asked {
+			t.Errorf("WSL %v, %+v: warnings %q, unread %q, asked %d times", c.wsl, c.manager, warnings, unread, asked)
+		}
 	}
-	if text, unread := Conf(denied); text != "" || unread != "permission denied" {
-		t.Errorf("a refusal: %q, unread %q, want it unread with the reason", text, unread)
+}
+
+// one is whether got is the one line that opens with want, or none where want is "".
+func one(got []string, want string) bool {
+	if want == "" {
+		return len(got) == 0
 	}
+	return len(got) == 1 && slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, want) })
 }

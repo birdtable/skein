@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ func doctorWarnings(p *project) string {
 }
 
 // On a WSL machine whose clones are off the distro's own disk, doctor warns
-// with the fix; off WSL it asks nothing of the folders and says nothing.
+// with the fix; off WSL it asks nothing of the folders or the service manager and says nothing.
 //
 // What it costs when this fails: git and its locks run slow on a drive and
 // doctor said nothing, or doctor warns a Mac about a Windows drive.
@@ -28,8 +27,11 @@ func TestDoctorWarnsOfAClonesOnAWindowsDriveUnderWSL(t *testing.T) { //nolint:pa
 	p := newProject(t, strings.Replace(twoAgentsOnTmux(), "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = '"+home+"'\n", 1))
 	was := MachineInfo
 	swap(t, &MachineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.Yes; return i })
-	swap(t, &WSLConf, func(string) ([]byte, error) { return []byte("[boot]\nsystemd=true\n"), nil })
 	asked := 0
+	swap(t, &HostManager, func(context.Context) spec.ManagerReading {
+		asked++
+		return spec.ManagerReading{System: spec.Yes, Account: spec.Yes}
+	})
 	swap(t, &HostVolume, func(dir string) spec.VolumeReading {
 		asked++
 		if strings.HasPrefix(dir, home) {
@@ -48,21 +50,28 @@ func TestDoctorWarnsOfAClonesOnAWindowsDriveUnderWSL(t *testing.T) { //nolint:pa
 	}
 }
 
-// R9: a wsl.conf doctor cannot read is unread, never "systemd is off".
+// Doctor hands on the service manager's answer under WSL: one that is off is warned of
+// with the fix, and one that could not be asked is unread, never "systemd is off" (R9).
 //
 // What it costs when this fails: a person is told to edit a file as root
-// for a setting that was never read.
-func TestDoctorSaysSystemdIsUnreadWhenWSLConfCannotBeRead(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams and the machine reader
+// for a thing nobody could ask, or hears nothing of a systemd that is off.
+func TestDoctorSaysWhetherSystemdRunsUnderWSL(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams and the machine reader
 	p := newProject(t, twoAgentsOnTmux())
 	was := MachineInfo
 	swap(t, &MachineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.Yes; return i })
-	swap(t, &WSLConf, func(string) ([]byte, error) { return nil, errors.New("permission denied") })
+	swap(t, &HostVolume, func(string) spec.VolumeReading { return spec.VolumeReading{Local: spec.Yes, Type: "ext4"} })
+	swap(t, &HostManager, func(context.Context) spec.ManagerReading { return spec.ManagerReading{Why: "permission denied"} })
 	r := ReadDoctor(context.Background(), time.Now, p.file)
-	if u := strings.Join(r.Unread, "\n"); !strings.Contains(u, "systemd: /etc/wsl.conf: permission denied") {
+	if u := strings.Join(r.Unread, "\n"); !strings.Contains(u, "whether systemd runs could not be read: permission denied") {
 		t.Errorf("unread:\n%s", u)
 	}
 	if w := strings.Join(r.Warnings, "\n"); strings.Contains(w, "systemd is off") {
-		t.Errorf("an unread conf was called systemd off:\n%s", w)
+		t.Errorf("a systemd nobody could ask was called off:\n%s", w)
+	}
+
+	swap(t, &HostManager, func(context.Context) spec.ManagerReading { return spec.ManagerReading{System: spec.No} })
+	if w := doctorWarnings(p); !strings.Contains(w, "systemd is off") || !strings.Contains(w, "wsl.exe --shutdown") {
+		t.Errorf("a systemd that is off:\n%s", w)
 	}
 }
 

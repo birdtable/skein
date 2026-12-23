@@ -69,11 +69,10 @@ internal/adapters/service/service.go end-plist 2 - go-proc's service answers for
 internal/adapters/service/service.go end-service 3 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/adapters/service/service.go prog-launchctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/adapters/service/service.go prog-systemctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/app/doctor/hostfacts/hostfacts.go path-etc 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/app/doctor/ssh.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go env-HOME 1 - stays: words for a person about one system, or another program's own script
-internal/app/doctor/wsl.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/app/doctor/wsl.go path-etc 2 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/app/doctor/wsl.go name-systemd 1 - stays: words for a person about one system, or another program's own script
+internal/app/doctor/wsl.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go path-home 1 - stays: words for a person about one system, or another program's own script
 internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about one system, or another program's own script
 internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script

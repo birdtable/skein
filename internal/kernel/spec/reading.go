@@ -116,3 +116,13 @@ type DiskReading struct {
 	Free   *int64
 	Unread string
 }
+
+// A ManagerReading is whether the system's own service manager runs, and, where it
+// does, whether it runs for this account too, whose units start at login. No is a
+// plain no, and Unread one that could not be asked, which is never a no. Why is what
+// was seen where an answer is not Yes, on one line, for a person to read. Account is
+// asked only where System is Yes, and Unread otherwise.
+type ManagerReading struct {
+	System, Account Tri
+	Why             string
+}

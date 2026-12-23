@@ -48,9 +48,9 @@ Nothing is refused: doctor warns, and a start goes ahead.
 ## Turn systemd on
 
 The Engine, `skein-engine`, starts at login as a systemd user unit, which `skein engine enable`
-installs, and WSL has systemd off until you ask. `skein doctor` says `systemd is off: the
-Engine's user unit cannot be installed` until you add this to `/etc/wsl.conf`, a file only
-root may edit:
+installs, and WSL has systemd off until you ask. `skein doctor` asks whether
+systemd runs, and says `systemd is off: the Engine's user unit cannot be installed` until you
+add this to `/etc/wsl.conf`, a file only root may edit, and start WSL again:
 
 ```ini
 [boot]
@@ -58,6 +58,10 @@ systemd=true
 ```
 
 Then run `wsl.exe --shutdown` in Windows and open the distro's shell again.
+
+Where systemd runs and does not run for your account, as in a shell opened through `su`, doctor
+says that instead: open the distro's shell as that account (`wsl.exe -u <account>`). An answer it
+could not read is said as unread, with why, and never as off.
 
 Without systemd there is no login service to keep the Engine up. `skein fleet start`, `skein agent start`, `skein agent run`,
 `skein agent pause` and `skein agent send` start the `skein-engine` beside `skein` where the Engine does not answer, as
