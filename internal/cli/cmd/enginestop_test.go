@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/tooling/ask"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
@@ -249,7 +250,7 @@ func TestEngineStopCountsWhatItCannotRead(t *testing.T) { //nolint:paralleltest 
 	}
 	p := newProject(t, parkRoster)
 	d := envDirs(t)
-	if _, err := registry.Register(d, "gone", filepath.Join(t.TempDir(), "skein.toml"), time.Unix(1, 0)); err != nil {
+	if _, err := registry.Register(d, "gone", filepath.Join(isolate.TempDir(t), "skein.toml"), time.Unix(1, 0)); err != nil {
 		t.Fatal(err)
 	}
 	door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
@@ -289,13 +290,23 @@ func TestAnEngineStopSaysWhichWorkerItWaitsFor(t *testing.T) { //nolint:parallel
 		return engineLeft{stop: &spec.EngineStop{Ending: []string{"acme"}, Within: 30 * time.Second}}
 	})
 	dryRun(t, false)
+	// the lock is let go once the stop has said it waits, and not by the
+	// clock: a slow runner reaches the wait after any time set here
+	want := "waiting for acme's worker to end, which the Engine gives up to 30s"
 	released := make(chan error, 1)
-	time.AfterFunc(2*time.Second, func() { released <- held.Release() })
-	out, code := capture(t, func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
-	if err := <-released; err != nil {
-		t.Fatal(err)
+	out, code := captureThen(t, want, func() { released <- held.Release() },
+		func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
+	select {
+	case err := <-released:
+		if err != nil {
+			t.Fatal(err)
+		}
+	default: // never said: the stop gave up on a lock still held
+		if err := held.Release(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if want := "waiting for acme's worker to end, which the Engine gives up to 30s"; code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "the Engine is stopped until") {
+	if code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "the Engine is stopped until") {
 		t.Errorf("exit %d, want 0 and %q:\n%s", code, want, out)
 	}
 }
@@ -332,7 +343,7 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 			if err := os.MkdirAll(d.State, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			bad := filepath.Join(t.TempDir(), "skein.toml")
+			bad := filepath.Join(isolate.TempDir(t), "skein.toml")
 			if err := os.WriteFile(bad, []byte("skein = \"0.1\"\nproject = \"tidy\"\nnot_a_key = 1\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}

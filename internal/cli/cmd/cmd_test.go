@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,13 @@ func Check(path string) int {
 // capture is what f prints on stdout, and on stderr after it.
 func capture(t *testing.T, f func() int) (string, int) {
 	t.Helper()
+	return captureThen(t, "", nil, f)
+}
+
+// captureThen is capture, which calls then once, while f still runs, as soon
+// as a line f printed holds mark.
+func captureThen(t *testing.T, mark string, then func(), f func() int) (string, int) {
+	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -43,8 +51,20 @@ func capture(t *testing.T, f func() int) (string, int) {
 	os.Stdout, os.Stderr = w, w
 	done := make(chan string, 1)
 	go func() {
-		b, _ := io.ReadAll(r)
-		done <- string(b)
+		var b strings.Builder
+		lines := bufio.NewReader(r)
+		for {
+			line, err := lines.ReadString('\n')
+			b.WriteString(line)
+			if then != nil && strings.Contains(line, mark) {
+				then()
+				then = nil
+			}
+			if err != nil {
+				break
+			}
+		}
+		done <- b.String()
 	}()
 	code := f()
 	os.Stdout, os.Stderr = so, se
