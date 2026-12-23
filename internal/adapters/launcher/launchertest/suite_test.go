@@ -146,9 +146,19 @@ func hostedCase(t *testing.T, l *hosted) launchertest.Case {
 	})
 	return launchertest.Case{
 		Launcher: l,
-		Command:  spec.Command{Argv: []string{"sleep", "300"}},
-		PID:      statePID,
-		Runs:     l.runs,
+		// a restart ends every session's process, and the launcher held
+		// them in memory
+		Restart: func(context.Context) error {
+			for k := range l.procs {
+				l.end(k)
+			}
+			l.Launcher = fake.New()
+			return nil
+		},
+		Tabs:    func() (int, error) { return len(l.procs), nil },
+		Command: spec.Command{Argv: []string{"sleep", "300"}},
+		PID:     statePID,
+		Runs:    l.runs,
 		Outside: func(_ context.Context, name string) error {
 			l.AddOutside(launchertest.Project, name, name)
 			return nil
@@ -245,7 +255,24 @@ func TestTmuxKeepsTheContract(t *testing.T) {
 		t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 		return launchertest.Case{
 			Launcher: &tmux.Launcher{Run: tmux.Exec},
-			Command:  spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
+			// a restart ends the server, and every session with it
+			Restart: func(ctx context.Context) error {
+				es, err := os.ReadDir(filepath.Join(dir, "sessions"))
+				if err != nil {
+					return err
+				}
+				for _, e := range es {
+					if _, err := tmux.Exec(ctx, []string{"tmux", "kill-session", "-t", e.Name()}); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+			Tabs: func() (int, error) {
+				es, err := os.ReadDir(filepath.Join(dir, "sessions"))
+				return len(es), err
+			},
+			Command: spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
 			Runs: func(_ context.Context, h spec.Handle) (int, error) {
 				b, err := os.ReadFile(filepath.Join(dir, "sessions", h.Key, "pid"))
 				if err != nil {
