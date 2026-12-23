@@ -176,32 +176,69 @@ func (r reader) apart(p []string) [][]string {
 	return out
 }
 
+// listFlags are the flags a noun's own list is asked for with. A rule can't
+// say "any flags and no verb", so each is a rule of its own, and the list
+// with any other is the hook's to hold (Listed).
+var listFlags = []string{"--json", "--unmanaged"} //nolint:gochecknoglobals // read only
+
 // noun is a noun alone with rest behind it: it lists, and its verbs are other
-// commands, so a * there holds its flags and its list and no verb.
+// commands, so what is held is its list, bare and with the flags rest lets it
+// have, and never a verb behind them.
 func (r reader) noun(base, rest []string) [][]string {
-	list := slices.Concat(base, r.cut(names.List))
-	out := [][]string{slices.Concat(list, rest)}
-	at := 0
-	if !r.words && len(rest) > 1 && rest[0] == " " {
-		at = 1
+	out := [][]string{slices.Concat(base, r.cut(names.List), rest)}
+	bare := len(rest) == 0 || r.covers(r.join(rest), "")
+	if !r.words && len(rest) > 1 && rest[0] == " " && rest[1] == star { // "status *" is "status" too
+		bare = bare || r.covers(r.join(rest[1:]), "")
 	}
-	if len(rest) == 0 || rest[at] != star {
-		return append(out, slices.Concat(base, rest))
+	if bare {
+		out = append(out, base)
 	}
-	more := rest[at+1:]
-	for r.words && len(more) > 0 && more[0] == star {
-		more = more[1:]
+	for _, f := range listFlags {
+		if r.covers(r.join(rest), r.join(r.cut(f))) {
+			out = append(out, slices.Concat(base, r.cut(f)))
+		}
 	}
-	if len(more) == 0 || r.words && strings.HasPrefix(more[0], "-") || !r.words && more[0] == " " && len(more) > 1 && more[1] == "-" {
-		out = append(out, slices.Concat(base, more))
+	// a flag the rule writes out, which its closing * must not run past
+	own := rest
+	for len(own) > 0 && (own[len(own)-1] == star || own[len(own)-1] == " ") {
+		own = own[:len(own)-1]
 	}
-	if !r.words && len(rest) > at+1 && rest[at+1] == "-" { // the flag a glued * runs up to
-		out = append(out, slices.Concat(base, []string{" "}, rest[at+1:]))
+	if text := strings.TrimSpace(r.join(own)); strings.HasPrefix(text, "-") && !strings.Contains(text, star) {
+		out = append(out, slices.Concat(base, own))
 	}
-	if r.words {
-		return append(out, slices.Concat(base, []string{"-*"}, rest))
+	return out
+}
+
+// anyFlag is a flag only a * can stand for.
+const anyFlag = "--\x01"
+
+// gap is the flags before, what stands between a program and its command,
+// lets a line have there, as they stand behind a noun: nil for none.
+func (r reader) gap(before []string) []string {
+	text := strings.TrimSpace(r.join(before))
+	switch {
+	case text == "":
+		return nil
+	case text[0] == '-':
+		return before
 	}
-	return append(out, slices.Concat(base, []string{" ", "-"}, rest[at:]))
+	return r.cut(flagsHere)
+}
+
+// within is now, a command as its noun and its verb, with gap between them.
+func (r reader) within(now, gap []string) []string {
+	at := 1
+	if !r.words {
+		if i := slices.Index(now[1:], " "); i >= 0 {
+			at = i + 1
+		} else {
+			return now
+		}
+	}
+	if r.words && gap[len(gap)-1] != star && strings.Contains(gap[len(gap)-1], star) { // the flag's value
+		gap = append(slices.Clone(gap), star)
+	}
+	return slices.Concat(now[:at], gap, now[at:])
 }
 
 // fewest is found with what body, or another of found, covers left out.

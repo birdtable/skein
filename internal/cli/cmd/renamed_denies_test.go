@@ -76,8 +76,12 @@ func TestADenyOnARetiredNameHoldsItsNewOnes(t *testing.T) {
 		allow, deny := harnessRules(t, `allow = ["`+rule+`"]`+"\n"+`deny = ["`+rule+`"]`+"\n")
 		lines := []string{old}
 		for _, now := range []string{r.New, r.Also} {
-			if now != "" {
-				lines = append(lines, "skein "+named.Replace(now), "skein "+named.Replace(now)+" --apply")
+			if now == "" {
+				continue
+			}
+			lines = append(lines, "skein "+named.Replace(now))
+			if strings.Contains(now, " ") { // a noun alone lists, and applies nothing
+				lines = append(lines, "skein "+named.Replace(now)+" --apply")
 			}
 		}
 		for _, l := range lines {
@@ -161,4 +165,24 @@ func TestCheckAndAStartNameADenyOnARetiredName(t *testing.T) { //nolint:parallel
 	}
 	plan, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
 	says(t, "a start's plan", plan, "warning: "+want)
+}
+
+// Once a kind's list has the rules check asked for beside its old ones, check
+// and a start's plan ask for nothing more.
+//
+// What it costs when this fails: a person does what check said, is warned
+// again, and is told the new rules are the renamed ones.
+func TestCheckIsQuietOnceTheNewDeniesAreWritten(t *testing.T) { //nolint:paralleltest // serial: capture reads the process's output
+	p := newAsleepProject(t)
+	kind := filepath.Join(filepath.Dir(p.file), "agents", "builder.toml")
+	for _, old := range []string{"Bash(skein *down*)", "Bash(skein stop*)", "Bash(skein status*)", "Bash(skein * park *)"} {
+		var list strings.Builder
+		for _, r := range append([]string{old}, retired.Denied(old)...) {
+			list.WriteString("\"" + r + "\", ")
+		}
+		writeFile(t, kind, "deny = ["+list.String()+"]\n")
+		if out, _ := capture(t, func() int { return Check(p.file) }); strings.Contains(out, "0.6 renamed") {
+			t.Errorf("with all of %s written, check still says:\n%s", list.String(), out)
+		}
+	}
 }

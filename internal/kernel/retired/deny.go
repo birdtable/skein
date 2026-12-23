@@ -30,6 +30,14 @@ var (
 	oldFlag = regexp.MustCompile(`(^|[\s*"'])` + projectFlag + `($|[\s=*"'])`)
 	// programEnd is what a rule may write of the program after its name.
 	programEnd = regexp.MustCompile(`(?i)^(?:\.exe)?["']?`)
+	// ownProgram is what a rule has up to its program where that can be skein
+	// alone: variables with their values, then a path or a quote.
+	ownProgram = regexp.MustCompile(`^(?:\w+=[^\s*]*[ \t]+)*["']?[^\s*"']*["']?$`)
+	// shells are the tools whose rules are command lines: any other's hold
+	// files, addresses or names.
+	shells = []string{"Bash", "PowerShell"}
+	// flagsHere is any flags, as a rule has them between two words.
+	flagsHere = "-" + star
 )
 
 // Denied is the rules that deny under its 0.6 names what rule, a deny rule as
@@ -42,8 +50,9 @@ func Denied(rule string) []string {
 	if !ok {
 		return nil
 	}
-	found := []string{today(body)}
+	found := []string{envNow(body)}
 	for _, l := range typed(body) {
+		found = append(found, l.now(chars, l.tail))
 		found = append(found, l.renamed(chars)...)
 	}
 	out := chars.fewest(body, found)
@@ -75,8 +84,9 @@ func DeniedWords(pattern string) []string {
 	if len(lines) == 0 && p[0] == star {
 		lines = []line{{head: []string{star, names.Tool}, tail: p}}
 	}
-	found := []string{today(pattern)}
+	found := []string{envNow(pattern)}
 	for _, l := range lines {
+		found = append(found, l.now(words, l.tail))
 		found = append(found, l.renamed(words)...)
 	}
 	return words.fewest(pattern, found)
@@ -84,28 +94,68 @@ func DeniedWords(pattern string) []string {
 
 // Replaces is whether now, what Denied says of rule, holds all that rule
 // holds today, so that now may be written in its place. It is false for a
-// rule that names a 0.6 command too, as "Bash(skein *stop*)".
+// rule that another program's line can match, as "Bash(* --project prod*)",
+// for one that names a 0.6 command too, as "Bash(skein *stop*)", and for one
+// on a list that a noun alone gives now: the hook holds that list with any
+// flags by the rule as it was written (Listed).
 func Replaces(rule string, now []string) bool {
 	_, body, ok := ruleBody(rule)
-	if !ok {
+	lines := typed(body)
+	if !ok || len(lines) == 0 {
 		return false
 	}
-	held := make([]string, 0, len(now))
-	for _, n := range now {
-		_, b, _ := ruleBody(n)
-		held = append(held, b)
-	}
-	for _, l := range typed(body) {
+	for _, l := range lines {
+		if l.tail[0] != " " || !ownProgram.MatchString(chars.join(l.head)) || l.lists() {
+			return false
+		}
 		for _, c := range current() {
 			for _, p := range l.commands(chars, strings.Fields(c)) {
-				is := today(chars.join(l.head, p.before, chars.cut(strings.Fields(c)...), p.rest))
-				if !slices.ContainsFunc(held, func(h string) bool { return chars.covers(h, is) }) {
+				is := l.now(chars, slices.Concat(p.before, chars.cut(strings.Fields(c)...), p.rest))
+				if !Covered(rule, now, is) {
 					return false
 				}
 			}
 		}
 	}
 	return true
+}
+
+// Covered is whether one of by, rules on the tool rule is on, matches every
+// line body does, a rule's inside.
+func Covered(rule string, by []string, body string) bool {
+	tool, _, _ := ruleBody(rule)
+	return slices.ContainsFunc(by, func(b string) bool {
+		t, held, ok := ruleBody(b)
+		return ok && t == tool && chars.covers(held, body)
+	})
+}
+
+// Missing is, for each of rules, one list's denies, what Denied says of it
+// that no rule of the list holds. A rule that another of them says is the new
+// form of that one, and says nothing itself: once a list has what its old
+// rules said, nothing is missing.
+func Missing(rules []string) [][]string {
+	out := make([][]string, len(rules))
+	said := map[string]int{}
+	for i, r := range rules {
+		out[i] = Denied(r)
+		for _, now := range out[i] {
+			if _, ok := said[now]; !ok {
+				said[now] = i
+			}
+		}
+	}
+	for i, r := range rules {
+		if by, ok := said[r]; ok && by != i {
+			out[i] = nil
+			continue
+		}
+		out[i] = slices.DeleteFunc(out[i], func(now string) bool {
+			_, body, _ := ruleBody(now)
+			return Covered(r, rules, body)
+		})
+	}
+	return out
 }
 
 // current is every command 0.6 has, a noun's own list among them.
@@ -117,7 +167,7 @@ func current() []string {
 // harness's other way to write a prefix, "stop:*", as "stop*".
 func ruleBody(rule string) (tool, body string, ok bool) {
 	m := ruleShape.FindStringSubmatch(rule)
-	if m == nil {
+	if m == nil || !slices.Contains(shells, m[1]) {
 		return "", "", false
 	}
 	body = strings.TrimSpace(m[2])
@@ -127,23 +177,53 @@ func ruleBody(rule string) (tool, body string, ok bool) {
 	return m[1], stars.ReplaceAllString(body, star), true
 }
 
-// today is text with the flag and the variables any command took under
-// their 0.6 names.
-func today(text string) string {
+// envNow is text with skein's variables under their 0.6 names. They are
+// skein's own words, so they are renamed wherever they stand.
+func envNow(text string) string {
 	for _, r := range rows {
 		if r.Kind == Env {
 			text = strings.ReplaceAll(text, r.Old, r.New)
 		}
 	}
-	if !strings.Contains(text, projectFlag) {
-		return text
+	return text
+}
+
+// today is text, what follows skein in a rule, with the flag any command
+// took under its 0.6 name, up to where another program could start.
+func today(text string) string {
+	own, others := text, ""
+	if i := strings.IndexAny(text, ";&|"); i >= 0 {
+		own, others = text[:i], text[i:]
 	}
-	return oldFlag.ReplaceAllString(text, "${1}"+fleetFlag+"${2}")
+	if strings.Contains(own, projectFlag) {
+		own = oldFlag.ReplaceAllString(own, "${1}"+fleetFlag+"${2}")
+	}
+	return envNow(own + others)
 }
 
 // A line is a rule's pattern cut where it types skein: the program, and all
 // that comes after it.
 type line struct{ head, tail []string }
+
+// now is l with tail after its program, under the 0.6 names of the flag and
+// the variables any command takes. A flag before the program is another's.
+func (l line) now(r reader, tail []string) string {
+	sep := ""
+	if r.words && len(tail) > 0 {
+		sep = " "
+	}
+	return envNow(r.join(l.head)) + sep + today(r.join(tail))
+}
+
+// lists is whether l runs an old command that is a noun alone now.
+func (l line) lists() bool {
+	return slices.ContainsFunc(rows, func(row Name) bool {
+		return row.Kind == Command && (isNoun(row.New) || isNoun(row.Also)) && len(l.commands(chars, strings.Fields(row.Old))) > 0
+	})
+}
+
+// isNoun is whether to, a 0.6 form, is a noun with no verb.
+func isNoun(to string) bool { return to == names.Agent || to == names.Fleet }
 
 // typed is each place body types skein, or could: where the name stands, and
 // at its start for a rule that opens with a * and names no program after it.
@@ -184,7 +264,9 @@ func programAt(p, before, name []string, at int) []line {
 }
 
 // commands is each place l's tail runs the command said: first, or after
-// flags alone.
+// flags alone. A word that ends what stands before it, and makes a 0.6
+// command with it, is that command's noun and no flag's value: "engine stop"
+// in "skein *engine stop*" is not the old "stop".
 func (l line) commands(r reader, said []string) []place {
 	return slices.DeleteFunc(r.places(l.tail, r.cut(said...)), func(p place) bool {
 		before := strings.Fields(r.join(p.before))
@@ -192,6 +274,10 @@ func (l line) commands(r reader, said []string) []place {
 			return false
 		}
 		last := before[len(before)-1]
+		noun := last[strings.LastIndex(last, star)+1:]
+		if noun != "" && slices.Contains(current(), noun+" "+strings.Join(said, " ")) {
+			return true
+		}
 		return before[0][0] != '-' && before[0][0] != '*' || last == projectFlag || last == fleetFlag
 	})
 }
@@ -205,9 +291,20 @@ func (l line) renamed(r reader) []string {
 		}
 		old := formOf(row.Old)
 		for _, p := range l.commands(r, old.words) {
+			gap := r.gap(p.before)
+			if n := len(old.words) - 1; gap == nil && n > 0 && len(l.commands(r, slices.Insert(slices.Clone(old.words), n, anyFlag))) > 0 {
+				gap = r.cut(flagsHere)
+			}
 			for _, h := range old.held(r, p.rest) {
 				for _, now := range h.forms(r, row) {
-					out = append(out, today(r.join(l.head, r.behind(p.before, now))))
+					out = append(out, l.now(r, r.behind(p.before, now)))
+					switch {
+					case gap == nil || isNoun(row.New) || slices.Equal(old.words, formOf(row.New).words): // the same command, its flag renamed
+					case strings.HasPrefix(strings.TrimSpace(r.join(p.before)), "-"): // its own flags, moved
+						out = append(out, l.now(r, r.within(now, gap)))
+					default:
+						out = append(out, l.now(r, r.behind(p.before, r.within(now, gap))))
+					}
 				}
 			}
 		}

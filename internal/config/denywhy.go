@@ -91,8 +91,14 @@ func denyRules(ls []layer) []DenyRule {
 // commands it names, beside the rule as it is written: a rename takes no deny
 // away. The allow rules gain nothing, since a right is only ever written.
 func (e *Effective) holdRenamed() {
-	for _, d := range slices.Clone(e.Denies) {
-		for _, now := range retired.Denied(d.Rule) {
+	written := slices.Clone(e.Denies)
+	rules := make([]string, len(written))
+	for i, d := range written {
+		rules[i] = d.Rule
+	}
+	missing := retired.Missing(rules)
+	for i, d := range written {
+		for _, now := range missing[i] {
 			if slices.Contains(e.Deny, now) {
 				continue
 			}
@@ -105,17 +111,27 @@ func (e *Effective) holdRenamed() {
 
 // RenamedDenies is a warning for each deny rule, in any file of the tree,
 // that names a command by a name 0.6 retires, at the line of its list: what
-// it holds now, and whether to write that in its place or beside it.
+// it holds now that its file does not deny yet, and whether to write that in
+// its place or beside it.
 func (t *Tree) RenamedDenies() []Warning {
 	var out []Warning
-	for _, d := range t.plainDenies() {
-		now := retired.Denied(d.Pattern)
+	all, written := t.plainDenies(), map[string][]string{}
+	for _, d := range all {
+		written[d.File] = append(written[d.File], d.Pattern)
+	}
+	missing := map[string][][]string{}
+	for file, rules := range written {
+		missing[file] = retired.Missing(rules)
+	}
+	for _, d := range all {
+		now := missing[d.File][0] // in the order its file has them
+		missing[d.File] = missing[d.File][1:]
 		if len(now) == 0 {
 			continue
 		}
 		write := "write that in its place"
-		if !retired.Replaces(d.Pattern, now) { // it names a command 0.6 has too
-			write = "write that beside it, since it also holds commands 0.6 has"
+		if !retired.Replaces(d.Pattern, retired.Denied(d.Pattern)) {
+			write = "write that beside it, since it holds more than that"
 		}
 		w := Warning{File: d.File, Line: d.Line, Msg: "deny " + d.Pattern + " names what 0.6 renamed, so skein also denies " + strings.Join(now, ", ") + ": " + write}
 		if !slices.Contains(out, w) {

@@ -209,15 +209,145 @@ func TestARuleOnACommand06HasIsNotReplaced(t *testing.T) {
 	t.Parallel()
 	for rule, want := range map[string]bool{
 		"Bash(skein stop*)": true, "Bash(skein up*)": true, "Bash(skein release*)": true, `Bash("C:/skein/skein.exe" stop*)`: true,
+		"Bash(* --project prod*)": false, "Bash(*skein stop*)": false, "Bash(env skein stop*)": false, "Bash(skein status*)": false,
 		"Bash(skein *stop*)": false, "Bash(skein* down*)": false, "Bash(skein team list*)": false, "Bash(skein *)": false,
 	} {
 		if now := Denied(rule); Replaces(rule, now) != want {
 			t.Errorf("%s: Replaces is %v, with %q", rule, !want, now)
 		}
 	}
-	for _, rule := range []string{"Bash(skein team list)", "Bash(skein team update*)", "Bash(skein agent stop*)", "Bash(skein engine stop*)", "Bash(git push --force*)", "Bash(git *-n*)", "Bash(make up*)", "Bash(*)", "Bash()", "Bash( )", "Bash", ""} {
+	for _, rule := range []string{"Bash(skein team list)", "Bash(skein team update*)", "Bash(skein agent stop*)", "Bash(skein engine stop*)", "Bash(git push --force*)", "Bash(git *-n*)", "Bash(make up*)", "Bash(*)", "Bash(gcloud * --project prod*)", "Bash(gcloud --project prod skein-app*)", "Edit(*setup*)", "Read(*status*)", "WebFetch(skein up*)", "Bash(skein *engine stop --with-agents*)", "Bash()", "Bash( )", "Bash", ""} {
 		if now := Denied(rule); len(now) != 0 {
 			t.Errorf("%s names nothing retired, and became %q", rule, now)
+		}
+	}
+}
+
+// A rule whose * could be a flag before an old command holds the new one with
+// a flag before its noun, and between its noun and its verb, and no rule
+// takes a command that only stands behind the same noun.
+//
+// What it costs when this fails: skein agent --fleet acme pause web runs past
+// a rule that held skein --project acme park web, or an agent denied skein
+// status can send no message.
+func TestADenyHoldsAFlagBetweenANounAndItsVerb(t *testing.T) {
+	t.Parallel()
+	pause := []string{"skein agent --fleet acme pause web", "skein --fleet acme agent pause web", "skein agent pause web", "skein agent -q pause web"}
+	stop := []string{"skein fleet --fleet acme stop", "skein --fleet acme fleet stop", "skein fleet stop"}
+	for _, c := range []struct {
+		pattern      string
+		denied, runs []string
+	}{
+		{"skein * park *", pause, []string{"skein agent send web hi", "skein agent start web"}},
+		{"skein *park*", pause, []string{"skein agent send web hi"}},
+		{"*skein* park*", pause, []string{"skein agent stop web"}},
+		{"* park*", pause, nil},
+		{"skein* down*", stop, []string{"skein fleet show", "skein fleet --fleet acme start"}},
+		{"skein -* stop*", []string{"skein agent --fleet acme stop web", "skein --fleet acme agent stop web"}, []string{"skein agent start web"}},
+		{"skein --project acme stop*", []string{"skein agent --fleet acme stop web", "skein --fleet acme agent stop web"}, []string{"skein agent --fleet other stop web"}},
+		{"skein config* show*", []string{"skein agent --fleet acme show web", "skein agent show web"}, []string{"skein agent send web hi"}},
+		{"skein * release*", []string{"skein agent --fleet acme send --held web"}, []string{"skein agent --fleet acme send web hi"}},
+		{"skein status*", []string{"skein agent", "skein agent --json", "skein agent --unmanaged", "skein agent list --json"}, []string{"skein agent --json send web hi", "skein agent -q send web hi", "skein agent --fleet acme send web hi"}},
+		{"skein status --json*", []string{"skein agent --json"}, []string{"skein agent --json send web hi", "skein agent"}},
+		{"skein projects*", []string{"skein fleet", "skein fleet --json"}, []string{"skein fleet --json start", "skein fleet --fleet acme show"}},
+	} {
+		rule := "Bash(" + c.pattern + ")"
+		held := append([]string{rule}, Denied(rule)...)
+		for _, l := range c.denied {
+			if !matched(held, l) {
+				t.Errorf("%s: %q runs, of %q", rule, l, held)
+			}
+		}
+		for _, l := range c.runs {
+			if matched(held, l) {
+				t.Errorf("%s: %q is denied, by %q", rule, l, held)
+			}
+		}
+	}
+	for _, c := range []struct {
+		pattern      string
+		denied, runs []string
+	}{
+		{"skein * park *", pause, []string{"skein agent send web hi"}},
+		{"* park *", pause, nil},
+		{"skein * down *", stop, []string{"skein fleet show"}},
+		{"skein status *", []string{"skein agent", "skein agent --json"}, []string{"skein agent --json send web hi", "skein agent --fleet acme send web hi"}},
+	} {
+		held := append([]string{c.pattern}, DeniedWords(c.pattern)...)
+		for _, l := range c.denied {
+			if !gated(held, l) {
+				t.Errorf("%q: %q runs, of %q", c.pattern, l, held)
+			}
+		}
+		for _, l := range c.runs {
+			if gated(held, l) {
+				t.Errorf("%q: %q is gated, by %q", c.pattern, l, held)
+			}
+		}
+	}
+}
+
+// Once a list has the rules its old ones asked for, none is asked for again,
+// wherever the old rule has its *.
+//
+// What it costs when this fails: a person writes what skein fleet check asked
+// for, and it warns again, naming the new rules themselves as renamed.
+func TestNothingIsMissingOnceARuleIsWritten(t *testing.T) {
+	t.Parallel()
+	red := 0
+	for _, row := range rows {
+		if row.Kind != Command || row.New == "" {
+			continue
+		}
+		old := strings.NewReplacer("<name>", "web", "<team>", "core").Replace(row.Old)
+		for _, p := range []string{"skein " + old + "*", "skein *" + old + "*", "skein * " + old + " *"} {
+			rule := "Bash(" + p + ")"
+			by := append([]string{rule}, Denied(rule)...)
+			for i, now := range Missing(by) {
+				if len(now) > 0 {
+					if red++; red < 12 {
+						t.Errorf("with %q, %s still asks for %q", by, by[i], now)
+					}
+				}
+			}
+			if !Replaces(rule, by[1:]) {
+				continue
+			}
+			for i, now := range Missing(by[1:]) { // written in its place
+				if len(now) > 0 {
+					if red++; red < 12 {
+						t.Errorf("with %q in place of %s, %s still asks for %q", by[1:], rule, by[i+1], now)
+					}
+				}
+			}
+		}
+	}
+	if red > 0 {
+		t.Errorf("%d in all", red)
+	}
+}
+
+// A noun's list is read under its old names with any flags, and a verb
+// behind the same flags is not.
+//
+// What it costs when this fails: skein agent --fleet acme runs past a deny of
+// skein status, or a message to an agent is refused as one.
+func TestANounsListIsReadUnderItsOldNames(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]string{
+		"skein agent --fleet acme --json":      "skein status --fleet acme --json",
+		"/opt/skein.exe --fleet acme agent":    "/opt/skein.exe --fleet acme status",
+		"skein fleet -q":                       "skein projects -q",
+		"skein agent --fleet acme list --json": "skein status --fleet acme --json",
+		"skein agent --fleet acme send web":    "",
+		"skein agent --json send web":          "",
+		"git agent":                            "",
+		"skein":                                "",
+		"skein --fleet":                        "",
+	} {
+		got := Listed(strings.Fields(line))
+		if want == "" && len(got) > 0 || want != "" && !slices.ContainsFunc(got, func(g []string) bool { return strings.Join(g, " ") == want }) {
+			t.Errorf("%s is read as %q, not %q", line, got, want)
 		}
 	}
 }

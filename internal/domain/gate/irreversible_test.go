@@ -88,3 +88,22 @@ func gatesStop(t *testing.T, pats []string) {
 		}
 	}
 }
+
+// A rule on skein status holds the list skein agent gives, with any flags,
+// and no command behind them.
+//
+// What it costs when this fails: an agent denied skein status reads it with
+// --fleet, or can send no message once it asks for --json.
+func TestARuleOnStatusHoldsTheListWithAnyFlagAndNoVerb(t *testing.T) {
+	t.Parallel()
+	rules := []string{"Bash(skein status *)"}
+	for line, held := range map[string]bool{
+		"skein agent": true, "skein agent --fleet acme --json": true, "skein agent -q": true, "skein agent --plain list": true,
+		"skein agent --json send web hi": false, "skein agent --fleet acme send web hi": false, "skein fleet --json": false,
+	} {
+		rule, _, err := Gated(Patterns(rules, nil), line)
+		if err != nil || (rule != "") != held {
+			t.Errorf("%s is held by %q, %v", line, rule, err)
+		}
+	}
+}
