@@ -114,7 +114,7 @@ func Meaning(kind string) string {
 	case Usage:
 		return "the command line is wrong: a typo, a flag, an argument, a name the roster does not declare"
 	case Busy:
-		return "another run holds what this one needs, such as a round holding the fleet's turn in the Engine's worker"
+		return "another run holds what this one needs, such as a round holding the fleet's turn in the Engine"
 	case NotReady:
 		return "something must be set up first: a roster or machine.toml that won't load, an access, a workspace"
 	case Refused:

@@ -165,8 +165,11 @@ func TestAQuestionTheEngineDoesNotAnswerIsRefused(t *testing.T) { //nolint:paral
 	x := newFixture(t, "builder-2", "building")
 	x.d.Engine = &asked{err: spec.ErrEngineNotAsked}
 	x.run(EvPreToolUse, GuardGate, bash("ls"))
-	if said := x.out.String() + x.err.String(); !strings.Contains(said, "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: skein engine restart --apply") || !strings.Contains(said, "reason: door_mismatch · retry: no") {
+	if said := x.out.String() + x.err.String(); !strings.Contains(said, "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: skein engine restart") || !strings.Contains(said, "reason: door_mismatch · retry: no") {
 		t.Errorf("%q, want the call refused", said)
+	}
+	if said := x.out.String() + x.err.String(); strings.Contains(said, "--apply") {
+		t.Errorf("%q, want the command a person types today, without --apply", said)
 	}
 	if got := refusedCodes(x); got != "door_mismatch" {
 		t.Errorf("the hook recorded %v (codes %q), want only the refusal's line", x.kinds(), got)
