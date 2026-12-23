@@ -1,1 +1,0 @@
-skein's own list of retired words and the test that reads it. The one line a person can meet is the history's reason for a held note, which names `skein agent send`, as the note on the renamed commands says.

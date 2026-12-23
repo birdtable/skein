@@ -1,2 +1,0 @@
-body: '- `skein agent` says on an agent''s row when its last call was refused, by a permission rule or the auto mode classifier, and its lead gets one note once the agent goes idle on it. The step''s record of a shell call no longer holds any of its command, and nor does the record of its permission dialog, so a note about a stall or a wait names the tool only.'
-time: 2026-12-01T00:20:00Z

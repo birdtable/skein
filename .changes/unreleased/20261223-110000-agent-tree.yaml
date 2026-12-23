@@ -1,5 +1,0 @@
-body: |-
-  - `skein agent` says one fact beside each agent's state: what it needs of you, what holds its start, since when it is down, or its context. `skein fleet show` still gives each agent's model, effort and account.
-  - `skein agent --team <team>` shows one team, and `skein agent --all-fleets` shows every fleet skein knows. `skein agent --plain` prints one line an agent, for a script.
-  - A tree taller than your terminal folds a team into one row that counts its agents, and names the line that shows them.
-time: 2026-12-23T11:00:00Z

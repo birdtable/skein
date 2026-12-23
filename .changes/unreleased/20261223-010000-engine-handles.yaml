@@ -1,3 +1,0 @@
-body: |-
-  - On Windows, the Engine's handle count no longer climbs with every read of its records that takes the newest or first few rows: DuckDB left four semaphore handles open each time. Reading a 2,000-row page of events from a large record takes a little longer (about 21 ms where it was 4 ms, over 200,000 rows).
-time: 2026-12-01T00:46:00Z

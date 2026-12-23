@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: after a reboot, an on-demand agent whose restart found no room as it launched could be left down for good. It now starts once there is room.
-time: 2026-12-23T10:30:00.000000Z

@@ -1,8 +1,0 @@
-body: |-
-    - skein no longer knows `make`, `task` or `go test` by name. A job in machine.toml says which commands take their slot themselves (`own`) and which run at once with no slot (`quick`, less `quick_except`). A `skein job` started inside a run that holds a slot of the same queue runs at once in that slot, where it waited behind its own wrapper, and says which `own` line to add, as `skein doctor` does after. `quick_packages` is still read, with a warning, and is refused from v0.7. A command that starts a `skein job` of its own, such as a push gate, goes under its job, or an agent is told to wrap it:
-
-      ```
-      [jobs.check]
-      own = ["Bash(npm run verify *)"]   # your command here
-      ```
-time: 2026-12-01T00:35:00Z

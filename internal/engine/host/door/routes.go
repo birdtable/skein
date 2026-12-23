@@ -121,7 +121,11 @@ func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		kept(w)(k.Own(spec.Fleet{Name: m.Name, File: m.File, Env: m.Env}))
+		fleets, err := k.Own(spec.Fleet{Name: m.Name, File: m.File, Env: m.Env})
+		if err == nil {
+			c.given(m.Name) // before the answer, which its caller's Command follows
+		}
+		kept(w)(fleets, err)
 	})
 	mux.HandleFunc("POST "+LetGoPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineLetGo

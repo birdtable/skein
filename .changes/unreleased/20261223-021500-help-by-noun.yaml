@@ -1,3 +1,0 @@
-body: |-
-  - `skein help` groups its commands by what they act on, then this computer's and the agents' own, lists each one's verbs, names each command renamed in 0.6, and lists the exit codes once. Each command's line is short and says it plainly, every noun's `list` is shown, `skein warm` is left to agents, `skein completion` is shown, and the flags that only refused (`start --branch`, `run --branch`, `usage --resources`) and `skein hook list` are gone.
-time: 2026-12-23T02:15:00.000000+00:00

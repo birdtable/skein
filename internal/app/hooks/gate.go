@@ -137,6 +137,9 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 		}
 		g.Roster = err
 		g.Rule, _, _ = gate.Gated(gate.Patterns(nil, err), in.Command) //nolint:errcheck // R9: an unreadable line is held below
+		if g.Rule == "" && gate.Hidden(gate.Unread, in.Command) != "" {
+			g.Rule = gate.Unread[0]
+		}
 		return verdictOf(guard.Gate(g))
 	}
 	f := p.Tree.Formation
@@ -144,20 +147,26 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 	if err != nil {
 		g.Roster = err
 	}
-	rule, words, lineErr := gate.Gated(gate.Patterns(held.Commands, err), in.Command)
+	patterns := gate.Patterns(held.Commands, err)
+	rule, words, lineErr := gate.Gated(patterns, in.Command)
 	g.Rule, g.Words = rule, words
 	if lineErr != nil {
 		g.Words = nil // a line no shell reads is held by its rule's literal words alone
 	}
-	if g.Rule == "" {
+	hidden := gate.Hidden(patterns, in.Command)
+	if g.Rule == "" && hidden == "" {
 		return verdict{}
 	}
 	g.Phase = guardPhase(d.readPhase(f))
+	// A push no pattern can be matched against is held wherever a push could be refused.
+	if hidden != "" && (limits(g.Phase) || strict(f)) {
+		return unreadProgram(hidden)
+	}
 	// Each gated command is judged where it runs: the first refusal answers,
 	// else every reason is kept, once.
 	out := verdict{}
 	var reasons []string
-	for _, c := range heldCommands(in, gate.Patterns(held.Commands, err), g) {
+	for _, c := range heldCommands(in, patterns, g) {
 		v := judge(c, g, in, f, held.AllowPaths, d)
 		if v.deny {
 			return v
@@ -305,12 +314,41 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 		}
 		t.commits = t.commits || slices.Contains(c.Words, "commit")
 		if i := slices.Index(c.Words, "push"); i > 0 {
-			if refused := t.push(in, c, c.Words[i:], d); refused != "" {
-				return refused, false
+			for _, at := range pushedFrom(c) {
+				if refused := t.push(in, at, c.Words[i:], d); refused != "" {
+					return refused, false
+				}
 			}
 		}
 	}
 	return "", t.loaded > 0 && t.other == 0
+}
+
+// pushedFrom is c once for each repo its push may be of: the ones git is told by name, and the
+// folder's, unless c names its repo itself. A repo found by name is never one the line names for
+// certain, so its roster repairs nothing.
+func pushedFrom(c dir.Command) []dir.Command {
+	if !c.Folder || len(c.Told) == 0 && c.Unknown == "" {
+		return []dir.Command{c}
+	}
+	var out []dir.Command
+	if !c.Own {
+		here := c
+		if c.Unknown != "" && len(c.Maybe) == 0 {
+			here.Maybe = []dir.Place{c.Place} // not certain, so its roster repairs nothing
+		}
+		here.Unknown = ""
+		out = append(out, here)
+	}
+	for _, to := range c.Told {
+		named := c
+		named.Place, named.Maybe, named.Unknown = to, []dir.Place{to}, ""
+		out = append(out, named)
+	}
+	if len(out) == 0 {
+		return []dir.Command{c}
+	}
+	return out
 }
 
 // tally is what a line's pushes were found to be: rosters that load, and

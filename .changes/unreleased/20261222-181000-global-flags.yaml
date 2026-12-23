@@ -1,3 +1,0 @@
-body: |-
-    - Every command takes the same flags: `--fleet` (and `SKEIN_FLEET`) names a registered fleet, `-n` or `--dry-run` changes nothing, `-y` or `--yes` answers a question in advance, `-q` or `--quiet` leaves out the lines on the way, `--plain` prints at a terminal what a pipe gets, `--no-color`, `--no-input` asks nothing, `--debug` says on stderr where the time went, and `--version` prints the build and runs nothing. `skein --dry-run` opens an app that shows each command and runs none.
-time: 2026-12-01T00:03:00Z

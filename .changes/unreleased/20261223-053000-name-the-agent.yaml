@@ -1,6 +1,0 @@
-body: |-
-  - Changed: a command of one agent with no name, or an empty one, exits 2 on the reason `no_name` and says what to name. `skein agent start` with no name says `name an agent. The whole fleet: skein fleet start`, so a script whose `$NAME` came out empty never starts or stops the fleet. `skein agent stop --team ""` is refused the same way.
-  - Changed: in an agent's session `skein fleet start` and `skein fleet stop` act on that agent and the agents under it, and say so. `skein fleet start` acted on every agent, and `skein fleet stop` was refused to any but a top agent. The Engine leaves off the agents outside that tree who are down, and the start names them. A top agent and a person still act on every one.
-  - Changed: `--apply` from a person does nothing, and a line on stderr says so: `--apply isn't needed: skein acts without it. From v0.7 it's refused.`
-  - Fixed: `skein agent --unmanaged` said no session ran that skein did not start where Claude's session list could not be read. It says `unread`.
-time: 2026-12-23T05:30:00.000000+01:00

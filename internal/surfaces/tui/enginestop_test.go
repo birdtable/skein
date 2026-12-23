@@ -72,7 +72,7 @@ func TestStoppingTheEngineAsksByTypingTheCount(t *testing.T) {
 		t.Fatalf("half the words ran %q", h.ran)
 	}
 	f = uitest.Run(s, 80, 24, "space", "6", "enter").Frame
-	has(t, f, "6 agents are paused and the Engine is stopped.")
+	has(t, f, "6 agents are paused and the Engine is stopped.", "They stay paused when it is up again.", "skein agent start NAME")
 	if want := []string{"engine stop --pause-first"}; !slices.Equal(h.ran, want) {
 		t.Errorf("it ran %q, not %q", h.ran, want)
 	}
@@ -166,6 +166,14 @@ func TestAStopLeftBeforeItRanStopsNothing(t *testing.T) {
 	}
 	m.Update(run())
 	has(t, m.View(), "The Engine wasn't stopped: web-2 was not paused")
+
+	h = &recordingHand{can: Pausable{N: 6}, dids: []Did{{Says: "the Engine was not stopped: after the pause, acme's late runs"}}}
+	_, s := stopModel(t, h, openWorld(4, 2))
+	f := uitest.Run(s, 80, 24, "enter", "down", "enter", "s", "t", "o", "p", "space", "6", "enter").Frame
+	has(t, f, "The Engine wasn't stopped: after the pause, acme's late runs.", "Any agent paused before that stays paused.")
+	if strings.Contains(f, "can't tell") {
+		t.Errorf("a refusal reads as a stop nobody can tell of:\n%s", f)
+	}
 
 	h = &recordingHand{dids: []Did{{Unsure: true, Says: "skein engine did not finish"}}}
 	m, _ = stopModel(t, h, openWorld(0, 0))

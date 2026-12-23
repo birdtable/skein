@@ -1,3 +1,0 @@
-body: |-
-  - `skein agent stop` refused over unsaved work says `not stopped: unsaved work`, then what the stop check answered, a line each, that nothing was touched, and the two ways on: `skein agent pause` closes the agent with its work as it is, or a note has it save its work and stand down. Work that couldn't be checked is said as that. The exit, 5, and `reason: unsaved_work` are the same.
-time: 2026-12-23T06:00:00.000000+01:00

@@ -1,5 +1,0 @@
-body: |-
-  - `skein fleet list` says first what needs you in every fleet, the longest wait first, and then each fleet by its count line, such as `6 running (2 need you) · 10 queued`, with its roster.
-  - `skein doctor` prints one line a topic: past three, agents are counted, and a warning that holds for many agents is said once with how many. `--json` still has each. The policy file to install is last.
-  - `skein fleet check` says a retired name that several files use once, with the count and the files.
-time: 2026-12-23T05:00:00.000000+01:00

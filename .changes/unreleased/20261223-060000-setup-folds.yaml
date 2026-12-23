@@ -1,6 +1,0 @@
-body: |-
-  - **One command sets up a new fleet.** `skein fleet init` writes a new `skein.toml`, installs skein's Claude Code plugin and registers the fleet, where before you ran it a second time for the last two. A `skein.toml` that is there is never written over, and a name another fleet on the machine has is refused before anything is written, in the app too. Where the list of fleets can't be read, nothing is written either.
-  - `skein fleet start` does the same steps where they are still missing, as in a clone on a second machine. Its dry run shows each one as a line, the policy floor among them.
-  - On a Mac, `skein fleet start` removes the fleet's own login item from before the Engine, which ran a command skein no longer has.
-  - A fleet you make in the app is ready to start: the app does these steps too.
-time: 2026-12-23T06:00:00.000000+01:00

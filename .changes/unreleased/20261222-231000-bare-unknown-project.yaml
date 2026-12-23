@@ -1,3 +1,0 @@
-body: |-
-    - `skein --fleet` with a name skein doesn't know, and no command, is refused with exit 2 where there is no terminal too. It printed the help and exited 0.
-time: 2026-12-01T00:48:00Z

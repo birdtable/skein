@@ -1,4 +1,0 @@
-body: |-
-  - Changed: a flag means one thing on every command that takes it. `skein data restore --machine`, which restores the machine's own database, is `--machine-db`, since `--machine` is a machine's name.
-  - Changed: `skein job history --since` takes what `skein fleet report --since` takes: a time such as `18:00`, a length such as `24h`, or a date and time. It took a length alone.
-time: 2026-12-23T11:15:00.000000+01:00
