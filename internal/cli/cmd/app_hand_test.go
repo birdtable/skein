@@ -432,3 +432,21 @@ func TestAStartSaysWhichConversationItIsIn(t *testing.T) {
 		t.Errorf("a queued start reads as %+v", got)
 	}
 }
+
+// A stop of one agent that R3 refused tells the app why, from the line that
+// says it: the lines the command ends on are for a person to type.
+//
+// What it costs when this fails: the app says an agent wasn't stopped, and in
+// place of its unsaved work a command to send it.
+func TestARefusedStopTellsTheAppWhy(t *testing.T) { //nolint:paralleltest // serial: it captures stdout
+	h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
+		out, code := capture(t, func() int {
+			return endUnsaved("web-lead", stopOutcome{Unsaved: true, Why: "1 changed path not committed"})
+		})
+		return out, "reason: unsaved_work\n", code, nil
+	}}
+	want := tui.Did{Says: "1 changed path not committed. Nothing was touched."}
+	if got := h.Run(t.Context(), names.Argv(names.Stop, "web-lead")); !reflect.DeepEqual(got, want) {
+		t.Errorf("the app is told %+v, not %+v", got, want)
+	}
+}

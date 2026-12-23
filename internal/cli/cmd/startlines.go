@@ -35,7 +35,7 @@ type startLines struct {
 // print the plan, and --quiet and --json the closing words: the app runs a start
 // with --json and reads them.
 func startsAloud(ctx context.Context, fl *crew, p plan.Plan) bool {
-	return !con.DryRun() && !ui.Run.Quiet && !con.JSON() && !p.Blind() && commandOf(ctx) == nil && commandDoor(ctx, fl) != nil
+	return !con.DryRun() && !ui.Run.Quiet && !ui.Run.JSON && !p.Blind() && commandOf(ctx) == nil && commandDoor(ctx, fl) != nil
 }
 
 // startingLines says the fleet, its count and what p can't start, and gives the

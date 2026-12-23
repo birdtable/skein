@@ -166,6 +166,9 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	if code == 0 && queued != "" {
 		return tui.Did{Queued: true, Says: queued}
 	}
+	if kept := keptUpWords(out, args[len(command):]); code == ending.Code(ending.Refused) && kept != "" {
+		says = kept
+	}
 	return tui.Did{OK: code == 0, Says: says, Unsure: unsure, Agents: agents}
 }
 
@@ -277,6 +280,20 @@ func queuedWords(out, agent string) string {
 	for l := range strings.Lines(out) {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), agent+"   queued"); ok {
 			return agent + " is queued" + rest
+		}
+	}
+	return ""
+}
+
+// keptUpWords is why a refused stop of the first of agents left it up, from the
+// line that says so: the lines after it are commands to type. "" for none.
+func keptUpWords(out string, agents []string) string {
+	for l := range strings.Lines(out) {
+		if len(agents) == 0 {
+			break
+		}
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), agents[0]+"   not stopped: "); ok {
+			return rest
 		}
 	}
 	return ""

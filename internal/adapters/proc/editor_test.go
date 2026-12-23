@@ -13,7 +13,7 @@ import (
 // the warning a person came to mend.
 func TestAnEditorOpensTheFileAtItsLine(t *testing.T) {
 	t.Parallel()
-	const spaced = "C:/My Programs/vim.exe"
+	const spaced = "my programs/vim.v9"
 	for named, want := range map[string][]string{
 		"":            nil,
 		"vim":         {"vim", "+85", "skein.toml"},

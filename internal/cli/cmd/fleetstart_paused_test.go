@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	look "github.com/birdtable/go-console/ui"
-
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/plan"
@@ -56,11 +54,8 @@ func TestAFleetStartSaysWhoStaysPaused(t *testing.T) { //nolint:paralleltest // 
 				up := func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }
 				if byApp {
 					hand := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
-						if slices.Contains(args, "--json") {
-							was := con
-							SetConsole(NewConsole(look.JSON()))
-							defer SetConsole(was)
-						}
+						defer func(was bool) { ui.Run.JSON = was }(ui.Run.JSON)
+						ui.Run.JSON = slices.Contains(args, "--json")
 						out, code = capture(t, up)
 						return "", out, code, nil // --json says its lines on stderr
 					}}
