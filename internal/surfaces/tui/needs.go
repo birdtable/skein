@@ -15,7 +15,17 @@ type Need struct {
 	Fleet, Agent string
 	Reason       string
 	Since        *time.Time
+	// Verb is what ↵ does about it on its fleet's overview, "" for nothing.
+	Verb string
 }
+
+// What ↵ does about a need: go into the agent's session, to answer what it
+// asks there or to talk to it, or open the Start screen on it.
+const (
+	VerbAnswer = "answer"
+	VerbTalk   = "talk"
+	VerbStart  = "start …"
+)
 
 // SortNeeds puts needs oldest first, those with no time last, in the order
 // they came.

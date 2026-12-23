@@ -37,7 +37,7 @@ func TestTheAppTakesOnlyCountsThatWereRead(t *testing.T) {
 	if f := w.Fleets[2]; f.Read || f.Why != "no roster" {
 		t.Errorf("tidy, with no roster, is %+v, not unread for its own reason", f)
 	}
-	want := []tui.Need{{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer: answer in its session"}, {Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled: nudge it or look"}, {Fleet: "acme", Agent: "builder-2", Reason: "the cap is full"}}
+	want := []tui.Need{{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer: answer in its session", Verb: tui.VerbAnswer}, {Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled: nudge it or look"}, {Fleet: "acme", Agent: "builder-2", Reason: "the cap is full", Verb: tui.VerbStart}}
 	if !slices.Equal(w.Needs, want) {
 		t.Errorf("the needs are %+v, not %+v", w.Needs, want)
 	}
