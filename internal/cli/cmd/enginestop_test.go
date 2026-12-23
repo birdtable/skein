@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/tooling/ask"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
@@ -245,7 +246,7 @@ func TestEngineStopCountsWhatItCannotRead(t *testing.T) { //nolint:paralleltest 
 	}
 	p := newProject(t, parkRoster)
 	d := envDirs(t)
-	if _, err := registry.Register(d, "gone", filepath.Join(t.TempDir(), "skein.toml"), time.Unix(1, 0)); err != nil {
+	if _, err := registry.Register(d, "gone", filepath.Join(isolate.TempDir(t), "skein.toml"), time.Unix(1, 0)); err != nil {
 		t.Fatal(err)
 	}
 	door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
@@ -338,7 +339,7 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 			if err := os.MkdirAll(d.State, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			bad := filepath.Join(t.TempDir(), "skein.toml")
+			bad := filepath.Join(isolate.TempDir(t), "skein.toml")
 			if err := os.WriteFile(bad, []byte("skein = \"0.1\"\nproject = \"tidy\"\nnot_a_key = 1\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
