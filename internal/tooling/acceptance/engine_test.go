@@ -157,7 +157,8 @@ func orchestratedHere(t *testing.T, db *store.Writer, machine string) {
 // One fleet's worker that keeps ending ends no other, on the built
 // skein-engine: of two fleets a person hands it, the worker of one ends 1 at each
 // start and is run again, while the other's, started once, runs on, and
-// the Engine answers throughout and stops with 0.
+// the Engine answers throughout and stops with 0. The loops inside the Engine
+// have their own case (engineloops_test.go).
 //
 // What it costs when this fails: one project's broken roster or crashing
 // round takes every other project on the machine down with it.
@@ -166,6 +167,7 @@ func TestOneFleetsEndingWorkerLeavesTheOthersRunning(t *testing.T) {
 	_, env, _ := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t) // the Engine's socket, held to a socket path's length
 	engineBesideSkein(t, env)                                                                // which up looks for before it hands a fleet over
+	env[loopsEnv] = "worker"
 	starts := isolate.TempDir(t)
 	fleets := []struct{ name, dir string }{{"crashes", isolate.TempDir(t)}, {"steady", isolate.TempDir(t)}}
 	crashed, ran := filepath.Join(starts, "crashes"), filepath.Join(starts, "steady")

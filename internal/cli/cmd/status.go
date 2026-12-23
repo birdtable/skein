@@ -58,6 +58,8 @@ type StatusReport struct {
 	// to it is not what runs; "" when it is in step or can't be told.
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
+	NotKept string `json:"notKept,omitempty"` // that the Engine does not keep the fleet while an agent runs or is queued, and why
+	RunLog  string `json:"runLog,omitempty"`  // the run-log lines held too long and why; "" while they go
 	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
 	// Engine is whether the Engine starts at login and why it is up or down,
 	// "" where none ran here.
@@ -124,6 +126,8 @@ type AgentStatus struct {
 	// idleSince is when an idle session went idle, from its record: zero
 	// when it is not idle or the record does not say.
 	idleSince time.Time
+	// link is statusread's Link, which doctor names.
+	link string
 	// says is statusread's Says, which the worker's audit reads.
 	says contract.State
 	// resumed is the note naming a session resumed outside skein, kept
@@ -186,6 +190,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printEach(con.Note, "", r.CostLine())
 	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
+	printEach(con.Attn, "", r.HeldLine(upWatchLine()))
 	printEach(con.Note, "", r.Running())
 	if r.Engine != "" {
 		printEach(con.Note, "the Engine: ", []string{r.Engine})

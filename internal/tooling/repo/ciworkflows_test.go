@@ -14,9 +14,9 @@ import (
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
 // runs, the org's public-text check, the released tag fetched and installed as a stranger meets it (#3575, #3576),
-// the flake hunt, and the budget run.
+// the flake hunt, the budget run, and the tests on Windows by hand.
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml", "windows-tests.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine

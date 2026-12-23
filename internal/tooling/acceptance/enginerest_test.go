@@ -50,6 +50,7 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 	t.Helper()
 	home := testkit.ShortDir(t)
 	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_DATA_HOME": filepath.Join(home, "d")}
+	env[loopsEnv] = "worker" // a loop inside would make rounds of its own over the seeded rows
 	maps.Copy(env, more)
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	conf := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")

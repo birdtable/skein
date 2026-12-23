@@ -4,13 +4,20 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-console/ui"
+	"github.com/charmbracelet/x/ansi"
 
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// View is the frame: the app's name on the first line, the error line or the
-// keys on the last (from the keymap), and the screen's body between, filling the terminal.
-// Nothing is drawn before the terminal says its size.
+// frameRows is the lines the frame takes outside the panel's rows: the brand
+// line, the tabs, the panel's two edges and the key bar.
+const frameRows = 5
+
+// View is the frame: the brand line, the tabs with Fleets lit, one panel titled
+// with the screen, and the key bar, or the error line in its place, filling the
+// terminal. Nothing is drawn before the terminal says its size.
 func (m *Model) View() string {
 	if m.width <= 0 || m.height <= 0 {
 		return ""
@@ -18,20 +25,307 @@ func (m *Model) View() string {
 	if line := tooSmall(m.width, m.height); line != "" {
 		return line
 	}
-	top := widgets.Strip(m.look, []widgets.Fact{{Value: "skein", Tone: ui.ToneStrong}}, m.width)
-	foot := widgets.Strip(m.look, footFacts(m.scopes()), m.width)
+	tabs, more := m.tabs()
+	engine, fix := "", ""
+	if m.seen {
+		engine = m.world.engineWord()
+	}
+	if m.world.Engine == EngineOther {
+		fix = m.world.EngineWhy
+	}
+	out := []string{
+		widgets.Brand(m.look, m.world.Version, engine, fix, !m.world.atRest(), m.width),
+		widgets.TabBar(m.look, tabs, more, m.width),
+	}
+	title, edge, rows := fleetsTab, "", m.fleetRows()
+	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
+		title, edge, rows = f.Name, m.world.edge(f), m.fleetOverview(f)
+	}
+	if m.screen == ScreenMac {
+		title, edge, rows = m.macPanel()
+	}
+	if m.screen == ScreenStop {
+		title, edge = m.stopTitle()
+		rows = m.stopPanel()
+	}
+	if m.screen == ScreenStart {
+		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
+	}
+	if m.screen == ScreenStarting {
+		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)
+	}
+	if m.screen == ScreenNewFleet {
+		title, edge, rows = "New fleet", m.newFleetEdge(), m.newFleetRows()
+	}
+	if m.finding {
+		title, edge, rows = findTitle, "", m.findRows()
+	}
+	if m.help {
+		title, rows = "Keys", helpRows(append(m.screenScopes(), keys.Help))
+	}
+	rows = window(rows, m.height-frameRows)
+	out = append(out, widgets.Panel(m.look, widgets.Rim{Title: title, Edge: edge, Foot: m.panelFoot(rows)}, rows, m.width, m.height-3)...)
+	foot := widgets.KeyBar(m.look, m.barKeys(), m.typed(), m.width)
 	if m.err != "" {
 		foot = widgets.Strip(m.look, []widgets.Fact{{Value: m.err, Tone: ui.ToneBad}}, m.width)
 	}
-	if m.height == 1 {
-		return foot
+	return strings.Join(append(out, foot), "\n")
+}
+
+// panelFoot is the typed command where the key bar has no room for it, for the
+// panel's bottom edge: "" where the bar shows it or one of rows says it already.
+func (m *Model) panelFoot(rows []widgets.PanelRow) string {
+	typed := m.typed()
+	if typed == "" || (m.err == "" && widgets.BarHolds(m.look, m.barKeys(), typed, m.width)) {
+		return ""
 	}
-	body := make([]string, max(m.height-2, 0))
+	for _, r := range rows {
+		if strings.Contains(r.Text, typed) {
+			return ""
+		}
+	}
+	return typed
+}
+
+// fleetRows is the Fleets screen: a row each fleet skein knows, the selected
+// one marked, or why there are none.
+func (m *Model) fleetRows() []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	if !m.told {
+		rows = append(append(rows, m.wrap("A fleet is all the coding agents one skein.toml lists.", true)...), widgets.PanelRow{})
+	}
+	if l := m.leftRows(); len(l) > 0 {
+		rows = append(append(rows, l...), widgets.PanelRow{})
+	}
+	if e := m.engineRows(m.sel == 0); len(e) > 0 {
+		rows = append(append(rows, e...), widgets.PanelRow{})
+	}
+	rows = append(rows, m.needRows()...)
+	rows = append(rows, widgets.PanelRow{Text: "All fleets", Head: true})
+	switch {
+	case m.world.Unread != "":
+		for _, l := range m.world.unreadWords() {
+			rows = append(rows, m.wrap(l, false)...)
+		}
+		return append(rows, m.madeRows()...)
+	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
+		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
+	case len(m.world.Fleets) == 0 && len(m.made) > 0:
+		return append(rows, m.madeRows()...)
+	case len(m.world.Fleets) == 0:
+		if m.maker != nil {
+			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. n makes one.", Dim: true})
+		}
+		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
+	}
+	width := 0
+	for _, f := range m.world.Fleets {
+		width = max(width, ansi.StringWidth(f.Name))
+	}
+	for i, f := range m.world.Fleets {
+		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: m.engineRow()+len(m.world.Needs)+i == m.sel})
+	}
+	return append(rows, m.madeRows()...)
+}
+
+// needRows is what needs you across every fleet, oldest first, each row a
+// pick, or the one line that says nothing does, or that nobody could tell.
+// Until the counts come it is nothing.
+func (m *Model) needRows() []widgets.PanelRow {
+	if !m.world.Counted && m.world.Unread == "" {
+		return nil
+	}
+	rows := []widgets.PanelRow{{Text: needsHead, Head: true}}
+	if len(m.world.Needs) == 0 {
+		return append(append(rows, m.wrap(m.world.noNeeds(), true)...), widgets.PanelRow{})
+	}
+	for i, l := range m.world.needLines(m.world.Needs, false) {
+		rows = append(rows, widgets.PanelRow{Text: l, Sel: m.engineRow()+i == m.sel})
+	}
+	return append(rows, widgets.PanelRow{})
+}
+
+// The key bar's caps and words more than one screen shows.
+const (
+	capEsc     = "esc" // the key that leaves a screen
+	wordOpen   = "open"
+	wordMove   = "move"
+	wordBack   = "back"
+	wordFleets = "fleets"
+)
+
+// needsHead heads the rows that need a person, on Fleets and an overview.
+const needsHead = "Needs you"
+
+// wrap is text over as many rows as the panel's width takes, never cut.
+func (m *Model) wrap(text string, dim bool) []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	for l := range strings.SplitSeq(ansi.Wrap(text, max(m.width-6, 1), " "), "\n") {
+		rows = append(rows, widgets.PanelRow{Text: l, Dim: dim})
+	}
+	return rows
+}
+
+// fleetOverview is a fleet's own screen: who in it needs you and why, oldest
+// first, what the count on its edge does not say, and its folder, then its
+// warnings and its actions; above them all, the Engine while it is down. The
+// Engine's start, the needs and the actions are its rows that select.
+func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
+	var needs, about []widgets.PanelRow
+	lines := m.world.needLines(m.world.needsOf(f.Name), true)
+	if len(lines) > 0 {
+		needs = append(needs, widgets.PanelRow{Text: needsHead, Head: true})
+	}
+	for i, l := range lines {
+		needs = append(needs, widgets.PanelRow{Text: l, Sel: m.engineRow()+i == m.act})
+	}
+	if says := m.world.overview(f); says != "" {
+		about = append(about, m.wrap(says, false)...)
+	}
+	if f.Dir != "" {
+		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
+	}
+	var rows []widgets.PanelRow
+	for _, part := range [][]widgets.PanelRow{m.leftRows(), m.engineRows(m.act == 0), needs, about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
+		if len(part) > 0 {
+			rows = append(append(rows, part...), widgets.PanelRow{})
+		}
+	}
+	return rows
+}
+
+// window is rows cut to n, moved down so the selected row shows: the rows
+// above it are never dropped while it fits.
+func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
+	if len(rows) <= n || n <= 0 {
+		return rows
+	}
+	at := 0
+	for i, r := range rows {
+		if r.Sel {
+			at = i
+		}
+	}
+	from := max(at-n+1, 0)
+	return rows[from : from+n]
+}
+
+// typed is the command a person types for what the selection is on: the
+// fleet's status, an agent's start, this computer's checks, or the fleets
+// skein knows.
+func (m *Model) typed() string {
+	switch f, ok := m.selected(); {
+	case m.help:
+		return "" // the help is no screen of its own
+	case m.finding:
+		return m.findTyped()
+	case m.screen == ScreenNewFleet:
+		return m.newFleetTyped()
+	case m.onEngine():
+		return "" // the row says it, where a narrow bar would drop it
+	case m.screen == ScreenStop:
+		return "" // the screen says it, where a narrow bar would drop it
+	case m.screen == ScreenMac && m.page() != nil:
+		return m.page().Typed
+	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
+		return "skein doctor"
+	case m.screen == ScreenStarting:
+		if lines := m.runLines(); len(lines) > 0 {
+			return asTyped(lines...)
+		}
+		return asTyped(m.lineOf(names.Start, m.run.agent))
+	case m.screen == ScreenStart && m.picked() != "" && m.hand != nil:
+		return asTyped(m.lineOf(names.Start, m.picked()))
+	case m.screen == ScreenStart && m.picked() != "":
+		// in the fleet's own folder skein start names that fleet already
+		if f, ok := m.world.find(m.fleet); ok && f.Here {
+			return "skein start " + m.picked()
+		}
+		return "skein start " + m.picked() + " --project " + m.fleet
+	case m.screen == ScreenFleet, m.screen == ScreenStart:
+		return "skein status --project " + m.fleet
+	case ok:
+		return "skein status --project " + f.Name
+	}
+	return "skein projects"
+}
+
+// startKeys is the Start screen's keys: any letter filters, so no other key
+// works there.
+func (m *Model) startKeys() []widgets.Key {
+	esc := wordBack
+	if m.filter != "" {
+		esc = "clear"
+	}
+	out := []widgets.Key{{Cap: "type", Words: "to filter"}, {Cap: "↑↓", Words: wordMove}}
+	if m.canAct() {
+		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+	}
+	return append(out, widgets.Key{Cap: capEsc, Words: esc})
+}
+
+// fleetKeys is an overview's own keys.
+func (m *Model) fleetKeys() []widgets.Key {
+	out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, {Cap: "←→", Words: "fleet", Least: true}}
+	if m.acts() > 1 {
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
+	}
+	if m.canStartEngine() {
+		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+	} else if _, ok := m.opens(); ok {
+		f, _ := m.world.find(m.fleet)
+		out = append(out, widgets.Key{Cap: "↵", Words: shownActions(f)[m.action()].verb})
+	}
+	return out
+}
+
+// barKeys is the key bar's keys for the screen on show: only keys that work
+// there, the screen's own first, then quit and help.
+func (m *Model) barKeys() []widgets.Key {
+	var out []widgets.Key
+	find, mac := widgets.Key{Cap: "/", Words: "find"}, widgets.Key{Cap: "m", Words: "this computer"}
 	switch {
 	case m.help:
-		copy(body, helpLines(m.look, m.scopes(), m.width))
-	case len(m.rows) > 0:
-		copy(body, strings.Split(board(m.look, m.rows, m.sel, m.width), "\n"))
+		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
+	case m.finding:
+		return append(out, widgets.Key{Cap: "↵", Words: wordOpen}, widgets.Key{Cap: capEsc, Words: wordBack})
+	case m.screen == ScreenStart:
+		return m.startKeys()
+	case m.screen == ScreenStarting:
+		out = append(out, m.runKeys()...)
+	case m.screen == ScreenNewFleet:
+		out = append(out, m.newFleetKeys()...)
+		if m.nf.typing {
+			return out // q and ? are letters of the folder
+		}
+	case m.screen == ScreenMac:
+		out = append(out, m.macKeys()...)
+	case m.screen == ScreenStop:
+		out = append(out, m.stopKeys()...)
+		if m.stop.typing {
+			return out // q and ? are text
+		}
+	case m.screen == ScreenFleet:
+		out = append(append(out, m.fleetKeys()...), find)
+	case len(m.world.Fleets) > 0:
+		open := widgets.Key{Cap: "↵", Words: wordOpen}
+		if m.canStartEngine() {
+			open.Words = names.Start
+		}
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, open, find, mac)
+		if m.maker != nil {
+			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
+		}
+	default:
+		if m.maker != nil {
+			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
+		}
+		out = append(out, mac)
 	}
-	return strings.Join(append(append([]string{top}, body...), foot), "\n")
+	for _, b := range keys.For(keys.All) {
+		if b.Foot && (!m.help || b.Action != keys.ToggleHelp) { // esc closes the help
+			out = append(out, widgets.Key{Cap: b.Keys[0], Words: b.Help})
+		}
+	}
+	return out
 }

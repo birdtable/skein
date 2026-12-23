@@ -62,12 +62,15 @@ type EngineOwnRun struct {
 // and GoSys are the process's own Go runtime's, where it said them, and
 // Rounds a worker's last rounds as it measured them, and Served the last
 // commands it served. A value not read is
-// nil, with why in Unread, never 0 (R5).
+// nil, with why in Unread, never 0 (R5). A fleet's loop that runs inside the
+// Engine is listed too (ProcessLoop): its PID is the Engine's, whose own entry
+// holds the memory, and its rounds' CPU, allocations, asks and starts are the
+// whole Engine's over each round, every fleet's and the door's among them.
 type EngineProcess struct {
 	Role string `json:"role"`
 	PID  int    `json:"pid"`
 	Name string `json:"name,omitempty"`
-	// Fleet is the fleet a worker runs the rounds of, as it said with its
+	// Fleet is the fleet a worker or a loop runs the rounds of, as a worker said with its
 	// memory; empty for the Engine, its web and a worker that has said none.
 	Fleet       string        `json:"fleet,omitempty"`
 	RSS         *int64        `json:"rss_bytes"`
@@ -98,6 +101,8 @@ type EngineAudit struct {
 const (
 	ProcessEngine = "engine"
 	ProcessChild  = "child"
+	// ProcessLoop is a fleet's loop inside the Engine, no process of its own.
+	ProcessLoop = "loop"
 )
 
 // EngineRoute is one door route's calls by one asker: Calls since the

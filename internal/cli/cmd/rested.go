@@ -21,7 +21,7 @@ import (
 const restedWhy = "the Engine had stopped by itself, and nothing moved since"
 
 // rests is whether fl's first round is left to the first event, told in cost
-// and to ended as a round that left nothing to do, since the Engine asks
+// as a round that left nothing to do, since the Engine asks
 // what the last one said before it stops again.
 func (fl *crew) rests(cost *engine.Rounds) bool {
 	if fl.restedAt.IsZero() {
@@ -32,22 +32,8 @@ func (fl *crew) rests(cost *engine.Rounds) bool {
 		return false
 	}
 	cost.Start(restedWhy).End()
-	tellEnded(fl.ended, fl.Now(), restedWhy, "", nil)
 	fl.out().Info("%s: the fleet is not read until something does", restedWhy)
 	return true
-}
-
-// tellEnded tells ended, nil for nobody, of a round that why woke and that
-// ended at at: what it left waiting, and err where it failed.
-func tellEnded(ended func(spec.EngineRound), at time.Time, why, waits string, err error) {
-	if ended == nil {
-		return
-	}
-	r := spec.EngineRound{At: at.UTC(), Why: why, Waits: waits}
-	if err != nil {
-		r.Failed = err.Error()
-	}
-	ended(r)
 }
 
 // movedSince is what moved of fl since at, "" for nothing: its config, its

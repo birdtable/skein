@@ -18,7 +18,7 @@ import (
 )
 
 // An agent's process killed under the real binary is seen through the
-// system's notice of its end: the Engine's worker runs a round for that
+// system's notice of its end: the fleet's loop runs a round for that
 // agent, with the safety round an hour away and no hook telling of it, and
 // the fleet's ledger names it.
 //
@@ -50,7 +50,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	// whys is what woke each round of tidy's worker, once done takes them
+	// whys is what woke each round of tidy's loop, once done takes them
 	whys := func(what string, done func([]string) bool) []string {
 		t.Helper()
 		for {
@@ -68,12 +68,14 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 			}
 			select {
 			case <-ctx.Done():
-				t.Fatalf("%s: the worker's rounds ran for %q: %v", what, got, err)
+				t.Fatalf("%s: the loop's rounds ran for %q: %v", what, got, err)
 			case <-time.After(100 * time.Millisecond):
 			}
 		}
 	}
-	first := whys("the first round", func(got []string) bool { return len(got) > 0 })
+	// lead's own round first: a round is named for the first event it runs
+	// for, and an end within the gap after the round before joins that one
+	first := whys("lead's round", func(got []string) bool { return strings.Contains(strings.Join(got, "\n"), "changed: lead") })
 
 	since := len(f.ledger(t))
 	if err := builder.Signal(os.Kill); err != nil { // SIGKILL on Unix, TerminateProcess on Windows

@@ -45,9 +45,10 @@ tree is clean and pushed, and says its lines are not recorded.
 `skein-engine` is one program per user, run by the login service: launchd on macOS
 (`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). `skein up --apply
 --watch` writes its unit, loads it and puts the fleet on its list. The Engine runs each listed
-fleet's rounds in a worker process of its own, with the PATH, HOME and config home of the
-shell that ran `up`, so a fault in one fleet's worker ends no other's. A worker that ends runs
-again while its fleet is listed. `skein down --apply` takes the fleet off the list.
+fleet's rounds in its own process, a loop a fleet, with the PATH, HOME and config home of the
+shell that ran `up`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
+again while its fleet is listed. `SKEIN_ENGINE_LOOPS=worker` in the Engine's environment runs each
+fleet's rounds in a worker process instead, to measure the one against the other. `skein down --apply` takes the fleet off the list.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein setup` and `skein up --apply --watch` say so by name.
@@ -76,7 +77,7 @@ login or `skein engine start`. Command by command:
 |---|---|
 | `skein up`, `start`, `run`, `park`, `send` | starts the Engine, then hands it the round; a dry run says it would start it |
 | `skein backup --apply` | starts the Engine, which alone opens the databases; without `--apply` it says so and ends failed (exit 1) |
-| `skein report`, `usage`, `job history`, `export --apply` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `report` and `usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history` and `export` have nothing else to print and exit 4 |
+| `skein report`, `usage`, `job history`, `export --apply`, `data`, `data restore` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `report` and `usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history`, `export` and `data` have nothing else to print and exit 4 |
 | `skein stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein down` | refuses (exit 1): nothing is taken off; start the Engine and run it again |
 | `skein release` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
@@ -84,7 +85,7 @@ login or `skein engine start`. Command by command:
 | `skein status` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
 | `skein engine start` | shows what it starts and asks, at a terminal; `--apply` starts it with no question |
-| an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history` or `export --apply` says the past is unread and ends not ready (exit 4) |
+| an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history`, `data` or `export --apply` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
@@ -151,7 +152,9 @@ one pause before each start again (`"60s"` unless set, at least `"5s"`), and `re
 into an installed unit. A fleet's worker that ends is run again by the Engine after
 `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
-Engine's log, until its fleet is handed over again or the Engine starts again.
+Engine's log and by `skein status`, until a person hands its fleet over again with
+`skein up --apply --watch`, which counts its ends anew and leaves every other fleet's worker as
+it is, or the Engine starts again. An agent's hand-over of a held fleet is refused.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
 reads (90 unless set, at least 1). `http_hook` has tool calls
 asked over http (below). Starting the Engine at boot with nobody logged in is yours to set up:
@@ -234,7 +237,11 @@ served in the round counts in it. A CPU time this build does not read is null, w
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
-mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost. A round that
+mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost.
+A fleet's loop that runs inside the Engine is listed too, `role` `loop`, with the Engine's pid, its rounds and no
+memory of its own, which is in the Engine's figure. Its times and steps are its own; its CPU, allocations, asks and
+processes are the whole Engine's over the round, other fleets' and the tool calls' among them, so the line ends
+`cpu, bytes and processes are the whole Engine's` (`shared` in `--json`). A round that
 failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
 last rounds fail, status says so in a line of its own, `the fleet's rounds fail: the last 3, since
 <time>: <the last reason>` (`failing` in `--json`); the worker says a reason once, and again only
@@ -243,7 +250,8 @@ spell, closing no other notice. `routes` is the door's calls by route and by ask
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
-**A worker's Go memory.** A fleet's worker holds its Go heap to a soft limit, so the collector hands
+**A worker's Go memory.** This is a worker process's alone (`SKEIN_ENGINE_LOOPS=worker`): a loop in the
+Engine shares the Engine's heap, and sets no limit on it. A fleet's worker holds its Go heap to a soft limit, so the collector hands
 back what a first read of every transcript took. The limit follows the worker's live heap: four times
 what the last collection kept, read again every 15 seconds, and never below 64 MiB; before its first collection it holds none. A limit near the
 live heap saves nothing and costs CPU, because the collector runs without end against it while a
@@ -255,7 +263,7 @@ environment wins over them. `skein engine` shows each value with where it came f
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its worker started, or `held` since the time it was held after N ends
 (the Engine holds a worker that ended `Most` times within its window, and no agent queued for that
-fleet starts until the fleet is listed anew or the Engine starts again), and when its last round
+fleet starts until a person hands the fleet over again with `skein up --apply --watch` or the Engine starts again), and when its last round
 finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
@@ -264,7 +272,8 @@ over with `skein up --apply --watch` has it from then on; any other gets it with
 `send` or other command that acts, and keeps it until the Engine stops. The worker sleeps until the
 Engine hands it a command, and the Engine tells it when the fleet is handed over: it makes rounds
 only from then until `skein down` takes the fleet back, which ends the worker, so a fleet nobody
-handed over is never reconciled. Such a fleet's
+handed over is never reconciled. The Engine tells that fleet's leads so once, after 3 minutes, while
+their sessions run, and `skein status` says it while an agent is up. Such a fleet's
 commands each run from the roster and in the environment of the shell they were typed in; a fleet
 handed over runs them in the environment it was handed over with. A worker is replaced only when its
 fleet is handed over from another roster file or environment than the worker runs with.
@@ -282,7 +291,7 @@ hook timings yet, so the answer does not say 0.
 **What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
 state and its background jobs from its socket and prints the Engine's state in plain words: since when
 it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own worker, or that none has since the Engine started) or,
-for a held fleet, when it stopped keeping it and after how many ends), one line a background job (busy
+for a held fleet, when it stopped keeping it, after how many ends and the line that starts it again), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
 took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four

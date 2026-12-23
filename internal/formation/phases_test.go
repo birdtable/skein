@@ -2,6 +2,7 @@ package formation
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -30,7 +31,7 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 		t.Error("defaults")
 	}
 	dirs := paths.Dirs{Home: "/u", Data: "/u/.local/share/skein"}
-	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != "/u/.local/share/skein/acme/repos/acme/hq" {
+	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != filepath.FromSlash("/u/.local/share/skein/acme/repos/acme/hq") {
 		t.Errorf("%s %v", d, err)
 	}
 	for _, bad := range []string{"fleet", "a/b/c", "../x", "/x"} {
@@ -40,10 +41,10 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 	}
 	// A repo machine.toml's [clones] names is the person's own clone
 	f.Clones = map[string]string{"acme/hq": "~/code/hq"}
-	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != "/u/code/hq" {
+	if d, err := f.CloneDir(dirs, "acme/hq"); err != nil || d != filepath.FromSlash("/u/code/hq") {
 		t.Errorf("[clones]: %s %v", d, err)
 	}
-	if d, err := f.CloneDir(dirs, "acme/shop"); err != nil || !strings.HasSuffix(d, "/repos/acme/shop") {
+	if d, err := f.CloneDir(dirs, "acme/shop"); err != nil || !strings.HasSuffix(d, filepath.FromSlash("/repos/acme/shop")) {
 		t.Errorf("a repo [clones] does not name: %s %v", d, err)
 	}
 	for name, c := range map[string]struct{ toml, says string }{

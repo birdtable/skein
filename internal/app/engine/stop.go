@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/lock"
@@ -16,8 +18,11 @@ import (
 // person was shown, and waits up to wait for it to say what it did and then
 // for its socket to take no more calls and its process to give up the lock
 // in state, which it holds past its socket: an Engine started before that
-// exits. The answer carries each refusal and the code a refused stop ends on.
-func Stop(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, state string, wait time.Duration) (spec.EngineApplied, error) {
+// exits. While a fleet's worker is still ending, it waits as much longer as
+// the Engine gives that worker, and past a second tells workers.Waiting each
+// time the fleets waited for change. The answer carries each refusal
+// and the code a refused stop ends on.
+func Stop(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, state string, wait time.Duration, workers Workers) (spec.EngineApplied, error) {
 	q, err := door.Apply(ctx, spec.EngineCommand{Command: spec.EngineCommandStop, Plan: spec.EngineMachinePlan(shown)})
 	if err != nil {
 		return spec.EngineApplied{}, fmt.Errorf("the Engine did not take the stop: %w", err)
@@ -32,7 +37,9 @@ func Stop(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, s
 		return a, nil
 	}
 	path := filepath.Join(state, spec.EngineLockName)
-	for by := time.Now().Add(wait); ; time.Sleep(100 * time.Millisecond) {
+	var waited []string
+	most := wait
+	for began := time.Now(); ; time.Sleep(100 * time.Millisecond) {
 		down := errors.Is(door.Up(ctx), spec.ErrEngineDown)
 		h, held := lock.Held{}, false
 		if down {
@@ -40,13 +47,42 @@ func Stop(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, s
 				return a, fmt.Errorf("the Engine answers no more, and whether its process ended can't be read: %w", err)
 			}
 		}
-		switch {
-		case down && !held:
+		if down && !held {
 			return a, nil
-		case time.Now().After(by) && down:
-			return a, fmt.Errorf("process %d still holds the Engine's lock %s, %s after the Engine took the stop", h.By, path, wait)
-		case time.Now().After(by):
-			return a, fmt.Errorf("the Engine still answers %s after it took the stop", wait)
+		}
+		s, _, _ := workers.Left() //nolint:errcheck // a record that can't be read adds no wait
+		if len(s.Ending) > 0 {
+			most = max(most, wait+s.Within)
+			if time.Since(began) > time.Second && !slices.Equal(s.Ending, waited) {
+				waited = s.Ending
+				workers.Waiting(s.Ending, s.Within)
+			}
+		}
+		switch {
+		case time.Since(began) <= most:
+		case down && len(s.Ending) > 0:
+			return a, fmt.Errorf("the Engine took the stop and is still ending %s after %s: process %d holds its lock %s", WorkersOf(s.Ending), most, h.By, path)
+		case down:
+			return a, fmt.Errorf("process %d still holds the Engine's lock %s, %s after the Engine took the stop", h.By, path, most)
+		default:
+			return a, fmt.Errorf("the Engine still answers %s after it took the stop", most)
 		}
 	}
+}
+
+// Workers is how a stop follows the workers it waits for: Left reads how the
+// Engine's last run ended, or is ending, as spec.EngineTraces' LastStop does,
+// and Waiting is told whose workers it waits for and how long each has.
+type Workers struct {
+	Left    func() (spec.EngineStop, bool, error)
+	Waiting func(fleets []string, within time.Duration)
+}
+
+// WorkersOf names the workers of fleets: "acme's worker", "acme's and
+// tidy's workers".
+func WorkersOf(fleets []string) string {
+	if len(fleets) == 1 {
+		return fleets[0] + "'s worker"
+	}
+	return strings.Join(fleets[:len(fleets)-1], "'s, ") + "'s and " + fleets[len(fleets)-1] + "'s workers"
 }

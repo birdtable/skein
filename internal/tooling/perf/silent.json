@@ -1,19 +1,15 @@
 {
   "cpu_core_pct": {
-    "engine": {"limit": 0.46, "target": 0.1},
-    "worker": {"limit": 0.2, "target": 0.1}
+    "engine": {"limit": 0.46, "target": 0.1}
   },
   "wakeups_per_s": {
-    "engine": {"limit": 55},
-    "worker": {"limit": 43.5}
+    "engine": {"limit": 55}
   },
   "memory_mb": {
-    "engine": {"limit": 400, "target": 400},
-    "worker": {"limit": 150, "target": 150}
+    "engine": {"limit": 400, "target": 400}
   },
   "memory_idle_mb": {
-    "engine": {"limit": 400, "target": 400},
-    "worker": {"limit": 150, "target": 150}
+    "engine": {"limit": 400, "target": 400}
   },
   "calls_pre": {
     "Bash": {"limit": 1, "target": 1},

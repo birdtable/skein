@@ -2,8 +2,12 @@ package cmd
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -83,5 +87,37 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 		if code != ending.Code(ending.Refused) || len(door.sent) != 0 || door.ups != 0 {
 			t.Errorf("an agent, restart %v: exit %d, %d stops, %d asks:\n%s", again, code, len(door.sent), door.ups, out)
 		}
+	}
+}
+
+// A stop whose worker is still ending says whose, read from the record the
+// Engine leaves, and ends well once the Engine lets its lock go.
+//
+// What it costs when this fails: a person waits on a stop that says
+// nothing, or reads that it failed while the Engine is ending.
+func TestAnEngineStopSaysWhichWorkerItWaitsFor(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, EngineTraces and con.DryRun()
+	p := newProject(t, asleepRoster)
+	d := envDirs(t)
+	if err := os.MkdirAll(d.State, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(d.State, spec.EngineLockName)
+	held, err := lock.Take(path, path+".note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	engineHere(t, stopDoor(spec.EngineFleet{Name: "acme", File: p.file}), &fakeEngineUnit{})
+	swap(t, &EngineTraces, func(string) spec.EngineTraces {
+		return engineLeft{stop: &spec.EngineStop{Ending: []string{"acme"}, Within: 30 * time.Second}}
+	})
+	dryRun(t, false)
+	released := make(chan error, 1)
+	time.AfterFunc(2*time.Second, func() { released <- held.Release() })
+	out, code := capture(t, func() int { return engineStop(t.Context(), d, "", false, false) })
+	if err := <-released; err != nil {
+		t.Fatal(err)
+	}
+	if want := "waiting for acme's worker to end, which the Engine gives up to 30s"; code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "the Engine is stopped until") {
+		t.Errorf("exit %d, want 0 and %q:\n%s", code, want, out)
 	}
 }

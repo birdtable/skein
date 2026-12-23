@@ -53,7 +53,8 @@ func TestTheEnginesAnswerIsTheHooks(t *testing.T) { //nolint:paralleltest // ser
 
 // With no engine, a tool call is refused with the line a person types and
 // keeps one line of the refusal, its code engine_down; any other event
-// passes, and the hook records nothing else and binds nothing. An engine up
+// passes, a stop keeping the turn's end and the rest nothing, and the hook
+// binds nothing. An engine up
 // but slow is TestAnEngineUpButSlowRefusesNoToolCall's.
 //
 // What it costs when this fails: a tool runs with no guard asked, a person
@@ -79,8 +80,11 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 			t.Errorf("%s: %d, %q, want a refusal saying %q", name, code, said, c.says)
 		}
 		want := ""
-		if c.says != "" {
+		switch {
+		case c.says != "":
 			want = "engine_down"
+		case c.event == EvStop:
+			want = "other" // the turn's end (keepTurnEnd)
 		}
 		if got := refusedCodes(x); got != want || len(x.bindings) != 0 {
 			t.Errorf("%s: recorded %v (codes %q) and bound %d, want only %q", name, x.kinds(), got, len(x.bindings), want)

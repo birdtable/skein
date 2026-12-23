@@ -18,6 +18,9 @@ If you're looking for something, start here.
                  plan's world and the TUI each read through; its Drift names, by
                  ticket, where status and the TUI still decide apart; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
+                 initfleet/, what skein init writes for a new project, planned and checked
+                 before it is written, and the one writer the command and the app's new
+                 fleet share;
                  logins/, what a roster needs of the machine's logins, each as one finding
                  doctor prints and the plan blocks with, its readings handed in (G-603)
                  host/, the machine's own faults that take the controls down with them: a
@@ -131,6 +134,8 @@ same session.
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
     logx/     skein's structured log: JSON lines, redacted, no message and no token
     names/    every command's name, in one place: a rename is one line there
+    retired/  the one table of the names 0.6 retires, each beside what replaces it: the
+              refusals, the help's renamed block and fleet check read it
     workspace/ the folder a start asks for: its clone, folder, branch and where the
               branch comes from, which a launcher or the git adapter makes (G-605)
     access/   one reading of an access a roster needs, as an adapter read it (G-603)
@@ -148,6 +153,8 @@ same session.
               weight, the world a round read, the intake's progress), as files of skein's
               cache folder, never the state folder: one lost reads as not measured (R5);
               its Port is the build's spec.Measures, the Orchestrator's way to it
+    starterfile/  a new project's first files: whether a skein.toml is there, and the one
+              made only where none is (app/initfleet's plan touches no file itself)
 
 ## The rest
 
@@ -239,7 +246,7 @@ same session.
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
                  database open (Databases, which the program hands in from engine/store) and
-                 a worker of its own (worker/'s Run), kept in the machine's database's
+                 a loop of its own in this process (worker/'s Run), kept in the machine's database's
                  engine_fleets, which a new process owns again before it listens
     view/read/   fills every shape from the readers above, over tooling/readtest's
                  made-up machine in its tests

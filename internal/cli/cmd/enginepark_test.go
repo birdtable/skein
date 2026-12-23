@@ -1,7 +1,11 @@
 package cmd
 
 import (
+	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -90,5 +94,100 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 				t.Errorf("the dry run's line does not park first:\n%s", out)
 			}
 		})
+	}
+}
+
+// engine stop --park-first names a session the launcher doesn't hold, one
+// whose state is unknown and one held under a name the roster lacks, and
+// then parks nothing and stops nothing, dry or not, though another agent
+// could be parked. An agent that is down is no reason to refuse.
+//
+// What it costs when this fails: the Engine stops under a session nothing
+// parks or closes, and every tool call in it is refused.
+func TestEngineStopParkFirstNamesASessionItWouldLeaveOpen(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	for _, c := range []struct { //nolint:paralleltest // serial, as the test
+		name     string
+		sessions map[string]string
+		twice    bool
+		stray    string
+		say      string // "" where the stop goes on
+	}{
+		{name: "outside the launcher", sessions: map[string]string{"hub": "idle", "solo": "idle"}, say: "solo runs outside skein's launcher (idle)"},
+		{name: "outside, mid turn", sessions: map[string]string{"hub": "idle", "solo": "busy"}, say: "solo runs outside skein's launcher (working)"},
+		{name: "unknown", sessions: map[string]string{"hub": "idle", "solo": "idle"}, twice: true, say: "solo's state is unknown, so whether a session of it still runs is not known: 2 sessions match this agent"},
+		{name: "not in the roster", sessions: map[string]string{"hub": "idle"}, stray: "gone", say: "gone is held by skein's launcher and is no agent of the roster"},
+		{name: "down", sessions: map[string]string{"hub": "idle"}},
+	} {
+		for _, dry := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, dry %v", c.name, dry), func(t *testing.T) {
+				p := newProject(t, `project = "acme"
+skein = "0.1"
+launcher = "tmux"
+cap = 5
+
+[agents]
+hub  = { kind = "lead", repo = "me/acme" }
+solo = { kind = "builder", repo = "me/acme" }
+`)
+				p.worktree(t, "hub")
+				p.worktree(t, "solo")
+				p.fake.Hold("acme", "hub")
+				if c.stray != "" {
+					p.fake.Hold("acme", c.stray)
+				}
+				p.session(t, c.sessions)
+				if c.twice {
+					p.again(t, "solo")
+				}
+				noGates(t)
+				if err := os.MkdirAll(envDirs(t).State, 0o700); err != nil { // the Engine that ran made it
+					t.Fatal(err)
+				}
+				door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
+				withParkWorker(t, door, p.file)
+				engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
+				dryRun(t, dry)
+				out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, true) })
+				if c.say == "" {
+					if code != 0 || !dry && p.closes() != 1 {
+						t.Errorf("exit %d, %d closes, want hub parked and the Engine stopped:\n%s", code, p.closes(), out)
+					}
+					return
+				}
+				if code != ending.Code(ending.Refused) || p.closes() != 0 || len(door.sent) != 0 ||
+					!strings.Contains(out, "the Engine was not stopped, and no agent was parked: ") || !strings.Contains(out, c.say) {
+					t.Errorf("exit %d, %d closes, %d Commands, want none and %q:\n%s", code, p.closes(), len(door.sent), c.say, out)
+				}
+			})
+		}
+	}
+}
+
+// again lists a second session in agent's folder, beside the ones session
+// listed.
+func (p *project) again(t *testing.T, agent string) {
+	t.Helper()
+	file := filepath.Join(p.claude, "fake-agents.json")
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list []map[string]any
+	if err := json.Unmarshal(b, &list); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range list {
+		if s["name"] == agent {
+			second := maps.Clone(s)
+			second["sessionId"], second["pid"] = "22222222-2222-4222-8222-222222222222", os.Getppid()
+			list = append(list, second)
+			break
+		}
+	}
+	if b, err = json.Marshal(list); err != nil { //nolint:forbidigo // the fake claude's list, a fixture file, not a command's output
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, b, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

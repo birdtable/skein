@@ -26,6 +26,10 @@ type Entry struct {
 	// Team and Who are the team whose folder the line goes to where its
 	// day's log is there, and the agent whose line it is: a held line's.
 	Team, Who string
+	// Why is what kept a held line from being written as it came, "" for one
+	// held for its writer's next turn, and Held when it was kept.
+	Why  string
+	Held time.Time
 	// Once is a kept line, met in passing: not tried again after a
 	// failure that passes, which must not spend the new line's time, and
 	// not written where its file already holds it, since the try that kept

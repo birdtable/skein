@@ -471,7 +471,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
 		"Forge", "DefaultForgeShare", "DefaultForgeCache", "Config.ForgeShare", "Config.ForgeCache", "Forge.check",
-		"Launcher", "LauncherSSH", "Launcher.SSH", "Launcher.check",
+		"Launcher", "LauncherSSH", "Launcher.SSH",
 		"FleetRoom", "Config.checkFleets", "Config.Floors", "Config.Sharing", "Config.places", "Config.FloorsFit", "Config.floorsFit",
 	} {
 		want[n] = "file.go"

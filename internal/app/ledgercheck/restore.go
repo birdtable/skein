@@ -4,10 +4,29 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// Named is the backup of database a person named: the file in folder of that
+// name, or of that path, whether or not it is the newest. Newest answers for
+// no name.
+func Named(ctx context.Context, engine spec.EngineBackups, database, of, folder, named string) (spec.DatabaseBackup, error) {
+	last, err := Newest(ctx, engine, database, of, folder, "")
+	if err != nil || named == "" || named == last.Path || named == filepath.Base(last.Path) {
+		return last, err
+	}
+	taken, ours := spec.BackupTaken(database, filepath.Base(named))
+	path := filepath.Join(folder, filepath.Base(named))
+	info, err := os.Lstat(path)
+	if !ours || err != nil || !info.Mode().IsRegular() || (named != filepath.Base(named) && filepath.Clean(named) != path) {
+		return spec.DatabaseBackup{}, fmt.Errorf("no backup of %s in %s is named %s", of, folder, named)
+	}
+	return spec.DatabaseBackup{Database: database, Path: path, Taken: taken}, nil
+}
 
 // Newest is the backup a restore is made from: database's newest in folder,
 // which must be named where named is not "". of is what the database is

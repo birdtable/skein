@@ -154,6 +154,12 @@ type Config struct {
 	// session's start, kept unsent since it never asks the Engine, binds its
 	// agent before the session's first prompt is counted (decide.go).
 	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	// Leads, when not nil, is the agents the roster at file has report to a
+	// person, each told once that its fleet is not kept, and Lines, when not
+	// nil, the run-log lines held too long, each told once to its writer
+	// (toldonce.go). Both need Alive and what the Host's delivery needs.
+	Leads func(file string) ([]string, error)
+	Lines spec.HeldLines
 	// Exits, when not nil, begins the system's notice of processes ending,
 	// until ctx ends, by which the end of a session's process is kept in its
 	// agent's state at once (exits.go); nil leaves it to the round.
@@ -300,6 +306,8 @@ func Run(ctx context.Context, c Config) (err error) {
 			fl.lastRound = c.LastRound
 		}
 	}
+	told := make(chan struct{})
+	go func() { defer close(told); fl.tellingOnce(wctx, c, now) }() // toldonce.go
 	rested := make(chan struct{})
 	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
 	exited := make(chan struct{})
@@ -324,6 +332,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-weighed
 	<-idled
 	<-taken
+	<-told
 	<-rested
 	<-exited
 	<-ported
@@ -406,6 +415,7 @@ func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, wh
 	w := c.Workers
 	fl.keeping = w.Keeping
 	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
+	w.Ending = fl.leavesEnding
 	w.Fleets, w.Moved, w.RestedAt = fl.Workers, fl.listed, fl.restedAt
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }

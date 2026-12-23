@@ -36,12 +36,13 @@ func TestAFleetsLoopAfterTheEnginesOwnStopReadsOnlyWhatMoved(t *testing.T) {
 	}
 	t.Setenv(engineFleetVar, "")
 	vars := engine.WorkerEnv(os.Environ(), spec.Fleet{Name: "acme"}, engineFleetVar) // not a child's environment
-	rounds := make(chan spec.EngineRound, 8)
-	swap(t, &RoundEnded, func(fleet string, r spec.EngineRound) {
+	kept := make(chan *engine.Rounds, 2)                                             // each loop's own, so its first round is that loop's
+	swap(t, &LoopRounds, func(fleet string, made *engine.Rounds) *engine.Rounds {
 		if fleet != "acme" {
-			t.Errorf("a round of %q was told, want acme's", fleet)
+			t.Errorf("the rounds of %q are measured, want acme's", fleet)
 		}
-		rounds <- r
+		kept <- made
+		return made
 	})
 	first := func(rested time.Time) (r spec.EngineRound) {
 		out, _ := capture(t, func() int {
@@ -49,11 +50,18 @@ func TestAFleetsLoopAfterTheEnginesOwnStopReadsOnlyWhatMoved(t *testing.T) {
 			defer cancel()
 			done := make(chan error, 1)
 			go func() { done <- FleetLoop(ctx, spec.Fleet{Name: "acme", File: file, Kept: true, RestedAt: rested}) }()
-			select {
-			case r = <-rounds:
-			case err := <-done:
-				t.Errorf("the loop ended before its first round: %v", err)
-				return 0
+			var measured *engine.Rounds
+			for r.Why == "" {
+				select {
+				case measured = <-kept:
+				case err := <-done:
+					t.Errorf("the loop ended before its first round: %v", err)
+					return 0
+				case <-time.After(10 * time.Millisecond):
+					if ended := measured.Last(); len(ended) > 0 {
+						r = ended[0]
+					}
+				}
 			}
 			cancel()
 			if err := <-done; err != nil {

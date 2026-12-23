@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -104,6 +105,9 @@ type Looked struct {
 	jerr error
 	now  time.Time
 }
+
+// Run is the Engine's own run, as it answered.
+func (l Looked) Run() spec.EngineOwnRun { return l.run }
 
 // Look reads the Engine's own run and its fleets' keeping state. A socket
 // that does not answer is spec.ErrEngineDown; a fleets' read that fails is
@@ -290,7 +294,7 @@ func (o Looked) jobWords(j spec.JobState) string {
 func (o Looked) fleetWords(k spec.Keeping) string {
 	switch {
 	case k.State == spec.KeepingHeld:
-		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log)", k.Since.Local().Format("15:04"), k.Ends)
+		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log); %s starts it again", k.Since.Local().Format("15:04"), k.Ends, names.Expand(names.Tool+" {up} --apply --watch"))
 	case k.LastRound == nil:
 		return "last round unread" + o.useWords(k)
 	}
