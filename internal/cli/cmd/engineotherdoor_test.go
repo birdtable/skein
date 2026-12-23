@@ -83,7 +83,7 @@ func TestAStopAndARestartEndAnotherReleasesEngine(t *testing.T) { //nolint:paral
 			if c.held {
 				p.fake.Hold("acme", "builder")
 			}
-			swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+			unitHere(t)
 			d := envDirs(t)
 			if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
 				t.Fatal(err)
