@@ -93,7 +93,7 @@ func TestArmedReadsHatchsExits(t *testing.T) {
 // process it started, through go-proc's stop. Before, the stop was an
 // os.Interrupt to hatch alone, an error on Windows, and a hatch that ignored
 // it was killed after the grace with its children left running. The fake
-// ignores SIGINT and starts a child it waits on; the child must be gone once
+// does not end at a stop signal and starts a child it waits on; the child must be gone once
 // Armed returns. Cleanup stops hatch, waits for Armed and ends whatever hold
 // the stand-in left, so no child outlives the test even where its pid was
 // never read.
