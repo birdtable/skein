@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/ui"
+
+	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
 // G-129: no banner for a screen reader. Under ACCESSIBLE a terminal that
@@ -76,23 +78,21 @@ func TestTheRunningLine(t *testing.T) { //nolint:paralleltest // swaps the sessi
 	}
 }
 
-// A bare skein on a terminal gives the version once, under a banner that can
-// be read: where the terminal has no Unicode there is no banner, and where one
-// is drawn the app's running line stays away.
+// Bare skein prints nothing before its app: no running line, whose version the
+// app's own brand line gives.
 //
-// What it costs when this fails: quitting the app leaves a banner of quotes
-// and underscores, or the version twice.
-func TestTheVersionIsSaidOnce(t *testing.T) { //nolint:paralleltest // swaps the session (useConsole), so serial
+// What it costs when this fails: a line of an old look stands on the screen
+// until the app draws, and is there again when it is quit.
+func TestNothingIsPrintedBeforeTheApp(t *testing.T) { //nolint:paralleltest // swaps the session (useConsole), so serial
 	was := thisBuild
 	t.Cleanup(func() { thisBuild = was })
 	SetBuild("v0.4.0", "abc1234")
 	for _, unicode := range []bool{true, false} {
 		var out strings.Builder
 		useConsole(t, NewConsole(ui.On(ui.Terminal{Interactive: true, Colour: true, Width: 96, Unicode: unicode}), ui.Out(&out)))
-		drew := Arrive("v0.4.0")
-		opening(0)
-		if got := out.String(); drew != unicode || strings.Count(got, "v0.4.0") != 1 || strings.ContainsAny(got, `#"`) {
-			t.Errorf("unicode %v: drew %v, printed %q", unicode, drew, got)
+		runApp(tui.New(appLook())) // a test has no terminal to draw on, so it refuses
+		if got := out.String(); strings.Contains(got, "v0.4.0") {
+			t.Errorf("unicode %v: printed %q", unicode, got)
 		}
 	}
 }

@@ -15,6 +15,13 @@ const readEvery = 10 * time.Second
 // readFor is how long one reading of the world may take before it is given up.
 const readFor = 30 * time.Second
 
+// slowAfter is how long the first reading may take before the screen says that
+// it is slow and what to do: under the 10 s the list of fleets is waited for.
+const slowAfter = 5 * time.Second
+
+// slowStartMsg is slowAfter gone by since the app opened.
+type slowStartMsg struct{}
+
 // worldMsg is a world read, and whether it holds the counts.
 type worldMsg struct {
 	world  World
@@ -40,9 +47,10 @@ func (m *Model) read(counts bool) tea.Cmd {
 
 // Init asks the terminal for its ground, so the look draws each role's half for
 // it, and reads the fleets and the Engine at once, and what happened in the fleet
-// it opens on.
+// it opens on. The frame is drawn meanwhile.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(tea.RequestBackgroundColor, m.read(false), m.readSince())
+	slow := tea.Tick(slowAfter, func(time.Time) tea.Msg { return slowStartMsg{} })
+	return tea.Batch(tea.RequestBackgroundColor, m.read(false), m.readSince(), slow)
 }
 
 // Update takes the terminal's size and ground, the world as read, an error for
@@ -78,9 +86,13 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case worldMsg:
 		m.see(msg.world)
 		if !msg.counts {
-			return m.read(true)
+			return tea.Batch(m.read(true), m.readWarnings())
 		}
-		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
+		return tea.Batch(tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} }), m.readWarnings())
+	case slowStartMsg:
+		m.slow = !m.seen
+	case warnedMsg:
+		return m.sawWarnings(msg)
 	case readMsg:
 		if m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
 			return tea.Batch(m.read(true), m.readRoster())

@@ -9,10 +9,10 @@ import (
 // place of the banner: the glyph in teal, skein in bold, the version dim, and
 // where it is when the command knows (the view's address, a fleet's
 // project). Only for a person at a terminal: nothing into a pipe or under
-// --json or --quiet, and none with no place under a banner. No glyph for a screen reader or a terminal without Unicode.
+// --json or --quiet. No glyph for a screen reader or a terminal without Unicode.
 func runningLine(where string) {
 	t := con.Terminal()
-	if con.JSON() || !t.Interactive || ui.Run.Quiet || where == "" && bannered.Load() == con {
+	if con.JSON() || !t.Interactive || ui.Run.Quiet {
 		return
 	}
 	line := con.Bold(names.Tool) + " " + con.Note(thisBuild.Version)
@@ -23,13 +23,6 @@ func runningLine(where string) {
 		line += "   " + where
 	}
 	con.Log("%s", line)
-}
-
-// opening draws the running line with no place, and hands v on: for a
-// command whose first line is the call that starts it (tui).
-func opening[T any](v T) T {
-	runningLine("")
-	return v
 }
 
 // runningIf draws the running line with the fleet's project where on and the
