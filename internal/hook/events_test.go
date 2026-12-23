@@ -91,11 +91,6 @@ func TestEachRegisteredEventHasItsGolden(t *testing.T) {
 	// per row was most of the test's time
 	x := newFixture(t, "builder-2", "building")
 	x.d.Env.PID = 4711
-	st := os.Getenv("XDG_STATE_HOME")
-	// one golden for every system: the fixture's folders, however this one writes them
-	scrub := func(s string) string {
-		return scrubPath(scrubPath(s, st, "/state"), filepath.FromSlash("/data"), "/data")
-	}
 	var answers []eventAnswer
 	for _, event := range Events {
 		row, ok := eventRows[event]
@@ -107,9 +102,9 @@ func TestEachRegisteredEventHasItsGolden(t *testing.T) {
 			x.events = nil
 			payload := row(t)
 			code := x.run(event, "", payload)
-			a := eventAnswer{Event: event, Payload: scrub(payload), Exit: code, Stdout: scrub(x.out.String()), Stderr: scrub(x.err.String()), Records: x.events}
+			a := eventAnswer{Event: event, Payload: scrubDirs(payload), Exit: code, Stdout: scrubDirs(x.out.String()), Stderr: scrubDirs(x.err.String()), Records: x.events}
 			for i := range a.Records {
-				a.Records[i].Data = scrubData(a.Records[i].Data, scrub)
+				a.Records[i].Data = scrubData(a.Records[i].Data, scrubDirs)
 			}
 			answers = append(answers, a)
 		})

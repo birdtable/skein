@@ -148,11 +148,7 @@ func (x *fixture) kinds() []string {
 func golden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", "golden", name)
-	// the state folder is the test's own: written as /state, so a golden
-	// holds the same bytes on every run (the scratch line names it)
-	if st := os.Getenv("XDG_STATE_HOME"); st != "" {
-		got = strings.ReplaceAll(got, st, "/state")
-	}
+	got = scrubDirs(got)
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatal(err)
@@ -169,6 +165,16 @@ func golden(t *testing.T, name, got string) {
 	if got != string(want) {
 		t.Errorf("%s is not what is printed now (make goldens writes it again):\n--- got\n%s\n--- want\n%s", name, got, want)
 	}
+}
+
+// scrubDirs is s with the fixture's folders written one way, so a golden holds
+// the same bytes on every run and system: the state folder, the test's own, as
+// /state, and both with '/' between a path's parts.
+func scrubDirs(s string) string {
+	if st := os.Getenv("XDG_STATE_HOME"); st != "" {
+		s = scrubPath(s, st, "/state")
+	}
+	return scrubPath(s, filepath.FromSlash("/data"), "/data")
 }
 
 func bash(cmd string) string { return bashIn("/data/skein/acme/agents/builder-2", cmd) }
