@@ -39,8 +39,9 @@ const EngineFleetQuery = "fleet"
 // "false". The engine answers at once where that is not so any more.
 const EngineKeptQuery = "kept"
 
-// EngineStartWait is how long skein engine start waits, after it has the
-// service manager start the Engine, for its socket to answer "up".
+// EngineStartWait is how long a command waits for the socket of an Engine
+// whose program runs to answer "up": a slow start's time. One the login
+// service starts is given the unit's pause too (ServiceRestart.StartWait).
 const EngineStartWait = 30 * time.Second
 
 // EngineWriteWait is the longest a write through skein-engine's socket may

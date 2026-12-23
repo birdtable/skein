@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -242,6 +243,23 @@ func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 		}
 		if g, w := got.Mode(), want.Mode(); g != w {
 			t.Errorf("%o: the log is %v, want %v", c.mode, g, w)
+		}
+	}
+}
+
+// A start through the unit is waited for longer than the unit's own pause
+// and the Engine's start together, whatever pause the machine sets, and
+// whether the unit the system holds is from before it was set.
+//
+// What it costs when this fails: a restart says the Engine is down while
+// the system is only sitting out the pause.
+func TestAStartIsWaitedForPastTheUnitsPause(t *testing.T) {
+	t.Parallel()
+	older := description(spec.ServiceUnit{}).RestartDelay
+	for _, r := range []spec.ServiceRestart{{}, {Pause: 5 * time.Second}, {Pause: 5 * time.Minute}, {Off: true}} {
+		pause := max(older, description(spec.ServiceUnit{Restart: r}).RestartDelay)
+		if wait := r.StartWait(); older == 0 || wait < pause+spec.EngineStartWait {
+			t.Errorf("%+v: a start is waited for %s, and the unit's pause %s and a start of %s take longer", r, wait, pause, spec.EngineStartWait)
 		}
 	}
 }

@@ -125,3 +125,16 @@ type ServiceRestart struct {
 	Off   bool
 	Pause time.Duration
 }
+
+// ServicePause is the pause before a unit is started again where the
+// machine sets none: one that cannot start retries once a minute.
+const ServicePause = time.Minute
+
+// StartWait is how long a command waits for the Engine once it has the
+// login service start it: the service may sit out the unit's pause first,
+// and the Engine is then given its own start. The pause is never taken for
+// less than ServicePause, since the unit the service holds may be from
+// before the machine set a shorter one.
+func (r ServiceRestart) StartWait() time.Duration {
+	return max(r.Pause, ServicePause) + EngineStartWait
+}
