@@ -83,6 +83,12 @@ func sameWord(a, b osWord) bool {
 	return a.id == b.id && a.word == b.word && a.match == b.match && slices.Equal(a.home, b.home)
 }
 
+// The two matches read of the file itself.
+const (
+	matchFile  = "file"
+	matchBuild = "build"
+)
+
 // osMatch is the pattern of a string that holds word as match says, nil for a match the syntax tree
 // answers and not a string's text, and whether match is known.
 //
@@ -134,7 +140,7 @@ func osMatch(match, word string) (*regexp.Regexp, bool) {
 	case "text":
 		re, err := regexp.Compile(word)
 		return re, err == nil
-	case "file", "build":
+	case matchFile, matchBuild:
 		return anchored(word)
 	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "output", "id":
 		return nil, true
@@ -149,7 +155,7 @@ func anchored(word string) (*regexp.Regexp, bool) {
 }
 
 // texts is whether a row's pattern is asked of the strings a file holds.
-func (w osWord) texts() bool { return w.re != nil && w.match != "file" && w.match != "build" }
+func (w osWord) texts() bool { return w.re != nil && w.match != matchFile && w.match != matchBuild }
 
 // osFile is a parsed file, with its path below the root.
 type osFile struct {
@@ -284,14 +290,14 @@ func each(n int, do func(int)) {
 // packageConsts adds to into the constants file declares outside a function, each by its name.
 func packageConsts(file *ast.File, into map[string]ast.Expr) {
 	for _, d := range file.Decls {
-		if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.CONST {
-			for _, s := range g.Specs {
-				if v, ok := s.(*ast.ValueSpec); ok {
-					for i, id := range v.Names {
-						if i < len(v.Values) {
-							into[id.Name] = v.Values[i]
-						}
-					}
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, s := range g.Specs {
+			if v, ok := s.(*ast.ValueSpec); ok {
+				for i := range min(len(v.Names), len(v.Values)) {
+					into[v.Names[i].Name] = v.Values[i]
 				}
 			}
 		}
@@ -325,10 +331,10 @@ func (r *osReader) byMatch(match, word string, n ast.Node) {
 
 func (r *osReader) read() []osHit {
 	for _, w := range r.table {
-		if w.match == "file" && w.re.MatchString(path.Base(r.rel)) {
+		if w.match == matchFile && w.re.MatchString(path.Base(r.rel)) {
 			r.add(w, r.ast, path.Base(r.rel))
 		}
-		if w.match == "build" {
+		if w.match == matchBuild {
 			for _, tag := range r.tags {
 				if w.re.MatchString(tag) {
 					r.add(w, r.ast, tag)
@@ -336,6 +342,13 @@ func (r *osReader) read() []osHit {
 			}
 		}
 	}
+	r.imports()
+	ast.Inspect(r.ast, r.node)
+	return r.hits
+}
+
+// imports reads what the file imports, whose paths are then no strings of the program's.
+func (r *osReader) imports() {
 	for _, im := range r.ast.Imports {
 		r.skip[im.Path] = true
 		p, err := strconv.Unquote(im.Path.Value)
@@ -348,8 +361,6 @@ func (r *osReader) read() []osHit {
 			}
 		}
 	}
-	ast.Inspect(r.ast, r.node)
-	return r.hits
 }
 
 // node is ast.Inspect's visit: false where a joined string's parts need no second look.
@@ -400,7 +411,7 @@ func (r *osReader) node(n ast.Node) bool {
 // binary reads a comparison, a masked mode and a join. A join of constants is read once, whole, and
 // a word one of the constants it names already holds is that constant's hit and not the join's.
 func (r *osReader) binary(x *ast.BinaryExpr) bool {
-	switch x.Op {
+	switch x.Op { //nolint:exhaustive // no other operator says anything of a system
 	case token.EQL, token.NEQ:
 		r.devNull(x.X)
 		r.devNull(x.Y)

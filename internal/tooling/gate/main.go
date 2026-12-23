@@ -162,7 +162,7 @@ func commands() map[string]command {
 			return tempdirs(".", r[0], r[1:], o, e)
 		}},
 		"oswords": {n(1), func(_ cfg, r []string, o, e *lines) int {
-			if r[0] == "-show" || r[0] == "-write" {
+			if r[0] == "-show" || r[0] == osWriteMode {
 				return oswords(".", "", r[0], os.Stdin, o, e)
 			}
 			return oswords(".", r[0], "", os.Stdin, o, e)

@@ -10,43 +10,38 @@ import (
 // What the scan reads of paths: a separator compared with a fixed one, which is the system's name
 // under another, a home set for one system alone, and a path compared with one written with /.
 
+// object is what a name of one file stands for, as the parser alone tells it: enough here, where a
+// package's own names are looked up by name, and types would take every push far past its limit.
+type object = ast.Object //nolint:staticcheck // SA1019: said above
+
 // A separatorSet is what holds this system's path separator in a package: the variables, constants
 // and parameters it is given to, by object, and the package's own by name, as another file of the
 // package reads them.
 type separatorSet struct {
-	held  map[*ast.Object]bool
+	held  map[*object]bool
 	names map[string]bool
 }
 
 // separators is what holds the separator in files, one package's: each name it is assigned to, then
 // each parameter a call in the package gives it to, a function's or a method's by its name, never one
-// of another package. One step: what a
-// function does with its parameter in a call of its own is not followed.
+// of another package. One step: what a function does with its parameter in a call of its own is not
+// followed.
 func separators(files []osFile) *separatorSet {
-	s := &separatorSet{held: map[*ast.Object]bool{}, names: map[string]bool{}}
+	s := &separatorSet{held: map[*object]bool{}, names: map[string]bool{}}
 	funcs := map[string][]*ast.FuncDecl{}
-	hold := func(id *ast.Ident) {
-		if id.Obj != nil {
-			s.held[id.Obj] = true
-		}
-	}
 	for _, f := range files {
 		ast.Inspect(f.ast, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.FuncDecl:
 				funcs[x.Name.Name] = append(funcs[x.Name.Name], x)
 			case *ast.AssignStmt:
-				for i, l := range x.Lhs {
-					if id, ok := l.(*ast.Ident); ok && len(x.Lhs) == len(x.Rhs) && s.is(f, x.Rhs[i]) {
-						hold(id)
-					}
-				}
+				s.assigned(f, x.Lhs, x.Rhs)
 			case *ast.ValueSpec:
+				names := make([]ast.Expr, len(x.Names))
 				for i, id := range x.Names {
-					if i < len(x.Values) && s.is(f, x.Values[i]) {
-						hold(id)
-					}
+					names[i] = id
 				}
+				s.assigned(f, names, x.Values)
 			}
 			return true
 		})
@@ -60,24 +55,54 @@ func separators(files []osFile) *separatorSet {
 	for _, f := range files {
 		ast.Inspect(f.ast, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
-				for i, a := range call.Args {
-					if s.is(f, a) {
-						_, method := call.Fun.(*ast.SelectorExpr)
-						for _, fn := range funcs[calledName(call)] {
-							if p := param(fn, i); p != nil && f.named(call.Fun) == "" && method == (fn.Recv != nil) {
-								given = append(given, p)
-							}
-						}
-					}
-				}
+				given = append(given, s.given(f, call, funcs[calledName(call)])...)
 			}
 			return true
 		})
 	}
 	for _, p := range given { // only now, so a parameter gives nothing on
-		hold(p)
+		s.hold(p)
 	}
 	return s
+}
+
+func (s *separatorSet) hold(id *ast.Ident) {
+	if id.Obj != nil {
+		s.held[id.Obj] = true
+	}
+}
+
+// assigned holds each of names whose value, one each, is the separator.
+func (s *separatorSet) assigned(f osFile, names, values []ast.Expr) {
+	if len(names) != len(values) {
+		return
+	}
+	for i, l := range names {
+		if id, ok := l.(*ast.Ident); ok && s.is(f, values[i]) {
+			s.hold(id)
+		}
+	}
+}
+
+// given is the parameters of funcs, the package's functions of the name call calls, that call hands
+// the separator to.
+func (s *separatorSet) given(f osFile, call *ast.CallExpr, funcs []*ast.FuncDecl) []*ast.Ident {
+	_, method := call.Fun.(*ast.SelectorExpr)
+	if f.named(call.Fun) != "" {
+		return nil // another package's
+	}
+	var out []*ast.Ident
+	for i, a := range call.Args {
+		if !s.is(f, a) {
+			continue
+		}
+		for _, fn := range funcs {
+			if p := param(fn, i); p != nil && method == (fn.Recv != nil) {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
 
 // is whether e is the separator in f: filepath's or os's, one a name holds, or either converted, as

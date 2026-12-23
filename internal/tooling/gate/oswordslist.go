@@ -181,31 +181,7 @@ func (g osGate) rises(base osGate, found, counted map[osKey][]osHit, git osChang
 			waits[w.word] = true
 		}
 	}
-	held, lost := map[osKey]int{}, map[osKey]int{}
-	for _, r := range base.tests {
-		held[r.key] = r.count
-	}
-	for _, r := range base.rows {
-		held[r.key], lost[r.key] = r.count, r.count-len(counted[r.key])
-	}
-	for _, from := range git.moved { // its rows are the new path's
-		maps.DeleteFunc(lost, func(k osKey, _ int) bool { return k.file == from })
-	}
-	over := map[string]map[osKey]int{} // by file, what each of its rows is above the base's
-	for _, r := range slices.Concat(g.rows, g.tests) {
-		n, was := len(counted[r.key]), held[r.key]
-		if git.added[r.key.file] {
-			n = len(found[r.key])
-		} else if from := git.moved[r.key.file]; from != "" {
-			was = held[osKey{from, r.key.id}]
-		}
-		if n > was {
-			if over[r.key.file] == nil {
-				over[r.key.file] = map[osKey]int{}
-			}
-			over[r.key.file][r.key] = n - was
-		}
-	}
+	over, lost := g.over(base, found, counted, git)
 	var out []string
 	for _, f := range slices.Sorted(maps.Keys(over)) {
 		if git.added[f] {
@@ -220,6 +196,38 @@ func (g osGate) rises(base osGate, found, counted map[osKey][]osHit, git osChang
 		}
 	}
 	return out
+}
+
+// over is, by file, what each row of g is above what the base's lists allow it, and what each row of
+// a product file that stands has lost since.
+func (g osGate) over(base osGate, found, counted map[osKey][]osHit, git osChanges) (over map[string]map[osKey]int, lost map[osKey]int) {
+	held := map[osKey]int{}
+	lost = map[osKey]int{}
+	for _, r := range base.tests {
+		held[r.key] = r.count
+	}
+	for _, r := range base.rows {
+		held[r.key], lost[r.key] = r.count, r.count-len(counted[r.key])
+	}
+	for _, from := range git.moved { // its rows are the new path's
+		maps.DeleteFunc(lost, func(k osKey, _ int) bool { return k.file == from })
+	}
+	over = map[string]map[osKey]int{}
+	for _, r := range slices.Concat(g.rows, g.tests) {
+		n, was := len(counted[r.key]), held[r.key]
+		if git.added[r.key.file] {
+			n = len(found[r.key])
+		} else if from := git.moved[r.key.file]; from != "" {
+			was = held[osKey{from, r.key.id}]
+		}
+		if n > was {
+			if over[r.key.file] == nil {
+				over[r.key.file] = map[osKey]int{}
+			}
+			over[r.key.file][r.key] = n - was
+		}
+	}
+	return over, lost
 }
 
 // splitOff is whether one file of f's folder, or of one above it, lost all that f's rows are over,
@@ -317,6 +325,9 @@ const (
 	osChangesFile = "gate/os-changes.txt" // git's, in the base's folder alone
 )
 
+// osWriteMode is the argument that has the lists written and not judged.
+const osWriteMode = "-write"
+
 // osBase is where the merge base's folder dir holds the file named name.
 func osBase(dir, name string) string { return filepath.Join(dir, "base-"+path.Base(name)) }
 
@@ -373,7 +384,7 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 			}
 		}
 		return 0
-	case "-write":
+	case osWriteMode:
 		return osWrite(root, g, osFound(hits), o, e)
 	}
 	found := osFound(hits)
@@ -383,28 +394,11 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 			bad = append(bad, r.key.String()+" has a row of 0 and the file is gone: take the row off")
 		}
 	}
-	was, has, err := osGateAt(base, true)
+	rose, held, err := g.heldTo(base, found, files, read)
 	if err != nil {
-		return fail(fmt.Errorf("at the merge base: %w", err))
+		return fail(err)
 	}
-	held := "each held to the merge base"
-	if has {
-		changes, err := osChanged(osBase(base, osChangesFile))
-		if err != nil {
-			return fail(err)
-		}
-		counted := found
-		if !slices.EqualFunc(was.table, g.table, sameWord) {
-			old, err := osScan(was.table, files, read)
-			if err != nil {
-				return fail(err)
-			}
-			counted = osFound(old)
-		}
-		bad = append(bad, g.rises(was, found, counted, changes)...)
-	} else {
-		held = "the merge base has no list yet, so none is held to it"
-	}
+	bad = append(bad, rose...)
 	for _, b := range bad {
 		o.f("oswords: %s\n", b)
 	}
@@ -414,6 +408,31 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 	}
 	o.f("oswords: %d Go files read; %d rows and %d test files' counts are exact, %s; %d places it can't see are listed\n", len(files), len(g.rows), len(g.tests), held, len(g.unseen))
 	return 0
+}
+
+// heldTo is what of g, found in files, the lists in the merge base's folder dir do not allow, and in
+// words what they were held to.
+func (g osGate) heldTo(dir string, found map[osKey][]osHit, files []string, read func(string) ([]byte, error)) (bad []string, words string, err error) {
+	was, has, err := osGateAt(dir, true)
+	if err != nil {
+		return nil, "", fmt.Errorf("at the merge base: %w", err)
+	}
+	if !has {
+		return nil, "the merge base has no list yet, so none is held to it", nil
+	}
+	changes, err := osChanged(osBase(dir, osChangesFile))
+	if err != nil {
+		return nil, "", err
+	}
+	counted := found
+	if !slices.EqualFunc(was.table, g.table, sameWord) {
+		old, err := osScan(was.table, files, read)
+		if err != nil {
+			return nil, "", err
+		}
+		counted = osFound(old)
+	}
+	return g.rises(was, found, counted, changes), "each held to the merge base", nil
 }
 
 // osWrite writes the two lists' counts again from found, each list's # lines as they were, and says
@@ -433,23 +452,21 @@ func osWrite(root string, g osGate, found map[osKey][]osHit, o, e *lines) int {
 		head, _ := listHead(old)
 		b.WriteString(head)
 	}
-	keys := map[osKey][]osHit{}
+	list, tests := text[osListFile], text[osTestsFile]
+	keys, unseen := map[osKey][]osHit{}, map[osKey]string{}
 	maps.Copy(keys, found)
 	for _, r := range g.unseen {
 		keys[r.key] = found[r.key]
+		unseen[r.key] += r.key.file + " " + r.key.id + " 0 " + r.rest + "\n"
 	}
 	for _, k := range sortedKeys(keys) {
-		for _, r := range g.unseen {
-			if r.key == k {
-				text[osListFile].WriteString(k.file + " " + k.id + " 0 " + r.rest + "\n")
-			}
-		}
+		list.WriteString(unseen[k])
 		if len(found[k]) == 0 {
 			continue
 		}
 		n := strconv.Itoa(len(found[k]))
 		if k.id == "" {
-			text[osTestsFile].WriteString(n + " " + k.file + "\n")
+			tests.WriteString(n + " " + k.file + "\n")
 			continue
 		}
 		words, ok := rest[k]
@@ -457,7 +474,7 @@ func osWrite(root string, g osGate, found map[osKey][]osHit, o, e *lines) int {
 			o.f("oswords: %s is a new row: write what removes it in %s, or take the word out of the file\n", k, osListFile)
 			words = "-"
 		}
-		text[osListFile].WriteString(k.file + " " + k.id + " " + n + " " + words + "\n")
+		list.WriteString(k.file + " " + k.id + " " + n + " " + words + "\n")
 	}
 	for name, b := range text {
 		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(b.String()), 0o644); err != nil { //nolint:gosec // a tracked file of the clone's, read by everyone
