@@ -44,7 +44,6 @@ internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a pe
 internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - go-proc says whether a child's umask can be narrowed here
 internal/adapters/machine/screen.go prog-ioreg 1 - go-proc says whether a person is at the screen
 internal/adapters/machine/screen.go prog-lsappinfo 1 - go-proc says whether a person is at the screen
-internal/adapters/machine/trusted.go prog-icacls 1 - go-files' trust and appdirs.Volume answer it
 internal/adapters/proc/args.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/runtime/claude/envfile.go code-separator 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/adapters/runtime/claude/floor.go code-drive 1 - stays: Claude Code's documented managed settings folders
