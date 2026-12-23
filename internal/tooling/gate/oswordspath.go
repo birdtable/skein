@@ -18,60 +18,62 @@ type separatorSet struct {
 	names map[string]bool
 }
 
-// separators is what holds the separator in files, one package's. A function's parameter holds it
-// where a call in the package hands it over, by the function's name, so a comparison two calls down
-// is seen: findings(path, filepath.Separator), and sep == '\\' in what findings calls.
+// separators is what holds the separator in files, one package's: each name it is assigned to, then
+// each parameter a call in the package gives it to, by the function's name. One step: what a
+// function does with its parameter in a call of its own is not followed.
 func separators(files []osFile) *separatorSet {
 	s := &separatorSet{held: map[*ast.Object]bool{}, names: map[string]bool{}}
 	funcs := map[string][]*ast.FuncDecl{}
+	hold := func(id *ast.Ident) {
+		if id.Obj != nil {
+			s.held[id.Obj] = true
+		}
+	}
 	for _, f := range files {
-		for _, d := range f.ast.Decls {
-			if fn, ok := d.(*ast.FuncDecl); ok {
-				funcs[fn.Name.Name] = append(funcs[fn.Name.Name], fn)
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.FuncDecl:
+				funcs[x.Name.Name] = append(funcs[x.Name.Name], x)
+			case *ast.AssignStmt:
+				for i, l := range x.Lhs {
+					if id, ok := l.(*ast.Ident); ok && len(x.Lhs) == len(x.Rhs) && s.is(f, x.Rhs[i]) {
+						hold(id)
+					}
+				}
+			case *ast.ValueSpec:
+				for i, id := range x.Names {
+					if i < len(x.Values) && s.is(f, x.Values[i]) {
+						hold(id)
+					}
+				}
+			}
+			return true
+		})
+		for name, o := range f.ast.Scope.Objects {
+			if s.held[o] {
+				s.names[name] = true
 			}
 		}
 	}
-	for grew := true; grew; {
-		grew = false
-		hold := func(id *ast.Ident) {
-			if id.Obj != nil && !s.held[id.Obj] {
-				s.held[id.Obj], grew = true, true
-			}
-		}
-		for _, f := range files {
-			ast.Inspect(f.ast, func(n ast.Node) bool {
-				switch x := n.(type) {
-				case *ast.CallExpr:
-					for i, a := range x.Args {
-						if s.is(f, a) {
-							for _, fn := range funcs[calledName(x)] {
-								if p := param(fn, i); p != nil {
-									hold(p)
-								}
+	var given []*ast.Ident
+	for _, f := range files {
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				for i, a := range call.Args {
+					if s.is(f, a) {
+						for _, fn := range funcs[calledName(call)] {
+							if p := param(fn, i); p != nil {
+								given = append(given, p)
 							}
 						}
 					}
-				case *ast.AssignStmt:
-					for i, l := range x.Lhs {
-						if id, ok := l.(*ast.Ident); ok && len(x.Lhs) == len(x.Rhs) && s.is(f, x.Rhs[i]) {
-							hold(id)
-						}
-					}
-				case *ast.ValueSpec:
-					for i, id := range x.Names {
-						if i < len(x.Values) && s.is(f, x.Values[i]) {
-							hold(id)
-						}
-					}
-				}
-				return true
-			})
-			for name, o := range f.ast.Scope.Objects {
-				if s.held[o] {
-					s.names[name] = true
 				}
 			}
-		}
+			return true
+		})
+	}
+	for _, p := range given { // only now, so a parameter gives nothing on
+		hold(p)
 	}
 	return s
 }
@@ -160,27 +162,26 @@ func (r *osReader) separatorSwitch(x *ast.SwitchStmt) {
 	}
 }
 
-// homeAlone adds a hit where fn sets HOME for the process and not USERPROFILE, which Windows reads:
-// there the code under test keeps the home of whoever runs it.
+// homeAlone adds a hit where fn sets a home's variable for the process and not its twin, which the
+// other system reads: there the code under test keeps the home of whoever runs it. The table's row
+// names the two.
 func (r *osReader) homeAlone(fn *ast.FuncDecl) {
 	if fn.Body == nil || !r.test() {
 		return
 	}
-	var home ast.Node
-	twin := false
+	set := map[string]ast.Node{}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		if call, ok := n.(*ast.CallExpr); ok && calledName(call) == "Setenv" && len(call.Args) == 2 {
-			switch s, _ := r.fold(call.Args[0], nil); s {
-			case "HOME":
-				home = call
-			case "USERPROFILE":
-				twin = true
+			if s, ok := r.fold(call.Args[0], nil); ok {
+				set[s] = call
 			}
 		}
 		return true
 	})
-	if home != nil && !twin {
-		r.byMatch("home", "HOME", home)
+	for _, w := range r.table {
+		if home, twin, ok := strings.Cut(w.word, " "); ok && w.match == "home" && set[home] != nil && set[twin] == nil {
+			r.add(w, set[home], home)
+		}
 	}
 }
 

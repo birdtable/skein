@@ -1,0 +1,111 @@
+-- p/a_test.go | env-HOME test-home | HOME alone
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	t.Setenv("HOME", d)
+}
+-- p/a_test.go | env-HOME env-USERPROFILE | HOME and its twin
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	t.Setenv("HOME", d)
+	t.Setenv("USERPROFILE", d)
+}
+-- p/a.go | env-HOME | HOME alone in no test
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	t.Setenv("HOME", d)
+}
+-- p/a_test.go | test-slash | a folder's end
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	_ = strings.HasSuffix(o.WatchPaths[0], "agents/builder-2/wake")
+}
+-- p/a_test.go | test-slash | what filepath gave
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	_ = filepath.Join(a, b) != "docs/x.md"
+}
+-- p/a_test.go | - | the path turned over
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	_ = strings.HasSuffix(filepath.ToSlash(o.WatchPaths[0]), "agents/builder-2/wake")
+}
+-- p/a_test.go | - | the text turned over
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	_ = o.Path == filepath.FromSlash("agents/builder-2")
+}
+-- p/a_test.go | - | a URL's path
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	_ = r.URL.Path == "/v1/metrics"
+}
+-- p/a_test.go | - | a name of no path
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	_ = o.Repo == "me/acme"
+}
+-- p/a.go | - | a path compared in no test
+package p
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func f() {
+	_ = filepath.Join(a, b) != "docs/x.md"
+}

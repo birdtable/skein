@@ -6,6 +6,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -111,6 +112,10 @@ func osFound(found map[string][]osHit) map[osKey][]osHit {
 	return out
 }
 
+// osTestSetUp is what a test uses in place of a system's words, said under a refused test file.
+const osTestSetUp = "\n    in a test: clitest's environment for a run of skein, enginetest for one with an Engine, isolate.Home for a home, " +
+	"and testdata for a path or a line that is only read"
+
 // problems is what is wrong with the tree, found, under g's lists: a hit with no row, a count above
 // its row or below it, a row given twice and a row nothing needs.
 func (g osGate) problems(found map[osKey][]osHit) []string {
@@ -135,6 +140,9 @@ func (g osGate) problems(found map[osKey][]osHit) []string {
 				w := words[h.id]
 				fmt.Fprintf(&b, "\n    line %d, %s %q: %s. Use %s", h.line, h.id, clipped(h.text), w.why, w.use)
 			}
+			if k.id == "" {
+				b.WriteString(osTestSetUp)
+			}
 			out = append(out, b.String())
 		}
 		if len(hits) < row {
@@ -150,40 +158,62 @@ func (g osGate) problems(found map[osKey][]osHit) []string {
 }
 
 // rises is each row of g that base, the lists at the merge base, does not cover: a new one, or a
-// count that grew. A word that is new to the table, or that looks for more than it did, brings its
-// rows with it, and so do the tests' counts then. A file that moved takes the rows of files that are
-// gone, by word and never more than they held.
-func (g osGate) rises(base osGate) []string {
-	was := map[string]osWord{}
+// count that grew. found is the tree's hits, and files its Go files. Four things may still bring a
+// row:
+//
+//   - a word that is new to the table, or that looks for more than it did, and then the tests' counts;
+//   - a file that moved: a path with no row before takes those of files that are gone from the tree;
+//   - a file that was split: it takes what a file of its folder lost, so the two together never rise;
+//   - a new test file whose every hit is a word the table lets wait (match id).
+func (g osGate) rises(base osGate, found map[osKey][]osHit, files []string) []string {
+	was, grew, waits := map[string]osWord{}, map[string]bool{}, map[string]bool{}
 	for _, w := range base.table {
 		was[w.id] = w
 	}
-	grew := map[string]bool{}
 	for _, w := range g.table {
 		if b := was[w.id]; b.word != w.word || b.match != w.match || !slices.Equal(b.home, w.home) {
 			grew[w.id], grew[""] = true, true
 		}
+		if w.match == "id" {
+			waits[w.word] = true
+		}
 	}
-	now := map[string]bool{}
-	for _, r := range slices.Concat(g.rows, g.tests) {
-		now[r.key.file] = true
+	tree, now := map[string]bool{}, map[osKey]int{}
+	for _, f := range files {
+		tree[f] = true
 	}
-	held, gone := map[osKey]int{}, map[string]int{}
+	rows := slices.Concat(g.rows, g.tests)
+	for _, r := range rows {
+		now[r.key] = r.count
+	}
+	held, before := map[osKey]int{}, map[string]bool{}
+	gone, lost := map[string]int{}, map[osKey]int{} // by word; by folder and word
 	for _, r := range slices.Concat(base.rows, base.tests) {
-		held[r.key] = r.count
-		if !now[r.key.file] {
+		held[r.key], before[r.key.file] = r.count, true
+		if !tree[r.key.file] {
 			gone[r.key.id] += r.count
+		} else if fell := r.count - now[r.key]; fell > 0 {
+			lost[osKey{path.Dir(r.key.file), r.key.id}] += fell
 		}
 	}
 	var out []string
-	for _, r := range slices.Concat(g.rows, g.tests) {
+	for _, r := range rows {
 		over := r.count - held[r.key]
 		if over <= 0 || grew[r.key.id] {
 			continue
 		}
-		if held[r.key] == 0 && gone[r.key.id] >= over {
-			gone[r.key.id] -= over
-			continue
+		if !before[r.key.file] {
+			from := osKey{path.Dir(r.key.file), r.key.id}
+			taken := min(over, gone[r.key.id])
+			gone[r.key.id] -= taken
+			split := min(over-taken, lost[from])
+			lost[from] -= split
+			if over -= taken + split; over == 0 {
+				continue
+			}
+			if r.key.id == "" && !slices.ContainsFunc(found[r.key], func(h osHit) bool { return !waits[h.id] }) {
+				continue
+			}
 		}
 		out = append(out, fmt.Sprintf("%s: its row says %d and the list at the merge base %d: the list only falls", r.key, r.count, held[r.key]))
 	}
@@ -281,14 +311,15 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 	case "-write":
 		return osWrite(root, g, osFound(hits), o, e)
 	}
-	bad := g.problems(osFound(hits))
+	found := osFound(hits)
+	bad := g.problems(found)
 	was, has, err := osGateAt(base)
 	if err != nil {
 		return fail(fmt.Errorf("at the merge base: %w", err))
 	}
 	held := "each held to the merge base"
 	if has {
-		bad = append(bad, g.rises(was)...)
+		bad = append(bad, g.rises(was, found, files)...)
 	} else {
 		held = "the merge base has no list yet, so none is held to it"
 	}

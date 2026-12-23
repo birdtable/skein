@@ -18,7 +18,6 @@ internal/adapters/git/git.go code-mode 1 - stays: a copy keeps the file's own pe
 internal/adapters/gitread/env.go env-HOME 2 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/gitread/hooks.go code-mode 1 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/gitread/hooks.go code-octal 1 - go-proc's proc.OnPath answers whether a program is on a PATH
-internal/adapters/gitread/hooks.go code-separator 2 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/gitread/hooks.go end-bat 1 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/gitread/hooks.go end-cmd 1 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/gitread/hooks.go end-exe 1 - go-proc's proc.OnPath answers whether a program is on a PATH

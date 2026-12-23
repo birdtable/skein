@@ -1,0 +1,156 @@
+-- p/a.go | code-separator | compared with a fixed one
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var v = filepath.Separator == '\\'
+-- p/a.go | code-separator | the other way round, os's
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var v = '/' != os.PathSeparator
+-- p/a.go | code-separator | as a string
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var v = string(filepath.Separator) == "/"
+-- p/a.go | code-separator code-separator | in a switch, a hit a case
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f() int {
+	switch filepath.Separator {
+	case '/':
+		return 1
+	case '\\':
+		return 2
+	}
+	return 0
+}
+-- p/a.go | code-separator | through a variable
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f() bool { sep := filepath.Separator; return sep == '/' }
+-- p/a.go | code-separator | with a constant
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+const back = '\\'
+
+var v = os.PathSeparator == back
+-- p/a.go | code-separator | given to a parameter
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f() bool { return g(1, filepath.Separator) }
+
+func g(n int, sep rune) bool { return sep == '/' }
+-- p/a.go | - | handed on by a parameter, which is not followed
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f() bool { return g(filepath.Separator) }
+
+func g(sep rune) bool { return h(sep) }
+
+func h(sep rune) bool { return sep == '/' }
+-- p/a.go | - | splits
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f(p string) []string { return strings.Split(p, string(filepath.Separator)) }
+-- p/a.go | - | joins
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f(a, b string) string { return a + string(os.PathSeparator) + b }
+-- p/a.go | - | trims
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f(a string) string { return strings.TrimSuffix(a, string(filepath.Separator)) }
+-- p/a.go | - | is looked for
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f(p string) bool { return strings.ContainsRune(p, filepath.Separator) }
+-- p/a.go | - | is compared with a byte of a path
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f(p string) bool { return p[0] == filepath.Separator }
+-- p/a.go | - | a parameter nobody gives it to
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f(sep rune) bool { return sep == '/' }

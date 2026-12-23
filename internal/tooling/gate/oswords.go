@@ -95,8 +95,9 @@ func osTable(text []byte) ([]osWord, error) {
 //	name      it names the word
 //	mode      it asks a file's mode for its bits
 //	octal     it writes an octal number where no permission is asked for
-//	home      a function sets the word and not the word's twin, Windows's (homeAlone)
-//	slash     it compares a path with one written with / (slashPath)
+//	home      a test sets the first of the row's two variables and not the second (homeAlone)
+//	slash     a test compares a path with one written with / (slashPath)
+//	id        no hit of its own: the word is an id that a new test file may still be listed with
 func osMatch(match, word string) (*regexp.Regexp, bool) {
 	q := regexp.QuoteMeta(word)
 	name := q
@@ -119,7 +120,7 @@ func osMatch(match, word string) (*regexp.Regexp, bool) {
 		return re, err == nil
 	case "file", "build":
 		return anchored(word)
-	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash":
+	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "id":
 		return nil, true
 	}
 	return nil, false
