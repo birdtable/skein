@@ -10,6 +10,7 @@ import (
 // upFlagRows are up's refusals, each through the binary with its exit code and
 // words (7.7 rule 12, R1). None needs a roster: up refuses these before it
 // opens one, so a row that starts to read the roster first reds on exit code.
+// The --json row is the one that looks for a roster, and there is none.
 var upFlagRows = []flagRow{
 	{name: "up --watch alone needs --apply", args: []string{"up", "--watch"}, flags: []string{"--watch"},
 		code: ending.Code(ending.Usage), stderr: []string{"--watch applies each round, so it needs --apply"}},
@@ -19,8 +20,8 @@ var upFlagRows = []flagRow{
 		code: ending.Code(ending.Usage), stderr: watchNeeds("--account")},
 	{name: "up --watch-binary takes only this", args: []string{"up", "--watch-binary=x"}, flags: []string{"--watch-binary"},
 		code: ending.Code(ending.Usage), stderr: []string{"--watch-binary=x: the one value is this"}},
-	{name: "up --json is a dry run's form", args: []string{"up", "--json", "--apply"}, flags: []string{"--json", "--apply"},
-		code: ending.Code(ending.Usage), stderr: []string{"--json is the plan's form"}},
+	{name: "up --json with --apply answers what came of it", args: []string{"up", "--json", "--apply"}, flags: []string{"--json", "--apply"},
+		code: ending.Code(ending.NotReady), stdout: []string{`"agents": []`, `"word": "not ready"`}, stderr: []string{"no skein.toml in"}},
 	{name: "up --past-limit is a person's, not an agent's", args: []string{"up", "--past-limit"}, flags: []string{"--past-limit"},
 		env: map[string]string{"SKEIN_AGENT": "builder-2"}, code: ending.Code(ending.Refused), stdout: []string{"--past-limit is a person's to give, and builder-2 is an agent"}},
 }

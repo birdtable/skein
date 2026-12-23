@@ -1,17 +1,18 @@
-//go:build machine
-
 package tui
 
 import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/go-console/uitest"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 func screenHas(want string) func(string, time.Duration) bool {
@@ -58,10 +59,10 @@ func TestPtyLeavesTheTerminalAsFound(t *testing.T) {
 	t.Parallel()
 	sh, err := exec.LookPath("sh")
 	if err != nil {
-		t.Skip("no sh to run the app in: ", err)
+		t.Skip("no sh to run the app in: ", err) //nolint:forbidigo // tests.admission.5: the case reads the terminal through a shell, which a system may not have
 	}
 	if _, err := exec.LookPath("stty"); err != nil {
-		t.Skip("no stty to read the terminal with: ", err)
+		t.Skip("no stty to read the terminal with: ", err) //nolint:forbidigo // tests.admission.5: stty is what reads the terminal the app left
 	}
 	for _, c := range []struct {
 		name, quit string
@@ -81,6 +82,10 @@ func TestPtyLeavesTheTerminalAsFound(t *testing.T) {
 			if c.signal {
 				cmd.Env = append(cmd.Env, signalEnv+"=1")
 			}
+			// a race's report is drawn on the alternate screen and goes with
+			// it, so the race detector writes it to a file
+			races := filepath.Join(isolate.TempDir(t), "race")
+			cmd.Env = append(cmd.Env, "GORACE=log_path="+filepath.ToSlash(races))
 			p, err := uitest.StartPty(ctx, cmd, 80, 24, false)
 			if err != nil {
 				t.Fatal(err)
@@ -101,12 +106,26 @@ func TestPtyLeavesTheTerminalAsFound(t *testing.T) {
 			if !ok {
 				t.Fatalf("the shell did not get the terminal back:\n%s", s)
 			}
+			if c.signal && strings.Contains(p.Scrollback()+p.Screen(), noSignal) {
+				t.Skip("this system sends a process no interrupt:\n", s) //nolint:forbidigo // tests.admission.5: Windows sends a process no interrupt, so there is none to restore the terminal after
+			}
 			if code := p.Wait(); code != 0 {
 				t.Fatalf("the shell ended %d, want 0:\n%s", code, s)
 			}
 			after := p.Scrollback() + "\n" + p.Screen()
 			if !strings.Contains(after, "exit 0") {
 				t.Errorf("the app did not end 0:\n%s", after)
+				logs, err := filepath.Glob(races + ".*")
+				if err != nil {
+					t.Error(err)
+				}
+				for _, l := range logs {
+					report, err := os.ReadFile(l)
+					if err != nil {
+						t.Error(err)
+					}
+					t.Logf("%s", report)
+				}
 			}
 			for _, stray := range []string{"^[", "[A", "[B", "2026", "$y", "\x1b"} {
 				if strings.Contains(after, stray) {

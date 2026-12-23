@@ -25,7 +25,7 @@ import (
 // EngineWorkerOptions are engine worker's flags: the fleet's roster by its
 // full path, the file its rounds' lines go to, and when the Engine stopped by
 // itself where this worker is the fleet's first since, "" else (restedAt).
-type EngineWorkerOptions struct{ Fleet, Log, RestedAt string }
+type EngineWorkerOptions struct{ Roster, Log, RestedAt string }
 
 // EngineWorker is skein engine worker: the fleet's Commands, each answered,
 // and while the Engine keeps the fleet its rounds, a round now and one on
@@ -48,7 +48,7 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	}
 	cost := workerRounds(fl)
 	fl.WatchLog, fl.Rows = o.Log, workerRows(ctx, fl, cost)
-	return withCommands(ctx, fl, o.Fleet, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
+	return withCommands(ctx, fl, o.Roster, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
 }
 
 // LoopRounds is what the rounds and the Commands of fleet's loop inside the
@@ -67,7 +67,7 @@ var LoopRounds func(fleet string, made *engine.Rounds) *engine.Rounds //nolint:g
 // allocations among them, is every fleet's (LoopRounds). It returns nil once
 // ctx ended, and otherwise why the loop did not run on.
 func FleetLoop(ctx context.Context, f spec.Fleet) error {
-	fl, code := workerFleet(ctx, EngineWorkerOptions{Fleet: f.File})
+	fl, code := workerFleet(ctx, EngineWorkerOptions{Roster: f.File})
 	if fl == nil {
 		return fmt.Errorf("the fleet at %s could not be opened: exit %d", f.File, code)
 	}
@@ -102,8 +102,8 @@ func workerFleet(ctx context.Context, o EngineWorkerOptions) (*crew, int) {
 	if con.DryRun() {
 		return nil, ending.As(ending.Usage, ui.Die("the Engine's worker applies each round's plan, so it runs with --apply, as the Engine starts it; %s shows one round's plan", names.Expand(names.Tool+" {up}")))
 	}
-	if o.Fleet == "" || !filepath.IsAbs(o.Fleet) {
-		return nil, ending.As(ending.Usage, ui.Die("--fleet is the fleet's skein.toml by its full path, not %q", o.Fleet))
+	if o.Roster == "" || !filepath.IsAbs(o.Roster) {
+		return nil, ending.As(ending.Usage, ui.Die("--roster is the fleet's skein.toml by its full path, not %q", o.Roster))
 	}
-	return startFleet(ctx, o.Fleet)
+	return startFleet(ctx, o.Roster)
 }

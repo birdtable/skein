@@ -90,8 +90,8 @@ func fileLinesAreConfigShows(t *testing.T) {
 	if len(got) < 20 {
 		t.Errorf("%d keys read from acme's roster: the oracle holds nothing", len(got))
 	}
-	if v, ok := doc.Lookup("project"); !ok || v.Kind != spec.ValueString || v.Str != "acme" || v.Line != 3 {
-		t.Errorf("project is %+v (%v)", v, ok)
+	if v, ok := doc.Lookup("fleet"); !ok || v.Kind != spec.ValueString || v.Str != "acme" || v.Line != 3 {
+		t.Errorf("fleet is %+v (%v)", v, ok)
 	}
 	if v, ok := doc.Lookup("cap"); !ok || v.Kind != spec.ValueInt || v.Int != 12 {
 		t.Errorf("cap is %+v (%v)", v, ok)

@@ -11,7 +11,7 @@ import (
 // localLaunchers are the launchers of this machine [launcher] may name over
 // the roster's: the roster's own list, which this package can't import, and a
 // test holds the two equal.
-func localLaunchers() []string { return []string{"tmux", "superset", "claude"} }
+func localLaunchers() []string { return []string{"tmux", "superset", "orca", "claude"} }
 
 // MachineLauncher is the launcher of this machine [launcher] names over the
 // roster's, "" where it names none. ssh is none: no start runs over it.

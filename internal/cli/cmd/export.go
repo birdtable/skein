@@ -125,10 +125,10 @@ func exported(ctx context.Context, d paths.Dirs, fleet, name string) int {
 	}
 	made, err := EngineExports(d.State).Export(ctx, fleet, name)
 	if errors.Is(err, spec.ErrEngineDown) {
-		return ending.As(ending.Failed, ui.Die("skein-engine does not answer, and the database is open to it alone, so nothing is exported: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("skein-engine does not answer, and the database is open to it alone, so nothing is exported: %v", err)))
 	}
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("the export was not made: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the export was not made: %v", err)))
 	}
 	var rows int64
 	for _, t := range made.Tables {

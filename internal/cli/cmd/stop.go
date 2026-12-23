@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -71,7 +72,7 @@ func Stop(o StopOptions) int {
 	case o.All && o.Team != "":
 		return ending.As(ending.Usage, ui.Die("stop takes --all or --team, not both"))
 	case o.Name == "" && !o.All && o.Team == "":
-		return ending.As(ending.Usage, ui.Die("stop needs an agent's name, --all or --team <team>"))
+		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("stop needs an agent's name, --all or --team <team>")))
 	case o.All || o.Team != "":
 		return StopFleet(o)
 	}
@@ -119,6 +120,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	switch step {
 	case stopGone:
 		say(true)
+		ui.AddOutcome(a.Name, ui.ResultStopped, "") // a dry run's too: there is nothing to do
 		return ui.End(ui.Done(a.Name + " is not running"))
 	case stopOutside:
 		say(false)
@@ -168,7 +170,11 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	case out.Closed:
 		return ui.End(ui.Done(a.Name + " is closed: " + loop.EndedWords))
 	case out.Code == ending.Code(ending.Refused):
-		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why))))
+		e := ui.Refused(fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why))
+		if out.Unsaved {
+			e = e.Because(reasons.CauseUnsavedWork)
+		}
+		return ending.As(ending.Refused, ui.End(e))
 	}
 	return out.Code
 }

@@ -163,7 +163,7 @@ func TestLineNamesTheReplacement(t *testing.T) {
 		{Flag, "init --project", "skein init --project: now skein init --name"},
 		{Flag, "--apply", "skein --apply: refused from v0.7, a command acts, and -n previews"},
 		{Env, "SKEIN_PROJECT", "SKEIN_PROJECT: now SKEIN_FLEET"},
-		{Key, "project", "skein.toml's project: now fleet"},
+		{Key, "project", "skein.toml's project: now fleet, refused from v0.7"},
 	}
 	for _, c := range cases {
 		r, ok := Find(c.kind, c.old)

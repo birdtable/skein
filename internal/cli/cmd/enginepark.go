@@ -17,19 +17,17 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// parkFirst, where park, parks the running agents of fleets, listed
+// parkFirst parks the running agents of fleets, listed
 // above the stop as they come before it: 0 once each is parked, or on a dry run once
-// each could be, and 0 without park; otherwise what was refused has been
+// each could be; otherwise what was refused has been
 // said, and nothing was stopped.
-func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
-	if !park {
-		return 0
-	}
+func parkFirst(ctx context.Context, fleets []spec.EngineFleet) int {
 	type held struct{ file, name, fleet string }
 	var parks []held
 	var refused []string
@@ -38,31 +36,46 @@ func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
 		if fl == nil {
 			return code
 		}
-		if fl.read(ctx); fl.World.Unread != "" {
-			return ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread))
+		if fl.read(ctx); fl.World.Unread+fl.World.NoList != "" {
+			return ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread+fl.World.NoList))
 		}
-		for _, a := range fl.Agents {
-			if !fl.World.Observed[a.Name].Held {
-				continue // leftOpen's
-			}
-			if why := fl.Unparkable(a); why != "" {
-				refused = append(refused, why)
-				continue
-			}
-			parks = append(parks, held{f.File, a.Name, f.Name})
+		idle, why := parkable(fl)
+		for _, name := range idle {
+			parks = append(parks, held{f.File, name, f.Name})
 		}
-		refused = append(refused, leftOpen(fl)...)
+		refused = append(append(refused, why...), leftOpen(fl)...)
 	}
 	if len(refused) > 0 {
-		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was parked: "+strings.Join(refused, "; "))))
+		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was parked: "+strings.Join(refused, "; ")).Because(reasons.CauseAgentsRunning)))
 	}
 	for _, p := range parks { // each said as it is parked, the order they are done
 		if !con.DryRun() && Park(ctx, ParkOptions{File: p.file, Name: p.name, Quiet: true}) != 0 {
-			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not parked; the agents parked before it stay parked")))
+			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not parked; the agents parked before it stay parked").Because(reasons.CauseAgentsRunning)))
 		}
 		con.Change("park %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", p.name, p.fleet)
 	}
 	return 0
+}
+
+// parkable is the agents of fl's roster a park would close, by name, and why
+// each other one its launcher holds, or nothing was read of, can't be parked.
+// One whose session has ended needs no park, and one that runs outside the
+// launcher is leftOpen's.
+func parkable(fl *crew) (idle, refused []string) {
+	for _, a := range fl.Agents {
+		switch o, read := fl.World.Observed[a.Name]; {
+		case !read:
+			refused = append(refused, a.Name+" may run, since nothing was read of it")
+		case !o.Held || !mayRun(o):
+		default:
+			if why := fl.Unparkable(a); why != "" {
+				refused = append(refused, why)
+				continue
+			}
+			idle = append(idle, a.Name)
+		}
+	}
+	return idle, refused
 }
 
 // leftOpen is why each session of fl's that no park closes would be left
@@ -78,7 +91,9 @@ func leftOpen(fl *crew) []string {
 		case o.Held:
 		case o.State.Running():
 			open = append(open, outsideWhy(fl, name))
-		case o.State == contract.Unknown:
+		case o.State != contract.Unknown && mayRun(o):
+			open = append(open, name+" may run outside its launcher, where "+names.Tool+" closes nothing")
+		case o.State == contract.Unknown && !o.Dead:
 			open = append(open, fmt.Sprintf("%s's state is unknown, so whether a session of it still runs is not known: %s", name, o.Why))
 		}
 	}
@@ -86,11 +101,13 @@ func leftOpen(fl *crew) []string {
 }
 
 // engineStopLine is the line that applies a dry run's engine stop or restart.
-func engineStopLine(again, park bool) string {
+func engineStopLine(again bool, o EngineStopOptions) string {
 	switch {
 	case again:
 		return names.Expand(names.Tool + " engine {restart} --apply")
-	case park:
+	case o.WithAgents:
+		return names.Expand(names.Tool + " engine {stop} --with-agents --apply")
+	case o.Park:
 		return names.Expand(names.Tool + " engine {stop} --park-first --apply")
 	}
 	return names.Expand(names.Tool + " engine {stop} --apply")

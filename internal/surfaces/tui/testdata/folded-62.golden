@@ -1,9 +1,12 @@
  :● skein  v0.5.0
   Fleets  ╎  acme   shop  [tidy] +1 more
 ╭─ tidy ─────────────────────────────────── nothing running ─╮
+│▌› Start tidy                                               │
+│   $ skein up --project tidy --apply                        │
+│                                                            │
 │   None of its 3 agents is running.                         │
 │                                                            │
-│▌› Start one agent …                                        │
+│   Start one agent …                                        │
 │                                                            │
 │                                                            │
 │                                                            │
@@ -17,8 +20,5 @@
 │                                                            │
 │                                                            │
 │                                                            │
-│                                                            │
-│                                                            │
-│                                                            │
-╰──────────────────────────── $ skein status --project tidy ─╯
-  esc  fleets   ↵  start …   /  find   q  quit   ?  help
+╰────────────────────────────────────────────────────────────╯
+  esc  fleets   ↑↓  move   /  find   q  quit   ?  help

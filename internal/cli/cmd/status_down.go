@@ -25,7 +25,7 @@ func whyDown(ctx context.Context, state string) string {
 		return ""
 	}
 	s, ran, err := EngineTraces(state).LastStop()
-	return engine.WhyDown(s, ran, err, unitInstalled(ctx))
+	return engine.WhyDown(s, ran, err, keptAtLogin(ctx))
 }
 
 // endStatus is status's end: the Engine's lines where it is

@@ -5,4 +5,5 @@ exit   5
 
   refused    builder is not running
 --- stderr
+reason: refused · retry: no
 --- ledger

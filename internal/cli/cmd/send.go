@@ -29,6 +29,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
@@ -127,12 +128,14 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	outchain.Posted(ctx, fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
+		saysHeld(o.Name)
 		return ui.End(ui.Done(notePosted + ", " + heldWords(o.Name, with)))
 	}
 	if v.Said != "" {
 		con.Info("%s", v.Said)
 	}
 	if rate.KeptHeld(ctx, fl.Dirs, v, text, n.Ticket) {
+		saysHeld(o.Name)
 		return ui.End(ui.Done(notePosted + " and waits in " + o.Name + "'s inbox"))
 	}
 	return posted(o.Name, func() int { return wake(ctx, fl, o.Name, 0, true) })
@@ -314,6 +317,7 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	only(fl, name)
 	if fl.withYou(name) != "" {
 		if notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, name); err == nil && talk.Withholds(fl.Dirs, fl.Roster.Project, name, notes, fleetNow()) {
+			saysHeld(name)
 			return ui.End(ui.Done("the notes for " + name + " wait for the focus to end: " + fl.withYou(name)))
 		}
 	}
@@ -355,7 +359,7 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
-			names.Expand(names.Tool+" {up} --apply --watch")))))
+			names.Expand(names.Tool+" {up} --apply --watch"))).Because(reasons.CauseQueued)))
 	}
 	keep := stepsFor(p, name)
 	keep.Warnings = fl.homeWrites(ctx, keep)

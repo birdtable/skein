@@ -61,7 +61,8 @@ func (noCommands) Pending(ctx context.Context, _ string, _ bool, _ time.Duration
 	<-ctx.Done()
 	return spec.EngineCommand{}, false, nil
 }
-func (noCommands) Done(context.Context, spec.EngineApplied) error { return nil }
+func (noCommands) Done(context.Context, spec.EngineApplied) error            { return nil }
+func (noCommands) Landed(context.Context, string, []spec.EngineAction) error { return nil }
 
 // saysPut is a run repo that says on put that it took a write.
 type saysPut struct {

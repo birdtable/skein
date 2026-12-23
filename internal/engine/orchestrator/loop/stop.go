@@ -118,8 +118,10 @@ type StopOutcome struct {
 	// decides both whether its launcher retires what it made and the words
 	// the stop prints and records for the close.
 	Stood bool
-	Why   string
-	Code  int
+	// Unsaved is whether it was left running for work not saved (R3).
+	Unsaved bool
+	Why     string
+	Code    int
 }
 
 // EndedWords is what a close says of a session that ended during the wait,
@@ -142,7 +144,7 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 		c.Stand.Log(ctx, s.Name, RefusedStop, "refused stop: "+why, nil)
 		c.Stand.Refuse(ctx, s.Name, s.Request)
 		c.Stand.Attn("unsaved: " + why)
-		return StopOutcome{Why: why, Code: ending.Code(ending.Refused)}
+		return StopOutcome{Unsaved: true, Why: why, Code: ending.Code(ending.Refused)}
 	}
 	// accepted: a session resumed outside skein becomes the record's now,
 	// so its next start resumes it; a refused stop moves nothing

@@ -25,6 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -175,7 +176,7 @@ func settledOrRefuse(name string, s Settle) int {
 		for _, u := range s.Unsaved {
 			con.Info("%s", u)
 		}
-		return ending.As(ending.Refused, ui.End(ui.Refused(name+" has work that is not saved, so it stays in the roster (R3)")))
+		return ending.As(ending.Refused, ui.End(ui.Refused(name+" has work that is not saved, so it stays in the roster (R3)").Because(reasons.CauseUnsavedWork)))
 	}
 	return 0
 }

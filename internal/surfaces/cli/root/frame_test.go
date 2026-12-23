@@ -93,24 +93,28 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	}
 }
 
-// Bare skein told a --project skein doesn't know is refused as a usage error
+// Bare skein told a --project or a --fleet skein doesn't know is refused as a usage error
 // that names it, off a terminal and at one, and prints no help and opens no app.
 //
 // What it costs when this fails: a mistyped fleet ends 0 on the help, and a
 // script takes it for an answer.
 func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:paralleltest // swaps the session's console
-	for _, at := range []bool{false, true} {
+	for _, run := range []struct {
+		flag string
+		at   bool
+	}{{"--project", false}, {"--project", true}, {"--fleet", false}, {"--fleet", true}} {
+		at := run.at
 		var out bytes.Buffer
 		useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: at, Accessible: at}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))
 		r := newRoot("", "")
 		r.SetOut(&out)
-		r.SetArgs([]string{"--project", "ghost"})
+		r.SetArgs([]string{run.flag, "ghost"})
 		var code exitCode
 		if err := r.Execute(); !errors.As(err, &code) || int(code) != ending.Code(ending.Usage) {
-			t.Errorf("at a terminal %t, skein --project ghost ended %v, want %d:\n%s", at, err, ending.Code(ending.Usage), out.String())
+			t.Errorf("at a terminal %t, skein %s ghost ended %v, want %d:\n%s", at, run.flag, err, ending.Code(ending.Usage), out.String())
 		}
 		if s := out.String(); !strings.Contains(s, "ghost: not a registered project") || strings.Contains(s, "A project writes its agents down once") {
-			t.Errorf("at a terminal %t, skein --project ghost doesn't refuse ghost by name, or prints the help:\n%s", at, s)
+			t.Errorf("at a terminal %t, skein %s ghost doesn't refuse ghost by name, or prints the help:\n%s", at, run.flag, s)
 		}
 	}
 }
@@ -412,6 +416,21 @@ func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 		if !strings.Contains(up.Long, want) {
 			t.Errorf("skein up --help does not say %q of the idle stand-down:\n%s", want, up.Long)
 		}
+	}
+}
+
+// skein engine's line in help says it is skein's background service and runs
+// while the agents do.
+//
+// What it costs when this fails: a person takes the Engine for something to
+// run and watch themselves.
+func TestTheEnginesHelpLine(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	engine, _, err := newRoot("", "").Find([]string{names.Engine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Engine: skein's background service; it runs while your agents do"; engine.Short != want {
+		t.Errorf("skein engine's help line is %q, want %q", engine.Short, want)
 	}
 }
 

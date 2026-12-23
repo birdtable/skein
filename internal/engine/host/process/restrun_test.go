@@ -42,7 +42,7 @@ func TestAnEngineNothingNeedsEndsItsOwnRun(t *testing.T) {
 			}
 		}, why: "acme's hub waits to start"},
 		{name: "a backup runs", set: func(_ *Config, f *Fleets) { f.copying.RLock() }, why: "a backup or an export runs"},
-		{name: "a sweep runs", set: func(_ *Config, f *Fleets) { f.tidying.Store(true) }, why: "a database is swept"},
+		{name: "a sweep runs", set: func(_ *Config, f *Fleets) { f.tidying.Store(true) }, why: "it tidies its data"},
 		{name: "events wait", set: func(c *Config, _ *Fleets) {
 			c.Waiting = func() (int, time.Time, error) { return 2, at, nil }
 		}, why: "2 events wait to be stored"},

@@ -144,7 +144,8 @@ func TestALongReasonKeepsEveryAge(t *testing.T) {
 }
 
 // Fleets that could not be read say why, the cause first and whole, and what
-// to run, with no path before either.
+// to run, with no path before either. With the Engine down its own row above
+// says both, once.
 //
 // What it costs when this fails: the line is spent on a folder and the cause is
 // off the edge, so a person can't tell what to do.
@@ -157,12 +158,15 @@ func TestFleetsUnreadSayTheCauseAndTheFix(t *testing.T) {
 		{World{Engine: EngineOther, EngineWhy: "skein engine restart", Unread: "door mismatch"},
 			"Couldn't read your fleets: the Engine runs another version of skein. Run skein engine restart. This screen then fills in by itself."},
 		{World{Engine: EngineDown, EngineWhy: "skein engine start", Unread: "no Engine"},
-			"Couldn't read your fleets: the Engine isn't running. Run skein engine start. This screen then fills in by itself."},
+			"Shown once the Engine is up."},
 		{World{Engine: EngineUp, Unread: "the answer was cut short before its last row, so none of it was taken as read"},
 			"Couldn't read your fleets: the answer was cut short before its last row, so none of it was taken as read"},
 	} {
 		c.w.Counted = true
 		f := uitest.Run(uitest.ModelScreen(fleetsModel(c.w)), 60, 24).Frame
+		if n := strings.Count(f, "isn't running"); c.w.Engine == EngineDown && (n != 1 || strings.Contains(f, needsHead)) {
+			t.Errorf("the Engine is said to be down %d times, or what needs you is guessed at:\n%s", n, f)
+		}
 		if got := strings.TrimSpace(strings.ReplaceAll(rowsUnder(f, "All fleets", 5), "\n", " ")); got != c.want {
 			t.Errorf("the fleets unread say\n%q, not\n%q:\n%s", got, c.want, f)
 		}

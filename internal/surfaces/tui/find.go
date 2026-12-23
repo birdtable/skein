@@ -4,6 +4,7 @@ package tui
 // enter opens the fleet of the agent it is on.
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -54,11 +55,13 @@ func (m *Model) findKey(msg tea.KeyPressMsg) tea.Cmd {
 		if r := []rune(m.query); len(r) > 0 {
 			m.query, m.hit = string(r[:len(r)-1]), 0
 		}
+	case keys.Clear:
+		m.query, m.hit = "", 0
 	case keys.Open:
-		m.openHit()
+		return m.openHit()
 	case keys.Down, keys.Up:
 		m.hit = keys.Selection{Row: m.hit}.Move(a, len(m.world.hits(m.query)), 1).Row
-	case keys.None, keys.ToggleHelp, keys.CloseHelp, keys.Left, keys.Right, keys.Park, keys.Job, keys.Find, keys.Back, keys.OpenMac, keys.NewFleet, keys.Next, keys.Edit, keys.Home, keys.End, keys.Clear:
+	case keys.None, keys.ToggleHelp, keys.CloseHelp, keys.Left, keys.Right, keys.Park, keys.Job, keys.Find, keys.Back, keys.OpenMac, keys.NewFleet, keys.Next, keys.Edit, keys.Home, keys.End:
 		if t := msg.Text; t != "" && !strings.ContainsAny(t, "\x00\x1b") {
 			m.query, m.hit = m.query+t, 0
 		}
@@ -66,17 +69,29 @@ func (m *Model) findKey(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// openHit leaves the filter with the hit under the selection held as the agent
-// opened, on the overview of the fleet it is in. Where there is no hit it stays
-// in the filter.
-func (m *Model) openHit() {
+// openHit leaves the filter on the hit under the selection, held as the agent
+// opened: on what it needs of a person, on its fleet's overview, else on its
+// row of the start screen, or, once that is read and says it runs, on the
+// overview, which says so. Where there is no hit it stays in the filter.
+func (m *Model) openHit() tea.Cmd {
 	hs := m.world.hits(m.query)
 	if len(hs) == 0 {
-		return
+		return nil
 	}
 	h := hs[min(m.hit, len(hs)-1)]
 	m.opened, m.finding = &h, false
+	at := slices.IndexFunc(m.world.needsOf(h.Fleet), func(n Need) bool { return n.Agent == h.Agent })
+	if at < 0 && m.rosterSrc != nil {
+		m.sawRun()
+		cmd := m.startOn(h.Fleet)
+		m.pickNext = h.Agent
+		return cmd
+	}
 	m.openFleet(h.Fleet)
+	if at >= 0 {
+		m.act, m.placed = m.topRow()+at, true
+	}
+	return nil
 }
 
 // Opened is the agent the person opened from the filter, and whether they

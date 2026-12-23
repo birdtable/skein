@@ -18,5 +18,5 @@ func asked(fl *crew) *crew {
 	fl.Say, fl.Dry = func(f string, a ...any) { fl.out().Info(f, a...) }, func() bool { return fl.out().DryRun() }
 	fl.By, fl.TicketState, fl.Mail, fl.Start, fl.Stand = caller(), ticketState, mailbox{fl.Dirs, &fl.focus}, starting{fl}, standing{fl}
 	fl.Again = fl.again
-	return fl
+	return reportsAs(fl)
 }

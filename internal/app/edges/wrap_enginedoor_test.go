@@ -38,6 +38,9 @@ func (s stubEngineDoor) Pending(_ context.Context, fleet string, _ bool, _ time.
 	return spec.EngineCommand{Contract: spec.DoorVersion, Fleet: fleet}, s.err == nil, s.err
 }
 func (s stubEngineDoor) Done(context.Context, spec.EngineApplied) error { return s.err }
+func (s stubEngineDoor) Landed(context.Context, string, []spec.EngineAction) error {
+	return s.err
+}
 
 // The wrapped socket client returns what the bare one returns for every
 // request, and appends one edge event per request, a failed one with its
@@ -197,15 +200,16 @@ func TestWrapTheCommandCall(t *testing.T) { //nolint:paralleltest // serial: fre
 		ia, idone, ierr2 := inner.Applied(ctx, "start", time.Second)
 		wp, wok, werr3 := w.Pending(ctx, "acme", true, time.Second)
 		ip, iok, ierr3 := inner.Pending(ctx, "acme", true, time.Second)
-		if wq != iq || !errors.Is(werr, ierr) || !reflect.DeepEqual(wa, ia) || wdone != idone || !errors.Is(werr2, ierr2) ||
-			!reflect.DeepEqual(wp, ip) || wok != iok || !errors.Is(werr3, ierr3) || !errors.Is(w.Done(ctx, wa), inner.Done(ctx, wa)) {
+		if !reflect.DeepEqual(wq, iq) || !errors.Is(werr, ierr) || !reflect.DeepEqual(wa, ia) || wdone != idone || !errors.Is(werr2, ierr2) ||
+			!reflect.DeepEqual(wp, ip) || wok != iok || !errors.Is(werr3, ierr3) || !errors.Is(w.Done(ctx, wa), inner.Done(ctx, wa)) ||
+			!errors.Is(w.Landed(ctx, "start", nil), inner.Landed(ctx, "start", nil)) {
 			t.Fatalf("%v: a call returned another result than the client's", failed)
 		}
 		want, reason := spec.OutcomeOK, ""
 		if failed != nil {
 			want, reason = spec.OutcomeFailed, ReasonError
 		}
-		for i, c := range []struct{ op, target string }{{"apply", "acme"}, {"applied", ""}, {"pending", "acme"}, {"done", ""}} {
+		for i, c := range []struct{ op, target string }{{"apply", "acme"}, {"applied", ""}, {"pending", "acme"}, {"done", ""}, {"landed", ""}} {
 			if i >= len(got) {
 				t.Fatalf("%v: %d events, want 4", failed, len(got))
 			}

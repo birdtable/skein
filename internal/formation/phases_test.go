@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-const top = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+const top = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 const roster = "\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
 
 // [states], [rules.irreversible], [gate] and [runs] are checked as the gate and the brief will

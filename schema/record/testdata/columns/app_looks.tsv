@@ -1,0 +1,3 @@
+# name	type	nullable	key
+project	text	no	1
+looked_at	time	no	0

@@ -165,7 +165,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "not kept up at login: skein up --apply --watch keeps it") {
 			t.Errorf("doctor with an Engine and no unit: %q", w)
 		}
-		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true}})
+		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Enabled: true}})
 		if w := looseEngine(t.Context(), d); len(w) != 0 {
 			t.Errorf("doctor with the unit's Engine: %q", w)
 		}

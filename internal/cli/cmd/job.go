@@ -98,7 +98,7 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals})
+		return passed(jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals}))
 	}
 	h, said := jobs.Nested(d, all, o.Name, os.Getenv(spec.EnvJob), time.Now()) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	if h != nil {
@@ -126,7 +126,7 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		tellf("skein: %v\n", err)
 	}
-	return code
+	return passed(code)
 }
 
 // jobAsked is the job o names, or the exit of a run refused before it asks

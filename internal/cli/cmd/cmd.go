@@ -71,8 +71,10 @@ func loadMessage(d paths.Dirs, err error) string {
 	if !errors.As(err, &nr) {
 		return msg
 	}
-	if p := os.Getenv("SKEIN_PROJECT"); p != "" {
-		msg += "\nSKEIN_PROJECT=" + p + " is not a registered project"
+	for _, v := range fleetVars() {
+		if v.value != "" {
+			msg += "\n" + v.name + "=" + v.value + " is not a registered project"
+		}
 	}
 	entries, rerr := registry.Read(d)
 	switch {

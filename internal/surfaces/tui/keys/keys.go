@@ -112,6 +112,7 @@ func Table() []Binding {
 		{Keys: []string{"down", "ctrl+n"}, Scope: Typing, Action: Down, Help: "next agent"},
 		{Keys: []string{"up", "ctrl+p"}, Scope: Typing, Action: Up, Help: "previous agent"},
 		{Keys: []string{"backspace"}, Scope: Typing, Action: Backspace, Help: "delete a letter"},
+		{Keys: []string{"ctrl+u"}, Scope: Typing, Action: Clear, Help: "delete all"},
 		{Keys: []string{"ctrl+c"}, Scope: Typing, Action: Quit, Help: "quit"},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},

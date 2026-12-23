@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
@@ -17,16 +18,17 @@ import (
 // running (R5), or a paragraph takes the row a need has.
 func TestTheAppTakesOnlyCountsThatWereRead(t *testing.T) {
 	t.Parallel()
-	working, unread := 1, 1
+	working, unread, queued, off := 1, 1, 2, 3
 	w := tui.World{Fleets: []tui.Fleet{{Name: "acme"}, {Name: "shop"}, {Name: "tidy", Why: "no roster"}}}
 	fill(&w, api.Home{
-		Projects: []api.ProjectSummary{{Name: "acme", Total: 3, Running: 1, NeedsYou: 1, Unread: &unread, Working: &working}, {Name: "shop", Total: 4}, {Name: "tidy"}},
+		Projects: []api.ProjectSummary{{Name: "acme", Total: 3, Running: 1, NeedsYou: 1, Unread: &unread, Queued: &queued, Off: &off, Working: &working}, {Name: "shop", Total: 4}, {Name: "tidy"}},
 		NeedsYou: []api.NeedsYou{
-			{Project: "acme", Agent: "hub", What: "waiting on an answer"},
-			{Title: "pid 41", Headline: "its tests job has stalled", What: "No CPU time for 14 minutes."},
+			{Project: "acme", Agent: "hub", Kind: "question", What: "waiting on an answer"},
+			{Title: "pid 41", Kind: "stalled", Headline: "its tests job has stalled", What: "No CPU time for 14 minutes."},
+			{Project: "acme", Agent: "builder-2", Kind: "guard at its limit", What: "the cap is full"},
 		},
 	})
-	if f := w.Fleets[0]; !f.Read || f.Running != 1 || f.NeedsYou != 1 || f.Agents != 3 || f.Unread != 1 {
+	if f := w.Fleets[0]; !f.Read || f.Running != 1 || f.NeedsYou != 1 || f.Agents != 3 || f.Unread != 1 || f.Queued != 2 || f.Off != 3 || f.Blocked != 1 {
 		t.Errorf("acme, read, is %+v", f)
 	}
 	if f := w.Fleets[1]; f.Read || f.Why == "" {
@@ -35,8 +37,8 @@ func TestTheAppTakesOnlyCountsThatWereRead(t *testing.T) {
 	if f := w.Fleets[2]; f.Read || f.Why != "no roster" {
 		t.Errorf("tidy, with no roster, is %+v, not unread for its own reason", f)
 	}
-	want := []tui.Need{{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer"}, {Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled"}}
-	if len(w.Needs) != 2 || w.Needs[0] != want[0] || w.Needs[1] != want[1] {
+	want := []tui.Need{{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer: answer in its session"}, {Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled: nudge it or look"}, {Fleet: "acme", Agent: "builder-2", Reason: "the cap is full"}}
+	if !slices.Equal(w.Needs, want) {
 		t.Errorf("the needs are %+v, not %+v", w.Needs, want)
 	}
 }

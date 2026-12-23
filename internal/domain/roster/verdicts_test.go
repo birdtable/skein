@@ -29,5 +29,5 @@ func TestARosterSettingVerdictsIsRefusedAndToldToDeleteIt(t *testing.T) {
 	}
 }
 
-const top = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+const top = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 const rosterAgents = "\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"

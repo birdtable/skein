@@ -174,7 +174,7 @@ func TestOneFleetsEndingWorkerLeavesTheOthersRunning(t *testing.T) {
 	engine := installedEngine(t, func(folder string) {
 		fake.Program(t, folder, "skein",
 			fake.When("*engine web*", fake.Sleep(10*time.Minute)), // Skein Web, which is no fleet's worker
-			fake.When("*--fleet "+filepath.Join(fleets[0].dir, "skein.toml")+"*", fake.AppendFile(crashed, "start\n"), fake.Exit(1)),
+			fake.When("*--roster "+filepath.Join(fleets[0].dir, "skein.toml")+"*", fake.AppendFile(crashed, "start\n"), fake.Exit(1)),
 			fake.AppendFile(ran, "start\n"), fake.Sleep(10*time.Minute))
 	})
 	service := func() func() { return enginetest.AsServiceOf(t, engine, starts, env) }

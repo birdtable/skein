@@ -5,8 +5,10 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
@@ -108,16 +110,33 @@ type Fleet struct {
 	Agents            int
 	Names             []string // the agents it declares, as the filter finds them
 	Running, NeedsYou int
+	Queued, Off       int // waiting to start; stopped, held or never started
+	Blocked           int // of Queued, those a person must unblock: listed with the needs
 	Down              int // stopped unexpectedly, never folded into off
-	Unread            int // whose state was not read, never folded into off (R5)
-	Read              bool
-	Why, Detail       string
+	// Keeps is whether skein starts its queued agents by itself, and Ends how
+	// many times what starts them ended before skein stopped.
+	Keeps       Keeps
+	Ends        int
+	Unread      int // whose state was not read, never folded into off (R5)
+	Read        bool
+	Why, Detail string
 	// Warnings is the settings warnings the fleet's files carry, each named
 	// so a line moving does not make it another. WarnWhy is why they could
 	// not be read: unread, never none (R5).
 	Warnings []string
 	WarnWhy  string
 }
+
+// Keeps is whether skein starts a fleet's queued agents by itself.
+type Keeps int
+
+// Unread is the zero value: a reading that failed is never yes (R5).
+const (
+	KeepsUnread  Keeps = iota
+	KeepsYes           // it starts them as room and their leads allow
+	KeepsNot           // the fleet was never handed to the Engine
+	KeepsStopped       // it ended too often, and skein starts none
+)
 
 // A Source reads the world: with counts false, the fleets and the Engine,
 // at once; with counts true, what runs in each fleet as well, which takes
@@ -232,9 +251,10 @@ func (w World) edge(f Fleet) string {
 }
 
 // running is what runs in f, in a person's words: nothing, a count and how
-// many of it need a person, "reading" until the counts come, and unread with
-// why where they could not be read. The agents not read are counted apart, and
-// "nothing running" is said only where there are none.
+// many of it need a person, then those queued, off, down and unread, each left
+// out at zero: "6 running (2 need you) · 10 queued · 11 off · 1 down". It is
+// "reading" until the counts come, and unread with why where they could not be
+// read. "nothing running" is said only where none is unread.
 func (w World) running(f Fleet) string {
 	switch {
 	case !f.Read && f.Why != "":
@@ -244,23 +264,10 @@ func (w World) running(f Fleet) string {
 	case !f.Read:
 		return wordUnread
 	}
-	s := strconv.Itoa(f.Running) + " running"
+	s := contract.Count{Running: f.Running, Queued: f.Queued, Off: f.Off, Down: f.Down, Unread: f.Unread, NeedsYou: f.NeedsYou}.Line()
 	if w.Engine == EngineDown && f.Running > 0 {
-		s = strconv.Itoa(f.Running) + " open, tool calls refused"
-	}
-	switch {
-	case f.Running == 0 && f.NeedsYou == 0 && f.Unread == 0:
-		s = "nothing running"
-	case f.NeedsYou == 1:
-		s += " (1 needs you)"
-	case f.NeedsYou > 1:
-		s += " (" + strconv.Itoa(f.NeedsYou) + " need you)"
-	}
-	if f.Down > 0 {
-		s += " · " + strconv.Itoa(f.Down) + " down"
-	}
-	if f.Unread > 0 {
-		s += " · " + strconv.Itoa(f.Unread) + " unread"
+		n := strconv.Itoa(f.Running)
+		s = n + " open, tool calls refused" + strings.TrimPrefix(s, n+" running")
 	}
 	return s
 }

@@ -16,13 +16,16 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/initfleet"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
@@ -46,22 +49,46 @@ func runSelf(ctx context.Context, args []string, within time.Duration) (stdout, 
 type appHand struct {
 	s   *appSource
 	run ranSelf
+	// open is the agents open in every fleet, for the names a stop leaves out.
+	open func(ctx context.Context) ([]tui.OpenAgent, error)
 }
 
-// handFor is the app's hand, for a person alone: in an agent's session it is
-// none, and the app shows each command and runs nothing.
+// handFor is the app's hand, for a person alone: in an agent's session, and
+// under --dry-run, it is none, and the app shows each command and runs
+// nothing.
 func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
-	if agent != "" {
+	if agent != "" || ui.Run.DryRun {
 		return nil
 	}
-	return appHand{s: s, run: run}
+	return appHand{s: s, run: run, open: s.openAgents}
+}
+
+// makerFor is what the app makes a new fleet with, for a person whose home is
+// home: none under --dry-run, since a new fleet is files written.
+func makerFor(home string) tui.FleetMaker {
+	if ui.Run.DryRun {
+		return nil
+	}
+	return initfleet.Maker{Home: home}
+}
+
+// asAsked is args with the --quiet the app itself was given, before any --.
+func asAsked(args []string) []string {
+	if !ui.Run.Quiet {
+		return args
+	}
+	at := slices.Index(args, "--")
+	if at < 0 {
+		at = len(args)
+	}
+	return slices.Insert(slices.Clone(args), at, "--quiet")
 }
 
 // Run runs skein with args and says how it ended. One that was cut off, or
 // failed with no word of why, may have done what it was asked first: unsure,
 // never a plain no.
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
-	out, errs, code, err := h.run(ctx, args, actWithin)
+	out, errs, code, err := h.run(ctx, asAsked(args), actWithin)
 	if code < 0 || err != nil && code == 0 {
 		why := "it was ended"
 		if err != nil {
@@ -70,15 +97,24 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 		return tui.Did{Unsure: true, Says: "skein " + args[0] + " did not finish: " + why}
 	}
 	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
+	unsure := code == ending.Code(ending.NotReady) || code != 0 && silent
+	if why := failedWith(errs); code != 0 && why != "" {
+		says = why
+		if strings.Contains(why, proc.NoWayOut) { // nothing was started there, for sure
+			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+" --apply.", false
+		}
+	}
 	return tui.Did{
-		OK: code == 0, Says: says, Unsure: code == ending.Code(ending.NotReady) || code != 0 && silent,
+		OK: code == 0, Says: says, Unsure: unsure,
 		Queued: code == ending.Code(ending.Refused) && strings.HasPrefix(says, args[1]+" is queued"),
 	}
 }
 
 // Pausable is what the Engine's stop would pause first, from that stop's own
-// dry run: the parks it lists, or why it would make none.
-func (h appHand) Pausable(ctx context.Context) tui.Pausable {
+// dry run: the parks it lists, or why it would make none. Where they are fewer
+// than the open agents, those it lists no park of are read by name: a fleet
+// never handed to the Engine is none of the stop's.
+func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
 	out, errs, code, err := h.run(ctx, []string{names.Engine, names.Stop, "--park-first"}, time.Minute)
 	if err != nil && code <= 0 {
 		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
@@ -90,13 +126,76 @@ func (h appHand) Pausable(ctx context.Context) tui.Pausable {
 		}
 		return tui.Pausable{Why: says}
 	}
-	n := 0
+	parks := map[tui.OpenAgent]bool{}
 	for l := range strings.Lines(out) {
-		if f := strings.Fields(l); len(f) > 2 && f[0] == "would" && f[1] == names.Park {
-			n++
+		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == names.Park {
+			fleet, _, _ := strings.Cut(f[3], "'s")
+			parks[tui.OpenAgent{Name: f[2], Fleet: fleet}] = true
 		}
 	}
-	return tui.Pausable{N: n}
+	can := tui.Pausable{N: len(parks)}
+	if can.N >= open || h.open == nil {
+		return can
+	}
+	if all, err := h.open(ctx); err == nil { // unread, the count alone is said
+		can.Left = slices.DeleteFunc(all, func(a tui.OpenAgent) bool { return parks[a] })
+	}
+	return can
+}
+
+// openAgents is every agent with a session open, by its fleet, or an error
+// where one fleet's can't be read: a list with some left out reads as all.
+func (s *appSource) openAgents(ctx context.Context) ([]tui.OpenAgent, error) {
+	rd, err := s.reader()
+	if err != nil {
+		return nil, err
+	}
+	projects, err := s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	if err != nil {
+		return nil, err
+	}
+	var out []tui.OpenAgent
+	for _, p := range projects {
+		if p.Formation == nil {
+			continue
+		}
+		snap, err := rd.Snapshot(ctx, p.Name, time.Time{})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, openOf(p.Name, snap.Agents)...)
+	}
+	return out, nil
+}
+
+// openOf is fleet's declared agents that are open, as the counts take them.
+func openOf(fleet string, agents []api.Agent) []tui.OpenAgent {
+	var out []tui.OpenAgent
+	for _, a := range agents {
+		if g, _ := contract.GroupOf(contract.State(a.State)); a.Kind == "declared" && g == contract.GroupRunning {
+			out = append(out, tui.OpenAgent{Name: a.Name, Fleet: fleet})
+		}
+	}
+	return out
+}
+
+// failedWith is the last failure a command said on stderr, "" for none: what
+// it stopped on, where stdout ends on the step it was at. Warnings beside it
+// are no reason.
+func failedWith(errs string) string {
+	const opens = "error: "
+	why, in := "", false
+	for l := range strings.Lines(errs) {
+		l = strings.TrimRight(l, "\r\n")
+		if rest, ok := strings.CutPrefix(l, opens); ok {
+			why, in = rest, true
+		} else if rest, ok := strings.CutPrefix(l, strings.Repeat(" ", len(opens))); ok && in {
+			why += " " + strings.TrimSpace(rest)
+		} else {
+			in = false
+		}
+	}
+	return strings.TrimSpace(why)
 }
 
 // closingLine is a command's last line without the word it opens on, from

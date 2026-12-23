@@ -42,7 +42,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	case err == nil:
 		return ui.End(ui.Done("the Engine is up already"))
 	case !errors.Is(err, spec.ErrEngineDown):
-		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
 	label, job, code := engineInstalled(ctx)
 	if code != 0 {
@@ -85,7 +85,7 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool) int {
 	if label == "" {
 		if err := BringUp(ctx, d, door); err != nil {
-			return ending.As(ending.NotReady, ui.Die("%v", err))
+			return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%v", err)))
 		}
 		return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
 	}
@@ -95,7 +95,7 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 		}
 	}
 	if err := door.Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
-		return ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err)))
 	}
 	return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
 }

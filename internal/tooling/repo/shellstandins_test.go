@@ -14,7 +14,7 @@ import (
 // Windows test cannot run and which drifts from the one the tests hold.
 func TestNoShellStandInIsLeftForWhatGoStandsInFor(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"tmux", "superset", "launchctl", "systemctl", "hatch", "claude", "codex", "gh", "ssh"} {
+	for _, name := range []string{"tmux", "superset", "orca", "launchctl", "systemctl", "hatch", "claude", "codex", "gh", "ssh"} {
 		found, err := filepath.Glob(filepath.Join("..", "..", "adapters", "*", "testdata", "fake", name))
 		if err != nil {
 			t.Fatal(err)

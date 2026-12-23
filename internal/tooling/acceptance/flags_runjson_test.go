@@ -1,0 +1,39 @@
+package acceptance
+
+import (
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+)
+
+// runJSONFlagRows are the commands whose --json is the run as one object,
+// each in a folder with no roster: init's dry run says what it would write,
+// and the rest that there is no roster to read.
+var runJSONFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the tests read
+	{name: "init --json says what it would write", args: []string{"init", "--project", "tidy", "--repo", "me/tidy", "--json"}, flags: []string{"--json"},
+		stdout: []string{`"dry_run": true`, `"error": null`, "skein.toml", `"word": "done"`}},
+	{name: "assign --json says it is not built", args: []string{"assign", "builder", "41", "--json"}, flags: []string{"--json"},
+		code: ending.Code(ending.Failed), stdout: []string{`"changes": []`, "skein assign is not built", `"reason": "failed"`}},
+	runJSONRow("setup", "--json"),
+	runJSONRow("open", "builder", "--json"),
+	runJSONRow("prune", "--json"),
+	runJSONRow("warm", "--json"),
+}
+
+// runJSONRow is the row of args, which reads a roster and finds none.
+func runJSONRow(args ...string) flagRow {
+	return flagRow{
+		name: args[0] + " --json with no roster answers one object", args: args, flags: []string{"--json"},
+		code: ending.Code(ending.NotReady), stdout: []string{`"changes": []`, `"error": "no skein.toml in`, `"reason": "not_ready"`}, stderr: []string{"no skein.toml in"},
+	}
+}
+
+// Each command whose --json is its run answers through the binary, in
+// parallel.
+//
+// What it costs when this fails: a script that asks for the machine's form
+// is told of an unknown flag, or reads a person's lines on stdout.
+func TestACommandsRunIsAnsweredInJSON(t *testing.T) {
+	t.Parallel()
+	runFlagRows(t, runJSONFlagRows)
+}

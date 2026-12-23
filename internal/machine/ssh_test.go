@@ -62,7 +62,7 @@ func TestSSHIsChosenByTheMachineOnly(t *testing.T) {
 			{"a misspelled key is refused with the one it meant", "[launcher]\nkind = \"ssh\"\nhots = \"box\"\n",
 				"machine.toml:3: launcher.hots is not a key skein knows. Did you mean host?"},
 			{"a kind that is no launcher", "[launcher]\nkind = \"tmx\"\n",
-				`launcher.kind "tmx" is not one of tmux, superset, claude, ssh`},
+				`launcher.kind "tmx" is not one of tmux, superset, orca, claude, ssh`},
 			{"a host beside this machine's own launcher", "[launcher]\nkind = \"tmux\"\nhost = \"box\"\n",
 				"launcher.host is the ssh launcher's: tmux runs on this machine"},
 			{"a host with no kind", "[launcher]\nhost = \"box\"\n",

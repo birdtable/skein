@@ -85,7 +85,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	t.Parallel()
 	f := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml", Env: map[string]string{"PATH": "/opt/acme/bin", "SKEIN_TMUX": "/opt/tmux"}}
-	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "engine worker --apply --fleet /srv/acme/skein.toml --log /s/acme/watch.log" {
+	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "engine worker --apply --roster /srv/acme/skein.toml --log /s/acme/watch.log" {
 		t.Errorf("WorkerArgs = %s", got)
 	}
 	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {
@@ -95,7 +95,7 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 		t.Errorf("WorkerArgs for a fleet the Engine keeps = %v, and for one it does not = %v, want one worker's", kept, not)
 	}
 	rested := spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", RestedAt: time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)}
-	if got := strings.Join(WorkerArgs(rested, ""), " "); got != "engine worker --apply --fleet /srv/tidy/skein.toml --rested-at 2026-12-22T03:00:00Z" {
+	if got := strings.Join(WorkerArgs(rested, ""), " "); got != "engine worker --apply --roster /srv/tidy/skein.toml --rested-at 2026-12-22T03:00:00Z" {
 		t.Errorf("WorkerArgs after the Engine's own stop = %s", got)
 	}
 	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
