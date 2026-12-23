@@ -20,6 +20,7 @@ func gitConfig(t *testing.T, kv ...string) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home where a system names it so
 	file := filepath.Join(home, ".gitconfig")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -44,15 +45,15 @@ func gitConfig(t *testing.T, kv ...string) {
 // not, a hundred starts wait at a clone, or a token in the operator's git
 // config is printed in a finding.
 func TestTheGitLoginIsReadWithoutAskingAnyoneOrPrintingWhatItHolds(t *testing.T) {
-	// git's refusal names this folder in its first line, so it is a short
-	// one of the test's own, whatever TMPDIR is
-	root, err := os.MkdirTemp("/tmp", "skein-git-")
+	// git's refusal names this folder in its first line, which is cut at
+	// 200 bytes, so it is one with a name as short as can be had
+	root, err := os.MkdirTemp("", "g")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
 	gitIn(t, root, "init", "-q", "--bare", "-b", "main", filepath.Join(root, "me", "acme"))
-	gitConfig(t, "url."+root+"/.insteadOf", "https://github.com/", "credential.helper", "osxkeychain")
+	gitConfig(t, "url."+filepath.ToSlash(root)+"/.insteadOf", "https://github.com/", "credential.helper", "osxkeychain")
 	ctx := context.Background()
 
 	a := LsRemote(ctx, "me/acme", "https://github.com/me/acme")

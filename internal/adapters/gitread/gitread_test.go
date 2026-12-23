@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -180,25 +181,38 @@ func slowGit(t *testing.T, slow int) string {
 	// A fetch's check of the clone's config (#237, through gitrun: its git
 	// version, then a config with only the local row every clone has) and
 	// its read of the default branch's name (#408) are not tries of the fetch.
-	script := `#!/bin/sh
-case " $* " in *" --global "*) exit 1;; esac
-for a in "$@"; do
-	[ "$a" = version ] && { echo "git version 2.56.0"; exit 0; }
-	[ "$a" = config ] && { printf 'local\000core.repositoryformatversion\n0\000'; exit 0; }
-	[ "$a" = for-each-ref ] && exit 0
-	[ "$a" = rev-parse ] && exit 1
-done
-n=$(cat "` + bin + `/calls" 2>/dev/null || echo 0)
-n=$((n+1))
-echo $n > "` + bin + `/calls"
-if [ $n -le ` + strconv.Itoa(slow) + ` ]; then exec sleep 600; fi
-echo "## main...origin/main"
-`
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700); err != nil { //nolint:gosec // a test's fake git, run by the test
-		t.Fatal(err)
+	steps := []fake.Step{fake.When("* --global *", fake.Exit(1))}
+	steps = append(steps, onArg("version", fake.Out("git version 2.56.0\n"))...)
+	steps = append(steps, onArg("config", fake.Out("local\x00core.repositoryformatversion\n0\x00"))...)
+	steps = append(steps, onArg("for-each-ref", fake.Exit(0))...)
+	steps = append(steps, onArg("rev-parse", fake.Exit(1))...)
+	// Each try adds its number to the calls file, and the first slow of
+	// them never answer. No test here makes a third.
+	answer := fake.Out("## main...origin/main\n")
+	try := func(n int) []fake.Step {
+		then := []fake.Step{
+			fake.WriteFile(filepath.Join(bin, "try"+strconv.Itoa(n)), ""),
+			fake.WriteFile(filepath.Join(bin, "calls"), strconv.Itoa(n)+"\n"),
+		}
+		if n <= slow {
+			return append(then, fake.Sleep(600*time.Second))
+		}
+		return append(then, answer)
 	}
+	steps = append(steps, fake.IfExists(filepath.Join(bin, "try1"),
+		[]fake.Step{fake.IfExists(filepath.Join(bin, "try2"), []fake.Step{answer}, try(2))},
+		try(1)))
+	fake.Program(t, bin, "git", steps...)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return bin
+}
+
+// onArg is the steps a stand-in git does when one of its arguments is arg.
+func onArg(arg string, then ...fake.Step) []fake.Step {
+	return []fake.Step{
+		fake.When(arg, then...), fake.When(arg+" *", then...),
+		fake.When("* "+arg, then...), fake.When("* "+arg+" *", then...),
+	}
 }
 
 // A git status that runs past its limit is tried once more before
