@@ -4,7 +4,9 @@ package roster
 // and where the run logs are.
 
 import (
+	"fmt"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -219,6 +221,13 @@ func (f *Formation) checkGateAndRuns() []error {
 			bad(at, "gate land_requires %q is not %q, the only thing a landing can be held for", g.LandRequires, LandVerdict)
 		}
 	}
+	return append(errs, f.checkRuns()...)
+}
+
+// checkRuns checks [runs] and each team's own runs.
+func (f *Formation) checkRuns() []error {
+	var errs []error
+	bad := func(line int, format string, a ...any) { errs = append(errs, f.errAt(line, format, a...)) }
 	runs := func(r Runs, label string, at int) {
 		if !IsRepo(r.Repo) {
 			bad(at, "%s repo %q is not owner/name", label, r.Repo)
@@ -229,6 +238,9 @@ func (f *Formation) checkGateAndRuns() []error {
 	}
 	if r := f.Runs; r != nil {
 		runs(*r, "[runs]", f.line("runs"))
+		for _, why := range tierFaults(r.Tiers) {
+			bad(f.line("runs.tiers"), "[runs] tiers: %s", why)
+		}
 	}
 	for _, name := range sortedKeys(f.Teams) {
 		r := f.Teams[name].Runs
@@ -244,8 +256,38 @@ func (f *Formation) checkGateAndRuns() []error {
 		}
 		at := f.line("teams." + name)
 		runs(*r, "team "+name+": runs", at)
+		if len(r.Tiers) > 0 {
+			bad(at, "team %s: runs tiers is not read: a train proves the project's tree, so list its tiers in [runs]", name)
+		}
 	}
 	return errs
+}
+
+// tierKey is a tier as [runs] tiers lists it: its key on a train's line, and
+// the word that may stand for its seconds.
+var tierKey = regexp.MustCompile(`^[a-z][a-z0-9-]*(=[a-z]+)?$`)
+
+// lineFacts are the keys of a train's line that are no tier.
+func lineFacts() []string { return []string{"on", "start", "end", "bin", "load"} }
+
+// tierFaults is what is wrong with tiers, a line each: one that is no key or
+// key=word, one that is a fact of the line and no tier, and one listed twice.
+func tierFaults(tiers []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range tiers {
+		key, _, _ := strings.Cut(t, "=")
+		switch {
+		case !tierKey.MatchString(t):
+			out = append(out, fmt.Sprintf("%q is not a tier's key, such as race, or key=word, such as vuln=reused", t))
+		case slices.Contains(lineFacts(), key):
+			out = append(out, fmt.Sprintf("%s is a fact of the train's line and no tier", key))
+		case seen[key]:
+			out = append(out, key+" is listed twice")
+		}
+		seen[key] = true
+	}
+	return out
 }
 
 // hasRole is whether some agent has role, or a kind, a block or a file in

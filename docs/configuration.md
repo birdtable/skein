@@ -454,6 +454,24 @@ tell       = ["approval"]   # an approval still reaches a person at night
 ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
 ```
 
+## What proves a tree
+
+An e2e agent's train line in the run logs proves a tree when it holds every tier the project owes,
+which `[runs]` names:
+
+```
+# skein.toml
+[runs]
+repo  = "acme/hq"
+tiers = ["unit", "race", "vuln=reused", "browser=unreached"]
+```
+
+Each is the tier's key on the line, whose value must be its seconds (`race=88`), or, for one written
+`key=word`, its seconds or that word. A line short of one, or with any other value, proves nothing, and with no
+`tiers` no train line proves a tree: `skein proven` says so, a push that `land_requires` holds is
+refused, and `check`, `status` and `doctor` say which line to add. `on`, `start`, `end`, `bin` and `load` are the line's own and no tier. The tiers are the
+project's, so a team's `runs` takes none.
+
 ## What the record keeps
 
 The detail of what a session did, its events, tool calls, API calls, steps and cost lines, and
