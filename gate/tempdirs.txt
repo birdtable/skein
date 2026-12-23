@@ -235,7 +235,7 @@
 4 internal/tooling/acceptance/install_smoke_test.go
 7 internal/tooling/acceptance/jobstop_test.go
 1 internal/tooling/acceptance/json_exit_test.go
-4 internal/tooling/acceptance/launchd_test.go
+3 internal/tooling/acceptance/launchd_test.go
 2 internal/tooling/acceptance/neutral_keys_test.go
 6 internal/tooling/acceptance/noroster_test.go
 1 internal/tooling/acceptance/projects_test.go

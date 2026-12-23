@@ -18,7 +18,7 @@ import (
 func TestResourcesSaysItIsNotBuilt(t *testing.T) {
 	t.Parallel()
 	var nb *NotBuiltError
-	if err := Resources(context.Background()); !errors.As(err, &nb) || nb.Command != "usage --resources" || err.Error() != "usage --resources is not built" {
+	if err := Resources(context.Background()); !errors.As(err, &nb) || nb.Command != "fleet usage --resources" || err.Error() != "fleet usage --resources is not built" {
 		t.Errorf("%v", err)
 	}
 }
