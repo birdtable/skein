@@ -168,7 +168,7 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	}
 	head := gitAs(t, clone, "rev-parse", "HEAD")
 	line, unread := rosterBehind(ctx, envDirs(t), nil, roster, true)
-	for _, want := range []string{"roster is 1 commit behind origin/main, not applied: its checkout is clean, and the watch fast-forwards it at its next round, or git -C ", " merge --ff-only origin/main applies them now", "the cap is 2"} {
+	for _, want := range []string{"roster is 1 commit behind origin/main, not applied: its checkout is clean, and the watch fast-forwards it at its next round, or git -C ", " merge --ff-only --no-overwrite-ignore origin/main applies them now", "the cap is 2"} {
 		if !strings.Contains(line, want) || unread != "" {
 			t.Errorf("a clean clone behind: %q %q, want %q", line, unread, want)
 		}

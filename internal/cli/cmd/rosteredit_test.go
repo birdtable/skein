@@ -103,7 +103,7 @@ func TestTheNoteNamesThePathTheMergeWaitsOn(t *testing.T) { //nolint:paralleltes
 			for i := range rosterStuckRounds {
 				told = k.note(rosterStepOf(t.Context(), envDirs(t), f, plan.BySkein), f, time.Date(2026, 12, 13, 10, i, 0, 0, time.UTC))
 			}
-			if len(told) != 1 || !strings.Contains(told[0].Detail, "; the merge waits on "+c.mine+": ") || !strings.Contains(told[0].Detail, " merge --ff-only origin/main applies them") {
+			if len(told) != 1 || !strings.Contains(told[0].Detail, "; the merge waits on "+c.mine+": ") || !strings.Contains(told[0].Detail, " merge --ff-only --no-overwrite-ignore origin/main applies them") {
 				t.Errorf("the note: %+v", told)
 			}
 			if got := readAs(filepath.Join(clone, c.mine)); got != "mine\n" || gitAs(t, clone, "rev-parse", "HEAD") != head {

@@ -66,7 +66,7 @@ func stuckDetail(s rosterStep) string {
 	if len(s.InWay) > 0 {
 		fix = "; the merge waits on " + strings.Join(s.InWay, ", ") + ": commit, move or undo what is there, then"
 	}
-	return fmt.Sprintf("%s stays behind origin/%s: %s%s git -C %s merge --ff-only origin/%s applies them", s.Clone, s.Default, s.Why, fix, s.Clone, s.Default)
+	return fmt.Sprintf("%s stays behind origin/%s: %s%s git -C %s merge --ff-only --no-overwrite-ignore origin/%s applies them", s.Clone, s.Default, s.Why, fix, s.Clone, s.Default)
 }
 
 // namedInTheWay are the files a failed merge names as ones it would
