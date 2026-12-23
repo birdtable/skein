@@ -1,5 +1,8 @@
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 web-builder  kind builder  config 25f0006d25a4
 
   fleet            acme                               skein.toml

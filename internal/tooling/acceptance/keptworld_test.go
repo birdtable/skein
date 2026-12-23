@@ -117,9 +117,9 @@ func stale(t *testing.T, path string, ago time.Duration) {
 	}
 }
 
-// firstLine is s up to its first newline.
+// firstLine is s up to its first newline, the count line a command opens on left out.
 func firstLine(s string) string {
-	line, _, _ := strings.Cut(s, "\n")
+	line, _, _ := strings.Cut(parityCount.ReplaceAllString(s, ""), "\n")
 	return line
 }
 
