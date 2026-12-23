@@ -19,8 +19,8 @@ import (
 // a failed load, and no command that mends it.
 func TestASwitchedOffUnitIsNamedForTheCommands(t *testing.T) {
 	t.Parallel()
-	err := switchedOff(fmt.Errorf("launchctl enable gui/501/dev.skein.engine: %w", gp.ErrOnDisabledList))
-	if !errors.Is(err, spec.ErrServiceSwitchedOff) || !errors.Is(err, gp.ErrOnDisabledList) || !strings.Contains(err.Error(), "launchctl enable") {
+	err := switchedOff(fmt.Errorf("switch the unit on: %w", gp.ErrOnDisabledList))
+	if !errors.Is(err, spec.ErrServiceSwitchedOff) || !errors.Is(err, gp.ErrOnDisabledList) || !strings.Contains(err.Error(), "switch the unit on") {
 		t.Errorf("a switched-off unit: %v", err)
 	}
 	other := errors.New("no")

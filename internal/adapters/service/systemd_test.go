@@ -119,9 +119,8 @@ func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 // What it costs when this fails: skein overwrites or deletes a unit a
 // person wrote by hand.
 func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", "")
-	h := Host{Kind: spec.ManagerSystemd, Run: func(context.Context, []string) ([]byte, int, error) {
+	t.Parallel()
+	h := Host{Kind: spec.ManagerSystemd, Folders: oneFolder(isolate.TempDir(t)), Run: func(context.Context, []string) ([]byte, int, error) {
 		t.Error("the tool ran for a unit that is not skein's")
 		return nil, 0, nil
 	}}

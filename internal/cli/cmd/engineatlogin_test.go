@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // engine enable and disable change whether the unit starts at login, and
@@ -28,10 +29,14 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 		code      int
 		say       string
 		wrote     string
+		off       error // what the system answers the enable
 	}{
 		{name: "enable, dry", on: true, dry: true, code: ending.Code(ending.NeedsYou), say: "nothing changed"},
 		{name: "enable", on: true, say: "start at login is on", wrote: "enable"},
 		{name: "enable, on already", on: true, enabled: true, say: "already on"},
+		// A person is not told start at login is on while the system never loads it.
+		{name: "enable, switched off", on: true, code: ending.Code(ending.Failed), say: "switch the unit on", wrote: "enable",
+			off: fmt.Errorf("switch the unit on: %w", spec.ErrServiceSwitchedOff)},
 		{name: "disable", enabled: true, manager: spec.ManagerSystemd, say: "start at login is off", wrote: "disable"},
 		{name: "disable on macOS", enabled: true, manager: spec.ManagerLaunchd, say: "start at login is off", wrote: "disable"},
 		{name: "disable on macOS, no unit", manager: spec.ManagerLaunchd, say: "start at login is off", wrote: "disable"},
@@ -39,13 +44,13 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 		{name: "an agent", who: "hub", on: true, code: ending.Code(ending.Refused), say: "hub is an agent"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			unit := &fakeEngineUnit{job: spec.ServiceJob{Enabled: c.enabled}, manager: c.manager}
+			unit := &fakeEngineUnit{job: spec.ServiceJob{Enabled: c.enabled}, manager: c.manager, offErr: c.off}
 			door := &fakeDoor{}
 			engineHere(t, door, unit)
 			programHere(t, door, nil)
 			swap(t, &launchdHere, true)
 			dryRun(t, c.dry)
-			d := paths.Dirs{State: t.TempDir(), Config: t.TempDir()}
+			d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}
 			out, code := capture(t, func() int { return engineAtLogin(t.Context(), d, c.who, c.on) })
 			if kept := c.manager == spec.ManagerLaunchd; heldOff(d) != kept {
 				t.Errorf("kept off: %t, want %t", !kept, kept)
@@ -77,7 +82,7 @@ func TestAMacDisableIsKept(t *testing.T) { //nolint:paralleltest // serial: it s
 			job := spec.ServiceJob{Installed: c.installed, PID: c.pid}
 			unit := &fakeEngineUnit{job: job, differs: true, manager: spec.ManagerLaunchd}
 			engineHere(t, &fakeDoor{err: spec.ErrEngineDown}, unit)
-			d := paths.Dirs{State: t.TempDir()}
+			d := paths.Dirs{State: isolate.TempDir(t)}
 			if err := keepOff(d, false); err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +120,7 @@ func TestADisabledUnitIsRefreshedAndStaysDisabled(t *testing.T) { //nolint:paral
 			job := spec.ServiceJob{Installed: true, PID: c.pid, Path: "/box/unit"}
 			unit := &fakeEngineUnit{job: job, differs: c.differs}
 			engineHere(t, &fakeDoor{}, unit)
-			d := paths.Dirs{State: t.TempDir()}
+			d := paths.Dirs{State: isolate.TempDir(t)}
 			out, code := capture(t, func() int {
 				return runDisabled(t.Context(), d, job.Path, spec.ServiceUnit{Label: unit.EngineLabel()}, job)
 			})
@@ -145,28 +150,21 @@ func TestEngineLogsFollowPrintsOnlyWhatIsNew(t *testing.T) {
 }
 
 // A unit the system holds switched off fails no load, since the Engine runs
-// without its unit, and says what to run; asked to start at login, skein
-// says it did not.
+// without its unit, and says what to run.
 //
-// What it costs when this fails: a fleet's setup fails over a login unit,
-// or a person is told start at login is on while the system never loads it.
-func TestASwitchedOffUnitIsSaid(t *testing.T) { //nolint:paralleltest // serial: it swaps launchd and con.DryRun()
-	off := fmt.Errorf("run launchctl enable gui/501/dev.skein.engine: %w", spec.ErrServiceSwitchedOff)
-	unit := &fakeEngineUnit{offErr: off, manager: spec.ManagerLaunchd}
+// What it costs when this fails: a fleet's setup fails over a login unit.
+func TestASwitchedOffUnitIsSaid(t *testing.T) { //nolint:paralleltest // serial: it swaps con.DryRun()
+	off := fmt.Errorf("switch the unit on: %w", spec.ErrServiceSwitchedOff)
+	unit := &fakeEngineUnit{offErr: off}
 	door := &fakeDoor{err: spec.ErrEngineDown}
 	engineHere(t, door, unit)
 	programHere(t, door, nil)
-	swap(t, &launchdHere, true)
 	dryRun(t, false)
-	d := paths.Dirs{State: t.TempDir(), Config: t.TempDir()}
+	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}
 	out, code := capture(t, func() int {
 		return loadUnit(t.Context(), d, unit, spec.ServiceUnit{Label: unit.EngineLabel()}, false)
 	})
-	if code != 0 || !strings.Contains(out, "launchctl enable") || !strings.Contains(out, "engine start") {
+	if code != 0 || !strings.Contains(out, "switch the unit on") || !strings.Contains(out, "engine start") {
 		t.Errorf("load: exit %d:\n%s", code, out)
-	}
-	out, code = capture(t, func() int { return engineAtLogin(t.Context(), d, "", true) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(out, "launchctl enable") {
-		t.Errorf("enable: exit %d:\n%s", code, out)
 	}
 }

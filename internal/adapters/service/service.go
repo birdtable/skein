@@ -37,6 +37,9 @@ type Host struct {
 	Kind spec.ServiceManager
 	// Pause waits d between a bootstrap's tries; nil waits on the clock.
 	Pause func(ctx context.Context, d time.Duration) error
+	// Folders are the unit folders, the one login reads first; nil asks
+	// go-proc/service.
+	Folders func() ([]string, error)
 }
 
 var _ spec.Service = Host{}
@@ -88,7 +91,11 @@ func (h Host) Label(project string) string {
 // ~/Library/LaunchAgents or ~/.config/systemd/user: go-proc/service writes
 // nowhere else.
 func (h Host) UnitFile(label string) (string, error) {
-	dirs, err := gp.Folders()
+	folders := h.Folders
+	if folders == nil {
+		folders = gp.Folders
+	}
+	dirs, err := folders()
 	if err != nil {
 		return "", err
 	}

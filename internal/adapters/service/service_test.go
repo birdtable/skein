@@ -211,8 +211,28 @@ func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 		if err := ownersLog(log); err != nil {
 			t.Errorf("%o: %v", c.mode, err)
 		}
-		if fi, err := os.Stat(log); err != nil || fi.Mode().Perm() != c.want {
-			t.Errorf("%o: the log is %v, want %o (%v)", c.mode, fi.Mode().Perm(), c.want, err)
+		// What this system makes of the wanted mode: not each keeps all of it.
+		like := log + ".want"
+		f, err := os.Create(like)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(like, c.want); err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.Stat(like)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.Stat(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g, w := got.Mode(), want.Mode(); g != w {
+			t.Errorf("%o: the log is %v, want %v", c.mode, g, w)
 		}
 	}
 }
