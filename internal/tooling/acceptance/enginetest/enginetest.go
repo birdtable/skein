@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -72,7 +73,7 @@ func Beside(t *testing.T) string {
 
 // Start gives env a state folder short enough for a socket's path, starts
 // the Engine on it as a person does, skein engine start in dir, and returns
-// once it answers. The Engine is stopped as a person stops it when t ends, or
+// once it answers. The Engine is stopped (End) when t ends, or
 // sooner by the stop returned. A system it can't start on, with no
 // Unix socket or no cgo, skips the test. Call it before the case writes to
 // its state folder: what env named before is not carried over.
@@ -105,7 +106,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	born, bornErr := gp.StartOf(pid)
 	stop = sync.OnceFunc(func() {
 		if now, err := gp.StartOf(pid); err == nil && now.Equal(born) { // the same process, not a later one with its pid
-			stopEngine(t, dir, at, pid, born)
+			stopEngine(t, at, pid, born)
 		}
 	})
 	if pid != 0 && bornErr == nil {
@@ -125,22 +126,57 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 // given to end on its signal before it is killed.
 const stopWithin = 30 * time.Second
 
-// stopEngine stops the Engine at pid, started at born, with skein engine
-// stop, and fails t where it, or a process it started, is still running
-// after: a worker that outlives its Engine is a leak, and a stop that finds
-// no Engine on env's state folder, whose exit is 0, stopped nothing. What is
-// left is ended.
-func stopEngine(t *testing.T, dir string, env map[string]string, pid int, born gp.Born) {
+// End stops the Engine that runs on env's state folder, whatever agents the
+// case leaves running, and is nil where none runs. It gives the Engine the
+// stop Command and waits for it to end by the call skein engine stop makes
+// once no agent runs (app/engine's Stop). The command itself refuses while
+// one runs or claude's list can't be read, and its --with-agents waits on a
+// stand-down that a case's stand-in session never answers. A case that tests
+// the command runs the command.
+func End(t *testing.T, env map[string]string) error {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), time.Minute) // t's own has ended by its cleanups
+	defer cancel()
+	c, state := client(env), stateOf(env)
+	owned, err := c.Fleets(ctx)
+	if errors.Is(err, spec.ErrEngineDown) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("the fleets the Engine keeps: %w", err)
+	}
+	a, err := engine.Stop(ctx, c, owned.Fleets, state, takenWithin, engine.Workers{
+		Left:    engineclient.TracesAt(state).LastStop,
+		Waiting: func([]string, time.Duration) {},
+	})
+	if err != nil {
+		return err //nolint:wrapcheck // it says what the Engine did not do, as skein engine stop prints it
+	}
+	if a.Code != 0 {
+		return fmt.Errorf("the Engine refused the stop, code %d: %+v", a.Code, a.Actions)
+	}
+	return nil
+}
+
+// takenWithin is how long the Engine is given to take a stop, and to end
+// past what it gives its workers: what skein engine stop gives it.
+const takenWithin = 10 * time.Second
+
+// stopEngine stops the Engine at pid, started at born, with End, and fails t
+// where it, or a process it started, is still running after: a worker that
+// outlives its Engine is a leak, and an End that finds no Engine on env's
+// state folder stopped nothing. What is left is ended.
+func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 	t.Helper()
 	// The tree is read before the Engine ends: once it has, nothing names
 	// the children it leaves.
 	table, _ := gp.Table() //nolint:errcheck // a tree not read has nothing to check after
-	engine := standin.NotedAs(pid, born)
-	below := standin.Below(engine, table)
-	r := clitest.RunIn(t, dir, env, "engine", "stop", "--apply")
-	if r.Code != 0 || !endedWithin(pid, born, 5*time.Second) {
-		t.Errorf("skein engine stop --apply: exit %d, and the Engine it was to stop, process %d, had not ended:\n%s\nthe Engine said:\n%s", r.Code, pid, r.Out(), Output(env))
-		_, _ = engine.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
+	noted := standin.NotedAs(pid, born)
+	below := standin.Below(noted, table)
+	err := End(t, env)
+	if ended := endedWithin(pid, born, 5*time.Second); err != nil || !ended {
+		t.Errorf("the stop of the Engine, process %d: ended %t, %v\nthe Engine said:\n%s", pid, ended, err, Output(env))
+		_, _ = noted.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
 		return
 	}
 	var left []int
@@ -160,8 +196,8 @@ func stopEngine(t *testing.T, dir string, env map[string]string, pid int, born g
 
 // PutsBackSocket has the record of the Engine's socket in state, skein's
 // state folder, put back as it is now when t ends, for a case about to name
-// a socket of its own there: the Engine Start gave the case is stopped by a
-// skein that finds it by this record. Call it after Start, whose stop then
+// a socket of its own there: End finds the Engine Start gave the case by
+// this record. Call it after Start, whose stop then
 // comes later.
 func PutsBackSocket(t *testing.T, state string) {
 	t.Helper()
@@ -392,8 +428,11 @@ func Bound(t *testing.T, env map[string]string, project, agent string) (spec.Bin
 
 // client is the Engine's client for env's state folder.
 func client(env map[string]string) engineclient.Client {
-	return engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	return engineclient.AtSocket(stateOf(env))
 }
+
+// stateOf is skein's state folder on env's machine.
+func stateOf(env map[string]string) string { return filepath.Join(env["XDG_STATE_HOME"], "skein") }
 
 // quietFor is how long the machine's database must go unwritten before a
 // case may take it as settled: past the 10 s a skein process holds its

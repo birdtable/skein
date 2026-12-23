@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -30,7 +31,11 @@ import (
 func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	t.Cleanup(func() { run("engine", "stop", "--apply") })                      // a read of the past names no pid to end
+	t.Cleanup(func() { // a read of the past names no pid to end
+		if err := enginetest.End(t, env); err != nil {
+			t.Error(err)
+		}
+	})
 	socket := filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "socket") // an Engine that started records it
 	for _, c := range []struct {
 		line []string
