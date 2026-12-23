@@ -43,6 +43,7 @@ type MacPage struct {
 	Edge  string
 	Lines []MacLine
 	Typed string
+	AtEnd bool // it opens at its end, the newest line of a log
 }
 
 // A MacLine is one line of a page: Head heads a group, Attn is drawn in the
@@ -53,9 +54,12 @@ type MacLine struct {
 	Text                 string
 	Head, Attn, Dim, Cut bool
 	// Start is where the Engine's start goes: its row while the Engine is down,
-	// and how it ended. Stop is the row that stops it: what runs is said after
-	// its Text.
-	Start, Stop bool
+	// and how it ended. Restart is the row that restarts it, and Stop the one
+	// that stops it: what each does now is said after its Text.
+	Start, Restart, Stop bool
+	// Opens is the name of the page ↵ on this line opens, Page.
+	Opens string
+	Page  *MacPage
 }
 
 // A MacSource reads the This computer screen's rows, in the order they are drawn.
@@ -82,7 +86,7 @@ func (m *Model) ReadingMac(src MacSource) *Model {
 
 // openMac is the This computer screen, reading its rows.
 func (m *Model) openMac() tea.Cmd {
-	m.screen, m.macPage = ScreenMac, ""
+	m.screen, m.macPage, m.macSub = ScreenMac, "", ""
 	m.macOpening++
 	return m.readMac(m.macOpening)
 }
@@ -131,6 +135,9 @@ func (m *Model) engineDownRow(r MacRow) MacRow {
 	w, page := m.world, MacPage{Typed: asTyped([]string{names.Engine})}
 	var top []MacLine
 	switch n := w.open(); {
+	case m.engine.doing && m.engine.again:
+		r.Text, page.Edge = "restarting", "restarting"
+		top = []MacLine{{Start: true}}
 	case w.Engine == EngineNeverRan:
 		r.Text, page.Edge = "not running · none has run on this computer yet", wordNotRunning
 		top = []MacLine{{Text: "No Engine has run on this computer yet. Starting an agent starts it."}}
@@ -209,8 +216,8 @@ func (m *Model) macPageOn() string {
 // moveMac moves the selection by one row, and a page longer than
 // the screen by one line.
 func (m *Model) moveMac(a keys.Action) {
-	if over := m.pageOver(); over > 0 {
-		m.macTop = keys.Selection{Row: min(m.macTop, over)}.Move(a, over+1, 1).Row
+	if p := m.page(); p != nil {
+		m.movePage(p, a)
 		return
 	}
 	if on, rows := m.macOn(), m.macNames(); on != "" {
@@ -221,8 +228,16 @@ func (m *Model) moveMac(a keys.Action) {
 // page is the page on show, nil for the rows themselves.
 func (m *Model) page() *MacPage {
 	for _, r := range m.macShown() {
-		if m.macPage != "" && r.Name == m.macPage {
+		if m.macPage == "" || r.Name != m.macPage || r.Page == nil {
+			continue
+		}
+		if m.macSub == "" {
 			return r.Page
+		}
+		for _, l := range r.Page.Lines {
+			if l.Page != nil && l.Opens == m.macSub {
+				return l.Page
+			}
 		}
 	}
 	return nil
@@ -235,6 +250,9 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 		return macTitle, "", m.macRows()
 	}
 	title = macTitle + " › " + m.macPage
+	if m.macSub != "" {
+		title += " › " + m.macSub
+	}
 	p := m.page()
 	if p == nil {
 		return title, "", m.unreadRows()
@@ -266,10 +284,10 @@ func (m *Model) macScopes() []keys.Scope {
 		if m.macPageOn() != "" || m.macStartsOn() != "" {
 			out = append(out, keys.Move)
 		}
-	} else if m.pageOver() > 0 {
+	} else if m.pageMoves() {
 		out = append(out, keys.Rows)
 	}
-	if m.onStop() || m.canStartEngine() {
+	if m.pageEnter() != "" {
 		out = append(out, keys.Move)
 	}
 	return out
@@ -284,13 +302,11 @@ func (m *Model) macKeys() []widgets.Key {
 	switch {
 	case m.macPage != "":
 		out := []widgets.Key{{Cap: capEsc, Words: wordBack}}
-		if m.pageOver() > 0 {
+		if m.pageMoves() {
 			out = append(out, move)
 		}
-		if m.canStartEngine() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Start})
-		} else if m.onStop() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Stop})
+		if says := m.pageEnter(); says != "" {
+			out = append(out, widgets.Key{Cap: "↵", Words: says})
 		}
 		return out
 	case m.macOn() != "":
@@ -307,16 +323,30 @@ func (m *Model) macKeys() []widgets.Key {
 
 // pageRows is p's lines as the panel draws them.
 func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
-	rows := m.readRows()
+	rows, _ := m.pageLayout(p)
+	return rows
+}
+
+// pageLayout is pageRows, and which of them can be chosen.
+func (m *Model) pageLayout(p *MacPage) (rows []widgets.PanelRow, at []pageChoice) {
+	rows = m.readRows()
+	on := m.pickedOn(p)
 	for _, l := range p.Lines {
+		name := m.pick(l)
+		sel := name != "" && name == on
 		if l.Start {
-			if e := m.engineRows(true); len(e) > 0 {
-				rows = append(append(rows, e...), widgets.PanelRow{})
+			e, i := m.engineStartRows(sel)
+			if i >= 0 {
+				at = append(at, pageChoice{name, len(rows) + i})
 			}
+			rows = append(rows, e...)
 			continue
 		}
-		if l.Stop {
-			rows = append(rows, widgets.PanelRow{Text: l.Text + m.stopWords(), Sel: m.hand != nil && m.engineRow() == 0})
+		if name != "" {
+			at = append(at, pageChoice{name, len(rows)})
+		}
+		if l.Stop || l.Restart || l.Page != nil {
+			rows = append(rows, widgets.PanelRow{Text: l.Text + m.actWords(l), Sel: sel})
 			continue
 		}
 		if l.Text == "" || l.Head || l.Cut {
@@ -329,7 +359,7 @@ func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
 		}
 		rows = append(rows, wrapped...)
 	}
-	return rows
+	return rows, at
 }
 
 // macRows is the This computer screen: a row each topic, its name in one column.

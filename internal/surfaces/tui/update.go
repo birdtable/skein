@@ -230,18 +230,31 @@ func (m *Model) open() tea.Cmd {
 	case ScreenStop:
 		return m.chooseStop()
 	case ScreenMac:
-		if m.onEngine() {
-			return m.startEngine()
-		}
-		if m.onStop() {
-			return m.openStop()
-		}
-		if on := m.macPageOn(); on != "" {
-			m.macPage, m.macTop = on, 0
-		} else if on := m.macStartsOn(); on != "" {
-			return m.startToRead(on)
-		}
+		return m.openOnMac()
 	case ScreenNewFleet:
+	}
+	return nil
+}
+
+// openOnMac is ↵ on This computer and on a page of it.
+func (m *Model) openOnMac() tea.Cmd {
+	if m.onEngine() {
+		return m.startEngine()
+	}
+	if m.onStop() {
+		return m.openStop()
+	}
+	if m.onPick(pickRestart) {
+		return m.restartEngine()
+	}
+	if to := m.macOpensOn(); to != "" {
+		m.openSub(to)
+		return nil
+	}
+	if on := m.macPageOn(); on != "" {
+		m.macPage, m.macTop, m.macPick = on, 0, ""
+	} else if on := m.macStartsOn(); on != "" {
+		return m.startToRead(on)
 	}
 	return nil
 }
