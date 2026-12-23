@@ -224,7 +224,7 @@ func TestAStartLeftBehindSaysHowItEnded(t *testing.T) {
 	if start == nil {
 		t.Fatal("the pause that went through starts nothing")
 	}
-	m.Update(start())
+	m.Update(answered(start))
 	f := uitest.Run(s, 80, 24, "esc").Frame
 	for _, want := range []string{"tester is paused.", "api-fixer-2 didn't start: the disk is below"} {
 		if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(f, "│", " ")), " "), want) {

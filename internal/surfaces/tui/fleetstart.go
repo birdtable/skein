@@ -88,7 +88,7 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 		rows = append(rows, m.wrap(s.why, false)...)
 	}
 	if m.engine.doing {
-		return append(rows, widgets.PanelRow{Text: "Starting " + f.Name + "…"})
+		return append(rows, widgets.PanelRow{Text: "Starting " + f.Name + "…" + m.engine.ran.words()})
 	}
 	rows = append(rows, widgets.PanelRow{Text: "Start " + f.Name, Sel: sel})
 	rows = append(rows, m.typedRows(s.line)...)
