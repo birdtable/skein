@@ -178,7 +178,10 @@ func (c *Crew) begin(ctx context.Context, h Host) (plan.World, map[string]string
 		c.Agents = append(c.Agents, c.Counted(ctx, commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e,
 			OnDemand: a.OnDemand(), Adopted: err == nil && b.Adopted}, b, err)))
 	}
-	if err := c.HoldStopped(ctx); err != nil {
+	switch err := c.HoldStopped(ctx); {
+	case err != nil && c.LedgerLater: // the Engine a dry run would start keeps them too
+		w.NoLedger, w.LedgerLater = err.Error(), true
+	case err != nil:
 		w.Unread = "the stops that hold agents down: " + err.Error()
 	}
 	return w, team

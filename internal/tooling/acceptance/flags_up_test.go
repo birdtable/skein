@@ -70,7 +70,7 @@ func TestADryUpAsJSONPrintsThePlan(t *testing.T) {
 func TestABlindUpExitsSixtyNineWithAndWithoutJSON(t *testing.T) {
 	t.Parallel()
 	_, env, run := heldAndDeclared(t)
-	env["SKEIN_CLAUDE"] = "/nonexistent/claude"
+	claudeGone(t, run)
 	for _, args := range [][]string{{"fleet", "start", "--dry-run"}, {"fleet", "start", "--json", "--dry-run"}, {"fleet", "start", "--apply"}} {
 		if r := run(args...); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "claude's session list is unread") {
 			t.Errorf("%v: exit %d, want failed naming the list:\n%s", args, r.Code, r.Out())

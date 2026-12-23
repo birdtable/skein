@@ -153,7 +153,7 @@ func eventFleet(t *testing.T, more, sweep string, edit func(dir string)) eventsF
 		edit(dir)
 	}
 	for _, a := range []string{"builder", "lead"} {
-		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !startedOrRuns(r, a) {
 			t.Fatalf("start %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}

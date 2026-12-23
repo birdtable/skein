@@ -240,9 +240,17 @@ var doctorLine = names.Expand(names.Tool+" {doctor}") + " checks claude"
 
 // Plan prints the plan, ends on what it left undone, as every dry run does,
 // and changes nothing: failed only when what runs could not be read, so
-// nothing is known to start.
+// nothing is known to start. With the Engine down it says a person's start
+// would start it, which this never does.
 func Plan(d paths.Dirs, o PlanOptions) int {
 	fl, code := openFleet(d, o.File)
+	if fl == nil {
+		return code
+	}
+	was := con.DryRun()
+	con.SetDryRun(true) // before woken, which starts the Engine otherwise
+	fl, code = woken(rootCtx(), fl)
+	con.SetDryRun(was)
 	if fl == nil {
 		return code
 	}
@@ -255,7 +263,6 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 		return code
 	}
 	toldPlan(p)
-	was := con.DryRun()
 	con.SetDryRun(true)
 	fl.moves(rootCtx())
 	printPlan(p)

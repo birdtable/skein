@@ -149,6 +149,9 @@ shell has no `env`, the line says so in words.
   then starts nothing and says so. Use a terminal window opened from the Start menu.
 - **The gate reads no PowerShell line**, so it refuses every PowerShell tool call. Agents
   use the Bash tool, which is Git Bash.
+- **A Bash or Monitor command ends its lines with LF alone**, on every system. In a session
+  skein started, one that holds a carriage return, or spells a tab, a line's end or a NUL as
+  a control escape in `$'...'`, is refused before it runs.
 - **How a session ended is unread on psmux v3.4.0**, as above. `skein doctor` cannot say so
   before a session has started.
 - **A team's hook that is a script does not run.** skein starts a hook as a program, and

@@ -39,6 +39,14 @@ func unkeptFleetMachine(t *testing.T) (string, map[string]string, func(args ...s
 	return withTmux(t, dir, env)
 }
 
+// startedOrRuns is whether r, a start of agent, says that agent runs: this
+// start made it, or a round of the Engine's did first. In a fleet the Engine
+// owns already, a start lifts the agent's hold and its next round starts it, so
+// either may come first; a start that says neither fails.
+func startedOrRuns(r clitest.Result, agent string) bool {
+	return strings.Contains(r.Out(), "started 1") || strings.Contains(r.Out(), agent+" is already running, ") || strings.Contains(r.Out(), agent+"   already running, ")
+}
+
 // writtenFleet writes name's one-builder roster and run log in dir, as fleet
 // init's own writer does, and nothing else: fleet init also registers the
 // fleet, which starts an Engine, so a case that holds what skein does with

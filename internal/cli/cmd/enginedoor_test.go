@@ -241,3 +241,29 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		}
 	})
 }
+
+// engine enable on macOS writes the unit and loads nothing, so until the next
+// login a start is by hand. It never tells a person who just turned start at
+// login on that it is off.
+//
+// What it costs when this fails: a person turns start at login on, reads that
+// it is off, and turns it on again.
+func TestAStartBeforeTheNextLoginSaysStartAtLoginIsOn(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
+	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	door, unit := &fakeDoor{}, &fakeEngineUnit{job: spec.ServiceJob{Enabled: true}}
+	ran := programHere(t, door, nil)
+	engineHere(t, door, unit)
+	dryRun(t, false)
+	var got spec.EngineDoor
+	var down error
+	out, _ := capture(t, func() int { got, _, down = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
+	if got == nil || down != nil || unit.starts != 0 || len(*ran) != 1 {
+		t.Errorf("a unit not loaded: door %v, down %v, %d unit starts, programs run %v, want the program once", got, down, unit.starts, *ran)
+	}
+	says(t, "a unit not loaded", out, "is started by dev.skein.engine only from the next login",
+		"started skein-engine as process 42, and start at login is on, from the next login; skein engine stop stops it")
+	if strings.Contains(out, "start at login is off") || strings.Contains(out, "no login service") {
+		t.Errorf("start at login is on, and the start says it is not:\n%s", out)
+	}
+}
