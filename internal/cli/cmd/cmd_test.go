@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,13 @@ func Check(path string) int {
 // capture is what f prints on stdout, and on stderr after it.
 func capture(t *testing.T, f func() int) (string, int) {
 	t.Helper()
+	return captureThen(t, "", nil, f)
+}
+
+// captureThen is capture, which calls then once, while f still runs, as soon
+// as a line f printed holds mark.
+func captureThen(t *testing.T, mark string, then func(), f func() int) (string, int) {
+	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -42,8 +50,20 @@ func capture(t *testing.T, f func() int) (string, int) {
 	os.Stdout, os.Stderr = w, w
 	done := make(chan string, 1)
 	go func() {
-		b, _ := io.ReadAll(r)
-		done <- string(b)
+		var b strings.Builder
+		lines := bufio.NewReader(r)
+		for {
+			line, err := lines.ReadString('\n')
+			b.WriteString(line)
+			if then != nil && strings.Contains(line, mark) {
+				then()
+				then = nil
+			}
+			if err != nil {
+				break
+			}
+		}
+		done <- b.String()
 	}()
 	code := f()
 	os.Stdout, os.Stderr = so, se
@@ -80,24 +100,24 @@ func says(t *testing.T, what, out string, wants ...string) {
 //
 // What it costs when this fails: a command that is not built exits 0 and looks as if it did something (R1).
 func TestACommandNotBuiltRefuses(t *testing.T) {
-	out, code := capture(t, func() int { return NotBuilt("start") })
+	out, code := capture(t, func() int { return NotBuilt("agent start") })
 	if code != 1 {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "start", out, "refused", "skein start is not built")
+	says(t, "start", out, "refused", "skein agent start is not built")
 }
 
-// init is a dry run until --apply (R1), writes a starter that passes its own
+// init writes nothing in a dry run (R1), writes a starter that passes its own
 // check, and refuses to write over a skein.toml that is there.
 //
-// What it costs when this fails: init writes without --apply (R1), writes a starter its own check refuses, or overwrites a skein.toml.
-func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
+// What it costs when this fails: a dry init writes (R1), init writes a starter its own check refuses, or overwrites a skein.toml.
+func TestInitWritesNothingInADryRunAndNeverOverAnother(t *testing.T) { //nolint:paralleltest // serial: it sets con.DryRun()
 	dir := t.TempDir()
 	o := InitOptions{Dir: dir, Project: "tidy", Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Init(o) })
-	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "skein init --apply")
+	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "dry run, nothing written")
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}

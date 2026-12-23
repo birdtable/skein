@@ -12,16 +12,19 @@ import (
 // cannot send a free string as one.
 type Action struct{ name string }
 
-// The actions. ActApply is up, the reconcile that --apply once named.
+// The actions. They are named by the verb the record holds.
+// ActApply is up, the reconcile.
+//
+//nolint:gochecknoglobals // a fixed list, which nothing writes
 var (
-	ActPlan    = Action{names.Plan}
-	ActApply   = Action{names.Up}
-	ActStart   = Action{names.Start}
-	ActStop    = Action{names.Stop}
-	ActPark    = Action{names.Park}
-	ActRelease = Action{names.Release}
-	ActSend    = Action{names.Send}
-	ActJob     = Action{names.Job}
+	ActPlan    = Action{names.VerbPlan}
+	ActApply   = Action{names.VerbUp}
+	ActStart   = Action{names.VerbStart}
+	ActStop    = Action{names.VerbStop}
+	ActPark    = Action{names.VerbPark}
+	ActRelease = Action{names.VerbRelease}
+	ActSend    = Action{names.VerbSend}
+	ActJob     = Action{names.VerbJob}
 )
 
 // Actions are all of them.

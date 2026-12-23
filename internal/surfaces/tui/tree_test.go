@@ -44,7 +44,7 @@ func TestTheAgentsRowOpensTheTreeByLead(t *testing.T) {
 	uitest.Golden(t, "agents-80", f)
 	has(t, f, "acme › Agents", "› ├─ tester", "running · needs you, 12 min: asks which port to use",
 		"├─ web-lead ", "│  ├─ web-builder-1", "queued · waits for web-lead", "off · a note wakes it",
-		"down · last active 8 min ago", "off · you stopped it", "└─ ops-builder-2      unread", "$ skein status --tree")
+		"down · last active 8 min ago", "off · you stopped it", "└─ ops-builder-2      unread", "$ skein agent")
 	if f = uitest.Run(uitest.ModelScreen(m), 80, 24, "esc").Frame; m.Screen() != ScreenFleet {
 		t.Errorf("esc opens %v, not the overview:\n%s", m.Screen(), f)
 	}

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
 // TestPlanPrintsARunningAgentsChangedModel drives the changed-model printer through
@@ -45,8 +44,8 @@ func TestPlanPrintsARunningAgentsChangedModel(t *testing.T) { //nolint:parallelt
 	}
 	out, code = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
 	want := "builder: model vendor-a -> " + cmp.Or(now.Model, "unset") + ", applies at its next start"
-	if !strings.Contains(out, want) || code != ending.Code(ending.Failed) {
-		t.Errorf("exit %d, want %d and %q:\n%s", code, ending.Code(ending.Failed), want, out)
+	if !strings.Contains(out, want) || code != 0 {
+		t.Errorf("exit %d, want 0 and %q:\n%s", code, want, out)
 	}
 	if strings.Contains(out, "hub: model") {
 		t.Errorf("hub, which does not run, has a line:\n%s", out)

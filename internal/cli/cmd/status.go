@@ -40,6 +40,8 @@ type StatusReport struct {
 	// folder, that no agent in the roster matches. They are listed and left
 	// alone (R2).
 	Others []OtherSession `json:"others"`
+	// NeedsYou is how many need a person, as the count line counts them (contract.Tally).
+	NeedsYou int `json:"needsYou"`
 	// Elsewhere is how many sessions run on this machine outside the
 	// project's folders: counted, never listed, and not the project's.
 	Elsewhere int `json:"elsewhere,omitempty"`
@@ -87,6 +89,8 @@ type AgentStatus struct {
 	Why string `json:"why,omitempty"`
 	// Note is what the runtime adds: why it waits, or parked.
 	Note string `json:"note,omitempty"`
+	// Needs is what it needs of a person (contract.NeedFor), absent where nothing.
+	Needs string `json:"needs,omitempty"`
 	// Source is the runtime's reader its state came from, in R5's order:
 	// hook, list or record; absent where no session spoke.
 	Source string `json:"source,omitempty"`
@@ -176,7 +180,8 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	if code != 0 {
 		return code
 	}
-	r.settleEngineless(r.everRan(d))
+	r.settleEngineless(r.everRan(context.Background(), d)) //nolint:forbidigo // as ReadStatus above (status_down.go)
+	r.markNeeds(d)                                         // before quietEngine takes out what says the Engine is down
 	resting := r.quietEngine()
 	if o.JSON {
 		if code := printJSON(r); code != 0 || r.NoList == "" {
@@ -197,7 +202,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printEach(con.Note, "", r.CostLine())
 	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
-	printEach(con.Attn, "", r.HeldLine(upWatchLine()))
+	printEach(con.Attn, "", r.HeldLine(upLine()))
 	printEach(con.Note, "", r.Running())
 	if r.Engine != "" {
 		printEach(con.Note, "the Engine: ", []string{r.Engine})

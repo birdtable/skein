@@ -124,7 +124,7 @@ func TestADatabaseVersionZeroFourMadeStepsToOneAndKeepsItsRows(t *testing.T) {
 // wrote, is refused as it is opened, with ErrNewer and both versions named,
 // and nothing of it is read.
 //
-// What it costs when this fails: a skein run after a newer one reads tables
+// What it costs when this fails: a skein agent run after a newer one reads tables
 // whose shape it does not know, and status and the view show what it read
 // wrong as so (R5: unread, never a default).
 func TestADatabaseANewerSkeinWroteIsRefusedOnOpen(t *testing.T) {

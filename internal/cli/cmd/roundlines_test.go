@@ -123,14 +123,14 @@ func TestTwoFleetsRoundsPrintApart(t *testing.T) { //nolint:paralleltest // seri
 // What it costs when this fails: a refusal in the Engine's log can't be
 // traced to the fleet or the agent it was for.
 func TestACommandsLinesNameItsFleetAndItsCaller(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry
-	was := commandRuns[names.Release]
-	t.Cleanup(func() { commandRuns[names.Release] = was })
-	commandRuns[names.Release] = func(context.Context, string, map[string]string) int { con.Info("its own line"); return 5 }
+	was := commandRuns[names.VerbRelease]
+	t.Cleanup(func() { commandRuns[names.VerbRelease] = was })
+	commandRuns[names.VerbRelease] = func(context.Context, string, map[string]string) int { con.Info("its own line"); return 5 }
 	for _, c := range []struct{ caller, who string }{{"hub", "hub"}, {"", "operator"}} {
 		out, _ := capture(t, func() int {
-			return doCommand(t.Context(), "", spec.EngineCommand{Command: names.Release, Fleet: "acme", Caller: c.caller}).Code
+			return doCommand(t.Context(), "", spec.EngineCommand{Command: names.VerbRelease, Fleet: "acme", Caller: c.caller}).Code
 		})
-		whose := "acme's " + names.Release + ", asked by " + c.who
+		whose := "acme's " + names.VerbRelease + ", asked by " + c.who
 		lines := strings.Split(strings.TrimSpace(out), "\n")
 		if len(lines) != 3 || !strings.Contains(lines[0], whose+": begins") || !strings.Contains(lines[2], whose+": ended refused") {
 			t.Errorf("a command asked by %s said:\n%s", c.who, out)

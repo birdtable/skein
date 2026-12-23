@@ -24,7 +24,7 @@ const (
 )
 
 // restartLine is the command that restarts the Engine.
-func restartLine() []string { return []string{names.Engine, names.Restart, flagApply} }
+func restartLine() []string { return names.Argv(names.EngineRestart) }
 
 // pick is what l is chosen as, "" for a line that can't be: what acts on the
 // Engine is a person's alone, a start for while it is down and the others for
@@ -128,11 +128,11 @@ func (m *Model) pageMoves() bool {
 func (m *Model) pageEnter() string {
 	switch {
 	case m.canStartEngine():
-		return names.Start
+		return names.Last(names.EngineStart)
 	case m.onStop():
-		return names.Stop
+		return names.Last(names.EngineStop)
 	case m.onPick(pickRestart):
-		return names.Restart
+		return names.Last(names.EngineRestart)
 	case m.macOpensOn() != "":
 		return wordOpen
 	}
@@ -150,7 +150,7 @@ func (m *Model) restartEngine() tea.Cmd {
 // for nobody.
 func (m *Model) restartWords() string {
 	if m.hand == nil {
-		return names.Tool + " " + names.Engine + " " + names.Restart
+		return names.Tool + " " + names.EngineRestart
 	}
 	return "agents keep running, their tool calls wait for it"
 }

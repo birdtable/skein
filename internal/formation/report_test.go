@@ -42,7 +42,7 @@ func TestReportFlagsDefaultsAndTheirCheck(t *testing.T) {
 // A roster that sets no [report] wake_within counts a note delivered within
 // a minute of a session's start as the wake that started it; one that sets
 // it counts that long; a value that is not a time, never, or past the most,
-// 10m, is refused, so skein check says so.
+// 10m, is refused, so skein fleet check says so.
 //
 // What it costs when this fails: the morning report's wakes come from a
 // threshold nobody can set, or from one that counts a note to a session long

@@ -15,6 +15,16 @@ import (
 // denyGlobs is a warning for each such glob in machine.toml, the roster, the
 // kinds and the agents' own files, at the line of the list that holds it.
 func (t *Tree) denyGlobs() []Warning {
+	var out []Warning
+	for _, f := range denyrule.CheckDenyGlobs(t.plainDenies()) {
+		out = append(out, Warning{File: f.File, Line: f.Line, Msg: f.Pattern + ": " + strings.TrimSuffix(denyrule.DenyGlobText+":\n"+f.Suggestion, "\n")})
+	}
+	return out
+}
+
+// plainDenies is every rule of a deny list in those files, each at the line
+// of its list.
+func (t *Tree) plainDenies() []denyrule.DenyGlob {
 	levels := []layer{t.machineL, t.projectL}
 	for _, k := range t.Kinds() {
 		levels = append(levels, t.kinds[k].layer)
@@ -36,9 +46,5 @@ func (t *Tree) denyGlobs() []Warning {
 			denies = append(denies, denyrule.DenyGlob{File: v.file, Line: v.line, Pattern: r})
 		}
 	}
-	var out []Warning
-	for _, f := range denyrule.CheckDenyGlobs(denies) {
-		out = append(out, Warning{File: f.File, Line: f.Line, Msg: f.Pattern + ": " + strings.TrimSuffix(denyrule.DenyGlobText+":\n"+f.Suggestion, "\n")})
-	}
-	return out
+	return denies
 }

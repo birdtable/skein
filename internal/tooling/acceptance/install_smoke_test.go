@@ -66,9 +66,9 @@ func smoke(t *testing.T, archive string) error {
 		args   []string
 	}{
 		{"version", time.Minute, "", []string{"version"}},
-		{"init", time.Minute, "", []string{"init", "--apply"}},
-		{"check", time.Minute, "", []string{"check"}},
-		{"plan", time.Minute, "", []string{"plan"}},
+		{"fleet init", time.Minute, "", []string{"fleet", "init", "--apply"}},
+		{"fleet check", time.Minute, "", []string{"fleet", "check"}},
+		{"fleet start -n", time.Minute, "", []string{"fleet", "start", "-n"}},
 		{"hook", hookBudget, string(fixture), []string{"hook", "claude", "SessionStart"}},
 	}
 	for _, s := range steps {

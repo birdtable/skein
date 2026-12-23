@@ -21,9 +21,10 @@ import (
 type engineStart struct {
 	doing, up bool
 	told      string
-	of        string // the fleet it started, until the fleets are read again
-	again     bool   // it is a restart
-	reads     string // the row of This computer it was started to read, "" for none
+	of        string  // the fleet it started, until the fleets are read again
+	again     bool    // it is a restart
+	reads     string  // the row of This computer it was started to read, "" for none
+	ran       elapsed // how long a fleet's start has run
 }
 
 // engineMsg is how the Engine's start ended, when, and how long it took.
@@ -36,12 +37,9 @@ type engineMsg struct {
 	took  time.Duration
 }
 
-// flagApply is the flag that makes a command do what it said it would (R1).
-const flagApply = "--apply"
-
 // engineLine is the command that starts the Engine: what is shown is what is
 // run.
-func engineLine() []string { return []string{names.Engine, names.Start, flagApply} }
+func engineLine() []string { return names.Argv(names.EngineStart) }
 
 // engineRow is 1 where the first row starts the Engine, else 0: how many rows
 // are above what needs you, on Fleets and on an overview. An Engine at rest
@@ -86,7 +84,11 @@ func (m *Model) startEngine() tea.Cmd {
 		of = m.fleet
 	}
 	m.engine = engineStart{doing: true}
-	return m.runEngine(engineMsg{of: of}, m.topLine())
+	run := m.runEngine(engineMsg{of: of}, m.topLine())
+	if of == "" {
+		return run
+	}
+	return tea.Batch(run, m.engine.ran.count())
 }
 
 // runEngine runs line, a start, and hands on how it ended in msg.
@@ -109,9 +111,9 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 		return m.startedToRead(msg)
 	}
 	rest, up := strings.CutPrefix(msg.did.Says, "the Engine is up")
-	word, row := names.Start, 1
+	word, row := names.Last(names.EngineStart), 1
 	if msg.again { // its own row is on no other screen
-		word, row = names.Restart, 0
+		word, row = names.Last(names.EngineRestart), 0
 	}
 	switch {
 	case msg.did.Unsure:
@@ -176,7 +178,7 @@ func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 		label = "Try again"
 	}
 	rows = append(rows, widgets.PanelRow{Text: label, Sel: sel})
-	rows = append(rows, m.wrap("$ "+asTyped(engineLine()), true)...)
+	rows = append(rows, m.typedRows(engineLine())...)
 	return append(rows, m.wrap(m.world.engineDown(), false)...)
 }
 

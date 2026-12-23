@@ -138,7 +138,7 @@ func (m *Model) findRows() []widgets.PanelRow {
 func (m *Model) findTyped() string {
 	hs := m.world.hits(m.query)
 	if len(hs) == 0 {
-		return "skein projects"
+		return "skein fleet list"
 	}
-	return "skein status --fleet " + hs[min(m.hit, len(hs)-1)].Fleet
+	return "skein fleet show --fleet " + hs[min(m.hit, len(hs)-1)].Fleet
 }

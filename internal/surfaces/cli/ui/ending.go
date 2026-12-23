@@ -124,6 +124,7 @@ func Fresh() {
 	Passed.Store(false)
 	Fleet.Store("")
 	Agent.Store("")
+	Detailed.Store(nil)
 	SwapOutcomes(nil)
 }
 

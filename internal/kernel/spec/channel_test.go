@@ -7,7 +7,7 @@ import (
 )
 
 // A RemoteChannel runs only what Allowed passes: skein's read-only commands, and
-// never one that writes, an --apply, a shell or another program.
+// never one that writes, one with --apply, a shell or another program.
 //
 // What it costs when this fails: the Engine's pull over ssh becomes a
 // way to run anything on a remote, a write included, through
@@ -15,17 +15,19 @@ import (
 func TestChannelAllowed(t *testing.T) {
 	t.Parallel()
 	for _, argv := range [][]string{
-		{"status"},
-		{"ps", "--json"},
-		{"plan", "--file", "skein.toml"},
-		{"check"},
+		{"agent"},
+		{"agent", "--json"},
+		{"fleet"},
+		{"fleet", "list"},
+		{"fleet", "show", "--file", "skein.toml"},
+		{"fleet", "check"},
+		{"fleet", "usage"},
+		{"agent", "show", "hub"},
+		{"agent", "diff", "hub"},
+		{"kind", "show", "builder"},
 		{"doctor"},
-		{"usage"},
 		{"version"},
 		{"proven", "abc123"},
-		{"config", "show", "hub"},
-		{"config", "diff", "hub"},
-		{"projects", "list"},
 	} {
 		c, err := Allowed(argv)
 		if err != nil || !slices.Equal(c.Argv(), argv) || c.IsZero() {
@@ -36,35 +38,35 @@ func TestChannelAllowed(t *testing.T) {
 		nil,
 		{},
 		{"sh", "-c", "status"},
-		{"bash", "-c", "skein status"},
-		{"skein", "status"},
-		{"up"},
-		{"stop", "hub"},
-		{"start", "hub"},
-		{"send", "hub", "hi"},
+		{"bash", "-c", "skein agent"},
+		{"skein", "agent"},
+		{"status"},
+		{"fleet", "start"},
+		{"fleet", "start", "-n"},
+		{"fleet", "init"},
+		{"fleet", "remove", "acme"},
+		{"agent", "stop", "hub"},
+		{"agent", "start", "hub"},
+		{"agent", "send", "hub", "hi"},
+		{"agent", "hub"},
 		{"prune"},
-		{"view"},
 		{"hook", "claude", "Stop"},
-		{"plan", "--apply"},
-		{"status", "--apply=true"},
-		{"status", "--", "--apply"},
-		{"config"},
+		{"agent", "--apply"},
+		{"agent", "--apply=true"},
+		{"agent", "--", "--apply"},
 		{"config", "set", "x"},
-		{"projects"},
-		{"projects", "add", "/w/acme"},
-		{"projects", "forget", "acme"},
 	} {
 		c, err := Allowed(argv)
 		if !errors.Is(err, ErrNotReadOnly) || !c.IsZero() {
 			t.Errorf("%v: allowed (%v), want ErrNotReadOnly and no command", argv, err)
 		}
 	}
-	argv := []string{"status"}
+	argv := []string{"agent"}
 	c, _ := Allowed(argv)
-	argv[0] = "up"
+	argv[0] = "prune"
 	got := c.Argv()
 	got[0] = "stop"
-	if c.Argv()[0] != "status" {
+	if c.Argv()[0] != "agent" {
 		t.Errorf("the command changed after Allowed passed it: %v", c.Argv())
 	}
 	if !(ReadCommand{}).IsZero() {

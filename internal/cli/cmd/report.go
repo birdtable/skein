@@ -52,6 +52,10 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	if code := wakeForPart(context.Background(), d, "to read the report", o.JSON); code != 0 { //nolint:forbidigo // the command has no context of its own, as ReadStatus below
 		return code
 	}
+	var lookUnread string
+	if o.Since == "" && !o.Check { // a verdict keeps the whole night, whenever the person last looked
+		since, lookUnread = sinceLooked(context.Background(), d, f.Project, since, now) //nolint:forbidigo // the command has no context of its own, as ReadStatus below
+	}
 	st, code := ReadStatus(context.Background(), d, f.Path())             //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	g := reportGather(context.Background(), f, st, code == 0, since, now) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
@@ -62,6 +66,9 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	readJudged(&in, statusread.Reader{Dirs: d, Project: f.Project}.Judged(f.AgentNames(), since, now), f.NoteHeldAfter())
 	r := morning.Build(in.WithNight(context.Background(), EngineSizes, d.State, statusread.RuntimeVersion)) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	r.Unread = append(g.unread, r.Unread...)
+	if lookUnread != "" {
+		r.Unread = append(r.Unread, lookUnread)
+	}
 	if o.Check {
 		return printVerdict(r.Check(f.NightMin()), o.JSON)
 	}
@@ -70,6 +77,23 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	}
 	fmt.Print(morning.Markdown(r))
 	return 0
+}
+
+// sinceLooked is where a report with no --since starts: the app's last look
+// at project, and night where nobody has looked. A look that can't be read
+// keeps night and is said (R5). The report never moves it.
+func sinceLooked(ctx context.Context, d paths.Dirs, project string, night, now time.Time) (time.Time, string) {
+	at, err := engineKept(d.State).AppLooked(ctx, project)
+	switch {
+	case errors.Is(err, spec.ErrEngineNeverRan):
+	case err != nil:
+		return night, "when you last looked in the app, so this starts at 18:00: " + err.Error()
+	case at.After(now):
+		return night, "when you last looked in the app is read as " + at.In(now.Location()).Format(time.DateTime) + ", which is still to come, so this starts at 18:00"
+	case !at.IsZero():
+		return at.In(now.Location()), ""
+	}
+	return night, ""
 }
 
 // heldBy adds to each queued agent of agents the guard that holds its start,

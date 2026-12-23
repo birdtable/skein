@@ -64,12 +64,12 @@ func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltes
 	if code != 0 || len(clean.sent) != 2 || !strings.Contains(out, "stood down clean, pushed, and is closed") {
 		t.Fatalf("a clean stop: exit %d, %d sent\n%s", code, len(clean.sent), out)
 	}
-	if c := clean.sent[1]; c.Command != names.Stop || c.Args[argStep] != stepClose || c.Args["asked"] != asked {
+	if c := clean.sent[1]; c.Command != names.VerbStop || c.Args[argStep] != stepClose || c.Args["asked"] != asked {
 		t.Errorf("the close %+v names no session asked", c)
 	}
 	tick(t)
 	out, code = stop(agentStopDoor(asked, func() (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }))
-	if code != 4 || !strings.Contains(out, "skein stop builder --apply") {
+	if code != 4 || !strings.Contains(out, "skein agent stop builder") {
 		t.Errorf("an unanswered close: exit %d, want 4 with the line to type\n%s", code, out)
 	}
 	out, code = stop(agentStopDoor(asked, func() (spec.EngineApplied, bool) {
@@ -107,7 +107,7 @@ func TestTheWorkersCloseIsOnlyTheSessionAsked(t *testing.T) { //nolint:parallelt
 	do := func(args map[string]string) spec.EngineApplied {
 		var got spec.EngineApplied
 		capture(t, func() int {
-			got = doCommand(context.Background(), p.file, spec.EngineCommand{Fleet: "acme", Command: names.Stop, Args: args})
+			got = doCommand(context.Background(), p.file, spec.EngineCommand{Fleet: "acme", Command: names.VerbStop, Args: args})
 			return 0
 		})
 		return got

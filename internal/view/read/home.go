@@ -19,6 +19,14 @@ import (
 
 // Home is /api/v1/projects.
 func (r *Reader) Home(ctx context.Context) (api.Home, error) {
+	h, _, err := r.HomeAndAgents(ctx)
+	return h, err
+}
+
+// HomeAndAgents is Home and, by its project's name, the agents each count of
+// it was made from, so the two never disagree.
+func (r *Reader) HomeAndAgents(ctx context.Context) (api.Home, map[string][]api.Agent, error) {
+	agents := map[string][]api.Agent{}
 	w := r.world(ctx)
 	h := api.Home{Schema: api.Schema, At: w.now, Accounts: []api.Account{}, Projects: []api.ProjectSummary{},
 		NeedsYou: []api.NeedsYou{}, Unread: []api.Unread{}}
@@ -27,7 +35,7 @@ func (r *Reader) Home(ctx context.Context) (api.Home, error) {
 		// unread, not none, and the page still answers (R5)
 		h.Unread = append(h.Unread, unread("the project registry", api.FromRegistry, w.projErr.Error()))
 		h.Machine = w.machine(0, &h.Unread)
-		return h, nil //nolint:nilerr // the unread registry is the answer, in h
+		return h, agents, nil //nolint:nilerr // the unread registry is the answer, in h
 	}
 	h.Accounts, h.SwitchPct = w.apiAccounts()
 	h.Unread = append(h.Unread, w.accountsUnread()...)
@@ -45,6 +53,7 @@ func (r *Reader) Home(ctx context.Context) (api.Home, error) {
 		p := w.gather(f, earlier(w.now.Add(-feedWindow), w.now.Truncate(24*time.Hour)), false)
 		snap := p.summary(&s)
 		running += s.Running
+		agents[rp.Name] = snap.Agents[:len(p.agents)] // no subagent
 		for _, u := range snap.Unread {
 			if u.What == "the phase" {
 				h.Unread = append(h.Unread, unread(rp.Name+"'s phase", u.Source, u.Why))
@@ -56,7 +65,7 @@ func (r *Reader) Home(ctx context.Context) (api.Home, error) {
 	h.NeedsYou = append(h.NeedsYou, stalledNeeds(w.stalledSlots().slots, "")...)
 	sortNeeds(h.NeedsYou)
 	h.Machine = w.machine(running, &h.Unread)
-	return h, nil
+	return h, agents, nil
 }
 
 // summary fills s from the project now, and is the snapshot it read.

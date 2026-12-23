@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,26 +23,14 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// Up is the plan, and with --apply does it; with --watch it hands the fleet
-// to the Engine, whose worker makes its rounds, and starts no watch itself.
-func Up(d paths.Dirs, o PlanOptions) int { return upIn(rootCtx(), d, o) }
+// Up is the plan, and does it, or under --dry-run says it, and has the Engine own
+// the fleet, whose worker makes every round after this one.
+func Up(_ paths.Dirs, o PlanOptions) int { return upIn(rootCtx(), o) }
 
 // upIn is Up for the caller, and in the environment, ctx carries.
-func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's context and Dirs
+func upIn(ctx context.Context, o PlanOptions) int {
 	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
-	}
-	if flag := watchFlag(o); flag != "" && o.Watch {
-		return ending.As(ending.Usage, ui.Die("%s with --watch: the Engine's worker takes no flags, so its rounds can't carry it; give it to up --apply without --watch, which makes one round", flag))
-	}
-	if o.WatchBinary != "" && o.WatchBinary != watchThis {
-		return ending.As(ending.Usage, ui.Die("--watch-binary=%s: the one value is this, the binary that runs now", o.WatchBinary))
-	}
-	if o.Watch && con.DryRun() {
-		return dryWatch(d, o)
-	}
-	if o.JSON && !con.DryRun() {
-		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
 	}
 	end := runcost.Trace("step fleet open")
 	fl, code := upsFleet(ctx, o)
@@ -51,8 +40,8 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	}
 	ctx, stop := proc.StopContext(ctx)
 	defer stop()
-	if o.Watch {
-		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
+	if code := startHeld(ctx, fl); code != 0 {
+		return code
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases, fl.Handed = true, commandOf(ctx) != nil
@@ -62,40 +51,73 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 		}
 		defer fl.round(ctx)()
 	}
-	p, code := upPlan(ctx, fl)
+	code, moved := upOnce(ctx, fl, o, false)
+	if moved {
+		// the round of a fleet the Engine owns starts who waits, so a start
+		// typed beside it plans what that round is already doing
+		con.Info("%s", con.Note("the fleet moved since this plan, so nothing of it was applied; planned once more:"))
+		code, _ = upOnce(ctx, fl, o, true)
+	}
+	return code
+}
+
+// upOnce is one plan of up's, and its apply. moved is whether the Engine's
+// worker found the fleet moved from it, so nothing was applied and nothing is
+// said. again is the plan after that one: read live, since the world the
+// first was planned from is what the fleet moved from, and refused where the
+// fleet moved once more. It lifts no stop, as the worker's plan does not
+// (Handed): up lifted those there were, so one made in between holds.
+func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int, moved bool) {
+	planned := upPlan
+	if again {
+		planned, fl.Handed = planFor, true
+	}
+	p, code := planned(ctx, fl)
 	if code != 0 {
-		return code
+		return code, false
 	}
-	if con.DryRun() && o.JSON {
-		if code := printJSON(p); code != 0 || !p.Blind() {
-			return code
-		}
-		return ending.Code(ending.Failed)
+	if con.DryRun() {
+		toldPlan(p)
 	}
-	end = runcost.Trace("step up moves")
+	end := runcost.Trace("step up moves")
 	moves := fl.moves(ctx)
 	end()
 	printPlan(p)
+	if !again {
+		fl.sayAfter(ctx)
+	}
 	if err := pluginFor(fl, p); err != nil {
-		return ui.Die("could not write skein's plugin: %v", err)
+		return ui.Die("could not write skein's plugin: %v", err), false
 	}
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 		}
-		return blindEnd()
+		code := blindEnd()
+		return cmp.Or(ownFleet(ctx, fl), code), false
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {up} --apply"))))
+		return dryRan("nothing started"), false
 	}
-	return handOrApply(ctx, fl, names.Up, upArgs(o), withMoves(p, moves), func() int {
+	c := spec.EngineCommand{Command: names.VerbUp, Args: upArgs(o), Caller: agentEnv()}
+	code, from := handPlan(ctx, fl, c, withMoves(p, moves), func() int {
 		// The idle agents' old workspaces go first, so a start makes the new one.
 		for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
 			con.Info("%s", con.Attn(why))
 		}
 		return applyPlan(ctx, fl, p, nil)
 	})
+	switch {
+	case from != nil && !again:
+		return 0, true
+	case from != nil:
+		code = endedAs(*from)
+	}
+	if untaken(code) {
+		return code, false
+	}
+	return cmp.Or(ownFleet(ctx, fl), code), false
 }
 
 // upPlan is up's plan. One the Engine's worker will apply is planned from
@@ -209,7 +231,7 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 // lifts is in Needs you (state.NeedFor), and each queued agent says what
 // holds it.
 func heldEnding(started, held int) ui.Ending {
-	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {up} --apply --watch")+" starts them as room frees").Because(reasons.CauseQueued)
+	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {status}")+" shows them: each starts by itself as room frees").Because(reasons.CauseQueued)
 }
 
 // projectFile is name in project's folder of skein's state: the fleet worker's log,

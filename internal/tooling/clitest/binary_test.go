@@ -9,8 +9,7 @@ import (
 // A run finds skein on a PATH whose first folder is the binary's own, so the
 // binary under test is the installed skein to itself.
 //
-// What it costs when this fails: setup writes a candidate's plugin and up
-// --watch refuses, so the acceptance suite is red on the drain.
+// What it costs when this fails: setup writes a candidate's plugin, so the acceptance suite is red on the drain.
 func TestTheBinaryUnderTestIsNamedSkein(t *testing.T) {
 	t.Parallel()
 	p := Binary(t)

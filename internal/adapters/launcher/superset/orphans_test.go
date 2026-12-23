@@ -136,7 +136,7 @@ func TestSupersetNamesAndArchivesOrphans(t *testing.T) {
 // that is gone, is not archived: ArchiveOrphan reads the workspace again.
 //
 // What it costs when this fails: setup archives the workspace of an agent
-// a person put back in the roster between its plan and its --apply.
+// a person put back in the roster between its plan and its archiving.
 func TestSupersetArchivesOnlyAnOrphanItStillIs(t *testing.T) {
 	dir := fakeSuperset(t)
 	ctx := context.Background()

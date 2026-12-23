@@ -165,14 +165,14 @@ func loadedRoster(d paths.Dirs, file string) *config.Tree {
 	return nil
 }
 
-// printOrphans is a line for each orphan: what setup --apply does with it.
+// printOrphans is a line for each orphan: what setup does with it.
 func printOrphans(found []DoctorOrphan) {
 	for _, o := range found {
 		if o.Kept != "" {
 			con.Log("%s %s", con.Column("orphan", 14), con.Attn(keptLine(o.Workspace, o.Kept)))
 			continue
 		}
-		what := fmt.Sprintf("%s's %s workspace, not in the roster: %s archives it", o.Agent, o.Launcher, names.Expand(names.Tool+" {setup} --apply"))
+		what := fmt.Sprintf("%s's %s workspace, not in the roster: %s archives it", o.Agent, o.Launcher, names.Expand(names.Tool+" {init}"))
 		con.Log("%s %s %s", con.Column("orphan", 14), o.Workspace, con.Attn(what))
 	}
 }

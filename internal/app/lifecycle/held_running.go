@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -39,6 +40,9 @@ func RunningHeld(dirs paths.Dirs, project, agent string, now time.Time) string {
 	}
 	return fmt.Sprintf("running, %s held for %s", what, age(now.Sub(oldest)))
 }
+
+// runningHeld is a RunningHeld, whole.
+var runningHeld = regexp.MustCompile(`^running, \d+ notes? held for `)
 
 // WithRunningHeld is note with RunningHeld added, for an agent that runs;
 // note as it is for one that does not, or that holds nothing.

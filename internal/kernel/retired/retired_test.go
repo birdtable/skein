@@ -12,7 +12,7 @@ import (
 var v04 = []string{ //nolint:gochecknoglobals // the frozen names, read by one test
 	"add", "adopt", "assign", "backup", "check", "config", "doctor", "down", "engine",
 	"export", "forge", "hook", "init", "job", "log", "open", "park", "plan", "projects",
-	"proven", "prune", "ps", "release", "remove", "rename", "report", "restart", "restore",
+	"proven", "prune", "ps", "release", "remove", "rename", "report", "engine restart", "restore",
 	"run", "send", "setup", "start", "status", "stop", "team", "tui", "up", "usage",
 	"verify", "version", "warm",
 }
@@ -68,7 +68,7 @@ func TestEveryNameTheIssueRetiresIsHere(t *testing.T) {
 		},
 		Flag: {
 			"--project", "--apply", "up --watch", "init --project", "export --name",
-			"restore --machine", "engine worker --fleet", "engine stop --park-first",
+			"restore --machine", "engine stop --park-first",
 			"start --all", "stop --all",
 		},
 		Env: {"SKEIN_PROJECT"},
@@ -156,11 +156,14 @@ func TestLineNamesTheReplacement(t *testing.T) {
 		want string
 	}{
 		{Command, "up", "skein up: now skein fleet start"},
+		{Command, "down", "skein down: now skein fleet stop, which stands every agent down too"},
 		{Command, "projects add", "skein projects add: now skein fleet init"},
 		{Command, "status", "skein status: now skein agent, or skein fleet show for the overview"},
 		{Command, "tui", "skein tui: gone in 0.6, skein alone opens the app"},
 		{Flag, "--project", "skein --project: now --fleet"},
-		{Flag, "init --project", "skein init --project: now skein init --name"},
+		{Flag, "up --watch", "skein up --watch: now skein fleet start, which starts what waits or falls from then on"},
+		{Flag, "export --name", "skein export --name: gone in 0.6, an export names its own folder, and skein data export --to says where that goes"},
+		{Flag, "init --project", "skein init --project: now skein fleet init --name"},
 		{Flag, "--apply", "skein --apply: refused from v0.7, a command acts, and -n previews"},
 		{Env, "SKEIN_PROJECT", "SKEIN_PROJECT: now SKEIN_FLEET"},
 		{Key, "project", "skein.toml's project: now fleet, refused from v0.7"},
@@ -203,7 +206,7 @@ func TestTypedFindsTheLongestRow(t *testing.T) {
 		{[]string{"status", "--others"}, "status --others"},
 		{[]string{"status", "--others=true"}, "status --others"},
 		{[]string{"start", "builder-2"}, "start <name>"},
-		{[]string{"stop", "--all"}, ""},
+		{[]string{"stop", "--all"}, "stop"},
 		{[]string{"lead", "hub", "--team", "core"}, "lead <name> --team"},
 		{[]string{"lead", "hub"}, ""},
 		{[]string{"log", "now", "text"}, ""},

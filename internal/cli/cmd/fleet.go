@@ -61,6 +61,9 @@ type crew struct {
 	// focus is the command's last read of the operator's focus (mailbox).
 	focus talk.Taken
 	found account.Found
+	// unheld is a stop's hold not made, no Engine having run here to keep one or
+	// to make a round (holdStopped).
+	unheld bool
 	// report is the status the world was read from, with its runtime readings.
 	report  StatusReport
 	budgets budgetsKept

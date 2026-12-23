@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="667" height="277" viewBox="0 0 667 277" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein init">
-<rect x="0.5" y="0.5" width="666" height="276" rx="10" fill="#ffffff" stroke="#edebe7"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="667" height="256" viewBox="0 0 667 256" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein fleet init">
+<rect x="0.5" y="0.5" width="666" height="255" rx="10" fill="#ffffff" stroke="#edebe7"/>
 <path d="M0 10a10 10 0 0 1 10-10h647a10 10 0 0 1 10 10v24H0z" fill="#edebe7"/>
 <circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
-<text x="333" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein init</text>
+<text x="333" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein fleet init</text>
 <text x="22.00" y="64" fill="#6b7078">$</text>
 <text x="38.86 47.29 55.72 64.15 72.58" y="64" fill="#1e1e1e">skein</text>
-<text x="89.44 97.87 106.30 114.73" y="64" fill="#1e1e1e">init</text>
+<text x="89.44 97.87 106.30 114.73 123.16" y="64" fill="#1e1e1e">fleet</text>
+<text x="140.02 148.45 156.88 165.31" y="64" fill="#1e1e1e">init</text>
 <rect x="22.00" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
 <rect x="30.43" y="90.50" width="8.73" height="10.80" fill="#197295"/>
 <rect x="38.86" y="90.50" width="8.73" height="10.80" fill="#207099"/>
@@ -57,13 +58,9 @@
 <text x="38.86 47.29 55.72 64.15 72.58" y="190" fill="#6b7078">would</text>
 <text x="89.44 97.87 106.30 114.73 123.16" y="190" fill="#6b7078">write</text>
 <text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20 367.63" y="190" fill="#1e1e1e">docs/runs/2026-10-21.md</text>
-<text x="38.86 47.29 55.72 64.15 72.58" y="232" fill="#a16207">needs</text>
-<text x="89.44 97.87 106.30" y="232" fill="#a16207">you</text>
+<text x="38.86 47.29 55.72 64.15" y="232" fill="#15803d">done</text>
 <text x="131.59 140.02 148.45" y="232" fill="#1e1e1e">dry</text>
 <text x="165.31 173.74 182.17 190.60" y="232" fill="#1e1e1e">run,</text>
 <text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="232" fill="#1e1e1e">nothing</text>
 <text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="232" fill="#1e1e1e">written</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="253" fill="#0e7490">skein</text>
-<text x="106.30 114.73 123.16 131.59" y="253" fill="#0e7490">init</text>
-<text x="148.45 156.88 165.31 173.74 182.17 190.60 199.03" y="253" fill="#0e7490">--apply</text>
 </svg>

@@ -48,7 +48,7 @@ func TestANoteLeftHeldForAStoppedAgentIsInTheLedger(t *testing.T) { //nolint:par
 			left = append(left, l)
 		}
 	}
-	if len(left) != 1 || left[0].Agent != "builder" || !strings.Contains(left[0].Reason, "held down by skein stop --all") {
+	if len(left) != 1 || left[0].Agent != "builder" || !strings.Contains(left[0].Reason, "held down by skein fleet stop") {
 		t.Fatalf("the ledger's lines for a note left held: %+v", left)
 	}
 }
@@ -66,7 +66,7 @@ func TestADryRunOfASendLeavesNoLineOfANoteLeftHeld(t *testing.T) { //nolint:para
 		t.Fatal(err)
 	}
 	dryRun(t, true)
-	if out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "builder is not woken") {
+	if out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) }); code != 0 || !strings.Contains(out, "builder is not woken") {
 		t.Fatalf("the dry run: exit %d\n%s", code, out)
 	}
 	if ls, _, err := ledger.Read(envDirs(t), "acme"); err != nil || len(ls) != 0 {

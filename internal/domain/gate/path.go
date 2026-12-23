@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/gaterule"
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // RulePattern is rule's command pattern, "git push *" for Bash(git push *),
@@ -25,7 +26,8 @@ var Unread = []string{"git push *"}
 var builtIn []string
 
 // Patterns is the command patterns the gate holds: the built-in tags and
-// each of rules a pattern can be read from, or Unread when the roster could
+// each of rules a pattern can be read from, under a command's 0.6 name too
+// where the rule has the one before it, or Unread when the roster could
 // not be read (unread is the error that says why).
 func Patterns(rules []string, unread error) []string {
 	if unread != nil {
@@ -34,10 +36,16 @@ func Patterns(rules []string, unread error) []string {
 	out := slices.Clone(builtIn)
 	for _, r := range rules {
 		if p, ok := RulePattern(r); ok {
-			out = append(out, p)
+			out = append(out, Held(p)...)
 		}
 	}
 	return out
+}
+
+// Held is every pattern a deny of pattern holds: itself, and what it says
+// under the 0.6 names of the commands it names, as Match reads both.
+func Held(pattern string) []string {
+	return append([]string{pattern}, retired.DeniedWords(pattern)...)
 }
 
 // MatchPath is whether p, a path relative to the repo, matches pattern,

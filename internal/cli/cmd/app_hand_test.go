@@ -109,14 +109,14 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 		{out: "  not ready  the Engine took this\n", code: ending.Code(ending.NotReady), want: tui.Did{Unsure: true, Says: "the Engine took this"}},
 		{errs: "what runs could not be read\n", code: 1, want: tui.Did{Says: "what runs could not be read"}},
 		{code: 1, want: tui.Did{Unsure: true, Says: "it said nothing of why"}},
-		{code: -1, err: errors.New("it reached its time limit"), want: tui.Did{Unsure: true, Says: "skein start did not finish: it reached its time limit"}},
-		{code: 0, err: errors.New("its output was held"), want: tui.Did{Unsure: true, Says: "skein start did not finish: its output was held"}},
-		{out: "  started\n", code: -1, want: tui.Did{Unsure: true, Says: "skein start did not finish: it was ended"}},
+		{code: -1, err: errors.New("it reached its time limit"), want: tui.Did{Unsure: true, Says: "skein agent start did not finish: it reached its time limit"}},
+		{code: 0, err: errors.New("its output was held"), want: tui.Did{Unsure: true, Says: "skein agent start did not finish: its output was held"}},
+		{out: "  started\n", code: -1, want: tui.Did{Unsure: true, Says: "skein agent start did not finish: it was ended"}},
 	} {
 		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 			return c.out, c.errs, c.code, c.err
 		}}
-		if got := h.Run(t.Context(), []string{"start", "web-lead", "--apply"}); got != c.want {
+		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); got != c.want {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out+c.errs, got, c.want)
 		}
 	}
@@ -138,8 +138,37 @@ func TestAnUnreadCheckIsNeverRoom(t *testing.T) {
 	if got.Starts || got.Queues || got.Unread != "nothing can be planned: claude's list is unread" {
 		t.Errorf("an unread check reads as %+v", got)
 	}
-	if want := []string{"start", "web-lead", "--fleet", "acme", "--json"}; !slices.Equal(asked, want) {
+	if want := []string{"agent", "start", "web-lead", "--fleet", "acme", "--dry-run", "--json"}; !slices.Equal(asked, want) {
 		t.Errorf("the check ran %q, not %q", asked, want)
+	}
+}
+
+// A start's dry run answers with the plan inside its --json object, which is
+// what the app reads. One that made no plan answers with none, and the check
+// is unread in the words it said on stderr, never the object's or the reason
+// line's.
+//
+// What it costs when this fails: every start the app checks reads as unread,
+// or a person is shown a brace for a reason.
+func TestTheCheckReadsThePlanInTheAnswer(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		out, errs string
+		code      int
+		want      string // the plan's project, or the error
+	}{
+		{out: `{"fleet":"acme","agents":[],"plan":{"project":"acme"}}`, want: "acme"},
+		{out: `{"fleet":"","agents":[]}`, errs: "\n  not ready  nothing was done: the Engine is down\n\nreason: engine_down · retry: safe\n", code: 4, want: "nothing was done: the Engine is down"},
+		{out: `{"fleet":"","agents":[]}`, errs: "error: no skein.toml in this folder\nreason: not_ready · retry: no\n", code: 4, want: "no skein.toml in this folder"},
+	} {
+		p, err := planIn(c.out, c.errs)
+		got := p.Project
+		if err != nil {
+			got = err.Error()
+		}
+		if got != c.want || (err != nil) != (c.code != 0) {
+			t.Errorf("%s with %q reads as %q, want %q", c.out, c.errs, got, c.want)
+		}
 	}
 }
 
@@ -251,7 +280,7 @@ func TestWhatAStopWouldPauseIsItsDryRunsOwn(t *testing.T) {
 		if got := h.Pausable(t.Context(), 2); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out, got, c.want)
 		}
-		if want := []string{"engine", "stop", "--park-first"}; !slices.Equal(asked, want) {
+		if want := []string{"engine", "stop", "--park-first", "--dry-run"}; !slices.Equal(asked, want) {
 			t.Errorf("it ran %q, not the dry run %q", asked, want)
 		}
 	}

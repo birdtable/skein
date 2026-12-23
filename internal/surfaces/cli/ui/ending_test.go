@@ -20,7 +20,7 @@ func TestEachEndingSaysItsWordLastAndHowToGoOn(t *testing.T) {
 	}{
 		{Done("ready"), "done", "", 0},
 		{NeedsYou("updates are waiting", "skein update"), "needs you", "skein update", 0},
-		{StoppedAt("cut short", "skein stop --all --apply"), "stopped at", "skein stop --all --apply", 0},
+		{StoppedAt("cut short", "skein fleet stop"), "stopped at", "skein fleet stop", 0},
 		{Refused("not Debian"), "refused", "", 1},
 		{Failed("the step did not work"), "failed", "", 1},
 	} {
@@ -44,7 +44,7 @@ func TestEachEndingSaysItsWordLastAndHowToGoOn(t *testing.T) {
 // An ending straight after the banner, or after any empty line, keeps one
 // empty line above it, not two.
 //
-// What it costs when this fails: `skein stop` with nothing named prints its
+// What it costs when this fails: `skein agent stop` with nothing named prints its
 // refusal two lines below the banner, where every other screen has one.
 func TestAGapAfterAGapIsOneLine(t *testing.T) {
 	plainStreams(t)

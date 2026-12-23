@@ -34,14 +34,14 @@ const stepsBuilt = "github.com/birdtable/skein/internal/engine/store.stepsBuilt"
 // the agent adopted into it, its state from Claude's own list (R5: unread,
 // never empty).
 //
-// What it costs when this fails: a skein run after a newer one reads tables
+// What it costs when this fails: a skein agent run after a newer one reads tables
 // whose shape it does not know, and shows what it read wrong, or nothing, as
 // the fleet's state.
 func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	t.Parallel()
 	dir, env, run := ungrown(t)
 	stop := enginetest.Start(t, dir, env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	ops := isolate.TempDir(t) // builder's session, adopted, so status reads its hook events
@@ -49,7 +49,7 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"), []byte("["+session+"]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("adopt", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	newer := newerFleetDatabase(t, dir, env)
@@ -74,7 +74,7 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	}
 	enginetest.Again(t, dir, env)
 
-	r := run("status", "--json")
+	r := run("fleet", "show", "--json")
 	var s struct {
 		Agents []struct{ Name, State string }
 		Unread []string

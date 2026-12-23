@@ -352,7 +352,7 @@ type Disk struct {
 	// absolute path.
 	Watch []string `toml:"watch"`
 	// PruneEvery is how often the Engine prunes every project's agents'
-	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
+	// folders, as skein prune does; unset is DefaultPruneEvery.
 	PruneEvery string `toml:"prune_every"`
 	// PruneFloorEvery is how often it prunes again while the disk is below
 	// available, where a start or a job waits; unset is
@@ -801,7 +801,8 @@ func readKeyPaths(b []byte) keyPaths {
 }
 
 // workerKeys are the keys that set a fleet's worker process, which is gone:
-// each is refused by name, so a limit a person set is never dropped unsaid.
+// each is read past with a warning of its own, since refusing the file for it
+// would take the accounts, guards and jobs beside it out of force.
 var workerKeys = []string{"engine.worker_memory", "engine.worker_gc", "engine.worker_profile"} //nolint:gochecknoglobals // a constant set
 
 // ParseConfig is machine.toml's bytes, read and checked. path is for the
@@ -826,7 +827,7 @@ func ParseConfig(path string, b []byte) (Config, error) {
 				continue
 			}
 			if key := strings.Join(k, "."); slices.Contains(workerKeys, key) {
-				errs = append(errs, fmt.Errorf("%s:%d: %s was removed: a fleet's rounds run inside the Engine, with no worker process for it to set; delete the key", path, row, key))
+				unknown = append(unknown, keyclass.Unknown{Line: row, Msg: key + " does nothing any more: a fleet's rounds run inside the Engine. Delete the line."})
 				continue
 			}
 			msg := strings.Join(k, ".") + " is not a key skein knows"
@@ -1203,7 +1204,7 @@ type Launcher struct {
 func (l Launcher) SSH() (string, bool) { return l.Host, l.Kind == LauncherSSH }
 
 // Floor is [floor], the policy floor's managed file.
-// Write lets setup --apply write it at the runtime's admin location,
+// Write lets setup write it at the runtime's admin location,
 // where the person running skein may already write (operator, 6 Dec: "build
 // the managed-settings writer OFF by default, turned on per machine by a
 // machine.toml key. Without the key, skein reports what it would write and

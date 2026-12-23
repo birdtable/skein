@@ -20,6 +20,7 @@ import (
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -458,7 +459,7 @@ func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]t
 	holds, err := plan.HoldsAt(d.State, project).ReadStopped()
 	asleep := map[string]time.Time{}
 	for a, h := range holds {
-		if h.Reason == plan.Asleep {
+		if h.Reason == plan.Asleep && h.For != plan.NotAsked { // one nobody asked for was asked nothing
 			asleep[a] = h.At
 		}
 		if plan.Wakes(h.Reason) {
@@ -503,7 +504,7 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 		return d
 	}
 	if h, ok := p.stops[ag.a.Name]; ok && d.State == contract.Held {
-		d.Why = fmt.Sprintf("stopped with skein %s; skein start %s --apply or up --apply brings it back", h.By, ag.a.Name)
+		d.Why = fmt.Sprintf("stopped with skein %s; skein agent start %s or skein fleet start brings it back", names.FromVerb(h.By), ag.a.Name)
 		return d
 	}
 	l, ok := p.holding(ag)

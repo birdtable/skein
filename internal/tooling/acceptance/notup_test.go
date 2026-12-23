@@ -21,7 +21,7 @@ func notUp(t *testing.T) (env, agent map[string]string, state string, hook func(
 	t.Helper()
 	_, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")

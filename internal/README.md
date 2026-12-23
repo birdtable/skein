@@ -18,7 +18,7 @@ If you're looking for something, start here.
                  plan's world and the TUI each read through; its Drift names, by
                  ticket, where status and the TUI still decide apart; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
-                 initfleet/, what skein init writes for a new project, planned and checked
+                 initfleet/, what skein fleet init writes for a new project, planned and checked
                  before it is written, and the one writer the command and the app's new
                  fleet share;
                  logins/, what a roster needs of the machine's logins, each as one finding
@@ -85,7 +85,7 @@ If you're looking for something, start here.
     gate/        which commands a Bash line runs, read as a shell reads it
     phase/       the phase file, its cache, and what each phase allows
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
-    watch/       who waits on a person, who stalled, and telling their lead, and the person on call
+    watch/       who waits on a person, who stalled, and telling their lead, and a person
                  where the roster's [notify] routes it, once, as the notice decision (domain/notice)
                  and the fleet's notice rows say; it reads no CI run, a read of the shared GitHub
                  budget (B-722)

@@ -88,25 +88,26 @@ func asAsked(args []string) []string {
 // failed with no word of why, may have done what it was asked first: unsure,
 // never a plain no.
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
+	command := args[:min(2, len(args))] // a noun and its verb, the agent after them
 	out, errs, code, err := h.run(ctx, asAsked(args), actWithin)
 	if code < 0 || err != nil && code == 0 {
 		why := "it was ended"
 		if err != nil {
 			why = err.Error()
 		}
-		return tui.Did{Unsure: true, Says: "skein " + args[0] + " did not finish: " + why}
+		return tui.Did{Unsure: true, Says: "skein " + strings.Join(command, " ") + " did not finish: " + why}
 	}
 	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
 	unsure := code == ending.Code(ending.NotReady) || code != 0 && silent
 	if why := failedWith(errs); code != 0 && why != "" {
 		says = why
 		if strings.Contains(why, proc.NoWayOut) { // nothing was started there, for sure
-			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+" --apply.", false
+			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+".", false
 		}
 	}
 	return tui.Did{
 		OK: code == 0, Says: says, Unsure: unsure,
-		Queued: code == ending.Code(ending.Refused) && strings.HasPrefix(says, args[1]+" is queued"),
+		Queued: code == ending.Code(ending.Refused) && len(args) > len(command) && strings.HasPrefix(says, args[len(command)]+" is queued"),
 	}
 }
 
@@ -115,7 +116,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 // than the open agents, those it lists no park of are read by name: a fleet
 // never handed to the Engine is none of the stop's.
 func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
-	out, errs, code, err := h.run(ctx, []string{names.Engine, names.Stop, "--park-first"}, time.Minute)
+	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--park-first", "--dry-run"), time.Minute)
 	if err != nil && code <= 0 {
 		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
 	}
@@ -128,7 +129,7 @@ func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
 	}
 	parks := map[tui.OpenAgent]bool{}
 	for l := range strings.Lines(out) {
-		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == names.Park {
+		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == names.VerbPark {
 			fleet, _, _ := strings.Cut(f[3], "'s")
 			parks[tui.OpenAgent{Name: f[2], Fleet: fleet}] = true
 		}
@@ -213,14 +214,14 @@ func closingLine(out, errs string) string {
 // dry run, with the agents whose pause would make room for it.
 func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 	out := tui.Hold{Agent: agent, At: time.Now()}
-	stdout, errs, code, err := h.run(ctx, []string{names.Start, agent, "--fleet", fleet, "--json"}, time.Minute)
+	stdout, errs, code, err := h.run(ctx, names.Argv(names.Start, agent, "--fleet", fleet, "--dry-run", "--json"), time.Minute)
 	if err != nil && code <= 0 {
 		out.Unread = err.Error()
 		return out
 	}
-	var p plan.Plan
-	if json.Unmarshal([]byte(stdout), &p) != nil {
-		out.Unread = closingLine(stdout, errs)
+	p, err := planIn(stdout, errs)
+	if err != nil {
+		out.Unread = err.Error()
 		return out
 	}
 	a, ok := actionFor(p, agent)
@@ -242,6 +243,24 @@ func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 		out.Idle = idleFor(a.Guard, agent, f, agents)
 	}
 	return out
+}
+
+// reasonMark opens a failed run's last line on stderr.
+const reasonMark = "reason: "
+
+// planIn is the plan a start's dry run answered with in --json, or an error
+// in the words of a run that made none: its failure, else its closing line,
+// which --json puts on stderr above the reason line.
+func planIn(stdout, errs string) (plan.Plan, error) {
+	var doc struct{ Plan *plan.Plan }
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		return plan.Plan{}, errors.New(closingLine(stdout, errs))
+	}
+	if doc.Plan != nil {
+		return *doc.Plan, nil
+	}
+	said, _, _ := strings.Cut(errs, "\n"+reasonMark)
+	return plan.Plan{}, errors.New(cmp.Or(failedWith(errs), closingLine(said, "")))
 }
 
 // fleet is fleet's roster and its agents as read now.

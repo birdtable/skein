@@ -117,13 +117,13 @@ func (r *StatusReport) settleEngineless(everRan func(agent string) spec.Tri) {
 
 // everRan is whether an agent of r has a transcript in its folder under any
 // config home, Unread where that can't be read.
-func (r *StatusReport) everRan(d paths.Dirs) func(agent string) spec.Tri {
+func (r *StatusReport) everRan(ctx context.Context, d paths.Dirs) func(agent string) spec.Tri {
 	return func(agent string) spec.Tri {
 		rd, err := spec.WiredTranscripts()
 		if err != nil {
 			return spec.Unread
 		}
-		_, homes, _, err := machineHomes(d)
+		_, homes, _, err := machineHomesIn(ctx, d)
 		if err != nil {
 			return spec.Unread
 		}

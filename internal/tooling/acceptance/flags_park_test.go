@@ -19,7 +19,7 @@ import (
 var parkFlagRows = []flagRow{
 	{name: "assign is not built", args: []string{"assign", "builder", "41", "--apply"}, flags: []string{"--apply"},
 		code: 1, stdout: []string{"skein assign is not built"}},
-	{name: "park refuses a wait that is no duration", args: []string{"park", "builder", "--wait", "soon"}, flags: []string{"--wait"},
+	{name: "park refuses a wait that is no duration", args: []string{"agent", "pause", "builder", "--wait", "soon", "--dry-run"}, flags: []string{"--wait"},
 		code: 2, stderr: []string{"soon"}},
 }
 
@@ -93,8 +93,8 @@ func TestParkReleaseAndOpenAreRows(t *testing.T) {
 }
 
 func parkIdle(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
-	r := run("park", "builder", "--apply")
-	if r.Code != 0 || !strings.Contains(r.Out(), "builder is parked") {
+	r := run("agent", "pause", "builder", "--apply")
+	if r.Code != 0 || !strings.Contains(r.Out(), "builder is paused") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
 	if !strings.Contains(calls(t, env), "kill-session -t =tidy_builder") {
@@ -108,7 +108,7 @@ func parkIdle(t *testing.T, env map[string]string, run func(args ...string) clit
 
 func parkWorking(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	busy(t, env)
-	r := run("park", "builder", "--apply")
+	r := run("agent", "pause", "builder", "--apply")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder is left running: it is working, not idle at its prompt") {
 		t.Fatalf("exit %d, want refused leaving it running:\n%s", r.Code, r.Out())
 	}
@@ -119,13 +119,17 @@ func parkWorking(t *testing.T, env map[string]string, run func(args ...string) c
 
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	enginetest.Settled(t, env)
-	before := tree(t, stateOf(env))
-	r := run("park", "builder")
+	before := tree(t, env["XDG_STATE_HOME"])
+	r := run("agent", "pause", "builder", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
+	// the Engine's rounds write beside the dry run
+	after := tree(t, env["XDG_STATE_HOME"])
+	dropRounds(before)
+	dropRounds(after)
 	var wrote []string
-	for p, sum := range tree(t, stateOf(env)) {
+	for p, sum := range after {
 		if before[p] != sum {
 			wrote = append(wrote, p)
 		}
@@ -136,11 +140,11 @@ func parkDry(t *testing.T, env map[string]string, run func(args ...string) clite
 }
 
 func releaseOldestFirst(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
-	if r := run("park", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "pause", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("park: exit %d:\n%s", r.Code, r.Out())
 	}
 	holdNotes(t, env, "builder", "the older note", "the newer note")
-	r := run("release", "builder", "--apply")
+	r := run("agent", "send", "--held", "builder", "--apply")
 	if r.Code != 0 || !strings.Contains(r.Out(), "woken: 2 notes are held in its inbox") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -153,19 +157,19 @@ func releaseOldestFirst(t *testing.T, env map[string]string, run func(args ...st
 }
 
 func releaseNone(t *testing.T, _ map[string]string, run func(args ...string) clitest.Result) {
-	if r := run("release", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
+	if r := run("agent", "send", "--held", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
 		t.Errorf("exit %d:\n%s", r.Code, r.Out())
 	}
 }
 
 func releaseUnknown(t *testing.T, _ map[string]string, run func(args ...string) clitest.Result) {
-	if r := run("release", "ghost", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no agent called ghost") {
+	if r := run("agent", "send", "--held", "ghost", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no agent called ghost") {
 		t.Errorf("exit %d, want usage:\n%s", r.Code, r.Out())
 	}
 }
 
 func openPrints(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
-	r := run("open", "builder")
+	r := run("agent", "attach", "builder")
 	if r.Code != 0 || !strings.Contains(r.Out(), "tmux attach-session -t '=tidy_builder'") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}

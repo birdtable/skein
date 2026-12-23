@@ -6,7 +6,7 @@
 // --ff-only` of the roster's own clone to its origin's default branch when
 // it is behind and has nothing of its own where those commits write, and `git
 // worktree remove` of an agent's folder skein added, never forced, on
-// `skein remove --apply` once it stood down clean and pushed (R3). It
+// `skein remove` once it stood down clean and pushed (R3). It
 // reads nothing and decides nothing: what to add or remove, and whether to,
 // is internal/app/lifecycle's over gitread's reads, and whether to
 // fast-forward the watch's: one source, one effector. A repo test holds it

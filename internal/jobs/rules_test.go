@@ -14,7 +14,7 @@ import (
 // quoted argument or an earlier command is not held, and ?, [ and { are
 // literal as Claude reads them.
 //
-// What it costs when this fails: either `skein send x "task full"` waits
+// What it costs when this fails: either `skein agent send x "task full"` waits
 // behind the heavy slot, or a heavy run goes out bare beside one.
 func TestARuleIsAnchoredAtTheProgramOfEachCommand(t *testing.T) {
 	t.Parallel()
@@ -58,7 +58,7 @@ func TestARuleIsAnchoredAtTheProgramOfEachCommand(t *testing.T) {
 }
 
 // After quoted text became data, the hook still held commands whose heavy words were
-// only text: a heredoc's body, a --body, a skein send note, a node -e
+// only text: a heredoc's body, a --body, a skein agent send note, a node -e
 // script, or a line already run under skein job; the --body "$(cat <<'EOF'
 // ...)" form was read by the old hand parser as unparsed whenever the body
 // held an apostrophe, and held as one string. The hook reads the shell
@@ -83,7 +83,7 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		"python3 - <<'E'\ns = open('a.go').read()\ns = s.replace('go test ./...', 'npx vitest run')\nopen('a.go', 'w').write(s)\nE",
 		"skein job heavy-test -- sh -c 'git checkout x && go test ./...'",
 		`gh pr comment 7 --body "ran go test ./... and npx vitest run, both green"`,
-		`skein send hub "go test ./... is green at 3f2a9c1" --apply`,
+		`skein agent send hub "go test ./... is green at 3f2a9c1"`,
 		`node -e "console.log('go test ./...')"`,
 		// the hand parser lost its place on the apostrophe in a heredoc
 		// inside $( ) and matched the whole line as one string

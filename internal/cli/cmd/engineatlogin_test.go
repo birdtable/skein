@@ -81,7 +81,7 @@ func TestAMacDisableIsKept(t *testing.T) { //nolint:paralleltest // serial: it s
 				t.Fatal(err)
 			}
 			out, code := capture(t, func() int {
-				return runDisabled(t.Context(), d, "/box/unit", spec.ServiceUnit{Label: unit.EngineLabel()}, job, false)
+				return runDisabled(t.Context(), d, "/box/unit", spec.ServiceUnit{Label: unit.EngineLabel()}, job)
 			})
 			if code != 0 || unit.starts != 0 || unit.wrote != c.wrote {
 				t.Errorf("exit %d, %d starts, wrote %q; want 0, none, %q:\n%s", code, unit.starts, unit.wrote, c.wrote, out)
@@ -93,23 +93,21 @@ func TestAMacDisableIsKept(t *testing.T) { //nolint:paralleltest // serial: it s
 	}
 }
 
-// up and setup run a unit turned off at login and leave it off: one that
-// differs from this shell's is written and turned off again, a running one
-// only for setup.
+// setup runs a unit turned off at login and leaves it off: one that differs
+// from this shell's is written and turned off again.
 //
 // What it costs when this fails: after an upgrade the old program is
 // started, or a person's disable is undone.
 func TestADisabledUnitIsRefreshedAndStaysDisabled(t *testing.T) { //nolint:paralleltest // serial: it swaps launchd
 	for _, c := range []struct { //nolint:paralleltest // serial, as the test
-		name          string
-		pid, starts   int
-		differs, keep bool
-		wrote         string
+		name        string
+		pid, starts int
+		differs     bool
+		wrote       string
 	}{
 		{name: "current, stopped", starts: 1},
-		{name: "differs, stopped", differs: true, keep: true, wrote: "install disable"},
-		{name: "differs, running, up", pid: 7, differs: true, keep: true},
-		{name: "differs, running, setup", pid: 7, differs: true, wrote: "install disable"},
+		{name: "differs, stopped", differs: true, wrote: "install disable"},
+		{name: "differs, running", pid: 7, differs: true, wrote: "install disable"},
 		{name: "current, running", pid: 7},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -118,7 +116,7 @@ func TestADisabledUnitIsRefreshedAndStaysDisabled(t *testing.T) { //nolint:paral
 			engineHere(t, &fakeDoor{}, unit)
 			d := paths.Dirs{State: t.TempDir()}
 			out, code := capture(t, func() int {
-				return runDisabled(t.Context(), d, job.Path, spec.ServiceUnit{Label: unit.EngineLabel()}, job, c.keep)
+				return runDisabled(t.Context(), d, job.Path, spec.ServiceUnit{Label: unit.EngineLabel()}, job)
 			})
 			if code != 0 || unit.starts != c.starts || unit.wrote != c.wrote {
 				t.Errorf("exit %d, %d starts, wrote %q; want 0, %d, %q:\n%s", code, unit.starts, unit.wrote, c.starts, c.wrote, out)

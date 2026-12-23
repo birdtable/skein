@@ -94,9 +94,9 @@ func EngineDisable(ctx context.Context, d paths.Dirs) int {
 // engineAtLogin is EngineEnable where on, else EngineDisable, with who, the
 // command's SKEIN_AGENT, read.
 func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
-	word, verb := "off", names.Disable
+	word, verb := "off", names.Last(names.EngineDisable)
 	if on {
-		word, verb = "on", names.Enable
+		word, verb = "on", names.Last(names.EngineEnable)
 	}
 	if who != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused("start at login was not changed: "+who+" is an agent, and only a person runs the Engine")))
@@ -126,7 +126,7 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	}
 	con.Change("%s %s  start at login %s; it starts and stops nothing now", verb, label, word)
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing changed", applyLine(names.Expand(names.Tool+" engine "+verb+" --apply"))))
+		return dryRan("nothing changed")
 	}
 	if on {
 		con.Info("%s", con.Note(loginItemLine()))

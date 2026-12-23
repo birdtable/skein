@@ -66,7 +66,7 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 		t.Fatalf("written before it was set up: %v, applied %d", es, mk.applied)
 	}
 	r = uitest.Run(s, 80, 20, "enter")
-	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein setup --apply") {
+	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein fleet init") {
 		t.Fatalf("set up wrote %d times:\n%s", mk.applied, r.Frame)
 	}
 	if _, err := os.Stat(dir + "/skein.toml"); err != nil {
@@ -75,7 +75,7 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 	if strings.Contains(r.Frame, "Setting up") || !strings.Contains(r.Frame, "│ Written ") {
 		t.Errorf("the end promises more than was written:\n%s", r.Frame)
 	}
-	const waits = "shop is written, not set up yet: run skein setup --apply in ~/src/shop."
+	const waits = "shop is written, not set up yet: run skein fleet init in "
 	if f := uitest.Run(s, 80, 20, "enter").Frame; m.Screen() != ScreenFleets || !strings.Contains(f, waits) || strings.Contains(f, "knows no fleet") {
 		t.Errorf("Fleets does not say the fleet is written and what is still to run:\n%s", f)
 	}
@@ -156,7 +156,7 @@ func TestNewFleetRefusesTheFolderOnTheFirstStep(t *testing.T) {
 	m := New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/gone"})
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 20, "n", "enter").Frame
-	if !strings.Contains(f, "step 1 of 4") || !strings.Contains(f, "There is no such folder.") || strings.Contains(f, "$ skein init") {
+	if !strings.Contains(f, "step 1 of 4") || !strings.Contains(f, "There is no such folder.") || strings.Contains(f, "$ skein fleet init") {
 		t.Errorf("a folder that is not there passed the first step:\n%s", f)
 	}
 	f = uitest.Run(s, 80, 20, "e", "x", "enter").Frame
@@ -174,13 +174,13 @@ func TestNewFleetTakesAPastedFolder(t *testing.T) {
 	t.Parallel()
 	m := New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/"})
 	s := uitest.ModelScreen(m)
-	if f := uitest.Run(s, 80, 20, "n").Frame; !strings.HasSuffix(f, "$ skein init") {
-		t.Errorf("the first step does not name skein init:\n%s", f)
+	if f := uitest.Run(s, 80, 20, "n").Frame; !strings.HasSuffix(f, "$ skein fleet init") {
+		t.Errorf("the first step does not name skein fleet init:\n%s", f)
 	}
 	uitest.Run(s, 80, 20, "e")
 	m.Update(tea.PasteMsg{Content: "code/acme\nrm"})
-	if f := uitest.Run(s, 80, 20, "enter").Frame; !strings.Contains(f, "│   /code/acme ") || strings.Contains(f, "$ skein init") {
-		t.Errorf("the pasted folder is not kept whole, or skein init is named for it:\n%s", f)
+	if f := uitest.Run(s, 80, 20, "enter").Frame; !strings.Contains(f, "│   /code/acme ") || strings.Contains(f, "$ skein fleet init") {
+		t.Errorf("the pasted folder is not kept whole, or skein fleet init is named for it:\n%s", f)
 	}
 }
 
@@ -201,7 +201,7 @@ func TestNewFleetGoldens(t *testing.T) {
 // says skein knows none, or a fleet that is set up is said not to be.
 func TestAFleetToSetUpNeedsYou(t *testing.T) {
 	t.Parallel()
-	const says = "This folder's fleet, acme, isn't set up yet: run skein setup --apply."
+	const says = "This folder's fleet, acme, isn't set up yet: run skein fleet init."
 	show := func(w World) string {
 		w.Counted = true
 		return uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/", here: "acme"}).Showing(w)), 100, 24).Frame

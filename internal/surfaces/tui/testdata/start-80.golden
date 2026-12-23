@@ -21,4 +21,4 @@
 │   api-fixer-1     queued · waits for api-lead                                │
 │   ↓ 1 more: 1 unread                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  type  to filter   ↑↓  move   esc  back              $ skein start api-fixer-2
+  type  to filter   ↑↓  move   esc  back        $ skein agent start api-fixer-2

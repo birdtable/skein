@@ -67,17 +67,6 @@ func stopCause(last spec.EngineAction) reasons.Token {
 	return ""
 }
 
-// planCause is the cause of a plan's exit over what p would change: the
-// queue, where all it holds is starts a guard holds, and "" where it has
-// anything to do, or a start it refuses or blocks.
-func planCause(p plan.Plan) reasons.Token {
-	held := p.Count(plan.Queued, plan.Wait)
-	if held > 0 && len(p.Changes) == 0 && held+p.Count(plan.Leave) == len(p.Actions) {
-		return reasons.CauseQueued
-	}
-	return ""
-}
-
 // parkCause is the cause of a refused park of a, as fl last read it: an
 // agent that is not idle, and "" for any other.
 func parkCause(fl *crew, a plan.Agent) reasons.Token {
@@ -117,6 +106,9 @@ func closingWords(word, reason string) ui.Ending {
 func (t *fleetTally) endRefused(summary, again string) int {
 	for _, r := range t.refused {
 		con.Info("%s", con.Attn(r))
+	}
+	if t.unsaved {
+		summary += "; unsaved work is left as it is, with its agent running"
 	}
 	e := ui.NeedsYou(summary, again+" asks the rest again")
 	if t.unsaved {

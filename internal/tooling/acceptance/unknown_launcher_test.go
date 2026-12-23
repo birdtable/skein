@@ -26,7 +26,7 @@ builder-2 = { kind = "builder", repo = "me/tidy" }
 func launcherMachine(t *testing.T, files map[string]string) func(args ...string) clitest.Result {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	for name, text := range files {
@@ -64,8 +64,8 @@ func TestALauncherThisBuildDoesNotHaveIsRefusedAndAnOldTableBlocksNothing(t *tes
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			run := launcherMachine(t, files)
-			for _, cmd := range []string{"check", "plan"} {
-				if r := run(cmd); r.Code == 0 || !strings.Contains(flat(r.Out()), refused) {
+			for _, cmd := range [][]string{{"fleet", "check"}, {"fleet", "start", "-n"}} {
+				if r := run(cmd...); r.Code == 0 || !strings.Contains(flat(r.Out()), refused) {
 					t.Errorf("%s: exit %d, want refused with %q:\n%s", cmd, r.Code, refused, r.Out())
 				}
 			}
@@ -76,10 +76,10 @@ func TestALauncherThisBuildDoesNotHaveIsRefusedAndAnOldTableBlocksNothing(t *tes
 		roster := map[string]string{"skein.toml": launcherRoster("tmux"), "machine.toml": "cap = 4\n"}
 		old := map[string]string{"skein.toml": launcherRoster("tmux"), "machine.toml": "cap = 4\n[runner]\nallow_host = true\n"}
 		without, with := launcherMachine(t, roster), launcherMachine(t, old)
-		if r := with("check"); r.Code != 0 || !strings.Contains(r.Out(), "machine.toml:2: runner is not a key skein knows") {
+		if r := with("fleet", "check"); r.Code != 0 || !strings.Contains(r.Out(), "machine.toml:2: runner is not a key skein knows") {
 			t.Errorf("check: exit %d, want 0 and the warning at line 2:\n%s", r.Code, r.Out())
 		}
-		a, b := without("plan"), with("plan")
+		a, b := without("fleet", "start", "-n"), with("fleet", "start", "-n")
 		if a.Code != b.Code || strings.Contains(b.Out(), "error: ") && strings.Contains(b.Out(), "runner") {
 			t.Errorf("the old table changed the plan: exit %d, want %d:\n%s", b.Code, a.Code, b.Out())
 		}

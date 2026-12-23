@@ -67,7 +67,7 @@ func (r *floorRecorder) WriteManaged(path string, _ []byte) error {
 // default, turned on per machine by a machine.toml key. Without the key,
 // skein reports what it would write and where."): without it, it says what
 // it would write and where and writes nothing; with it a dry run shows the
-// write as a change, --apply writes, and a write refused as unwritable is a
+// write as a change, a real one writes, and a write refused as unwritable is a
 // person's step. Doctor says who writes it.
 //
 // What it costs when this fails: skein writes machine-wide policy on a
@@ -109,5 +109,5 @@ func TestSetupWritesTheFloorOnlyWhereMachineTomlSaysSo(t *testing.T) { //nolint:
 		t.Errorf("a floor with no admin location here was written: %v %v", got, r.wrote)
 	}
 	out, _ = capture(t, func() int { printFloor(f); return 0 })
-	says(t, "doctor", out, "setup --apply writes the file below at "+path)
+	says(t, "doctor", out, "skein fleet init writes the file below at "+path)
 }

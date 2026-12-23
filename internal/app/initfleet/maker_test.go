@@ -12,7 +12,7 @@ import (
 )
 
 // The app's maker plans in the folder typed, ~ included, writes the roster
-// skein init would, and refuses a folder that is
+// skein fleet init would, and refuses a folder that is
 // not there, holds a fleet already, or has a name no fleet can take.
 //
 // What it costs when this fails: the app writes a roster in another folder

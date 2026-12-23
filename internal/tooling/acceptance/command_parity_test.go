@@ -25,13 +25,13 @@ var parityActions = []string{"plan", "apply", "start", "stop", "park", "release"
 // An action ticket that moves an action onto the Write or Approvals API
 // adds its own test against its row's golden, and never edits this table.
 var parityRows = map[string][]string{
-	"plan":    {"plan"},
-	"apply":   {"up", "--apply"},
-	"start":   {"start", "builder", "--apply"},
-	"stop":    {"stop", "builder", "--apply"},
-	"park":    {"park", "builder", "--apply"},
-	"release": {"release", "builder", "--apply"},
-	"send":    {"send", "builder", "a note", "--apply"},
+	"plan":    {"fleet", "start", "-n"},
+	"apply":   {"fleet", "start", "--apply"},
+	"start":   {"agent", "start", "builder", "--apply"},
+	"stop":    {"agent", "stop", "builder", "--apply"},
+	"park":    {"agent", "pause", "builder", "--apply"},
+	"release": {"agent", "send", "--held", "builder", "--apply"},
+	"send":    {"agent", "send", "builder", "a note", "--apply"},
 	"phase":   {"phase", "paused"},
 	"job":     {"job", "heavy-test", "--", "true"},
 	"answer":  {"answer", "d-1", "yes"},

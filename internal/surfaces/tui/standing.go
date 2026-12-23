@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -59,6 +61,39 @@ func (w World) restRows(f Fleet) []widgets.PanelRow {
 		if s.n > 0 {
 			rows = append(rows, widgets.PanelRow{Text: padTo(strconv.Itoa(s.n)+" "+s.word, width) + "   " + s.do})
 		}
+	}
+	return rows
+}
+
+// runRows is f's agents that run, a row each: who, its state and for how
+// long. One that needs a person is with the needs, never here too.
+func (w World) runRows(f Fleet) []widgets.PanelRow {
+	head := "Running"
+	if w.Engine == EngineDown {
+		head = "Open"
+	}
+	rows := []widgets.PanelRow{{Text: head, Head: true}}
+	needs := w.needsOf(f.Name)
+	runs := slices.DeleteFunc(slices.Clone(f.Runs), func(r AtWork) bool {
+		return slices.ContainsFunc(needs, func(n Need) bool { return n.Agent == r.Agent })
+	})
+	if len(runs) == 0 {
+		return nil
+	}
+	name, state := 0, 0
+	for _, r := range runs {
+		name, state = max(name, ansi.StringWidth(r.Agent)), max(state, ansi.StringWidth(r.State))
+	}
+	for _, r := range runs {
+		line := padTo(r.Agent, name) + "   " + r.State
+		if r.Since != nil && !w.At.IsZero() {
+			long := "for " + age(w.At.Sub(*r.Since))
+			if w.At.Sub(*r.Since) < time.Minute {
+				long = "since just now"
+			}
+			line = padTo(r.Agent, name) + "   " + padTo(r.State, state) + "   " + long
+		}
+		rows = append(rows, widgets.PanelRow{Text: line})
 	}
 	return rows
 }

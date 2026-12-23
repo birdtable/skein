@@ -2,6 +2,7 @@
 package cmd
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,23 +28,23 @@ func printJSON(v any) int {
 	return 0
 }
 
-// Typed is the command line that does what this dry run shows: the line as
-// it was typed, every flag it was given, --file too, ending on --apply. The
-// root sets it before each command that takes --apply.
+// Typed is the command line that does what was asked, as it was typed: every
+// flag it was given, --file too, but --dry-run and a program's --json. The
+// root sets it before each command that acts.
 var Typed string
 
-// Offered is whether this run's dry run ended on its --apply line, which
-// the root offers to run at a terminal instead of having it retyped.
-var Offered bool
+// typedLine is Typed, or fallback for a caller that came in without the
+// root, as the tests do.
+func typedLine(fallback string) string { return cmp.Or(Typed, fallback) }
 
-// applyLine is the line a dry run ends on: Typed, or fallback for a caller
-// that came in without the root, as the tests do.
-func applyLine(fallback string) string {
-	Offered = true
-	if Typed != "" {
-		return Typed
+// dryRan ends a dry run: what is what it left undone, and on what account
+// where the run itself would not have done it.
+func dryRan(what string) int {
+	if asking != nil {
+		asking.left = what
+		return 0
 	}
-	return fallback
+	return ui.End(ui.Done("dry run, " + what))
 }
 
 // NotBuilt is every command this build declares and does not do. It
@@ -73,7 +74,7 @@ func loadMessage(d paths.Dirs, err error) string {
 	}
 	for _, v := range fleetVars() {
 		if v.value != "" {
-			msg += "\n" + v.name + "=" + v.value + " is not a registered project"
+			msg += "\n" + v.name + "=" + v.value + " is not a registered fleet"
 		}
 	}
 	entries, rerr := registry.Read(d)
@@ -81,30 +82,30 @@ func loadMessage(d paths.Dirs, err error) string {
 	case rerr != nil:
 		return msg + "\nthe fleets skein knows could not be read: " + rerr.Error()
 	case len(entries) == 0:
-		return msg + "\nskein knows no fleet yet: skein init makes one"
+		return msg + "\nskein knows no fleet yet: skein fleet init makes one"
 	}
 	var b strings.Builder
 	b.WriteString(msg + "\nname one of the fleets skein knows:")
 	for _, e := range entries {
 		with, bare := ranLine(os.Args[1:], e.Name)
-		fmt.Fprintf(&b, "\n  %s %s\n  SKEIN_PROJECT=%s %s %s", names.Tool, with, e.Name, names.Tool, bare)
+		fmt.Fprintf(&b, "\n  %s %s\n  SKEIN_FLEET=%s %s %s", names.Tool, with, e.Name, names.Tool, bare)
 	}
 	return b.String()
 }
 
-// ranLine is the command the person typed, once with --project name added
-// and once as typed for SKEIN_PROJECT to go before: their agent, their
+// ranLine is the command the person typed, once with --fleet name added
+// and once as typed for SKEIN_FLEET to go before: their agent, their
 // flags, so each line runs as printed. Typed with nothing, it is
-// status. --project goes before a "--", where a flag still is one. A line no
+// fleet show. --fleet goes before a "--", where a flag still is one. A line no
 // shell can carry is said in words (pasteLine).
-func ranLine(args []string, project string) (with, bare string) {
+func ranLine(args []string, fleet string) (with, bare string) {
 	if len(args) == 0 {
-		args = []string{"status"}
+		args = names.Argv(names.Overview)
 	}
 	at := slices.Index(args, "--")
 	if at < 0 {
 		at = len(args)
 	}
-	named := slices.Concat(args[:at], []string{"--project", project}, args[at:])
-	return pasteLine("(your command with --project "+project+"; no line to paste)", named), pasteLine("(your command)", args)
+	named := slices.Concat(args[:at], []string{"--fleet", fleet}, args[at:])
+	return pasteLine("(your command with --fleet "+fleet+"; no line to paste)", named), pasteLine("(your command)", args)
 }

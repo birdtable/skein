@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/go-console/ui"
@@ -66,7 +68,11 @@ func (m *Model) View() string {
 	if m.help {
 		title, rows = "Keys", helpRows(append(m.screenScopes(), keys.Help))
 	}
-	rows = window(rows, m.height-frameRows)
+	if m.screen == ScreenFleet && !m.help && !m.finding {
+		rows = marked(rows, m.height-frameRows)
+	} else {
+		rows = window(rows, m.height-frameRows)
+	}
 	out = append(out, widgets.Panel(m.look, widgets.Rim{Title: title, Edge: edge, Foot: m.panelFoot(rows)}, rows, m.width, m.height-3)...)
 	foot := widgets.KeyBar(m.look, m.barKeys(), m.typed(), m.width)
 	if m.err != "" {
@@ -125,7 +131,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		if m.offersNew() {
 			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}, m.newRow())
 		}
-		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
+		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein fleet init makes one.", Dim: true})
 	}
 	width := 0
 	for _, f := range m.world.Fleets {
@@ -191,6 +197,22 @@ func (m *Model) wrap(text string, dim bool) []widgets.PanelRow {
 	return rows
 }
 
+// typedRows are lines as a person types them, on one row where they fit and a
+// row each where they don't. A long one goes on at a space, never at a
+// hyphen, which would part a flag from its dashes.
+func (m *Model) typedRows(lines ...[]string) []widgets.PanelRow {
+	const joined = "\u2011" // a hyphen no wrap breaks at, and as wide as one
+	text := "$ " + asTyped(lines...)
+	if ansi.StringWidth(text) > m.width-6 {
+		text = strings.ReplaceAll(text, " && ", " &&\n")
+	}
+	rows := m.wrap(strings.ReplaceAll(text, "-", joined), true)
+	for i := range rows {
+		rows[i].Text = strings.ReplaceAll(rows[i].Text, joined, "-")
+	}
+	return rows
+}
+
 // fleetOverview is a fleet's own screen: who in it needs you and why, oldest
 // first, its agents that don't run by state, what happened since the person
 // last looked, what the count on its edge does not say, and its folder, then
@@ -219,7 +241,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if m.openedRuns {
 		found = m.wrap(m.opened.Agent+" is running.", false)
 	}
-	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, found, needs, m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, found, needs, m.world.runRows(f), m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}
@@ -243,6 +265,36 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 	return rows[from : from+n]
 }
 
+// marked is rows cut to n around the selected one, the rows left above and
+// below counted on the end rows: never cut silently.
+func marked(rows []widgets.PanelRow, n int) []widgets.PanelRow {
+	for len(rows) > 0 && rows[len(rows)-1].Text == "" {
+		rows = rows[:len(rows)-1]
+	}
+	if len(rows) <= n || n < 3 {
+		return window(rows, n)
+	}
+	at := max(slices.IndexFunc(rows, func(r widgets.PanelRow) bool { return r.Sel }), 0)
+	from := min(max(at-n+2, 0), len(rows)-n)
+	out := slices.Clone(rows[from : from+n])
+	left := func(arrow string, cut []widgets.PanelRow) widgets.PanelRow {
+		count := 0
+		for _, r := range cut {
+			if r.Text != "" {
+				count++
+			}
+		}
+		return widgets.PanelRow{Text: arrow + " " + strconv.Itoa(count) + " more", Dim: true}
+	}
+	if from > 0 {
+		out[0] = left("↑", rows[:from+1])
+	}
+	if from+n < len(rows) {
+		out[n-1] = left("↓", rows[from+n-1:])
+	}
+	return out
+}
+
 // typed is the command a person types for what the selection is on: the
 // fleet's status, an agent's start, this computer's checks, or the fleets
 // skein knows.
@@ -261,7 +313,7 @@ func (m *Model) typed() string {
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
 	case m.onNew():
-		return "skein init"
+		return initLine
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
 	case m.screen == ScreenStarting:
@@ -276,17 +328,19 @@ func (m *Model) typed() string {
 	case m.screen == ScreenStart && m.picked() != "":
 		// in the fleet's own folder skein start names that fleet already
 		if f, ok := m.world.find(m.fleet); ok && f.Here {
-			return "skein start " + m.picked()
+			return "skein agent start " + m.picked()
 		}
-		return "skein start " + m.picked() + " --fleet " + m.fleet
+		return "skein agent start " + m.picked() + " --fleet " + m.fleet
 	case m.screen == ScreenAgents:
-		return "skein status --tree --fleet " + m.fleet
+		return "skein agent --fleet " + m.fleet
+	case m.needTyped() != "":
+		return m.needTyped()
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
-		return "skein status --fleet " + m.fleet
+		return "skein fleet show --fleet " + m.fleet
 	case ok:
-		return "skein status --fleet " + f.Name
+		return "skein fleet show --fleet " + f.Name
 	}
-	return "skein projects"
+	return "skein fleet list"
 }
 
 // startKeys is the Start screen's keys: any letter filters, so no other key
@@ -314,6 +368,8 @@ func (m *Model) fleetKeys() []widgets.Key {
 	} else if _, ok := m.opens(); ok {
 		f, _ := m.world.find(m.fleet)
 		out = append(out, widgets.Key{Cap: "↵", Words: shownActions(f)[m.action()].verb})
+	} else if verb := m.needVerb(); verb != "" {
+		out = append(out, widgets.Key{Cap: "↵", Words: verb})
 	}
 	return out
 }
@@ -351,7 +407,7 @@ func (m *Model) barKeys() []widgets.Key {
 	case len(m.world.Fleets) > 0:
 		open := widgets.Key{Cap: "↵", Words: wordOpen}
 		if m.canStartEngine() {
-			open.Words = names.Start
+			open.Words = names.Last(names.Start)
 		}
 		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, open, find, mac)
 		if m.maker != nil {
@@ -359,7 +415,7 @@ func (m *Model) barKeys() []widgets.Key {
 		}
 	default:
 		if m.canStartEngine() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Start})
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.Start)})
 		} else if m.onNew() {
 			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 		}

@@ -24,11 +24,11 @@ func gitless(t *testing.T, remote string, n int) (map[string]string, func(args .
 	home := t.TempDir()
 	env["HOME"] = home
 	gittest.Rewrite(t, home, remote, "https://github.com/")
-	if r := run("init", "--project", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	for i := 2; i <= n; i++ {
-		if name := fmt.Sprintf("builder-%d", i); run("add", name, "--kind", "builder", "--apply").Code != 0 {
+		if name := fmt.Sprintf("builder-%d", i); run("agent", "add", name, "--kind", "builder", "--apply").Code != 0 {
 			t.Fatalf("add %s failed", name)
 		}
 	}
@@ -40,7 +40,7 @@ func gitless(t *testing.T, remote string, n int) (map[string]string, func(args .
 	if err := os.WriteFile(roster, regexp.MustCompile(`(?m)^cap\s*=.*$`).ReplaceAll(b, []byte(fmt.Sprintf("cap = %d", n))), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	return env, run
@@ -88,7 +88,7 @@ func TestAGitLoginThatReachesNoRosterRepoIsOneFindingDoctorAndUpShare(t *testing
 		}
 	}
 
-	up := run("up", "--apply")
+	up := run("fleet", "start", "--apply")
 	line := lineFrom(up.Out(), "me/acme")
 	if up.Code != doctor.Code || line == "" || strings.Count(up.Out(), finding) != 1 || !strings.Contains(flat(up.Out()), "3 blocked") || strings.Count(up.Out(), "see git: me/acme") != 3 {
 		t.Fatalf("up: exit %d, doctor's %d, the finding %q, want it once with 3 blocked:\n%s", up.Code, doctor.Code, line, up.Out())
@@ -106,7 +106,10 @@ func TestAGitLoginThatReachesNoRosterRepoIsOneFindingDoctorAndUpShare(t *testing
 	if out := flat(doctor.Out()); strings.Contains(out, "me/acme: no access") || !strings.Contains(out, "1 of 1 roster repos reached") {
 		t.Errorf("doctor with the repo there:\n%s", doctor.Out())
 	}
-	if plan := flat(run("up").Out()); strings.Contains(plan, "blocked") || !strings.Contains(plan, "would clone me/acme") {
+	// Asked on a machine where nothing was started: the Engine looks after acme
+	// from its start on, and may have cloned the repo before the plan is read.
+	_, fresh := gitless(t, remote, 3)
+	if plan := flat(fresh("fleet", "start", "--dry-run").Out()); strings.Contains(plan, "blocked") || !strings.Contains(plan, "would clone me/acme") {
 		t.Errorf("the plan with the repo there:\n%s", plan)
 	}
 }
@@ -125,7 +128,7 @@ func TestAGitRemoteThatCannotBeAskedIsALoginNotRead(t *testing.T) {
 	if n := strings.Count(flat(doctor.Out()), finding); doctor.Code != ending.Code(ending.NotReady) || n != 1 {
 		t.Fatalf("doctor: exit %d, with %d unread findings for me/acme, want 1:\n%s", doctor.Code, n, doctor.Out())
 	}
-	if up := run("up", "--apply"); up.Code != doctor.Code || strings.Count(up.Out(), finding) != 1 {
+	if up := run("fleet", "start", "--apply"); up.Code != doctor.Code || strings.Count(up.Out(), finding) != 1 {
 		t.Errorf("up: exit %d, doctor's %d:\n%s", up.Code, doctor.Code, up.Out())
 	}
 }
@@ -143,7 +146,7 @@ func TestPlanPrintsAMissingLoginOnceAndTenStartsReferToIt(t *testing.T) {
 	_, run := gitless(t, isolate.TempDir(t)+"/", 10)
 	const finding = "me/acme: no access (ls-remote: "
 	doctor := flat(run("doctor").Out())
-	p := run("plan")
+	p := run("fleet", "start", "-n")
 	line := lineFrom(p.Out(), "me/acme")
 	if n := strings.Count(p.Out(), finding); line == "" || n != 1 || !strings.Contains(flat(p.Out()), "10 blocked") {
 		t.Fatalf("plan: the finding %d times, want once with 10 blocked:\n%s", n, p.Out())
@@ -154,7 +157,7 @@ func TestPlanPrintsAMissingLoginOnceAndTenStartsReferToIt(t *testing.T) {
 	if !strings.Contains(doctor, flat(strings.TrimPrefix(line, "git: "))) {
 		t.Errorf("plan prints %q, which doctor does not:\n%s", line, doctor)
 	}
-	start := run("start", "builder-7", "--apply")
+	start := run("agent", "start", "builder-7", "--apply")
 	if start.Code != ending.Code(ending.NotReady) || !strings.Contains(flat(start.Out()), flat(line)) {
 		t.Errorf("start: exit %d, want %d, refusing with the plan's line %q:\n%s", start.Code, ending.Code(ending.NotReady), line, start.Out())
 	}

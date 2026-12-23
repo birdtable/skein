@@ -71,8 +71,8 @@ func (s SendRate) Count(ctx context.Context) RateVerdict {
 	return RateVerdict{}
 }
 
-// heldBySend is the ledger's words for a skein send held past message_max.
-const heldBySend = "held from skein send past message_max, with the others in the inbox"
+// heldBySend is the ledger's words for a skein agent send held past message_max.
+const heldBySend = "held from skein agent send past message_max, with the others in the inbox"
 
 // KeptHeld writes, where v held the note of text, the ledger's line for it,
 // what a running watch reads, as a held SendMessage's; it says whether v held

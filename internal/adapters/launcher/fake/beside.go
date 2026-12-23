@@ -10,7 +10,7 @@ import (
 
 var _ spec.Besider = (*Launcher)(nil)
 
-// Beside records the call, "beside builder-2 in /w: skein warm --apply",
+// Beside records the call, "beside builder-2 in /w: skein warm",
 // and runs nothing; a session it does not hold is refused.
 func (f *Launcher) Beside(_ context.Context, h spec.Handle, dir string, _ map[string]string, argv []string) error {
 	f.mu.Lock()

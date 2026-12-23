@@ -2,10 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"path/filepath"
-	"time"
 
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -13,21 +10,21 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// Projects lists the projects skein knows, with the roster each one names,
+// Projects lists the fleets skein knows, with the roster each one names,
 // and says which can no longer be read (#185). It changes nothing.
 func Projects(d paths.Dirs) int {
 	ps, err := registry.Projects(d)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read the project registry: %v", err))
+		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
 	if len(ps) == 0 {
-		return ui.End(ui.NeedsYou("skein knows no project yet", names.Expand(names.Tool+" {init} --project <name> --apply, or "+names.Tool+" projects add <name> <skein.toml> --apply")))
+		return ui.End(ui.NeedsYou("skein knows no fleet yet", names.Expand(names.Tool+" {init} in a repo's folder")))
 	}
 	for _, p := range ps {
 		con.Log("%s", projectLine(p))
 	}
 	if n := dead(ps); n > 0 {
-		return ui.End(ui.NeedsYou(plural(n, "project has", "projects have")+" a roster that cannot be read", names.Tool+" projects forget <name> --apply"))
+		return ui.End(ui.NeedsYou(plural(n, "fleet has", "fleets have")+" a roster that cannot be read", names.Tool+" "+names.Forget+" <name>"))
 	}
 	return 0
 }
@@ -53,50 +50,22 @@ func dead(ps []registry.Project) int {
 	return n
 }
 
-// ProjectsAdd registers the roster at file under name. A dry run says what it
-// would write.
-func ProjectsAdd(d paths.Dirs, name, file string) int {
-	abs, err := filepath.Abs(file)
-	if err != nil {
-		return ending.As(ending.Usage, ui.Die("%v", err))
-	}
-	f, err := formation.Load(d, abs)
-	if err != nil {
-		return ending.As(ending.NotReady, ui.Die("%s", loadMessage(d, err)))
-	}
-	if f.Project != name {
-		return ending.As(ending.Usage, ui.End(ui.Refused(fmt.Sprintf("%s names the project %s, not %s: register it under the name it holds", abs, f.Project, name))))
-	}
-	con.Change("register %s at %s", name, abs)
-	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Tool+" projects add "+name+" "+file+" --apply")))
-	}
-	wrote, err := registry.Register(d, name, abs, time.Now())
-	if err != nil {
-		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
-	}
-	if !wrote {
-		return ui.End(ui.Done(name + " was registered at that file already"))
-	}
-	return ui.End(ui.Done("registered " + name))
-}
-
 // ProjectsForget drops name from the registry. Its roster and its state are
 // left as they are.
 func ProjectsForget(d paths.Dirs, name string) int {
 	entries, err := registry.Read(d)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read the project registry: %v", err))
+		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
 	if _, ok := registry.Find(entries, name); !ok {
-		return ending.As(ending.Usage, ui.End(ui.Refused(name+" is not a registered project: "+names.Tool+" projects lists them")))
+		return ending.As(ending.Usage, ui.End(ui.Refused(name+" is not a registered fleet: "+names.Tool+" "+names.Fleets+" lists them")))
 	}
 	con.Change("forget %s  its roster, state and spool stay where they are", name)
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Tool+" projects forget "+name+" --apply")))
+		return dryRan("nothing written")
 	}
 	if _, err := registry.Forget(d, name); err != nil {
-		return ending.As(ending.Failed, ui.Die("could not write the project registry: %v", err))
+		return ending.As(ending.Failed, ui.Die("could not write the list of fleets: %v", err))
 	}
 	return ui.End(ui.Done("forgot " + name))
 }

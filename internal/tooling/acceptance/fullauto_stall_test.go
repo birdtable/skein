@@ -38,7 +38,7 @@ func fullAutoStall(t *testing.T) {
 	}
 	quiet := m.Notify.QuietDuration()
 	for _, a := range []string{"builder", "helper"} {
-		if r := run("start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 			t.Fatalf("start %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 		hadATurn(t, env, "tidy", a, filepath.Join(agents, a))
@@ -80,7 +80,7 @@ func fullAutoStall(t *testing.T) {
 	}) == 0 {
 		rows, _ := engine.OpenNotices(t.Context(), "tidy")
 		t.Fatalf("builder sat idle on work no commit has past quiet_after, and its lead was never told; open notices: %+v\nlead's inbox: %v\nstatus:\n%s",
-			rows, enginetest.Inbox(t, env, "tidy", "lead"), run("status").Out())
+			rows, enginetest.Inbox(t, env, "tidy", "lead"), run("fleet", "show").Out())
 	}
 	// the builder stays idle through three more rounds: it is one episode, so the lead is told
 	// once, in its inbox and in the open notices, and never again while it lasts

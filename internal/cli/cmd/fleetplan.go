@@ -2,7 +2,7 @@ package cmd
 
 // plan, up, start and run: the roster against what runs, and the starts that
 // close the gap, inside the start checks and in the queue's order. Each is a
-// plan until --apply, and the plan printed is the plan applied.
+// plan, printed and then applied, and under --dry-run the plan alone.
 
 import (
 	"context"
@@ -21,17 +21,9 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// PlanOptions are plan's and up's flags.
+// PlanOptions are fleet start's flags.
 type PlanOptions struct {
-	File  string
-	JSON  bool
-	Watch bool
-	// WatchBinary "this" has a binary that is not the installed skein load
-	// the watch under launchd all the same.
-	WatchBinary string
-	// Capacity is plan --capacity's profile: the plan for a machine
-	// instead of the roster against what runs.
-	Capacity string
+	File string
 	// PastLimit lifts the account limit's hold on up's first round.
 	PastLimit bool
 	// Account puts the agents up's rounds start on this account, a label or
@@ -39,10 +31,13 @@ type PlanOptions struct {
 	Account string
 }
 
+// runningMark opens the plan's reason for leaving an agent that runs.
+const runningMark = "running, "
+
 // leftLine is start's word on an agent its plan leaves: "is" and its state
 // where it runs, else its reason as the plan says it.
 func leftLine(name, reason string) string {
-	if state, ok := strings.CutPrefix(reason, "running, "); ok {
+	if state, ok := strings.CutPrefix(reason, runningMark); ok {
 		return name + " is " + state
 	}
 	return name + ": " + reason
@@ -186,6 +181,7 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("beside", func() { p.Warnings = append(p.Warnings, fl.beside(ctx, p)...) })
 	planStep("bare notes", func() { p.Warnings = append(p.Warnings, fl.bareNotes(ctx)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
+	p.Warnings = append(p.Warnings, fl.renamedDenies()...)
 	planStep("notes", func() { p.Notes = append(append(fl.runtimeNotes(), fl.hooksNote()...), fl.probeNotes()...) })
 	planStep("changes", func() {
 		p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
@@ -227,12 +223,10 @@ func blindEnd() int {
 // doctorLine is where a person looks when claude can't be read.
 var doctorLine = names.Expand(names.Tool+" {doctor}") + " checks claude"
 
-// Plan prints the plan and changes nothing: failed when something differs,
-// and when a start was refused unread.
+// Plan prints the plan, ends on what it left undone, as every dry run does,
+// and changes nothing: failed only when what runs could not be read, so
+// nothing is known to start.
 func Plan(d paths.Dirs, o PlanOptions) int {
-	if o.Capacity != "" {
-		return CapacityPlan(d, o)
-	}
 	fl, code := openFleet(d, o.File)
 	if fl == nil {
 		return code
@@ -242,48 +236,14 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	if code != 0 {
 		return code
 	}
-	if o.JSON {
-		printJSON(p)
-	} else {
-		was := con.DryRun()
-		con.SetDryRun(true)
-		fl.moves(context.Background())
-		printPlan(p)
-		con.SetDryRun(was)
-	}
-	switch {
-	case p.Blind() && o.JSON:
-		return ending.Code(ending.Failed)
-	case p.Blind():
+	toldPlan(p)
+	was := con.DryRun()
+	con.SetDryRun(true)
+	fl.moves(rootCtx())
+	printPlan(p)
+	con.SetDryRun(was)
+	if p.Blind() {
 		return blindEnd()
 	}
-	if p.Drift() {
-		return because(planCause(p), ending.Code(ending.Failed))
-	}
-	return 0
-}
-
-// watchThis is --watch-binary's one value: run this binary for the watch,
-// though it is not the installed skein.
-const watchThis = "this"
-
-// dryWatch is up --watch without --apply: what --apply would write, and the
-// refusal it would make, then the refusal of the dry run itself.
-func dryWatch(d paths.Dirs, o PlanOptions) int {
-	sayHand(d)
-	if why := watchRefusal(d); launchdHere && why != "" && o.WatchBinary != watchThis {
-		con.Info("%s", con.Attn("--apply would refuse: "+why))
-	}
-	return ending.As(ending.Usage, ui.Die("--watch applies each round, so it needs --apply"))
-}
-
-// watchFlag is the flag of up the Engine's worker cannot carry, "" for none.
-func watchFlag(o PlanOptions) string {
-	switch {
-	case o.PastLimit:
-		return "--past-limit"
-	case o.Account != "":
-		return "--account"
-	}
-	return ""
+	return dryRan("nothing started")
 }

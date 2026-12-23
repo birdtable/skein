@@ -26,7 +26,7 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		}
 		return
 	}
-	h, err := rd.Home(ctx)
+	h, agents, err := rd.HomeAndAgents(ctx)
 	if err != nil {
 		for i := range w.Fleets {
 			w.Fleets[i].Why = err.Error()
@@ -34,11 +34,25 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		return
 	}
 	fill(w, h)
+	for i := range w.Fleets {
+		w.Fleets[i].Runs = runsOf(agents[w.Fleets[i].Name])
+	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
 			keepsOf(w, ks, s.handed(ctx))
 		}
 	}
+}
+
+// runsOf is those of agents that run.
+func runsOf(agents []api.Agent) []tui.AtWork {
+	var out []tui.AtWork
+	for _, a := range agents {
+		if a.Standing() == api.StandingRunning {
+			out = append(out, tui.AtWork{Agent: a.Name, State: a.State, Since: a.Since})
+		}
+	}
+	return out
 }
 
 // keepsOf puts in each fleet of w whether skein starts its queued agents by
@@ -122,7 +136,11 @@ func needOf(n api.NeedsYou) tui.Need {
 	if do := needDoes[contract.Need(n.Kind)]; do != "" {
 		reason += ": " + do
 	}
-	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: reason, Since: n.Since}
+	verb := ""
+	if n.Agent != "" { // a need of no agent has no session to go into
+		verb = needVerbs[contract.Need(n.Kind)]
+	}
+	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: reason, Since: n.Since, Verb: verb}
 }
 
 // answerThere is what a person does where only the agent's own session takes
@@ -135,6 +153,16 @@ var needDoes = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed ta
 	contract.NeedQuestion:   answerThere,
 	contract.NeedLogin:      answerThere,
 	contract.NeedStalled:    "nudge it or look",
+}
+
+// needVerbs is what ↵ does about each need an agent has.
+var needVerbs = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed table, read by needOf
+	contract.NeedPermission: tui.VerbAnswer,
+	contract.NeedQuestion:   tui.VerbAnswer,
+	contract.NeedLogin:      tui.VerbAnswer,
+	contract.NeedStandDown:  tui.VerbTalk,
+	contract.NeedStalled:    tui.VerbTalk,
+	contract.NeedGuard:      tui.VerbStart,
 }
 
 // warnings is the settings warnings of the roster at file, those skein check

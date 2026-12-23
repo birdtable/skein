@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -20,6 +21,9 @@ func Taken(agent, notes string, n int, err error) string {
 	}
 	return "waiting in " + agent + "'s inbox (not read yet): " + notes + " handed to its hook"
 }
+
+// waiting is what WithWaiting adds, whole.
+var waiting = regexp.MustCompile(`^\d+ notes? waiting \(not read yet\)$`)
 
 // WithWaiting is note with how many notes wait in agent's inbox, not read
 // yet: none adds nothing, and an inbox that can't be read adds nothing here,

@@ -49,12 +49,11 @@ func TestGoldenGlobalFlags(t *testing.T) { //nolint:paralleltest // it swaps os.
 }
 
 // Every command takes every global flag, and none has one of its own by the
-// same name, but for init's --project, the new fleet's name.
+// same name.
 //
 // What it costs when this fails: --plain is right on one command and an
 // unknown flag on the next.
 func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
-	own := []string{"skein init --project"}
 	root := newRoot("dev", "")
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
@@ -67,14 +66,16 @@ func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest /
 		if err := c.ParseFlags(nil); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagPlain, flagNoColor, flagNoInput, flagDebug, flagVersion} {
+		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagPlain, flagNoColor, flagNoInput, flagYes, flagDebug, flagVersion} {
 			line := c.CommandPath() + " --" + name
-			if same := c.Flags().Lookup(name) == root.PersistentFlags().Lookup(name); same == slices.Contains(own, line) {
-				t.Errorf("%s: the global flag is %v, want %v", line, same, !same)
+			if same := c.Flags().Lookup(name) == root.PersistentFlags().Lookup(name); !same {
+				t.Errorf("%s is not the global flag", line)
 			}
 		}
-		if c.Flags().ShorthandLookup("n") == nil || c.Flags().ShorthandLookup("q") == nil {
-			t.Errorf("%s lacks -n or -q", c.CommandPath())
+		for short, name := range map[string]string{"n": flagDryRun, "q": flagQuiet, "y": flagYes} {
+			if f := c.Flags().ShorthandLookup(short); f == nil || f.Name != name {
+				t.Errorf("%s: -%s is not --%s", c.CommandPath(), short, name)
+			}
 		}
 	}
 	walk(root)
@@ -88,7 +89,7 @@ func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest /
 // width of the window it was run in.
 func TestPlainIsAPipesOutputAndNoColorHasNoEscape(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	at := look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: 60, Height: 40, Unicode: true}
-	for _, line := range []string{"job", "version", "check --file no-such-roster.toml", "park --help"} {
+	for _, line := range []string{"job", "version", "fleet check --file no-such-roster.toml", "agent pause --help"} {
 		args := strings.Fields(line)
 		piped, pipedErr, code := runStreams(t, args)
 		plain, plainErr, plainCode := runOn(t, at, append(slices.Clone(args), "--plain"))
@@ -123,13 +124,13 @@ func TestDebugSpeaksOnStderrAlone(t *testing.T) { //nolint:paralleltest // it sw
 // What it costs when this fails: a check of an install starts a fleet.
 func TestVersionRunsNoCommand(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	want, _, _ := runStreams(t, []string{"version"})
-	for _, line := range []string{"--version", "up --apply --version", "send --version"} {
+	for _, line := range []string{"--version", "fleet start --apply --version", "agent send --version"} {
 		if out, errOut, code := runStreams(t, strings.Fields(line)); code != 0 || out != want {
 			t.Errorf("%s: exit %d\n%q\n%q\nwant %q", line, code, out, errOut, want)
 		}
 	}
 	doc, _, _ := runStreams(t, []string{"version", "--json"})
-	if out, _, code := runStreams(t, []string{"plan", "--version", "--json"}); code != 0 || out != doc || doc == want {
+	if out, _, code := runStreams(t, []string{"fleet", "start", "-n", "--version", "--json"}); code != 0 || out != doc || doc == want {
 		t.Errorf("plan --version --json: exit %d\n%q\nwant %q", code, out, doc)
 	}
 	if e := readEarly([]string{"job", "x", "--", "go", "--version"}); e != (early{}) {
@@ -147,23 +148,28 @@ func TestVersionRunsNoCommand(t *testing.T) { //nolint:paralleltest // it swaps 
 // a job's command runs for a person who asked what it would do.
 func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for line, want := range map[string][]string{
-		"status --json --plain":                 {"--json", "--plain"},
-		"stop hub --dry-run --apply":            {"--dry-run", "--apply"},
-		"stop hub -n --apply":                   {"--dry-run", "--apply"},
-		"hook claude Stop -n":                   {"--dry-run"},
-		"job heavy-test -n -- true":             {"--dry-run"},
-		"status --fleet acme --project zeta":    {"--fleet acme", "--project zeta"},
-		"park hub --apply -n --json":            {"--dry-run", "--apply"},
-		"status --fleet no-such-fleet":          nil,
-		"up --fleet acme --project zeta --json": {"--fleet acme"},
+		"agent --json --plain":                           {"--json", "--plain"},
+		"agent stop hub --dry-run --apply":               {"--dry-run", "--apply"},
+		"agent stop hub -n --apply":                      {"--dry-run", "--apply"},
+		"agent stop hub --apply=false":                   {"--dry-run", "--apply"},
+		"prune --yes --dry-run":                          {"--dry-run", "--yes"},
+		"data restore -y -n":                             {"--dry-run", "--yes"},
+		"engine stop --with-agents -y -n":                {"--dry-run", "--yes"},
+		"agent stop hub -y -n":                           {"--dry-run", "--yes"},
+		"hook claude Stop -n":                            {"--dry-run"},
+		"job heavy-test -n -- true":                      {"--dry-run"},
+		"agent --fleet acme --project zeta":              {"skein --project: now --fleet"},
+		"agent pause hub --apply -n --json":              {"--dry-run", "--apply"},
+		"agent --fleet no-such-fleet":                    nil,
+		"fleet start --fleet acme --project zeta --json": {"skein --project: now --fleet"},
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
 		if code != 2 {
 			t.Errorf("%s: exit %d, want usage\n%s%s", line, code, out, errOut)
 		}
 		for _, w := range want {
-			if !strings.Contains(errOut, w) {
-				t.Errorf("%s: stderr lacks %q:\n%s", line, w, errOut)
+			if !strings.Contains(out+errOut, w) {
+				t.Errorf("%s: lacks %q:\n%s%s", line, w, out, errOut)
 			}
 		}
 	}
@@ -174,14 +180,14 @@ func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest
 //
 // What it costs when this fails: the line a person copies is refused.
 func TestADryRunsLineLeavesDryRunOut(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
-	c, rest, err := newRoot("dev", "").Find([]string{"stop", "hub", "-n", "--fleet", "acme"})
+	c, rest, err := newRoot("dev", "").Find([]string{"agent", "stop", "hub", "-n", "--fleet", "acme"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := c.ParseFlags(rest); err != nil {
 		t.Fatal(err)
 	}
-	if got := applyLine(c, c.Flags().Args()); got != "skein stop hub --fleet acme --apply" {
+	if got := typedLine(c, c.Flags().Args()); got != "skein agent stop hub --fleet acme" {
 		t.Errorf("the line is %q", got)
 	}
 }
@@ -192,7 +198,7 @@ func TestADryRunsLineLeavesDryRunOut(t *testing.T) { //nolint:paralleltest // bu
 // What it costs when this fails: an agent that runs skein quietly can't tell
 // whether to try again.
 func TestQuietKeepsTheReasonAndTheExit(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
-	for _, line := range []string{"stop hub --apply", "up --apply", "check", "assign hub 41 --apply"} {
+	for _, line := range []string{"agent stop hub --apply", "fleet start --apply", "fleet check", "assign hub 41 --apply"} {
 		args := append(strings.Fields(line), "--file", "no-such-roster.toml")
 		_, wantErr, want := runStreams(t, args)
 		_, errOut, code := runStreams(t, append(args, "-q"))
@@ -208,7 +214,7 @@ func TestQuietKeepsTheReasonAndTheExit(t *testing.T) { //nolint:paralleltest // 
 // What it costs when this fails: a script that asked for a dry run is told
 // it had a real one.
 func TestADryRunOfAReadSaysSo(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
-	for line, want := range map[string]bool{"projects --json": false, "projects --json -n": true, "assign hub 41 --json": true} {
+	for line, want := range map[string]bool{"fleet list --json": false, "fleet list --json -n": true, "assign hub 41 --json": true} {
 		if doc, _, _ := answered(t, look.Terminal{}, line); doc.DryRun != want {
 			t.Errorf("%s: dry_run %v, want %v", line, doc.DryRun, want)
 		}

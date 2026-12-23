@@ -84,7 +84,7 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	forge := &runlog.FakeForge{}
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
 	swap(t, &logNowForge, func() spec.Forge { return forge })
-	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
+	swapRun(t, names.VerbStart, func(ctx context.Context, _ string, _ map[string]string) int {
 		e, err := environ.From(ctx)
 		if err != nil {
 			t.Error(err)
@@ -98,9 +98,9 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	})
 	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(t.Context(), envDirs(t).Home)}
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 3), cmds: []spec.EngineCommand{
-		{ID: "c1", Command: names.Start, Args: args, Plan: "p", File: file, Env: one},
-		{ID: "c2", Command: names.Start, Args: args, Plan: "p", File: file, Env: none},
-		{ID: "c3", Command: names.Start, Args: args, Plan: "p"},
+		{ID: "c1", Command: names.VerbStart, Args: args, Plan: "p", File: file, Env: one},
+		{ID: "c2", Command: names.VerbStart, Args: args, Plan: "p", File: file, Env: none},
+		{ID: "c3", Command: names.VerbStart, Args: args, Plan: "p"},
 	}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -176,13 +176,13 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 	swap(t, &logNowForge, func() spec.Forge { return forge })
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
 	var held []bool
-	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
+	swapRun(t, names.VerbStart, func(ctx context.Context, _ string, _ map[string]string) int {
 		held = append(held, nowSent(ctx, t, forge, runs) == "")
 		return 0
 	})
 	args := map[string]string{"agent": "hub", argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(t.Context(), fl.Dirs.Home)}
 	start := func(id string) spec.EngineCommand {
-		return spec.EngineCommand{ID: id, Command: names.Start, Args: args, Plan: "p"}
+		return spec.EngineCommand{ID: id, Command: names.VerbStart, Args: args, Plan: "p"}
 	}
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 3), cmds: []spec.EngineCommand{
 		start("c1"), {Command: spec.EngineSaysKept}, start("c2"), {Command: spec.EngineSaysNotKept}, start("c3"),

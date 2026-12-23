@@ -10,11 +10,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-const applyLineRoster = `project  = "tidy"
+const yesLineRoster = `project  = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 4
@@ -45,7 +46,7 @@ func newLineMachine(t *testing.T, away bool) lineMachine {
 	if err := os.MkdirAll(m.root, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.root, "skein.toml"), []byte(applyLineRoster), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(m.root, "skein.toml"), []byte(yesLineRoster), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -112,50 +113,46 @@ func shellWords(line string) []string {
 	return words
 }
 
-// finalLine is the last line of out that holds something.
-func finalLine(out string) string {
-	lines := strings.Split(strings.TrimSpace(out), "\n")
-	return strings.TrimSpace(lines[len(lines)-1])
+// yesLine is the line a command that asks names where nobody can answer it.
+func yesLine(t *testing.T, r clitest.Result) []string {
+	t.Helper()
+	_, line, ok := strings.Cut(r.Stderr, "nobody is here to answer: ")
+	line, _, _ = strings.Cut(line, "\n")
+	words := shellWords(strings.TrimSpace(line))
+	if r.Code != ending.Code(ending.Usage) || !ok || len(words) < 2 || words[0] != "skein" || words[len(words)-1] != "--yes" {
+		t.Fatalf("exit %d, want a usage error that names the line with --yes:\n%s", r.Code, r.Out())
+	}
+	return words
 }
 
-// The line a dry run ends on is the promise R1 makes to a person who pastes
-// it: run as printed, it does what typing --apply by hand does, the same
-// files and the same ledger lines. It holds for a plain name, a word
-// with a space, one with a quote, one that begins with a dash, a flag given
-// twice, and from another folder, where only --file leads to the roster.
+// A command that asks first, run with no terminal, changes nothing, ends on a
+// usage error and names the line that answers in advance. That line is a
+// promise to whoever pastes it: run as printed, it does what typing --yes by
+// hand does, the same files and the same ledger lines, from the roster's
+// folder and from another one, where only --file leads to the roster, in a
+// folder whose name holds a space.
 //
-// Not rows: an agent name that begins with a dash (every command refuses it
-// before a line is printed), --project (it names a registered project, which
-// only setup registers) and the commands whose dry run ends otherwise.
-//
-// What it costs when this fails: the pasted line errors, or does something
-// other than what the plan showed.
-func TestTheApplyLineADryRunEndsOnDoesWhatTypingApplyDoes(t *testing.T) {
+// What it costs when this fails: a removal goes ahead with nobody asked, or
+// the pasted line errors or removes something else.
+func TestTheYesLineACommandThatAsksNamesDoesWhatTypingYesDoes(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name string
-		args []string
 		away bool
 	}{
-		{"a plain name", []string{"remove", "other"}, false},
-		{"a rename", []string{"rename", "other", "other2"}, false},
-		{"a word with a space", []string{"add", "e2e", "--kind", "e2e", "--summary", "keeps the gate green"}, false},
-		{"a word with a quote", []string{"add", "e2e", "--kind", "e2e", "--summary", "it's mine"}, false},
-		{"a word that begins with a dash", []string{"add", "e2e", "--kind", "e2e", "--summary", "-x"}, false},
-		{"a flag given twice", []string{"add", "e2e", "--kind", "e2e", "--summary", "first", "--summary", "second one"}, false},
-		{"another folder", []string{"add", "e2e", "--kind", "e2e", "--summary", "from afar"}, true},
-		{"another folder, a rename", []string{"rename", "other", "other2"}, true},
+		{"the roster's folder", false},
+		{"another folder", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			byHand, line := newLineMachine(t, c.away), newLineMachine(t, c.away)
-			if r := byHand.run(t, append(c.args[:len(c.args):len(c.args)], "--apply")...); r.Code != 0 {
-				t.Fatalf("%v --apply: exit %d:\n%s", c.args, r.Code, r.Out())
+			if r := byHand.run(t, "agent", "remove", "other", "--yes"); r.Code != 0 {
+				t.Fatalf("remove --yes: exit %d:\n%s", r.Code, r.Out())
 			}
-			dry := line.run(t, c.args...)
-			words := shellWords(finalLine(dry.Stdout))
-			if dry.Code != 0 || len(words) < 2 || words[0] != "skein" || words[len(words)-1] != "--apply" {
-				t.Fatalf("%v: exit %d, want a dry run ending on its --apply line:\n%s", c.args, dry.Code, dry.Out())
+			files, ledger := line.effect(t)
+			words := yesLine(t, line.run(t, "agent", "remove", "other"))
+			if after, n := line.effect(t); !reflect.DeepEqual(after, files) || n != ledger {
+				t.Fatalf("a removal nobody answered changed something: %d ledger lines, were %d, files %v", n, ledger, slicesOfKeys(after))
 			}
 			if r := clitest.RunIn(t, line.cwd, line.env, words[1:]...); r.Code != 0 {
 				t.Fatalf("the line %q: exit %d:\n%s", words, r.Code, r.Out())
@@ -163,8 +160,8 @@ func TestTheApplyLineADryRunEndsOnDoesWhatTypingApplyDoes(t *testing.T) {
 			wantFiles, wantLines := byHand.effect(t)
 			gotFiles, gotLines := line.effect(t)
 			if !reflect.DeepEqual(gotFiles, wantFiles) || gotLines != wantLines {
-				t.Errorf("%v: the line left %d ledger lines and files %v, typing --apply left %d and %v",
-					c.args, gotLines, slicesOfKeys(gotFiles), wantLines, slicesOfKeys(wantFiles))
+				t.Errorf("the line left %d ledger lines and files %v, typing --yes left %d and %v",
+					gotLines, slicesOfKeys(gotFiles), wantLines, slicesOfKeys(wantFiles))
 			}
 		})
 	}

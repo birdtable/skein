@@ -87,9 +87,9 @@ type stoppedMsg struct{ did Did }
 // shown is what is run.
 func stopLine(n int) []string {
 	if n == 0 {
-		return []string{names.Engine, names.Stop, flagApply}
+		return names.Argv(names.EngineStop)
 	}
-	return []string{names.Engine, names.Stop, "--park-first", flagApply}
+	return names.Argv(names.EngineStop, "--park-first")
 }
 
 // openUnread is why how many agents are open can't be told, "" where every
@@ -145,7 +145,7 @@ func (m *Model) stopWords() string {
 		says = "not while agents run: " + strconv.Itoa(n) + " " + doVerb(n)
 	}
 	if m.hand == nil {
-		says += " · " + names.Tool + " " + names.Engine + " " + names.Stop
+		says += " · " + names.Tool + " " + names.EngineStop
 	}
 	return says
 }
@@ -301,7 +301,7 @@ func (m *Model) chooseStop() tea.Cmd {
 }
 
 // stopWord is what is typed to stop the Engine and its agents.
-func (m *Model) stopWord() string { return names.Stop + " " + strconv.Itoa(m.stop.n) }
+func (m *Model) stopWord() string { return names.Last(names.EngineStop) + " " + strconv.Itoa(m.stop.n) }
 
 // typedStop is whether the whole of it was typed.
 func (m *Model) typedStop() bool { return strings.TrimSpace(m.stop.text) == m.stopWord() }
@@ -440,7 +440,7 @@ func (m *Model) stopKeys() []widgets.Key {
 	case s.doing:
 		return nil
 	case s.typing && m.typedStop():
-		return []widgets.Key{{Cap: "↵", Words: names.Stop}, {Cap: capEsc, Words: "keep it running"}}
+		return []widgets.Key{{Cap: "↵", Words: names.Last(names.EngineStop)}, {Cap: capEsc, Words: "keep it running"}}
 	case s.typing:
 		return []widgets.Key{{Cap: "type", Words: m.stopWord()}, {Cap: capEsc, Words: "keep it running"}}
 	case m.stopRows() == 0:
@@ -448,7 +448,7 @@ func (m *Model) stopKeys() []widgets.Key {
 	}
 	enter := "keep"
 	if s.sel == 1 {
-		enter = names.Stop + " …"
+		enter = names.Last(names.EngineStop) + " …"
 	}
 	out := []widgets.Key{{Cap: "↵", Words: enter}}
 	if m.stopRows() > 1 {

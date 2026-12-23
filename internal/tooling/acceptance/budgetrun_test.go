@@ -137,7 +137,7 @@ func budgetFleet(t *testing.T, cache string, s perf.FleetDB) (context.Context, e
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	t.Cleanup(cancel)
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := client.Own(ctx, spec.Fleet{Name: perf.Project, File: roster}); err != nil {
@@ -168,13 +168,13 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	if err := os.RemoveAll(kept); err != nil {
 		t.Fatal(err)
 	}
-	if r := traced("status"); r.Code > 1 {
+	if r := traced("fleet", "show"); r.Code > 1 {
 		t.Fatalf("status: exit %d:\n%s", r.Code, r.Out())
 	} else if n := perf.TraceCounts(r.Stderr)[perf.GitReads]; n == 0 {
 		t.Fatal("a status with nothing kept read no clone with git, so the reads of those after it say nothing")
 	}
 	out := perf.Run{Agents: s.Agents, Days: s.Days}
-	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
+	for _, args := range [][]string{{"fleet", "show"}, {"agent", "send", "agent-001", "the tests are green", "--dry-run"}, {"fleet", "start", "--dry-run"}} {
 		out.Costs = append(out.Costs, served(ctx, t, client, traced, args))
 	}
 	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))
@@ -206,7 +206,7 @@ const budgetRepos = 5
 func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...string) clitest.Result, agents int) string {
 	t.Helper()
 	repo := "me/" + perf.Project
-	if r := run("init", "--project", perf.Project, "--repo", repo, "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", perf.Project, "--repo", repo, "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")

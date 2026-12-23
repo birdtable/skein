@@ -31,7 +31,7 @@ const runJSONDoc = "\n" +
 	"     \"error\": null, \"reason\": null, \"retry\": null,\n" +
 	"     \"ending\": {\"word\": \"done\", \"code\": 0}}\n" +
 	"\n" +
-	"`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is\n" +
+	"`changes` is each change made, or in a dry run the ones it would make. `lines` is\n" +
 	"what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is\n" +
 	"empty where the command does not say its fleet. `config` alone, `hook`,\n" +
 	"`tui` and the shell's completion take no `--json`.\n" +
@@ -82,14 +82,15 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 	for _, t := range slices.Sorted(maps.Keys(said)) {
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, said[t].Retry, said[t].Meaning)
 	}
-	b.WriteString("\nNo command ends on `renamed` or `needs_yes` yet: they are for the refusals of a\nretired name, and of a question with nobody to answer it.\n")
+	b.WriteString("\nA name 0.6 retired ends on `renamed`, exit 2, and its line names today's. A command that\nasks before it acts ends on `needs_yes`, exit 2, where nobody can answer, and names the line with\n`--yes`.\n")
 	b.WriteString(`
 ## An agent's verb in ` + "`--json`" + `
 
-` + "`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release`" + ` with ` + "`--json`" + `
+` + "`fleet start`, `fleet stop`, and `agent start`, `run`, `stop`, `pause`, `send` and `diff`" + ` with ` + "`--json`" + `
 answer once the run ends, with one object on stdout. The person's lines and the reason
 line go to stderr, and the exit code is the text form's. A dry run says ` + "`planned`" + ` for
-an agent it would act on, but for ` + "`up` and `start`, whose dry run's `--json`" + ` is the plan.
+an agent it would act on, and one of ` + "`fleet start` or `agent start`" + ` has the whole plan, each
+check among it, under ` + "`plan`" + `. ` + "`agent diff`" + ` says ` + "`same` or `differs`" + `, with each change under ` + "`diff`" + `.
 
     {"fleet": "acme",
      "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
@@ -114,7 +115,7 @@ them reads these instead:
 | 64, usage | 2, usage |
 | 69, a reading not taken | 1, failed |
 | 75, refused | 5, refused, or 3, busy, where another run holds what this one needs |
-| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from ` + "`skein check`" + ` |
+| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from ` + "`skein fleet check`" + ` |
 `)
 	return b.String()
 }

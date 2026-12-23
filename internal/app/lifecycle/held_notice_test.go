@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,5 +90,33 @@ func TestHeldForReadsTheWiredInbox(t *testing.T) {
 	defer spec.RegisterInbox(unlisted{})()
 	if got := HeldFor(paths.Dirs{}, "acme", "builder", now); len(got) != 1 || got[0] != "held notes unread: the inbox lists no notes" {
 		t.Errorf("an inbox that cannot list: %q", got)
+	}
+}
+
+// WithoutHeld takes out of an agent's note what WithRunningHeld, WithHeld and
+// WithWaiting put there, and nothing else, so status can say the notes held now
+// over a note a round wrote.
+//
+// What it costs when this fails: a note taken since the round still reads as
+// held, one held twice is listed twice, or the agent's own note is lost.
+func TestWithoutHeldTakesOutOnlyTheHeldNotes(t *testing.T) { //nolint:paralleltest // serial: it registers the process's inbox
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	defer spec.RegisterInbox(listed{[]spec.InboxNote{
+		{ID: "send-1", At: now.Add(-5 * time.Minute), From: "hub"},
+		{ID: "send-2", At: now, From: "operator"},
+	}})()
+	for _, own := range []string{"", "parked for room", "on 101; its branch is held: no; running, but slow"} {
+		note := WithHeld(WithRunningHeld(paths.Dirs{}, own, "acme", "builder", true, now), HeldFor(paths.Dirs{}, "acme", "builder", now))
+		note = WithWaiting(note, paths.Dirs{}, "acme", "builder")
+		if !strings.Contains(note, "held: send-1") || !strings.HasSuffix(note, "; 2 notes waiting (not read yet)") {
+			t.Fatalf("%q was given no held notes: %q", own, note)
+		}
+		if got := WithoutHeld(note); got != own {
+			t.Errorf("WithoutHeld(%q) = %q, want %q", note, got, own)
+		}
+	}
+	unread := WithHeld("idle", HeldList(nil, errors.New("the Engine: no answer"), now))
+	if got := WithoutHeld(unread); got != "idle" {
+		t.Errorf("WithoutHeld(%q) = %q, want idle", unread, got)
 	}
 }

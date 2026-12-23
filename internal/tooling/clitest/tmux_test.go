@@ -28,10 +28,10 @@ func TestARunNeverReachesTheMachinesTmux(t *testing.T) {
 	isolate.WriteProgram(t, filepath.Join(onPath, "tmux"), []byte(script), 0o700)
 	env := map[string]string{"PATH": onPath + string(os.PathListSeparator) + os.Getenv("PATH")}
 	dir := t.TempDir()
-	if r := RunIn(t, dir, env, "init", "--project", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
+	if r := RunIn(t, dir, env, "fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d\n%s", r.Code, r.Out())
 	}
-	r := RunIn(t, dir, env, "plan")
+	r := RunIn(t, dir, env, "fleet", "start", "-n")
 	if b, err := os.ReadFile(reached); err == nil {
 		t.Errorf("the child ran the tmux on PATH: %s\nthe plan said:\n%s", b, r.Out())
 	}

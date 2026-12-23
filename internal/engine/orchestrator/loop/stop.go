@@ -233,15 +233,21 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// A watch never releases a hold, so its rounds name what does: a
-	// person's up --apply, not the up --apply --watch they just ran.
-	again := names.Expand(names.Tool+" {up} --apply") + " starts it again"
-	if c.Watching {
-		again = "the watch leaves it down; " + names.Expand(names.Tool+" {up} --apply") + ", without --watch, starts it again"
+	again := names.Expand(names.Tool+" {up}") + " starts it again"
+	if c.Watching { // a round releases no hold, so it names what does
+		again = "the watch leaves it down; " + again
 	}
+	releases := c.Releases && !c.Watching && !c.Handed
 	for i, a := range c.Agents {
 		h, ok := holds[a.Name]
 		switch {
+		case ok && h.For == plan.NotAsked:
+			// Left off by another agent's start: down, it is on-demand, and
+			// one to start for the start of the fleet, which lifts the hold.
+			if !releases {
+				c.Agents[i].OnDemand = true
+				c.Agents[i] = c.Counted(ctx, c.Agents[i])
+			}
 		case ok && h.Reason == plan.Asleep:
 			// Stood down idle: down, it is on-demand, and start
 			// NAME wakes it.
@@ -255,10 +261,10 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 			c.Agents[i] = c.Counted(ctx, c.Agents[i])
 		case ok:
 			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
-				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
-			// up --apply lifts the hold before it plans, so its dry run
+				names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), again)
+			// up lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be.
-			c.Agents[i].Releases = c.Releases && !c.Watching && !c.Handed
+			c.Agents[i].Releases = releases
 		}
 	}
 	return nil
@@ -294,7 +300,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 			if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
 				return err
 			}
-			c.Stand.Log(ctx, a.Name, Closed, "closed: its process had exited; left down until skein start", o.Exit)
+			c.Stand.Log(ctx, a.Name, Closed, "closed: its process had exited; left down until skein agent start", o.Exit)
 			return nil
 		}); err != nil {
 			return "", fmt.Errorf("closing its pane: %w", err)

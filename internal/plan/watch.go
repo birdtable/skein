@@ -3,8 +3,8 @@ package plan
 // A fleet's rounds in the Engine's worker: the reconcile, again, whenever
 // room may have freed. Each round applies only what that round's plan
 // lists, each action logged with its reason, so nothing changes that a plan
-// did not show first. Handing the fleet to the Engine (up --apply --watch)
-// is the consent; taking it back (down) is a person's.
+// did not show first. The start that hands the fleet to the Engine is the
+// consent, and the stop of its last agent takes it back.
 
 import (
 	"context"
@@ -289,7 +289,7 @@ func sinceBut(read Ledger, was where, still func(action string) bool) (where, bo
 // the watch settles. A ledger that cannot be read fires nothing.
 //
 // Its baseline is the ledger as it stands when the trigger is made, before
-// the first of the rounds of up --watch, and not when its goroutine first
+// the first of the worker's rounds, and not when its goroutine first
 // runs: on a loaded machine that read can come late, and a line that landed in
 // between (a stand-down's closes) was in the baseline and ran no round until
 // the floor.

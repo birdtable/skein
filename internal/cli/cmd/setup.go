@@ -303,7 +303,7 @@ func Setup(o SetupOptions) int {
 		con.Info("%s %s", con.Attn("you:"), s)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {setup} --apply"))))
+		return dryRan("nothing written")
 	}
 	failed := append(applyMoves(ctx, ml, f.Project, moves), archiveOrphans(ctx, l, f.Project, orphans)...)
 	for _, why := range failed {
@@ -315,7 +315,7 @@ func Setup(o SetupOptions) int {
 	if len(steps) > 0 {
 		return ui.End(ui.NeedsYou(stepsAreYours(len(steps)), strings.TrimPrefix(steps[0], "trust it once: ")))
 	}
-	return ui.End(ui.Done("the machine is ready: " + names.Expand(names.Tool+" {up} --apply") + " starts the roster"))
+	return ui.End(ui.Done("the machine is ready: " + names.Expand(names.Tool+" {up}") + " starts the roster"))
 }
 
 // unfinished is setup's end when a read of the launcher failed, or a move

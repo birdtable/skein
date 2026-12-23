@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
-// rateOf is hub's skein send to to in w, on w's count.
+// rateOf is hub's skein agent send to to in w, on w's count.
 func rateOf(t *testing.T, w *msgWorld, to string) hooks.SendRate {
 	t.Helper()
 	p, err := w.d.Load("acme")
@@ -23,7 +23,7 @@ func rateOf(t *testing.T, w *msgWorld, to string) hooks.SendRate {
 	return hooks.SendRate{Project: "acme", From: "hub", To: to, Tree: p.Tree, At: w.d.Now(), Sends: w.d.Sends}
 }
 
-// skein send meets the note limit on the count SendMessage keeps, both
+// skein agent send meets the note limit on the count SendMessage keeps, both
 // ways: sends by the tool count against the command's, and the command's
 // against the tool's. Past message_max a note is held, written to the
 // ledger and waking nothing; at the ceiling it is refused, so nothing is
@@ -91,7 +91,7 @@ func heldIsTheLedgersLine(t *testing.T) {
 	}
 	lines, _, err := ledger.Read(w.d.Dirs, "acme")
 	if err != nil || len(lines) != 1 || lines[0].Action != ledger.Sent || lines[0].Agent != "builder-2" || lines[0].By != "hub" ||
-		lines[0].Ticket != "acme/x#1" || !strings.Contains(lines[0].Reason, "12 characters, held from skein send past message_max") {
+		lines[0].Ticket != "acme/x#1" || !strings.Contains(lines[0].Reason, "12 characters, held from skein agent send past message_max") {
 		t.Errorf("runs.jsonl: %+v %v", lines, err)
 	}
 }

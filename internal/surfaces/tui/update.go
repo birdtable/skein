@@ -92,6 +92,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case engineMsg:
 		return m.startedEngine(msg)
+	case tickMsg:
+		return m.tick(msg)
 	case rosterMsg:
 		m.seeRoster(msg.roster)
 	case macMsg:
@@ -119,6 +121,11 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.seeHold(msg)
 	case didMsg:
 		return m.did(msg)
+	case enteredMsg:
+		if msg.err != nil {
+			m.err = msg.err.Error()
+		}
+		return m.read(true)
 	}
 	return nil
 }
@@ -231,6 +238,9 @@ func (m *Model) open() tea.Cmd {
 	case ScreenFleet:
 		if m.onEngine() {
 			return m.startEngine()
+		}
+		if _, ok := m.needAt(); ok {
+			return m.openNeed()
 		}
 		if to, ok := m.opens(); ok && to == ScreenStart {
 			return m.openStart(m.fleet)

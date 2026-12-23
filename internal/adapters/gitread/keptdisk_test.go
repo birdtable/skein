@@ -62,7 +62,7 @@ func statusReads(t *testing.T, arm ArmReads, clone string) (f facts, ran int64) 
 // until a ref or the config moves; one another release kept, or a file it
 // can't read, is git's to answer.
 //
-// What it costs when this fails: every skein status of a fleet starts about
+// What it costs when this fails: every skein agent of a fleet starts about
 // four git processes a clone though nothing moved, over a second on a fleet
 // of 35 clones; or it says what a clone was before its last fetch, or a
 // new release reads an old one's file as zeros.

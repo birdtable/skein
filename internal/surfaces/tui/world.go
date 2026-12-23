@@ -120,11 +120,20 @@ type Fleet struct {
 	Unread      int // whose state was not read, never folded into off (R5)
 	Read        bool
 	Why, Detail string
+	// Runs is each of the Running agents, in the roster's order.
+	Runs []AtWork
 	// Warnings is the settings warnings the fleet's files carry, each named
 	// so a line moving does not make it another. WarnWhy is why they could
 	// not be read: unread, never none (R5).
 	Warnings []string
 	WarnWhy  string
+}
+
+// An AtWork is one agent that runs: its state in the words status uses, and since
+// when, nil where nothing said.
+type AtWork struct {
+	Agent, State string
+	Since        *time.Time
 }
 
 // Keeps is whether skein starts a fleet's queued agents by itself.

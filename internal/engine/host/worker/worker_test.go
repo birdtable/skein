@@ -265,7 +265,7 @@ func TestAStopStartsNoWorkerAgain(t *testing.T) {
 // one added has one started.
 //
 // What it costs when this fails: down leaves a fleet's watch running, or
-// up --apply --watch's fleet gets none until the Engine starts again.
+// a started fleet gets none until the Engine starts again.
 func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
@@ -309,7 +309,7 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 // a Command from another shell has it, no worker ends and none starts. Kept
 // from another environment, it has a new one.
 //
-// What it costs when this fails: up --watch or a send changes a fleet's
+// What it costs when this fails: a start or a send changes a fleet's
 // worker for another, which cuts off the Command the first one applies.
 func TestAFleetKeepsItsWorkerAsItIsKeptAndNot(t *testing.T) {
 	t.Parallel()
@@ -355,7 +355,7 @@ func TestAFleetKeepsItsWorkerAsItIsKeptAndNot(t *testing.T) {
 // A worker held after its ends while its fleet was not kept runs again once
 // the fleet is kept, from the same shell too.
 //
-// What it costs when this fails: up --watch says the Engine keeps a fleet
+// What it costs when this fails: a start says the Engine keeps a fleet
 // whose worker it never starts again.
 func TestAHeldWorkerRunsAgainOnceItsFleetIsKept(t *testing.T) {
 	t.Parallel()

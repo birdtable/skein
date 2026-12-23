@@ -17,7 +17,7 @@ import (
 )
 
 // errNotBuilt is a stand-down that refuses, as one over unsaved work does.
-var errNotBuilt = errors.New("skein stop refused (old words, kept for the tests)")
+var errNotBuilt = errors.New("skein agent stop refused (old words, kept for the tests)")
 
 // fakeLife is a Lifecycle that runs nothing: each agent's Settle before
 // and after its stand-down, and every call recorded.
@@ -165,8 +165,8 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 		}
 	}
 	out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core", Lead: "boss", Share: 0.5, Cap: 2}) })
-	if code != 0 || !strings.Contains(out, "skein team core --lead boss --share 0.5 --cap 2 --apply") || !strings.Contains(out, "cap in skein.toml  1 → 2") {
-		t.Errorf("the line to apply: exit %d:\n%s", code, out)
+	if code != 0 || !strings.Contains(out, "cap in skein.toml  1 → 2") {
+		t.Errorf("the dry run: exit %d:\n%s", code, out)
 	}
 	con.SetDryRun(false)
 	if _, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core"}) }); code != 0 {
@@ -194,7 +194,7 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 	}
 }
 
-// A new cap is a restart-and-resume change: --apply stands
+// A new cap is a restart-and-resume change: stands
 // each running agent down, then starts it on the session it had. One that
 // does not run takes the new config at its next start. A stand-down that
 // fails leaves the roster written and says who runs an old config.

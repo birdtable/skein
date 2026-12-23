@@ -22,7 +22,7 @@ const prunePiece = "prune"
 // or a job that began to wait there since. The round only looks: it reads the mark, takes the
 // machine's one prune, says why it runs, and hands the walk to bg, beside the round, under
 // engine.round_limit as its own bound, so a round never waits on it. The walk deletes what
-// skein prune --apply would in every project's agents' folders, each delete in the fleet's turn,
+// skein prune would in every project's agents' folders, each delete in the fleet's turn,
 // walking only a folder that changed since the last prune (prune.Weights), and says each
 // deletion, what it could not do, and what it walked and in how long. A round with nothing due
 // weighs nothing, and one whose prune another process runs leaves it to that one.

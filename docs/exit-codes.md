@@ -13,11 +13,11 @@ line.
 | Code | Word | Meaning |
 |---|---|---|
 | 0 | done | it did what was asked, or there was nothing to do |
-| 0 | needs you | it finished, and something waits for a person: the line it printed, such as a dry run's --apply |
+| 0 | needs you | it finished, and something waits for a person: what it said last, or the line it printed |
 | 0 | stopped at | it hit a limit or an interruption, can be resumed, and printed the line that does |
 | 1 | failed | it tried and could not, a reading could not be taken, or what it checked does not pass |
 | 2 | usage | the command line is wrong: a typo, a flag, an argument, a name the roster does not declare |
-| 3 | busy | another run holds what this one needs, such as a round holding the fleet's turn in the Engine's worker |
+| 3 | busy | another run holds what this one needs, such as a round holding the fleet's turn in the Engine |
 | 4 | not ready | something must be set up first: a roster or machine.toml that won't load, an access, a workspace |
 | 5 | refused | a guardrail held, or what was asked for is not this run's to do |
 
@@ -62,15 +62,17 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | unsaved_work | no | the agent's work is not committed or not pushed, so it was not stopped or removed (R3) |
 | usage | no | exit 2, usage, where no step named the cause |
 
-No command ends on `renamed` or `needs_yes` yet: they are for the refusals of a
-retired name, and of a question with nobody to answer it.
+A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. A command that
+asks before it acts ends on `needs_yes`, exit 2, where nobody can answer, and names the line with
+`--yes`.
 
 ## An agent's verb in `--json`
 
-`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release` with `--json`
+`fleet start`, `fleet stop`, and `agent start`, `run`, `stop`, `pause`, `send` and `diff` with `--json`
 answer once the run ends, with one object on stdout. The person's lines and the reason
 line go to stderr, and the exit code is the text form's. A dry run says `planned` for
-an agent it would act on, but for `up` and `start`, whose dry run's `--json` is the plan.
+an agent it would act on, and one of `fleet start` or `agent start` has the whole plan, each
+check among it, under `plan`. `agent diff` says `same` or `differs`, with each change under `diff`.
 
     {"fleet": "acme",
      "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
@@ -79,7 +81,7 @@ an agent it would act on, but for `up` and `start`, whose dry run's `--json` is 
 
 A line skein can't read, ending on usage, answers with no agents.
 
-An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused.
+An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs.
 Its reason and retry, and the run's, are the tokens above, or null.
 
 ## Any other command in `--json`
@@ -93,7 +95,7 @@ went. The person's lines go to stderr as well, and the exit code is the text for
      "error": null, "reason": null, "retry": null,
      "ending": {"word": "done", "code": 0}}
 
-`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is
+`changes` is each change made, or in a dry run the ones it would make. `lines` is
 what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is
 empty where the command does not say its fleet. `config` alone, `hook`,
 `tui` and the shell's completion take no `--json`.
@@ -111,4 +113,4 @@ them reads these instead:
 | 64, usage | 2, usage |
 | 69, a reading not taken | 1, failed |
 | 75, refused | 5, refused, or 3, busy, where another run holds what this one needs |
-| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from `skein check` |
+| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from `skein fleet check` |

@@ -18,7 +18,7 @@ import (
 // new-session client has exited it is still running. Where a session has a
 // process group to leave, exec_unix_test.go holds that it left the run's.
 //
-// What it costs when this fails: on skein up --apply the session's process is
+// What it costs when this fails: on skein fleet start the session's process is
 // ended with skein's own run, and the acceptance rows that stop the agent find
 // it already dead (TestStopsBehavioursAreRows).
 func TestNewSessionsPlayedSessionOutlivesItsClient(t *testing.T) {

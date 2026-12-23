@@ -20,5 +20,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰──────────────────────────────────────────────── $ skein status --fleet acme ─╯
+╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
   ←→  fleet   ↵  open   /  find   m  this computer   q  quit   ?  help

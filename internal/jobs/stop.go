@@ -80,27 +80,9 @@ func StopAny(ctx context.Context, dir string, slots int) ([]Holder, error) {
 // stopWhere ends the runs in dir's slots that may says the caller, who,
 // may stop, and refuses the rest by name.
 func stopWhere(ctx context.Context, dir string, slots int, who string, may func(Holder) bool) ([]Holder, error) {
-	st, err := Read(dir, slots)
+	mine, err := stoppable(dir, slots, who, may)
 	if err != nil {
 		return nil, err
-	}
-	var mine []Holder
-	var refused []error
-	for _, h := range st.Holders {
-		switch {
-		case h.Command == unreadCommand:
-			refused = append(refused, fmt.Errorf("slot %d: %w: its file is not a holder skein wrote", h.Slot, ErrUnreadOwner))
-		case !may(h):
-			refused = append(refused, fmt.Errorf("slot %d is %s's (%s, since %s): %w", h.Slot, h.Who(), h.Command, h.Since.Format(time.RFC3339), ErrNotYours))
-		default:
-			mine = append(mine, h)
-		}
-	}
-	if len(mine) == 0 {
-		if len(refused) == 0 {
-			return nil, fmt.Errorf("%w: no run of %s holds a slot: every one of %d is free", ErrNoRun, who, slots)
-		}
-		return nil, errors.Join(append([]error{fmt.Errorf("no run of %s holds a slot", who)}, refused...)...)
 	}
 	var stopped []Holder
 	var errs []error
@@ -175,4 +157,32 @@ func gone(st Status, h Holder) bool {
 		return x.Tree != h.Tree || x.Group != h.Group || !x.Since.Equal(h.Since)
 	}
 	return true
+}
+
+// stoppable is the runs in dir's slots that may says the caller, who, may
+// end, and with none of them the error that says who holds each slot.
+func stoppable(dir string, slots int, who string, may func(Holder) bool) ([]Holder, error) {
+	st, err := Read(dir, slots)
+	if err != nil {
+		return nil, err
+	}
+	var mine []Holder
+	var refused []error
+	for _, h := range st.Holders {
+		switch {
+		case h.Command == unreadCommand:
+			refused = append(refused, fmt.Errorf("slot %d: %w: its file is not a holder skein wrote", h.Slot, ErrUnreadOwner))
+		case !may(h):
+			refused = append(refused, fmt.Errorf("slot %d is %s's (%s, since %s): %w", h.Slot, h.Who(), h.Command, h.Since.Format(time.RFC3339), ErrNotYours))
+		default:
+			mine = append(mine, h)
+		}
+	}
+	if len(mine) == 0 {
+		if len(refused) == 0 {
+			return nil, fmt.Errorf("%w: no run of %s holds a slot: every one of %d is free", ErrNoRun, who, slots)
+		}
+		return nil, errors.Join(append([]error{fmt.Errorf("no run of %s holds a slot", who)}, refused...)...)
+	}
+	return mine, nil
 }

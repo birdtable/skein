@@ -49,7 +49,7 @@ func debContentsFaults(cfg string) []string {
 		d := m[1]
 		switch {
 		case strings.HasPrefix(d, "/etc") || strings.HasPrefix(d, "/lib/systemd") || strings.HasPrefix(d, "/usr/lib/systemd"):
-			out = append(out, "nfpms puts "+d+" in the package: no unit or config, skein setup writes the user's (R6)")
+			out = append(out, "nfpms puts "+d+" in the package: no unit or config, skein fleet init writes the user's (R6)")
 		case d == "/usr/bin/skein-hook" || d == "/usr/bin/skein-engine":
 			dsts[d] = true
 		case d == "/usr/share/doc/skein/LICENSE":

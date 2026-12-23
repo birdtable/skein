@@ -34,7 +34,7 @@ func TestAnEngineNothingNeedsEndsItsOwnRun(t *testing.T) {
 		never bool   // it never asks at all
 	}{
 		{name: "nothing needs it"},
-		{name: "a command is open", asked: func() (string, time.Time) { return "skein status", time.Time{} }, why: "skein status is connected"},
+		{name: "a command is open", asked: func() (string, time.Time) { return "skein agent", time.Time{} }, why: "skein agent is connected"},
 		{name: "a call comes as it ends", door: func(g *fakeGate, _ *needDB) { g.busy = true }, again: true},
 		{name: "a start is queued as it ends", door: func(g *fakeGate, db *needDB) {
 			g.held = func() {

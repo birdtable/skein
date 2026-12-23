@@ -26,11 +26,11 @@ func newRootFleet(t *testing.T) rootFleet {
 	stop := enginetest.Start(t, dir, env)
 	f := rootFleet{env: env, stop: stop, alpha: t.TempDir(), beta: t.TempDir(), nowhere: t.TempDir()}
 	for name, dir := range map[string]string{"alpha": f.alpha, "beta": f.beta} {
-		if r := clitest.RunIn(t, dir, env, "init", "--project", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
+		if r := clitest.RunIn(t, dir, env, "fleet", "init", "--name", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
 			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
-		if r := clitest.RunIn(t, dir, env, "projects", "add", name, filepath.Join(dir, "skein.toml"), "--apply"); r.Code != 0 {
-			t.Fatalf("add %s: exit %d:\n%s", name, r.Code, r.Out())
+		if r := clitest.RunIn(t, dir, env, "fleet", "init", "--apply"); r.Code != 0 { // over the roster it wrote, it registers it
+			t.Fatalf("register %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 	}
 	return f
@@ -50,12 +50,12 @@ func (f rootFleet) plan(t *testing.T, dir string, vars map[string]string, args .
 	for k, v := range vars {
 		env[k] = v
 	}
-	return clitest.RunIn(t, dir, env, append([]string{"plan"}, args...)...)
+	return clitest.RunIn(t, dir, env, append([]string{"fleet", "start", "-n"}, args...)...)
 }
 
 // Each step of the order wins over the one after it, through the binary,
 // and the plan's first line names the roster it used (hard rule 12):
-// --file, --project, SKEIN_FILE, SKEIN_PROJECT, the folder's skein.toml.
+// --file, --fleet, SKEIN_FILE, SKEIN_FLEET, the folder's skein.toml.
 //
 // What it costs when this fails: a command meant for one fleet runs on
 // another, and an agent of the wrong project is started or stopped.
@@ -69,10 +69,10 @@ func TestTheRosterIsChosenInTheOrderTheCodeSays(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"--file over --project", f.nowhere, nil, []string{"--file", f.roster("beta"), "--project", "alpha"}, "plan beta:"},
-		{"--project over SKEIN_FILE", f.nowhere, map[string]string{"SKEIN_FILE": f.roster("beta")}, []string{"--project", "alpha"}, "plan alpha:"},
-		{"SKEIN_FILE over SKEIN_PROJECT", f.nowhere, map[string]string{"SKEIN_FILE": f.roster("beta"), "SKEIN_PROJECT": "alpha"}, nil, "plan beta:"},
-		{"SKEIN_PROJECT over the folder's skein.toml", f.beta, map[string]string{"SKEIN_PROJECT": "alpha"}, nil, "plan alpha:"},
+		{"--file over --fleet", f.nowhere, nil, []string{"--file", f.roster("beta"), "--fleet", "alpha"}, "plan beta:"},
+		{"--fleet over SKEIN_FILE", f.nowhere, map[string]string{"SKEIN_FILE": f.roster("beta")}, []string{"--fleet", "alpha"}, "plan alpha:"},
+		{"SKEIN_FILE over SKEIN_FLEET", f.nowhere, map[string]string{"SKEIN_FILE": f.roster("beta"), "SKEIN_FLEET": "alpha"}, nil, "plan beta:"},
+		{"SKEIN_FLEET over the folder's skein.toml", f.beta, map[string]string{"SKEIN_FLEET": "alpha"}, nil, "plan alpha:"},
 		{"the folder's skein.toml", f.beta, nil, nil, "plan beta:"},
 	}
 	for _, c := range rows {
@@ -91,17 +91,17 @@ func TestTheOneRegisteredProjectIsTheRosterAndSaysSo(t *testing.T) {
 	t.Parallel()
 	_, env, _ := grown(t)
 	dir, away := t.TempDir(), t.TempDir()
-	for _, args := range [][]string{{"init", "--project", "alpha", "--repo", "me/alpha", "--apply"}, {"projects", "add", "alpha", filepath.Join(dir, "skein.toml"), "--apply"}} {
+	for _, args := range [][]string{{"fleet", "init", "--name", "alpha", "--repo", "me/alpha", "--apply"}, {"fleet", "init", "--apply"}} {
 		if r := clitest.RunIn(t, dir, env, args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
-	if r := clitest.RunIn(t, away, env, "plan"); r.Code != 0 || !strings.Contains(r.Out(), "plan alpha:") || !strings.Contains(r.Out(), "project alpha, the only one registered") {
+	if r := clitest.RunIn(t, away, env, "fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "plan alpha:") || !strings.Contains(r.Out(), "project alpha, the only one registered") {
 		t.Errorf("the only project: exit %d:\n%s", r.Code, r.Out())
 	}
 }
 
-// An unregistered --project is a usage error that says so, and a registry
+// An unregistered --fleet is a usage error that says so, and a registry
 // that cannot be read ends failed and says so, the roster never guessed.
 //
 // What it costs when this fails: a mistyped project name runs on whatever
@@ -109,16 +109,16 @@ func TestTheOneRegisteredProjectIsTheRosterAndSaysSo(t *testing.T) {
 func TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69(t *testing.T) {
 	t.Parallel()
 	f := newRootFleet(t)
-	if r := f.plan(t, f.alpha, nil, "--project", "ghost"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "ghost: not a registered project") {
-		t.Errorf("--project ghost: exit %d, want usage naming it:\n%s", r.Code, r.Out())
+	if r := f.plan(t, f.alpha, nil, "--fleet", "ghost"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "ghost: not a registered project") {
+		t.Errorf("--fleet ghost: exit %d, want usage naming it:\n%s", r.Code, r.Out())
 	}
 	f.stop() // the Engine ran, and does not answer now: the registry is unread, never empty
-	if r := f.plan(t, f.nowhere, nil, "--project", "beta"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "could not read the project registry") {
+	if r := f.plan(t, f.nowhere, nil, "--fleet", "beta"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "could not read the project registry") {
 		t.Errorf("an unreadable registry: exit %d, want failed saying so:\n%s", r.Code, r.Out())
 	}
 }
 
-// On main today, skein run from a subfolder of a fleet finds no
+// On main today, skein agent run from a subfolder of a fleet finds no
 // skein.toml and ends not ready, naming the fleets skein knows. When a fix
 // finds the project from the subfolder, this row flips to that project's plan.
 //
@@ -132,7 +132,7 @@ func TestFromASubfolderMainFindsNoProjectAndNamesTheFleets(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.plan(t, sub, nil)
-	if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "no skein.toml in") || !strings.Contains(r.Out(), "name one of the fleets skein knows:") || !strings.Contains(r.Out(), "skein plan --project alpha") || !strings.Contains(r.Out(), "skein plan --project beta") {
+	if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "no skein.toml in") || !strings.Contains(r.Out(), "name one of the fleets skein knows:") || !strings.Contains(r.Out(), "skein fleet start -n --fleet alpha") || !strings.Contains(r.Out(), "skein fleet start -n --fleet beta") {
 		t.Errorf("a subfolder run: exit %d, want not ready naming both fleets (a fix that finds the project flips this):\n%s", r.Code, r.Out())
 	}
 }

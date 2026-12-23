@@ -211,14 +211,13 @@
 2 internal/tooling/acceptance/account_reader_test.go
 8 internal/tooling/acceptance/account_test.go
 2 internal/tooling/acceptance/anywhere_test.go
-2 internal/tooling/acceptance/applyline_test.go
 2 internal/tooling/acceptance/badroster_test.go
 4 internal/tooling/acceptance/check_security_keys_test.go
 8 internal/tooling/acceptance/commands_test.go
 1 internal/tooling/acceptance/config_test.go
 7 internal/tooling/acceptance/dryrun_test.go
 1 internal/tooling/acceptance/edges_test.go
-1 internal/tooling/acceptance/flags_applyline_test.go
+1 internal/tooling/acceptance/flags_yesline_test.go
 1 internal/tooling/acceptance/flags_down_test.go
 1 internal/tooling/acceptance/flags_edits_test.go
 1 internal/tooling/acceptance/flags_init_test.go
@@ -236,7 +235,7 @@
 4 internal/tooling/acceptance/install_smoke_test.go
 7 internal/tooling/acceptance/jobstop_test.go
 1 internal/tooling/acceptance/json_exit_test.go
-4 internal/tooling/acceptance/launchd_test.go
+3 internal/tooling/acceptance/launchd_test.go
 2 internal/tooling/acceptance/neutral_keys_test.go
 6 internal/tooling/acceptance/noroster_test.go
 1 internal/tooling/acceptance/projects_test.go

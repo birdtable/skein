@@ -17,7 +17,13 @@ import (
 // apply.
 func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 	t.Helper()
-	p := newProject(t, parkRoster)
+	return enginedOver(t, parkRoster, before)
+}
+
+// enginedOver is engined, over roster.
+func enginedOver(t *testing.T, roster string, before func()) (*project, *fakeDoor) {
+	t.Helper()
+	p := newProject(t, roster)
 	p.worktree(t, "builder")
 	dryRun(t, false)
 	door := &fakeDoor{upAt: 1}
@@ -36,7 +42,7 @@ func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 	return p, door
 }
 
-// up --apply's round is applied by the Engine's worker, once, an agent an
+// up's round is applied by the Engine's worker, once, an agent an
 // earlier stop held among it, and the command ends as the worker did.
 //
 // What it costs when this fails: up starts sessions beside the Engine that
@@ -51,7 +57,7 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 	if code != 0 || len(door.sent) != 2 || len(p.starts()) != 1 {
 		t.Fatalf("up: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	for i, command := range []string{lifeLift, names.Up} {
+	for i, command := range []string{lifeLift, names.VerbUp} {
 		if c := door.sent[i]; c.Command != command || c.Caller != "" || c.Fleet != "acme" {
 			t.Errorf("sent %+v, want %s's", c, command)
 		}
@@ -59,7 +65,7 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it", "the roster runs")
 }
 
-// start --apply's release of a stop's hold is the worker's: with an Engine
+// start's release of a stop's hold is the worker's: with an Engine
 // that takes nothing, or one down that can't be started, the command is
 // refused and the hold stands, and a worker's own start releases none.
 //
@@ -102,7 +108,8 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 }
 
 // A stop made after up handed its plan on stands: the worker lifts no
-// hold, and applies nothing of a plan the fleet has moved from.
+// hold, and applies nothing of a plan the fleet has moved from. The plan up
+// makes once more leaves the stopped agent down.
 //
 // What it costs when this fails: an agent a person just stopped is started
 // again by an up that was typed before the stop.
@@ -118,12 +125,12 @@ func TestTheWorkersUpLiftsNoLaterStop(t *testing.T) { //nolint:paralleltest // s
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := holds["builder"]; !ok || code == 0 || len(p.starts()) != 0 {
+	if _, ok := holds["builder"]; !ok || code != 0 || len(p.starts()) != 0 || !strings.Contains(out, "planned once more") {
 		t.Errorf("exit %d, holds %v, starts %v: want the stop standing and nothing started\n%s", code, holds, p.starts(), out)
 	}
 }
 
-// release --apply by an agent goes to the worker under that agent's name,
+// release by an agent goes to the worker under that agent's name,
 // and what came of the nudge comes back to the caller.
 //
 // What it costs when this fails: a lead reads "applied" with no word of
@@ -143,7 +150,7 @@ func TestReleaseGoesThroughTheEngineAsItsCaller(t *testing.T) {
 	if len(door.sent) != 2 {
 		t.Fatalf("release: %d Commands sent, want up's and its own\n%s", len(door.sent), out)
 	}
-	if c := door.sent[1]; c.Command != names.Release || c.Caller != "builder" || c.Args["agent"] != "builder" {
+	if c := door.sent[1]; c.Command != names.VerbRelease || c.Caller != "builder" || c.Args["agent"] != "builder" {
 		t.Errorf("sent %+v", c)
 	}
 	if code != 0 {
@@ -165,7 +172,7 @@ func TestAnUnansweredUpStartsNothingItself(t *testing.T) { //nolint:paralleltest
 	}
 }
 
-// send --apply's wake of a down agent is applied by the Engine's worker, as
+// send's wake of a down agent is applied by the Engine's worker, as
 // release's Command; the note is posted by the send itself.
 //
 // What it costs when this fails: a send starts a session beside the Engine
@@ -176,7 +183,7 @@ func TestSendsWakeGoesThroughTheEngine(t *testing.T) { //nolint:paralleltest // 
 	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
 		t.Fatalf("send: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	if c := door.sent[0]; c.Command != names.Release || c.Args["agent"] != "builder" {
+	if c := door.sent[0]; c.Command != names.VerbRelease || c.Args["agent"] != "builder" {
 		t.Errorf("sent %+v", c)
 	}
 }
@@ -254,9 +261,8 @@ func TestTheWorkerStandsDown(t *testing.T) { //nolint:paralleltest // serial: it
 	}
 }
 
-// An Engine whose answer can't be read refuses up --apply and start
-// --apply, naming what was unread, and nothing starts; a dry run still
-// plans.
+// An Engine whose answer can't be read refuses up and start,
+// naming what was unread, and nothing starts; a dry run still plans.
 //
 // What it costs when this fails: up or start applies itself beside a
 // worker that may be mid round, and the agent starts twice.

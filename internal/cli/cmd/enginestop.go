@@ -2,8 +2,9 @@ package cmd
 
 // skein engine stop and restart: a person's end of the Engine, as a machine
 // Command the Engine applies to itself, so it exits cleanly and the service
-// manager leaves it stopped. restart then starts it as engine start does. Each shows the fleets and agents it touches and does
-// nothing without --apply (R1). An agent is refused.
+// manager leaves it stopped. restart then starts it as engine start does. Each
+// shows the fleets and agents it touches, and under --dry-run does nothing
+// more (R1). An agent is refused.
 
 import (
 	"context"
@@ -83,11 +84,11 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	con.Change("%s the Engine", verb)
 	for _, f := range owned.Fleets {
-		sayFleet(d, "runs", f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		sayFleet(d, "runs", f.Name, f.File)
 	}
 	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, o))))
+		return dryRan("nothing " + past)
 	}
 	notBack := func() {}
 	if again {
@@ -98,7 +99,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return code
 	}
 	if !again {
-		until := names.Expand(names.Tool + " engine {start}")
+		until := names.Tool + " " + names.EngineStart
 		if keptAtLogin(ctx) {
 			until += " or your next login"
 		}

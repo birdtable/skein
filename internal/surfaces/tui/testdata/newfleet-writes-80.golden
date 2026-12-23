@@ -13,4 +13,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↵  write it   esc  back   q  quit   ?  help     $ skein init --team 2 --apply
+  ↵  write it   esc  back   q  quit   ?  help     $ skein fleet init --agents 2

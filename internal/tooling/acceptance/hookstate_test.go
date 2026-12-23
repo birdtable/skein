@@ -29,7 +29,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 	t.Parallel()
 	dir, env, run := ungrown(t)
 	stop := enginetest.Start(t, dir, env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	ops := t.TempDir()
@@ -39,12 +39,12 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 	if err := os.WriteFile(filepath.Join(home, "fake-agents.json"), []byte("["+session+"]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("adopt", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	builder := func(step string) (string, string) {
 		t.Helper()
-		r := run("status", "--json")
+		r := run("fleet", "show", "--json")
 		var s struct {
 			Agents []struct{ Name, State, Source string }
 		}
@@ -63,7 +63,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 		t.Errorf("before any hook event: %s from %q, want idle from the list", st, src)
 	}
 
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 

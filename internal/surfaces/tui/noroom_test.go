@@ -81,7 +81,7 @@ func TestNoRoomNamesTheFullLimitAndOffersAPause(t *testing.T) {
 		"acme runs at most 6 agents at once, and 6 are running.", "This computer has room: 9 of 20 running.",
 		"▌› Pause tester and start api-fixer-2   idle 2 h", "Pause scribe and start api-fixer-2   idle 14 min",
 		"Pausing closes an agent's session.", "Queue api-fixer-2",
-		"$ skein park tester --apply && skein start api-fixer-2 --apply",
+		"$ skein agent pause tester && skein agent start api-fixer-2  ",
 	} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the panel lacks %q:\n%s", want, f)
@@ -100,7 +100,7 @@ func TestAPauseComesBeforeTheStartOrNothingDoes(t *testing.T) {
 	h := &recordingHand{hold: fullCap(), dids: []Did{{OK: true}, {OK: true}}}
 	m := handModel(h)
 	f := uitest.Run(uitest.ModelScreen(m), 80, 24, "enter", "down", "enter").Frame
-	if want := []string{"park scribe --apply", "start api-fixer-2 --apply"}; !slices.Equal(h.ran, want) {
+	if want := []string{"agent pause scribe", "agent start api-fixer-2"}; !slices.Equal(h.ran, want) {
 		t.Errorf("↵ on scribe's row ran %q, not %q", h.ran, want)
 	}
 	if !strings.Contains(f, "scribe is paused. Its files and conversation are kept.") || !strings.Contains(f, "api-fixer-2 is starting.") {
@@ -111,13 +111,13 @@ func TestAPauseComesBeforeTheStartOrNothingDoes(t *testing.T) {
 	m = handModel(h)
 	s := uitest.ModelScreen(m)
 	f = uitest.Run(s, 80, 24, "enter", "enter").Frame
-	if !slices.Equal(h.ran, []string{"park tester --apply"}) {
+	if !slices.Equal(h.ran, []string{"agent pause tester"}) {
 		t.Errorf("after a refused pause the app ran %q", h.ran)
 	}
 	if !strings.Contains(f, "tester wasn't paused: tester is left running: it is working") || !strings.Contains(f, "api-fixer-2 wasn't started, and it isn't queued.") {
 		t.Errorf("a refused pause is not said:\n%s", f)
 	}
-	h = &recordingHand{hold: fullCap(), dids: []Did{{Unsure: true, Says: "skein park did not finish"}}}
+	h = &recordingHand{hold: fullCap(), dids: []Did{{Unsure: true, Says: "skein agent pause did not finish"}}}
 	cut := uitest.Run(uitest.ModelScreen(handModel(h)), 80, 24, "enter", "enter").Frame
 	if len(h.ran) != 1 || !strings.Contains(cut, "can't tell yet whether tester is paused") || strings.Contains(cut, "wasn't paused") {
 		t.Errorf("a pause that was cut off reads as none, or the start went on (%q):\n%s", h.ran, cut)
@@ -145,7 +145,7 @@ func TestQueueRunsTheStartAlone(t *testing.T) {
 		t.Errorf("with nobody idle the queue is not the one row:\n%s", f)
 	}
 	f = uitest.Run(s, 80, 24, "enter").Frame
-	if !slices.Equal(h.ran, []string{"start api-fixer-2 --apply"}) || !strings.Contains(f, "api-fixer-2 is queued 1st") || strings.Contains(f, "didn't start") {
+	if !slices.Equal(h.ran, []string{"agent start api-fixer-2"}) || !strings.Contains(f, "api-fixer-2 is queued 1st") || strings.Contains(f, "didn't start") {
 		t.Errorf("the queue ran %q and says:\n%s", h.ran, f)
 	}
 }
@@ -161,7 +161,7 @@ func TestAStartWithRoomIsRunningOnlyOnceItsSessionIsRead(t *testing.T) {
 	m := handModel(h)
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24, "w", "e", "b", "-", "l", "enter").Frame
-	if !slices.Equal(h.ran, []string{"start web-lead --apply"}) || !strings.Contains(f, "web-lead is starting.") {
+	if !slices.Equal(h.ran, []string{"agent start web-lead"}) || !strings.Contains(f, "web-lead is starting.") {
 		t.Fatalf("↵ with room ran %q and says:\n%s", h.ran, f)
 	}
 	if !strings.Contains(f, "2 more start once it is ready: web-builder-1, web-builder-2.") {
@@ -224,7 +224,7 @@ func TestAStartLeftBehindSaysHowItEnded(t *testing.T) {
 	if start == nil {
 		t.Fatal("the pause that went through starts nothing")
 	}
-	m.Update(start())
+	m.Update(answered(start))
 	f := uitest.Run(s, 80, 24, "esc").Frame
 	for _, want := range []string{"tester is paused.", "api-fixer-2 didn't start: the disk is below"} {
 		if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(f, "│", " ")), " "), want) {
@@ -247,7 +247,7 @@ func TestWithNoHandTheAppShowsTheLineAndRunsNothing(t *testing.T) {
 	if cmd := pressed(m); cmd != nil || m.Screen() != ScreenStart {
 		t.Errorf("↵ with no hand acts (screen %d)", m.Screen())
 	}
-	if f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "$ skein start api-fixer-2") || strings.Contains(f, "↵") {
+	if f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "$ skein agent start api-fixer-2") || strings.Contains(f, "↵") {
 		t.Errorf("with no hand the screen lacks the line to type, or offers ↵:\n%s", f)
 	}
 }

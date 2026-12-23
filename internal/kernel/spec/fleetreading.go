@@ -49,7 +49,9 @@ type EngineReadingPut struct {
 // a round that has not yet put its successor, and Failed why the last build
 // left the reading as it was. A stale or rebuilding reading is still handed
 // out, and says so; what it left unread stays unread in Report, never filled
-// from the reading before.
+// from the reading before. One read before the fleet's worker did a Command is
+// Stale at any age and has no Report, since it says of an agent what has
+// changed: the caller reads live, from its World.
 type EngineReading struct {
 	Contract   int             `json:"contract"`
 	None       bool            `json:"none,omitempty"`

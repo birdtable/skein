@@ -54,7 +54,7 @@ const DefaultStopWait = 10 * time.Minute
 var deliverWait = 2 * time.Minute
 
 // stopPoll is how often stop and stop --all read the world again while a
-// stand-down is under way; up --watch and run keep statusPoll.
+// stand-down is under way; the Engine's rounds and run keep statusPoll.
 var stopPoll = 250 * time.Millisecond //nolint:gochecknoglobals // a seam the tests set, as statusPoll
 
 // gitRead is the worktree reader, a seam for the tests.
@@ -64,15 +64,13 @@ var gitRead = gitread.Read
 func Stop(o StopOptions) int {
 	switch {
 	case len(o.Names) > 0 && (o.Name != "" || o.All || o.Team != ""):
-		return ending.As(ending.Usage, ui.Die("stop takes agent names, or --all, or --team, and not more than one of them"))
+		return ending.As(ending.Usage, ui.Die("stop takes agents' names or --team, not both"))
 	case len(o.Names) > 0:
 		return StopFleet(o)
 	case o.Name != "" && (o.All || o.Team != ""):
-		return ending.As(ending.Usage, ui.Die("stop takes an agent's name, or --all, or --team, and not both"))
-	case o.All && o.Team != "":
-		return ending.As(ending.Usage, ui.Die("stop takes --all or --team, not both"))
+		return ending.As(ending.Usage, ui.Die("stop takes agents' names or --team, not both"))
 	case o.Name == "" && !o.All && o.Team == "":
-		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("stop needs an agent's name, --all or --team <team>")))
+		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("stop needs an agent's name, or --team <team>")))
 	case o.All || o.Team != "":
 		return StopFleet(o)
 	}
@@ -95,16 +93,20 @@ func Stop(o StopOptions) int {
 	if a == nil {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, o.Name))
 	}
-	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStop, a.Name); code != 0 {
 		return code
 	}
 	if code := fl.talkRefuses(ctx, ledger.WithYouStop, a.Name); code != 0 {
 		return code
 	}
-	if code, ended := stopHanded(ctx, fl, *a, o); ended || code != 0 {
-		return code
+	code, ended := stopHanded(ctx, fl, *a, o)
+	if !ended && code == 0 {
+		code = stopAgent(ctx, fl, *a, o, !a.Instance)
 	}
-	return stopAgent(ctx, fl, *a, o, !a.Instance)
+	if code == 0 && !con.DryRun() { // a dry run says it before its last line
+		fl.letGo(ctx, []string{o.Name})
+	}
+	return code
 }
 
 // stopAgent is the stand-down of a, which fl has read: stop's, and the
@@ -112,7 +114,7 @@ func Stop(o StopOptions) int {
 // from the watch, which an applied stop says once its outcome is known.
 func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held bool) int {
 	say := func(down bool) {
-		if held && !con.DryRun() {
+		if held && !fl.unheld && !con.DryRun() {
 			heldNote([]string{a.Name}, down, plan.NotesLeft(fl.Dirs, fl.Roster.Project, []string{a.Name}))
 		}
 	}
@@ -127,7 +129,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 		return ending.As(ending.Refused, ui.End(ui.Refused(outsideWhy(fl, a.Name))))
 	case stopPane:
 		if con.DryRun() {
-			return ui.End(ui.NeedsYou("dry run, nothing closed", stopLine(a.Name)))
+			return dryRan("nothing closed")
 		}
 		say(true)
 		return ui.End(ui.Done(a.Name + "'s pane is closed"))
@@ -137,7 +139,10 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	}
 	if con.DryRun() {
 		dryStop(ctx, s, fl.World.Observed[a.Name].State.MidTurn())
-		return ui.End(ui.NeedsYou("dry run, nothing asked", stopLine(a.Name)))
+		if held {
+			fl.letGo(ctx, []string{a.Name})
+		}
+		return dryRan("nothing asked")
 	}
 	if code := askStop(ctx, fl, &s); code != 0 {
 		say(false)
@@ -318,7 +323,7 @@ func unsettled(ctx context.Context, fl *crew, s stopping, waited time.Duration) 
 }
 
 func stopLine(name string) string {
-	return applyLine(names.Expand(names.Tool + " {stop} " + name + " --apply"))
+	return typedLine(names.Expand(names.Tool + " {stop} " + name))
 }
 
 // logStopExit logs a stop; exit, for a close of a pane whose process had

@@ -1,17 +1,18 @@
 package cmd
 
-// open, the line that opens an agent's session where a person can talk to
-// it, from the launcher that holds it or the runtime's attach.
-// It prints the line and runs nothing: attaching is a
-// person's, in their terminal.
+// open, a person taken into an agent's session, where they can talk to it.
+// The launcher that holds it takes them there (spec.Attacher); with nobody at
+// a terminal, or a launcher that can't, it prints the line and runs nothing.
 
 import (
 	"context"
+	"os"
 	"slices"
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -20,13 +21,18 @@ import (
 type OpenOptions struct {
 	File  string
 	Agent string
+	// Took, where set, is made true once the person was taken into the session.
+	Took *bool
 }
 
-// Open prints the command that opens o.Agent's session: claude attach in
-// its own config home for a background session, the tmux attach line for
-// one tmux holds. 64 for an agent the roster does not declare, 69 when no
-// opener holds its session.
-func Open(o OpenOptions) int {
+// Open takes the person at the terminal into o.Agent's session through the
+// launcher that holds it, and says how they come back before they go. With no
+// person to take (CanAsk), under --dry-run, or for a session its launcher
+// can't take them into, it prints the command that opens it instead: claude
+// attach in its own config home for a background session, the launcher's own
+// line for one it holds. A usage error for an agent the roster does not declare, failed when no opener
+// holds its session.
+func Open(ctx context.Context, o OpenOptions) int {
 	d, code := ReadFolders()
 	if code != 0 {
 		return code
@@ -38,7 +44,7 @@ func Open(o OpenOptions) int {
 		return code
 	}
 	f := tree.Formation
-	r, homes, code := readStatus(context.Background(), f)
+	r, homes, code := readStatus(ctx, f)
 	if code != 0 {
 		return code
 	}
@@ -52,9 +58,9 @@ func Open(o OpenOptions) int {
 	if e, err := tree.Resolve(a.Name); err == nil {
 		on = e.LauncherOr(f.Launcher)
 	}
-	var held spec.Opener
+	var held spec.Launcher
 	if t.Live && a.ID == "" {
-		held, t.Handle = heldHandle(context.Background(), tree, a.Name, on)
+		held, t.Handle = heldHandle(ctx, tree, a.Name, on)
 	}
 	for _, h := range homes {
 		if h.Label == a.Home {
@@ -69,8 +75,49 @@ func Open(o OpenOptions) int {
 		}
 		return ending.As(ending.Failed, ui.Die("nothing opens %s: %s", a.Name, why))
 	}
-	con.Log("%s", con.Note("open "+a.Name+" through "+by+", in your terminal:"))
+	why := ""
+	if CanAsk() && !ui.Run.DryRun {
+		if in := takesIn(held, t.Handle, by); in != nil {
+			code := attach(ctx, in, *t.Handle, a.Name, openLine(c))
+			if o.Took != nil {
+				*o.Took = code == 0
+			}
+			return code
+		}
+		why = names.Tool + " can't take you there itself, so "
+	}
+	con.Log("%s", con.Note(why+"open "+a.Name+" through "+by+", in your terminal:"))
 	con.Log("%s", con.Action(openLine(c)))
+	return 0
+}
+
+// takesIn is what takes a person into h, the session the opener by opens, nil
+// where the launchers held can't.
+func takesIn(held spec.Launcher, h *spec.Handle, by string) spec.Attacher {
+	if held == nil || h == nil || by != h.Launcher {
+		return nil
+	}
+	in, ok := spec.AttacherOf(held, *h)
+	if !ok {
+		return nil
+	}
+	return in
+}
+
+// attach takes the person at this terminal into h, agent's session, through in.
+// line is what they run by hand where that fails.
+func attach(ctx context.Context, in spec.Attacher, h spec.Handle, agent, line string) int {
+	back := in.Back(ctx, h)
+	if back != "" {
+		con.Log("%s", con.Note(agent+" runs in "+h.Launcher+". "+back+" brings you back, and leaves it running."))
+	}
+	t := spec.Terminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr} //nolint:forbidigo // the person's own terminal, handed to the launcher's program whole
+	if err := in.Attach(ctx, h, t); err != nil {
+		return ending.As(ending.Failed, ui.Die("%s did not take you to %s: %v. To try it yourself: %s", h.Launcher, agent, err, line))
+	}
+	if back == "" {
+		con.Log("%s", con.Note(agent+" is open in "+h.Launcher+"'s own window."))
+	}
 	return 0
 }
 
@@ -79,7 +126,7 @@ func Open(o OpenOptions) int {
 // agent's launcher holds for it: a Superset workspace's id is not a name
 // skein can make up, so only what the list read opens it. tmux's is the
 // session's name; nil is none.
-func (sr statusRead) heldHandle(ctx context.Context, tree *config.Tree, agent, on string) (spec.Opener, *spec.Handle) {
+func (sr statusRead) heldHandle(ctx context.Context, tree *config.Tree, agent, on string) (spec.Launcher, *spec.Handle) {
 	l, err := projectLaunchers(sr.dirs, tree)
 	if err != nil {
 		return nil, nil

@@ -34,12 +34,12 @@ func TestTheEngineRunSaysEachRoutesCallsByAsker(t *testing.T) {
 	t.Parallel()
 	door := handler(&keeper{}, nil)
 	for range 3 {
-		asked(t, door, spec.EngineUpPath, "skein status")
+		asked(t, door, spec.EngineUpPath, "skein agent")
 	}
 	asked(t, door, spec.EngineUpPath, "skein hook claude pretooluse")
 	asked(t, door, spec.EngineUpPath, "")
 	asked(t, door, spec.EngineUpPath, "send hub \"a note\"")
-	asked(t, door, "/no-such-route", "skein status")
+	asked(t, door, "/no-such-route", "skein agent")
 	var run spec.EngineOwnRun
 	code, out := call(t, door, http.MethodGet, spec.EngineOwnRunPath, "")
 	if code != http.StatusOK {
@@ -56,7 +56,7 @@ func TestTheEngineRunSaysEachRoutesCallsByAsker(t *testing.T) {
 		}
 	}
 	up := "GET " + spec.EngineUpPath + " | "
-	want := map[string]int{up + "skein status": 3, up + "skein hook claude pretooluse": 1, up + "unnamed": 2}
+	want := map[string]int{up + "skein agent": 3, up + "skein hook claude pretooluse": 1, up + "unnamed": 2}
 	for k, n := range want {
 		if got[k] != n {
 			t.Errorf("%s: %d calls a minute, want %d (all: %v)", k, got[k], n, got)
@@ -78,9 +78,9 @@ func TestACallLeavesTheLastMinuteAfterAMinute(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 18, 0, 0, 0, time.UTC)
 	s := newRouteStats(func() time.Time { return now })
-	s.add("GET /x", "skein status", time.Millisecond)
+	s.add("GET /x", "skein agent", time.Millisecond)
 	now = now.Add(30 * time.Second)
-	s.add("GET /x", "skein status", 3*time.Millisecond)
+	s.add("GET /x", "skein agent", 3*time.Millisecond)
 	now = now.Add(45 * time.Second)
 	r := s.snapshot()
 	if len(r) != 1 || r[0].Calls != 2 || r[0].CallsMinute != 1 || r[0].MeanMS != 2 || r[0].MaxMS != 3 {
@@ -123,7 +123,7 @@ func TestTheJobsReadCarriesTheHooksP99FromTheDoorTable(t *testing.T) {
 	if got := read(); got != nil {
 		t.Fatalf("p99 %d with no hook call in the table, want unread", *got)
 	}
-	s.add("GET /other", "skein status", 900*time.Millisecond)
+	s.add("GET /other", "skein agent", 900*time.Millisecond)
 	for i := range 100 {
 		s.add("POST "+spec.HookAskPath, "skein hook claude pretooluse", time.Duration(i+1)*time.Millisecond)
 	}

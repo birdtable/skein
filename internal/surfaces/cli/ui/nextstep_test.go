@@ -40,7 +40,7 @@ func TestNoAdviceWhereItWouldBeWrongOrRepeated(t *testing.T) {
 		euid int
 	}{
 		{"open /etc/tmpfiles.d/skein-cpu.conf: permission denied", 0},
-		{"setting up the machine needs root. Run it again as: sudo skein setup", 1000},
+		{"setting up the machine needs root. Run it again as: sudo skein fleet init", 1000},
 		{"there is no tuning called cpus; there are cpu, network, healthchecks", 1000},
 	} {
 		if got := nextStep(c.msg, c.euid, args); got != "" {

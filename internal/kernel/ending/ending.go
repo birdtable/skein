@@ -36,9 +36,8 @@ const (
 //	4  not ready: something must be read or set up first
 //	5  refused: a guardrail held, or what was asked for is not on this
 //	   machine
-//	6  declined: no skein command ends on it (--apply is the yes, and a no
-//	   at "Apply?" ends as its dry run did); go-console's session needs
-//	   the kind
+//	6  declined: no skein command ends on it (a no at a question ends
+//	   done, with nothing changed); go-console's session needs the kind
 func Kinds() []exit.Kind {
 	return []exit.Kind{
 		{Name: Done, Word: Done, Code: 0},
@@ -106,7 +105,7 @@ func Meaning(kind string) string {
 	case Done:
 		return "it did what was asked, or there was nothing to do"
 	case NeedsYou:
-		return "it finished, and something waits for a person: the line it printed, such as a dry run's --apply"
+		return "it finished, and something waits for a person: what it said last, or the line it printed"
 	case StoppedAt:
 		return "it hit a limit or an interruption, can be resumed, and printed the line that does"
 	case Failed:
@@ -114,7 +113,7 @@ func Meaning(kind string) string {
 	case Usage:
 		return "the command line is wrong: a typo, a flag, an argument, a name the roster does not declare"
 	case Busy:
-		return "another run holds what this one needs, such as a round holding the fleet's turn in the Engine's worker"
+		return "another run holds what this one needs, such as a round holding the fleet's turn in the Engine"
 	case NotReady:
 		return "something must be set up first: a roster or machine.toml that won't load, an access, a workspace"
 	case Refused:

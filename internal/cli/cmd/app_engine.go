@@ -84,7 +84,7 @@ func (s *appSource) engineLog(ctx context.Context) *tui.MacPage {
 		return nil
 	}
 	tail, err := engine.Log(ctx, EngineLogs(s.d.State), EngineTraces(s.d.State))
-	page := &tui.MacPage{Typed: names.Tool + " " + names.Engine + " " + names.Logs, AtEnd: true}
+	page := &tui.MacPage{Typed: names.Tool + " " + names.EngineLogs, AtEnd: true}
 	for _, l := range tail.Lines {
 		page.Lines = append(page.Lines, tui.MacLine{Text: l})
 	}

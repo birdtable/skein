@@ -39,7 +39,7 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 // down from the worker's rounds first.
 func standDown(ctx context.Context, fl *crew, t Target) error {
 	if t.Hold {
-		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.Remove); code != 0 {
+		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.VerbRemove); code != 0 {
 			return fmt.Errorf("could not hold %s down from the worker's rounds (exit %d)", t.Agent.Name, code)
 		}
 	}
@@ -50,7 +50,7 @@ func standDown(ctx context.Context, fl *crew, t Target) error {
 	for _, a := range fl.Agents {
 		if a.Name == t.Agent.Name {
 			if code := stopAgent(ctx, fl, a, StopOptions{File: t.Formation.Path(), Name: a.Name}, t.Hold); code != 0 {
-				return fmt.Errorf("skein stop %s refused (exit %d)", a.Name, code)
+				return fmt.Errorf("skein agent stop %s refused (exit %d)", a.Name, code)
 			}
 			return nil
 		}

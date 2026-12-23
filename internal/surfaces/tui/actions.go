@@ -30,7 +30,7 @@ func overviewActions() []action {
 			label: func(Fleet) string { return "Start one agent …" },
 			show:  func(f Fleet) bool { return f.Read && f.Agents > f.Running },
 			opens: ScreenStart,
-			verb:  names.Start + " …",
+			verb:  names.Last(names.Start) + " …",
 		},
 		{
 			label: func(Fleet) string { return "Agents …" },

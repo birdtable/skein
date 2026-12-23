@@ -68,6 +68,9 @@ type newFleet struct {
 // writes it, "" for one found in the folder the app was opened in.
 type madeFleet struct{ name, dir string }
 
+// initLine sets this computer up for the fleet of the folder it runs in.
+const initLine = "skein fleet init"
+
 // madeRows is each fleet the app wrote, or found where it was opened, that
 // Fleets does not list yet, since setup, which lists it, is still to run, and
 // the command that is. Whether one found was set up is said only where the
@@ -79,9 +82,9 @@ func (m *Model) madeRows() []widgets.PanelRow {
 		switch {
 		case listed, f.dir == "" && (!m.seen || m.world.Unread != ""):
 		case f.dir == "":
-			rows = append(rows, m.wrap("This folder's fleet, "+f.name+", isn't set up yet: run skein setup --apply.", false)...)
+			rows = append(rows, m.wrap("This folder's fleet, "+f.name+", isn't set up yet: run skein fleet init.", false)...)
 		default:
-			rows = append(rows, m.wrap(f.name+" is written, not set up yet: run skein setup --apply in "+f.dir+".", false)...)
+			rows = append(rows, m.wrap(f.name+" is written, not set up yet: run skein fleet init in "+f.dir+".", false)...)
 		}
 	}
 	return rows
@@ -307,7 +310,7 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 		return append(head("Writing"), m.wrap("It did not finish: "+m.nf.failed, false)...)
 	}
 	return append(append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+".", false)...),
-		m.wrap("Put your repo's owner/name in its skein.toml, then run skein setup --apply there: it sets this computer up for the fleet, and Fleets lists it.", false)...)
+		m.wrap("Put your repo's owner/name in its skein.toml, then run skein fleet init there: it sets this computer up for the fleet, and Fleets lists it.", false)...)
 }
 
 // sentence is a reason as a line of its own: a capital first, a full stop last.
@@ -321,15 +324,11 @@ func (m *Model) newFleetTyped() string {
 	case m.nf.dir != m.maker.Dir() || m.nf.typing || m.nf.bad != "" || m.nf.no != "" && m.nf.step == stepWrites:
 		return ""
 	case m.nf.step == stepWhere:
-		return "skein init"
+		return initLine
 	case m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
-		return "skein setup --apply"
+		return initLine
 	}
-	line := "skein init --team " + strconv.Itoa(m.nf.team+1)
-	if m.nf.step == stepWrites {
-		line += " --apply"
-	}
-	return line
+	return initLine + " --agents " + strconv.Itoa(m.nf.team+1)
 }
 
 // newFleetKeys is the key bar's keys for the step on show.

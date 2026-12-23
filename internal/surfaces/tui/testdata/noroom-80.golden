@@ -15,7 +15,7 @@
 │   While it waits, skein itself may pause an agent that has been idle long    │
 │   enough.                                                                    │
 │                                                                              │
-│   $ skein park tester --apply && skein start api-fixer-2 --apply             │
+│   $ skein agent pause tester && skein agent start api-fixer-2                │
 │                                                                              │
 │                                                                              │
 │                                                                              │

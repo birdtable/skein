@@ -134,7 +134,7 @@ func TestAServedUpAsksTheLedgerNothingWhole(t *testing.T) { //nolint:paralleltes
 // its ledger past the place the Engine's worker kept: its own process's
 // index starts from the worker's, so it never asks for every line.
 //
-// What it costs when this fails: each skein up a person runs to see the
+// What it costs when this fails: each skein fleet start a person runs to see the
 // plan asks the Engine for the fleet's whole history, twice while its index
 // replays it, and its cost grows with every day the fleet keeps.
 func TestADryRunUpAsksTheLedgerNothingWhole(t *testing.T) { //nolint:paralleltest // serial: it swaps the binary's Book and con.DryRun()

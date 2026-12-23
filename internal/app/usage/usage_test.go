@@ -13,12 +13,12 @@ import (
 // usage --resources answers that it is not built, as a typed value naming
 // the command.
 //
-// What it costs when this fails: skein usage --resources prints an empty
+// What it costs when this fails: skein fleet usage --resources prints an empty
 // table and exits 0, and a person reads it as nothing used.
 func TestResourcesSaysItIsNotBuilt(t *testing.T) {
 	t.Parallel()
 	var nb *NotBuiltError
-	if err := Resources(context.Background()); !errors.As(err, &nb) || nb.Command != "usage --resources" || err.Error() != "usage --resources is not built" {
+	if err := Resources(context.Background()); !errors.As(err, &nb) || nb.Command != "fleet usage --resources" || err.Error() != "fleet usage --resources is not built" {
 		t.Errorf("%v", err)
 	}
 }
@@ -43,7 +43,7 @@ func (e *engine) Usage(_ context.Context, q spec.UsageAsk) (spec.FleetUsage, err
 // start, its tokens shown with no ceiling and the verdict none. The windows
 // asked are [budgets]' own.
 //
-// What it costs when this fails: skein usage shows a ceiling of 0 for an
+// What it costs when this fails: skein fleet usage shows a ceiling of 0 for an
 // agent nobody budgeted and calls it past, misses an instance that spent
 // all night, or holds a session it never started to a budget.
 func TestCeilingColumn(t *testing.T) {
@@ -92,7 +92,7 @@ func TestCeilingColumn(t *testing.T) {
 // never 0, and an agent with a ceiling is unread, not ok; the reason is the
 // report's. A day with a call left unread is unread against its ceiling.
 //
-// What it costs when this fails: with skein-engine down, skein usage shows
+// What it costs when this fails: with skein-engine down, skein fleet usage shows
 // every agent at 0 and well under its ceiling.
 func TestUsageUnreadIsNeverZero(t *testing.T) {
 	t.Parallel()

@@ -22,7 +22,7 @@ func TestAFailingRunEndsOnItsReasonLine(t *testing.T) { //nolint:paralleltest //
 		last string
 	}{
 		{[]string{"stauts"}, 2, "reason: usage · retry: no"},
-		{[]string{"status", "--bogus"}, 2, "reason: usage · retry: no"},
+		{[]string{"fleet", "show", "--bogus"}, 2, "reason: usage · retry: no"},
 		{[]string{"--help"}, 0, ""},
 	} {
 		out, errOut, code := runStreams(t, c.args)

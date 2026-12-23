@@ -5,6 +5,7 @@ package root
 import (
 	"bytes"
 	"errors"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,11 +21,13 @@ import (
 // The global flags' names, where more than one place reads one.
 const (
 	flagFleet   = "fleet"
+	flagProject = "project" // --fleet's name before 0.6: hidden, and refused
 	flagDryRun  = "dry-run"
 	flagQuiet   = "quiet"
 	flagPlain   = "plain"
 	flagNoColor = "no-color"
 	flagNoInput = "no-input"
+	flagYes     = "yes"
 	flagDebug   = "debug"
 	flagVersion = "version"
 	dashJSON    = "--json" // as typed: a command's own flag, or the one runJSON gives it
@@ -33,16 +36,18 @@ const (
 // globalFlags gives root the flags every command takes, but for --help.
 func globalFlags(root *cobra.Command) {
 	f := root.PersistentFlags()
-	f.String("file", "skein.toml", "The formation file (env: SKEIN_FILE)")
-	f.String("project", "", "A registered project, wherever this runs (env: SKEIN_PROJECT)")
+	f.String("file", rosterName, "The formation file (env: SKEIN_FILE)")
 	f.String(flagFleet, "", "A registered fleet, wherever this runs (env: SKEIN_FLEET)")
 	f.BoolP(flagDryRun, "n", false, "Say what would happen, and change nothing")
-	f.BoolP(flagQuiet, "q", false, "Leave out the lines on the way: an --apply that did it all says how it ended")
+	f.BoolP(flagQuiet, "q", false, "Leave out the lines on the way: a run that did it all says how it ended")
 	f.Bool(flagPlain, false, "Print as into a pipe: no color, no lines fitted to the terminal")
 	f.Bool(flagNoColor, false, "Print no color (env: NO_COLOR)")
 	f.Bool(flagNoInput, false, "Ask nothing")
+	f.BoolP(flagYes, "y", false, "Answer yes in advance, where the command asks before it acts")
 	f.Bool(flagDebug, false, "Say on stderr how long each read and call took")
 	f.Bool(flagVersion, false, "Print this build, and run nothing")
+	f.String(flagProject, "", "Now --"+flagFleet)
+	_ = f.MarkHidden(flagProject) //nolint:errcheck // it is defined on the line above
 }
 
 // early are the global flags that act before the tree reads the line: on the
@@ -117,32 +122,37 @@ func checkGlobals(c *cobra.Command, args []string) error {
 	switch {
 	case is(c, "json") && is(c, flagPlain):
 		return errors.New("--json is a program's form and --plain a person's: give one of them")
-	case is(c, flagDryRun) && is(c, "apply"):
+	case is(c, flagDryRun) && is(c, flagApply):
 		return errors.New("--dry-run changes nothing and --apply does it: give one of them")
-	case is(c, flagDryRun) && c.Name() == names.Job && len(args) > 0:
+	case is(c, flagDryRun) && is(c, flagYes):
+		return errors.New("--dry-run changes nothing and --yes does it: give one of them")
+	case c.Flags().Changed(flagApply) && !is(c, flagApply):
+		return errors.New("--apply=false is no dry run: --dry-run says what the command would do, and changes nothing")
+	case unsaid(c):
+		return errors.New("an agent's " + c.CommandPath() + " needs --apply to act or --dry-run to preview, until v0.7. Nothing ran")
+	case is(c, flagDryRun) && pathOf(c) == names.Job && len(args) > 0:
 		return errors.New("a job has no dry run: skein job runs its command. Leave --dry-run out")
 	}
 	return nil
 }
 
-// fleetNamed is the registered fleet c's line names, by --fleet or by
-// --project, "" for none. A command whose own flag of either name means
-// something else (init's --project) names none by it.
-func fleetNamed(c *cobra.Command) (string, error) {
-	global := func(name string) string {
-		if f := c.Flags().Lookup(name); f != nil && f == c.Root().PersistentFlags().Lookup(name) {
-			return f.Value.String()
-		}
-		return ""
+// unsaid is whether c acts and an agent runs it without saying which it
+// means, --apply or --dry-run. A bare verb was the preview until 0.6, so an
+// agent whose card still says that would act without meaning to, and a
+// roster's deny rule on a verb with --apply would not see it act.
+func unsaid(c *cobra.Command) bool {
+	return c.Flags().Lookup(flagApply) != nil && !is(c, flagApply) && !is(c, flagDryRun) && byAgent()
+}
+
+// byAgent is whether an agent's session runs this.
+func byAgent() bool { return os.Getenv("SKEIN_AGENT") != "" } //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+
+// fleetNamed is the registered fleet c's line names by --fleet, "" for none.
+func fleetNamed(c *cobra.Command) string {
+	if f := c.Flags().Lookup(flagFleet); f != nil {
+		return f.Value.String()
 	}
-	fleet, project := global(flagFleet), global("project")
-	if fleet != "" && project != "" && fleet != project {
-		return "", errors.New("--fleet " + fleet + " and --project " + project + " name two fleets: give one of them")
-	}
-	if fleet != "" {
-		return fleet, nil
-	}
-	return project, nil
+	return ""
 }
 
 // quietly is run, an applied one's where applied. Under --quiet its lines are

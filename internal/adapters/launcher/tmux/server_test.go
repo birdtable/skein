@@ -23,7 +23,7 @@ import (
 // else is tried.
 //
 // What it costs when this fails: every agent session dies when the worker's
-// call ends and on skein down, or a start the system could hold is refused, or
+// call ends and on skein fleet stop, or a start the system could hold is refused, or
 // a refused breakaway is reported as some inner error nobody can act on.
 func TestTheSessionHostStartBreaksAwayAndResetsItsPriority(t *testing.T) {
 	t.Parallel()

@@ -25,7 +25,7 @@ var heldID = regexp.MustCompile(`posted to builder's inbox as (send-[0-9a-f]+)`)
 func TestAHeldNoteIsToldAndListedUntilDelivered(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -35,19 +35,19 @@ func TestAHeldNoteIsToldAndListedUntilDelivered(t *testing.T) {
 		t.Fatal(err)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	if r := run("stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
+	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	r := run("send", "builder", "ticket 43", "--apply")
+	r := run("agent", "send", "builder", "ticket 43", "--apply")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "held: builder is stopped, delivered on its next start") {
 		t.Fatalf("a send to a stopped builder: exit %d, want refused and the held line:\n%s", r.Code, r.Out())
 	}
@@ -55,17 +55,17 @@ func TestAHeldNoteIsToldAndListedUntilDelivered(t *testing.T) {
 	if m == nil {
 		t.Fatalf("send posted no note:\n%s", r.Out())
 	}
-	if r := run("status"); r.Code != 0 || !regexp.MustCompile(`held: `+m[1]+` from \S+, held (under a minute|\d+m)`).MatchString(r.Out()) {
+	if r := run("fleet", "show"); r.Code != 0 || !regexp.MustCompile(`held: `+m[1]+` from \S+, held (under a minute|\d+m)`).MatchString(r.Out()) {
 		t.Errorf("status does not list the held note %s with its age: exit %d:\n%s", m[1], r.Code, r.Out())
 	}
 
-	if r := run("start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); !strings.Contains(c, "ticket 43") {
 		t.Fatalf("the start did not carry the held note:\n%s", c)
 	}
-	if r := run("status"); r.Code != 0 || strings.Contains(r.Out(), m[1]) {
+	if r := run("fleet", "show"); r.Code != 0 || strings.Contains(r.Out(), m[1]) {
 		t.Errorf("status still lists the delivered note %s: exit %d:\n%s", m[1], r.Code, r.Out())
 	}
 }

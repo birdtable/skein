@@ -249,7 +249,7 @@ func TestAFleetNotOwnedIsGivenAWorkerForItsCommands(t *testing.T) {
 // with the new word it waits again. A worker that was busy as it moved is
 // told at its next ask, and one that asks with no word is told nothing.
 //
-// What it costs when this fails: up --apply --watch hands a fleet to an
+// What it costs when this fails: a start hands a fleet to an
 // Engine whose worker never makes a round, or a fleet taken back is still
 // reconciled.
 func TestAWorkerIsToldWhenItsFleetIsKeptAndWhenNot(t *testing.T) {

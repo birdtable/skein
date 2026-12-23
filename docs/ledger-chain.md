@@ -2,7 +2,7 @@
 
 The ledger is one line for every action skein took or refused, with its reason.
 skein-engine keeps it in each fleet's database, whether or not it owns the fleet, and a
-command, a hook and the view write and read it through the Engine's socket. It is the
+command and a hook write and read it through the Engine's socket. It is the
 one store skein cannot rebuild: the index, the views and the morning report can all be
 thrown away and read again from it. It cannot be read again from anything.
 
@@ -24,7 +24,7 @@ makes an edit show.
 
 ## Who reads the chain
 
-`skein verify` checks the chain. It asks the Engine through its socket for the fleet's
+`skein fleet history --check` checks the chain. It asks the Engine through its socket for the fleet's
 lines, a JSON object a line, and checks each machine's chain on its own with `Verify`,
 in `internal/facts/ledger`: one line a machine, the chain whole with its head, or the
 line where it breaks and its kind from the table below. `--machine NAME` checks one
@@ -60,7 +60,7 @@ anchored, sends nothing. Today the Engine's chain gets a line when the machine t
 orchestrates the fleet is first recorded or changes, and a restore's `gap` line, not
 for the actions in the local ledger file.
 
-`skein verify` lists each anchor and gap under its machine's chain, and exits 1 when
+`skein fleet history --check` lists each anchor and gap under its machine's chain, and exits 1 when
 the chain no longer holds a line it was anchored at. It checks the line's hash against
 the anchor's row, not the receipt itself. A chain removed whole has no line to list
 its anchors under.
@@ -118,7 +118,7 @@ A line is committed whole or not at all. Each of these is refused with an error,
 nothing is written:
 
 - **No state folder or no fleet.** skein's state folder is not known, or the line names
-  no project.
+  no fleet.
 - **An action that is not skein's.** An action word that is neither one of skein's own
   (`words.LedgerKinds`) nor namespaced, such as `acme.reconciled`.
 - **A number the chain does not hash.** A number that is not an integer, or one past

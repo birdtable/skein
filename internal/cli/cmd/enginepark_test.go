@@ -21,7 +21,7 @@ func withParkWorker(t *testing.T, door *fakeDoor, file string) {
 	t.Helper()
 	other := door.applied
 	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
-		if c.Command == names.Park {
+		if c.Command == names.VerbPark {
 			var a spec.EngineApplied
 			capture(t, func() int { a = doCommand(t.Context(), file, c); return 0 })
 			return a, true
@@ -75,7 +75,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, EngineStopOptions{Park: c.park}) })
 			parks := 0
 			for _, m := range door.sent {
-				if m.Command == names.Park {
+				if m.Command == names.VerbPark {
 					parks++
 				}
 			}
@@ -89,9 +89,6 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			if c.park && c.code == 0 && !c.down && (strings.Count(out, "builder  acme's") != 1 || strings.Contains(out, "worker applied") ||
 				strings.Index(out, "park       builder") > strings.Index(out, "stop       the Engine")) {
 				t.Errorf("not one line per park above the stop:\n%s", out)
-			}
-			if c.dry && c.code == 0 && !strings.Contains(out, "skein engine stop --park-first --apply") {
-				t.Errorf("the dry run's line does not park first:\n%s", out)
 			}
 		})
 	}

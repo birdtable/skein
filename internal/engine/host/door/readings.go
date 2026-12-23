@@ -7,7 +7,9 @@ package door
 // restarts holds none until its workers put again, which a read says (None).
 // A read that finds one stale says so to the stream (spec.MovedReading), so
 // the fleet's worker builds the next: a quiet fleet has no other event, and
-// nothing is built while nobody reads.
+// nothing is built while nobody reads. What a fleet's worker did with a Command
+// (commands.go) is in no reading begun before it, so such a one is handed out
+// with no report: whoever asks reads the fleet itself until the next.
 
 import (
 	"net/http"
@@ -49,6 +51,15 @@ type fleetReading struct {
 	rebuilding bool
 	failed     string
 	asked      time.Time // when stale was last told of this reading
+	// begun is when the build under way began, by the Engine's clock; since is
+	// when what the reading holds began to be read; and changed is when a
+	// Command last did something to the fleet.
+	begun, since, changed time.Time
+}
+
+// outdated is whether k was read before the last Command did what it did.
+func (k *fleetReading) outdated() bool {
+	return !k.changed.IsZero() && !k.since.After(k.changed)
 }
 
 // put is m taken in: a build begun leaves the reading as it was, rebuilding;
@@ -56,24 +67,44 @@ type fleetReading struct {
 func (h *readings) put(m spec.EngineReadingPut) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	k := h.by[m.Project]
-	if k == nil {
-		k = &fleetReading{}
-		h.by[m.Project] = k
-	}
+	k := h.of(m.Project)
 	switch {
 	case m.Building:
-		k.rebuilding = true
+		k.rebuilding, k.begun = true, h.now()
 	case m.Failed != "":
 		k.rebuilding, k.failed = false, m.Failed
 	default:
-		*k = fleetReading{at: m.At, report: m.Report, world: m.World}
+		since := m.At // a whole read's time is its end, and it began when its build did
+		if k.rebuilding && k.begun.Before(since) {
+			since = k.begun
+		}
+		*k = fleetReading{at: m.At, report: m.Report, world: m.World, since: since, changed: k.changed}
 	}
+}
+
+// of is what is held of project, made where nothing is; h.mu is held.
+func (h *readings) of(project string) *fleetReading {
+	k := h.by[project]
+	if k == nil {
+		k = &fleetReading{}
+		h.by[project] = k
+	}
+	return k
+}
+
+// change is a Command that did something to project now: the reading held is
+// from before it, and the next read asks for another.
+func (h *readings) change(project string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	k := h.of(project)
+	k.changed, k.asked = h.now(), time.Time{}
 }
 
 // read is project's reading as it is now: None where the Engine holds no
 // whole one, whatever it was told of builds begun or failed since. A stale one
-// no build is under way for is told to h.stale.
+// no build is under way for is told to h.stale. An outdated one is stale, and
+// its report is left out: it says of an agent what a Command has changed.
 func (h *readings) read(project string) spec.EngineReading {
 	out, ask := h.take(project)
 	if ask && h.stale != nil {
@@ -95,6 +126,9 @@ func (h *readings) take(project string) (spec.EngineReading, bool) {
 	out.At, out.Report, out.World, out.Rebuilding, out.Failed = k.at, k.report, k.world, k.rebuilding, k.failed
 	now := h.now()
 	out.Stale = now.Sub(k.at) > spec.ReadingStaleAfter
+	if k.outdated() {
+		out.Stale, out.Report = true, nil
+	}
 	ask := out.Stale && !k.rebuilding && now.Sub(k.asked) >= spec.ReadingStaleAfter
 	if ask {
 		k.asked = now
@@ -103,8 +137,9 @@ func (h *readings) take(project string) (spec.EngineReading, bool) {
 }
 
 // readingRoutes adds the readings' put and read to mux, its clock now, a stale
-// read told to k where it takes that (staleTeller).
-func readingRoutes(mux *http.ServeMux, k Keeper, now func() time.Time) {
+// read told to k where it takes that (staleTeller), and gives them back for the
+// Commands to tell (readings.change).
+func readingRoutes(mux *http.ServeMux, k Keeper, now func() time.Time) *readings {
 	h := &readings{now: now, by: map[string]*fleetReading{}}
 	if t, ok := k.(staleTeller); ok {
 		h.stale = t.ReadingStale
@@ -124,4 +159,5 @@ func readingRoutes(mux *http.ServeMux, k Keeper, now func() time.Time) {
 		}
 		answer(w, http.StatusOK, h.read(m.Project))
 	})
+	return h
 }

@@ -258,7 +258,7 @@ func (l readList) Read(ctx context.Context) ([]spec.Fleet, error) {
 // worker runs on. A hand-over of a fleet that is not held, and a reading of
 // the list, start nothing, now or once it is held.
 //
-// What it costs when this fails: up --apply --watch says a fleet is handed
+// What it costs when this fails: a start says a fleet is handed
 // over and its worker never runs, or a crash loop is never held.
 func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 	t.Parallel()

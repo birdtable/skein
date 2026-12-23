@@ -51,7 +51,7 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 	if door == nil {
 		return false, "", false, ensurePlugin(fl.Dirs)
 	}
-	c := spec.EngineCommand{Command: names.Run, Caller: agentEnv(), Args: map[string]string{
+	c := spec.EngineCommand{Command: names.VerbRun, Caller: agentEnv(), Args: map[string]string{
 		"kind": o.Kind, "task": o.Task, "name": name, argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account,
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home),
 	}}

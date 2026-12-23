@@ -87,7 +87,7 @@ func TestRestartingTheEngineAsksNothing(t *testing.T) {
 		}
 		m.Update(run())
 		has(t, m.View(), c.want)
-		if want := []string{"engine restart --apply"}; !slices.Equal(h.ran, want) {
+		if want := []string{"engine restart"}; !slices.Equal(h.ran, want) {
 			t.Errorf("it ran %q, not %q", h.ran, want)
 		}
 	}

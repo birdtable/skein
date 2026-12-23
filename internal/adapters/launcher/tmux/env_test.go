@@ -69,7 +69,7 @@ func TestHomeEnvLeavesAnEmptyCommand(t *testing.T) {
 // either from homeArgv and this goes red.
 //
 // What it costs when this fails: every agent takes itself for the Engine's
-// worker, and its "skein log now" and "skein start" act as the worker's.
+// worker, and its "skein log now" and "skein agent start" act as the worker's.
 func TestAnAgentSessionNeverCarriesTheEngineMarkers(t *testing.T) {
 	t.Parallel()
 	leaked := []string{engineFleetVar, watchUnitVar}

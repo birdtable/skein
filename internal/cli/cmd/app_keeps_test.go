@@ -1,8 +1,12 @@
 package cmd
 
 import (
+	"slices"
 	"testing"
 
+	api "github.com/birdtable/skein/internal/app/query/shape"
+
+	states "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -68,5 +72,23 @@ func TestTheAppPutsNoLookWhereNoEngineEverRan(t *testing.T) { //nolint:parallelt
 	kept.Down = spec.ErrEngineDown
 	if got := s.since(t.Context(), "acme"); got.Why == "" {
 		t.Error("an Engine that is down is not said to leave the look unread")
+	}
+}
+
+// An overview names the agents its count of running ones was made from: each
+// that runs or waits, and no other.
+//
+// What it costs when this fails: a fleet says 2 running and names none, or
+// names an agent that is off.
+func TestTheAppNamesTheAgentsThatRun(t *testing.T) {
+	t.Parallel()
+	got := runsOf([]api.Agent{
+		{Name: "hub", State: string(states.WaitingOnYou)},
+		{Name: "builder", State: string(states.Idle)},
+		{Name: "e2e", State: string(states.NotStarted)},
+	})
+	want := []tui.AtWork{{Agent: "hub", State: "waiting on you"}, {Agent: "builder", State: "idle"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("the agents that run are %+v, want %+v", got, want)
 	}
 }

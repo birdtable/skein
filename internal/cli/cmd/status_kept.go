@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/step"
 )
@@ -38,6 +39,8 @@ func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusRepor
 		}
 		k.Line = k.OlderLine(fleetNow(), liveWithin)
 	}
+	r.dirs = d // no part of the document the reading holds, and what each mark reads under
+	defer inbox.ReadOnce(d, f.Project)()
 	markKept(ctx, d, f, &r)
 	r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
 	markWorkerCost(ctx, d.State, f.Project, &r)

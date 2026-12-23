@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
 // switcherAt writes a cswap folder of three made-up accounts, all at week
@@ -69,7 +67,7 @@ func TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine(t *testing.T) {
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "reviewer"}) })
 	out = idleSettled(out)
 	wantWhen := week.UTC().Format("Mon 2 Jan 15:04") + "Z"
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "reviewer is queued 1st: limit, until "+wantWhen+" (7-day window resets)") {
+	if code != 0 || !strings.Contains(out, "reviewer would be queued: limit, until "+wantWhen+" (7-day window resets)") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	if strings.Contains(out, "park_after") || strings.Contains(out, "nobody is idle") {
@@ -77,7 +75,7 @@ func TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine(t *testing.T) {
 	}
 }
 
-// #555: machine.toml's account_reserve reaches the guard of skein start and
+// #555: machine.toml's account_reserve reaches the guard of skein agent start and
 // of doctor. Three accounts at 96% are held under the default of 95, and
 // start under a reserve of 99.
 //
@@ -98,7 +96,7 @@ func TestTheReserveInMachineTomlReachesStartAndDoctor(t *testing.T) {
 		return ReadDoctor(t.Context(), time.Now, p.file).Guard.Verdict
 	}
 	out, code := start()
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "every account is at or above account_reserve, 95%") {
+	if code != 0 || !strings.Contains(out, "every account is at or above account_reserve, 95%") {
 		t.Fatalf("the default reserve: exit %d\n%s", code, out)
 	}
 	if v := doctor(); !strings.Contains(v, "a start now would be refused") || !strings.Contains(v, "account_reserve, 95%") {

@@ -1,6 +1,6 @@
 package cmd
 
-// data restore: restore that asks. It names the backup, its age and what was
+// data restore's asking. It names the backup, its age and what was
 // written after it, and goes on once the backup's name is typed.
 
 import (
@@ -25,12 +25,12 @@ type restorePlan struct {
 	Unread     string    `json:"unread,omitempty"`
 }
 
-// dataRestore restores t from a backup in folder, a person's to ask for:
+// askedRestore restores t from a backup in folder, a person's to ask for:
 // Restore has refused an agent. The plan is read from the Engine, which is
 // started where it is stopped.
-func dataRestore(ctx context.Context, d paths.Dirs, t restoreTarget, folder string, o RestoreOptions) int {
+func askedRestore(ctx context.Context, d paths.Dirs, t restoreTarget, folder string, o RestoreOptions) int {
 	if o.JSON && o.Yes {
-		return jsonActs("--yes")
+		return jsonActs("drop --yes")
 	}
 	if code := wakeForPast(ctx, d, "to read the backups", o.JSON); code != 0 {
 		return code
@@ -60,7 +60,7 @@ func dataRestore(ctx context.Context, d paths.Dirs, t restoreTarget, folder stri
 // answers in advance, and for a backup something was, or may have been,
 // written after, only beside its exact name in --backup.
 func askRestore(o RestoreOptions, t restoreTarget, found spec.DatabaseBackup, since written) (int, bool) {
-	name, more, fallback := filepath.Base(found.Path), "", "{data} {restore}"
+	name, more, fallback := filepath.Base(found.Path), "", "{restore}"
 	if o.Backup == "" {
 		more = " --backup " + name
 	}

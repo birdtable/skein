@@ -1,7 +1,7 @@
 package cmd
 
-// A sender's held notes: send --held lists them, and send --withdraw takes
-// one back while it is held.
+// A sender's held notes: send --held --dry-run lists them, and send
+// --withdraw takes one back while it is held.
 
 import (
 	"context"
@@ -47,7 +47,8 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 			first, _, _ := strings.Cut(n.Text, "\n")
 			con.Info("%s  %s  from %s  %s", n.ID, n.At.UTC().Format("Jan 2 15:04Z"), n.From, first)
 		}
-		return ui.End(ui.Done(fmt.Sprintf("%d note(s) held for %s that %s may withdraw", len(mine), o.Name, from)))
+		listed := fmt.Sprintf("%s held for %s, %d of which %s may withdraw", plural(len(all), "note", "notes"), o.Name, len(mine), from)
+		return ui.End(ui.Done(listed))
 	}
 	i := slices.IndexFunc(mine, func(n inbox.Note) bool { return n.ID == o.Withdraw })
 	if i < 0 {
@@ -55,11 +56,10 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 			return ending.As(ending.Refused, ui.Die("the note %s was sent by %s, and only its sender withdraws it", o.Withdraw, all[j].From))
 		}
 		return ending.As(ending.Usage, ui.Die("no note %s is held for %s: it was delivered already, withdrawn, or never posted. %s lists what is held", o.Withdraw, o.Name,
-			names.Expand(names.Tool+" {send} "+o.Name+" --held")))
+			names.Expand(names.Tool+" {send} "+o.Name+" --held --dry-run")))
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou(fmt.Sprintf("would withdraw the note %s held for %s", o.Withdraw, o.Name),
-			applyLine(names.Expand(names.Tool+" {send} "+o.Name+" --withdraw "+o.Withdraw+" --apply"))))
+		return dryRan(fmt.Sprintf("nothing withdrawn: it would take back the note %s held for %s", o.Withdraw, o.Name))
 	}
 	n, at, why := mine[i], fleetNow(), "withdrawn by "+from
 	if err := step.Act(ctx, func(ctx context.Context) error {

@@ -19,7 +19,7 @@ import (
 // folder.
 func leadFleet(t *testing.T, dir string, env map[string]string, run func(...string) clitest.Result, more, sweep string) (roster, body, agents string) {
 	t.Helper()
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster = filepath.Join(dir, "skein.toml")
@@ -38,7 +38,7 @@ func leadFleet(t *testing.T, dir string, env map[string]string, run func(...stri
 			pushed(t, filepath.Join(agents, a))
 		}
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	return roster, body, agents
@@ -59,7 +59,7 @@ func pauseFor(t *testing.T, d time.Duration) {
 func upApplied(t *testing.T, run func(...string) clitest.Result) clitest.Result {
 	t.Helper()
 	for deadline := time.Now().Add(time.Minute); ; pauseFor(t, time.Second) {
-		r := run("up", "--apply")
+		r := run("fleet", "start", "--apply")
 		if r.Code == 0 && !strings.Contains(r.Out(), "the machine's claude command lines") || time.Now().After(deadline) {
 			return r
 		}

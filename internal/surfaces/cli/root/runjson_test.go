@@ -40,7 +40,7 @@ func TestACommandWithNoJSONOfItsOwnAnswersItsRun(t *testing.T) { //nolint:parall
 	t.Chdir(t.TempDir())
 	painted := look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: 40, Height: 40, Unicode: true}
 	for _, term := range []look.Terminal{{}, painted} {
-		doc, errOut, code := answered(t, term, "init --project tidy --repo me/tidy --json")
+		doc, errOut, code := answered(t, term, "fleet init --name tidy --repo me/tidy --json --dry-run")
 		if code != 0 || !doc.DryRun || doc.Error != nil || doc.Reason != nil || doc.Ending.Code != 0 || len(doc.Changes) == 0 || len(doc.Lines) == 0 {
 			t.Errorf("a dry init answers %+v, exit %d\n%s", doc, code, errOut)
 		}
@@ -51,11 +51,11 @@ func TestACommandWithNoJSONOfItsOwnAnswersItsRun(t *testing.T) { //nolint:parall
 			t.Errorf("the person's lines are not on stderr:\n%s", errOut)
 		}
 	}
-	doc, errOut, code := answered(t, look.Terminal{}, "check --json")
+	doc, errOut, code := answered(t, look.Terminal{}, "fleet check --json")
 	if code == 0 || doc.DryRun || doc.Ending.Code != code || doc.Error == nil || !strings.Contains(*doc.Error, "skein.toml") || doc.Reason == nil || !strings.Contains(errOut, "reason: "+*doc.Reason) {
 		t.Errorf("check with no roster answers %+v, exit %d\n%s", doc, code, errOut)
 	}
-	if doc, _, code := answered(t, look.Terminal{}, "remove --json"); code != 2 || doc.Reason == nil || *doc.Reason != string(reasons.CauseUsage) || doc.Changes == nil || doc.Lines == nil {
+	if doc, _, code := answered(t, look.Terminal{}, "agent remove --json"); code != 2 || doc.Reason == nil || *doc.Reason != string(reasons.CauseUsage) || doc.Changes == nil || doc.Lines == nil {
 		t.Errorf("a line the tree refuses answers %+v, exit %d", doc, code)
 	}
 }
@@ -73,17 +73,16 @@ func TestAnAppliedRunsAnswerHoldsItsChanges(t *testing.T) { //nolint:paralleltes
 	for quiet, lines := range map[bool]int{false: 3, true: 1} {
 		ui.Run.Quiet = quiet
 		cmd.SetConsole(cmd.NewConsole(look.Out(new(nopWriter)), look.Err(new(nopWriter))))
-		c := withApply(&cobra.Command{Use: "mend", RunE: func(*cobra.Command, []string) error {
+		c := acts(&cobra.Command{Use: "mend", RunE: func(*cobra.Command, []string) error {
 			cmd.Console().Change("mend hub  its folder")
 			cmd.Console().Change("mend builder  its folder")
 			ui.Done("2 mended").Print()
 			return nil
-		}}, "Mend them")
+		}})
 		runJSON(c)
 		root := &cobra.Command{Use: "skein"}
 		root.AddCommand(c)
-		applyFlags(root)
-		root.SetArgs([]string{"mend", "--apply", "--json"})
+		root.SetArgs([]string{"mend", "--json"})
 		if err := root.Execute(); err != nil {
 			t.Fatal(err)
 		}

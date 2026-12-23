@@ -1,5 +1,5 @@
 action park
-run    skein park builder --apply
+run    skein agent pause builder --apply
 exit   5
 --- stdout
 
