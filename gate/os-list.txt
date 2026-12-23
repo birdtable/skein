@@ -116,6 +116,7 @@ internal/domain/gate/shell.go end-exe 1 - go-proc's proc says which program a fi
 internal/domain/guard/action.go path-private 2 - a platform library gives the temp folders' roots and a short one
 internal/domain/guard/action.go path-tmp 1 - a platform library gives the temp folders' roots and a short one
 internal/domain/guard/action.go path-var 1 - a platform library gives the temp folders' roots and a short one
+internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/jobs/shell.go env-SHELL 2 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/jobs/tmp.go path-tmp 1 - a platform library gives the temp folders' roots and a short one
 internal/kernel/retired/deny.go end-exe 1 - go-proc's proc says which program a file name means
@@ -127,7 +128,6 @@ internal/kernel/spec/enginenames.go end-service 1 - go-proc's service takes one 
 internal/kernel/spec/localaddr.go code-share 1 - go-socket's listen.IsPipe takes its place, in v0.9.5
 internal/kernel/spec/service.go name-launchd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/kernel/spec/service.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/machine/jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script
 internal/surfaces/cli/root/root.go import-signal 1 - proc.StopContext takes its place, or go-console leaves an interrupt alone
 internal/tooling/acceptance/enginetest/enginetest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
