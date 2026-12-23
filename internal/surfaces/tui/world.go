@@ -64,9 +64,9 @@ func (w World) unreadWords() []string {
 	}
 	out := []string{"Couldn't read your fleets: " + cause}
 	if fix != "" {
-		out = append(out, "Run "+fix+". This screen then fills in by itself.")
+		return append(out, "Run "+fix+". This screen then fills in by itself.")
 	}
-	return out
+	return append(out, "This screen tries again by itself. If it stays like this, run skein doctor.")
 }
 
 // inOrder is the fleets as the app lists them: this folder's, those with
@@ -106,6 +106,7 @@ func (w World) open() int {
 type Fleet struct {
 	Name              string
 	Dir               string // the folder its roster is in, as a person writes it (~ for the home)
+	File              string // its roster, whose warnings are read; "" where it did not open
 	Here              bool
 	Agents            int
 	Names             []string // the agents it declares, as the filter finds them

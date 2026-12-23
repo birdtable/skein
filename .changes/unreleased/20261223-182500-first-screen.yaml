@@ -1,0 +1,4 @@
+body: |-
+  - Fixed: `skein` on its own draws its screen at once and prints nothing before it. It used to print a banner and wait until every fleet and its settings warnings were read, so a slow Engine left an old-looking, empty terminal.
+  - Fixed: the app says that it's reading your fleets, and after 5 seconds that it's slow and what to do. A list that can't be read now says to run `skein doctor`.
+time: 2026-12-23T18:25:00Z

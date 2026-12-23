@@ -124,6 +124,12 @@ func fleetVarSet() fleetVar {
 	return fleetVar{}
 }
 
+// RosterFromVariable is whether a variable names the roster a command runs on,
+// ahead of this folder's.
+func RosterFromVariable() bool {
+	return os.Getenv("SKEIN_FILE") != "" || fleetVarSet().value != "" //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+}
+
 // pickProject offers the registered projects on a terminal and returns the
 // roster of the one chosen. Backing out, or no terminal, is the file asked
 // for, which the load then says is missing with the lines that name a

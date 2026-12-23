@@ -123,7 +123,11 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		}
 		return rows
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
-		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
+		rows = append(rows, widgets.PanelRow{Text: "reading your fleets…", Dim: true})
+		if m.slow {
+			rows = append(rows, m.wrap("This takes longer than it should: the Engine may be busy. If it stays like this, press q and run skein doctor.", false)...)
+		}
+		return rows
 	case len(m.world.Fleets) == 0 && len(m.madeRows()) > 0:
 		rows = append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true})
 		if m.offersNew() {
