@@ -1,0 +1,4 @@
+body: |-
+  - Fixed: a fleet with many deny rules made skein slow and kept the Engine at several cores. skein worked out what each rule denies under the 0.6 names for every agent, and again at every tool call it guards. It now does so once for each rule, and what each rule denies is the same.
+  - Fixed: `skein fleet check` no longer says that a deny rule without `skein` in it, such as `Bash(*; prune *)`, "names what 0.6 renamed".
+time: 2026-12-23T18:30:00Z

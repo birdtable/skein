@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -444,3 +445,43 @@ func whole(dir string) string {
 func undriven(dir string) string { return strings.TrimPrefix(slashed(dir), "C:") }
 
 func slashed(dir string) string { return strings.ReplaceAll(dir, `\`, "/") }
+
+// A guarded call reads the deny rules under their 0.6 names once: the next
+// one, of the same agent or of another with the same list, works out none.
+//
+// What it costs when this fails: an Engine spends whole cores on the same
+// rules, and every tool call of every agent waits for it.
+func TestASecondGuardedCallWorksOutNoRuleAgain(t *testing.T) { //nolint:paralleltest // serial: it reads the process's own count
+	w := newGuardWorld(t, "builder-2", `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`)
+	roster := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.CopyFS(roster, os.DirFS(filepath.Dir(fixtures.Roster("acme")))); err != nil {
+		t.Fatal(err)
+	}
+	kind := filepath.Join(roster, "kinds", "builder.toml")
+	b, err := os.ReadFile(kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deny := "deny = [\"Bash(skein park second-call*)\", \"Bash(*; prune second-call *)\"]\n"
+	if err := os.WriteFile(kind, append([]byte(deny), b...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.d.Load = func(string) (*Project, error) { // read anew at each call, as the Engine does once a file moved
+		tr, err := config.Load(config.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
+		return &Project{Tree: tr}, err
+	}
+	call := func() int64 {
+		before := retired.Worked()
+		if r := Gate(bashEvent("skein agent pause second-call"), nil, w.d); !strings.Contains(r.Deny, "the roster denies") {
+			t.Fatalf("denied %q, want the rule's refusal under its 0.6 name", r.Deny)
+		}
+		Gate(bashEvent("ls"), nil, w.d)
+		return retired.Worked() - before
+	}
+	if n := call(); n == 0 {
+		t.Fatal("the first call worked out no rule, so the count says nothing")
+	}
+	if n := call(); n != 0 {
+		t.Errorf("the second call worked out %d answers again, want none", n)
+	}
+}
