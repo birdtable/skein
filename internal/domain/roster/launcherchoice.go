@@ -67,7 +67,7 @@ func (t *Tree) pickLaunchers() LauncherNames {
 		into  map[string]string
 	}{{t.Agents(), l.Agents}, {t.Kinds(), l.Kinds}} {
 		for _, n := range set.names {
-			e, err := t.Resolve(n)
+			e, err := t.Peek(n)
 			if err != nil {
 				continue
 			}
