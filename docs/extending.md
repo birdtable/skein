@@ -219,7 +219,7 @@ one against the fakes.
 ## Reading an agent's config
 
 Not an extension point, and the one place an agent's settings are read
-from: `config.Load(config.Paths{Roster, Machine})` reads every file,
+from: `rostertree.Load(rostertree.Paths{Roster, Machine})` reads every file,
 and `Tree.Resolve(name)` returns one `roster.Effective` for a roster agent or an instance of
 a kind. Nothing else resolves a setting, and nothing should read `formation.Agent`'s
 settings, which are empty for an `[agents]` line. A zero string or number is unset:

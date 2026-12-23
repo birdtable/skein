@@ -1,4 +1,4 @@
-package config
+package rostertree
 
 import (
 	"testing"
@@ -21,6 +21,7 @@ builder = { kind = "builder", repo = "me/tidy" }
 // What it costs when this fails: a small project has to grow folders it
 // doesn't need, or check nags it to split one file.
 func TestASmallProjectIsOneShortFile(t *testing.T) {
+	t.Parallel()
 	if n := keyLines([]byte(solo)); n > 8 {
 		t.Fatalf("the smallest roster is %d lines", n)
 	}
@@ -41,6 +42,7 @@ func TestASmallProjectIsOneShortFile(t *testing.T) {
 // starter only adds its card, and an [[agent]] block's role never takes a
 // starter's values, so no roster written before the starters changes.
 func TestAStarterIsReplacedWholeAndNeverReachesABlock(t *testing.T) {
+	t.Parallel()
 	tr := mustTree(t, map[string]string{"skein.toml": solo, "kinds/builder.toml": "model = \"opus\"\n"})
 	if e := resolve(t, tr, "builder"); e.Model != "opus" || e.Context != 0 || e.Mode != "" {
 		t.Errorf("replaced: %+v", e)

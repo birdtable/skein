@@ -24,7 +24,7 @@ func FuzzReadProject(f *testing.F) {
 		f.Add(seed(f, p), []byte(nil), []byte(nil))
 	}
 	for _, p := range []string{"kinds/builder.toml", "kinds/reviewer.toml", "agents/web-builder.toml"} {
-		f.Add([]byte(nil), seed(f, filepath.Join("../../../config/testdata/acme", p)), []byte(opus))
+		f.Add([]byte(nil), seed(f, filepath.Join("../../../tooling/fixtures/acme", p)), []byte(opus))
 	}
 	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"ssh\"\ncap = 2\n[launcher]\nhost = \"box\"\n"), []byte(nil), []byte(nil))
 	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"+

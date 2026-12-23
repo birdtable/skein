@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -50,7 +50,7 @@ func TestTheMachinesLauncherIsOverTheRosters(t *testing.T) {
 			}
 			mf := filepath.Join(dir, "config", "machine.toml")
 			writeTo(t, mf, c.machine)
-			tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "repo", "skein.toml"), Machine: mf, Dirs: paths.Dirs{Config: filepath.Dir(mf)}})
+			tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(dir, "repo", "skein.toml"), Machine: mf, Dirs: paths.Dirs{Config: filepath.Dir(mf)}})
 			if err != nil {
 				t.Fatal(err)
 			}

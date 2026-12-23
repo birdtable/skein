@@ -1,9 +1,12 @@
-package config
+package rostertree
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/fixtures"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Whatever a kind's file or an agent's file holds, Load returns a tree or
@@ -13,8 +16,8 @@ import (
 // What it costs when this fails: check panics on a typo, or config show
 // fails on a tree check passed.
 func FuzzLoad(f *testing.F) {
-	for _, p := range []string{"testdata/acme/kinds/builder.toml", "testdata/acme/kinds/reviewer.toml", "testdata/acme/agents/web-builder.toml"} {
-		b, err := os.ReadFile(p)
+	for _, p := range []string{"kinds/builder.toml", "kinds/reviewer.toml", "agents/web-builder.toml"} {
+		b, err := os.ReadFile(filepath.Join(fixtures.Project("acme"), p))
 		if err != nil {
 			f.Fatal(err)
 		}
@@ -23,7 +26,7 @@ func FuzzLoad(f *testing.F) {
 	f.Add([]byte("context = 2e9\nmcp = [1]\n"), []byte("max = 1\n"))
 	f.Add([]byte("context_max = 100_000\ncontext = 1_000_000\n"), []byte("mcp_deny = [\"a\"]\nmcp = [\"a\"]\n"))
 	f.Fuzz(func(t *testing.T, kind, agent []byte) {
-		dir := t.TempDir()
+		dir := isolate.TempDir(t)
 		for name, body := range map[string][]byte{"skein.toml": []byte(roster), "kinds/builder.toml": kind, "agents/builder-2.toml": agent, "kinds/orchestrator.md": []byte("x")} {
 			p := filepath.Join(dir, name)
 			if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -53,14 +56,14 @@ func FuzzLoad(f *testing.F) {
 // Whatever machine.toml holds, Load returns a tree or an error, and never
 // panics.
 func FuzzMachine(f *testing.F) {
-	b, err := os.ReadFile("testdata/xdg/skein/machine.toml")
+	b, err := os.ReadFile(fixtures.Machine())
 	if err != nil {
 		f.Fatal(err)
 	}
 	f.Add(b)
 	f.Add([]byte("[memory]\nswap_used = \"lots\"\n[jobs.x]\nslots = -1\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
-		dir := t.TempDir()
+		dir := isolate.TempDir(t)
 		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
 			t.Fatal(err)
 		}

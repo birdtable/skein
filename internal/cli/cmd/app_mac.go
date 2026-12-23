@@ -16,7 +16,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
@@ -359,7 +359,7 @@ func (s *appSource) modes(ps []registry.Project) []modeFleet {
 	out := make([]modeFleet, 0, len(ps))
 	for _, p := range ps {
 		f := modeFleet{name: p.Name, agents: map[string][]string{}}
-		t, err := config.LoadKept(config.Paths{Roster: p.File, Machine: mp, Dirs: s.d})
+		t, err := rostertree.LoadKept(rostertree.Paths{Roster: p.File, Machine: mp, Dirs: s.d})
 		if err = cmp.Or(mErr, p.Err, err); err != nil {
 			f.unread = rosterWhy(p.File, account.Pathless(err))
 			out = append(out, f)

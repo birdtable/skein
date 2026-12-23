@@ -13,8 +13,8 @@ import (
 	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
@@ -267,7 +267,7 @@ func (ag *agent) before(t time.Time) bool {
 // config is the project's whole config, read once per project read.
 func (p *project) config() (*roster.Tree, error) {
 	p.cfgOnce.Do(func() {
-		p.cfg, p.cfgErr = config.Load(config.Paths{Roster: p.f.Path(), Machine: p.machineFile(), Dirs: p.dirs()})
+		p.cfg, p.cfgErr = rostertree.Load(rostertree.Paths{Roster: p.f.Path(), Machine: p.machineFile(), Dirs: p.dirs()})
 	})
 	return p.cfg, p.cfgErr
 }

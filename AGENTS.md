@@ -441,7 +441,6 @@ funny. The CLI can't.
     internal/surfaces/cli/ui/  skein's style layer: its theme, words, error page and closing words,
                            drawn by go-console
     internal/formation/    skein.toml and machine.toml read from their files; their types and checks are domain/roster's
-    internal/config/       machine, fleet, kind and agent files into one effective config
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
     internal/registry/     the fleets on the machine, read only
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
@@ -517,7 +516,9 @@ funny. The CLI can't.
                            lifecycle/, a start's folder, used, made or refused;
                            logins/, a roster's accesses as findings, A-1 and A-2;
                            prune/, which of the agents' folders may go and why: old scratch,
-                           orphans, never unsaved work nor a live agent's
+                           orphans, never unsaved work nor a live agent's;
+                           rostertree/, a project's config files off the disk, once each, into
+                           the one tree domain/roster resolves an agent's settings from
     internal/adapters/gitread/  a worktree's git status, read-only (R3, status)
     internal/machine/      where machine.toml is, and the OS reader's names, forwarded
     kernel/spec's Launcher the one interface to tmux and Superset (R8); each runs in

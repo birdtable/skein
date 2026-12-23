@@ -43,7 +43,7 @@ func Load(d paths.Dirs, path string) (*Formation, error) {
 const maxFile = 1 << 20
 
 // takeMachine puts machine.toml's [clones] and its launcher, from d's config
-// folder, on f, and neither where it can't be read: config.Load is what says a
+// folder, on f, and neither where it can't be read: rostertree.Load is what says a
 // machine.toml does not read.
 func takeMachine(f *Formation, d paths.Dirs) {
 	if d.Config == "" {

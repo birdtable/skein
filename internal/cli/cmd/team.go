@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
@@ -184,7 +184,7 @@ func loadNext(d paths.Dirs, file string, next []byte) (*roster.Tree, int) {
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not tell where machine.toml is: %v", err))
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Source: next, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Source: next, Dirs: d})
 	if err != nil {
 		// Every edit is skein's, so a roster it breaks is a bug, not the person's.
 		return nil, ending.As(ending.Failed, ui.Die("%s as it would be does not pass check: %v", ui.Name(file), err))

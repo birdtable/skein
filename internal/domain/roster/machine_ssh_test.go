@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 
@@ -119,7 +119,7 @@ func TestSSHIsChosenByTheMachineOnly(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := config.Load(config.Paths{Roster: filepath.Join(repo, "skein.toml")}); err == nil || !strings.Contains(err.Error(), c.want) {
+			if _, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(repo, "skein.toml")}); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("%s: err = %v, want refused with %q", c.name, err, c.want)
 			}
 		}

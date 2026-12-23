@@ -4,14 +4,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 // acme loads whole through today's formation.Load and
-// config.Load: its four agents, two teams, both phases, its run logs, its
+// rostertree.Load: its four agents, two teams, both phases, its run logs, its
 // four kinds, web-builder's own file and the machine. tidy loads through
 // formation.Load. A file of the set that stops loading fails here, with
 // the loader's own words, before a test that reads it does.
@@ -30,7 +30,7 @@ func TestEveryFixtureLoads(t *testing.T) {
 	if len(f.Teams) != 2 || len(f.Phases) != 2 || len(f.RunLogs()) == 0 {
 		t.Errorf("acme: %d teams, %d phases, %d run logs, want 2, 2 and some", len(f.Teams), len(f.Phases), len(f.RunLogs()))
 	}
-	tr, err := config.Load(config.Paths{Roster: Roster("acme"), Machine: Machine()})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: Roster("acme"), Machine: Machine()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -82,7 +82,7 @@ func grow(t *testing.T, fake *fakeLife) (string, string) {
 // hashOf is the agent's config hash as the tree at roster resolves it.
 func hashOf(t *testing.T, roster, agent string) string {
 	t.Helper()
-	tr, err := config.Load(config.Paths{Roster: roster})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: roster})
 	if err != nil {
 		t.Fatal(err)
 	}

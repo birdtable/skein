@@ -48,7 +48,7 @@ type Machine struct {
 	// machine, by the name its skein.toml gives.
 	Fleets map[string]FleetRoom `toml:"fleets"`
 	// Defaults is [defaults]: what every skein agent on this machine gets,
-	// limits and denies only. internal/config reads and checks it.
+	// limits and denies only. app/rostertree reads and checks it.
 	Defaults map[string]any `toml:"defaults"`
 	// Notify is [notify]: where the operator is told what only the fleet
 	// knows, and when an agent counts as stalled. nil is nobody told beyond the lead.

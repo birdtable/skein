@@ -15,8 +15,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -228,7 +228,7 @@ func (s *appSource) treeOf(fleet string) (*roster.Tree, error) {
 	}
 	for _, p := range projects {
 		if p.Name == fleet {
-			return config.LoadKept(config.Paths{Roster: p.File, Machine: mp, Dirs: s.d})
+			return rostertree.LoadKept(rostertree.Paths{Roster: p.File, Machine: mp, Dirs: s.d})
 		}
 	}
 	return nil, errors.New("skein knows no fleet called " + fleet)

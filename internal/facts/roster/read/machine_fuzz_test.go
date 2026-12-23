@@ -15,7 +15,7 @@ import (
 // What it costs when this fails: every command panics on a typo in
 // machine.toml, or a machine's limits are read as none with no word.
 func FuzzReadMachine(f *testing.F) {
-	f.Add(seed(f, "../../../config/testdata/xdg/skein/machine.toml"))
+	f.Add(seed(f, "../../../tooling/fixtures/acme/xdg/skein/machine.toml"))
 	f.Add(seed(f, "testdata/machine_guards.toml"))
 	f.Add([]byte(nil))
 	f.Add([]byte("[memory]\nswap_used = \"lots\"\n[jobs.x]\nslots = -1\n"))

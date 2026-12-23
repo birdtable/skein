@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -26,7 +26,7 @@ import (
 func TestAStartsConfigReadsBackAsItWas(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)} // the configs are held in memory by state folder: a folder of this run's own
-	tr, err := config.Load(config.Paths{Roster: filepath.Join(acmeset.Project("acme"), "skein.toml"), Dirs: d})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(acmeset.Project("acme"), "skein.toml"), Dirs: d})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestAStartsConfigReadsBackAsItWas(t *testing.T) {
 func TestDriftNamesTheChangedFields(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	tr, err := config.Load(config.Paths{Roster: filepath.Join(acmeset.Project("acme"), "skein.toml"), Dirs: d})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(acmeset.Project("acme"), "skein.toml"), Dirs: d})
 	if err != nil {
 		t.Fatal(err)
 	}

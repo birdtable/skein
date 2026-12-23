@@ -36,7 +36,7 @@ var _ domainroster.Beside = beside{}
 func (beside) File(path string) spec.Doc {
 	files, err := spec.WiredConfigFiles()
 	if err != nil {
-		return spec.Doc{Path: path} // no reader wired reads nothing, as an unreadable file; config.Load refuses it
+		return spec.Doc{Path: path} // no reader wired reads nothing, as an unreadable file; rostertree.Load refuses it
 	}
 	b, err := files.Read(path, maxFile)
 	if err != nil {
@@ -53,7 +53,7 @@ func (beside) File(path string) spec.Doc {
 func (beside) List(dir string) []string {
 	files, err := spec.WiredConfigFiles()
 	if err != nil {
-		return nil // no reader wired reads nothing, as an unreadable folder; config.Load refuses it
+		return nil // no reader wired reads nothing, as an unreadable folder; rostertree.Load refuses it
 	}
 	names, err := files.List(dir)
 	if err != nil {

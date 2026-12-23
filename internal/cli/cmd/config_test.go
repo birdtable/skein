@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/fixtures"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -42,10 +43,7 @@ func golden(t *testing.T, name, got string) {
 // the example config tree, with its machine.toml as this machine's.
 func acmeTree(t *testing.T) string {
 	t.Helper()
-	xdg, err := filepath.Abs("../../config/testdata/xdg")
-	if err != nil {
-		t.Fatal(err)
-	}
+	xdg := fixtures.ConfigHome()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t))                    // where Windows has them
@@ -54,7 +52,7 @@ func acmeTree(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	return "../../config/testdata/acme/skein.toml"
+	return fixtures.Roster("acme")
 }
 
 // config show, held by golden files: an agent, an instance of a kind, and
@@ -100,7 +98,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != ending.Code(ending.Failed) {
 		t.Fatalf("before a start: exit %d:\n%s", code, out)
 	}
-	tr, err := config.Load(config.Paths{Roster: roster})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: roster})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +197,7 @@ func TestGoldenAddGrowsASoloProjectWithoutChangingIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	hash := func() string {
-		tr, err := config.Load(config.Paths{Roster: roster})
+		tr, err := rostertree.Load(rostertree.Paths{Roster: roster})
 		if err != nil {
 			t.Fatal(err)
 		}

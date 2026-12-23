@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/runlogs"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -291,7 +291,7 @@ func loadAt(d paths.Dirs, name, file string) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	t, err := config.LoadKept(config.Paths{Roster: file, Machine: mf, Dirs: d}) // the Engine answers tool call after tool call on one
+	t, err := rostertree.LoadKept(rostertree.Paths{Roster: file, Machine: mf, Dirs: d}) // the Engine answers tool call after tool call on one
 	if err != nil {
 		return nil, err
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -37,7 +37,7 @@ func tree(t *testing.T, files map[string]string) (*roster.Tree, error) {
 	for name, body := range files {
 		writeTo(t, at(name), body)
 	}
-	return config.Load(config.Paths{Roster: at("skein.toml"), Machine: at("machine.toml")})
+	return rostertree.Load(rostertree.Paths{Roster: at("skein.toml"), Machine: at("machine.toml")})
 }
 
 func mustTree(t *testing.T, files map[string]string) *roster.Tree {

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -100,7 +100,7 @@ func kindRows(t *roster.Tree) []KindRow {
 	rows := make([]KindRow, 0, len(t.Kinds()))
 	for _, name := range t.Kinds() {
 		from, _, filed := t.KindFile(name)
-		if _, starter := config.Starter(name); !filed && starter {
+		if _, starter := rostertree.Starter(name); !filed && starter {
 			from = names.Tool + "'s starter"
 		}
 		rows = append(rows, KindRow{Kind: name, From: cmp.Or(from, formation.FileName), Agents: named(of[name])})

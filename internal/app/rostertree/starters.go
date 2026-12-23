@@ -1,7 +1,7 @@
-package config
+package rostertree
 
 // The starter kinds, built into the binary by facts/roster/read and handed
-// over as bytes through spec.ConfigFiles: config puts each in the tree as
+// over as bytes through spec.ConfigFiles: rostertree puts each in the tree as
 // the built-in kind layer. A kinds/<kind>.toml of the same name replaces a
 // starter whole; a kinds/<kind>.md beside one adds its card.
 

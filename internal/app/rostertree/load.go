@@ -1,6 +1,5 @@
-// Package config holds an agent's settings in four
-// files, one per context, resolved into one effective config, with the file
-// and line each value came from.
+// Package rostertree reads the files that hold an agent's settings, one per
+// context, into the one tree domain/roster resolves them from.
 //
 //	machine.toml  [defaults]   this machine's limits and denies (XDG config dir)
 //	skein.toml    [defaults]   the project's: every agent in it
@@ -9,7 +8,7 @@
 //
 // Beside each sits an optional Markdown file of instructions: machine.md,
 // skein.md, kinds/<kind>.md, agents/<name>.md. It reads and changes nothing.
-package config
+package rostertree
 
 // The reading half: every file of a project's config off the disk, once
 // each, into the Docs the roster's BuildTree makes a tree of. No rule is here.

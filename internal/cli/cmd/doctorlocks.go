@@ -13,7 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -74,7 +74,7 @@ func rosterAt(folders paths.Dirs, file string) *formation.Formation {
 	if err != nil {
 		return nil
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: folders})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Dirs: folders})
 	if err != nil {
 		return nil
 	}

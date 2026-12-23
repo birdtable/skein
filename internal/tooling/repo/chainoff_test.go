@@ -37,7 +37,7 @@ func TestTheChainHasNoOffSwitch(t *testing.T) {
 	r := root(t)
 	// Where the files' keys are declared, their structs, and where every
 	// command's flags are. The key table is read as the program reads it.
-	keyDirs := []string{"internal/domain/roster", "internal/machine"}
+	keyDirs := []string{"internal/domain/roster"}
 	flagDirs := []string{"internal/surfaces/cli/root", "internal/cli/cmd", "cmd/skein", "cmd/internal/wire"}
 	// allowed is the keys and flags that may name the chain with a boolean: none, ever.
 	allowed := map[string]bool{}
@@ -51,6 +51,10 @@ func TestTheChainHasNoOffSwitch(t *testing.T) {
 			t.Fatalf("no boolean key declared in %s: its structs moved, and the test reads nothing of them", d)
 		}
 		found = append(found, keys...)
+	}
+	// relink is machine.toml's own ([accounts]), in no other file's keys.
+	if !slices.ContainsFunc(found, func(b boolName) bool { return b.name == "relink" }) {
+		t.Fatal("machine.toml's relink is not among the keys: its structs moved, and the test reads nothing of them")
 	}
 	for _, d := range flagDirs {
 		found = append(found, boolFlags(t, r, d)...)
@@ -256,7 +260,7 @@ func ledgerReads(t *testing.T, r string) []string {
 	calls := map[string][]string{
 		"os": {"Getenv", "LookupEnv", "Environ"},
 	}
-	imports := []string{"internal/config", "internal/machine", "internal/formation"}
+	imports := []string{"internal/app/rostertree", "internal/machine", "internal/formation"}
 	fset, files, _ := goFiles(t, r, "internal/facts/ledger")
 	var out []string
 	for _, f := range files {

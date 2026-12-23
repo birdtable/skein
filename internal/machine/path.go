@@ -10,7 +10,7 @@ import (
 
 // ConfigPath is machine.toml in skein's config folder d.Config,
 // ${XDG_CONFIG_HOME:-~/.config}/skein as internal/adapters/dirs reads it,
-// and an error where no config folder is known. internal/config reads it.
+// and an error where no config folder is known. app/rostertree reads it.
 func ConfigPath(d paths.Dirs) (string, error) {
 	if d.Config == "" {
 		return "", errNoConfigDir

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -19,7 +19,7 @@ func TestTheRostersAnchorMovesTheConfigVersion(t *testing.T) {
 	dir := isolate.TempDir(t)
 	version := func(record string) string {
 		t.Helper()
-		tree, err := config.Load(config.Paths{
+		tree, err := rostertree.Load(rostertree.Paths{
 			Roster:  filepath.Join(dir, "skein.toml"),
 			Machine: filepath.Join(dir, "machine.toml"),
 			Source:  []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n" + record + "[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"),

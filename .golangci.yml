@@ -820,12 +820,11 @@ linters:
             - github.com/birdtable/skein/schema
         layer-domain:
           list-mode: lax
-          files: ["**/internal/config/*.go", "**/internal/domain/**", "**/internal/formation/*.go", "**/internal/phase/*.go", "**/internal/standdown/*.go", "!$test"]
+          files: ["**/internal/domain/**", "**/internal/formation/*.go", "**/internal/phase/*.go", "**/internal/standdown/*.go", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L3 domain: it imports the kernel, the record schema and itself; a fact comes in as a value"
           allow:
-            - github.com/birdtable/skein/internal/config$
             - github.com/birdtable/skein/internal/domain
             - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/kernel
@@ -850,7 +849,6 @@ linters:
               desc: "L4 application: it reaches an adapter through kernel/spec, never a surface"
           allow:
             - github.com/birdtable/skein/internal/app
-            - github.com/birdtable/skein/internal/config$
             - github.com/birdtable/skein/internal/domain
             - github.com/birdtable/skein/internal/engine/orchestrator/anchoring$
             - github.com/birdtable/skein/internal/engine/orchestrator/loop$
@@ -876,7 +874,6 @@ linters:
           allow:
             - github.com/birdtable/skein/internal/app
             - github.com/birdtable/skein/internal/cli/cmd$
-            - github.com/birdtable/skein/internal/config$
             - github.com/birdtable/skein/internal/domain
             - github.com/birdtable/skein/internal/engine/orchestrator/anchoring$
             - github.com/birdtable/skein/internal/engine/orchestrator/loop$
@@ -1023,7 +1020,7 @@ linters:
         - pattern: ^os\.(WriteFile|Create|CreateTemp|Rename)$
           msg: "arch.shared.8: register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
         - pattern: ^(os\.ExpandEnv|syscall\.Getenv)$
-          msg: "arch.shared.8: register row config: read the environment in the config package (cli.config.3); instead: internal/config"
+          msg: "arch.shared.8: register row config: read the environment in the program's main (cli.config.3); instead: cmd/skein"
         # slot shared-calls end
         # slot forbid-extra begin
         # slot forbid-extra end
@@ -1413,8 +1410,8 @@ linters:
       - path: (^|/)internal/tooling/|_test\.go$
         linters: [forbidigo]
         text: "arch\\.shared\\.8: register row go-files/write:"
-      # config: the config package and main read the environment, and a test reads it with std, as cli.config.3 has it.
-      - path: (^|/)cmd/[^/]+/main\.go$|(^|/)internal/config/[^/]+\.go$|_test\.go$
+      # config: main reads the environment, and a test reads it with std, as cli.config.3 has it.
+      - path: (^|/)cmd/[^/]+/main\.go$|_test\.go$
         linters: [forbidigo]
         text: "arch\\.shared\\.8: register row config:"
       # shared-calls spared end

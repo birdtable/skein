@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -49,7 +49,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	if err != nil {
 		return nil
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil || len(t.Formation.Agents) == 0 {
 		return nil // placeRoster says it does not load
 	}

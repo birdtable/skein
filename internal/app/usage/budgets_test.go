@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/budget"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
@@ -38,7 +38,7 @@ func tree(t *testing.T, files map[string]string) (*domainroster.Tree, error) {
 			t.Fatal(err)
 		}
 	}
-	return config.Load(config.Paths{Roster: filepath.Join(root, "roster", "skein.toml"), Machine: filepath.Join(root, "machine.toml")})
+	return rostertree.Load(rostertree.Paths{Roster: filepath.Join(root, "roster", "skein.toml"), Machine: filepath.Join(root, "machine.toml")})
 }
 
 func mustTree(t *testing.T, files map[string]string) *domainroster.Tree {

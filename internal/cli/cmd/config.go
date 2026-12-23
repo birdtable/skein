@@ -14,8 +14,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -42,18 +42,18 @@ func configOut() io.Writer {
 // loadTree reads every config file of the project at file and of this
 // machine, under d, or says what is wrong with them, every line, and ends not ready.
 func loadTree(d paths.Dirs, file string) (*roster.Tree, int) {
-	return treeBy(d, file, config.Load)
+	return treeBy(d, file, rostertree.Load)
 }
 
-// keptTree is loadTree's tree kept while its files stand (config.LoadKept),
+// keptTree is loadTree's tree kept while its files stand (rostertree.LoadKept),
 // shared with every command that opens the fleet after it: a command that
 // changes its tree takes loadTree's.
 func keptTree(d paths.Dirs, file string) (*roster.Tree, int) {
-	return treeBy(d, file, config.LoadKept)
+	return treeBy(d, file, rostertree.LoadKept)
 }
 
 // treeBy is loadTree read through load.
-func treeBy(d paths.Dirs, file string, load func(config.Paths) (*roster.Tree, error)) (*roster.Tree, int) {
+func treeBy(d paths.Dirs, file string, load func(rostertree.Paths) (*roster.Tree, error)) (*roster.Tree, int) {
 	t, kind, err := treeOr(d, file, load)
 	if err != nil {
 		return nil, ending.As(kind, ui.Die("%s", err))
@@ -63,12 +63,12 @@ func treeBy(d paths.Dirs, file string, load func(config.Paths) (*roster.Tree, er
 
 // treeOr is treeBy saying nothing: a failure is its words, as an error, and
 // the ending it takes.
-func treeOr(d paths.Dirs, file string, load func(config.Paths) (*roster.Tree, error)) (*roster.Tree, string, error) {
+func treeOr(d paths.Dirs, file string, load func(rostertree.Paths) (*roster.Tree, error)) (*roster.Tree, string, error) {
 	mp, err := machine.ConfigPath(d)
 	if err != nil {
 		return nil, ending.Failed, fmt.Errorf("could not tell where machine.toml is: %w", err)
 	}
-	t, err := load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	t, err := load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil {
 		return nil, ending.NotReady, errors.New(loadMessage(d, err))
 	}

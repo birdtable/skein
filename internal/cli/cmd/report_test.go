@@ -16,8 +16,8 @@ import (
 	nfake "github.com/birdtable/skein/internal/adapters/notify/fake"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -46,7 +46,7 @@ func fleetAt(t *testing.T, now time.Time) string {
 	lead := filepath.Join(envDirs(t).Data, "acme", "agents", "shop-lead")
 	_ = os.MkdirAll(hub, 0o700)
 	_ = os.MkdirAll(lead, 0o700)
-	tr, err := config.Load(config.Paths{Roster: "../../formation/testdata/acme.toml"})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: "../../formation/testdata/acme.toml"})
 	if err != nil {
 		t.Fatal(err)
 	}

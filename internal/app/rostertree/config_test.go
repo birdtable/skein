@@ -1,8 +1,9 @@
-package config
+package rostertree
 
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,8 @@ import (
 	"testing"
 
 	domainroster "github.com/birdtable/skein/internal/domain/roster" // roster is a const here
+	"github.com/birdtable/skein/internal/tooling/fixtures"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // tree writes files into a fresh roster repo and loads it. The key
@@ -17,7 +20,7 @@ import (
 // the XDG config dir would hold it.
 func tree(t *testing.T, files map[string]string) (*domainroster.Tree, error) {
 	t.Helper()
-	root := t.TempDir()
+	root := isolate.TempDir(t)
 	repo, mach := filepath.Join(root, "roster"), filepath.Join(root, "xdg", "skein")
 	for name, body := range files {
 		dir := repo
@@ -44,10 +47,10 @@ func mustTree(t *testing.T, files map[string]string) *domainroster.Tree {
 	return tr
 }
 
-// acme is the example tree, from testdata.
+// acme is the example tree, the shared fixtures'.
 func acme(t *testing.T) *domainroster.Tree {
 	t.Helper()
-	tr, err := Load(Paths{Roster: "testdata/acme/skein.toml", Machine: "testdata/xdg/skein/machine.toml"})
+	tr, err := Load(Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,10 +94,11 @@ func keyLines(src []byte) int {
 // What it costs when this fails: the example a person copies is crowded, or
 // a value comes from somewhere the docs don't say.
 func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
+	t.Parallel()
 	tr := acme(t)
-	files := []string{"testdata/xdg/skein/machine.toml"}
-	for _, in := range []string{"testdata/acme/*.toml", "testdata/acme/*/*.toml"} {
-		found, _ := filepath.Glob(in)
+	files := []string{fixtures.Machine()}
+	for _, in := range []string{"*.toml", "*/*.toml"} {
+		found, _ := filepath.Glob(filepath.Join(fixtures.Project("acme"), in))
 		files = append(files, found...)
 	}
 	if len(files) < 7 {
@@ -105,7 +109,11 @@ func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := keyLines(b); n > 25 {
+		most := 25
+		if filepath.Base(p) == "skein.toml" {
+			most = 40 // it has the fleet's phases, rules and run logs too
+		}
+		if n := keyLines(b); n > most {
 			t.Errorf("%s holds %d lines of keys: the example is meant to be a handful", p, n)
 		}
 	}
@@ -137,6 +145,7 @@ func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
 // in silence and the agent runs on another model, or a person can't tell
 // where a value is supposed to go.
 func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
+	t.Parallel()
 	base := map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"}
 	cases := []struct {
 		file, body, want string
@@ -172,9 +181,7 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 	}
 	for _, c := range cases {
 		files := map[string]string{}
-		for k, v := range base {
-			files[k] = v
-		}
+		maps.Copy(files, base)
 		files[c.file] = c.body
 		_, err := tree(t, files)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -234,6 +241,7 @@ func TestAnAgentBlockHoldsNoSetting(t *testing.T) {
 
 // A name that is neither an agent nor a kind is refused with the nearest.
 func TestResolveRefusesAnUnknownName(t *testing.T) {
+	t.Parallel()
 	_, err := acme(t).Resolve("web-bulder")
 	if !errors.Is(err, domainroster.ErrNoAgent) || !strings.Contains(err.Error(), "Did you mean web-builder?") {
 		t.Errorf("got %v", err)
@@ -248,6 +256,7 @@ func TestResolveRefusesAnUnknownName(t *testing.T) {
 // What it costs when this fails: the mode a person chose is refused at
 // check, or reaches the launch line as something else.
 func TestCheckTakesBypassPermissions(t *testing.T) {
+	t.Parallel()
 	tr := mustTree(t, map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n",
 		"kinds/builder.toml": "[runtime.claude]\npermission_mode = \"bypassPermissions\"\n", "agents/builder-3.toml": "[runtime.claude]\npermission_mode = \"bypassPermissions\"\n"})
 	for _, name := range []string{"builder-2", "builder-3"} {
@@ -270,6 +279,7 @@ func TestCheckTakesBypassPermissions(t *testing.T) {
 // meant to wait for skein agent start or a note, or the start a person set in a
 // kind file is not the one plan reads.
 func TestStartIsAKindsOrAnAgentsOwn(t *testing.T) {
+	t.Parallel()
 	base := map[string]string{
 		"skein.toml":            roster + "builder-4 = { kind = \"builder\", reports_to = \"hub\", repo = \"acme/shop\", start = \"auto\" }\n",
 		"kinds/builder.toml":    "start = \"on-demand\"\n",
@@ -312,6 +322,7 @@ func TestStartIsAKindsOrAnAgentsOwn(t *testing.T) {
 // What it costs when this fails: a designer's browser is not passed, or a
 // change to it shows no drift and the running session keeps the old one.
 func TestChromeIsAKindsSettingInTheHash(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": "[runtime.claude]\nchrome = true\n", "agents/builder-3.toml": "[runtime.claude]\nchrome = false\n"}
 	tr := mustTree(t, files)
 	plain := mustTree(t, map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": ""})
@@ -347,6 +358,7 @@ func TestChromeIsAKindsSettingInTheHash(t *testing.T) {
 // What it costs when this fails: a designer under a strict project starts
 // with no browser, and nothing it can set brings it back.
 func TestAKindTakesItsServersBesideClaudesOwn(t *testing.T) {
+	t.Parallel()
 	r := strings.Replace(roster, "cap      = 4\n", "cap      = 4\n\n[defaults]\nmcp = []\n", 1)
 	tr := mustTree(t, map[string]string{"skein.toml": r, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": "mcp_strict = false\n[runtime.claude]\nchrome = true\n"})
 	hub, b := resolve(t, tr, "hub"), resolve(t, tr, "builder-2")

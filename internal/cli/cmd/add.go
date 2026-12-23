@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
@@ -243,7 +243,7 @@ func planKindFile(path, kind string) {
 		return
 	}
 	from := "a blank template"
-	if _, ok := config.Starter(kind); ok {
+	if _, ok := rostertree.Starter(kind); ok {
 		from = "skein's starter " + kind
 	}
 	con.Change("write %s/%s.toml  from %s, to change as the fleet needs", formation.KindsDir, kind, from)
@@ -257,7 +257,7 @@ func writeKindFile(path, kind string) int {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return ui.Die("could not make %s: %v", formation.KindsDir, err)
 	}
-	starter, _ := config.Starter(kind) // nil where skein has none, and a blank file is written
+	starter, _ := rostertree.Starter(kind) // nil where skein has none, and a blank file is written
 	if err := edit.Create(path, roster.KindTemplate(kind, starter)); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(path), err)
 	}
