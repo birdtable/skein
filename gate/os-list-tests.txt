@@ -291,7 +291,7 @@
 1 internal/jobs/signals_test.go
 9 internal/jobs/stop_test.go
 3 internal/jobs/stopcmd_test.go
-21 internal/jobs/tmp_test.go
+19 internal/jobs/tmp_test.go
 8 internal/kernel/environ/environ_test.go
 1 internal/kernel/fact/json_test.go
 6 internal/kernel/fingerprint/fingerprint_test.go

@@ -114,7 +114,6 @@ internal/domain/guard/action.go path-tmp 1 - a platform library gives the temp f
 internal/domain/guard/action.go path-var 1 - a platform library gives the temp folders' roots and a short one
 internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/jobs/shell.go env-SHELL 2 - go-shell gives this machine's System and Dialect, and what runs a line in it
-internal/jobs/tmp.go path-tmp 1 - a platform library gives the temp folders' roots and a short one
 internal/kernel/retired/deny.go end-exe 1 - go-proc's proc says which program a file name means
 internal/kernel/retired/listed.go end-exe 1 - go-proc's proc says which program a file name means
 internal/kernel/runcost/runcost.go end-exe 1 - go-proc's proc says which program a file name means
