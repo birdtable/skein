@@ -30,8 +30,6 @@ const (
 // is a fault too, so no row outlives its reason.
 var readTwice = map[string]string{ //nolint:gochecknoglobals // the test's table, read only
 	"gate":               "the push gate's reader refuses the two keys that moved to rules.irreversible, as the roster's check does",
-	"guards":             "nothing calls the second reader, and it holds the only check on scratch_warn_bytes and scratch_warn_files",
-	"lanes":              "nothing calls the second reader, and it holds the only check that a lane names the roster's agents",
 	"rules.irreversible": "the push gate reads the table from the file itself, so it refuses where the table can't be read; the roster's check only judges its tags",
 	"runtime":            "nothing calls the second reader but its tests and a fuzz target, and those only grow",
 }
@@ -442,7 +440,7 @@ func TestTheReadOnceScanFindsASecondReader(t *testing.T) {
 		"a table handed on": {at, imports + "func f(m map[string]any) any { return m[\"budgets\"] }\n",
 			"budgets is read by " + at + " and by internal/facts/roster/read/budgets.go"},
 		"no reader of a table handed on": {"internal/facts/roster/read/budgets.go", "", "budgets is read by nothing"},
-		"a row with no reason":           {"internal/facts/roster/read/lanes.go", "", "lanes is read once now: take its row out of readTwice"},
+		"a row with no reason":           {"internal/facts/roster/read/blocks.go", "", "runtime is read once now: take its row out of readTwice"},
 	} {
 		code := goCode(t)
 		delete(code, c.rel)

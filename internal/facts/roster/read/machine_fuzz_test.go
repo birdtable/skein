@@ -9,14 +9,12 @@ import (
 )
 
 // Whatever machine.toml holds, Machine returns its Doc or an error that names
-// the file, and never panics; a file it read is never said to be missing, and
-// its [guards] read too, each finding on a line of the file.
+// the file, and never panics; a file it read is never said to be missing.
 //
 // What it costs when this fails: every command panics on a typo in
-// machine.toml, or a machine's limits are read as none with no word.
+// machine.toml.
 func FuzzReadMachine(f *testing.F) {
 	f.Add(seed(f, "../../../tooling/fixtures/acme/xdg/skein/machine.toml"))
-	f.Add(seed(f, "testdata/machine_guards.toml"))
 	f.Add([]byte(nil))
 	f.Add([]byte("[memory]\nswap_used = \"lots\"\n[jobs.x]\nslots = -1\n"))
 	f.Add([]byte("[[accounts.homes]]\nlabel = \"work\"\n[guards]\ngui = { mode = 1 }\n"))
@@ -36,15 +34,6 @@ func FuzzReadMachine(f *testing.F) {
 		}
 		if doc.Missing || doc.Path != path || doc.Level != MachineLevel {
 			t.Fatalf("read %s as %+v", path, doc)
-		}
-		_, finds, err := MachineGuardsOf(path, src)
-		if err != nil {
-			t.Fatalf("its guards do not read, and it did: %v", err)
-		}
-		for _, x := range finds {
-			if x.At.Line < 1 || x.At.Line > strings.Count(string(src), "\n")+1 {
-				t.Fatalf("a finding at line %d of a file of %d: %s", x.At.Line, strings.Count(string(src), "\n")+1, x.Text)
-			}
 		}
 	})
 }

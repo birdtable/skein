@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 )
 
@@ -49,5 +50,44 @@ func TestAnEngineerWhoseLeadIsWorkingIsNotStoodDown(t *testing.T) {
 	}
 	if act := idleEngineer(t, nil, idle); act.Do != Sleep {
 		t.Errorf("lead idle: %s %q", act.Do, act.Reason)
+	}
+}
+
+// A seat at its prompt while its own skein job holds or waits for a slot is not idle: it
+// is neither stood down past its idle_timeout nor paused for a start that waits, and its
+// idle clock starts as its last job lets the slot go.
+//
+// What it costs when this fails: a seat that ended its turn to wait for its gate is told
+// to stand down, and its place in the slot's queue, or the run itself, is thrown away.
+func TestASeatWaitingOnItsOwnJobIsNotIdle(t *testing.T) {
+	t.Parallel()
+	lead := Observed{Held: true, State: contract.Idle, Session: "s1", IdleSince: t0.Add(-time.Minute)}
+	const job = "it holds or waits for a skein job's slot"
+	if act := idleEngineer(t, func(o *Observed) { o.Job = job }, lead); act.Do != Leave || !strings.Contains(act.Reason, "kept up: "+job) {
+		t.Errorf("its job in the queue: %s %q", act.Do, act.Reason)
+	}
+	if act := idleEngineer(t, func(o *Observed) { o.JobEnded = t0.Add(-9 * time.Minute) }, lead); act.Do != Leave {
+		t.Errorf("its job ended 9m ago, under its idle_timeout of 10m: %s %q", act.Do, act.Reason)
+	}
+	if act := idleEngineer(t, func(o *Observed) { o.JobEnded = t0.Add(-11 * time.Minute) }, lead); act.Do != Sleep || !strings.Contains(act.Reason, "idle 11m0s") {
+		t.Errorf("its job ended 11m ago: %s %q", act.Do, act.Reason)
+	}
+	if act := idleEngineer(t, func(o *Observed) { o.JobEnded = t0.Add(-time.Hour) }, lead); act.Do != Sleep || !strings.Contains(act.Reason, "idle 12m0s") {
+		t.Errorf("a job before its last turn: %s %q", act.Do, act.Reason)
+	}
+
+	hub, b1, b2 := agent("hub", "lead", "", "", 0, 0), agent("builder-1", "builder", "", "hub", 1, 0), agent("builder-2", "builder", "", "hub", 2, 0)
+	for name, c := range map[string]struct {
+		job  string
+		want string
+	}{"with a job": {job, Leave}, "with none": {"", Park}} {
+		o := Observed{Held: true, State: contract.Idle, Session: "s2", IdleSince: t0.Add(-time.Hour), Job: c.job}
+		p := Make(context.Background(), World{Project: "acme", Agents: []Agent{hub, b1, b2},
+			Observed: map[string]Observed{"hub": lead, "builder-1": o}, Fleet: guardcontract.Fleet{Running: 2, Machine: 2}}, guards(2), t0)
+		for _, act := range p.Actions {
+			if act.Agent == "builder-1" && act.Do != c.want {
+				t.Errorf("%s, as builder-2 waits on the cap: %s %q, want %s", name, act.Do, act.Reason, c.want)
+			}
+		}
 	}
 }

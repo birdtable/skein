@@ -76,7 +76,13 @@ func tenRunning(t *testing.T) *project {
 // asked in it, and the folders whose git status it read.
 func eventRound(t *testing.T, p *project, event func(moves chan<- spec.Moved)) (why string, asked, folders []string) {
 	t.Helper()
-	swap(t, &watchGap, 10*time.Millisecond)
+	return eventRoundAfter(t, p, 10*time.Millisecond, event)
+}
+
+// eventRoundAfter is eventRound of a worker whose rounds wait for gap.
+func eventRoundAfter(t *testing.T, p *project, gap time.Duration, event func(moves chan<- spec.Moved)) (why string, asked, folders []string) {
+	t.Helper()
+	swap(t, &watchGap, gap)
 	dryRun(t, false)
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	git := &statusCounter{Git: GitRead}

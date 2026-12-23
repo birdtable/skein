@@ -20,8 +20,8 @@ package plan
 //
 // Never parked, and never stood down for idle_timeout: an agent with a live
 // descendant (running, starting or queued under it), a top agent (one with
-// no reports_to), and an adopted one. Never a session that is not idle at its
-// prompt, nor one whose own session record says busy.
+// no reports_to), one that holds or waits for a skein job's slot, and an
+// adopted one. Never a session that is not idle at its prompt, nor one whose own session record says busy.
 
 import (
 	"fmt"
@@ -59,12 +59,14 @@ func inScope(g string, w, c Agent) bool {
 }
 
 // kept is why a is never parked nor stood down idle, "" when it may be.
-func kept(a Agent, live map[string]string) string {
+func kept(a Agent, o Observed, live map[string]string) string {
 	switch {
 	case a.Parent == "":
 		return "a top agent (no reports_to)"
 	case live[a.Name] != "":
 		return live[a.Name]
+	case o.Job != "":
+		return o.Job
 	case a.Adopted:
 		return "imported"
 	}
@@ -128,7 +130,7 @@ func keep(p *Plan, w World, byName map[string]Agent) {
 		if act.Do != Sleep || a.Asleep || a.Stopped != "" || !w.Observed[a.Name].Held || w.Observed[a.Name].Dead {
 			continue
 		}
-		why := kept(a, live)
+		why := kept(a, w.Observed[a.Name], live)
 		if why == "" {
 			why = holds(a, w, byName)
 		}
@@ -163,20 +165,20 @@ func room(p *Plan, w World, byName map[string]Agent, now time.Time) {
 			landing = append(landing, i)
 			continue
 		case act.Do != Leave || !o.Held || o.Dead || o.State != contract.Idle || o.IdleSince.IsZero() || o.Busy ||
-			a.Instance || a.Asleep || a.Parked || a.WithYou != "" || a.Effective.ParkAfter == formation.Never || kept(a, live) != "":
+			a.Instance || a.Asleep || a.Parked || a.WithYou != "" || a.Effective.ParkAfter == formation.Never || kept(a, o, live) != "":
 			continue
 		}
 		cands = append(cands, i)
 	}
 	// Longest idle first.
 	slices.SortStableFunc(cands, func(x, y int) int {
-		return w.Observed[p.Actions[x].Agent].IdleSince.Compare(w.Observed[p.Actions[y].Agent].IdleSince)
+		return w.Observed[p.Actions[x].Agent].idleFrom().Compare(w.Observed[p.Actions[y].Agent].idleFrom())
 	})
 	park := func(i int, why string) {
 		p.Actions[i].Do, p.Actions[i].Reason = Park, why
 		cands = slices.DeleteFunc(cands, func(c int) bool { return c == i })
 	}
-	idle := func(i int) time.Duration { return now.Sub(w.Observed[p.Actions[i].Agent].IdleSince) }
+	idle := func(i int) time.Duration { return now.Sub(w.Observed[p.Actions[i].Agent].idleFrom()) }
 	pastAfter := func(i int) (time.Duration, bool) {
 		after, ok := DefaultParkAfter, true
 		if a := byName[p.Actions[i].Agent]; a.Effective.ParkAfter != "" {
@@ -219,7 +221,7 @@ func parkDue(p *Plan, w World, cands []int, in func(int) bool, waiter string, no
 		if !in(i) {
 			continue
 		}
-		if t := w.Observed[p.Actions[i].Agent].IdleSince.Add(ParkFloor); t.After(now) && (at.IsZero() || t.Before(at)) {
+		if t := w.Observed[p.Actions[i].Agent].idleFrom().Add(ParkFloor); t.After(now) && (at.IsZero() || t.Before(at)) {
 			at, agent = t, p.Actions[i].Agent
 		}
 	}

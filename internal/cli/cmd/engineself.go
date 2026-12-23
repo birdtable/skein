@@ -222,5 +222,9 @@ func stopLoose(ctx context.Context, d paths.Dirs, installed bool) int {
 		return 0 // none answers, so none holds the lock
 	}
 	con.Change("stop the Engine  it runs with no %s, and the one loaded now is the one Engine", unitWord())
-	return stopEngine(ctx, door, owned.Fleets, d.State)
+	code, err := stopEngine(ctx, door, owned.Fleets, d.State)
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("%v", err))
+	}
+	return code
 }

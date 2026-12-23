@@ -91,6 +91,8 @@ type DoctorReport struct {
 	// SSH is the ssh launcher's host and what doctor found of it, only where
 	// machine.toml chose it.
 	SSH []doctor.SSHHost `json:"ssh,omitempty"`
+	// Forge is what the machine's fleets called of the forge in the last hour.
+	Forge *DoctorForge `json:"forge,omitempty"`
 	// Dirs are the folders skein made, each with the roster that owns it,
 	// an orphan marked.
 	Dirs []doctor.Folder `json:"dirs"`
@@ -213,6 +215,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	if line := forgelimit.Line(dirs.State, now()); line != "" {
 		r.Warnings = append(r.Warnings, line)
 	}
+	r.Forge = readForgeHour(dirs, now())
 	r.Unread = append(r.Unread, prefixed("the git locks: ", r.Locks.Unread)...)
 	info, err := spec.Wired.Runtime("").Maker.Make(nil, nil, nil).Detect(ctx)
 	if err != nil {
@@ -336,6 +339,9 @@ func printDoctor(r DoctorReport) {
 	con.Log("%s %s", con.Column("machine.toml", 14), con.Note(r.Machine))
 	con.Log("%s %s %s", con.Column("skein", 14), r.Plugin.Installed, con.Note("installed (from "+r.Plugin.From+")"))
 	con.Log("%s %s", con.Column("http hook", 14), con.Note(r.Plugin.HTTPHook))
+	if r.Forge != nil {
+		con.Log("%s %s", con.Column("forge", 14), con.Note(forgeHourLine(*r.Forge)))
+	}
 	printLocks(r.Locks)
 	printEach(con.Note, "jobs  ", ui.Fold(r.Jobs))
 	printAccess(r)

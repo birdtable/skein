@@ -21,12 +21,27 @@ type ForgeCall struct {
 	// Write is a call that changes something: a method other than GET, a
 	// field or an input.
 	Write bool
+	// Create is a write that makes something people see, a comment, an issue, a
+	// pull request: the forge limits those for a login apart from its hour's calls.
+	Create bool
+	// Once is a create that one request makes, so a refusal of it means that nothing
+	// was made and the same call can be sent again; false wherever that is not plain.
+	// Stdin is one of those whose text is read from stdin.
+	Once, Stdin bool
 	// Watch is a call that asks the forge again and again until something
 	// changes: a watch, or an interval.
 	Watch bool
 	// Local is a call that asks the forge nothing: the program answers it
 	// from the machine alone, so it is never counted or refused.
 	Local bool
+}
+
+// A ForgeTry is one run of a create: its exit status, what it wrote, and whether the
+// forge refused it for a limit of the login's.
+type ForgeTry struct {
+	Code     int
+	Out, Err []byte
+	Refused  bool
 }
 
 // A ForgeCLI is the forge's own program as an agent runs it, through
@@ -39,6 +54,9 @@ type ForgeCLI interface {
 	// Run runs the real program, the one past the shim on the PATH, with
 	// args, and is its exit status.
 	Run(ctx context.Context, args []string) (int, error)
+	// Try runs the real program as Run does, a call that is Once, for at most
+	// limit, with in as its stdin, nil for none, and keeps what it writes.
+	Try(ctx context.Context, args []string, in []byte, limit time.Duration) (ForgeTry, error)
 	// Cached is args with the program asked to keep the answer for ttl and
 	// read it from there while it is fresh, where args are a read it can
 	// keep; args as they are otherwise, or where they ask for a cache of

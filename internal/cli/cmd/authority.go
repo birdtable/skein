@@ -25,10 +25,10 @@ import (
 func mayAct(ctx context.Context, fl *crew, verb string, targets ...string) int {
 	project, who, err := asker(ctx)
 	if err != nil {
-		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
+		return ending.As(ending.Refused, closed(ctx, ui.Refused(err.Error())))
 	}
 	if why := authority(fl, project, who, verb, targets); why != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
+		return ending.As(ending.Refused, closed(ctx, ui.Refused(why)))
 	}
 	return 0
 }
