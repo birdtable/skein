@@ -82,13 +82,20 @@ func tellMachine(doc spec.Doc, found []spec.Finding) ([]keyclass.Unknown, error)
 		if near != "" {
 			msg += ". Did you mean " + near + "?"
 		}
-		if keyclass.Refused(t.key, near) {
+		if !namesRuntime(t.key) && keyclass.Refused(t.key, near) {
 			refuse(t.line, msg)
 			continue
 		}
 		unknown = append(unknown, keyclass.Unknown{Line: t.line, Msg: msg})
 	}
 	return unknown, errors.Join(errs...)
+}
+
+// namesRuntime is whether key is [runtimes.<name>], a table of a newer skein's,
+// for a runtime this one knows. The name is a runtime's and no misspelt key,
+// though claude is how claude_ai_skills, a guard's key, begins.
+func namesRuntime(key []string) bool {
+	return len(key) == 2 && key[0] == "runtimes" && slices.Contains(Runtimes, key[1])
 }
 
 // checkHomes is what is wrong with [[accounts.homes]]: one with no label or

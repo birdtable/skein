@@ -112,6 +112,11 @@ func TestAnUnknownMachineKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		// store alone is a letter from scope, which is refused
 		"[engine]\nstore.keep_days = 3\n": "2: engine.store.keep_days is not a key skein knows",
 		"[engine]\nnewer = { a = 1 }\n":   "2: engine.newer is not a key skein knows",
+		// a whole table of a newer skein's, near nothing this one knows
+		"cap = 3\n[future]\nx = 1\n": "2: future is not a key skein knows",
+		// a runtime's name is no misspelt claude_ai_skills
+		"[runtimes.claude]\nversion = \"2.1\"\n": "1: runtimes.claude is not a key skein knows",
+		"runtimes.claude = \"2.1\"\n":            "1: runtimes.claude is not a key skein knows",
 	} {
 		c, err := parseMachine("machine.toml", []byte(body))
 		if err != nil {
@@ -128,10 +133,37 @@ func TestAnUnknownMachineKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		"[accounts]\nhomes = []\nthreshold = 9\n": "machine.toml:3: accounts.threshold is not a key skein knows",
 		// A warned key beside a refused one: the refusal names only its own.
 		"capp = 2\nlockd = [\"cap\"]\n": "machine.toml:2: lockd is not a key skein knows",
+		// under [runtimes] too, a guard's name is not read past
+		"runtimes.deny = [\"x\"]\n":  "machine.toml:1: runtimes.deny is not a key skein knows",
+		"runtimes.claud = \"2.1\"\n": "machine.toml:1: runtimes.claud is not a key skein knows",
 	} {
 		if _, err := parseMachine("machine.toml", []byte(body)); err == nil || err.Error() != want {
 			t.Errorf("%q: got %v, want %q", body, err, want)
 		}
+	}
+}
+
+// A machine.toml in the shape a later skein reads (its machine's region and
+// tenant, a version for each runtime) loads in this one: the keys nothing here
+// acts on are each named, and the rest is in force.
+//
+// What it costs when this fails: one machine.toml shared with a newer skein
+// stops every fleet on the machine.
+func TestAMachineFileOfALaterShapeLoads(t *testing.T) {
+	t.Parallel()
+	c, err := parseMachine("machine.toml", []byte("cap = 4\nregion = \"eu\"\ntenant = \"acme\"\n[runtimes.claude]\nversion = \"2.1\"\n[store]\nkeep_days = 9\n"))
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	var said []string
+	for _, u := range c.Unknown {
+		said = append(said, fmt.Sprintf("%d: %s", u.Line, u.Msg))
+	}
+	if want := []string{"2: region is not a key skein knows", "3: tenant is not a key skein knows", "4: runtimes.claude is not a key skein knows"}; !slices.Equal(said, want) {
+		t.Errorf("warned %q, want %q", said, want)
+	}
+	if c.Cap == nil || *c.Cap != 4 || c.Store.KeepDays == nil || *c.Store.KeepDays != 9 {
+		t.Errorf("the keys this skein acts on were not read: cap %v, keep_days %v", c.Cap, c.Store.KeepDays)
 	}
 }
 
