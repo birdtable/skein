@@ -1,6 +1,7 @@
 package prune
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,13 +31,18 @@ func TestStatusSaysTheAgentsFoldersAsTheEngineLastWeighedThem(t *testing.T) {
 	if lines := Said(r, nil, nil, status); len(lines) != 2 || !strings.Contains(lines[1], "not read: the Engine has not weighed") {
 		t.Errorf("before the first weigh status says %q, want the folders not read", lines)
 	}
-	if err := Weigh(d, "acme", now); err != nil {
+	if err := Weigh(t.Context(), d, "acme", now); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(d.State, "acme", "agents-disk.json")); err == nil {
 		t.Error("the weight is in the state folder, beside the databases, not in skein's cache")
 	}
 	write(t, filepath.Join(agents, "builder-2", "scratch", "later.log"), strings.Repeat("x", 1<<20), now) // grown since: not walked
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := Weigh(ended, d, "acme", now.Add(time.Minute)); err == nil {
+		t.Error("a weigh cut by the Engine's end says it was made")
+	}
 	status.Now = now.Add(7 * time.Minute)
 	lines := Said(r, nil, nil, status)
 	if len(lines) < 3 || !strings.Contains(lines[1], "scratch and tmp, acme: 4.0 KiB, weighed 7m0s ago") || !strings.HasPrefix(lines[2], "builder-2: 4.0 KiB") {

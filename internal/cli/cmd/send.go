@@ -44,7 +44,7 @@ type ReleaseOptions struct {
 
 // SendOptions are send's arguments. BodyFile is a long note's file, "-"
 // for stdin, in place of Text. Ticket is the ticket the note is about
-// (default: the first one its text names), Withdraw the id of a held note
+// (default: the first one its text names), Withdraw the id of a held note, or "all",
 // to take back and Held delivers every note held for the agent, posting none:
 // under --dry-run it lists them. Words, in place of Name and Text, are the
 // agents and the text as typed (sendWords).

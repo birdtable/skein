@@ -68,6 +68,7 @@ var (
 	EngineStop    = "engine stop"    // the Engine, stopped until it is started
 	EngineRestart = "engine restart" // the Engine, stopped and started again
 	EngineLogs    = "engine logs"    // the end of the Engine's log
+	EngineProfile = "engine profile" // what the Engine spends its CPU and memory on
 	EngineEnable  = "engine enable"  // the Engine starts at login
 	EngineDisable = "engine disable" // it does not
 
@@ -169,7 +170,7 @@ func Expand(s string) string {
 
 // Commands is every command as it is typed, the Engine's among them.
 func Commands() []string {
-	out := []string{Fleet, EngineStatus, EngineStart, EngineStop, EngineLogs, EngineEnable, EngineDisable}
+	out := []string{Fleet, EngineStatus, EngineStart, EngineStop, EngineLogs, EngineProfile, EngineEnable, EngineDisable}
 	for _, v := range byKey() {
 		out = append(out, v)
 	}

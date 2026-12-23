@@ -18,6 +18,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/go-files/appdirs"
 )
 
 // The results' statuses: go test -json's own words for a test or package that ended.
@@ -106,7 +108,7 @@ func (rs Results) note(ev testEvent) {
 // pid, an address, a line number in a file the trees may have moved, and the version a build no
 // tag reaches (v0.0.0-<commit>). Each is replaced by a word.
 var (
-	failTemp  = regexp.MustCompile(`(?:/private)?(?:/var/folders|/tmp|/var/tmp)/[^\s:'"]*`)
+	failWord  = regexp.MustCompile(`[^\s'"]+`)
 	failStamp = regexp.MustCompile(`\bv0\.0\.0-[0-9a-f]{7,40}\b`)
 	failDur   = regexp.MustCompile(`\b(?:\d+(?:\.\d+)?(?:ns|µs|us|ms|s|m|h))+\b`)
 	failPid   = regexp.MustCompile(`(?i)\bpid[ =:]*\d+`)
@@ -114,6 +116,24 @@ var (
 	failLine  = regexp.MustCompile(`(\.go):\d+(?::\d+)?`)
 	failGo    = regexp.MustCompile(`^\s*(?:=== (?:RUN|PAUSE|CONT|NAME)|--- (?:FAIL|PASS|SKIP):)`)
 )
+
+// hideTemps is w, a word of the text, with each path in it below one of this system's temporary
+// folders replaced by a word: alone, at the end of a longer word (--dir=<path>), and up to a colon
+// (<path>:40:). Where a path begins is go-files' to say, a drive's letter included.
+func hideTemps(w string, temps appdirs.Roots) string {
+	for i := range w {
+		if !temps.Holds(w[i:]) {
+			continue
+		}
+		below := i + strings.IndexAny(w[i:], `/\`)
+		end := strings.IndexByte(w[below:], ':')
+		if end < 0 {
+			return w[:i] + "<tmp>"
+		}
+		return w[:i] + "<tmp>" + hideTemps(w[below+end:], temps)
+	}
+	return w
+}
 
 // failTmpDir matches a path under the run's own temporary folder, tmp (its TMPDIR), as given and
 // with its links resolved: a seat whose TMPDIR is not under /tmp or /var/folders writes every
@@ -130,7 +150,7 @@ func failTmpDir(tmp string) *regexp.Regexp {
 	if len(alts) == 0 {
 		return nil
 	}
-	return regexp.MustCompile(`(?:` + strings.Join(alts, "|") + `)(?:/[^\s:'"]*)?`)
+	return regexp.MustCompile(`(?:` + strings.Join(alts, "|") + `)(?:[/` + regexp.QuoteMeta(string(filepath.Separator)) + `][^\s:'"]*)?`)
 }
 
 // evalSymlinks is the path with its links resolved, or "" when it can't be.
@@ -150,7 +170,7 @@ func evalSymlinks(p string) string {
 // folder, or a system one), the clone's root, a duration, a pid, an address, a line number and
 // an untagged build's version each replaced by a word.
 func failText(out, tmp, root string) string {
-	tmpDir, rootDir := failTmpDir(tmp), failRoot(root)
+	tmpDir, rootDir, temps := failTmpDir(tmp), failRoot(root), appdirs.TempRoots()
 	var b strings.Builder
 	for l := range strings.Lines(out) {
 		if failGo.MatchString(l) {
@@ -160,7 +180,7 @@ func failText(out, tmp, root string) string {
 			l = tmpDir.ReplaceAllString(l, "<tmp>")
 		}
 		l = rootDir.Replace(l)
-		l = failTemp.ReplaceAllString(l, "<tmp>")
+		l = failWord.ReplaceAllStringFunc(l, func(w string) string { return hideTemps(w, temps) })
 		l = failStamp.ReplaceAllString(l, "v0.0.0-<sha>")
 		l = failAddr.ReplaceAllString(l, "<addr>")
 		l = failPid.ReplaceAllString(l, "pid <n>")

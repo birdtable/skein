@@ -187,12 +187,19 @@ func (c *commands) hold(m spec.EngineCommand, k Keeper) (string, error) {
 
 // owns is whether k owns fleet, with the roster file, where one is named.
 func owns(k Keeper, fleet, file string) bool {
+	_, ok := ownedSince(k, fleet, file)
+	return ok
+}
+
+// ownedSince is when k took fleet, with the roster file, where one is named: false
+// where it does not own it.
+func ownedSince(k Keeper, fleet, file string) (time.Time, bool) {
 	for _, f := range k.Owned() {
 		if f.Name == fleet && (file == "" || f.File == file) {
-			return true
+			return f.Since, true
 		}
 	}
-	return false
+	return time.Time{}, false
 }
 
 // take holds m for its fleet's worker and answers its id. A fleet k does
@@ -200,9 +207,11 @@ func owns(k Keeper, fleet, file string) bool {
 // (Keeper.Reach), and m is held for it with its caller's environment; an
 // owned fleet's worker has its own. Refused, as spec.ErrEngineNoWorker,
 // where the fleet can't be given one, or an owned fleet's worker does not
-// ask for it.
+// ask for it: one that has not asked yet is given workerGone from when the
+// fleet was taken, as an engine that just started took each on its list.
 func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
-	owned, reached := owns(k, m.Fleet, m.File), false
+	since, owned := ownedSince(k, m.Fleet, m.File)
+	reached := false
 	switch {
 	case owned:
 		m.Env = nil // its worker's own is what it runs in
@@ -217,11 +226,18 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	now := c.now()
 	c.expire(now)
 	c.forget(now)
+	asked, ever := c.asked[m.Fleet]
+	if asked.Before(since) {
+		asked = since
+	}
 	switch {
 	case !owned && !reached:
 		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
-	case owned && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone && !c.atWork(m.Fleet):
-		return "", fmt.Errorf("%w: no loop for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
+	case !owned || c.asking[m.Fleet] > 0 || now.Sub(asked) <= workerGone || c.atWork(m.Fleet):
+	case !ever:
+		return "", fmt.Errorf("%w: no loop for %s has asked yet, and the Engine took the fleet more than %s ago", spec.ErrEngineNoWorker, m.Fleet, workerGone)
+	default:
+		return "", fmt.Errorf("%w: no loop for %s has asked in the last %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
 	m.ID = rand.Text()
 	h := &held{cmd: m, at: now, done: make(chan struct{})}

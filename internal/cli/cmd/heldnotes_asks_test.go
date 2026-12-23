@@ -124,7 +124,7 @@ func TestASendAnUpAndAWatchRoundReadTheHeldNotesInOneList(t *testing.T) { //noli
 			for _, a := range fl.Roster.Agents {
 				st.Agents = append(st.Agents, AgentStatus{Name: a.Name})
 			}
-			watchGather(context.Background(), fl.Roster, st, true, time.Now())
+			watchGather(context.Background(), fl.Roster, st, true, time.Time{}, time.Now())
 			return 0
 		}},
 	}

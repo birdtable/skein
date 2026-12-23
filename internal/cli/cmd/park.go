@@ -53,19 +53,19 @@ func Park(ctx context.Context, o ParkOptions) int {
 		// session gone would start it again.
 		release, ok := turnWithin(ctx, fl.Roster.Project, parkLockFor(within))
 		if !ok {
-			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not paused, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLockFor(within).String()+retryWith(o))))
+			return ending.As(ending.Busy, closed(ctx, ui.Refused(o.Name+" is not paused, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLockFor(within).String()+retryWith(o))))
 		}
 		defer release()
 	}
 	if fl.read(ctx); ctx.Err() != nil {
-		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not paused, and is left as it was: reading what runs took past "+within.String()+retryWith(o))))
+		return ending.As(ending.Refused, closed(ctx, ui.Refused(o.Name+" is not paused, and is left as it was: reading what runs took past "+within.String()+retryWith(o))))
 	}
 	if fl.World.Unread != "" {
-		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
+		return ending.As(ending.Failed, died(ctx, "what runs could not be read: %s", fl.World.Unread))
 	}
 	a := plan.Named(fl.Agents, o.Name)
 	if why := fl.Unparkable(a); why != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(why).Because(parkCause(fl, a))))
+		return ending.As(ending.Refused, closed(ctx, ui.Refused(why).Because(parkCause(fl, a))))
 	}
 	if code := fl.talkRefuses(ctx, ledger.WithYouPark, a.Name); code != 0 {
 		return code
@@ -79,11 +79,11 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	if refused, err := fl.ParkAtPrompt(ctx, a, callerOf(ctx), o.For, fl.read, within); err != nil {
 		if unheld, ok := errors.AsType[loop.NotHeld](err); ok {
-			return ending.As(ending.Failed, ui.Die("%v", unheld))
+			return ending.As(ending.Failed, died(ctx, "%v", unheld))
 		}
-		return ui.Die("%v", err)
+		return died(ctx, "%v", err)
 	} else if refused != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(refused).Because(parkCause(fl, a))))
+		return ending.As(ending.Refused, closed(ctx, ui.Refused(refused).Because(parkCause(fl, a))))
 	}
 	code = parkedAt(ctx, fl, a, o)
 	if code == 0 {

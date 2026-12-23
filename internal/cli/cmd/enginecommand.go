@@ -291,7 +291,7 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}
 	}
 	if len(out.Actions) == 0 && code != 0 {
-		out.Actions = []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: fmt.Sprintf("it ended %s", ending.KindOf(code))}}
+		out.Actions = []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: fmt.Sprintf("it ended %s, and its reason is in the Engine's log alone: %s", ending.KindOf(code), names.Tool+" "+names.EngineLogs)}}
 	}
 	return out
 }
