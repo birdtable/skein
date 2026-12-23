@@ -42,7 +42,7 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 	r := tui.MacRow{Name: "Engine"}
 	switch s.engine(ctx) {
 	case tui.EngineUp:
-		r.Text = "running"
+		r.Text = "up"
 		if EngineLooks == nil {
 			return r
 		}
@@ -53,13 +53,13 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 		}
 		readAtLogin(ctx, &got)
 		countFleets(ctx, s.d, &got)
-		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, s.eventsWaiting(), s.engineLog(ctx), now)
+		r.Text, r.Page = engineWords(got, now), enginePage(got, s.eventsWaiting(), s.engineLog(ctx), now)
 	case tui.EngineNeverRan, tui.EngineDown:
 		// what needs it, and so whether that is a fault, the app says
 		r.Down = true
 		r.Page = &tui.MacPage{Lines: []tui.MacLine{{}}}
 		if !unitInstalled(ctx) {
-			r.Page.Lines = append(r.Page.Lines, tui.MacLine{Text: "Start at login   off · it stops by itself when nothing needs it"})
+			r.Page.Lines = append(r.Page.Lines, tui.MacLine{Text: loginRow(false).Text})
 		}
 		r.Page.Lines = append(r.Page.Lines, logLine(s.engineLog(ctx)))
 	case tui.EngineOther:
@@ -70,6 +70,21 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 	return r
 }
 
+// engineWords is the running Engine in one line: each fleet whose queue
+// stopped, and since when it is up where none did.
+func engineWords(got engine.Looked, now time.Time) string {
+	says := "up"
+	for _, f := range got.Fleets {
+		if at, err := time.Parse(time.RFC3339, f.QueueStoppedAt); err == nil {
+			says += " · " + f.Name + "'s queue stopped at " + clockWords(at, now)
+		}
+	}
+	if says == "up" {
+		return "up since " + clockWords(got.Run().StartedAt, now)
+	}
+	return says
+}
+
 // clockWords is at by the clock, with its day where that is not now's.
 func clockWords(at, now time.Time) string {
 	at = at.Local()
@@ -77,95 +92,6 @@ func clockWords(at, now time.Time) string {
 		return at.Format("15:04")
 	}
 	return at.Format("2 Jan 15:04")
-}
-
-// enginePage is what Engine opens: how it started and what keeps it up, each
-// fleet's count line, the events that wait, when it was last down, whether it starts at login, off
-// being no fault, its log, the rows that restart and stop it, and the jobs it does for itself, which take no job slot. A
-// row it gave no answer for is left out. While it takes in what was kept as it was down, that is said first.
-func enginePage(got engine.Looked, waits eventsWaiting, log *tui.MacPage, now time.Time) *tui.MacPage {
-	run := got.Run()
-	lines, edge := []tui.MacLine{{Start: true}}, "running since "+clockWords(run.StartedAt, now)
-	if says := waits.catchingUp(run, now); says != "" {
-		lines, edge = append(lines, tui.MacLine{Text: says}, tui.MacLine{}), "catching up"
-	}
-	row := func(name, says string) {
-		lines = append(lines, tui.MacLine{Text: fmt.Sprintf("%-17s%s", name, says)})
-	}
-	if run.StartedBy == spec.EngineStartedByService {
-		row("Started", "at login")
-	} else {
-		row("Started", "by a command")
-	}
-	switch {
-	case run.RestsAt != nil:
-		row("Stops by itself", "at "+clockWords(*run.RestsAt, now)+", nothing needs it")
-	case run.NeededBy != "":
-		row("Stays up because", run.NeededBy)
-	}
-	label := "Fleets"
-	for _, f := range got.Fleets {
-		row(label, f.Name+"  "+f.Says())
-		label = ""
-	}
-	row("Events waiting", waits.says(now))
-	if g := run.Gap; g != nil {
-		row("Last down", clockWords(g.From, now)+"–"+clockWords(g.To, now)+", "+agoWords(g.To.Sub(g.From)))
-	}
-	if on := got.AtLogin; on != nil { // nil is said among the unread below
-		says := "off · you start it, or a command that needs it"
-		if *on {
-			says = "on · it starts when you log in"
-		}
-		row("Start at login", says)
-		lines[len(lines)-1].Login, lines[len(lines)-1].On = true, *on
-	}
-	for _, u := range got.Unread {
-		lines = append(lines, tui.MacLine{Text: "unread: " + account.Pathless(errors.New(u)), Dim: true})
-	}
-	lines = append(lines, tui.MacLine{}, logLine(log), tui.MacLine{Text: fmt.Sprintf("%-17s", "Restart"), Restart: true}, tui.MacLine{Text: fmt.Sprintf("%-17s", "Stop"), Stop: true})
-	if len(got.Jobs) > 0 {
-		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "Its own jobs, which take no job slot", Head: true})
-		for _, j := range got.Jobs {
-			lines = append(lines, tui.MacLine{Text: ownJobName(j.Name) + "   " + ownJobWords(j, now), Dim: j.Unread != ""})
-		}
-	}
-	return &tui.MacPage{Edge: edge, Lines: lines, Typed: names.Tool + " " + names.Engine}
-}
-
-// ownJobName is one of the Engine's own jobs in plain words, "writer acme" as
-// "Saves changes, acme"; one with no words here keeps its own name.
-func ownJobName(name string) string {
-	kind, of, _ := strings.Cut(name, " ")
-	says, ok := map[string]string{"writer": "Saves changes", "intake": "Takes in events", "compaction": "Tidies its data"}[kind]
-	switch {
-	case !ok:
-		return name
-	case of == "":
-		return says
-	}
-	return says + ", " + of
-}
-
-// ownJobWords is what one of the Engine's own jobs does now.
-func ownJobWords(j engine.JobLook, now time.Time) string {
-	says := "idle"
-	switch {
-	case j.Unread != "":
-		return "unread: " + j.Unread
-	case j.BusyWith != "":
-		says = "busy"
-		if at, err := time.Parse(time.RFC3339, j.BusySince); err == nil {
-			says += " since " + clockWords(at, now)
-		}
-	}
-	if j.Waiting != nil && *j.Waiting > 0 {
-		says += fmt.Sprintf(" · %d waiting", *j.Waiting)
-		if j.LongestWaitS != nil {
-			says += fmt.Sprintf(", the oldest %d s", *j.LongestWaitS)
-		}
-	}
-	return says
 }
 
 // accountsRow is the accounts the switcher holds, as skein doctor reads them:

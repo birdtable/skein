@@ -55,11 +55,13 @@ type MacPage struct {
 
 // A MacLine is one line of a page: Head heads a group, Attn is drawn in the
 // attention colour, and Dim is an aside.
+// Says is the page's own words, set at its edge and not in its column of rows.
 // Cut is a line that is cut at the edge, its end the least of it, where any
 // other wraps.
 type MacLine struct {
 	Text                 string
 	Head, Attn, Dim, Cut bool
+	Says                 bool
 	// Start is where the Engine's start goes: its row while the Engine is down,
 	// and how it ended. Restart is the row that restarts it, and Stop the one
 	// that stops it: what each does now is said after its Text.
@@ -238,20 +240,32 @@ func (m *Model) moveMac(a keys.Action) {
 	}
 }
 
+// pageSep stands between the names of a page and the page it opened.
+const pageSep = " › "
+
+// subs is the pages opened one from another, from the row's page on.
+func (m *Model) subs() []string {
+	if m.macSub == "" {
+		return nil
+	}
+	return strings.Split(m.macSub, pageSep)
+}
+
 // page is the page on show, nil for the rows themselves.
 func (m *Model) page() *MacPage {
 	for _, r := range m.macShown() {
 		if m.macPage == "" || r.Name != m.macPage || r.Page == nil {
 			continue
 		}
-		if m.macSub == "" {
-			return r.Page
-		}
-		for _, l := range r.Page.Lines {
-			if l.Page != nil && l.Opens == m.macSub {
-				return l.Page
+		p := r.Page
+		for _, to := range m.subs() {
+			at := slices.IndexFunc(p.Lines, func(l MacLine) bool { return l.Page != nil && l.Opens == to })
+			if at < 0 {
+				return nil
 			}
+			p = p.Lines[at].Page
 		}
+		return p
 	}
 	return nil
 }
@@ -262,9 +276,9 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 	if m.macPage == "" {
 		return macTitle, m.world.total(), m.macRows()
 	}
-	title = macTitle + " › " + m.macPage
+	title = macTitle + pageSep + m.macPage
 	if m.macSub != "" {
-		title += " › " + m.macSub
+		title += pageSep + m.macSub
 	}
 	p := m.page()
 	if p == nil {
@@ -373,6 +387,9 @@ func (m *Model) pageLayout(p *MacPage) (rows []widgets.PanelRow, at []pageChoice
 			continue
 		}
 		wrapped := m.wrap(l.Text, l.Dim)
+		if l.Says {
+			wrapped = m.says(l.Text, l.Dim)
+		}
 		for i := range wrapped {
 			wrapped[i].Attn = l.Attn
 		}

@@ -26,6 +26,9 @@ func pageText(p *tui.MacPage) string {
 	out := make([]string, 0, len(p.Lines))
 	for _, l := range p.Lines {
 		out = append(out, l.Text)
+		if l.Page != nil {
+			out = append(out, pageText(l.Page))
+		}
 	}
 	return strings.Join(out, "\n")
 }
@@ -174,11 +177,11 @@ func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
 		want []string
 	}{
 		{spec.EngineOwnRun{StartedAt: at(12, 11), StartedBy: spec.EngineStartedByHand, NeededBy: "acme's hub runs", Gap: &spec.EngineGap{From: at(11, 45), To: at(12, 11)}},
-			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Events waiting   none", "Start at login   off · you start it", "Restart          ", "Stop             ", "Fleets           acme  2 running · 1 off", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
+			[]string{"started by a command.", "The Engine stays up because acme's hub runs.", "Events waiting   none · last down 26 min, 11:45 to 12:11", "Start at login   off · stops by itself once nothing needs it", "Restart          ", "Stop …           ", "Fleets …         acme", "acme         2 running · 1 off", "Busy with …      all idle", "writer       acme · none yet since the Engine started   3 waiting", "Saves changes, acme.", "compaction   failed at 11:00: no room. The data is as it was.", "Tidies its data."}},
 		{spec.EngineOwnRun{StartedAt: at(9, 2), StartedBy: spec.EngineStartedByService, AtLogin: true, RestsAt: &rests},
-			[]string{"Started          at login", "Stops by itself  at 14:20, nothing needs it", "Start at login   on · it starts when you log in"}},
+			[]string{"started at login.", "Nothing needs the Engine: it stops by itself at 14:20.", "Start at login   on · it starts when you log in"}},
 	} {
-		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, keep: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction"}}}}, func() time.Time { return now })
+		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, keep: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction", Failed: at(11, 0).UTC().Format(time.RFC3339) + ": no room"}}}}, func() time.Time { return now })
 		if err != nil {
 			t.Fatal(err)
 		}

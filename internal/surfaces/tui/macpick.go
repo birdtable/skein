@@ -7,6 +7,7 @@ package tui
 
 import (
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -84,7 +85,7 @@ func (m *Model) macOpensOn() string {
 
 // openSub opens the page named to, at its end where it reads from there.
 func (m *Model) openSub(to string) {
-	m.macSub, m.macTop = to, 0
+	m.macSub, m.macTop, m.macPick = strings.Join(append(m.subs(), to), pageSep), 0, ""
 	if p := m.page(); p != nil && p.AtEnd {
 		m.macTop = len(m.pageRows(p))
 	}
@@ -173,7 +174,7 @@ func (m *Model) restartWords() string {
 	if m.hand == nil {
 		return names.Tool + " " + names.EngineRestart
 	}
-	return "agents keep running, their tool calls wait for it"
+	return "comes back by itself, in a few seconds"
 }
 
 // engineStartRows is the Engine's start on its page, and which of its rows is the one

@@ -142,10 +142,7 @@ func (m *Model) stopWords() string {
 	case m.world.openUnread() != "":
 		says = "not while what runs is unread"
 	case n > 0:
-		says = "1 agent runs: pauses it first"
-		if n > 1 {
-			says = strconv.Itoa(n) + " agents run: pauses them first"
-		}
+		says = "asks first"
 	}
 	if m.hand == nil {
 		says += " · " + names.Tool + " " + names.EngineStop
@@ -362,6 +359,12 @@ func (m *Model) stopTitle() (title, edge string) {
 	if s.typing {
 		return m.stopAll(), edge
 	}
+	if m.stopRows() > 0 { // it stands on the Engine's page
+		if p := m.page(); p != nil && p.Edge != "" {
+			edge = p.Edge
+		}
+		return macTitle + pageSep + macEngine, edge
+	}
 	return "Stop the Engine", edge
 }
 
@@ -393,19 +396,20 @@ func (m *Model) stopPanel() []widgets.PanelRow {
 	case s.typing:
 		return m.stopTyping()
 	}
-	run, they, cant := "agents run", "they make", "They can't all"
+	keeps, their, cant := strconv.Itoa(s.n)+" running agents", "their tool calls, so Stop alone isn't offered while they run.", "They can't all"
+	second := "The second row pauses each agent at its prompt, then stops the Engine. You type the count to confirm."
 	if s.n == 1 {
-		run, they, cant = "an agent runs", "it makes", "It can't"
+		keeps, their, cant = "1 running agent", "its tool calls, so Stop alone isn't offered while it runs.", "It can't"
+		second = "The second row pauses the agent at its prompt, then stops the Engine. You type the count to confirm."
 	}
-	var rows []widgets.PanelRow
-	rows = append(rows, m.wrap("The Engine can't stop while "+run+": "+s.in+".", false)...)
-	rows = append(rows, m.wrap("Without it, every tool call "+they+" is refused.", false)...)
+	rows := append([]widgets.PanelRow{{}}, m.says("The Engine keeps "+keeps+". Stopping it now would refuse "+their, false)...)
 	if s.why != "" {
-		rows = append(rows, m.wrap(cant+" be paused for a stop now: "+s.why+".", false)...)
+		rows = append(append(rows, widgets.PanelRow{}), m.says(cant+" be paused for a stop now: "+s.why+".", false)...)
 	}
 	rows = append(rows, widgets.PanelRow{}, widgets.PanelRow{Text: "Keep it running", Sel: s.sel == 0})
 	if s.why == "" {
-		rows = append(rows, widgets.PanelRow{Text: m.stopAll() + " …", Sel: s.sel == 1})
+		rows = append(rows, widgets.PanelRow{Text: m.stopAll() + " …", Sel: s.sel == 1}, widgets.PanelRow{})
+		rows = append(rows, m.says(second, true)...)
 	}
 	return rows
 }
@@ -414,7 +418,7 @@ func (m *Model) stopPanel() []widgets.PanelRow {
 // type and the command ↵ runs.
 func (m *Model) stopTyping() []widgets.PanelRow {
 	says := []string{
-		"First the " + strconv.Itoa(m.stop.n) + " agents are paused, then the Engine stops.",
+		"First the " + strconv.Itoa(m.stop.n) + " agents are paused, " + m.stop.in + ", then the Engine stops.",
 		"Their files and conversations are kept for their next start.",
 		"If one can't be paused now, nobody is paused and nothing stops.",
 	}
@@ -450,15 +454,11 @@ func (m *Model) stopKeys() []widgets.Key {
 	case m.stopRows() == 0:
 		return []widgets.Key{{Cap: capEsc, Words: wordBack}}
 	}
-	enter := "keep"
-	if s.sel == 1 {
-		enter = names.Last(names.EngineStop) + " …"
-	}
-	out := []widgets.Key{{Cap: "↵", Words: enter}}
+	out := []widgets.Key{{Cap: capEsc, Words: wordBack}}
 	if m.stopRows() > 1 {
 		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
 	}
-	return append(out, widgets.Key{Cap: capEsc, Words: wordBack})
+	return append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 }
 
 // stopScopes is the keys the stop's screen takes.
