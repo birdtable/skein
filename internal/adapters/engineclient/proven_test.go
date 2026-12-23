@@ -157,7 +157,7 @@ func TestTheEnginesOwnDoorIsKeptAtTheAddressGoSocketGives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want, err := listen.Local(filepath.Dir(addr), door.Name); err == nil && spec.IsPipe(want) != spec.IsPipe(addr) {
+	if want, err := listen.Local(filepath.Dir(addr), door.Name); err == nil && listen.IsPipe(want) != listen.IsPipe(addr) {
 		t.Fatalf("the door is at %s, and go-socket gives %s here", addr, want)
 	}
 	p := Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName)}

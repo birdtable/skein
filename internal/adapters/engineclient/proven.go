@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-socket/peer"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -29,7 +30,7 @@ var ErrNotTheEngine = errors.New("the socket is not shown to be skein-engine's")
 // system names the answering process (Linux alone, as go-socket's peer
 // says), the lock's note must name that process too.
 //
-// A named pipe (spec.IsPipe) is no file, so there is no folder and no
+// A named pipe (listen.IsPipe) is no file, so there is no folder and no
 // socket to judge: any account may make a pipe at a name nobody serves. What
 // stands in is the pipe's owner, which go-socket's peer reads on the dialling
 // side and which alone may make a server end of it: it must be this account,
@@ -109,7 +110,7 @@ func (p Proven) keep(c net.Conn, addr string, err error) (net.Conn, error) {
 // lock is looked at only after a call was taken, so a look never meets an
 // engine that is still starting.
 func (p Proven) prove(c net.Conn, addr string) error {
-	if !spec.IsPipe(addr) {
+	if !listen.IsPipe(addr) {
 		if _, err := trust.Path(filepath.Dir(addr), trust.PrivateFolder, trust.Who{}); err != nil {
 			return err
 		}
