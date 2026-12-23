@@ -230,7 +230,7 @@ func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...s
 	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
-	pushed(t, filepath.Join(home, "agents", "builder"))
+	pushed(t, filepath.Join(home, "agents", "builder-1"))
 	return roster
 }
 

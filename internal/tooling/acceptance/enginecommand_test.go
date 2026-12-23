@@ -59,7 +59,7 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
@@ -71,21 +71,21 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	// builder, which the Engine then holds a row for
 	for {
 		rows, err := client.AgentStates(ctx, "tidy")
-		if err == nil && len(rows) == 1 && rows[0].Agent == "builder" {
+		if err == nil && len(rows) == 1 && rows[0].Agent == "builder-1" {
 			break
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("tidy's worker started no builder within 2 minutes (%+v, %v):\n%s", rows, err, enginetest.Output(env))
+			t.Fatalf("tidy's worker started no builder-1 within 2 minutes (%+v, %v):\n%s", rows, err, enginetest.Output(env))
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
-		t.Fatalf("the worker's round started no session for builder:\n%s", c)
+	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
+		t.Fatalf("the worker's round started no session for builder-1:\n%s", c)
 	}
-	r := run("agent", "pause", "builder", "--apply")
+	r := run("agent", "pause", "builder-1", "--apply")
 	if r.Code != 0 || !strings.Contains(r.Out(), "the Engine applied it") || strings.Contains(r.Out(), "itself") {
-		t.Fatalf("park builder --apply: exit %d, want the Engine to park it:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
+		t.Fatalf("park builder-1 --apply: exit %d, want the Engine to park it:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
 	enginetest.Stop(t, env)
 }

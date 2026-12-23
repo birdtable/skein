@@ -213,7 +213,7 @@ func TestTheEngineDownSaysToolCallsAreRefused(t *testing.T) {
 	w.Engine, w.Fleets[2].NeedsYou, w.Fleets[2].Down = EngineDown, 1, 1
 	frame := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame
 	for _, want := range []string{
-		"The Engine is down. Until it's back, every tool call any of the 10 open",
+		"The Engine is down. 10 agents are still open, but every tool call they",
 		"acme         28 agents    6 open, tool calls refused",
 		"shop         12 agents    4 open, tool calls refused (1 needs you) · 1 down",
 		"tidy         3 agents     nothing running",

@@ -26,6 +26,7 @@ tmux internal/adapters/launcher/tmux
 #   forge/github       github.go: the program SKEIN_GH names under go test, by the path LookPath found;
 #                      gh's calls are reads, and one write, a run log's day file through the contents API (runlog.go)
 #   forge/github/shim  shim.go: the agent's own gh, the first on its PATH past skein's shim, or the program SKEIN_GH names under go test, through go-proc (#3586)
+#   git                commit.go: git by the path gitrun.Find found, through go-proc, for the one commit of a new fleet's files, whose hooks run (G-643)
 #   probe              probe.go: a machine's [[probe]] argv[0], the path LookPath found, through go-proc
 #   hookrun            run.go and runner.go: a team hook's run[0], an absolute path from the roster's [[hook]], through go-proc (#3463, #1841)
 #   launcher/superset  run.go: the path LookPath(supersetProgram) found
@@ -41,4 +42,4 @@ tmux internal/adapters/launcher/tmux
 #   cmd/skein-hook     main.go: skein beside this program, by its full path, on the same hook line, through go-proc
 #   tooling/isolate    script.go: the repo's own script, named by the test; tool.go: a pinned tool go install built, or git, named by the test (#3535)
 #   tooling/standin    session.go: this stand-in itself (os.Executable), started detached through go-proc as a host's session process (#3561)
-unseen cmd/skein-hook internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/probe internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin
+unseen cmd/skein-hook internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/git internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/probe internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin

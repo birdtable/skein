@@ -58,13 +58,13 @@ func fullAutoBudget(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(body+fmt.Sprintf("\n[budgets]\nper_item = { tokens = %d }\n", item)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	// 40%, then 50% more of the item's budget: 90% in all, past the warning
-	spendOf(t, env, itemAt{"tidy", "builder", filepath.Join(agents, "builder"), "me/tidy", 7}, item*4/10, item*5/10)
+	spendOf(t, env, itemAt{"tidy", "builder-1", filepath.Join(agents, "builder-1"), "me/tidy", 7}, item*4/10, item*5/10)
 	keptByTheEngine(t, dir, env, run)
-	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Session: launchedSession(t, env, "tidy", "builder"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
+	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder-1", Session: launchedSession(t, env, "tidy", "builder-1"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)
 	if err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).PutEvent(t.Context(), e, nil); err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func fullAutoBudget(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Minute)
 	for !strings.Contains(enginetest.Inbox(t, env, "tidy", "lead"), words) {
 		if time.Now().After(deadline) {
-			t.Fatalf("builder spent 90%% of an item's budget and its lead was never told; lead's inbox: %s\nledger: %s\nstatus:\n%s", enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Ledger(t, env, "tidy"), run("fleet", "show").Out())
+			t.Fatalf("builder-1 spent 90%% of an item's budget and its lead was never told; lead's inbox: %s\nledger: %s\nstatus:\n%s", enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Ledger(t, env, "tidy"), run("fleet", "show").Out())
 		}
 		pauseFor(t, 3*time.Second)
 	}

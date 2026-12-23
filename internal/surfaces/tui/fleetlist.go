@@ -25,7 +25,7 @@ func (m *Model) noneYet() bool {
 // fresh is whether Fleets says what a fleet is: until the person has moved on,
 // and never over what needs them, the Engine among it.
 func (m *Model) fresh() bool {
-	return !m.told && len(m.world.Needs) == 0 && m.engineRow() == 0 && !m.noneYet()
+	return !m.told && len(m.world.Needs) == 0 && !m.aboutEngine() && !m.noneYet()
 }
 
 // listRows is Fleets without what else there is.
@@ -94,6 +94,9 @@ func (m *Model) needRows() []widgets.PanelRow {
 			return nil
 		}
 		return append(append(rows, made...), widgets.PanelRow{})
+	}
+	if m.aboutEngine() && len(m.world.Needs)+len(made) == 0 && m.world.noNeeds() == noNeed {
+		return nil
 	}
 	if says := m.world.noNeeds(); len(m.world.Needs) == 0 && (len(made) == 0 || says != noNeed) {
 		rows = append(rows, m.says(says, true)...)

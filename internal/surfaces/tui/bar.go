@@ -41,7 +41,7 @@ func (m *Model) typed() string {
 	case m.onEngine() && m.screen == ScreenFleet && m.topRow() == 1 && m.engineRow() == 0:
 		return m.fleetTyped(names.Up)
 	case m.onEngine():
-		return "" // the row says it, where a narrow bar would drop it
+		return asTyped(m.topLine())
 	case m.reads():
 		return m.readTyped()
 	case m.screen == ScreenStop:
@@ -159,10 +159,7 @@ func (m *Model) barKeys() []widgets.Key {
 	case m.screen == ScreenStarting:
 		out = append(out, m.runKeys()...)
 	case m.screen == ScreenNewFleet:
-		out = append(out, m.newFleetKeys()...)
-		if m.nf.typing {
-			return out // q and ? are letters of the folder
-		}
+		return m.newFleetKeys() // q and ? are letters where a field is edited, and help lists them
 	case m.screen == ScreenMac:
 		out = append(out, m.macKeys()...)
 	case m.screen == ScreenCommands:

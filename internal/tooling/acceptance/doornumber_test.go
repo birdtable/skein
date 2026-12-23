@@ -65,7 +65,7 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 			dir, env := doorMachine(t)
 			launchctl, systemctl := env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"]
 			writtenFleet(t, dir, "tidy", "me/tidy") // no Engine but the one the case starts at its own number
-			folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
+			folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
 			pushed(t, folder)
 
 			units := func() map[string]string {
@@ -100,7 +100,7 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 				t.Errorf("skein engine start: exit %d, want %d with %q:\n%s", r.Code, ending.Code(ending.Failed), sentence, r.Out())
 			}
 
-			agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
+			agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
 			maps.Copy(agent, env)
 			tool := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","tool_name":"Bash","tool_input":{"command":"ls"}}`
 			push := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","tool_name":"Bash","tool_input":{"command":"git push origin HEAD"}}`

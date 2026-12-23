@@ -1,0 +1,24 @@
+ :● skein  v0.5                                                   ○ Engine down
+  Fleets  │  acme   shop  +2
+╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
+│ The Engine stopped at 11:45. 10 agents are still open, but every tool call   │
+│ they make is refused until it's back.                                        │
+│                                                                              │
+│▌› Start the Engine                                                           │
+│                                                                              │
+│ Fleets                                                                       │
+│   acme         28 agents    6 open, tool calls refused   ← this folder       │
+│   shop         30 agents    4 open, tool calls refused                       │
+│   tidy         43 agents    nothing running                                  │
+│   docs         49 agents    nothing running                                  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  start   /  find   q  quit                  $ skein engine start

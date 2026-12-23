@@ -4,6 +4,7 @@ package tui
 // that starts it, first and selected, by the command a person types.
 
 import (
+	"cmp"
 	"fmt"
 	"strconv"
 	"strings"
@@ -59,6 +60,12 @@ func (m *Model) engineRow() int {
 		return 1
 	}
 	return 0
+}
+
+// aboutEngine is whether Fleets is about the Engine: down, starting, or how its
+// start ended. Only what needs a person stands beside that and the fleets.
+func (m *Model) aboutEngine() bool {
+	return m.engineRow() == 1 || m.engine.told != "" || m.engine.doing
 }
 
 // onEngine is whether the selected row starts the Engine, or on an overview
@@ -140,11 +147,11 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 		m.engine = engineStart{told: "The Engine didn't " + word + ": " + msg.did.Says}
 		return m.read(true)
 	case up && (rest == "" || rest[0] == ':'):
-		says := fmt.Sprintf("Engine up in %.1f s.", msg.took.Seconds())
+		says := fmt.Sprintf("✓ Engine up in %.1f s.", msg.took.Seconds())
 		if was := wasDown(m.world.EngineDownAt, msg.at); was != "" && !msg.again {
 			says += " " + was
 		}
-		if fleets := strings.TrimPrefix(rest, ": "); fleets != "" {
+		if fleets := strings.TrimPrefix(rest, ": "); fleets != "" && msg.again {
 			says += " " + fleets + "."
 		}
 		m.engine = engineStart{up: true, told: says}
@@ -189,50 +196,54 @@ func wasDown(from, to time.Time) string {
 }
 
 // engineRows is the first rows of Fleets and of an overview: how the Engine's
-// start ended, and while it is down the row that starts it, sel where that is
-// the selected one, and under it the command it runs and what its being down
-// stops.
+// start ended, and while it is down what that stops, then the row that starts
+// it, sel where that is the selected one. The command it runs is the key bar's.
 func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
-	if m.engine.told != "" && m.engine.reads == "" && (!m.engine.up || m.engineRow() == 0) {
-		rows = m.wrap(m.engine.told, false)
+	told := m.engine.told != "" && m.engine.reads == "" && (!m.engine.up || m.engineRow() == 0)
+	if told {
+		rows = m.says(m.engine.told, false)
 	}
-	switch {
-	case m.engine.doing && (m.engine.again || m.engine.login):
-		return append(rows, m.startingRow())
-	case m.engineRow() == 0:
+	if m.engineRow() == 0 {
+		if m.engine.doing && (m.engine.again || m.engine.login) {
+			rows = append(rows, m.startingRow())
+		}
 		return rows
-	case m.engine.doing:
-		return append(rows, m.startingRow())
 	}
 	label := "Start the Engine"
-	if len(rows) > 0 {
+	if told {
 		label = wordAgain
 	}
-	rows = append(rows, widgets.PanelRow{Text: label, Sel: sel})
-	rows = append(rows, m.typedRows(engineLine())...)
-	return append(rows, m.wrap(m.world.engineDown(), false)...)
+	rows = append(append(rows, m.says(m.world.engineDown(), false)...), widgets.PanelRow{})
+	if m.engine.doing {
+		return append(rows, m.startingRow())
+	}
+	return append(rows, widgets.PanelRow{Text: label, Sel: sel})
 }
 
 // engineDown is what the Engine's being down stops: with agents open every
 // tool call of theirs, and where that was not read, that.
 func (w World) engineDown() string {
-	ended := ""
-	if w.EngineEnded != "" {
-		ended = " " + w.EngineEnded
+	stopped := "The Engine is down."
+	switch at := w.EngineDownAt.Local(); {
+	case !w.EngineDownAt.IsZero() && at.Format(time.DateOnly) == cmp.Or(w.At, time.Now()).Local().Format(time.DateOnly):
+		stopped = "The Engine stopped at " + at.Format("15:04") + "."
+	case !w.EngineDownAt.IsZero():
+		stopped = "The Engine stopped on " + at.Format("2 Jan at 15:04") + "."
+	case w.EngineEnded != "":
+		stopped += " " + w.EngineEnded
 	}
-	if n := w.open(); n > 0 {
-		return "The Engine is down." + ended + " Until it's back, every tool call " + openAgents(n) + " makes is refused and no note reaches them."
+	switch n := w.open(); n {
+	case 0:
+		if w.EngineEnded != "" {
+			return "The Engine isn't running. " + w.EngineEnded + " skein can't tell whether an agent is still open."
+		}
+		return "The Engine isn't running. skein can't tell whether an agent is still open."
+	case 1:
+		return stopped + " 1 agent is still open, but every tool call it makes is refused until it's back."
+	default:
+		return stopped + " " + strconv.Itoa(n) + " agents are still open, but every tool call they make is refused until it's back."
 	}
-	return "The Engine isn't running." + ended + " skein can't tell whether an agent is still open."
-}
-
-// openAgents is n open agents, before a verb of one.
-func openAgents(n int) string {
-	if n == 1 {
-		return "the 1 open agent"
-	}
-	return "any of the " + strconv.Itoa(n) + " open agents"
 }
 
 // counting is whether what runs is still being read.

@@ -26,6 +26,7 @@ type slowStartMsg struct{}
 type worldMsg struct {
 	world  World
 	counts bool
+	once   bool // read between two of the usual readings, so it asks for none after it
 }
 
 // readMsg asks for the counts again.
@@ -42,6 +43,19 @@ func (m *Model) read(counts bool) tea.Cmd {
 		ctx, cancel := context.WithTimeout(parent, readFor)
 		defer cancel()
 		return worldMsg{world: src(ctx, counts), counts: counts}
+	}
+}
+
+// readOnce is one reading more, now, for a world skein itself just changed.
+func (m *Model) readOnce() tea.Cmd {
+	cmd := m.read(true)
+	if cmd == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		msg, ok := cmd().(worldMsg)
+		msg.once = ok
+		return msg
 	}
 }
 
@@ -62,6 +76,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	was, on := m.Fleet(), m.screen
 	cmd := m.update(msg)
 	m.follow()
+	m.sawReady()
 	if was != "" && (m.Fleet() != was || m.quitting) {
 		if mark := m.mark(was); m.quitting && mark != nil {
 			return tea.Sequence(mark, cmd)
@@ -85,6 +100,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 // them, or the next world in a while, and the fleets' warnings beside it.
 func (m *Model) sawWorld(msg worldMsg) tea.Cmd {
 	m.see(msg.world)
+	if msg.once {
+		return m.readWarnings()
+	}
 	if !msg.counts {
 		return tea.Batch(m.read(true), m.readWarnings())
 	}
@@ -137,7 +155,11 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case stopReadMsg, stoppedMsg:
 		return m.stopSaid(msg)
 	case appliedMsg:
-		m.applied(msg.err)
+		return m.applied(msg)
+	case committedMsg:
+		m.committed(msg.err)
+	case placedMsg, toolsMsg, plannedMsg:
+		m.readNewFleet(msg)
 	case tea.PasteMsg:
 		m.paste(msg.Content)
 	case ErrMsg:
@@ -161,7 +183,7 @@ func (m *Model) readAgain() tea.Cmd {
 	case ScreenStart, ScreenAgents:
 		return tea.Batch(m.read(true), m.readRoster())
 	case ScreenStarting:
-		return tea.Batch(m.read(true), m.readRoster(), m.readPlace())
+		return tea.Batch(m.read(true), m.readRoster(), m.readSession())
 	case ScreenAgent:
 		return tea.Batch(m.read(true), m.readAgent())
 	default:
@@ -261,7 +283,7 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 	case keys.OpenMac:
 		return m.openMac()
 	case keys.NewFleet:
-		m.openNewFleet()
+		return m.openNewFleet()
 	case keys.Find:
 		m.startFind()
 	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace, keys.Next, keys.Edit, keys.Home, keys.End, keys.Clear:
@@ -375,8 +397,7 @@ func (m *Model) openOnFleets() tea.Cmd {
 		return m.startEngine()
 	}
 	if m.onNew() {
-		m.openNewFleet()
-		return nil
+		return m.openNewFleet()
 	}
 	if m.onAdd() {
 		m.openAddFleet()

@@ -49,7 +49,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
@@ -62,16 +62,16 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	machine := event.LocalMachine()
 	for {
-		err := client.SeeAgent(ctx, "tidy", machine, "builder", time.Now())
+		err := client.SeeAgent(ctx, "tidy", machine, "builder-1", time.Now())
 		if err == nil {
 			break
 		}
 		if !errors.Is(err, spec.ErrNoAgentState) {
-			t.Fatalf("builder's sign of life: %v\nthe Engine said:\n%s", err, enginetest.Output(env))
+			t.Fatalf("builder-1's sign of life: %v\nthe Engine said:\n%s", err, enginetest.Output(env))
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("no row for builder within 2 minutes of up: the Engine said:\n%s", enginetest.Output(env))
+			t.Fatalf("no row for builder-1 within 2 minutes of up: the Engine said:\n%s", enginetest.Output(env))
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -87,11 +87,11 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	}
 	up := status("the Engine running")
 	for _, a := range up.Agents {
-		if a.Name != "builder" {
+		if a.Name != "builder-1" {
 			continue
 		}
 		if e := a.Engine; e == nil || e.State != spec.AgentRunning || e.Machine != machine || e.Source != "engine" || e.Seen.IsZero() {
-			t.Errorf("builder's Engine row in status: %+v, want running on %s, seen, from the Engine", e, machine)
+			t.Errorf("builder-1's Engine row in status: %+v, want running on %s, seen, from the Engine", e, machine)
 		}
 	}
 	if u := strings.Join(up.Unread, "\n"); strings.Contains(u, "skein-engine") || strings.Contains(u, "Engine") {
@@ -101,8 +101,8 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	enginetest.Stop(t, env)
 	down := status("the Engine stopped")
 	for _, a := range down.Agents {
-		if a.Name == "builder" && a.Engine != nil {
-			t.Errorf("builder's Engine row with the Engine stopped: %+v, want none", a.Engine)
+		if a.Name == "builder-1" && a.Engine != nil {
+			t.Errorf("builder-1's Engine row with the Engine stopped: %+v, want none", a.Engine)
 		}
 	}
 	if u := strings.Join(down.Unread, "\n"); !strings.Contains(u, "Engine") && !strings.Contains(u, "skein-engine") {

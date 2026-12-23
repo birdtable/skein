@@ -24,7 +24,7 @@ func TestBypassAndInboundWarnings(t *testing.T) {
 	if err := os.MkdirAll(agents, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	builder := filepath.Join(agents, "builder.toml")
+	builder := filepath.Join(agents, "builder-1.toml")
 	write := func(path, text string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
@@ -34,7 +34,7 @@ func TestBypassAndInboundWarnings(t *testing.T) {
 	write(builder, "[runtime.claude]\npermission_mode = \"acceptEdits\"\n")
 
 	const bypass = "hub runs in bypassPermissions: no permission prompts"
-	const held = "builder: messages from hub will be held until a person approves"
+	const held = "builder-1: messages from hub will be held until a person approves"
 	for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"doctor"}} {
 		r := run(cmd...)
 		for _, want := range []string{bypass, held} {
@@ -42,8 +42,8 @@ func TestBypassAndInboundWarnings(t *testing.T) {
 				t.Errorf("%s: exit %d, no %q:\n%s", cmd, r.Code, want, r.Out())
 			}
 		}
-		if strings.Contains(r.Out(), "builder runs in bypassPermissions") {
-			t.Errorf("%s names the builder, which prompts:\n%s", cmd, r.Out())
+		if strings.Contains(r.Out(), "builder-1 runs in bypassPermissions") {
+			t.Errorf("%s names the builder-1, which prompts:\n%s", cmd, r.Out())
 		}
 	}
 
@@ -51,7 +51,7 @@ func TestBypassAndInboundWarnings(t *testing.T) {
 	for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"doctor"}} {
 		r := run(cmd...)
 		if !strings.Contains(r.Out(), bypass) || strings.Contains(r.Out(), "will be held") {
-			t.Errorf("%s, the builder accepting: exit %d:\n%s", cmd, r.Code, r.Out())
+			t.Errorf("%s, the builder-1 accepting: exit %d:\n%s", cmd, r.Code, r.Out())
 		}
 	}
 

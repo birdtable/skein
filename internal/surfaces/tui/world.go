@@ -199,12 +199,12 @@ func (w World) engineWord() string {
 const fleetsTab = "Fleets"
 
 // tabs is the tab bar for the tab on: Fleets, then this folder's fleet, the
-// one on and each that needs a person, with its count of what does, in the
-// order Fleets lists them, and how many fleets are left out.
+// one on and each that runs an agent or needs a person, with its count of what
+// does, in the order Fleets lists them, and how many fleets are left out.
 func (w World) tabs(on string) (tabs []widgets.Tab, more int) {
 	tabs = []widgets.Tab{{Name: fleetsTab, On: on == fleetsTab}}
 	for _, f := range w.Fleets {
-		if f.Here || f.Name == on || f.NeedsYou > 0 {
+		if f.Here || f.Name == on || f.NeedsYou > 0 || f.Running > 0 {
 			tabs = append(tabs, widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on})
 		} else {
 			more++

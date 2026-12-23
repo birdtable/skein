@@ -1,5 +1,5 @@
  :● skein  v0.5.0
-  Fleets  │ [acme] +3
+  Fleets  │ [acme]  shop  +2
 ╭─ Start one agent ────────────── 11 not running · room for 3: 3 of 6 running ─╮
 │                                                                              │
 │   Type to filter. The 3 running aren't listed.                               │

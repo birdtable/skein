@@ -91,7 +91,7 @@ func toldTimes(t *testing.T, env map[string]string, run func(...string) string, 
 	deadline := time.Now().Add(2 * time.Minute)
 	for toldLead(t, env, words) < n {
 		if time.Now().After(deadline) {
-			t.Fatalf("builder's context climbed past its warning and its lead was not told %d times; lead's inbox: %s\nbuilder inbox: %s\nledger: %s\nstatus:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Inbox(t, env, "tidy", "builder"), enginetest.Ledger(t, env, "tidy"), run("fleet", "show"))
+			t.Fatalf("builder-1's context climbed past its warning and its lead was not told %d times; lead's inbox: %s\nbuilder inbox: %s\nledger: %s\nstatus:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Inbox(t, env, "tidy", "builder-1"), enginetest.Ledger(t, env, "tidy"), run("fleet", "show"))
 		}
 		pauseFor(t, 3*time.Second)
 	}
@@ -125,15 +125,15 @@ func fullAutoContext(t *testing.T) {
 	status := func(args ...string) string { return run(args...).Out() }
 	// the builder kind's limit is 300k tokens, warned at the default share of it
 	const limit = 300_000
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
-	cwd := filepath.Join(agents, "builder")
+	cwd := filepath.Join(agents, "builder-1")
 	// 60%, 75%, then 90% of the limit: past the warning
-	climbOf(t, env, "tidy", "builder", cwd, limit*6/10, limit*75/100, limit*9/10)
+	climbOf(t, env, "tidy", "builder-1", cwd, limit*6/10, limit*75/100, limit*9/10)
 	keptByTheEngine(t, dir, env, run)
 	// the builder's plugin is firing: its session has a hook event, so the round has no silent hook to tell
-	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Session: launchedSession(t, env, "tidy", "builder"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
+	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder-1", Session: launchedSession(t, env, "tidy", "builder-1"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)
 	if err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).PutEvent(t.Context(), e, nil); err != nil {
 		t.Fatal(err)
@@ -155,11 +155,11 @@ func fullAutoContext(t *testing.T) {
 	// the climb is one episode: three more rounds tell no one again
 	afterRounds(t, env, 3, func() {})
 	if n := told(); n != 1 {
-		t.Errorf("the lead was told %d warnings of builder's one climb, want 1:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
+		t.Errorf("the lead was told %d warnings of builder-1's one climb, want 1:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
 	}
 
 	// compacted to 20%, then past the warning again: a second climb, told again
-	climbOf(t, env, "tidy", "builder", cwd, limit*6/10, limit*75/100, limit*9/10, limit*2/10, limit*9/10)
+	climbOf(t, env, "tidy", "builder-1", cwd, limit*6/10, limit*75/100, limit*9/10, limit*2/10, limit*9/10)
 	toldTimes(t, env, status, words, 2)
 
 	// compacted, then past the warning for more of the file than a read back holds, written
@@ -174,7 +174,7 @@ func fullAutoContext(t *testing.T) {
 	const step = 200 * time.Microsecond
 	// its crossing two seconds or more after the second climb's: the warning's key is to the second
 	pauseFor(t, time.Duration(len(over))*step+2*time.Second)
-	long := repliesOf(t, env, "tidy", "builder", cwd)
+	long := repliesOf(t, env, "tidy", "builder-1", cwd)
 	long.step = step
 	long.write(t, over...)
 	if st, err := os.Stat(long.path); err != nil || st.Size() <= transcript.MaxTail {
@@ -189,6 +189,6 @@ func fullAutoContext(t *testing.T) {
 		more.from += len(goesOn)
 	})
 	if n := told(); n != 3 {
-		t.Errorf("the lead was told %d warnings of builder's three climbs, want 3: a climb past MaxTail was told again as the file grew:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
+		t.Errorf("the lead was told %d warnings of builder-1's three climbs, want 3: a climb past MaxTail was told again as the file grew:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
 	}
 }

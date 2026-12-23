@@ -5,8 +5,8 @@
 │ What setting up acme will write                                            │
 │                                                                            │
 │   skein.toml        at the folder's top: one agent, builder-1              │
-│   .claude plugin    skein's plugin for Claude, in the folder               │
-│   Claude's trust    ~/Code/acme marked trusted, so no dialog waits         │
+│   .claude plugin    skein's plugin for Claude, on this computer            │
+│   Claude's trust    each agent's folder, as it starts                      │
 │                                                                            │
 │▌› Set it up                                                                │
 │   Back                                                                     │

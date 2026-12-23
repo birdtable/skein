@@ -37,11 +37,11 @@ func fullAutoLimit(t *testing.T) {
 	}
 	retries, gap := m.Notify.RetryCount(), m.Notify.RetryGapDuration()
 	leadFleet(t, dir, env, run, "", "every = \"10s\"\n")
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
-	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
-	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
+	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder-1")}
+	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
 	maps.Copy(hook, env)
 	failed := func(why string) {
 		t.Helper()
@@ -54,8 +54,8 @@ func fullAutoLimit(t *testing.T) {
 		t.Helper()
 		for end := time.Now().Add(within); !ok(); {
 			if time.Now().After(end) {
-				t.Fatalf("%s: not within %s; builder's inbox: %s\nlead's inbox: %s\nstatus:\n%s", what, within,
-					enginetest.Inbox(t, env, "tidy", "builder"), enginetest.Inbox(t, env, "tidy", "lead"), run("fleet", "show").Out())
+				t.Fatalf("%s: not within %s; builder-1's inbox: %s\nlead's inbox: %s\nstatus:\n%s", what, within,
+					enginetest.Inbox(t, env, "tidy", "builder-1"), enginetest.Inbox(t, env, "tidy", "lead"), run("fleet", "show").Out())
 			}
 			select {
 			case <-t.Context().Done():
@@ -71,7 +71,7 @@ func fullAutoLimit(t *testing.T) {
 		failed("server_error")
 		want := "continue: your last turn ended on server_error"
 		until("skein's continue of failed turn "+string(rune('0'+i)), gap+2*time.Minute, func() bool {
-			return strings.Count(enginetest.Inbox(t, env, "tidy", "builder"), want) >= i
+			return strings.Count(enginetest.Inbox(t, env, "tidy", "builder-1"), want) >= i
 		})
 	}
 	// one more, and the lead is told, and builder continued no more
@@ -79,13 +79,13 @@ func fullAutoLimit(t *testing.T) {
 	until("the lead told of a run of failed turns", gap+2*time.Minute, func() bool {
 		return strings.Contains(enginetest.Inbox(t, env, "tidy", "lead"), "continues no more")
 	})
-	if got := strings.Count(enginetest.Inbox(t, env, "tidy", "builder"), "continue: your last turn ended"); got != retries {
-		t.Errorf("builder was continued %d times, want turn_retries, %d", got, retries)
+	if got := strings.Count(enginetest.Inbox(t, env, "tidy", "builder-1"), "continue: your last turn ended"); got != retries {
+		t.Errorf("builder-1 was continued %d times, want turn_retries, %d", got, retries)
 	}
 
 	// the account's limit ends a turn: limited until the full window resets
 	failed("rate_limit")
-	until("status shows builder limited until its reset", 2*time.Minute, func() bool {
+	until("status shows builder-1 limited until its reset", 2*time.Minute, func() bool {
 		return strings.Contains(run("fleet", "show").Out(), "limit, until ")
 	})
 }

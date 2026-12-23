@@ -62,7 +62,7 @@ func TestTheFrame(t *testing.T) {
 	if !strings.HasPrefix(lines[0], " :● skein  v0.5.0") || strings.Contains(lines[0], "Engine") {
 		t.Errorf("the brand line is %q, not the mark, the name and the version with no Engine while it is up", lines[0])
 	}
-	if want := " [Fleets] │  acme  +3"; lines[1] != want {
+	if want := " [Fleets] │  acme   shop  +2"; lines[1] != want {
 		t.Errorf("the tabs are %q, not %q", lines[1], want)
 	}
 	if !strings.HasPrefix(lines[2], "╭─ Fleets ─") || !strings.HasPrefix(lines[len(lines)-2], "╰─") {

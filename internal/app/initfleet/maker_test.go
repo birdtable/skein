@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,19 +27,25 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := Maker{Home: home}
-	if lines, err := m.Plan("~/acme", 2); err != nil || len(lines) != 5 || !strings.HasSuffix(lines[0], "run in tmux, at most 2 at once") || !strings.Contains(lines[2], `"me/acme", which stands in for yours`) {
-		t.Fatalf("the plan is %q, %v", lines, err)
+	lines, err := m.Plan(t.Context(), Ask{Dir: "~/acme", Setup: 1})
+	if want := []Line{
+		{"skein.toml", "at the folder's top: 4 agents, a lead, 2 builders and e2e"},
+		{".claude plugin", "skein's plugin for Claude, on this computer"},
+		{"Claude's trust", "each agent's folder, as it starts"},
+		{"the repo", "me/acme stands in for yours: no origin was read here"},
+	}; err != nil || !slices.Equal(lines, want) {
+		t.Fatalf("the plan is %q, %v, not %q", lines, err, want)
 	}
-	if lines, _ := m.Plan("~/acme", 2); len(lines) == 5 && (!strings.Contains(lines[3], "skein fleet init") || !strings.Contains(lines[3], "plugin") || !strings.Contains(lines[4], "trust") || !strings.Contains(lines[4], "skein fleet start")) {
-		t.Errorf("the plugin or the folders' trust is not said with the command that writes it: %q", lines[3:])
+	if lines, err := m.Plan(t.Context(), Ask{Dir: "~/acme"}); err != nil || lines[0].What != "at the folder's top: one agent, builder-1" {
+		t.Errorf("a fleet of one is planned as %q, %v", lines, err)
 	}
-	if name, shown, err := m.Check("~/acme"); err != nil || name != "acme" || shown != "~/acme" {
+	if name, shown, err := m.Check(Ask{Dir: "~/acme"}); err != nil || name != "acme" || shown != "~/acme" {
 		t.Errorf("~/acme is %q at %q, %v", name, shown, err)
 	}
-	if err := m.Apply(t.Context(), "~/acme", 2); err != nil {
+	if _, err := m.Apply(t.Context(), Ask{Dir: "~/acme", Setup: 1}); err != nil {
 		t.Fatal(err)
 	}
-	want, err := Make(Options{Dir: isolate.TempDir(t), Project: "acme", Pin: DefaultPin, Team: 2})
+	want, err := Make(Options{Dir: isolate.TempDir(t), Project: "acme", Pin: DefaultPin, Team: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,10 +56,10 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 		t.Fatal(err)
 	}
 	for typed, want := range map[string]error{"~/gone": errNoFolder, "~/acme/" + formation.FileName: errFile, "~/acme": errTaken, "~/2048-game": errName} {
-		if _, _, err := m.Check(typed); !errors.Is(err, want) {
+		if _, _, err := m.Check(Ask{Dir: typed}); !errors.Is(err, want) {
 			t.Errorf("%s is refused with %v, not %v", typed, err, want)
 		}
-		if _, err := m.Plan(typed, 1); !errors.Is(err, want) {
+		if _, err := m.Plan(t.Context(), Ask{Dir: typed}); !errors.Is(err, want) {
 			t.Errorf("%s is planned in, or refused with %v, not %v", typed, err, want)
 		}
 	}
@@ -73,7 +80,7 @@ func TestTheMakerAddsAFleetThatIsThere(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := (Maker{Home: home}).Apply(t.Context(), "~/acme", 2); err != nil {
+	if _, err := (Maker{Home: home}).Apply(t.Context(), Ask{Dir: "~/acme", Setup: 1}); err != nil {
 		t.Fatal(err)
 	}
 	roster := filepath.Join(home, "acme", formation.FileName)
@@ -136,7 +143,7 @@ func TestTheMakerReadiesTheMachineOnceTheFleetIsWritten(t *testing.T) {
 		asked = roster
 		return errors.New("the Engine is down")
 	}}
-	err := m.Apply(t.Context(), dir, 1)
+	_, err := m.Apply(t.Context(), Ask{Dir: dir})
 	if asked != filepath.Join(dir, formation.FileName) {
 		t.Errorf("the machine is readied for %q", asked)
 	}
@@ -156,11 +163,11 @@ func TestTheMakerTakesAQuotedFolder(t *testing.T) {
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if name, _, err := (Maker{}).Check(`"` + dir + `"`); err != nil || name != "acme" {
+	if name, _, err := (Maker{}).Check(Ask{Dir: `"` + dir + `"`}); err != nil || name != "acme" {
 		t.Errorf("the quoted folder is %q, %v", name, err)
 	}
 	for _, bad := range []string{`"` + dir, dir + `-?`} {
-		if _, _, err := (Maker{}).Check(bad); !errors.Is(err, errNoFolder) {
+		if _, _, err := (Maker{}).Check(Ask{Dir: bad}); !errors.Is(err, errNoFolder) {
 			t.Errorf("%s: %v, not that there is no such folder", bad, err)
 		}
 	}
@@ -182,7 +189,7 @@ func TestTheMakerFindsThisFoldersFleet(t *testing.T) { //nolint:paralleltest // 
 	if name, ok := m.Here(); ok {
 		t.Errorf("an empty folder holds the fleet %q", name)
 	}
-	if err := m.Apply(t.Context(), dir, 2); err != nil {
+	if _, err := m.Apply(t.Context(), Ask{Dir: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if name, ok := m.Here(); !ok || name != "acme" {

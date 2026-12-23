@@ -29,8 +29,8 @@ import (
 func TestTrustNoDamageStartStop(t *testing.T) {
 	t.Parallel()
 	env, run, agents := startMachine(t)
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add hub: exit %d:\n%s", r.Code, r.Out())
@@ -63,28 +63,28 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 		t.Errorf("up --apply: exit %d, want the cap's reason:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
-		t.Fatalf("%d sessions started, want builder's alone: the cap let hub through:\n%s", n, calls(t, env))
+		t.Fatalf("%d sessions started, want builder-1's alone: the cap let hub through:\n%s", n, calls(t, env))
 	}
 	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || !strings.HasPrefix(l.Reason, "cap 1 reached") || !strings.Contains(r.Out(), l.Reason) {
 		t.Errorf("the ledger's queued line for hub: %+v (found %v), want a reason led by \"cap 1 reached\" and the one up said", l, ok)
 	}
 
 	// the stop: refused over a commit no remote has, naming what is unsaved
-	builder := filepath.Join(agents, "builder")
+	builder := filepath.Join(agents, "builder-1")
 	gittest.Write(t, builder, map[string]string{"work.txt": "a day's work\n"})
 	gittest.Commit(t, builder, "work no remote has")
 	const unsaved = "1 commit on master not pushed"
 	done := clitest.ClaudeHooks(t, env, "tidy")
-	r = run("agent", "stop", "builder", "--apply", "--wait", "20s")
+	r = run("agent", "stop", "builder-1", "--apply", "--wait", "20s")
 	done()
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder   not stopped: unsaved work\n            "+unsaved+"\n") {
-		t.Errorf("stop builder --apply: exit %d, want refused naming %q:\n%s", r.Code, unsaved, r.Out())
+	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder-1   not stopped: unsaved work\n              "+unsaved+"\n") {
+		t.Errorf("stop builder-1 --apply: exit %d, want refused naming %q:\n%s", r.Code, unsaved, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {
 		t.Errorf("a refused stop closed the session:\n%s", calls(t, env))
 	}
-	if l, ok := ledgerLine(t, env, "builder", "refused stop"); !ok || l.Reason != "refused stop: "+unsaved {
-		t.Errorf("the ledger's refused stop for builder: %+v (found %v), want the reason %q", l, ok, "refused stop: "+unsaved)
+	if l, ok := ledgerLine(t, env, "builder-1", "refused stop"); !ok || l.Reason != "refused stop: "+unsaved {
+		t.Errorf("the ledger's refused stop for builder-1: %+v (found %v), want the reason %q", l, ok, "refused stop: "+unsaved)
 	}
 }
 

@@ -243,7 +243,7 @@ func (m *Model) did(msg didMsg) tea.Cmd {
 		r.told = append(r.told, toldStep{markFailed, r.agent + " didn't start: " + d.Says})
 		r.retry = true
 	}
-	return tea.Batch(m.read(true), m.readRoster(), m.readPlace())
+	return tea.Batch(m.read(true), m.readRoster(), m.readSession())
 }
 
 // steps is what ↵ does on the offer's selected row, the pause then the start,
@@ -308,9 +308,9 @@ func (m *Model) choose() tea.Cmd {
 	return m.do(m.steps()[0])
 }
 
-// readPlace reads where the session of the agent started is, for the row that
+// readSession reads where the session of the agent started is, for the row that
 // talks to it.
-func (m *Model) readPlace() tea.Cmd {
+func (m *Model) readSession() tea.Cmd {
 	src, ctx, fleet, name := m.agentSrc, m.ctx, m.run.fleet, m.run.agent
 	if _, can := m.hand.(Enterer); !can || src == nil || ctx == nil || !m.run.sent || m.run.in != "" {
 		return nil

@@ -22,13 +22,13 @@ func notUp(t *testing.T) (env, agent map[string]string, state string, hook func(
 	dir, env, _ := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
 	writtenFleet(t, dir, "tidy", "me/tidy")
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
+	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
 	pushed(t, folder)
 	state = filepath.Join(env["XDG_STATE_HOME"], "skein")
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	agent = map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
+	agent = map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	return env, agent, state, func(env map[string]string, event, stdin string) clitest.Result {
 		t.Helper()

@@ -133,7 +133,7 @@ func TestNoRosterNamedEndsNotReadyWithoutATerminalOrInAnAgentsSession(t *testing
 		enginetest.Register(t, env, name, filepath.Join(in, "skein.toml"))
 	}
 	agent := maps.Clone(env)
-	agent["SKEIN_AGENT"] = "builder"
+	agent["SKEIN_AGENT"] = "builder-1"
 	for why, e := range map[string]map[string]string{"no terminal": env, "an agent's session": agent} {
 		r := clitest.RunStdin(t, away, e, "", "fleet", "show")
 		if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "skein fleet show --fleet more\n") || !strings.Contains(r.Out(), "skein fleet show --fleet tidy\n") {

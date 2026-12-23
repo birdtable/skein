@@ -30,12 +30,12 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 	t.Parallel()
 	dir, env, run := oneBuilder(t)
 	roomForTwo(t, filepath.Join(dir, "skein.toml"))
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
-		t.Fatalf("start builder --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+		t.Fatalf("start builder-1 --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	session := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""}
+	session := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
 	maps.Copy(session, env)
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
+	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
 	const sid = `"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","cwd":"` // the session builder's start launched
 	for _, ev := range []struct{ name, payload string }{
 		{"SessionStart", `{` + sid + folder + `","source":"startup"}`},
@@ -51,8 +51,8 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 	}
 	// the stop holds builder down before it asks; the fake session never
 	// stands down, so the wait ends not ready, and the hold stays
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "1s"); !strings.Contains(r.Out(), "is held") {
-		t.Errorf("stop builder --apply: exit %d, want it held:\n%s", r.Code, r.Out())
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "1s"); !strings.Contains(r.Out(), "is held") {
+		t.Errorf("stop builder-1 --apply: exit %d, want it held:\n%s", r.Code, r.Out())
 	}
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
 	for _, rel := range notTheDatabases(t, state) {

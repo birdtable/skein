@@ -44,7 +44,11 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		return slices.Concat(spaced(m.leftRows(), m.stoppedRows(stop)), top, acts)
 	}
 	if m.world.resting(f) && !m.engine.doing {
-		return slices.Concat([]widgets.PanelRow{{}}, spaced(m.leftRows(), since, m.restingRows(f)), top, acts)
+		rows := slices.Concat(spaced(m.leftRows(), since, m.restingRows(f)), top, acts)
+		if m.readyRows(f) == nil {
+			return append([]widgets.PanelRow{{}}, rows...)
+		}
+		return rows
 	}
 	found, about := m.aboutFleet(f)
 	if stop != nil {

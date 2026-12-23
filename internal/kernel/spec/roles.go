@@ -1,5 +1,7 @@
 package spec
 
+import "context"
+
 // A launcher's optional roles through a wrapper: app/edges
 // wraps each launcher so its calls are recorded, and the wrapper carries
 // only Launcher's methods. A role (Router, WorkspaceProvider, Mover and
@@ -70,4 +72,20 @@ func LeftOpen(l Launcher, project, agent string) []string {
 // workspaces with no live terminal) is not one, and is asked twice.
 type OneAsker interface { //nolint:iface // a role: tmux and the fake implement it and the round asks RoleOf for it, outside spec
 	ListsAsOne()
+}
+
+// A Found is a launcher's program as it was looked for on this computer: Here
+// is Unread where the look failed, never No (R5), and Version is "" where it
+// was not asked or not said.
+type Found struct {
+	// Name is the program's, as a person writes it.
+	Name    string
+	Here    Tri
+	Version string
+}
+
+// A Finder is a launcher that can say whether its program is here, starting
+// no session and changing nothing.
+type Finder interface { //nolint:iface // a launcher role: tmux and Superset fill it, and New fleet asks it through RoleOf, outside spec
+	Find(ctx context.Context) Found
 }

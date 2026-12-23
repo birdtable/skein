@@ -58,7 +58,7 @@ func TestSkeinRunsFromAnyFolderOnANamedProject(t *testing.T) {
 		t.Fatalf("init other: exit %d:\n%s", r.Code, r.Out())
 	}
 	enginetest.Register(t, env, "other", filepath.Join(other, "skein.toml"))
-	for _, args := range [][]string{{"fleet", "show"}, {"agent", "stop", "builder", "--dry-run"}, {"agent", "send", "builder", "hello", "--dry-run"}} {
+	for _, args := range [][]string{{"fleet", "show"}, {"agent", "stop", "builder-1", "--dry-run"}, {"agent", "send", "builder-1", "hello", "--dry-run"}} {
 		r := from(nil, args...)
 		typed := strings.Join(args, " ")
 		if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "skein "+typed+" --fleet tidy") || !strings.Contains(r.Out(), "SKEIN_FLEET=other skein "+typed) || strings.Contains(r.Out(), " cd ") {
@@ -110,7 +110,7 @@ func mergeEnv(a, b map[string]string) map[string]string {
 // past the roster to the project SKEIN_FLEET names.
 func skillCommandsReach(t *testing.T, from func(map[string]string, ...string) clitest.Result) {
 	t.Helper()
-	for _, args := range [][]string{{"fleet", "show"}, {"agent", "send", "builder", "hello", "--dry-run"}, {"agent", "pause", "builder", "--dry-run"}, {"agent", "stop", "builder", "--dry-run"}} {
+	for _, args := range [][]string{{"fleet", "show"}, {"agent", "send", "builder-1", "hello", "--dry-run"}, {"agent", "pause", "builder-1", "--dry-run"}, {"agent", "stop", "builder-1", "--dry-run"}} {
 		if r := from(map[string]string{"SKEIN_FLEET": "tidy"}, args...); strings.Contains(r.Out(), "no skein.toml") || r.Code == ending.Code(ending.NotReady) {
 			t.Errorf("%v from a folder with SKEIN_FLEET=tidy: exit %d:\n%s", args, r.Code, r.Out())
 		}

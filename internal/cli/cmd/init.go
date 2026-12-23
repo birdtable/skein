@@ -3,6 +3,7 @@ package cmd
 // init, a starter skein.toml and run log for a simple project.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -132,7 +133,7 @@ func AskInit(a InitAsker, o InitOptions, given func(flag string) bool) ([][2]str
 		set = append(set, [2]string{initProject, got})
 	}
 	if !given(initRepo) {
-		got, ok := a.AskForText("The repo", "owner/name, the one its agents work in", "me/"+project, initfleet.CheckRepo)
+		got, ok := a.AskForText("The repo", "owner/name, the one its agents work in", cmp.Or(o.Repo, "me/"+project), initfleet.CheckRepo)
 		if !ok {
 			return nil, false
 		}

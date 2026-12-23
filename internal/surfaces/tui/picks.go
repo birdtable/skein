@@ -39,6 +39,9 @@ func (m *Model) picks() []pick {
 // offersNew is whether Fleets has the rows that make a new fleet and add one: under the
 // fleets it lists, or where it has read that there are none.
 func (m *Model) offersNew() bool {
+	if len(m.world.Fleets) > 0 && m.aboutEngine() {
+		return false // n makes one all the same
+	}
 	return m.maker != nil && m.world.Unread == "" && (len(m.world.Fleets) > 0 || m.world.Counted || m.src == nil)
 }
 

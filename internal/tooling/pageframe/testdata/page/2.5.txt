@@ -7,7 +7,7 @@
 │   ✓ skein.toml            builder-1                                        │
 │   ✓ run log               docs/runs/                                       │
 │   ✓ this computer         skein's plugin for Claude · the Engine           │
-│   ✓ 1 agent's folder      made, and trusted by Claude                      │
+│   · 1 agent's folder      made and trusted when it starts                  │
 │   ! skein.toml            not committed yet                                │
 │                                                                            │
 │▌› Commit it on main             one commit, nothing pushed                 │

@@ -26,10 +26,10 @@ func TestInitRefusesARepoThatIsNotOwnerName(t *testing.T) {
 		code                int
 		says                string
 	}{
-		{"no slash", "tidy", "tidy", ending.Code(ending.Usage), `agent builder repo "tidy" is not owner/name`},
-		{"two slashes", "tidy", "me/tidy/x", ending.Code(ending.Usage), `agent builder repo "me/tidy/x" is not owner/name`},
-		{"a dot-dot", "tidy", "me/..", ending.Code(ending.Usage), `agent builder repo "me/.." is not owner/name`},
-		{"no owner", "tidy", "/tidy", ending.Code(ending.Usage), `agent builder repo "/tidy" is not owner/name`},
+		{"no slash", "tidy", "tidy", ending.Code(ending.Usage), `agent builder-1 repo "tidy" is not owner/name`},
+		{"two slashes", "tidy", "me/tidy/x", ending.Code(ending.Usage), `agent builder-1 repo "me/tidy/x" is not owner/name`},
+		{"a dot-dot", "tidy", "me/..", ending.Code(ending.Usage), `agent builder-1 repo "me/.." is not owner/name`},
+		{"no owner", "tidy", "/tidy", ending.Code(ending.Usage), `agent builder-1 repo "/tidy" is not owner/name`},
 		{"a project that is no name", "Bad", "me/bad", ending.Code(ending.Usage), `fleet "Bad" is not a name`},
 		{"owner/name", "tidy", "me/tidy", 0, "wrote skein.toml"},
 	} {

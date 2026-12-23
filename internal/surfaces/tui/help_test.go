@@ -21,7 +21,7 @@ func TestHelpListsTheKeysOfItsScreen(t *testing.T) {
 	}{
 		{"Fleets", nil, []string{"find an agent", "move down", "the tab after", "close help"}},
 		{"acme's overview", []string{"right"}, []string{"find an agent", "the tab after", "close help, then fleets"}},
-		{"a new fleet's first step", []string{"n"}, []string{"edit the folder", "next", "close help, then back"}},
+		{"a new fleet's first step", []string{"n"}, []string{"edit the field", "next", "close help, then back"}},
 	} {
 		f := uitest.Run(uitest.ModelScreen(fleetsModel(findFleets()).Making(&fakeMaker{dir: "/acme"})), 80, 24, append(c.open, "?")...).Frame
 		for _, w := range c.want {

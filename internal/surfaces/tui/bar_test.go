@@ -33,7 +33,7 @@ func TestTheKeyBarKeepsItsKeysOverTheCommand(t *testing.T) {
 		{"Fleets at 62", 62, nil, []string{"↵  open", "/  find", "q  quit"}, true},
 		{"Fleets at 160", 160, nil, []string{"↑↓  move", "n  new fleet", "$ skein fleet"}, true},
 		{"an overview at 62", 62, []string{"enter"}, []string{"esc  fleets", "↵  start …", "/  find", "q  quit"}, false},
-		{"the plan at 62", 62, []string{"n", "enter", "enter"}, []string{"↵  write it", "esc  back", "q  quit"}, false},
+		{"the plan at 62", 62, []string{"n", "enter", "enter"}, []string{"↵  set up", "esc  back"}, true},
 	} {
 		got := foot(c.width, c.press...)
 		for _, k := range c.want {

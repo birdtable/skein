@@ -21,7 +21,7 @@ func TestAdoptClosedResumesTheTranscriptByItsPath(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -41,7 +41,7 @@ func TestAdoptClosedResumesTheTranscriptByItsPath(t *testing.T) {
 	if r := run("agent", "import", id, "--as", "builder", "--closed", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); !strings.Contains(c, "--resume "+old) {

@@ -1,6 +1,7 @@
 package initfleet
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +11,6 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -21,6 +21,7 @@ var (
 	errTaken    = errors.New("this folder already has a " + formation.FileName + ": Add a fleet takes it as it is")
 	errNoRoster = errors.New("this folder has no " + formation.FileName + ": New fleet writes one")
 	errName     = errors.New("the folder's name becomes the fleet's name, and it must start with a letter, a to z")
+	errTyped    = errors.New("a fleet's name is lower case letters, digits and hyphens, and starts with a letter")
 )
 
 // Maker is the app's new fleet: init's own plan and its one writer, shown as
@@ -35,6 +36,15 @@ type Maker struct {
 	// Ready makes this machine ready for the fleet whose roster is at the
 	// path given, as skein fleet init does in its folder.
 	Ready func(ctx context.Context, roster string) error
+	// RepoAt reads the git repo dir is in; nil reads none.
+	RepoAt func(ctx context.Context, dir string) Repo
+	// RosterOf is the skein.toml of the fleet here called name; nil knows none.
+	RosterOf func(name string) (string, error)
+	// Look looks for the agents' program and the launchers here; nil looks
+	// for none.
+	Look func(ctx context.Context) (agent Tool, launchers []Tool)
+	// Commits makes the one commit a person may ask for; nil offers none.
+	Commits *Commits
 }
 
 // Dir is the folder a new fleet starts in: the current one.
@@ -56,47 +66,65 @@ func (m Maker) Here() (string, bool) {
 	return f.Project, true
 }
 
-// Teams are who each team holds, in the order --team numbers them.
-func (Maker) Teams() []string {
-	var out []string
-	for _, t := range Teams() {
-		out = append(out, plainTeam(t[1]))
+// Repo is the git repo the folder typed is in.
+func (m Maker) Repo(ctx context.Context, dir string) Repo {
+	dir, err := m.folder(dir)
+	if err != nil || m.RepoAt == nil {
+		return Repo{}
 	}
-	return out
+	r := m.RepoAt(ctx, dir)
+	r.Top = paths.Dirs{Home: m.Home}.Tilde(r.Top)
+	return r
 }
 
-// plainTeam is a team in words a person new to skein knows: e2e is an agent's
-// name.
-func plainTeam(team string) string {
-	return strings.ReplaceAll(team, "e2e", "a tester called e2e")
+// Tools are the agents' program and the launchers this computer has, on one
+// line, "" where nothing looks.
+func (m Maker) Tools(ctx context.Context) string {
+	if m.Look == nil {
+		return ""
+	}
+	return ToolWords(m.Look(ctx))
 }
 
-// Check is the name a fleet in dir takes and dir from ~, or why none can live
-// there: a file, a folder that is not there, since init makes none, one with a
+// Check is the name the fleet asked for takes and its folder from ~, or why
+// none can live there: a file, a folder that is not there, since init makes none, one with a
 // fleet already, or one whose name no fleet can take.
-func (m Maker) Check(dir string) (name, shown string, err error) {
-	p, err := m.plan(dir, 1)
+func (m Maker) Check(a Ask) (name, shown string, err error) {
+	p, err := m.plan(a, "")
 	if err != nil {
 		return "", "", err
 	}
-	dir = p.Dir
-	return ProjectOf(dir), paths.Dirs{Home: m.Home}.Tilde(dir), nil
+	return cmp.Or(a.Name, ProjectOf(p.Dir)), paths.Dirs{Home: m.Home}.Tilde(p.Dir), nil
 }
 
-// Plan is what Apply would write for the team (1-based index into Teams),
-// each file under dir, refused where Check refuses dir.
-func (m Maker) Plan(dir string, team int) ([]string, error) {
-	p, err := m.plan(dir, team)
+// Plan is what Apply would write for a, a line for each, refused where Check
+// refuses it. Another line says so where its repo is a stand-in, since the
+// folder has no origin to take it from.
+func (m Maker) Plan(ctx context.Context, a Ask) ([]Line, error) {
+	repo := m.origin(ctx, a)
+	p, left, err := m.asked(a, repo)
 	if err != nil {
 		return nil, err
 	}
-	return []string{
-		fmt.Sprintf("%s  %s, run in %s, at most %d at once", formation.FileName, plainTeam(p.Agents), p.Launcher, p.Cap),
-		p.Runlog + "  the run log",
-		fmt.Sprintf("Its agents work in the repo %q, which stands in for yours: put your repo's owner/name in %s before you start it.", p.Repo, formation.FileName),
-		"And on this computer, by " + names.Tool + " " + names.Init + ", which the app runs: skein's plugin where it is missing, and the fleet in skein's own list.",
-		"Not written here: Claude's trust for the folders its agents work in. " + names.Expand(names.Tool+" {up}") + " writes that, before each agent starts.",
-	}, nil
+	lines := []Line{{formation.FileName, "at the folder's top: " + p.Who}}
+	if n := len(p.Kinds); n > 0 {
+		what := fmt.Sprintf("%d files, as %s has them", n, a.From)
+		if n == 1 {
+			what = "1 file, as " + a.From + " has it"
+		}
+		lines = append(lines, Line{kindsDir + "/", what})
+	}
+	lines = append(lines, []Line{
+		{".claude plugin", "skein's plugin for Claude, on this computer"},
+		{"Claude's trust", "each agent's folder, as it starts"},
+	}...)
+	if len(left) > 0 {
+		lines = append(lines, Line{"left out", a.From + "'s own " + strings.Join(left, ", ")})
+	}
+	if repo == "" {
+		lines = append(lines, Line{"the repo", p.Repo + " stands in for yours: no origin was read here"})
+	}
+	return lines, nil
 }
 
 // Found is the name of the fleet whose skein.toml is in dir and dir from ~, or
@@ -150,25 +178,48 @@ func (m Maker) roster(typed string) (dir, roster string, err error) {
 	return dir, roster, nil
 }
 
-func (m Maker) plan(dir string, team int) (Plan, error) {
-	dir, err := m.folder(dir)
+// plan is init's plan for a, its agents working in repo, "" for the name that
+// stands in for one.
+func (m Maker) plan(a Ask, repo string) (Plan, error) {
+	dir, err := m.folder(a.Dir)
 	if err != nil {
 		return Plan{}, err
 	}
-	p, err := Make(Options{Dir: dir, Team: team, Pin: DefaultPin})
+	p, err := Make(Options{Dir: dir, Project: a.Name, Repo: repo, Team: m.team(a), Pin: DefaultPin})
 	if fail := (*Failure)(nil); errors.As(err, &fail) {
 		switch fail.Kind {
 		case FailExists:
 			return p, errTaken
-		case FailCheck: // the folder's name is all of the starter that varies here
+		case FailCheck: // the name is all of the starter that varies here
+			if a.Name != "" {
+				return p, errTyped
+			}
 			return p, errName
 		case FailDir, FailRead, FailTeam:
 		}
 	}
 	if err == nil && m.Free != nil {
-		err = m.Free(ProjectOf(p.Dir), p.Toml)
+		err = m.Free(cmp.Or(a.Name, ProjectOf(p.Dir)), p.Toml)
 	}
 	return p, err
+}
+
+// origin is the repo the agents asked for work in: the folder's origin, "" where
+// none was read as owner/name.
+func (m Maker) origin(ctx context.Context, a Ask) string {
+	if o := m.Repo(ctx, a.Dir).Origin; formation.IsRepo(o) {
+		return o
+	}
+	return ""
+}
+
+// asked is the plan for a, its setup another fleet's where a names one, and then
+// what of that fleet's own it leaves out.
+func (m Maker) asked(a Ask, repo string) (p Plan, left []string, err error) {
+	if p, err = m.plan(a, repo); err != nil || a.From == "" {
+		return p, nil, err
+	}
+	return m.copied(p, cmp.Or(a.Name, ProjectOf(p.Dir)), a.From)
 }
 
 // notInNames is what no Windows name holds: a path with one of these that
@@ -206,17 +257,25 @@ func (m Maker) folder(dir string) (string, error) {
 }
 
 // Apply writes the plan, and nothing before it, then makes this machine ready
-// for the fleet. A failure of the second leaves the fleet written, and says so.
-func (m Maker) Apply(ctx context.Context, dir string, team int) error {
-	p, err := m.plan(dir, team)
+// for the fleet, and says what is there now. A failure of the second leaves the
+// fleet written, and says so.
+func (m Maker) Apply(ctx context.Context, a Ask) (Made, error) {
+	p, _, err := m.asked(a, m.origin(ctx, a))
 	if err != nil {
-		return err
+		return Made{}, err
 	}
-	if err := p.Apply(); err != nil || m.Ready == nil {
-		return err
+	made, err := m.before(ctx, p)
+	if err != nil {
+		return Made{}, err
 	}
-	if err := m.Ready(ctx, p.Toml); err != nil {
-		return fmt.Errorf("the fleet is written, but this computer isn't set up for it (%w). Run skein fleet init in %s", err, dir)
+	if err := p.Apply(); err != nil {
+		return Made{}, err
 	}
-	return nil
+	if m.Ready != nil {
+		if err := m.Ready(ctx, p.Toml); err != nil {
+			return Made{}, fmt.Errorf("the fleet is written, but this computer isn't set up for it (%w). Run skein fleet init in %s", err, p.Dir)
+		}
+	}
+	made.Branch, made.No = m.whyNot(ctx, made)
+	return made, nil
 }

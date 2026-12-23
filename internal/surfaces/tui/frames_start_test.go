@@ -48,13 +48,12 @@ func pageRoster() Roster {
 	return r
 }
 
-// quietPage is pageBusy with nobody needing a person, as the page draws a start.
+// quietPage is pageBusy with nobody needing a person and shop at rest, as the
+// page draws a start: a running shop would have a tab.
 func quietPage() World {
 	w := pageBusy()
-	w.Needs = nil
-	for i := range w.Fleets {
-		w.Fleets[i].NeedsYou = 0
-	}
+	w.Needs, w.Fleets[1] = nil, pageWorld().Fleets[1]
+	w.Fleets[0].NeedsYou = 0
 	return w
 }
 
@@ -111,7 +110,7 @@ func TestAStartThatMakesRoomIsThePages(t *testing.T) {
 	ago := func(d time.Duration) *time.Time { at := now.Add(-d); return &at }
 	h := &enteringHand{hold: Hold{
 		Queues: true, At: now,
-		Limits: []Limit{{Guard: spec.GuardCap, Of: "acme", Used: 6, Max: 6, Full: true}, {Guard: spec.GuardMachine, Used: 9, Max: 50}},
+		Limits: []Limit{{Guard: spec.GuardCap, Of: "acme", Used: 6, Max: 6, Full: true}, {Guard: spec.GuardMachine, Used: 6, Max: 50}},
 		Idle:   []Idle{{Name: "e2e", Since: ago(40 * time.Minute)}, {Name: "steward", Since: ago(2 * time.Hour)}},
 	}, dids: []Did{{OK: true}, {OK: true, Agents: []AgentDid{{Agent: "api-lead", Result: AgentStarted}}}}}
 	m := pageStart(t, &r, h)

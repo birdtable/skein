@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets
+╭─ New fleet › acme ────────────────────────────────────────────────── 2 of 4 ─╮
+│ Who's on it to begin with?                                                   │
+│                                                                              │
+│▌› One agent that writes code          the smallest fleet that ships work     │
+│   A lead and agents that write code   you talk to the lead                   │
+│   Copy another fleet's setup …        its kinds and teams, under new names   │
+│                                                                              │
+│   Add agents any time: Agents › Add, or skein agent add.                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  next   esc  back                             $ skein fleet init

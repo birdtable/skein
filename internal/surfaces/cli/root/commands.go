@@ -102,6 +102,9 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 				return exitErr(cmd.Setup(c.Context(), cmd.SetupOptions{File: roster}))
 			}
 			o.Dir = filepath.Dir(roster)
+			if o.Repo == "" {
+				o.Repo = cmd.OriginOf(c.Context(), o.Dir)
+			}
 			if cmd.CanAsk() {
 				set, ok := cmd.AskInit(initAsker(), o, c.Flags().Changed)
 				if !ok {
@@ -115,7 +118,7 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 		},
 	})
 	c.Flags().StringVar(&o.Project, "name", "", "The new fleet's name (default: its folder's)")
-	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name the builder works in (default: me/<name>)")
+	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name its agents work in (default: the folder's origin, else me/<name>)")
 	c.Flags().StringVar(&o.Pin, "pin", cmd.InitPin, "The skein version the fleet pins")
 	c.Flags().IntVar(&o.Team, "agents", 1, "How many agents: 1 is a builder; 3 a lead, a builder and e2e")
 	return c
