@@ -443,17 +443,43 @@ func TestAnAgentsBareVerbIsRefused(t *testing.T) { //nolint:paralleltest // seri
 	}
 	for _, c := range cmds {
 		argv := append(strings.Fields(c.CommandPath())[1:], reach[strings.TrimPrefix(c.CommandPath(), "skein ")].args...)
-		lines := [][]string{argv}
-		if c.Flags().Lookup(flagYes) != nil {
-			lines = append(lines, append(slices.Clone(argv), "--yes"))
-		}
-		for _, line := range lines {
+		for _, line := range [][]string{argv, append(slices.Clone(argv), "--yes")} {
 			line = append(line, "--file", "no-such-roster.toml")
 			t.Setenv("SKEIN_AGENT", "builder")
 			_, errOut, code := runStreams(t, line)
 			if want := "an agent's " + c.CommandPath() + " needs --apply to act or --dry-run to preview, until v0.7. Nothing ran"; code != 2 || !strings.Contains(errOut, want) {
 				t.Errorf("an agent's skein %v: exit %d, want 2 and %q\n%s", line, code, want, errOut)
 			}
+		}
+	}
+}
+
+// --yes and -y reach the two commands that ask for a word typed out, as the
+// answer given in advance: engine stop takes it, and data restore refuses it
+// beside --json, the plan's form.
+//
+// What it costs when this fails: a script that said yes is asked again, and
+// ends on needs_yes at every run.
+func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
+	t.Setenv("SKEIN_AGENT", "")
+	was, backups, restores, ledger := stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.EngineLedger
+	t.Cleanup(func() {
+		stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.EngineLedger = was, backups, restores, ledger
+	})
+	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
+	cmd.EngineRestores = func(string) spec.EngineRestores { return noRestore{} }
+	cmd.EngineLedger = func(string) spec.EngineLedger { return noRestore{} }
+	var got cmd.EngineStopOptions
+	stopEngine = func(_ context.Context, _ paths.Dirs, o cmd.EngineStopOptions) int { got = o; return 0 }
+	for flag, want := range map[string]bool{"--yes": true, "-y": true, "--no-input": false} {
+		if _, errOut, code := runStreams(t, []string{"engine", "stop", "--with-agents", flag}); code != 0 || got.Yes != want || !got.WithAgents {
+			t.Errorf("engine stop --with-agents %s: exit %d, told %+v, want yes %t\n%s", flag, code, got, want, errOut)
+		}
+		if !want {
+			continue // data restore would go on to wake an Engine
+		}
+		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine", "--from", t.TempDir(), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
+			t.Errorf("data restore --json %s: exit %d, want its --yes refused beside the plan's form\n%s", flag, code, errOut)
 		}
 	}
 }
@@ -486,6 +512,7 @@ func TestThreeCommandsAskYesOrNo(t *testing.T) {
 		{false, nil, []string{"take builder out of the roster"}, true},
 		{true, nil, []string{"take builder out of the roster"}, false},
 		{false, []string{"--yes"}, nil, false},
+		{false, []string{"-y"}, nil, false},
 		{true, []string{"--dry-run"}, nil, true},
 	} {
 		qs, _ := asked(t, c.yes, roster, append([]string{"agent", "remove", "builder"}, c.more...)...)

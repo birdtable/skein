@@ -66,14 +66,16 @@ func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest /
 		if err := c.ParseFlags(nil); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagPlain, flagNoColor, flagNoInput, flagDebug, flagVersion} {
+		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagPlain, flagNoColor, flagNoInput, flagYes, flagDebug, flagVersion} {
 			line := c.CommandPath() + " --" + name
 			if same := c.Flags().Lookup(name) == root.PersistentFlags().Lookup(name); !same {
 				t.Errorf("%s is not the global flag", line)
 			}
 		}
-		if c.Flags().ShorthandLookup("n") == nil || c.Flags().ShorthandLookup("q") == nil {
-			t.Errorf("%s lacks -n or -q", c.CommandPath())
+		for short, name := range map[string]string{"n": flagDryRun, "q": flagQuiet, "y": flagYes} {
+			if f := c.Flags().ShorthandLookup(short); f == nil || f.Name != name {
+				t.Errorf("%s: -%s is not --%s", c.CommandPath(), short, name)
+			}
 		}
 	}
 	walk(root)
@@ -151,6 +153,9 @@ func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest
 		"agent stop hub -n --apply":                      {"--dry-run", "--apply"},
 		"agent stop hub --apply=false":                   {"--dry-run", "--apply"},
 		"prune --yes --dry-run":                          {"--dry-run", "--yes"},
+		"data restore -y -n":                             {"--dry-run", "--yes"},
+		"engine stop --with-agents -y -n":                {"--dry-run", "--yes"},
+		"agent stop hub -y -n":                           {"--dry-run", "--yes"},
 		"hook claude Stop -n":                            {"--dry-run"},
 		"job heavy-test -n -- true":                      {"--dry-run"},
 		"agent --fleet acme --project zeta":              {"skein --project: now --fleet"},

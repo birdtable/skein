@@ -8,13 +8,14 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // needsYes ends a command that asks first where nobody can answer: line is
 // the one that answers in advance.
 func needsYes(what, line string) int {
-	return ending.As(ending.Usage, ui.Die("%s asks first, and nobody is here to answer: %s", what, line))
+	return because(reasons.CauseNeedsYes, ending.As(ending.Usage, ui.Die("%s asks first, and nobody is here to answer: %s", what, line)))
 }
 
 // jsonActs refuses --json of a run that acts: it is the plan's form.

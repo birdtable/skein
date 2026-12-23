@@ -15,6 +15,7 @@ import (
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/registry"
@@ -120,10 +121,11 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 		code  int
 		sent  int
 		say   string
+		cause reasons.Token
 	}{
-		{name: "no flag", code: ending.Code(ending.Refused), say: "agents run: acme's builder"},
+		{name: "no flag", code: ending.Code(ending.Refused), say: "agents run: acme's builder", cause: reasons.CauseAgentsRunning},
 		{name: "with agents, dry", o: EngineStopOptions{WithAgents: true}, dry: true, say: "acme's builder, then the Engine"},
-		{name: "with agents, no terminal", o: EngineStopOptions{WithAgents: true}, code: ending.Code(ending.Usage), say: "pass --yes"},
+		{name: "with agents, no terminal", o: EngineStopOptions{WithAgents: true}, code: ending.Code(ending.Usage), say: "pass --yes", cause: reasons.CauseNeedsYes},
 		{name: "both", o: EngineStopOptions{Park: true, WithAgents: true}, code: ending.Code(ending.Usage), say: "not both"},
 		{name: "restart", again: true, sent: 1},
 	} {
@@ -139,7 +141,10 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 			if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
 				t.Fatal(err)
 			}
-			out, code := capture(t, func() int { return engineStop(t.Context(), d, "", c.again, c.o) })
+			cause, code, out := causeOf(t, func() int { return engineStop(t.Context(), d, "", c.again, c.o) })
+			if cause != c.cause {
+				t.Errorf("it names %q for its cause, want %q", cause, c.cause)
+			}
 			if code != c.code || len(door.sent) != c.sent || p.closes() != 0 || !strings.Contains(out, c.say) {
 				t.Errorf("exit %d, %d Commands, %d closes; want %d, %d and none, saying %q:\n%s", code, len(door.sent), p.closes(), c.code, c.sent, c.say, out)
 			}

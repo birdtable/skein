@@ -68,6 +68,18 @@ func TestAQueuedStartNamesTheQueue(t *testing.T) {
 	}
 }
 
+// A command that asks before it acts, run where nobody can answer, names that
+// as its cause, beside the line that answers in advance.
+//
+// What it costs when this fails: a script told only "usage" takes a missing
+// yes for a line it typed wrong.
+func TestAQuestionNobodyCanAnswerNeedsAYes(t *testing.T) { //nolint:paralleltest // serial: capture swaps os.Stdout, and ui.Cause is the run's
+	got, code, out := causeOf(t, func() int { return needsYes("a prune", "skein prune --yes") })
+	if got != reasons.CauseNeedsYes || code != ending.Code(ending.Usage) || !strings.Contains(out, "skein prune --yes") {
+		t.Errorf("the token %q, exit %d, want needs_yes and 2, naming the line:\n%s", got, code, out)
+	}
+}
+
 // What an error says of the Engine is the cause it names, wrapped as the
 // door wraps it, and anything else names none. For a Command the Engine may
 // have taken, a cause that calls a retry safe is left out.

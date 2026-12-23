@@ -163,7 +163,7 @@ func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) 
 	}
 	if !yes {
 		if !CanAsk() {
-			return ending.As(ending.Usage, ui.Die("--with-agents stops %s, and there is no terminal here to ask on: pass --yes", all))
+			return because(reasons.CauseNeedsYes, ending.As(ending.Usage, ui.Die("--with-agents stops %s, and there is no terminal here to ask on: pass --yes", all)))
 		}
 		if ok, _ := con.ConfirmName("stop "+all+" and the Engine", "stop", "--yes"); !ok {
 			return stillRuns("the word stop was not typed, so no agent was stopped")
