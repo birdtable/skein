@@ -41,7 +41,7 @@ func (s *appSource) since(ctx context.Context, fleet string) tui.Since {
 	case errors.Is(err, spec.ErrEngineNeverRan):
 		return tui.Since{Fleet: fleet}
 	case err != nil:
-		out.Why = err.Error()
+		out.Why, out.NotOwned = err.Error(), errors.Is(err, spec.ErrEngineNotOwned)
 		return out
 	case at.IsZero():
 		return out

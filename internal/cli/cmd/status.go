@@ -66,6 +66,8 @@ type StatusReport struct {
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	NotKept string `json:"notKept,omitempty"` // that the Engine does not keep the fleet while an agent runs or is queued, and why
 	RunLog  string `json:"runLog,omitempty"`  // the run-log lines held too long and why; "" while they go
+	// OrcaDown says Orca is not running, so its agents can't be acted on.
+	OrcaDown string `json:"orcaDown,omitempty"`
 	// ForgeLimit is that GitHub's limit for the login is used up, and until when skein asks nothing; "" while it may.
 	ForgeLimit string `json:"forgeLimit,omitempty"`
 	Channel    string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
@@ -279,6 +281,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 	if code == 0 {
 		markDrift(ctx, f, &r)
 		markPanes(ctx, f, &r)
+		markOrca(ctx, d, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)

@@ -124,8 +124,12 @@ func NotKept(project, folder, refusal string) string {
 	if refusal != "" {
 		return fmt.Sprintf("the Engine can't look after %s, so nothing restarts its agents, and tries again every minute: %s", project, refusal)
 	}
-	return fmt.Sprintf("the Engine isn't looking after %s, so nothing restarts its agents. In %s, run: %s",
-		project, folder, names.Expand(names.Tool+" {up}"))
+	where := "In " + folder
+	if folder == "." {
+		where = "Here"
+	}
+	return fmt.Sprintf("the Engine isn't looking after %s, so nothing restarts its agents. %s, run: %s",
+		project, where, names.Expand(names.Tool+" {up}"))
 }
 
 // RestartEngine is the command a person types to stop the Engine and start

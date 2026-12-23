@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/names"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
@@ -22,6 +24,7 @@ type Since struct {
 	Refused      []Happened // and those it refused
 	Exited       []string   // the agents whose session ended
 	Why          string
+	NotOwned     bool // Why is that the Engine does not own the fleet, so nothing is kept of it
 }
 
 // A Happened is one action of skein's on an agent, "" for the fleet, and why
@@ -91,6 +94,14 @@ func (m *Model) sinceRows(f Fleet) []widgets.PanelRow {
 	s := m.since
 	if s.Fleet != f.Name {
 		return nil
+	}
+	if s.NotOwned {
+		in := ""
+		if f.Dir != "" {
+			in = " in " + f.Dir
+		}
+		return m.wrap("What happened since you last looked isn't kept: skein isn't looking after this fleet. Run "+
+			names.Tool+" "+names.Up+in+".", true)
 	}
 	if s.Why != "" {
 		return m.wrap("What happened since you last looked is unread: "+s.Why, true)

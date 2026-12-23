@@ -59,6 +59,20 @@ func TestTheOverviewSaysWhatHappenedSinceYouLastLooked(t *testing.T) {
 	if f := draw(Since{Fleet: "acme", Why: "the Engine did not answer"}); !strings.Contains(f, "is unread: the Engine did not answer") {
 		t.Errorf("a reading that failed is not said:\n%s", f)
 	}
+	notOwned := Since{Fleet: "acme", Why: "not owned", NotOwned: true}
+	f = strings.Join(strings.Fields(strings.ReplaceAll(draw(notOwned), "│", " ")), " ") // the line wraps in its panel
+	if !strings.Contains(f, "isn't kept: skein isn't looking after this fleet. Run skein fleet start.") || strings.Contains(f, "not owned") {
+		t.Errorf("a fleet the Engine does not own, its folder unknown, is not said in plain words:\n%s", f)
+	}
+	m, _ := sinceModel(notOwned)
+	uitest.Run(uitest.ModelScreen(m), 80, 24) // a model has no width to wrap at until it is drawn
+	var line []string
+	for _, r := range m.sinceRows(Fleet{Name: "acme", Dir: "~/acme"}) {
+		line = append(line, r.Text)
+	}
+	if got := strings.Join(line, " "); !strings.HasSuffix(got, "Run skein fleet start in ~/acme.") {
+		t.Errorf("the line does not name the fleet's folder: %q", got)
+	}
 }
 
 // Leaving an overview, or quitting on it, moves the last look to when what

@@ -9,6 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -200,9 +203,52 @@ func (l *Launcher) lost(f startFile, project, agent, dir string, err error) (run
 	case !was:
 		return true, fmt.Errorf("%s may be running: Orca took its start file and named no terminal, so look in Orca before you start it again: %w", agent, err)
 	case is(err, codeNoFolder):
-		return false, fmt.Errorf("orca does not know %s, and skein adds nothing to your Orca: run orca repo add --path <the repo's main clone>, once a repo, then start %s again: %w", dir, agent, err)
+		return false, fmt.Errorf("orca does not know %s, and skein adds nothing to your Orca: run %s, once a repo, then start %s again: %w", dir, l.repoAdd(dir), agent, err)
 	}
 	return false, fmt.Errorf("%s was not started: %w", agent, err)
+}
+
+// repoAdd is the line that makes the repo of the worktree at dir known to
+// Orca, for a person to paste. Where the main clone can't be read off dir, or
+// can't be quoted, the path is left to them.
+func (l *Launcher) repoAdd(dir string) string {
+	d := l.Shell
+	if d == 0 {
+		d = here()
+	}
+	if clone := mainClone(dir); clone != "" {
+		if line, err := shell.Quote(d, []string{program, "repo", "add", "--path", clone}); err == nil {
+			return line
+		}
+	}
+	return program + " repo add --path <the repo's main clone>"
+}
+
+// mainClone is the main checkout of the repository dir is in, read from its
+// .git without running git (R8); "" where that does not say.
+func mainClone(dir string) string {
+	dot := filepath.Join(dir, ".git")
+	if fi, err := os.Stat(dot); err != nil {
+		return ""
+	} else if fi.IsDir() {
+		return dir
+	}
+	b, err := os.ReadFile(dot) //nolint:gosec // the agent's folder, named by the caller
+	if err != nil {
+		return ""
+	}
+	gitdir, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir: ")
+	if !ok {
+		return ""
+	}
+	if !filepath.IsAbs(gitdir) {
+		gitdir = filepath.Join(dir, gitdir)
+	}
+	trees := filepath.Dir(filepath.Clean(gitdir))
+	if common := filepath.Dir(trees); filepath.Base(trees) == "worktrees" && filepath.Base(common) == ".git" {
+		return filepath.Dir(common)
+	}
+	return ""
 }
 
 // mark is what t is known by from now on. A terminal whose process is not

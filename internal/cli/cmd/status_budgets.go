@@ -44,7 +44,7 @@ func printWarnings(r StatusReport, drift string) {
 		con.Info("%s", con.Attn(r.Tiers))
 	}
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.NotKept, r.RunLog, r.ForgeLimit, r.Channel, r.Notices, drift}, func(s string) bool { return s == "" }))
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.OrcaDown, r.NotKept, r.RunLog, r.ForgeLimit, r.Channel, r.Notices, drift}, func(s string) bool { return s == "" }))
 	printEach(con.Attn, "budget: ", r.Budgets)
 }
 

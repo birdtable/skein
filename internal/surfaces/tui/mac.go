@@ -167,7 +167,7 @@ func (m *Model) engineDownRow(r MacRow) MacRow {
 		}
 		top = []MacLine{{Start: true}}
 	default:
-		r.Text, page.Edge = "not running · whether any agent is open is unread", wordNotRunning
+		r.Text, page.Edge = "not running · skein can't tell whether an agent is still open", wordNotRunning
 		top = []MacLine{{Start: true}}
 	}
 	page.Lines = top
