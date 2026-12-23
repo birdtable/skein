@@ -85,6 +85,16 @@ func (b *KeepingBook) Forget(fleet string) {
 	delete(b.by, fleet)
 }
 
+// Held is whether fleet's worker is held; false in no book.
+func (b *KeepingBook) Held(fleet string) bool {
+	if b == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.by[fleet].State == KeepingHeld
+}
+
 // All is every state, by fleet name.
 func (b *KeepingBook) All() []Keeping {
 	b.mu.Lock()
