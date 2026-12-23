@@ -51,6 +51,7 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 			r.Text += " · more is unread: " + account.Pathless(err)
 			return r
 		}
+		readAtLogin(ctx, &got)
 		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, now)
 	case tui.EngineNeverRan, tui.EngineDown:
 		// what needs it, and so whether that is a fault, the app says
@@ -108,10 +109,12 @@ func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
 	if g := run.Gap; g != nil {
 		row("Last down", clockWords(g.From, now)+"–"+clockWords(g.To, now)+", "+agoWords(g.To.Sub(g.From)))
 	}
-	if run.AtLogin {
-		row("Start at login", "on · it starts when you log in, and stays up")
-	} else {
-		row("Start at login", "off · it stops by itself when nothing needs it")
+	switch {
+	case got.AtLogin == nil: // said among the unread below
+	case *got.AtLogin:
+		row("Start at login", "on · it starts when you log in")
+	default:
+		row("Start at login", "off · you start it, or a command that needs it")
 	}
 	for _, u := range got.Unread {
 		lines = append(lines, tui.MacLine{Text: "unread: " + account.Pathless(errors.New(u)), Dim: true})

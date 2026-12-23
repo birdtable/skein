@@ -56,15 +56,17 @@ type WaitLook struct {
 type Looked struct {
 	Since    string `json:"since"`
 	AnswerMS int    `json:"answer_ms"`
-	// AtLogin is whether the Engine starts at login; NeededBy is what keeps
-	// it up, and RestsAt when it stops by itself if nothing comes.
-	AtLogin  bool        `json:"start_at_login"`
-	NeededBy string      `json:"needed_by,omitempty"`
-	RestsAt  string      `json:"rests_at,omitempty"`
-	Fleets   []FleetLook `json:"fleets"`
-	Jobs     []JobLook   `json:"jobs"`
-	HookP99  *int        `json:"hook_p99_ms"`
-	Waiting  []WaitLook  `json:"waiting"`
+	// AtLogin is whether the Engine starts at login, which the caller reads
+	// from the login service; StartedBy is how this run started, NeededBy
+	// what keeps it up, and RestsAt when it stops by itself if nothing comes.
+	AtLogin   *bool       `json:"start_at_login"`
+	StartedBy string      `json:"started_by"`
+	NeededBy  string      `json:"needed_by,omitempty"`
+	RestsAt   string      `json:"rests_at,omitempty"`
+	Fleets    []FleetLook `json:"fleets"`
+	Jobs      []JobLook   `json:"jobs"`
+	HookP99   *int        `json:"hook_p99_ms"`
+	Waiting   []WaitLook  `json:"waiting"`
 	// Databases is each database the Engine holds open, as it read them:
 	// memory by DuckDB's tag, temporary files, file and write-ahead log.
 	Databases []spec.EngineDatabase `json:"databases"`
@@ -119,7 +121,7 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 	if err != nil {
 		return Looked{}, err
 	}
-	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Cost: run.Cost, Processes: run.Processes, Routes: run.Routes, AtLogin: run.AtLogin, NeededBy: run.NeededBy, RestsAt: iso(run.RestsAt), run: run}
+	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Cost: run.Cost, Processes: run.Processes, Routes: run.Routes, StartedBy: run.StartedBy, NeededBy: run.NeededBy, RestsAt: iso(run.RestsAt), run: run}
 	if out.Databases == nil {
 		out.Databases = []spec.EngineDatabase{}
 	}

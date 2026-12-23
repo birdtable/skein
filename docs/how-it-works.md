@@ -326,8 +326,8 @@ for the old one to close. An agent parked or stopped with nothing to come does n
 
 Each fleet's ledger gets a `rested` line, and the next command that needs the Engine starts it. A
 tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein
-engine` and `skein status` say whether start at login is on, and what keeps the Engine up, when it
-will stop, or how it last stopped.
+engine` says whether start at login is on. It and `skein status` say how a running Engine was
+started (at login or by hand) and what keeps it up or when it will stop, or how it last stopped.
 
 The start after such a stop reads no fleet at once: nothing of any was alive, no start waited and no
 timer was set. Each fleet is read at its first event, or at its safety round. It is read at once

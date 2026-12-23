@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-files/write"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -57,6 +58,16 @@ func keepOff(d paths.Dirs, on bool) error {
 		return err
 	}
 	return write.File(offFile(d), []byte("skein engine disable\n"), write.Mode(0o600))
+}
+
+// readAtLogin puts the start-at-login setting in got, or says it is unread.
+func readAtLogin(ctx context.Context, got *engine.Looked) {
+	on, err := startsAtLogin(ctx)
+	if err != nil {
+		got.Unread = append(got.Unread, "start at login: "+err.Error())
+		return
+	}
+	got.AtLogin = &on
 }
 
 // atLoginLine is whether start at login is on, as skein engine says it.

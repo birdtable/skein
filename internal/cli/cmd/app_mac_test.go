@@ -169,7 +169,7 @@ func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
 		want []string
 	}{
 		{spec.EngineOwnRun{StartedAt: at(12, 11), StartedBy: spec.EngineStartedByHand, NeededBy: "acme's hub runs", Gap: &spec.EngineGap{From: at(11, 45), To: at(12, 11)}},
-			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Start at login   off · it stops by itself", "Stop             ", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
+			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Start at login   off · you start it", "Stop             ", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
 		{spec.EngineOwnRun{StartedAt: at(9, 2), StartedBy: spec.EngineStartedByService, AtLogin: true, RestsAt: &rests},
 			[]string{"Started          at login", "Stops by itself  at 14:20, nothing needs it", "Start at login   on · it starts when you log in"}},
 	} {
@@ -177,6 +177,7 @@ func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		got.AtLogin = &c.run.AtLogin
 		text := pageText(enginePage(got, now))
 		for _, w := range c.want {
 			if !strings.Contains(text, w) {

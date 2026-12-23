@@ -37,6 +37,7 @@ func (l engineLooks) Jobs(context.Context) (spec.EngineJobs, error) {
 func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineLooks and the clock
 	now := time.Date(2026, 12, 10, 13, 5, 0, 0, time.Local)
 	swap(t, &engineLookClock, func() time.Time { return now })
+	swap(t, &launchdHere, false) // no login service: start at login is off, whatever system this is
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	last := now.Add(-4 * time.Second)
 	held := now.Add(-time.Hour)
@@ -55,10 +56,10 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 		not  []string
 	}{
 		{"block", engineLooks{run: run, ks: ks}, false, 0, []string{
-			"The Engine is running, since 13:02 · answered in 0 ms", "acme     last round 4 s ago", "ops      last round unread",
+			"The Engine is running, since 13:02 · answered in 0 ms", "started by hand", "Start at login: off", "acme     last round 4 s ago", "ops      last round unread",
 			"rules    stopped keeping at 13:02, after it ended 5 times (see engine.log)", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, nil},
 		{"fleets unread", engineLooks{run: run, kerr: errors.New("no answer in 1 s")}, false, 0, []string{"unread: no answer in 1 s"}, []string{"none handed"}},
-		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"last_round_s": 4`, `"kept": false`, `"hook_p99_ms": null`}, nil},
+		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"start_at_login": false`, `"last_round_s": 4`, `"kept": false`, `"hook_p99_ms": null`}, nil},
 		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start"}, []string{"since"}},
 	} {
 		swap(t, &EngineLooks, func(string) spec.EngineLook { return c.l })

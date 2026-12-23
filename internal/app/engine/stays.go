@@ -14,19 +14,20 @@ func atLogin(on bool) string {
 	return "start at login is off"
 }
 
-// Stays is whether the running Engine starts at login and why it stays up,
-// or when it stops by itself.
+// Stays is how the running Engine was started, at login or by hand, and why
+// it stays up, or when it stops by itself. Whether it starts at login is the
+// setting's to say, which a run started by hand does not show.
 func Stays(run spec.EngineOwnRun) string {
-	w := atLogin(run.AtLogin)
+	const byHand = "started by hand"
 	switch {
 	case run.AtLogin:
-		return w + ", so it stays up"
+		return "started at login, so it stays up"
 	case run.NeededBy != "":
-		return w + "; it stays up for this: " + run.NeededBy
+		return byHand + "; it stays up for this: " + run.NeededBy
 	case run.RestsAt != nil:
-		return w + "; nothing needs it, so it stops at " + run.RestsAt.Local().Format("15:04")
+		return byHand + "; nothing needs it, so it stops at " + run.RestsAt.Local().Format("15:04")
 	}
-	return w
+	return byHand
 }
 
 // WhyDown is whether the stopped Engine starts at login, login, and how its
