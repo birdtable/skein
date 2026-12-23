@@ -2,7 +2,6 @@ package root
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -29,12 +28,13 @@ func TestTheTreeHoldsEveryNamedCommand(t *testing.T) { //nolint:paralleltest // 
 
 var placeholder = regexp.MustCompile(`\{[a-z]+\}`)
 
-// No help text shows a {key} that Expand should have filled in.
+// No help text shows a {key}: one Expand should have filled in, or one that
+// names no command, which it leaves as it is. git's ^{tree} is no key.
 func TestNoHelpShowsAPlaceholder(t *testing.T) {
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, text := range []string{c.Long, c.Short, c.Use} {
-			if m := placeholder.FindString(text); m != "" && slices.Contains(names.Keys(), strings.Trim(m, "{}")) {
+			if m := placeholder.FindString(strings.ReplaceAll(text, "^{tree}", "")); m != "" {
 				t.Errorf("%s shows %s", c.CommandPath(), m)
 			}
 		}

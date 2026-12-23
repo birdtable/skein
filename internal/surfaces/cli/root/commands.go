@@ -347,7 +347,7 @@ ten seconds; one that ended too often is started again by {up}, a person's.
 It starts the Engine where none runs: skein-engine from this skein's folder,
 never from PATH, and where it is not there, as after go install, it says so.
 It says whether the Engine starts at login, which it never changes: that is
-off until {engineenable} turns it on, and while it is off the Engine stops by
+off until {engine} enable turns it on, and while it is off the Engine stops by
 itself when nothing needs it.
 
 {up} releases the hold of every agent {stop} or {down} held down, and
