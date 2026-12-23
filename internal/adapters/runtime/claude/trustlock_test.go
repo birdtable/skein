@@ -27,7 +27,7 @@ func TestTrustAddedTrustsARepositoryUnderATrustedFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, _ := homeWith(t, `{"projects":{"`+filepath.Dir(root)+`":{"hasTrustDialogAccepted":true}}}`)
+	h, _ := homeWith(t, `{"projects":{"`+ProjectKey(filepath.Dir(root))+`":{"hasTrustDialogAccepted":true}}}`)
 	c := &Claude{Homes: []Home{h}, Git: gitread.DefaultBranch{}}
 	if got := UntrustedAdded(ctx, c.Git, c.Homes, repo); got != root {
 		t.Errorf("UntrustedAdded under a trusted folder: %q, want %q", got, root)

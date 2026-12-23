@@ -112,7 +112,7 @@
 3 internal/adapters/runtime/claude/temp_test.go
 3 internal/adapters/runtime/claude/transcript/transcript_test.go
 1 internal/adapters/runtime/claude/trustname_test.go
-6 internal/adapters/runtime/claude/trustwrite_test.go
+3 internal/adapters/runtime/claude/trustwrite_test.go
 1 internal/adapters/runtime/codex/exec_test.go
 4 internal/adapters/secret/oskeychain/keychain_test.go
 4 internal/adapters/service/contract_test.go
