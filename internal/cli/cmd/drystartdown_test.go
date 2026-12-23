@@ -31,7 +31,7 @@ func (downList) Read(context.Context) ([]spec.Fleet, error) { return nil, spec.E
 // What it costs when this fails: whoever asks what a start would do, on a
 // machine whose Engine rests, is told that nothing can be planned, though the
 // start itself would work.
-func TestADryStartWithTheEngineDownSaysItWouldStartIt(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere, the holds, Engine and con.DryRun()
+func TestADryStartWithTheEngineDownSaysItWouldStartIt(t *testing.T) {
 	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	restore := spec.RegisterHolds(func(string) spec.HoldRows { return downHolds{} })
