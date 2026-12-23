@@ -18,7 +18,6 @@ import (
 // StartOptions are start's argument and flags.
 type StartOptions struct {
 	File, Name, Branch string
-	JSON               bool
 	// Fresh starts a new session though one could be resumed.
 	Fresh bool
 	// PastLimit lifts the account limit's hold on this start.
@@ -45,9 +44,6 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		return code
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	if o.JSON && !con.DryRun() {
-		return jsonActs("add --dry-run")
-	}
 	if _, ok := fl.Roster.Agent(o.Name); !ok {
 		msg := fmt.Sprintf("%s declares no agent called %s", fl.Roster.Project, o.Name)
 		if slices.Contains(fl.Tree.Kinds(), o.Name) {
@@ -70,7 +66,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		return code
 	}
 	room := ""
-	if !a.Starts() && a.Do != plan.Leave && !heldBack(a) && !o.JSON && !strings.HasPrefix(a.Reason, guard.LimitMark) {
+	if !a.Starts() && a.Do != plan.Leave && !heldBack(a) && !strings.HasPrefix(a.Reason, guard.LimitMark) {
 		// Parking frees no account, so a limit's hold has no room line.
 		var landed bool
 		if room, landed = makeRoom(ctx, fl, p, a.Agent); landed {
@@ -83,18 +79,19 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		}
 	}
 	var own owning
-	if !o.JSON && !heldBack(a) {
+	if !heldBack(a) {
 		if own, code = ownsWith(ctx, fl, o.Name); code != 0 {
 			return code
 		}
 	}
 	keep := stepsFor(p, o.Name)
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
-	if o.JSON {
-		return printJSON(keep) // a dry run's, whose plan says what is queued or refused
+	if con.DryRun() {
+		toldPlan(keep)
 	}
 	switch {
 	case a.Do == plan.Leave:
+		toldLeft(o.Name, a.Reason)
 		return own.after(ctx, fl, o.Name, ui.End(ui.Done(leftLine(o.Name, a.Reason))))
 	case heldBack(a) && con.DryRun():
 		return dryRan(fmt.Sprintf("nothing started: %s would be refused: %s", o.Name, a.Reason))

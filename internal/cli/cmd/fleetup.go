@@ -32,9 +32,6 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}
-	if o.JSON && !con.DryRun() {
-		return jsonActs("add --dry-run")
-	}
 	end := runcost.Trace("step fleet open")
 	fl, code := upsFleet(ctx, o)
 	end()
@@ -43,10 +40,8 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	}
 	ctx, stop := proc.StopContext(ctx)
 	defer stop()
-	if !o.JSON {
-		if code := startHeld(ctx, fl); code != 0 {
-			return code
-		}
+	if code := startHeld(ctx, fl); code != 0 {
+		return code
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases, fl.Handed = true, commandOf(ctx) != nil
@@ -60,11 +55,8 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if code != 0 {
 		return code
 	}
-	if con.DryRun() && o.JSON {
-		if code := printJSON(p); code != 0 || !p.Blind() {
-			return code
-		}
-		return ending.Code(ending.Failed)
+	if con.DryRun() {
+		toldPlan(p)
 	}
 	end = runcost.Trace("step up moves")
 	moves := fl.moves(ctx)

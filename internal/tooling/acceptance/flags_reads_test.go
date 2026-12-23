@@ -64,7 +64,7 @@ var readsFlagRows = []flagRow{
 	{name: "config diff of an agent never started ends failed", args: []string{"agent", "diff", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		code: ending.Code(ending.Failed), stderr: []string{"nothing started it through skein yet"}},
 	{name: "config diff --json says it is unread", args: []string{"agent", "diff", "builder", "--json"}, flags: []string{"--json"}, files: roster(),
-		code: ending.Code(ending.Failed), stdout: []string{`"unread"`, `"changes": []`}},
+		code: ending.Code(ending.Failed), stdout: []string{`"result": "refused"`, `"diff": {`, `"unread"`, `"changes": []`}},
 
 	{name: "check counts what the roster holds", args: []string{"fleet", "check", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"ok  1 agent, 0 teams, 1 kind, depth 1"}},

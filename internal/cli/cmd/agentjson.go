@@ -1,8 +1,9 @@
 package cmd
 
 // What an agent's verb came to for each agent, told for a --json run's
-// answer (the root prints it): from the plan an apply did, from the actions
-// the Engine's worker said it did, and from a fleet stop's closes.
+// answer (the root prints it): from the plan an apply did or a dry run made,
+// from the actions the Engine's worker said it did, and from a fleet stop's
+// closes.
 
 import (
 	"cmp"
@@ -42,6 +43,8 @@ func resultOf(do string, failed bool) (string, reasons.Token) {
 		return ui.ResultQueued, reasons.CauseQueued
 	case plan.Blocked:
 		return ui.ResultHeld, reasons.CauseNotReady
+	case plan.Refused:
+		return ui.ResultRefused, reasons.CauseRefused
 	case plan.Sleep, plan.Park:
 		if failed {
 			return ui.ResultRefused, reasons.CauseFailed
@@ -64,6 +67,33 @@ func toldApply(p plan.Plan, res []plan.Result) []plan.Result {
 		}
 	}
 	return res
+}
+
+// toldPlan tells what a dry run's p would come to for each agent it would
+// act on or holds back, and keeps p for the answer.
+func toldPlan(p plan.Plan) {
+	ui.Detailed.Store(&ui.Detail{Plan: p})
+	for _, a := range p.Actions {
+		r, why := resultOf(a.Do, false)
+		switch {
+		case r == "":
+			continue
+		case !ui.Fell(r):
+			r = ui.ResultPlanned
+		}
+		ui.AddOutcome(a.Agent, r, why)
+	}
+}
+
+// toldLeft tells what a start of name that its plan leaves as it is, over
+// reason, came to, a dry run's too: started, where it runs already, and
+// held, where it is left down or what runs is not known to be it.
+func toldLeft(name, reason string) {
+	if strings.HasPrefix(reason, runningMark) {
+		ui.AddOutcome(name, ui.ResultStarted, "")
+		return
+	}
+	ui.AddOutcome(name, ui.ResultHeld, reasons.CauseNotReady)
 }
 
 // toldActions tells what each of xs the Engine's worker did came to, each

@@ -24,7 +24,6 @@ import (
 // PlanOptions are fleet start's flags.
 type PlanOptions struct {
 	File string
-	JSON bool
 	// PastLimit lifts the account limit's hold on up's first round.
 	PastLimit bool
 	// Account puts the agents up's rounds start on this account, a label or
@@ -32,10 +31,13 @@ type PlanOptions struct {
 	Account string
 }
 
+// runningMark opens the plan's reason for leaving an agent that runs.
+const runningMark = "running, "
+
 // leftLine is start's word on an agent its plan leaves: "is" and its state
 // where it runs, else its reason as the plan says it.
 func leftLine(name, reason string) string {
-	if state, ok := strings.CutPrefix(reason, "running, "); ok {
+	if state, ok := strings.CutPrefix(reason, runningMark); ok {
 		return name + " is " + state
 	}
 	return name + ": " + reason
@@ -233,19 +235,13 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	if code != 0 {
 		return code
 	}
-	if o.JSON {
-		printJSON(p)
-	} else {
-		was := con.DryRun()
-		con.SetDryRun(true)
-		fl.moves(context.Background())
-		printPlan(p)
-		con.SetDryRun(was)
-	}
-	switch {
-	case p.Blind() && o.JSON:
-		return ending.Code(ending.Failed)
-	case p.Blind():
+	toldPlan(p)
+	was := con.DryRun()
+	con.SetDryRun(true)
+	fl.moves(rootCtx())
+	printPlan(p)
+	con.SetDryRun(was)
+	if p.Blind() {
 		return blindEnd()
 	}
 	return 0

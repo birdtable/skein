@@ -86,10 +86,11 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 	b.WriteString(`
 ## An agent's verb in ` + "`--json`" + `
 
-` + "`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release`" + ` with ` + "`--json`" + `
+` + "`fleet start`, `fleet stop`, and `agent start`, `run`, `stop`, `pause`, `send` and `diff`" + ` with ` + "`--json`" + `
 answer once the run ends, with one object on stdout. The person's lines and the reason
 line go to stderr, and the exit code is the text form's. A dry run says ` + "`planned`" + ` for
-an agent it would act on, but for ` + "`up` and `start`, whose dry run's `--json`" + ` is the plan.
+an agent it would act on, and one of ` + "`fleet start` or `agent start`" + ` has the whole plan, each
+check among it, under ` + "`plan`" + `. ` + "`agent diff`" + ` says ` + "`same` or `differs`" + `, with each change under ` + "`diff`" + `.
 
     {"fleet": "acme",
      "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],

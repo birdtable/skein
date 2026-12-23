@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/birdtable/skein/internal/kernel/reasons"
 )
@@ -21,12 +22,15 @@ const (
 	ResultNotStarted = "not_started"
 	ResultNotStopped = "not_stopped"
 	ResultRefused    = "refused"
+	ResultSame       = "same"    // agent diff's: its config is the one it started with
+	ResultDiffers    = "differs" // agent diff's: it is not
 )
 
 // Results is the closed set, in the order above.
 func Results() []string {
 	return []string{ResultPlanned, ResultStarted, ResultResumed, ResultQueued, ResultStopped, ResultParked,
-		ResultSent, ResultHeld, ResultNotStarted, ResultNotStopped, ResultRefused}
+		ResultSent, ResultHeld, ResultNotStarted, ResultNotStopped, ResultRefused,
+		ResultSame, ResultDiffers}
 }
 
 // Fell is whether result is of an agent the verb did not do its work for,
@@ -50,6 +54,16 @@ var (
 	Fleet Word[string] //nolint:gochecknoglobals // one run's, as Ended is
 	Agent Word[string] //nolint:gochecknoglobals // one run's, as Ended is
 )
+
+// A Detail is what an answer in --json holds beside its agents, under a key
+// of its own: the plan of a start's dry run, or an agent's diff.
+type Detail struct {
+	Plan any `json:"plan,omitempty"`
+	Diff any `json:"diff,omitempty"`
+}
+
+// Detailed is this run's Detail, nil where its command has none.
+var Detailed atomic.Pointer[Detail] //nolint:gochecknoglobals // one run's, as Ended is
 
 // outcomes are what this run's verb came to, agent by agent, in the order
 // told. A worker's rounds and Commands may each add one.

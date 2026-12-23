@@ -363,7 +363,6 @@ starts it; a paused one stays paused.
 	})
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for the agents this command starts")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or, where it acts, what came of each agent")
 	return c
 }
 
@@ -472,7 +471,6 @@ other agents that are down stay off until skein {up} starts them.
 	c.Flags().BoolVar(&o.Fresh, "fresh", false, "Start a new session though its conversation could be resumed")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or, where it acts, what came of each agent")
 	return c
 }
 

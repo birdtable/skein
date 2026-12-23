@@ -50,7 +50,7 @@ func TestADryUpAsJSONPrintsThePlan(t *testing.T) {
 	t.Parallel()
 	_, env, run := heldAndDeclared(t)
 	r := run("fleet", "start", "--json", "--dry-run")
-	if r.Code != 0 || !strings.Contains(r.Stdout, `"do": "start"`) || !strings.Contains(r.Stdout, `"agent": "hub"`) || strings.Contains(r.Stdout, "dry run, nothing started") {
+	if r.Code != 0 || !strings.Contains(r.Stdout, `"do": "start"`) || !strings.Contains(r.Stdout, `"agent": "hub"`) || !strings.Contains(r.Stdout, `"result": "planned"`) || strings.Contains(r.Stdout, "dry run, nothing started") {
 		t.Errorf("up --json: exit %d, want 0 with the plan as JSON:\n%s", r.Code, r.Out())
 	}
 	if p := run("fleet", "start", "--dry-run"); p.Code != 0 || !strings.Contains(p.Out(), "dry run, nothing started") {

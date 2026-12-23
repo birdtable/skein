@@ -302,7 +302,6 @@ changed or no start recorded a config.
 			return exitErr(cmd.ConfigDiff(dirs, o))
 		},
 	}
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
 	return c
 }
 

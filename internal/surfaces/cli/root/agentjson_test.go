@@ -2,6 +2,8 @@ package root
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // An agent's verb's --json answer is one object: the fleet, each
@@ -17,8 +20,7 @@ import (
 //
 // What it costs when this fails: a script reads another shape than the
 // design's, or a null it branches on arrives as "" or goes missing.
-func TestAnAgentsVerbAnswersOneObject(t *testing.T) {
-	t.Parallel()
+func TestAnAgentsVerbAnswersOneObject(t *testing.T) { //nolint:paralleltest // ui.Detailed is the run's
 	d := agentsOf("acme", []ui.Outcome{
 		{Name: "hub", Result: ui.ResultStarted},
 		{Name: "builder-2", Result: ui.ResultNotStarted, Reason: reasons.CauseStartFailed},
@@ -33,6 +35,12 @@ func TestAnAgentsVerbAnswersOneObject(t *testing.T) {
 		`"reason":"start_failed","retry":"safe","ending":{"word":"failed","code":1}}`
 	if string(b) != want {
 		t.Errorf("the answer is\n%s\nwant\n%s", b, want)
+	}
+	was := ui.Detailed.Swap(&ui.Detail{Plan: map[string]int{"schema": 1}})
+	planned, err := json.Marshal(agentsOf("acme", nil, "", 0))
+	ui.Detailed.Store(was)
+	if err != nil || !strings.HasSuffix(string(planned), `"ending":{"word":"done","code":0},"plan":{"schema":1}}`) {
+		t.Errorf("a dry run's plan is not under its own key: %v %s", err, planned)
 	}
 	empty, err := json.Marshal(agentsOf("", nil, "", 0))
 	if err != nil {
@@ -203,6 +211,34 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 		if out, _, code := runStreams(t, strings.Fields(line)); code != 2 || out != "" {
 			t.Errorf("%s: exit %d, stdout %q, want usage and nothing on stdout", line, code, out)
 		}
+	}
+}
+
+// agent diff answers as an agent's verb does, with the diff it read under a
+// key of its own: here one no start recorded a config for, which is unread
+// and never the same.
+//
+// What it costs when this fails: a script that reads every agent's verb by
+// one shape finds another for this one, or loses the changes.
+func TestADiffAnswersAsAnAgentsVerb(t *testing.T) { // it swaps os.Args and the process's streams, as the binary has them
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	roster := filepath.Join(t.TempDir(), "skein.toml")
+	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, errOut, code := runStreams(t, []string{"agent", "diff", "builder", "--json", "--file", roster})
+	var d struct {
+		agentDoc
+		Diff struct{ Agent, Unread string } `json:"diff"`
+	}
+	if err := json.Unmarshal([]byte(out), &d); err != nil {
+		t.Fatalf("stdout is no one object: %v\n%s\nstderr:\n%s", err, out, errOut)
+	}
+	if code != 1 || d.Fleet != "acme" || len(d.Agents) != 1 || d.Agents[0].Name != "builder" || d.Agents[0].Result != ui.ResultRefused || d.Agents[0].Reason == nil ||
+		d.Diff.Agent != "builder" || d.Diff.Unread == "" {
+		t.Errorf("exit %d answered\n%s\nstderr:\n%s", code, out, errOut)
 	}
 }
 

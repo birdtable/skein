@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -71,12 +74,42 @@ func jsonForm(t *testing.T, name string, want int, f func() int, paths ...string
 	return got
 }
 
+// keptPlan is the plan f, a start's dry run, keeps for its --json answer, and
+// f's exit code; the zero plan where it kept none.
+func keptPlan(t *testing.T, f func() int) (plan.Plan, int) {
+	t.Helper()
+	d, code := detailed(t, f)
+	p, _ := d.Plan.(plan.Plan)
+	return p, code
+}
+
+// detailed is what f keeps for its --json answer beside its agents, and f's
+// exit code.
+func detailed(t *testing.T, f func() int) (ui.Detail, int) {
+	t.Helper()
+	ui.Detailed.Store(nil)
+	was := ui.SwapOutcomes(nil)
+	t.Cleanup(func() { ui.Detailed.Store(nil); ui.SwapOutcomes(was) })
+	_, code := capture(t, f)
+	if d := ui.Detailed.Load(); d != nil {
+		return *d, code
+	}
+	return ui.Detail{}, code
+}
+
+// detailForm is jsonForm of what f keeps for its answer.
+func detailForm(t *testing.T, name string, want int, f func() int, paths ...string) {
+	t.Helper()
+	d, code := detailed(t, f)
+	jsonForm(t, name, want, func() int { return max(code, printJSON(cmp.Or(d.Plan, d.Diff))) }, paths...)
+}
+
 // Every --json form the view's contract and the commands' help promise, as a golden over a
 // made-up project: status (and --tree and --others, which add nothing to
 // the document), plan, up's dry run, start's plan, job, doctor, version
 // and config diff, unread and changed. Each prints one JSON document on
-// stdout and exits as its human form does; --json of a real up and
-// start is refused, since the form is the plan's.
+// stdout, or for a start's plan and a diff keeps it for the answer, and exits
+// as its human form does.
 //
 // What it costs when this fails: a script reads a shape that moved, or an
 // exit code that says "started" for a start that was queued.
@@ -95,13 +128,13 @@ func TestGoldenJSONForms(t *testing.T) {
 			t.Errorf("status --json with %+v differs from status --json: exit %d\n%s", o, code, out)
 		}
 	}
-	jsonForm(t, "plan.json", 0, func() int { return Plan(envDirs(t), PlanOptions{File: p.file, JSON: true}) }, dirs...)
-	jsonForm(t, "up-dry-run.json", 0, func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) }, dirs...)
-	jsonForm(t, "start-hub.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) }, dirs...)
-	jsonForm(t, "start-builder-dispatch.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true}) }, dirs...)
+	detailForm(t, "plan.json", 0, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }, dirs...)
+	detailForm(t, "up-dry-run.json", 0, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }, dirs...)
+	detailForm(t, "start-hub.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }, dirs...)
+	detailForm(t, "start-builder-dispatch.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }, dirs...)
 	jsonForm(t, "job.json", 0, func() int { return Job(envDirs(t), JobOptions{JSON: true}) }, dirs...)
 	jsonForm(t, "version.json", 0, func() int { return Version("v0.1.0", "6b0dd94", true) })
-	jsonForm(t, "config-diff-unread.json", ending.Code(ending.Failed), func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder", JSON: true}) }, dirs...)
+	detailForm(t, "config-diff-unread.json", ending.Code(ending.Failed), func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder"}) }, dirs...)
 	tr, err := config.Load(config.Paths{Roster: p.file})
 	if err != nil {
 		t.Fatal(err)
@@ -110,18 +143,8 @@ func TestGoldenJSONForms(t *testing.T) {
 	if err := config.Record(t.Context(), envDirs(t), e); err != nil {
 		t.Fatal(err)
 	}
-	jsonForm(t, "config-diff-same.json", 0, func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder", JSON: true}) }, dirs...)
+	detailForm(t, "config-diff-same.json", 0, func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder"}) }, dirs...)
 
-	con.SetDryRun(false)
-	for name, f := range map[string]func() int{
-		"up --json":    func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) },
-		"start --json": func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) },
-	} {
-		out, code := capture(t, f)
-		if code != ending.Code(ending.Usage) || !strings.Contains(out, "--json is the plan's form") {
-			t.Errorf("%s: exit %d\n%s", name, code, out)
-		}
-	}
 	if s := p.starts(); len(s) != 0 {
 		t.Errorf("--json started %v", s)
 	}

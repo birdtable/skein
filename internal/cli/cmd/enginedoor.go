@@ -23,20 +23,20 @@ import (
 var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // the binary's wiring, as Service
 
 // upsFleet is up's fleet, opened as openFleetOn opens it. A person's up
-// that is not the plan's JSON finds the Engine up (wakeEngine).
+// finds the Engine up (wakeEngine).
 func upsFleet(ctx context.Context, o PlanOptions) (*crew, int) {
 	fl, code := openFleetOn(ctx, o.File, o.Account)
-	if fl != nil && !o.JSON {
+	if fl != nil {
 		return woken(ctx, fl)
 	}
 	return fl, code
 }
 
 // startsFleet is start's fleet, opened as openFleetOn opens it. A person's
-// start that is not the plan's JSON finds the Engine up (wakeEngine).
+// start finds the Engine up (wakeEngine).
 func startsFleet(ctx context.Context, o StartOptions) (*crew, int) {
 	fl, code := openFleetOn(ctx, o.File, o.Account)
-	if fl != nil && !o.JSON {
+	if fl != nil {
 		return woken(ctx, fl)
 	}
 	return fl, code
