@@ -5,6 +5,7 @@ package cmd
 // reads what the Engine keeps, starts nothing and never reads the fleet live.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,7 +25,8 @@ import (
 // waits for it, so it is short.
 const countWithin = time.Second
 
-// rosterHere is the roster of the folder a command runs in.
+// rosterHere is the roster of the folder a command runs in, as RosterHere
+// takes it.
 const rosterHere = "skein.toml"
 
 // The Engine's state as the count line says it.
@@ -179,7 +181,7 @@ func pickedLine(d paths.Dirs, ask RosterAsk, file, project string) string {
 	if by == "" {
 		return ""
 	}
-	here, err := rostertree.LoadRoster(d, rosterHere)
+	here, err := rostertree.LoadRoster(d, cmp.Or(RosterHere(d, rosterHere), rosterHere))
 	switch {
 	case err == nil && here.Project == project:
 		return ""

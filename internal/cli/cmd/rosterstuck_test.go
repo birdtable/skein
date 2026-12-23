@@ -85,7 +85,7 @@ func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *test
 	fs := first[0]
 	line := fs.Line(at.Add(2 * time.Minute))
 	at0 := realOf(t, clone)
-	for _, want := range []string{"roster clone not fast-forwarded for 2m: " + at0 + " stays behind origin/main: plan/milestones.tsv is not tracked, and the incoming commits write there; the merge waits on plan/milestones.tsv: commit, move or undo what is there, then git -C " + at0 + " merge --ff-only origin/main applies them"} {
+	for _, want := range []string{"roster clone not fast-forwarded for 2m: " + at0 + " stays behind origin/main: plan/milestones.tsv is not tracked, and the incoming commits write there; the merge waits on plan/milestones.tsv: commit, move or undo what is there, then git -C " + at0 + " merge --ff-only --no-overwrite-ignore origin/main applies them"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("the note %q, want %q", line, want)
 		}

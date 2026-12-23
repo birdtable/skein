@@ -184,6 +184,9 @@ func Execute(stamped, commit string) int {
 	if line := cmd.Build(stamped, commit).String(); wantsBanner(tree, args) && !first.quiet && !cmd.Arrive(line) && !wantsHelp(tree, args) && len(args) > 0 {
 		cmd.Console().Log("%s", cmd.Console().Bold(names.Tool+"  "+line))
 	}
+	if first.json {
+		refuseGroupJSON(tree, args)
+	}
 	// help opens with a gap of its own, and the banner ends on one.
 	tree.SetOut(&oneGap{w: os.Stdout})
 	// skein's folders, read once for the run: the journal and the command
@@ -361,10 +364,12 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 			// take for an answer
 			return c.Help()
 		}
-		// this folder's fleet is the roster named or the one here: never
-		// the only one registered, which is not this folder's
+		// this folder's fleet is the roster named, or the one here or in a
+		// folder above: never the only one registered, which is not this
+		// folder's
 		here := ""
-		if rosterFile == rosterAsk.File || c.Flags().Changed(flagFleet) {
+		d, _ := cmd.FoldersOrUnread() // unread, the walk up stops at no home
+		if rosterFile == rosterAsk.File || rosterFile == cmd.RosterHere(d, rosterAsk.File) || c.Flags().Changed(flagFleet) {
 			here = rosterFile
 		}
 		return exitErr(cmd.App(here))
@@ -376,6 +381,9 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 		if isUnder(c, names.Hook) {
 			if is(c, flagDryRun) {
 				return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")
+			}
+			if is(c, flagJSON) {
+				return refuseJSON(c)
 			}
 			return nil
 		}
@@ -523,7 +531,7 @@ func typedArgs(c *cobra.Command, args []string) []string {
 	}
 	c.Flags().Visit(func(f *pflag.Flag) {
 		switch f.Name {
-		case "json", "format", flagDryRun:
+		case flagJSON, "format", flagDryRun:
 			return
 		case flagApply:
 			if !byAgent() { // a person's line needs none, and an agent's is refused without
@@ -592,8 +600,9 @@ func resolveRoster(c *cobra.Command) error {
 	return nil
 }
 
-// hereAlone sets rosterFile to the roster --file or this folder names, with
-// nothing read: none where a variable names another.
+// hereAlone sets rosterFile to the roster --file names, or this folder's or the
+// first above it, with no list of fleets read: none where a variable names
+// another.
 func hereAlone(c *cobra.Command) error {
 	file, err := c.Flags().GetString("file")
 	if err != nil {
@@ -602,7 +611,8 @@ func hereAlone(c *cobra.Command) error {
 	rosterAsk = cmd.RosterAsk{File: cmp.Or(file, rosterName), FileSet: c.Flags().Changed("file"), Spare: true}
 	rosterFile, picked, countRows = "", false, 0
 	if rosterAsk.FileSet || !cmd.RosterFromVariable() {
-		rosterFile = rosterAsk.File
+		d, _ := cmd.FoldersOrUnread() // unread, so is the home folder, where the look above this one stops
+		rosterFile = cmp.Or(cmd.RosterHere(d, rosterAsk.File), rosterAsk.File)
 	}
 	return nil
 }
@@ -623,7 +633,7 @@ func forProgram(c *cobra.Command) bool {
 	if at := pathOf(c); is(c, flagPlain) && (at == names.Agent || at == names.Agent+" "+names.List) {
 		return true
 	}
-	for _, name := range []string{"json", "format"} {
+	for _, name := range []string{flagJSON, "format"} {
 		if f := c.Flags().Lookup(name); f != nil && f.Changed {
 			return true
 		}

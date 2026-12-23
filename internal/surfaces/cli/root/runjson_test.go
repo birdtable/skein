@@ -86,6 +86,7 @@ func TestAnAppliedRunsAnswerHoldsItsChanges(t *testing.T) { //nolint:paralleltes
 		}})
 		runJSON(c)
 		root := &cobra.Command{Use: "skein"}
+		root.PersistentFlags().Bool(flagJSON, false, "") // the root's, as globalFlags declares it
 		root.AddCommand(c)
 		root.SetArgs([]string{"mend", "--json"})
 		if err := root.Execute(); err != nil {

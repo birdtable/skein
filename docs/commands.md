@@ -23,7 +23,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | Command | What it does |
 |---|---|
 | `skein fleet` | what needs you in every fleet, the longest wait first, then each fleet skein knows: its agents counted and the roster it names; `skein fleet list` is the same |
-| `skein fleet init [FOLDER]` | in a folder with no `skein.toml`, write a starter and its run log: `--name` for the fleet, `--agents 3` for a lead, a builder and an e2e agent. One that is there is never written over. In both, install skein's Claude Code plugin and register the fleet; `skein fleet start` does either where it is still missing, as on a second machine |
+| `skein fleet init [FOLDER]` | in a folder with no `skein.toml`, write a starter and its run log: `--name` for the fleet, `--agents 3` for a lead, a builder and an e2e agent. One that is there is never written over. In both, install skein's Claude Code plugin and register the fleet; `skein fleet start` does either where it is still missing, as on a second machine. Where `skein-engine` is not beside `skein`, as after `go install`, the roster is written and the exit is 0: it says where `skein-engine` goes, and the next `skein fleet start` registers the fleet |
 | `skein fleet start -n` | the roster against what runs, and each guard's verdict |
 | `skein fleet start` | start what the roster names and isn't running, a line for each agent as it lands; from then on the Engine starts what waits for room and what falls, until the last agent is stopped or paused. It says whether the Engine starts at login |
 | `skein fleet stop` | stand every running agent down, leads last, and nothing starts them again; one with unsaved work is refused with what the stop check answered, stays up, and the Engine goes on looking after its fleet (exit 5, `unsaved_work`). The Engine runs on while another fleet needs it |
@@ -153,8 +153,9 @@ check. Only a person applies a restore.
 
 ## Which roster a command reads
 
-A command finds its roster from `--file`, `--fleet`, `SKEIN_FILE`, `SKEIN_FLEET`, the `skein.toml` in the current folder, or the one fleet skein
-knows, in that order:
+A command finds its roster from `--file`, `--fleet`, `SKEIN_FILE`, `SKEIN_FLEET`, the `skein.toml` in the current folder or the first in the
+folders above it, or the one fleet skein knows, in that order. The look upward stops at your home folder and at the root of a drive, and a
+command that took a `skein.toml` from above says which on stderr:
 
 ```bash
 skein agent --fleet acme
@@ -179,7 +180,7 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a 
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
 | `--no-input` | asks nothing, as with no terminal and in an agent's session. A command that would ask before it acts exits 2 and names `--yes`. A list never asks |
 | `-y`, `--yes` | answers yes in advance, where a command asks before it acts. It changes nothing on one that does not ask, and the questions `skein fleet init` asks for its answers are still asked. With `--dry-run` it is a usage error |
-| `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). `hook` takes none, and neither does `skein` on its own |
+| `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). A command with no answer to give refuses it, exit 2: `hook`, `completion`, `help`, `skein log` on its own and `skein` on its own |
 | `--debug` | says on stderr how long each read and call took; stdout is the same |
 | `--version` | prints the build and runs nothing |
 | `-h`, `--help` | the command's help |

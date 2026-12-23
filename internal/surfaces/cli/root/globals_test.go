@@ -66,7 +66,7 @@ func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest /
 		if err := c.ParseFlags(nil); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagPlain, flagNoColor, flagNoInput, flagYes, flagDebug, flagVersion} {
+		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagJSON, flagPlain, flagNoColor, flagNoInput, flagYes, flagDebug, flagVersion} {
 			line := c.CommandPath() + " --" + name
 			if same := c.Flags().Lookup(name) == root.PersistentFlags().Lookup(name); !same {
 				t.Errorf("%s is not the global flag", line)
