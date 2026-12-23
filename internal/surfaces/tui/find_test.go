@@ -1,13 +1,10 @@
 package tui
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
-
-	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
 // findFleets is fourFleets with each fleet's agents named, builders across
@@ -28,8 +25,8 @@ func findFleets() World {
 
 // "/" on the Fleets screen opens a filter over every fleet's agents: each
 // letter narrows it, case aside, every fleet is searched, a row names its
-// agent and its fleet, and the key bar's command follows the row. Enter opens
-// the overview of the agent's fleet and esc closes the filter with nothing
+// agent and its fleet, and the key bar's command follows the row. Enter leaves
+// the filter for the agent's fleet, and esc closes the filter with nothing
 // opened, back where it was opened: Fleets or an overview. ctrl+c quits from
 // it as from any screen. The letters j and k are text here, not movement.
 //
@@ -72,20 +69,16 @@ func TestFindFiltersEveryFleetsAgents(t *testing.T) {
 	}
 
 	m, down := open("/", "b", "u", "i", "down", "enter")
-	if h, ok := m.Opened(); !ok || h != (Hit{Fleet: "acme", Agent: "builder-2"}) {
-		t.Errorf("enter on the second hit opened %+v, %v, not builder-2 of acme:\n%s", h, ok, down)
-	}
 	if m.Fleet() != "acme" || strings.Contains(down, "╭─ Find") {
 		t.Errorf("enter did not leave the filter for acme's overview:\n%s", down)
 	}
 
 	m, esc := open("/", "h", "esc")
-	if _, ok := m.Opened(); ok || strings.Contains(esc, "╭─ Find") {
+	if m.Screen() != ScreenFleets || strings.Contains(esc, "╭─ Find") {
 		t.Errorf("esc opened an agent or kept the filter:\n%s", esc)
 	}
-	m, _ = open("/", "z", "enter")
-	if _, ok := m.Opened(); ok {
-		t.Error("enter with no hit opened an agent")
+	if m, f := open("/", "z", "enter"); m.Screen() != ScreenFleets || !strings.Contains(f, "╭─ Find") {
+		t.Errorf("enter with no hit left the filter:\n%s", f)
 	}
 
 	m, esc = open("right", "/", "h", "esc")
@@ -132,44 +125,44 @@ func TestFindIsOfferedWhereItWorks(t *testing.T) {
 	}
 }
 
-// ↵ on an agent Find lists opens on that agent: on what it needs of a person,
-// else on its row of the start screen, and for one that runs, on its fleet's
-// overview, which says so until it is opened again. ctrl+u empties what was
-// typed.
+// ↵ on an agent Find lists opens that agent's own screen, whatever it is doing
+// and whatever it needs, with the command that shows it beside the keys. esc
+// goes back to Fleets where Find was opened there, else to a screen of the
+// agent's own fleet: never to another agent's, nor another fleet's.
 //
-// What it costs when this fails: a person finds an agent by name and lands on
-// a screen that doesn't name it.
-func TestFindOpensOnTheAgentPicked(t *testing.T) {
+// What it costs when this fails: a person finds an agent by name and has to
+// find it again on the next screen.
+func TestFindOpensTheAgentsScreen(t *testing.T) {
 	t.Parallel()
 	w := findFleets()
-	w.Needs = []Need{{Fleet: "acme", Agent: "hub", Reason: "waits"}, {Fleet: "acme", Agent: "builder-1", Reason: "stalled"}}
-	open := func(name string) (*Model, string) {
-		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).
-			Picking(func(_ context.Context, fleet string) Roster {
-				return Roster{Fleet: fleet, Read: true, Members: []Member{{Name: "hub", Status: StatusOff}, {Name: "builder-2", Status: StatusRunning}, {Name: "Reviewer", Status: StatusOff}}}
-			})
-		keys := append([]string{"/", "x", "ctrl+u"}, strings.Split(name, "")...)
+	w.Needs = []Need{{Fleet: "acme", Agent: "Reviewer", Reason: "waits", Verb: VerbAnswer}}
+	for _, c := range []struct {
+		name  string
+		from  func(*Model)
+		types string
+		want  Hit
+		back  Screen
+	}{
+		{"Fleets, an agent that needs you", func(*Model) {}, "reviewer", Hit{"acme", "Reviewer"}, ScreenFleets},
+		{"its fleet's overview", func(m *Model) { m.openFleet("acme") }, "builder-2", Hit{"acme", "builder-2"}, ScreenFleet},
+		{"another fleet's overview", func(m *Model) { m.openFleet("acme") }, "check", Hit{"shop", "checkout-fixer"}, ScreenFleet},
+		{"its fleet's agents", func(m *Model) { m.openAgents("acme") }, "builder-2", Hit{"acme", "builder-2"}, ScreenAgents},
+		{"another fleet's agents", func(m *Model) { m.openAgents("acme") }, "check", Hit{"shop", "checkout-fixer"}, ScreenFleet},
+		{"another agent, opened from Fleets", func(m *Model) { m.openAgentIn("acme", "hub") }, "check", Hit{"shop", "checkout-fixer"}, ScreenFleets},
+		{"another agent, opened from the tree", func(m *Model) { m.openAgents("acme"); m.openAgent("hub") }, "builder-2", Hit{"acme", "builder-2"}, ScreenAgents},
+	} {
+		m := fleetsModel(w).Reading(t.Context(), nil).Opening(&oneAgent{})
 		s := uitest.ModelScreen(m)
-		uitest.Run(s, 80, 24, keys...)
-		cmd := m.openHit()
-		if cmd != nil {
-			m.Update(cmd())
+		uitest.Run(s, 100, 24)
+		c.from(m)
+		uitest.Run(s, 100, 24, append([]string{"/", "x", "ctrl+u"}, strings.Split(c.types, "")...)...)
+		has(t, m.View(), "╭─ Find", "$ skein agent show "+c.want.Agent)
+		if cmd := pressed(m); m.Screen() != ScreenAgent || (Hit{m.fleet, m.one.name}) != c.want || cmd == nil {
+			t.Errorf("from %s: ↵ opens screen %v on %q of %q, not %v", c.name, m.Screen(), m.one.name, m.fleet, c.want)
 		}
-		return m, uitest.Run(s, 80, 24).Frame
-	}
-	if m, f := open("reviewer"); m.Screen() != ScreenStart || m.Picked() != "Reviewer" {
-		t.Errorf("Reviewer, off, is not picked on the start screen:\n%s", f)
-	}
-	m, f := open("builder-2")
-	if m.Screen() != ScreenFleet || !strings.Contains(f, "builder-2 is running.") {
-		t.Errorf("builder-2, running, is not said to run on acme's overview:\n%s", f)
-	}
-	m.openFleet("acme")
-	if f = m.View(); strings.Contains(f, "builder-2 is running.") {
-		t.Errorf("acme opened again still speaks of the agent found:\n%s", f)
-	}
-	w.Fleets = w.Fleets[1:2] // acme alone
-	if _, f = open("builder-1"); !strings.Contains(f, "▌› builder-1") {
-		t.Errorf("builder-1's need, the second, is not the row selected:\n%s", f)
+		uitest.Run(s, 100, 24, "esc")
+		if m.Screen() != c.back || m.fleet != c.want.Fleet {
+			t.Errorf("from %s: esc goes to screen %v of %q, not %v of %q", c.name, m.Screen(), m.fleet, c.back, c.want.Fleet)
+		}
 	}
 }

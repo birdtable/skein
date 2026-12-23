@@ -103,7 +103,7 @@ func (m *Model) openNeed() tea.Cmd {
 		m.pickNext = n.Agent
 		return cmd
 	case VerbOpen:
-		return m.openNeedsAgent(n)
+		return m.openAgentIn(n.Fleet, n.Agent)
 	case VerbAnswer, VerbTalk:
 		in, ok := m.hand.(Enterer)
 		if !ok {
@@ -115,13 +115,21 @@ func (m *Model) openNeed() tea.Cmd {
 	return nil
 }
 
-// openNeedsAgent is n's agent on its own screen, which esc leaves for the one
-// that listed n.
-func (m *Model) openNeedsAgent(n Need) tea.Cmd {
+// openAgentIn is the screen of fleet's agent name, which esc leaves for the
+// screen on show. From another agent's it leaves for the one that agent's would,
+// and from another fleet's screen for the overview of fleet.
+func (m *Model) openAgentIn(fleet, name string) tea.Cmd {
+	if m.screen == ScreenAgent {
+		m.sawDeed()
+		m.screen = m.one.from
+	}
 	if m.screen == ScreenFleet {
 		m.leave(m.fleet) // its overview named its warnings
 	}
 	m.sawRun()
-	m.fleet = n.Fleet
-	return m.openAgent(n.Agent)
+	if m.screen != ScreenFleets && m.fleet != fleet {
+		m.openFleet(fleet)
+	}
+	m.fleet = fleet
+	return m.openAgent(name)
 }

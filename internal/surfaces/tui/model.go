@@ -60,7 +60,7 @@ type Model struct {
 	finding         bool   // the filter over every fleet's agents is open
 	query           string
 	hit             int                 // the selected hit of the filter
-	opened          *Hit                // the agent the person opened from the filter
+	opened          *Hit                // the agent whose start a person opened from its screen
 	openedRuns      bool                // the start screen read it as running, so its fleet says so
 	pickNext        string              // the agent the start screen opens on, once read
 	warned          map[string][]string // each fleet's warnings a person has seen
