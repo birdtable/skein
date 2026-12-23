@@ -93,6 +93,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	tree.SetArgs(argv)
 	tree.SetOut(new(strings.Builder))
 	ui.Died.Store(nil)
+	t.Cleanup(ui.Fresh)
 	// What was asked and written is the test; a fake that does not answer in time is
 	// a timeout, said as one with the load it happened at.
 	err := tree.Execute()
