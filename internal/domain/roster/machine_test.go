@@ -462,7 +462,7 @@ func TestFloorWriteIsOffUnlessMachineTomlSaysSo(t *testing.T) {
 // [disk] watch reads as the folders doctor measures; none where it is unset.
 func TestDiskWatchReads(t *testing.T) {
 	t.Parallel()
-	a, b := rooted(t, "/var/cache/a"), rooted(t, "/var/cache/b")
+	a, b := rooted(t, "/w/cache/a"), rooted(t, "/w/cache/b")
 	c, err := parseMachine("machine.toml", []byte("[disk]\nwatch = ['"+a+"', '"+b+"']\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -495,9 +495,9 @@ func TestRelinkIsOnUnlessSetFalse(t *testing.T) {
 // quotes, which read a \ as itself.
 func rooted(t *testing.T, p string) string {
 	t.Helper()
-	wd, err := os.Getwd()
+	abs, err := filepath.Abs(filepath.FromSlash(p))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return filepath.VolumeName(wd) + filepath.FromSlash(p)
+	return abs
 }
