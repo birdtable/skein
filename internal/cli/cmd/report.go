@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/runlogs"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
@@ -173,7 +174,7 @@ func reportGather(ctx context.Context, f *formation.Formation, st StatusReport, 
 	ev, err := statusread.Wired(st.dirs, f.Project, since, now)
 	g := gatherFleet(ctx, f, st, ok, window{read: ev, byAgent: statusread.SplitByAgent(ev.Events), err: err}, now)
 	g.events = ev
-	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
+	g.logs, g.logsErr = readLogs(ctx, f, since, runlogs.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	return g
 }
 
@@ -412,9 +413,9 @@ func fieldsOf(ctx context.Context, d paths.Dirs, project string) func(agent, fro
 	}
 }
 
-// readLogs are the run logs from the day before since on (runlog.ReadAll).
+// readLogs are the run logs from the day before since on (runlogs.ReadAll).
 func readLogs(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (runlog.Source, error)) (map[string]string, []string) {
-	return runlog.ReadAll(ctx, f, since, open)
+	return runlogs.ReadAll(ctx, f, since, open)
 }
 
 // ParseSince is --since: "18:00" (the last such time before now), a

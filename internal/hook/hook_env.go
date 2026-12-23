@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/app/runlogs"
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
@@ -180,7 +180,7 @@ func Machine(d paths.Dirs) Deps {
 		Traces:    tracesOf(d),
 		Redaction: hooks.RedactionOf,
 		Phase:     func(f *formation.Formation) (phase.Source, error) { return phase.SourceOf(d, f) },
-		Runs:      runlog.SourceWith(d, gitread.DefaultBranch{}),
+		Runs:      runlogs.SourceWith(d, gitread.DefaultBranch{}),
 		Proofs:    proofsOf,
 		Outgoing:  gitread.Outgoing, Remote: gitread.Remote, Default: gitread.DefaultName, Recent: gitread.Recent, Changed: gitread.Changed,
 		Branch: func(ctx context.Context, dir string) string {
@@ -317,6 +317,6 @@ func failed(p any, event, guard string, in spec.Event, d Deps) int {
 // proofsOf reads the proofs in the run logs open hands back, for the
 // guards in app/hooks, which import no fact store.
 func proofsOf(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (spec.RunSource, error)) (func(string) bool, []string) {
-	proof, errs := runlog.Proofs(ctx, f, since, open)
+	proof, errs := runlogs.Proofs(ctx, f, since, open)
 	return func(tree string) bool { _, ok := proof(tree); return ok }, errs
 }

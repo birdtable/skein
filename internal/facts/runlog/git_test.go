@@ -13,8 +13,6 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
-	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 func git(t *testing.T, dir string, args ...string) {
@@ -34,16 +32,7 @@ func TestTheRunLogsAreTheRemotesDefaultBranch(t *testing.T) {
 		t.Skip("no git")
 	}
 	data := t.TempDir()
-	dirs := paths.Dirs{Home: data, Data: filepath.Join(data, "skein")}
-	f, err := formation.Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	src, err := SourceWith(dirs, gitread.DefaultBranch{})(f, *f.Runs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := src.(Git)
+	g := Git{Clone: filepath.Join(data, "clone"), Repo: "acme/hq", Dir: "docs/runs", Remote: gitread.DefaultBranch{}}
 	root := t.TempDir()
 	origin, seed := filepath.Join(root, "origin.git"), filepath.Join(root, "seed")
 	git(t, root, "init", "-q", "--bare", "-b", "main", origin)
@@ -60,16 +49,13 @@ func TestTheRunLogsAreTheRemotesDefaultBranch(t *testing.T) {
 	git(t, g.Clone, "add", ".")
 	git(t, g.Clone, "commit", "-q", "-m", "local")
 
-	files, err := src.Files(context.Background())
+	files, err := g.Files(context.Background())
 	if err != nil || !slices.Equal(files, []string{"docs/runs/2026-10-21.md"}) {
 		t.Fatalf("%v %v", files, err)
 	}
-	l, ok, err := Now(context.Background(), src, files, "hub")
-	if err != nil || !ok || l.Text != "NOW (hub): hq#12" || src.Where() != "acme/hq on its default branch" {
+	l, ok, err := Now(context.Background(), g, files, "hub")
+	if err != nil || !ok || l.Text != "NOW (hub): hq#12" || g.Where() != "acme/hq on its default branch" {
 		t.Errorf("%+v %v %v", l, ok, err)
-	}
-	if _, err := SourceWith(dirs, gitread.DefaultBranch{})(f, formation.Runs{Repo: "hq"}); err == nil {
-		t.Error("a repo that is not owner/name")
 	}
 	if _, err := (Git{Clone: t.TempDir(), Dir: "docs/runs", Remote: gitread.DefaultBranch{}}).Files(context.Background()); err == nil {
 		t.Error("a folder that is no clone")
