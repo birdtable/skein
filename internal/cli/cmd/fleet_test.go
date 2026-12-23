@@ -187,7 +187,7 @@ b = { kind = "builder", repo = "me/acme" }
 // What it costs when this fails: a person who previewed a start is left on a
 // warning, not told that nothing ran, and the README shows a line skein does
 // not print.
-func TestAFleetsPlanEndsOnWhatItLeftUndone(t *testing.T) {
+func TestAFleetsPlanEndsOnWhatItLeftUndone(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
