@@ -1,3 +1,0 @@
-body: |-
-    - **A command does what it says when you type it.** `--apply` is no longer needed. `--dry-run` (`-n`) says what a command would do, changes nothing and ends 0 whatever its plan holds. No command asks "Apply?" any more. Five ask before they act, since what they take away does not come back by itself: `data restore`, `prune`, `agent remove`, `fleet remove` and `engine stop --with-agents`. `-y` or `--yes` answers in advance, and with no terminal and no `--yes` they exit 2 with `reason: needs_yes`. In an agent's session a command that acts needs `--apply` or `--dry-run` until v0.7, and one with neither runs nothing, so a deny rule on `--apply` still holds. `skein job stop --dry-run` from an agent's session only lists the runs.
-time: 2026-12-01T00:02:00Z

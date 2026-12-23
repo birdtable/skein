@@ -1,3 +1,0 @@
-body: |-
-    - **Start an agent from the app.** "Start one agent" lists only the agents a start can act on. With no room, the app says which limit is full (the fleet's, the team's, the kind's or this computer's) and offers to pause an idle agent and start yours in its place, or to queue it. The exact commands show before enter runs them, and a start under way says how long it has run. In an agent's session the app shows the command and runs nothing.
-time: 2026-12-01T00:11:00Z

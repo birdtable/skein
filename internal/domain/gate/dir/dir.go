@@ -12,6 +12,7 @@
 package dir
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"slices"
@@ -40,6 +41,14 @@ type Command struct {
 	// expands, cd with no directory or to -, popd, or a repo that is not the directory's: git's
 	// --git-dir or --work-tree, GIT_DIR and its like, or env's -C (elsewhere.go).
 	Unknown string
+	// Folder is that Place and Maybe are the folder git starts in, though Unknown may say the repo
+	// is not the one there.
+	Folder bool
+	// Told are the repos git may be told by name, from where the command runs: its own --git-dir,
+	// else its own GIT_DIR, else every GIT_DIR the line sets. Own is that the command names one
+	// itself, so git does not look for the folder's.
+	Told []Place
+	Own  bool
 }
 
 // A Place is one folder, as the system names it.
@@ -70,6 +79,9 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 	var cds []step
 	from := startAt(sys, cwd)
 	aside := setAside(cmds)
+	physical, named := cdAside(line, cmds)
+	adrift := "" // why a cd before may not have gone where its text says
+	lineDirs, wrapped := lineGitDirs(cmds), wrapperMoves(cmds)
 	out := make([]Command, 0, len(cmds))
 	for _, c := range cmds {
 		w := gate.Named(c.Words)
@@ -78,22 +90,34 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 		}
 		cmd := Command{Words: w}
 		var own []step
-		unknown, next := "", step{}
+		unknown, next, repo, folder := "", step{}, "", true
 		switch path.Base(w[0]) {
 		case "cd", "pushd":
 			next = cdStep(w)
 		case "popd":
 			next = step{unknown: "popd goes back to a directory the line does not name"}
 		case "git":
-			if own, unknown = gitSteps(w); unknown == "" {
+			var apart string
+			own, apart, repo, unknown = gitSteps(w)
+			folder = unknown == ""
+			switch {
+			case apart != "":
+				unknown = "git " + apart + " names a repo apart from the directory"
+			case unknown == "":
 				unknown = aside
 			}
 		}
 		cmd.Place, cmd.Maybe, cmd.Unknown = where(from, cds, own)
-		if cmd.Unknown == "" {
-			cmd.Unknown = unknown
+		cmd.Folder = folder && !wrapped && cmd.Unknown == ""
+		if cmd.Folder && path.Base(w[0]) == "git" {
+			cmd.Told, cmd.Own = told(from, cds, own, c, repo, lineDirs)
 		}
+		cmd.Unknown = cmp.Or(cmd.Unknown, unknown, adrift)
 		if next != (step{}) {
+			adrift = cmp.Or(adrift, physical)
+			if next.to != "" && !whole(sys, next.to) {
+				adrift = cmp.Or(adrift, named)
+			}
 			cds = append(cds, next)
 		}
 		out = append(out, cmd)
@@ -219,26 +243,33 @@ func cdStep(w []string) step {
 }
 
 // gitSteps are git's -C options, in order, before its subcommand: git takes each relative to the
-// one before it. --git-dir and --work-tree name the repo apart from the directory, so with
-// either the repo is unknown here.
-func gitSteps(w []string) (own []step, unknown string) {
+// one before it. --git-dir and --work-tree name the repo apart from the directory: apart is the
+// first of the two the command gives, and repo the last --git-dir's value.
+func gitSteps(w []string) (own []step, apart, repo, unknown string) {
 	for i := 1; i < len(w) && strings.HasPrefix(w[i], "-"); i++ {
 		a := w[i]
+		name, value, joined := strings.Cut(a, "=")
 		switch {
 		case a == "-C" && i+1 < len(w):
 			i++
 			if !plain(w[i]) {
-				return nil, fmt.Sprintf("git -C %s is a word the shell expands", w[i])
+				return nil, "", "", fmt.Sprintf("git -C %s is a word the shell expands", w[i])
 			}
 			own = append(own, step{to: w[i], git: true})
-		case a == "--git-dir" || a == "--work-tree" || strings.HasPrefix(a, "--git-dir=") || strings.HasPrefix(a, "--work-tree="):
-			name, _, _ := strings.Cut(a, "=")
-			return nil, "git " + name + " names a repo apart from the directory"
+		case name == "--git-dir" || name == "--work-tree":
+			if !joined && i+1 < len(w) {
+				i++
+				value = w[i]
+			}
+			apart = cmp.Or(apart, name)
+			if name == "--git-dir" {
+				repo = value
+			}
 		case a == "-c" || a == "--namespace" || a == "--config-env":
 			i++
 		}
 	}
-	return own, ""
+	return own, apart, repo, ""
 }
 
 // plain is whether w is a path as written: nothing in it the shell expands.

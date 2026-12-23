@@ -35,13 +35,38 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	}
 	fill(w, h)
 	for i := range w.Fleets {
-		w.Fleets[i].Runs = runsOf(agents[w.Fleets[i].Name])
+		f := &w.Fleets[i]
+		f.Runs = runsOf(agents[f.Name])
+		if f.Read && f.Running == 0 && f.Off > 0 {
+			// holds unread: the row offers the start, whose own end says who is paused
+			if holds, err := holdsOf(s.d, f.Name).ReadStoppedIn(ctx); err == nil {
+				f.OnlyPaused = onlyPaused(agents[f.Name], holds)
+			}
+		}
 	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
 			keepsOf(w, ks, s.handed(ctx))
 		}
 	}
+}
+
+// onlyPaused is how many of agents, none of which runs, are paused, where a
+// start of the fleet would start none of them: the others stood down idle or
+// are on demand. It is 0 where it would start one.
+func onlyPaused(agents []api.Agent, holds map[string]plan.Stop) int {
+	n := 0
+	for _, a := range agents {
+		h := holds[a.Name]
+		switch {
+		case a.Standing() == api.StandingOff && h.Reason == plan.Parked:
+			n++
+		case a.Standing() == api.StandingOff && (a.Desired == "on demand" || h.Reason == plan.Asleep && h.For != plan.NotAsked):
+		default:
+			return 0
+		}
+	}
+	return n
 }
 
 // runsOf is those of agents that run.

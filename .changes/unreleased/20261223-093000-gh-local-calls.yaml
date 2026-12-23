@@ -1,4 +1,0 @@
-body: |-
-  - An agent past its share of GitHub calls keeps its sign-in: `gh auth token`, the git credential helper, `gh config`, `alias`, `completion`, `help`, `version` and any `--help` or `--version` ask GitHub nothing, so they are no longer counted or refused.
-  - A refusal for the share says when the agent's next call goes through; `skein fleet show` names an agent past its share, its lead is told once, and `[forge] share` and `cache` are in docs/configuration.md.
-time: 2026-12-01T00:41:00Z

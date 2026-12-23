@@ -1,3 +1,0 @@
-body: |-
-  - Leaving the app no longer shows a banner of quotes and underscores on a terminal without Unicode (a Windows console not set to UTF-8), and the version is printed once, not twice.
-time: 2026-12-23T04:30:00.000000+01:00

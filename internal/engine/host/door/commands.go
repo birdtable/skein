@@ -231,6 +231,14 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	return m.ID, nil
 }
 
+// given counts fleet's worker as having asked now: its fleet was handed
+// over, and a loop given by that has not asked yet.
+func (c *commands) given(fleet string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.asked[fleet] = c.now()
+}
+
 // wakes ends the wait of fleet's worker, which looks again; c.mu is held.
 func (c *commands) wakes(fleet string) {
 	if ch, ok := c.wake[fleet]; ok {

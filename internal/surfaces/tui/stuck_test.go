@@ -178,7 +178,7 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 // command's count of what that run started, and takes it back once another
 // count of running agents is read.
 //
-// What it costs when this fails: "Started 0; the roster runs." after a start
+// What it costs when this fails: "Started 1; the roster runs." after a start
 // that worked, still shown once the agent is gone.
 func TestAStartedFleetIsSaidToRunUntilTheCountMoves(t *testing.T) {
 	t.Parallel()
@@ -187,7 +187,7 @@ func TestAStartedFleetIsSaidToRunUntilTheCountMoves(t *testing.T) {
 	}
 	m := New(widgets.Look{Plain: true}).Showing(world(0))
 	m.screen, m.fleet = ScreenFleet, "acme"
-	m.startedFleet(engineMsg{of: "acme", did: Did{OK: true, Says: "started 0; the roster runs"}})
+	m.startedFleet(engineMsg{of: "acme", did: Did{OK: true, Says: "started 1; the roster runs"}})
 	for _, running := range []int{0, 1, 1} {
 		m.see(world(running))
 		if m.engine.told != "acme is running." {
@@ -196,5 +196,38 @@ func TestAStartedFleetIsSaidToRunUntilTheCountMoves(t *testing.T) {
 	}
 	if m.see(world(0)); m.engine.told != "" {
 		t.Errorf("once the agent is gone it still says %q", m.engine.told)
+	}
+}
+
+// Where all that is left of a fleet is paused, the row says its start starts
+// none of them and what does, and the app says what the command said: with
+// none started, never that the fleet is running.
+//
+// What it costs when this fails: a person starts a paused fleet, is told it
+// runs, and every agent is still off.
+func TestAPausedFleetIsNotSaidToStartOrRun(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name         string
+		paused       int
+		says, want   string
+		row, running bool
+	}{
+		{"none started", 3, "nothing was started: 3 agents are paused; skein agent start NAME starts one", "Nothing was started: 3 agents are paused; skein agent start NAME starts one.", true, false},
+		{"some paused, some started", 0, "started 1; 2 agents are paused; skein agent start NAME starts one", "Started 1; 2 agents are paused; skein agent start NAME starts one.", false, false},
+		{"none paused", 0, "started 3; the roster runs", "acme is running.", false, true},
+	} {
+		w := World{Counted: true, Engine: EngineUp, Fleets: []Fleet{{Name: "acme", Here: true, Read: true, Agents: 3, Off: 3, OnlyPaused: c.paused}}}
+		h := &recordingHand{dids: []Did{{OK: true, Says: c.says}}}
+		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
+		m.openFleet("acme")
+		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
+		if row := strings.Contains(f, "▌› Start acme, which starts no paused agent") && strings.Contains(f, "3 agents are paused. skein agent start NAME starts one."); row != c.row || !strings.Contains(f, "▌› Start acme") {
+			t.Errorf("%s: the row says it starts none is %v:\n%s", c.name, row, f)
+		}
+		m.Update(answered(pressed(m)))
+		if m.engine.told != c.want || strings.Contains(m.engine.told, "is running") != c.running {
+			t.Errorf("%s: the app says %q, not %q", c.name, m.engine.told, c.want)
+		}
 	}
 }

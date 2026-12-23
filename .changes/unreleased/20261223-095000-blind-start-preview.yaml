@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: `skein agent start NAME --dry-run` exits 1 while Claude's session list can't be read, as `skein fleet start --dry-run` does. It exited 0, saying the start would be refused, though no plan could be made.
-time: 2026-12-23T09:50:00.000000Z

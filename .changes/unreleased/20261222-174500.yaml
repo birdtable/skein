@@ -1,3 +1,0 @@
-body: |-
-    - **Every command takes `--json`** and answers with one object for its run: each change it made or would make, the error, the reason and retry, and the word and code it ends on. A command that acts on agents (`start`, `run`, `stop`, `pause`, `send`, `diff`) lists each agent with what came of it, such as `started`, `queued`, `not_stopped` or, on a dry run, `planned`. The lines a person reads go to stderr, the exit code is unchanged, and nothing is asked at a terminal.
-time: 2026-12-01T00:05:00Z

@@ -108,6 +108,7 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 			want: tui.Did{Says: "web-lead was not started: its folder is gone"},
 		},
 		{out: "  not ready  the Engine took this\n", code: ending.Code(ending.NotReady), want: tui.Did{Unsure: true, Says: "the Engine took this"}},
+		{out: "  refused    the Engine was not stopped: the fleets changed\n", code: ending.Code(ending.NotReady), want: tui.Did{Says: "the Engine was not stopped: the fleets changed"}},
 		{errs: "what runs could not be read\n", code: 1, want: tui.Did{Says: "what runs could not be read"}},
 		{code: 1, want: tui.Did{Unsure: true, Says: "it said nothing of why"}},
 		{code: -1, err: errors.New("it reached its time limit"), want: tui.Did{Unsure: true, Says: "skein agent start did not finish: it reached its time limit"}},

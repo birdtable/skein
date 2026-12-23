@@ -21,6 +21,9 @@ import (
 // gitCmd is the git program's name.
 const gitCmd = "git"
 
+// pushCmd is the subcommand of git that sends commits.
+const pushCmd = "push"
+
 // MaxDepth bounds how deep sh -c, eval and trap scripts nest before a line
 // is read as unparsed.
 const MaxDepth = 8

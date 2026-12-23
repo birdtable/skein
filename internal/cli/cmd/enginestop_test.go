@@ -22,12 +22,18 @@ import (
 	"github.com/birdtable/skein/internal/registry"
 )
 
-// stopDoor is a running Engine that does a stop Command, after which its
-// socket takes no call.
+// stopDoor is a running Engine that does a stop Command planned of the fleets
+// it owns, after which its socket takes no call, and refuses any other as the
+// Engine does.
 func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 	door := &fakeDoor{upAt: 1, owned: owned}
 	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
 		if c.Command == spec.EngineCommandStop {
+			if c.Plan != spec.EngineMachinePlan(door.owned) {
+				return spec.EngineApplied{ID: c.ID, Code: ending.Code(ending.NotReady), Actions: []spec.EngineAction{{
+					Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the fleets on this machine changed since the plan, so nothing was stopped",
+				}}}, true
+			}
 			door.upAt = 0 // a park it is handed leaves it up
 		}
 		return spec.EngineApplied{ID: c.ID, Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionDone}}}, true

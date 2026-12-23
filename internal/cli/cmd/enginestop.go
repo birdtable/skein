@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
@@ -17,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -48,7 +50,8 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 // where the Engine's unit could not be read; with none installed it starts
 // the program beside skein again (startEngine). A stop is refused while
 // an agent runs (standFirst), and one that parks first where an agent
-// can't be parked (parkFirst). A restart touches no agent.
+// can't be parked (parkFirst), or one runs after the parks (openAfterParks).
+// A restart touches no agent.
 func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o EngineStopOptions) int {
 	verb, past := "stop", "stopped"
 	if again {
@@ -70,20 +73,24 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	case err != nil:
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
-	var label string
+	fleets := owned.Fleets
+	var label, stay string
+	var down bool
+	var code int
 	if again {
-		var code int
-		if label, _, code = engineInstalled(ctx); code != 0 {
-			return code
-		}
+		label, _, code = engineInstalled(ctx)
+	} else {
+		fleets, down, code = putAway(ctx, d, door, o, fleets)
+		stay = stayPaused(ctx, d, o, owned.Fleets)
 	}
-	if !again {
-		if code := agentsFirst(ctx, d, o, owned.Fleets); code != 0 {
-			return code
-		}
+	if code != 0 {
+		return code
+	}
+	if down {
+		return saysStopped(ctx, stay)
 	}
 	con.Change("%s the Engine", verb)
-	for _, f := range owned.Fleets {
+	for _, f := range fleets {
 		sayFleet(d, "runs", f.Name, f.File)
 	}
 	if again {
@@ -98,27 +105,76 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	if again {
 		notBack = marksRestart(d.State)
 	}
-	if code := stopEngine(ctx, door, owned.Fleets, d.State); code != 0 {
+	if code := stopEngine(ctx, door, fleets, d.State); code != 0 {
 		notBack()
 		return code
 	}
 	if !again {
-		return saysStopped(ctx)
+		return saysStopped(ctx, stay)
 	}
-	code := startEngine(ctx, d, door, label, false)
+	code = startEngine(ctx, d, door, label, false)
 	if code != 0 {
 		notBack()
 	}
 	return code
 }
 
-// saysStopped ends a stop on what starts the Engine again.
-func saysStopped(ctx context.Context) int {
+// putAway does what o says about the machine's agents, and is the fleets the
+// Engine owns once that is done: a fleet's last agent put down has it let the
+// fleet go. They are read before what runs is, so a fleet owned after that is
+// another plan, which the Engine refuses. down is an Engine that went down
+// meanwhile, and a code not 0 a stop refused, said.
+func putAway(ctx context.Context, d paths.Dirs, door spec.EngineDoor, o EngineStopOptions, owned []spec.EngineFleet) (now []spec.EngineFleet, down bool, code int) {
+	if code := agentsFirst(ctx, d, o, owned); code != 0 {
+		return nil, false, code
+	}
+	if con.DryRun() || !o.Park && !o.WithAgents {
+		return owned, false, 0
+	}
+	f, err := door.Fleets(ctx)
+	switch {
+	case errors.Is(err, spec.ErrEngineDown):
+		return nil, true, 0
+	case err != nil:
+		return nil, false, because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine was not stopped: it could not be read again: %v", err)))
+	case o.Park:
+		code = openAfterParks(ctx, d, f.Fleets)
+	}
+	return f.Fleets, false, code
+}
+
+// stayPaused is what a stop that paused the agents of fleets first adds to its
+// last line: how many are paused, which the Engine's start leaves so, and what
+// starts one. It is "" for any other stop, and with none paused.
+func stayPaused(ctx context.Context, d paths.Dirs, o EngineStopOptions, fleets []spec.EngineFleet) string {
+	if !o.Park || con.DryRun() {
+		return ""
+	}
+	n := 0
+	for _, f := range fleets {
+		holds, err := holdsOf(d, f.Name).ReadStoppedIn(ctx)
+		if err != nil {
+			return "; any agent paused stays paused"
+		}
+		for _, h := range holds {
+			if h.Reason == plan.Parked {
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return "; " + pausedStay(n)
+}
+
+// saysStopped ends a stop on what starts the Engine again, and on stay.
+func saysStopped(ctx context.Context, stay string) int {
 	until := names.Tool + " " + names.EngineStart
 	if keptAtLogin(ctx) {
 		until += " or your next login"
 	}
-	return ui.End(ui.Done("the Engine is stopped until " + until))
+	return ui.End(ui.Done("the Engine is stopped until " + until + stay))
 }
 
 // stopEngine stops the running Engine and says what it refused.
@@ -130,13 +186,17 @@ func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFl
 	a, err := engine.Stop(ctx, door, shown, state, engineStopWait, engine.Workers{Left: left, Waiting: func(fleets []string, within time.Duration) {
 		con.Info("%s", con.Note("waiting for "+engine.WorkersOf(fleets)+" to end, which the Engine gives up to "+within.String()))
 	}})
+	var refused []string
 	for _, act := range a.Actions {
 		if act.Outcome != spec.EngineActionDone {
-			con.Info("%s", con.Attn(act.Reason))
+			refused = append(refused, act.Reason)
 		}
 	}
-	if err != nil {
+	switch {
+	case err != nil:
 		return ending.As(ending.Failed, ui.Die("%v", err))
+	case a.Code != 0:
+		ui.End(ui.Refused("the Engine was not stopped: " + strings.Join(refused, "; ")))
 	}
 	return a.Code
 }

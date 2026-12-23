@@ -70,12 +70,26 @@ func climbOf(t *testing.T, env map[string]string, project, agent, cwd string, co
 	repliesOf(t, env, project, agent, cwd).write(t, contexts...)
 }
 
-// toldTimes waits until the lead's inbox holds n notes with words in them, failing with what the
+// toldLead is how many warnings with words reached the lead: the notes its inbox holds, and
+// those its start took as its first prompt. The kept Engine starts the lead itself, so a warning
+// told before that start is in the prompt and held no longer.
+func toldLead(t *testing.T, env map[string]string, words string) int {
+	t.Helper()
+	n := strings.Count(enginetest.Inbox(t, env, "tidy", "lead"), words)
+	for call := range strings.SplitSeq(calls(t, env), "\n") {
+		if strings.Contains(call, "new-session") && strings.Contains(call, "SKEIN_AGENT=lead ") {
+			n += strings.Count(call, words)
+		}
+	}
+	return n
+}
+
+// toldTimes waits until the lead was told n notes with words in them, failing with what the
 // Engine holds after 2 minutes.
 func toldTimes(t *testing.T, env map[string]string, run func(...string) string, words string, n int) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Minute)
-	for strings.Count(enginetest.Inbox(t, env, "tidy", "lead"), words) < n {
+	for toldLead(t, env, words) < n {
 		if time.Now().After(deadline) {
 			t.Fatalf("builder's context climbed past its warning and its lead was not told %d times; lead's inbox: %s\nbuilder inbox: %s\nledger: %s\nstatus:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Inbox(t, env, "tidy", "builder"), enginetest.Ledger(t, env, "tidy"), run("fleet", "show"))
 		}
@@ -125,7 +139,7 @@ func fullAutoContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	const words = "write the queue state to the run log now, before compaction"
-	told := func() int { return strings.Count(enginetest.Inbox(t, env, "tidy", "lead"), words) }
+	told := func() int { return toldLead(t, env, words) }
 	// a red says what the rounds did and what they could not read
 	t.Cleanup(func() {
 		if !t.Failed() {
@@ -141,7 +155,7 @@ func fullAutoContext(t *testing.T) {
 	// the climb is one episode: three more rounds tell no one again
 	afterRounds(t, env, 3, func() {})
 	if n := told(); n != 1 {
-		t.Errorf("the lead's inbox holds %d warnings of builder's one climb, want 1:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
+		t.Errorf("the lead was told %d warnings of builder's one climb, want 1:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
 	}
 
 	// compacted to 20%, then past the warning again: a second climb, told again
@@ -175,6 +189,6 @@ func fullAutoContext(t *testing.T) {
 		more.from += len(goesOn)
 	})
 	if n := told(); n != 3 {
-		t.Errorf("the lead's inbox holds %d warnings of builder's three climbs, want 3: a climb past MaxTail was told again as the file grew:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
+		t.Errorf("the lead was told %d warnings of builder's three climbs, want 3: a climb past MaxTail was told again as the file grew:\n%s", n, enginetest.Inbox(t, env, "tidy", "lead"))
 	}
 }

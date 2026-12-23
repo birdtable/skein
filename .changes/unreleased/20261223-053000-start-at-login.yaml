@@ -1,3 +1,0 @@
-body: |-
-  - In the app, Enter on the Engine's "Start at login" row turns it on or off, running `skein engine enable` or `skein engine disable`.
-time: 2026-12-23T05:30:00.000000+01:00

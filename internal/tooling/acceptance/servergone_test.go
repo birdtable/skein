@@ -39,8 +39,14 @@ func TestAnAgentAtTheDialogIsStartedAgainWhenItsServerGoes(t *testing.T) {
 		}
 		_ = os.Remove(filepath.Join(home, "fake-agents.json"))
 	}
-	if r := run("fleet", "show"); !strings.Contains(r.Out(), "trust this folder") {
-		t.Fatalf("the builder is not at the dialog:\n%s", r.Out())
+	// the Engine's reading can be from before the files changed, so one look is not enough
+	dialog := ""
+	showUntil(run, func(out string) bool {
+		dialog = out
+		return strings.Contains(out, "trust this folder")
+	})
+	if !strings.Contains(dialog, "trust this folder") {
+		t.Fatalf("the builder is not at the dialog:\n%s", dialog)
 	}
 	// The server goes, and its sessions with it.
 	if err := os.RemoveAll(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions")); err != nil {

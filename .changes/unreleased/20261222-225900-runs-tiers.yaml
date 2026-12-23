@@ -1,9 +1,0 @@
-body: |-
-    - A fleet names the tiers that prove a tree, as `tiers` under `[runs]` in skein.toml; they were skein's own ten, whatever the fleet. A train line in the run logs proves a tree only when it holds each of them. With `[runs]` or `land_requires` and no tiers, no train line proves a tree: `skein proven` says no, a push that `land_requires` holds is refused, and `skein fleet check`, `skein agent` and `skein doctor` print the line to add:
-
-      ```
-      [runs]
-      repo  = "acme/hq"                 # the line you have
-      tiers = ["race", "vuln=reused"]   # your train's own tiers
-      ```
-time: 2026-12-01T00:39:00Z

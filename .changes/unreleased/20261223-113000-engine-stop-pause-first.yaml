@@ -1,3 +1,0 @@
-body: |-
-  - Changed: `skein engine stop --park-first` is `skein engine stop --pause-first`, as `skein agent pause` is the command for one agent. It does what it did, the app's own stop types it, and the old name is refused with a line that says the new one.
-time: 2026-12-23T11:30:00.000000+01:00

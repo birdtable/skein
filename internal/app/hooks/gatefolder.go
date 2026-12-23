@@ -108,14 +108,26 @@ func chained(line string, cmds []dir.Command) bool {
 	return !strings.ContainsAny(rest, ";&\n") && !strings.Contains(rest, "||")
 }
 
+// limits is whether p holds any repo, one not read among them.
+func limits(p guard.HookPhase) bool { return p.Configured && !p.RepoAllowed("") }
+
+// strict is whether a landing with no verdict is refused.
+func strict(f *formation.Formation) bool {
+	return f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict
+}
+
+// unreadProgram refuses a push whose program, or a word a shell is given, is one the shell expands.
+func unreadProgram(word string) verdict {
+	return verdict{deny: true, held: true, reason: fmt.Sprintf("skein gate: this line may push, and the gate can't read %q, which the shell expands. So it is held: write the push out, as git -C <path> push <remote> <branch>", word)}
+}
+
 // judge is the gate's answer to one command: the phase's, then the landing
 // rule's, each read in the command's folder. A folder that can't be read
 // refuses wherever the answer hangs on which repo it is (R9): where the
 // phase lets every repo through and no landing needs a verdict, it does not.
 func judge(c heldCommand, g guard.GateInput, in spec.Event, f *formation.Formation, allow []string, d Deps) verdict {
 	g.Rule, g.Words = c.rule, c.words
-	limits := g.Phase.Configured && g.Phase.Err == nil && !g.Phase.RepoAllowed("")
-	strict := f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict
+	limits, strict := g.Phase.Err == nil && limits(g.Phase), strict(f)
 	switch {
 	case c.unread != "" && (limits || strict):
 		return unreadFolder("the folder this command runs in can't be read: " + c.unread)

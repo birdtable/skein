@@ -1,29 +1,42 @@
 package cmd
 
 import (
+	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// withParkWorker has the fleet's worker apply a park Command sent to door,
-// as the Engine does, and leaves every other Command to door. What the
-// worker prints is the Engine's, which a person never reads, and is left out.
-func withParkWorker(t *testing.T, door *fakeDoor, file string) {
+// withParkWorker has a fleet's worker apply a park Command sent to door, as
+// the Engine does, the parked session gone from claude's list, and leaves
+// every other Command to door. What the worker prints is the Engine's, which a
+// person never reads, and is left out.
+func withParkWorker(t *testing.T, door *fakeDoor, p *project) {
 	t.Helper()
 	other := door.applied
 	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
 		if c.Command == names.VerbPark {
 			var a spec.EngineApplied
-			capture(t, func() int { a = doCommand(t.Context(), file, c); return 0 })
+			closes := p.closes()
+			capture(t, func() int { a = doCommand(t.Context(), cmp.Or(c.File, p.file), c); return 0 })
+			if p.closes() > closes {
+				p.sessions(t, func(list []map[string]any) []map[string]any {
+					return slices.DeleteFunc(list, func(s map[string]any) bool { return s["name"] == c.Args["agent"] })
+				})
+			}
 			return a, true
 		}
 		return other(c)
@@ -66,7 +79,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 				t.Fatal(err)
 			}
 			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
-			withParkWorker(t, door, p.file)
+			withParkWorker(t, door, p)
 			if c.down {
 				door.upAt = 0
 			}
@@ -141,7 +154,7 @@ solo = { kind = "builder", repo = "me/acme" }
 					t.Fatal(err)
 				}
 				door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
-				withParkWorker(t, door, p.file)
+				withParkWorker(t, door, p)
 				engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
 				dryRun(t, dry)
 				out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, EngineStopOptions{Park: true}) })
@@ -164,6 +177,21 @@ solo = { kind = "builder", repo = "me/acme" }
 // listed.
 func (p *project) again(t *testing.T, agent string) {
 	t.Helper()
+	p.sessions(t, func(list []map[string]any) []map[string]any {
+		for _, s := range list {
+			if s["name"] == agent {
+				second := maps.Clone(s)
+				second["sessionId"], second["pid"] = "22222222-2222-4222-8222-222222222222", os.Getppid()
+				return append(list, second)
+			}
+		}
+		return list
+	})
+}
+
+// sessions has the fake claude list what f makes of the sessions it lists.
+func (p *project) sessions(t *testing.T, f func([]map[string]any) []map[string]any) {
+	t.Helper()
 	file := filepath.Join(p.claude, "fake-agents.json")
 	b, err := os.ReadFile(file)
 	if err != nil {
@@ -173,18 +201,131 @@ func (p *project) again(t *testing.T, agent string) {
 	if err := json.Unmarshal(b, &list); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range list {
-		if s["name"] == agent {
-			second := maps.Clone(s)
-			second["sessionId"], second["pid"] = "22222222-2222-4222-8222-222222222222", os.Getppid()
-			list = append(list, second)
-			break
-		}
-	}
-	if b, err = json.Marshal(list); err != nil { //nolint:forbidigo // the fake claude's list, a fixture file, not a command's output
+	if b, err = json.Marshal(f(list)); err != nil { //nolint:forbidigo // the fake claude's list, a fixture file, not a command's output
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(file, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// engine stop --pause-first stops the Engine in one go, though each fleet's
+// last park has the Engine let that fleet go: with one fleet and with two.
+// One that won't be paused stops nothing more, and so does an agent that runs
+// after the parks, which is named and left open. The app's own row, which runs
+// the same line, is told each of these for sure.
+//
+// What it costs when this fails: a person's agents are paused and the Engine
+// still runs, refusing for a change the stop itself made; or it stops under an
+// agent nobody agreed to stop, whose every tool call is then refused.
+func TestEngineStopParkFirstPlansAgainAfterItsParks(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	for _, c := range []struct { //nolint:paralleltest // serial, as the test
+		name   string
+		two    bool   // shop's clerk runs too
+		wont   string // the agent whose park is refused
+		starts string // the agent that starts as builder is parked
+		code   int
+		parks  int
+		stops  int
+		says   string
+	}{
+		{name: "one fleet", parks: 1, stops: 1, says: "the Engine is stopped until skein engine start; 1 agent is paused; skein agent start NAME starts one"},
+		{name: "two fleets", two: true, parks: 2, stops: 1, says: "the Engine is stopped until skein engine start; 2 agents are paused; skein agent start NAME starts one"},
+		{name: "one won't be paused", two: true, wont: "clerk", code: ending.Code(ending.Refused), parks: 1, says: "the Engine was not stopped: clerk was not paused; the agents paused before it stay paused"},
+		{name: "one starts in between", starts: "late", code: ending.Code(ending.Refused), parks: 1, says: "the Engine was not stopped: after the pause, acme's late runs"},
+	} {
+		for _, app := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, by the app %v", c.name, app), func(t *testing.T) {
+				roster := parkRoster
+				if c.starts != "" {
+					roster += "\n[[agent]]\nname = \"" + c.starts + "\"\nrole = \"builder\"\nrepo = \"me/acme\"\nworktree = \"" + c.starts + "\"\n"
+				}
+				p := newProject(t, roster)
+				p.worktree(t, "builder")
+				if c.starts != "" {
+					p.worktree(t, c.starts)
+				}
+				p.fake.Hold("acme", "builder")
+				p.session(t, map[string]string{"builder": "idle"})
+				owned := []spec.EngineFleet{{Name: "acme", File: p.file}}
+				if c.two {
+					owned = append(owned, spec.EngineFleet{Name: "shop", File: p.shop(t)})
+				}
+				noGates(t)
+				d := envDirs(t)
+				if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
+					t.Fatal(err)
+				}
+				door := stopDoor(owned...)
+				withParkWorker(t, door, p)
+				parks := door.applied
+				door.applied = func(m spec.EngineCommand) (spec.EngineApplied, bool) {
+					if m.Command == names.VerbPark && m.Args["agent"] == c.wont {
+						return spec.EngineApplied{ID: m.ID, Code: ending.Code(ending.Refused), Actions: []spec.EngineAction{{Action: m.Command, Agent: c.wont, Outcome: spec.EngineActionRefused, Reason: "it is working"}}}, true
+					}
+					a, done := parks(m)
+					if m.Command == names.VerbPark && c.starts != "" {
+						p.lists(t, c.starts, filepath.Join(p.home, "agents", c.starts), 7)
+						p.fake.Hold("acme", c.starts)
+					}
+					return a, done
+				}
+				engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
+				dryRun(t, false)
+				stop := func() (string, int) {
+					return capture(t, func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{Park: true}) })
+				}
+				var out string
+				var code int
+				if app {
+					did := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
+						out, code = stop()
+						return out, "", code, nil
+					}}.Run(t.Context(), names.Argv(names.EngineStop, "--pause-first"))
+					if did.OK != (c.code == 0) || did.Unsure || !strings.HasPrefix(did.Says, c.says) {
+						t.Errorf("the app is told %+v, not %q for sure", did, c.says)
+					}
+				} else {
+					out, code = stop()
+				}
+				stops := 0
+				for _, m := range door.sent {
+					if m.Command == spec.EngineCommandStop {
+						stops++
+					}
+				}
+				if code != c.code || p.closes() != c.parks || stops != c.stops || (door.upAt == 0) != (c.stops == 1) || !strings.Contains(out, c.says) {
+					t.Errorf("exit %d, %d parked, %d stops sent; want %d, %d, %d, saying %q:\n%s", code, p.closes(), stops, c.code, c.parks, c.stops, c.says, out)
+				}
+			})
+		}
+	}
+}
+
+// shop writes a second fleet, shop, whose clerk is idle at its prompt, and is
+// its file.
+func (p *project) shop(t *testing.T) string {
+	t.Helper()
+	dir := isolate.TempDir(t)
+	home, file := filepath.Join(dir, "home"), filepath.Join(dir, "skein.toml")
+	if err := os.WriteFile(file, []byte("project = \"shop\"\nskein = \"0.1\"\nhome = '"+home+"'\nlauncher = \"tmux\"\ncap = 5\n\n[agents]\nclerk = { kind = \"builder\", repo = \"me/shop\" }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(home, "agents", "clerk")
+	clitest.Pushed(t, folder)
+	p.lists(t, "clerk", folder, 8)
+	p.fake.Hold("shop", "clerk")
+	return file
+}
+
+// lists adds agent's session, idle in folder, to the ones the fake claude
+// lists, its id ending on n.
+func (p *project) lists(t *testing.T, agent, folder string, n int) {
+	t.Helper()
+	p.sessions(t, func(list []map[string]any) []map[string]any {
+		return append(list, map[string]any{
+			"sessionId": fmt.Sprintf("33333333-3333-4333-8333-33333333333%d", n), "pid": alive(),
+			"cwd": folder, "name": agent, "kind": "interactive", "status": "idle", "startedAt": 1792500000000,
+		})
+	})
 }

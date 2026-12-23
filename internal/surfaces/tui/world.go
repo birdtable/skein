@@ -113,6 +113,9 @@ type Fleet struct {
 	Queued, Off       int // waiting to start; stopped, held or never started
 	Blocked           int // of Queued, those a person must unblock: listed with the needs
 	Down              int // stopped unexpectedly, never folded into off
+	// OnlyPaused is how many of Off are paused, where a start of the fleet
+	// would start no agent: 0 where it would start one.
+	OnlyPaused int
 	// Keeps is whether skein starts its queued agents by itself, and Ends how
 	// many times what starts them ended before skein stopped.
 	Keeps       Keeps

@@ -1,3 +1,0 @@
-body: |-
-    - **A fleet's screen in the app** says how many agents run, wait, are off or down, who needs you and why, and what happened since you last looked. It lists the agents that run with their state and for how long, and the others with what to do about each. An Agents row opens them as a tree by who leads whom. ↵ on a row that needs you takes you to the agent's session, or to the start that a limit is holding. When nothing runs, or its queued agents won't start by themselves, the first row starts the fleet. It also counts the settings warnings that `skein fleet check` prints. Agents it could not read are counted apart, never as not running.
-time: 2026-12-01T00:09:00Z

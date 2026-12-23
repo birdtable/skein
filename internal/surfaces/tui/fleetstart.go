@@ -16,11 +16,13 @@ import (
 )
 
 // A fleetStart is one way a fleet starts: why it doesn't by itself, "" where
-// the panel says so already, the command, and what else that does.
+// the panel says so already, the command, what else that does, and how many
+// agents it leaves paused where it starts none.
 type fleetStart struct {
-	why  string
-	line []string
-	also string
+	paused int
+	why    string
+	line   []string
+	also   string
 }
 
 // fleetStart is how the fleet whose overview is on show starts, and false
@@ -54,10 +56,13 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 			also: "From then on skein starts them by itself.",
 		}, true
 	case f.Agents > 0 && f.Running == 0 && f.Unread == 0:
-		return fleetStart{line: up()}, true
+		return fleetStart{line: up(), paused: f.OnlyPaused}, true
 	}
 	return fleetStart{}, false
 }
+
+// startsOne is what brings a paused agent back.
+var startsOne = names.Expand(names.Tool+" {start} NAME") + " starts one." //nolint:gochecknoglobals // a fixed sentence
 
 // topRow is how many rows of an overview select above what needs you: the
 // Engine's start, or the fleet's.
@@ -90,7 +95,12 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 	if m.engine.doing {
 		return append(rows, widgets.PanelRow{Text: "Starting " + f.Name + "…" + m.engine.ran.words()})
 	}
-	rows = append(rows, widgets.PanelRow{Text: "Start " + f.Name, Sel: sel})
+	text := "Start " + f.Name
+	if s.paused > 0 {
+		text += ", which starts no paused agent"
+		rows = append(rows, m.wrap(openCount(s.paused)+" paused. "+startsOne, false)...)
+	}
+	rows = append(rows, widgets.PanelRow{Text: text, Sel: sel})
 	rows = append(rows, m.typedRows(s.line)...)
 	if s.also != "" {
 		rows = append(rows, m.wrap(s.also, false)...)
@@ -111,8 +121,8 @@ func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
 		return m.read(true)
 	}
 	m.engine = engineStart{up: true, told: sentence(msg.did.Says), of: msg.of}
-	// up's own closing counts what that run started, none where the Engine's
-	// worker started them
+	// up's own closing counts what that run started, and names who stays
+	// paused; it ends on these words only where it started one
 	if strings.HasSuffix(msg.did.Says, "; the roster runs") {
 		m.engine.told, m.engine.said = msg.of+" is running.", msg.of
 	}
