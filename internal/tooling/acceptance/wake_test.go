@@ -62,7 +62,7 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 		t.Errorf("the woken start does not carry the note:\n%s", c)
 	}
 	wokenLedger(t, env)
-	if r := run("agent", "send", "--held", "builder", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "0 notes held for builder") {
+	if r := run("agent", "send", "--held", "builder", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
 		t.Errorf("the note it started with is still held: exit %d:\n%s", r.Code, r.Out())
 	}
 
