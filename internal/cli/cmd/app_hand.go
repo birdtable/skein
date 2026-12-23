@@ -430,7 +430,7 @@ func holdOf(out *tui.Hold, fleet string, want formation.Agent, a plan.Action) {
 }
 
 // idleFor is f's agents idle at their prompt whose pause makes room for
-// agent, held by the guard named by, longest idle first. Left out, as a
+// agent, held by the guard named by, the shortest idle first. Left out, as a
 // round's own pauses leave them out, are an agent at the top and a lead with
 // an agent up or queued under it.
 func idleFor(by, agent string, f *formation.Formation, agents []api.Agent) []tui.Idle {
@@ -446,17 +446,13 @@ func idleFor(by, agent string, f *formation.Formation, agents []api.Agent) []tui
 			out = append(out, tui.Idle{Name: a.Name, Since: a.Since})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b tui.Idle) int {
-		switch {
-		case a.Since == nil && b.Since == nil:
-			return 0
-		case a.Since == nil:
-			return 1 // how long is unread: after those that were
-		case b.Since == nil:
-			return -1
+	since := func(i tui.Idle) time.Time {
+		if i.Since == nil {
+			return time.Time{}
 		}
-		return a.Since.Compare(*b.Since)
-	})
+		return *i.Since
+	}
+	slices.SortStableFunc(out, func(a, b tui.Idle) int { return shortestIdle(since(a), since(b)) })
 	return out
 }
 

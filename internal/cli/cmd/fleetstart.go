@@ -243,15 +243,7 @@ func idleRoom(fl *crew, a plan.Action) []idleAgent {
 		found = append(found, x)
 	}
 	since := func(x plan.Agent) time.Time { return fl.World.Observed[x.Name].IdleSince }
-	slices.SortStableFunc(found, func(x, y plan.Agent) int {
-		switch { // one whose time is unread goes last
-		case since(x).IsZero() && !since(y).IsZero():
-			return 1
-		case since(y).IsZero() && !since(x).IsZero():
-			return -1
-		}
-		return since(y).Compare(since(x))
-	})
+	slices.SortStableFunc(found, func(x, y plan.Agent) int { return shortestIdle(since(x), since(y)) })
 	out := make([]idleAgent, 0, len(found))
 	for _, x := range found {
 		says := "idle, since when is unread"
@@ -261,6 +253,16 @@ func idleRoom(fl *crew, a plan.Action) []idleAgent {
 		out = append(out, idleAgent{x.Name, says})
 	}
 	return out
+}
+
+// shortestIdle orders two agents idle since a and b as the page lists them, the
+// shortest idle first, and one whose time is unread, zero, last. What skein
+// parks by itself is the longest idle (internal/plan).
+func shortestIdle(a, b time.Time) int {
+	if a.IsZero() != b.IsZero() {
+		return a.Compare(b) * -1
+	}
+	return b.Compare(a)
 }
 
 // makeRoom is what a queued start adds to its line: the agents the

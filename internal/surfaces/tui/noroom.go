@@ -43,7 +43,7 @@ type Idle struct {
 // limits that say where the room is, the full one first; Why is what holds a
 // start no counted limit does, in the start's own words. Queues is whether
 // asking all the same puts it in the queue, Idle the agents whose pause makes
-// room, longest idle first, and IdleWhy why they could not be read.
+// room, shortest idle first, and IdleWhy why they could not be read.
 type Hold struct {
 	Agent           string
 	Unread          string

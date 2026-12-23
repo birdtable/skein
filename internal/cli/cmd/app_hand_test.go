@@ -214,7 +214,8 @@ func TestAHoldNamesTheGuardAndItsLevel(t *testing.T) {
 }
 
 // The agents offered for a pause are those idle at their prompt whose pause
-// frees the full limit, longest idle first: the fleet's for a cap, the team's
+// frees the full limit, the shortest idle first, as the page lists them, and
+// one whose time is unread last: the fleet's for a cap, the team's
 // for a share, the kind's for a max. The top agent, a lead with one up under
 // it, one that waits on a person and one not read are never offered.
 //
@@ -229,11 +230,12 @@ func TestOnlyAPauseThatMakesRoomIsOffered(t *testing.T) {
 	f := &formation.Formation{Agents: []formation.Agent{
 		{Name: "hub", Role: "lead"}, {Name: "web-lead", Role: "lead", Team: "web"}, {Name: "web-1", Role: "builder", Team: "web"},
 		{Name: "web-2", Role: "fixer", Team: "web"}, {Name: "ops-1", Role: "fixer", Team: "ops"}, {Name: "ops-2", Role: "fixer", Team: "ops"},
-		{Name: "ops-3", Role: "fixer", Team: "ops"}, {Name: "web-3", Role: "fixer", Team: "web"},
+		{Name: "ops-3", Role: "fixer", Team: "ops"}, {Name: "ops-4", Role: "fixer", Team: "ops"}, {Name: "web-3", Role: "fixer", Team: "web"},
 	}}
 	agents := []api.Agent{
 		{Name: "hub", ReportsTo: "operator", State: "idle", Since: ago(500)},
 		{Name: "web-lead", ReportsTo: "hub", State: "idle", Since: ago(400)},
+		{Name: "ops-4", ReportsTo: "hub", State: "idle"},
 		{Name: "web-1", ReportsTo: "web-lead", State: "idle", Since: ago(5)},
 		{Name: "web-2", ReportsTo: "web-lead", State: "idle", Since: ago(90)},
 		{Name: "ops-1", ReportsTo: "hub", State: "idle", Since: ago(30)},
@@ -242,8 +244,8 @@ func TestOnlyAPauseThatMakesRoomIsOffered(t *testing.T) {
 		{Name: "web-3", ReportsTo: "web-lead", State: "not started"},
 	}
 	for by, want := range map[string]string{
-		guard.NameCap: "web-2 ops-1 web-1", guard.NameMachine: "web-2 ops-1 web-1",
-		guard.NameShare: "web-2 web-1", guard.NameKind: "web-2 ops-1", guard.NameMemory: "", guard.NamePhase: "",
+		guard.NameCap: "web-1 ops-1 web-2 ops-4", guard.NameMachine: "web-1 ops-1 web-2 ops-4",
+		guard.NameShare: "web-1 web-2", guard.NameKind: "ops-1 web-2 ops-4", guard.NameMemory: "", guard.NamePhase: "",
 	} {
 		var got []string
 		for _, i := range idleFor(by, "web-3", f, agents) {
