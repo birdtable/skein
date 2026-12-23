@@ -231,7 +231,6 @@
 13 internal/domain/gate/named_test.go
 7 internal/domain/gate/program_test.go
 1 internal/domain/gate/shell_test.go
-7 internal/domain/guard/action_test.go
 5 internal/domain/guard/gui_test.go
 1 internal/domain/roster/internal/check/denyglob/denyglob_test.go
 1 internal/domain/roster/internal/check/location/location_test.go

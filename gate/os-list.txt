@@ -109,9 +109,6 @@ internal/domain/gate/dir/cd.go value-SystemWindows 1 - go-shell answers whether 
 internal/domain/gate/dir/dir.go value-SystemWindows 2 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/domain/gate/program.go end-exe 1 - go-proc's proc says which program a file name means
 internal/domain/gate/shell.go end-exe 1 - go-proc's proc says which program a file name means
-internal/domain/guard/action.go path-private 2 - a platform library gives the temp folders' roots and a short one
-internal/domain/guard/action.go path-tmp 1 - a platform library gives the temp folders' roots and a short one
-internal/domain/guard/action.go path-var 1 - a platform library gives the temp folders' roots and a short one
 internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/jobs/shell.go env-SHELL 2 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/kernel/retired/deny.go end-exe 1 - go-proc's proc says which program a file name means
