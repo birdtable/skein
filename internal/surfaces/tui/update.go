@@ -211,6 +211,10 @@ func (m *Model) open() tea.Cmd {
 		if m.onEngine() {
 			return m.startEngine()
 		}
+		if m.onNew() {
+			m.openNewFleet()
+			return nil
+		}
 		if f, ok := m.selected(); ok {
 			on := m.selKey()
 			m.openFleet(f.Name)
