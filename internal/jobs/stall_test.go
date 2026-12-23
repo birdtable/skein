@@ -231,7 +231,7 @@ func TestAStalledSlotIsListedAndFound(t *testing.T) {
 //
 // What it costs when this fails: status says a run whose holder it could
 // not read is fine, or calls it stalled.
-func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest // serial: it swaps the slots seam
+func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest // serial: it swaps the wired machine
 	now := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
 	st := Status{Holders: []Holder{
 		{Slot: 0, Project: "acme", Agent: "builder-2", Command: "go test ./...", Progress: now.Add(-42 * time.Minute)},
@@ -239,9 +239,7 @@ func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest //
 		{Slot: 2, Project: "acme", Agent: "e2e", Command: "task verify", Progress: now.Add(-time.Minute)},
 		{Slot: 3, Project: "tidy", Agent: "builder", Command: "npm test", Progress: now.Add(-time.Hour)},
 	}, Waiting: []Holder{{Slot: -1, Project: "acme", Agent: "hub"}}}
-	was := slots
-	t.Cleanup(func() { slots = was })
-	slots = saysStatus{st: st}
+	t.Cleanup(kspec.RegisterJobMachine(saysStatus{st: st}))
 	got, unread, why := StalledRead(paths.Dirs{State: isolate.TempDir(t)}, "acme", map[string]roster.Job{"heavy-test": {Slots: 4, StallAfter: "30m"}}, now)
 	if len(got) != 1 || got[0].Holder.Agent != "builder-2" || got[0].Quiet != 42*time.Minute || got[0].Waiting != 1 || !slices.Equal(got[0].Waiters, []string{"acme/hub"}) {
 		t.Errorf("stalled %+v, want builder-2's alone, quiet 42m, acme/hub waiting", got)
@@ -252,10 +250,10 @@ func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest //
 	}
 }
 
-// saysStatus is a Slots whose Read says st, on every system: stop_test.go's
+// saysStatus is a JobMachine whose Read says st, on every system: stop_test.go's
 // fake is unix's alone.
 type saysStatus struct {
-	kspec.Slots
+	kspec.JobMachine
 	st Status
 }
 

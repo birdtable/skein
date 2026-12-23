@@ -18,7 +18,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Every is how often a held run's tree is sampled: one read of the process
@@ -200,13 +199,13 @@ func StalledRead(d paths.Dirs, project string, all map[string]roster.Job, now ti
 // which is nothing unread; one that does not read is why the slots were not.
 func StalledNow(d paths.Dirs) func(time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
 	return func(now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
-		mf, err := machine.ConfigPath(d)
+		mf, err := d.MachineFile()
 		if err != nil {
 			return nil, nil, "machine.toml: " + err.Error()
 		}
 		c, err := rostertree.ReadMachine(mf)
 		switch {
-		case errors.Is(err, machine.ErrNoConfig):
+		case errors.Is(err, kspec.ErrNoMachineFile):
 			return nil, nil, ""
 		case err != nil:
 			return nil, nil, "machine.toml: " + err.Error()

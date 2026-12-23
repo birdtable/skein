@@ -30,6 +30,9 @@ func (Files) Derive(rule spec.DeriveRule) spec.Derived { return Derive(rule) }
 // Stat is os.Stat.
 func (Files) Stat(path string) (fs.FileInfo, error) { return os.Stat(path) }
 
-// Wire wires Files as the build's spec.ConfigFiles, and returns what puts
-// back the one wired before.
-func Wire() func() { return spec.RegisterConfigFiles(Files{}) }
+// Wire wires Files as the build's spec.ConfigFiles and this machine as its
+// spec.JobMachine, and returns what puts back the ones wired before.
+func Wire() func() {
+	files, jobs := spec.RegisterConfigFiles(Files{}), spec.RegisterJobMachine(jobMachine{})
+	return func() { files(); jobs() }
+}

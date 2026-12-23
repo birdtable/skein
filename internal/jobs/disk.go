@@ -13,7 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
+	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/dustin/go-humanize"
 )
 
@@ -46,12 +46,12 @@ func belowFloor(d paths.Dirs) (string, error) {
 	if d.State == "" {
 		return "", errNoState
 	}
-	p, err := machine.ConfigPath(d)
+	p, err := d.MachineFile()
 	if err != nil {
 		return "", err
 	}
 	c, err := rostertree.ReadMachine(p)
-	if err != nil && !errors.Is(err, machine.ErrNoConfig) {
+	if err != nil && !errors.Is(err, kspec.ErrNoMachineFile) {
 		return "", err
 	}
 	l := c.DiskLimits()
@@ -61,7 +61,11 @@ func belowFloor(d paths.Dirs) (string, error) {
 	if !l.Available.OK {
 		return "", fmt.Errorf("[disk] available %q is not a size", l.Available.Text)
 	}
-	r := machine.Read(d.State).Disk
+	m, err := kspec.WiredJobMachine()
+	if err != nil {
+		return "", err
+	}
+	r := m.Disk(d.State)
 	if r.Free == nil {
 		return "", errors.New(r.Unread)
 	}

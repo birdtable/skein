@@ -4,7 +4,7 @@
 // slot for the command's life.
 //
 // The slots themselves, their files, their locks and the ticket queue, are
-// the machine adapter's (internal/adapters/machine, slots.go):
+// the machine adapter's, handed in as the build's spec.JobMachine:
 // a holder that dies lets its slot go, and waiters take it
 // in priority then arrival order. This package keeps the policy: which
 // command needs a slot (match.go), who goes first, E2E, the proof of
@@ -21,7 +21,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Dir is the folder of job name's slots: <state>/jobs/<name>, in d's
@@ -64,10 +63,6 @@ type Spec = kspec.SlotSpec
 
 // Status is a job's slots and its queue, read now.
 type Status = kspec.SlotStatus
-
-// slots are the machine's slots (kspec: this package's tests name a helper spec): the adapter's pool, through the
-// forward internal/machine holds (its layer's import).
-var slots kspec.Slots = machine.JobPool{} //nolint:gochecknoglobals // test seam: the machine's slots, as one value
 
 // unreadCommand is the Command of a holder whose file can't be read: Read
 // says so, and Stop refuses it.
@@ -134,7 +129,11 @@ func (h *Held) Release() error {
 
 // Acquire waits for a slot of s, in turn, until ctx ends.
 func Acquire(ctx context.Context, s Spec) (*Held, error) {
-	got, err := slots.Acquire(ctx, s)
+	m, err := kspec.WiredJobMachine()
+	if err != nil {
+		return nil, err
+	}
+	got, err := m.Acquire(ctx, s)
 	if err != nil {
 		return nil, err
 	}
@@ -143,4 +142,10 @@ func Acquire(ctx context.Context, s Spec) (*Held, error) {
 
 // Read is who holds each of dir's slots and who waits, in turn. It takes
 // no slot.
-func Read(dir string, n int) (Status, error) { return slots.Read(dir, n) }
+func Read(dir string, n int) (Status, error) {
+	m, err := kspec.WiredJobMachine()
+	if err != nil {
+		return Status{}, err
+	}
+	return m.Read(dir, n)
+}

@@ -17,7 +17,6 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/roster"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Run is one skein job's run: the job's name and the command.
@@ -86,7 +85,7 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if root == "" {
 		root = TempRoot()
 	}
-	dir, err := machine.MakeTempUnder(root, "skj-")
+	dir, err := makeTempUnder(root, "skj-")
 	if err != nil {
 		return 1, fmt.Errorf("the run's TMPDIR: %w", err)
 	}
@@ -94,11 +93,11 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	// process's environment, so the temp folder set here is the command's
 	restoreTemp, err := setTemp(dir)
 	if err != nil {
-		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), machine.RemoveTemp(dir))
+		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), removeTemp(dir))
 	}
 	restoreCores, err := setEnv(run.Cores, run.Held.mark(), run.Env)
 	if err != nil {
-		return 1, errors.Join(err, machine.RemoveTemp(dir))
+		return 1, errors.Join(err, removeTemp(dir))
 	}
 	unwatch := func() {}
 	if run.Held != nil {
@@ -117,7 +116,7 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if restore := restoreTemp(); restore != nil {
 		err = errors.Join(err, fmt.Errorf("TMPDIR was not set back: %w", restore))
 	}
-	if rerr := machine.RemoveTemp(dir); rerr != nil {
+	if rerr := removeTemp(dir); rerr != nil {
 		err = errors.Join(err, fmt.Errorf("the run's TMPDIR %s was not removed: %w", dir, rerr))
 	}
 	return code, err

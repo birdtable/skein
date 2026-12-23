@@ -18,7 +18,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // ErrNotConfined is a run refused, its command not started, because its
@@ -84,7 +83,11 @@ func (s *Signals) run(ctx context.Context, host kspec.JobHost, run Run, dir stri
 	case len(argv) == 0:
 		return 0, errors.New("no command to run")
 	}
-	program, err := machine.Program(argv[0])
+	m, err := kspec.WiredJobMachine()
+	if err != nil {
+		return 127, err
+	}
+	program, err := m.Program(argv[0])
 	if err != nil {
 		return 127, err
 	}

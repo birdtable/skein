@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
+	kspec "github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // ErrSessionID is a stop given a session id: a job is a command in its own
@@ -35,12 +35,12 @@ var sessionID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 // Machine is machine.toml's [jobs] in d's config folder, none where there
 // is no machine.toml.
 func Machine(d paths.Dirs) (map[string]roster.Job, error) {
-	p, err := machine.ConfigPath(d)
+	p, err := d.MachineFile()
 	if err != nil {
 		return nil, err
 	}
 	c, err := rostertree.ReadMachine(p)
-	if errors.Is(err, machine.ErrNoConfig) {
+	if errors.Is(err, kspec.ErrNoMachineFile) {
 		return nil, nil
 	}
 	return c.Jobs, err
