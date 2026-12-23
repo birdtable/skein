@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/formation"
+	formation "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // CapBelow is plan's and doctor's fact when skein.toml's cap is below

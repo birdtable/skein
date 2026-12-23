@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // RoomWarnings is check's warning for each idle_timeout = never that
@@ -17,11 +16,11 @@ func RoomWarnings(t *roster.Tree) []roster.Warning {
 	var order []roster.Source
 	who := map[roster.Source][]string{}
 	for _, a := range t.Formation.Agents {
-		if a.ReportsTo == "" || a.ReportsTo == formation.Operator {
+		if a.ReportsTo == "" || a.ReportsTo == roster.Operator {
 			continue
 		}
 		e, err := t.Resolve(a.Name)
-		if err != nil || e.IdleTimeout != formation.Never || e.ParkAfter != "" {
+		if err != nil || e.IdleTimeout != roster.Never || e.ParkAfter != "" {
 			continue
 		}
 		src := e.Sources["idle_timeout"][0]
