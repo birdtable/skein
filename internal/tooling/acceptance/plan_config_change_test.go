@@ -6,14 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // A roster edit that changes model for one of two running agents: plan
 // prints that agent's key, its old and new value and that it applies at
 // the agent's next start, prints nothing for the agent whose config did not
-// change, and ends failed as for any difference; the dry run writes
+// change, and ends done, as a dry run does whatever its plan holds; it writes
 // nothing, so the config each start recorded stays the one it ran with
 // (R1).
 //
@@ -59,8 +58,8 @@ func TestPlanConfigChange(t *testing.T) {
 	before := enginetest.StartedConfig(t, env, "tidy", "builder-2")
 	write(filepath.Join(dir, "agents", "builder-2.toml"), "model = \"vendor-b\"\n")
 	r := run("fleet", "start", "-n")
-	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), changed) {
-		t.Errorf("plan after the edit: exit %d, want %d and %q:\n%s", r.Code, ending.Code(ending.Failed), changed, r.Out())
+	if r.Code != 0 || !strings.Contains(r.Out(), changed) {
+		t.Errorf("plan after the edit: exit %d, want 0 and %q:\n%s", r.Code, changed, r.Out())
 	}
 	if strings.Contains(r.Out(), "builder-3: model") {
 		t.Errorf("plan names builder-3, whose config did not change:\n%s", r.Out())
