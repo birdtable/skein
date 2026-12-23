@@ -25,6 +25,8 @@
 //	linktmp                       a folder reached through a link, outside the tree; print the link
 //	linkdone <link>               remove the folder linktmp made for link, and nothing else
 //	notices <dir> <target>... [--after=<file>]...  THIRD_PARTY_NOTICES from go-licenses' reports in <dir>, each file after
+//	engine-table <engine> <lib>...  how many entries a Linux skein-engine's table of addresses holds, red near what a library it links reaches
+//	engine-image <workflow>       the image the workflow names as its engine-image; red on none or two
 //	carries <dist>                every archive and Linux package GoReleaser made carries skein-engine, Linux's static
 //	mtime <unix> <path>...        each file at path, or under it, at that time; a path not there is passed over
 //	head-check <agent> <pr> <head> <main> <tree>  the head check's line
@@ -86,7 +88,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|new-tests|windows-tests ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|engine-image|engine-table|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|new-tests|windows-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -173,6 +175,8 @@ func commands() map[string]command {
 			return notices(r[0], targets, after, "THIRD_PARTY_NOTICES", o, e)
 		}},
 		"carries":        {n(1), func(_ cfg, r []string, o, e *lines) int { return carries(r[0], o, e) }},
+		"engine-image":   {n(1), func(_ cfg, r []string, o, e *lines) int { return engineImage(r[0], o, e) }},
+		"engine-table":   {atLeast(2), func(_ cfg, r []string, o, e *lines) int { return engineTable(r[0], r[1:], o, e) }},
 		"mtime":          {atLeast(2), func(_ cfg, r []string, o, e *lines) int { return mtime(r[0], r[1:], o, e) }},
 		"stages":         {atLeast(1), func(c cfg, r []string, o, e *lines) int { return stages(c.out, r, o, e) }},
 		"proof-mac":      {atLeast(3), func(c cfg, r []string, o, e *lines) int { return proofMac(c.out, r[0], r[1], r[2:], o, e) }},

@@ -41,7 +41,7 @@ by method, and runs its suite.
    tmux `tmux.Exec`, which runs tmux only and under `go test` only the fake `SKEIN_TMUX` names,
    and every launcher registered without one `spec.Refuse`, so a test sees the argv and
    nothing starts.
-   A launcher that can list every project's sessions implements `spec.AllLister`, which
+   A launcher that can list every fleet's sessions implements `spec.AllLister`, which
    the machine cap counts. One that leaves something behind for an agent, as
    Superset's workspace is, implements `spec.Orphaner`: `Orphans` names what it made for
    agents the roster no longer declares, by its own record and never by a label alone, and
@@ -103,7 +103,12 @@ It never runs the switcher, never writes its files and never opens a credential.
 
 An opener says how a person opens a session where they can talk to it. It returns a
 `spec.Command` (`internal/kernel/spec`), built as argv, and runs nothing: `skein agent attach`
-prints it.
+prints it where it can't take the person there.
+
+A launcher that can take a person into a session is a `spec.Attacher` too: `Back` says how they
+come back, before they go, and `Attach` runs the launcher's own program at their terminal, or shows
+the session in the launcher's window. tmux and Superset are; one that is not is reached by the line
+its `Open` names.
 
 1. Implement `spec.Opener` (`Name()`, `Open(Target) (spec.Command, bool)`). Return false for a
    session it does not hold. A Claude opener runs in the session's own config home
@@ -136,7 +141,7 @@ A guard is one of the checks on a start. It reads and never acts, and says how i
 ## The hook
 
 `skein hook claude <event> [guard]` is `internal/hook.Run`, with everything it reads beyond
-its payload in `hook.Deps`, so a test hands in a fake for each: the project's config tree
+its payload in `hook.Deps`, so a test hands in a fake for each: the fleet's config tree
 (`Load`), the phase and the run logs, what a push carries, the clock, the event send and the
 binding writers, and the watchers. `hook.Machine()` is the binary's.
 
@@ -169,7 +174,7 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
 What a launch gives the hook: the per-agent settings file carries
 `crossSessionInbound` from `config.Effective.Inbound`, and `SKEIN_CONFIG` from
 `Effective.Hash` in its `env`, with `SKEIN_FLEET` (and `SKEIN_PROJECT`, its old name), `SKEIN_AGENT`, `SKEIN_START_ID`,
-`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the project, which
+`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the fleet, which
 the hook loads it through.
 
 ## The phase, the run logs and the watch

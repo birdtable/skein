@@ -15,8 +15,8 @@
 #   through, tree-wide) and runs what it reaches, which for a drain is the whole tree: go test a job
 #   a domain, the race list, static (gofmt, go vet, and golangci-lint for linux and darwin through
 #   task ci-lint), vet and build for every system skein builds, and skein's own checks, each a task
-#   of the Taskfile (ci-*): the hook gate, the linked-TMPDIR run and
-#   the licences. verdict, the one required check, reads them all, and on a drain or the merge queue
+#   of the Taskfile (ci-*): the hook gate, the linked-TMPDIR run, the
+#   licences and, on an arm64 runner, the engine's link as the release makes it. verdict, the one required check, reads them all, and on a drain or the merge queue
 #   whose whole tree is green uploads proved-tree-<tree>. That is the landing gate.
 # - A push to main runs nothing: the caches are written by the nightly (long-runs.yml). A tag's
 #   release (release.yml, birdtable/ci's go-release) reads the proved-tree artifact of this workflow's
@@ -246,7 +246,9 @@ jobs:
         {"task": "ci-new-tests-15"}, {"task": "ci-new-tests-16"},
         {"task": "ci-new-tests-17"}, {"task": "ci-new-tests-18"},
         {"task": "ci-new-tests-19"}, {"task": "ci-new-tests-20"},
-        {"task": "ci-os-files"}]
+        {"task": "ci-os-files"},
+        {"task": "ci-engine-link", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"],
+        "paths": ["go.mod", "go.sum", "Taskfile.yml", "tools/**", "cmd/**", "internal/**", ".github/**"]}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green, and on a

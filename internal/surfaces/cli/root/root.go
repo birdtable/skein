@@ -371,11 +371,7 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 	// Before any command reads or writes: the hook is the runtime's, and
 	// answers root itself (cmd.Hook).
 	root.PersistentPreRunE = func(c *cobra.Command, args []string) error {
-		// The Engine's workers keep go-console's stop, their context ended by
-		// the stop's signal the Engine sends: a worker ends its rounds.
-		if pathOf(c) != names.EngineWorker {
-			keepInterrupt()
-		}
+		keepInterrupt()
 		if isUnder(c, names.Hook) {
 			if is(c, flagDryRun) {
 				return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")

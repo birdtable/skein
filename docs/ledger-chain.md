@@ -2,7 +2,7 @@
 
 The ledger is one line for every action skein took or refused, with its reason.
 skein-engine keeps it in each fleet's database, whether or not it owns the fleet, and a
-command, a hook and the view write and read it through the Engine's socket. It is the
+command and a hook write and read it through the Engine's socket. It is the
 one store skein cannot rebuild: the index, the views and the morning report can all be
 thrown away and read again from it. It cannot be read again from anything.
 
@@ -118,7 +118,7 @@ A line is committed whole or not at all. Each of these is refused with an error,
 nothing is written:
 
 - **No state folder or no fleet.** skein's state folder is not known, or the line names
-  no project.
+  no fleet.
 - **An action that is not skein's.** An action word that is neither one of skein's own
   (`words.LedgerKinds`) nor namespaced, such as `acme.reconciled`.
 - **A number the chain does not hash.** A number that is not an integer, or one past

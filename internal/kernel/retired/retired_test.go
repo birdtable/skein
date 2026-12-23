@@ -68,7 +68,7 @@ func TestEveryNameTheIssueRetiresIsHere(t *testing.T) {
 		},
 		Flag: {
 			"--project", "--apply", "up --watch", "init --project", "export --name",
-			"restore --machine", "engine worker --fleet", "engine stop --park-first",
+			"restore --machine", "engine stop --park-first",
 			"start --all", "stop --all",
 		},
 		Env: {"SKEIN_PROJECT"},

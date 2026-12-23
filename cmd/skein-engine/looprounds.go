@@ -1,9 +1,8 @@
 package main
 
 // The rounds of each fleet's loop that runs in this process, as the loop
-// measures them. A worker process tells its own at the door; these the Engine
-// lists itself, a loop beside the processes, and reads from the newest
-// whether the fleet still needs it (process.Config.LastRound).
+// measures them: the Engine lists them, a loop beside the processes, and reads
+// from the newest whether the fleet still needs it (process.Config.LastRound).
 
 import (
 	"maps"
@@ -14,8 +13,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// loopRounds is each fleet's measured rounds, by the fleet's name, kept for
-// as long as the Engine runs. The loops add to them, each in its own
+// loopRounds is each fleet's measured rounds, by the fleet's name, kept until
+// the fleet is let go. The loops add to them, each in its own
 // goroutine, while the Engine's rest and its callers read.
 type loopRounds struct {
 	mu sync.Mutex
@@ -36,6 +35,14 @@ func (l *loopRounds) measure(fleet string, made *engine.Rounds) *engine.Rounds {
 	}
 	l.by[fleet] = made
 	return made
+}
+
+// drop forgets fleet's rounds, for a fleet let go or listed anew
+// (spec.KeepingBook.Forgot): a loop that ended by a fault keeps them.
+func (l *loopRounds) drop(fleet string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.by, fleet)
 }
 
 // of is fleet's last round, false where none has ended: the newest, since

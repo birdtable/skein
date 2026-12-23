@@ -12,7 +12,7 @@
     <img src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux-4c1" alt="macOS, Linux">
 </p>
 
-skein runs a project's Claude Code agents from one file. You list the agents in `skein.toml`;
+skein runs a fleet's Claude Code agents from one file. You list the agents in `skein.toml`;
 skein starts the ones that are missing, tells each session who it is and who it reports to,
 holds starts to what the machine can take, and stops an agent only once its work is pushed.
 
@@ -47,8 +47,8 @@ go tool -modfile=tools/task.mod task build   # ./skein
 go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
 ```
 
-`go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without the
-view's page, `skein-engine` or `skein-hook`: it plans and checks a roster but starts no agent, so install
+`go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without
+`skein-engine` or `skein-hook`: it plans and checks a roster but starts no agent, so install
 from the release archive first. On Windows, use WSL; Windows itself, with psmux as its tmux, is a
 build from source that no CI run tests: [docs/wsl.md](docs/wsl.md).
 
@@ -59,7 +59,7 @@ usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch
 ## Quick start
 
 Write a `skein.toml` in a git repository of its own, or let `skein fleet init` write a starter. Replace
-`acme` with your project's name and `acme/hq` and `acme/shop` with your repos. [The roster
+`acme` with your fleet's name and `acme/hq` and `acme/shop` with your repos. [The roster
 page](docs/roster.md) says what each key is.
 
 ```toml
@@ -88,7 +88,7 @@ What a first run prints, with the roster above in `~/acme-fleet`:
 $ skein fleet check
 ok  2 agents, 0 teams, 2 kinds, depth 2
 
-$ skein fleet init                 # skein's Claude Code plugin, and the project registered
+$ skein fleet init                 # skein's Claude Code plugin, and the fleet registered
   would write      ~/.local/share/skein/plugins/claude-84ad0f36b21d/.claude-plugin/plugin.json
   # ... a line for each of the plugin's other files
   would register   acme  ~/acme-fleet/skein.toml, in the machine's database
@@ -118,13 +118,13 @@ To stop the fleet: `skein fleet stop --apply` takes it off the Engine, so it doe
 login, then stands every running agent down, leads last, and refuses any that has unsaved work.
 `skein engine stop --apply` stops the Engine itself,
 and is refused while agents run
-or a registered project can't be read.
+or a registered fleet can't be read.
 
 ## What it does
 
 - Checks the roster before it runs: `skein fleet check` refuses a mistake at its file and line,
   and suggests the name you meant.
-- Holds every start to the cap, the team's share, the kind's maximum, the project's phase, the
+- Holds every start to the cap, the team's share, the kind's maximum, the fleet's phase, the
   machine's cap, free memory, free disk and the Claude account's usage. A start that doesn't
   fit is queued, and the plan says why.
 - Briefs each session as it starts: its name, who it reports to, where it works, what the
@@ -138,12 +138,12 @@ or a registered project can't be read.
   macOS, a systemd user unit on Linux). It runs each fleet's rounds in a loop of its own and
   keeps each fleet's record in a DuckDB database, with a hash-chained ledger `skein fleet history --check` checks.
   It starts at your login, not at boot; a fleet's loop applies its plan one round at a time.
-- Gates an agent's pushes: a project's phase can hold them, and a commit that skips its hooks
+- Gates an agent's pushes: a fleet's phase can hold them, and a commit that skips its hooks
   is refused. A gate that can't run refuses.
 
 ## How it works
 
-`skein.toml` holds the roster and the project's defaults. What a kind of agent runs with (its
+`skein.toml` holds the roster and the fleet's defaults. What a kind of agent runs with (its
 model, permission mode, allow rules, MCP servers) goes in `kinds/<kind>.toml`, one agent's
 exceptions in `agents/<name>.toml`, and the machine's own limits in
 `~/.config/skein/machine.toml`. Instructions sit beside each file as Markdown: `skein.md`,

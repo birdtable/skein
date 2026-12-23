@@ -2,6 +2,7 @@ package standin
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 //	<session>/sent         what send-keys typed, a line a call
 //	<session>/dead         a status: the pane's process has exited
 //	<session>/respawned    the command respawn-pane -k ran in the pane
+//	SKEIN_FAKE_TMUX_PREFIX the prefix show-options says, unset as none
 //	SKEIN_FAKE_TMUX_FAIL   a word: any call naming it exits 1
 //	SKEIN_FAKE_TMUX_PROBE  the status a skein-probe-* pane respawned into a
 //	                       command reports once dead:
@@ -59,6 +61,10 @@ func tmux(s sys, args []string) (int, bool) {
 		return 0, true
 	case "send-keys":
 		return t.sendKeys()
+	case "attach-session", "switch-client":
+		return t.attach(args[0])
+	case "show-options":
+		return say(t.out, 0, "%s", t.env("SKEIN_FAKE_TMUX_PREFIX"))
 	case "capture-pane":
 		return t.capturePane()
 	case "kill-session":
@@ -88,6 +94,20 @@ func (t tmuxCall) arg(i int) string {
 		return t.args[i]
 	}
 	return ""
+}
+
+// attach plays a client that goes into -t's session: it says so where the
+// person sees it, and leaves once what they type ends.
+func (t tmuxCall) attach(verb string) (int, bool) {
+	name := target(t.arg(1))
+	if !exists(t.session(name)) {
+		return say(t.errOut, 1, "can't find session: %s", name)
+	}
+	typed, err := io.ReadAll(t.in)
+	if err != nil {
+		return failed(t.sys, err)
+	}
+	return say(t.out, 0, "%s %s, typed %q", verb, name, typed)
 }
 
 func (t tmuxCall) session(name string) string { return filepath.Join(t.d, "sessions", name) }

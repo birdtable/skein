@@ -110,3 +110,39 @@ func TestAWaitComesDueWhenAnIdleAgentReachesTheFloor(t *testing.T) {
 		t.Errorf("nobody idle, and the plan comes due at %s", next)
 	}
 }
+
+// A seat whose own session record says busy is never parked to make room,
+// however long the hook events have had it idle: the next one is parked, and
+// with every one busy nobody is, now or at a time to come.
+//
+// What it costs when this fails: a park closes a session in the middle of its
+// turn.
+func TestASeatWhoseRecordSaysBusyIsNeverParked(t *testing.T) {
+	t.Parallel()
+	idle := func(d time.Duration, busy bool) Observed {
+		return Observed{Held: true, State: statecontract.Idle, Session: "s", IdleSince: t0.Add(-d), Busy: busy}
+	}
+	hub, b1, b2, b3 := agent("hub", "lead", "", "", 0, 0), agent("builder-1", "builder", "", "hub", 2, 0),
+		agent("builder-2", "builder", "", "hub", 3, 0), agent("builder-3", "builder", "", "hub", 4, 0)
+	plan := func(o1, o2 Observed) (Plan, map[string]string) {
+		p := Make(context.Background(), World{Project: "acme", Agents: []Agent{hub, b1, b2, b3},
+			Observed: map[string]Observed{"hub": idle(time.Hour, false), "builder-1": o1, "builder-2": o2},
+			Fleet:    contract.Fleet{Running: 3, Machine: 3}}, guards(3), t0)
+		out := map[string]string{}
+		for _, act := range p.Actions {
+			out[act.Agent] = act.Do
+		}
+		return p, out
+	}
+	p, got := plan(idle(time.Hour, true), idle(time.Minute, false))
+	if got["builder-1"] == Park || got["builder-2"] != Park {
+		t.Errorf("builder-1 busy and idle the longest: %s", actions(p))
+	}
+	p, got = plan(idle(time.Hour, true), idle(5*time.Second, true))
+	if got["builder-1"] == Park || got["builder-2"] == Park {
+		t.Errorf("both busy: %s", actions(p))
+	}
+	if next, why := firstDue(p); next != nil {
+		t.Errorf("both busy, and the plan comes due at %s: %s", next, why)
+	}
+}

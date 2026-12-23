@@ -1,2 +1,2 @@
-body: '- Changed: `skein send` says in its last line whether the note is posted. Once the note is in the agent''s inbox the line opens with `the note is posted`, also where the agent could not be woken: it then says `needs you`, why, and not to send the note again, where it said `refused` and `nothing was done`. The exit codes are the same.'
+body: '- Changed: `skein agent send` says in its last line whether the note is posted. Once the note is in the agent''s inbox the line opens with `the note is posted`, also where the agent could not be woken: it then says `needs you`, why, and not to send the note again, where it said `refused` and `nothing was done`. The exit codes are the same.'
 time: 2026-12-23T01:45:00.000000+01:00

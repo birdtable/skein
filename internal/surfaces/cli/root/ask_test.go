@@ -160,7 +160,6 @@ var reach = map[string]reachLine{
 	"engine disable": {why: "as engine enable"},
 	"engine stop":    {door: fakeEngine{}},
 	"engine restart": {before: [][]string{{"fleet", "start", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
-	"engine worker":  {why: "the Engine's own, never a person's: without --apply it is refused and asks nothing: TestTheEngineWorkerRunsItsFleetsRounds"},
 	"log now":        {why: "only an agent writes a NOW line: with no agent it is refused and asks nothing: TestANowLineIsNeverWrittenByTheCommandItself"},
 	"warm":           {why: "only an agent's worktree has a setup step: with no agent it refuses and asks nothing: TestWarmMakesAWorktreesSetupOutputsOnlyOnApply holds the plan and the apply"},
 	"job stop":       {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},

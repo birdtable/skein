@@ -53,7 +53,7 @@ var (
 	Start  = "agent start"  // start one declared agent
 	Stop   = "agent stop"   // stand an agent or a team down
 	Park   = "agent pause"  // close an idle agent at its prompt, no stand-down, to resume
-	Open   = "agent attach" // the line that opens an agent's session, by the first opener that holds it
+	Open   = "agent attach" // a person taken into an agent's session, or the line that opens it
 	Send   = "agent send"   // a note to an agent through skein, waking it if it sleeps; --held delivers the ones that wait
 	Run    = "agent run"    // a throwaway instance of a kind
 
@@ -70,7 +70,6 @@ var (
 	EngineLogs    = "engine logs"    // the end of the Engine's log
 	EngineEnable  = "engine enable"  // the Engine starts at login
 	EngineDisable = "engine disable" // it does not
-	EngineWorker  = "engine worker"  // hidden: one fleet's rounds, as the Engine runs them in a process of its own
 
 	Assign  = "assign"  // hidden until it is built: record what an agent is assigned
 	Prune   = "prune"   // the agents' folders that may go: old scratch and orphans
@@ -171,7 +170,7 @@ func Expand(s string) string {
 
 // Commands is every command as it is typed, the Engine's among them.
 func Commands() []string {
-	out := []string{Fleet, EngineStatus, EngineStart, EngineStop, EngineLogs, EngineEnable, EngineDisable, EngineWorker}
+	out := []string{Fleet, EngineStatus, EngineStart, EngineStop, EngineLogs, EngineEnable, EngineDisable}
 	for _, v := range byKey() {
 		out = append(out, v)
 	}
