@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
+
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -23,6 +25,23 @@ func envDirs(t testing.TB) paths.Dirs {
 		t.Fatal(err)
 	}
 	return d
+}
+
+// isolatedDirs gives a serial test an environment and folders of its own,
+// and keeps the stand-ins TestMain named. It clears every other variable, so
+// a test calls it before it sets any.
+func isolatedDirs(t testing.TB) paths.Dirs {
+	t.Helper()
+	restore, err := testkit.Isolate(testkit.Keep("SKEIN_CLAUDE", "SKEIN_CSWAP_DIR"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := restore(); err != nil {
+			t.Error(err)
+		}
+	})
+	return envDirs(t)
 }
 
 // ownDirs is skein's folders under a home of the test's own, read as the
