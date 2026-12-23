@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // runnable is whether this system would run the file at path.
@@ -89,9 +91,12 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 // that is, read against skein's own go.mod, is refused for a reason that is
 // not the tool's.
 func TestToolModReadsAModfileInAModuleOfItsOwn(t *testing.T) {
-	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
-	tools := t.TempDir()
+	t.Parallel()
+	state, err := stateFolder() // the tests' own, under the home testkit gives them
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := isolate.TempDir(t)
 	for name, body := range map[string]string{"hatch.mod": "module x\n\ntool example.com/hatch\n", "hatch.sum": "sum\n", "gta.mod": "module y\n"} {
 		if err := os.WriteFile(filepath.Join(tools, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -102,8 +107,11 @@ func TestToolModReadsAModfileInAModuleOfItsOwn(t *testing.T) {
 		t.Fatalf("toolmod: exit %d: %s", code, errs.String())
 	}
 	dir := strings.TrimSpace(out.String())
-	if want := filepath.Join(state, "skein", "gate", "toolmod", "hatch"); dir != want {
-		t.Errorf("toolmod made %s, want %s, outside the clone", dir, want)
+	if want := filepath.Join(state, "gate", "toolmod", "hatch"); dir != want {
+		t.Errorf("toolmod made %s, want %s", dir, want)
+	}
+	if in, err := filepath.Rel(root(t), dir); err == nil && filepath.IsLocal(in) {
+		t.Errorf("toolmod made %s, inside the clone", dir)
 	}
 	for name, want := range map[string]string{"go.mod": "module github.com/birdtable/skein/tools\n", "hatch.mod": "module x\n\ntool example.com/hatch\n", "hatch.sum": "sum\n"} {
 		if got := textOf(t, filepath.Join(dir, name)); got != want {
@@ -112,7 +120,7 @@ func TestToolModReadsAModfileInAModuleOfItsOwn(t *testing.T) {
 	}
 	// a modfile with no .sum is read without one, and the last run's files are gone
 	out.Reset()
-	stale := filepath.Join(state, "skein", "gate", "toolmod", "gta", "stale.sum")
+	stale := filepath.Join(state, "gate", "toolmod", "gta", "stale.sum")
 	if err := os.MkdirAll(filepath.Dir(stale), 0o700); err != nil {
 		t.Fatal(err)
 	}

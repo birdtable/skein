@@ -268,7 +268,7 @@
 7 internal/tooling/gate/release_test.go
 4 internal/tooling/gate/releasedry_test.go
 1 internal/tooling/gate/took_test.go
-4 internal/tooling/gate/tools_test.go
+2 internal/tooling/gate/tools_test.go
 2 internal/tooling/isolate/isolate_test.go
 2 internal/tooling/isolate/tempdir_test.go link
 1 internal/tooling/register/register_test.go
