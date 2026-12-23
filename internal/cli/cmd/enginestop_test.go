@@ -44,7 +44,7 @@ func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 // unitHere has the login service's unit be the fake's, whatever system this is.
 func unitHere(t *testing.T) {
 	t.Helper()
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 }
 
 // What each line typed does to the Engine's program: engine stop sends it
@@ -56,7 +56,7 @@ func unitHere(t *testing.T) {
 //
 // What it costs when this fails: a line meant for one agent or one fleet
 // takes the Engine from every fleet on the machine.
-func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
+func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, loginServiceHere and con.DryRun()
 	p := newProject(t, asleepRoster)
 	unitHere(t)
 	d := envDirs(t)

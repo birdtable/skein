@@ -32,7 +32,7 @@ func (downList) Read(context.Context) ([]spec.Fleet, error) { return nil, spec.E
 // machine whose Engine rests, is told that nothing can be planned, though the
 // start itself would work.
 func TestADryStartWithTheEngineDownSaysItWouldStartIt(t *testing.T) {
-	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	restore := spec.RegisterHolds(func(string) spec.HoldRows { return downHolds{} })
 	t.Cleanup(restore)

@@ -38,7 +38,7 @@ func (f *fakeEngineUnit) Units() ([]string, error) { return []string{f.EngineLab
 // What it costs when this fails: a person whose Engine ran out of memory
 // reads a status that says nothing of it.
 func TestStatusSaysTheEngineIsDown(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and EngineTraces
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	door, unit := &fakeDoor{}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseFailed, Reason: "oom-kill"}}
 	engineHere(t, door, unit)
 	at := time.Date(2026, 12, 7, 1, 5, 0, 0, time.UTC)

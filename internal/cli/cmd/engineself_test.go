@@ -160,7 +160,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 	})
 	t.Run("doctor", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{})
-		swap(t, &launchdHere, true)
+		swap(t, &loginServiceHere, true)
 		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "start at login is off: skein engine enable turns it on") {
 			t.Errorf("doctor with an Engine and no unit: %q", w)
 		}

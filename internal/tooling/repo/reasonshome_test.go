@@ -40,7 +40,7 @@ func heldElsewhere(t *testing.T, rel string, src []byte, held map[string]bool) [
 // one looks for the engine under a name nothing gives it.
 func TestReasonsAndTheEnginesNamesAreWrittenOnce(t *testing.T) {
 	t.Parallel()
-	held := map[string]bool{spec.EngineProgram: true, spec.EngineSystemdUnit: true, spec.EngineLaunchAgent: true}
+	held := map[string]bool{spec.EngineProgram: true, spec.EngineLaunchAgent: true}
 	for code, c := range reasons.Codes() {
 		held[code], held[c.Words] = true, true
 	}

@@ -103,7 +103,7 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			dryRun(t, true)
 			// a systemd machine's, so every system draws one picture
 			swap(t, &systemdHere, true)
-			swap(t, &launchdHere, true)
+			swap(t, &loginServiceHere, true)
 			// and a release's, with skein-engine beside skein, so the fleet is registered
 			swap(t, &Runnable, func(string) bool { return true })
 			fresh = [2]string{freshMachine(t), isolate.TempDir(t)}

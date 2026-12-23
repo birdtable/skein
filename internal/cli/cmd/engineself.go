@@ -81,7 +81,7 @@ func bringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor, tell telle
 // where it could not be read.
 func loadedUnit(ctx context.Context) string {
 	l := launchd()
-	if !launchdHere || l == nil {
+	if !loginServiceHere || l == nil {
 		return ""
 	}
 	if job, err := l.State(ctx, l.EngineLabel()); err == nil && job.Installed {
@@ -97,7 +97,7 @@ func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted
 	// A unit engine enable wrote on macOS is loaded at the next login, so
 	// until then a start is by hand though start at login is on.
 	unit, login := "has no login service to start it", "start at login is off: "+enableLine()+" turns it on"
-	if l := launchd(); launchdHere && l != nil {
+	if l := launchd(); loginServiceHere && l != nil {
 		label := l.EngineLabel()
 		job, err := l.State(ctx, label)
 		if err != nil {
@@ -175,7 +175,7 @@ func stoppedEngine(ctx context.Context, d paths.Dirs) []string {
 // be read counts as installed, so nothing is said or stopped for it.
 func unitInstalled(ctx context.Context) bool {
 	l := launchd()
-	if !launchdHere || l == nil {
+	if !loginServiceHere || l == nil {
 		return false
 	}
 	job, err := l.State(ctx, l.EngineLabel())

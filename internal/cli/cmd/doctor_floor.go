@@ -57,7 +57,7 @@ func floorSystem() string {
 	switch {
 	case systemdHere:
 		return "linux"
-	case launchdHere:
+	case loginServiceHere:
 		return "darwin"
 	}
 	return ""

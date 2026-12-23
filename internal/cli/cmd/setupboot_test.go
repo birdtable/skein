@@ -16,7 +16,7 @@ import (
 // What it costs when this fails: a machine nobody logs into reboots, and
 // every fleet on it stays down until someone logs in, with nothing having
 // said so at setup.
-func TestSetupSaysTheStartAtBootStep(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
+func TestSetupSaysTheStartAtBootStep(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere, skeinPath and con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	onlyTheFake(t)
 	bin := aBinary(t)
@@ -27,7 +27,7 @@ func TestSetupSaysTheStartAtBootStep(t *testing.T) { //nolint:paralleltest // se
 		name         string
 		service, dry bool
 	}{{"dry run", true, true}, {"apply", true, false}, {"no login service", false, false}} {
-		swap(t, &launchdHere, c.service)
+		swap(t, &loginServiceHere, c.service)
 		dryRun(t, c.dry)
 		out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 		if said := strings.Contains(strings.Join(strings.Fields(out), " "), step); said != c.service {

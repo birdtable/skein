@@ -57,6 +57,7 @@ func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
 // them, keeps setup's own folders after, and ends on launchd's default.
 func TestTheLaunchdPathReachesTheTools(t *testing.T) {
 	t.Parallel()
+	manages(t)
 	tm, cl, bare := t.TempDir(), t.TempDir(), t.TempDir()
 	for _, f := range []string{filepath.Join(tm, "tmux"), filepath.Join(cl, "claude")} {
 		if err := os.WriteFile(f, []byte("#!/bin/sh\n"), 0o700); err != nil {

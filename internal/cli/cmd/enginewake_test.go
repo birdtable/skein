@@ -68,7 +68,7 @@ func (w wakeLedger) LedgerAfter(context.Context, string, string, uint64, io.Writ
 // the Engine it needs could have been started, or an agent's command
 // starting the Engine, which only a person does.
 func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
-	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
 	roster := filepath.Join(root, "skein.toml")
@@ -127,7 +127,7 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 // What it costs when this fails: --dry-run, which changes nothing, starts
 // the Engine and every fleet it keeps.
 func TestADryRunOfAReadStartsNoEngine(t *testing.T) { //nolint:paralleltest // it swaps the Engine's door, and ui.Run is the run's
-	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
 	was := ui.Run

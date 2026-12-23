@@ -17,7 +17,7 @@ import (
 // cause named, and each seat diagnoses it alone, as on 30 Nov and 2 Dec.
 func TestDoctorNamesAHostFault(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	ctx := context.Background()
 	if got := hostFaults(ctx); len(got) != 0 {

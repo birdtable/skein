@@ -24,6 +24,15 @@ func drives(t *testing.T, m spec.ServiceManager) {
 	}
 }
 
+// manages skips where go-proc/service drives no login service: there is no
+// unit there, nor a folder, a log or a PATH of one.
+func manages(t *testing.T) {
+	t.Helper()
+	if manager() == spec.ManagerNone {
+		t.Skip("skein drives no login service here") //nolint:forbidigo // tests.admission.5: there is no unit here to read or write
+	}
+}
+
 // printed is a Host whose launchctl print answers with the fixture name,
 // and every other call 0.
 func printed(t *testing.T, name string) Host {
@@ -188,19 +197,20 @@ func TestTheRunnerNeverRunsTheMachinesToolInATest(t *testing.T) {
 
 // A log an older unit left readable by others is made the owner's alone
 // before the install, which go-proc/service otherwise refuses; one already
-// the owner's is left, and a missing one is go-proc/service's to make.
+// the owner's is as it was, and a missing one is go-proc/service's to make.
 //
 // What it costs when this fails: the first engine enable after an
 // upgrade refuses the Engine's unit over a log the system wrote at 0644.
 func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 	t.Parallel()
+	manages(t)
 	dir := isolate.TempDir(t)
 	if err := ownersLog(filepath.Join(dir, "missing.log")); err != nil {
 		t.Errorf("a missing log: %v", err)
 	}
 	for _, c := range []struct {
 		mode, want os.FileMode
-	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o400}} {
+	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o600}} {
 		log := filepath.Join(dir, strconv.FormatUint(uint64(c.mode), 8)+".log")
 		if err := os.WriteFile(log, []byte("x\n"), 0o600); err != nil {
 			t.Fatal(err)

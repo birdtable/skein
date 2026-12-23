@@ -78,14 +78,14 @@ func TestAUnitTakesTheMachinesRestart(t *testing.T) {
 // cannot remove a project's unit from before the Engine.
 func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 	t.Parallel()
-	h := Host{Kind: spec.ManagerSystemd}
-	if got, old := h.EngineLabel(), h.Label("acme"); got != "skein-engine.service" || old != "skein-watch-acme.service" {
-		t.Errorf("the labels: %s, %s", got, old)
-	}
 	if !written([]byte(watchMarker + "\n[Unit]\n")) {
 		t.Error("a project's watch unit from before the Engine is not skein's")
 	}
 	drives(t, spec.ManagerSystemd)
+	h := Host{Kind: spec.ManagerSystemd}
+	if got, old := h.EngineLabel(), h.Label("acme"); got != "skein-engine.service" || old != "skein-watch-acme.service" {
+		t.Errorf("the labels: %s, %s", got, old)
+	}
 	b := h.Unit(unitFor())
 	golden := filepath.Join("testdata", "skein-engine.service")
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
@@ -119,6 +119,7 @@ func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 // What it costs when this fails: skein overwrites or deletes a unit a
 // person wrote by hand.
 func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) {
+	manages(t)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	h := Host{Kind: spec.ManagerSystemd, Run: func(context.Context, []string) ([]byte, int, error) {
