@@ -25,7 +25,7 @@ const provenTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 // machine's loopback port.
 var machineFlagRows = []flagRow{
 	// Only what every OS prints: the watch's line is launchd's, macOS's alone,
-	// and TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack holds it there.
+	// and TestAStartAndAStopLeaveTheLaunchdAgentAsItIs holds it there.
 	{name: "doctor reads and says what it could not read, not ready", args: []string{"doctor"}, flags: []string{"doctor"}, files: roster(),
 		code: ending.Code(ending.NotReady), stdout: []string{"machine.toml", "account guard"}},
 	{name: "doctor --json is the machine-readable form", args: []string{"doctor", "--json"}, flags: []string{"--json"}, files: roster(),

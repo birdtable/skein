@@ -21,19 +21,26 @@ import (
 // onlyTheFake fails t before anything runs unless launchctl is the fake
 // newProject placed: a test
 // pointed at the machine's launchctl would load a job into the person's
-// own launchd (R8). Off macOS it skips t: go-proc/service drives
-// the system it runs on, and launchctl is macOS's.
+// own launchd (R8). Off macOS it skips t, as onlyLaunchd does.
 func onlyTheFake(t *testing.T) {
 	t.Helper()
-	if m := Service.Manager(); m != spec.ManagerLaunchd {
-		t.Skipf("go-proc/service drives %q here, and launchctl is launchd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
-	}
+	onlyLaunchd(t)
 	if got := os.Getenv("SKEIN_LAUNCHCTL"); got == "" || got != placedLaunchctl {
 		t.Fatalf("launchctl is %q, not the fake %q: a test never runs the machine's", got, placedLaunchctl)
 	}
 	// the plist goes to ~/Library/LaunchAgents, the one folder
 	// go-proc/service writes it to: a home of the test's own
 	t.Setenv("HOME", t.TempDir())
+}
+
+// onlyLaunchd skips t off macOS: go-proc/service drives the system it runs
+// on, and launchctl is macOS's. A test whose cases each call onlyTheFake
+// calls it first, so the test skips and not each case.
+func onlyLaunchd(t *testing.T) {
+	t.Helper()
+	if m := Service.Manager(); m != spec.ManagerLaunchd {
+		t.Skipf("go-proc/service drives %q here, and launchctl is launchd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
+	}
 }
 
 // runsAs makes bin the skein this process runs as, with the Engine's
@@ -466,6 +473,7 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 // takes the Engine down, and with it every fleet's hooks, or turns on a
 // start at login nobody asked for.
 func TestAFleetStartNeverTouchesTheEnginesUnit(t *testing.T) {
+	onlyLaunchd(t)
 	for _, c := range []struct {
 		who    string
 		loaded bool
