@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -247,11 +248,41 @@ func TestWhatAStopWouldPauseIsItsDryRunsOwn(t *testing.T) {
 			asked = args
 			return c.out, "", c.code, c.err
 		}}
-		if got := h.Pausable(t.Context()); got != c.want {
+		if got := h.Pausable(t.Context(), 2); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out, got, c.want)
 		}
 		if want := []string{"engine", "stop", "--park-first"}; !slices.Equal(asked, want) {
 			t.Errorf("it ran %q, not the dry run %q", asked, want)
+		}
+	}
+}
+
+// The open agents a stop's dry run lists no park of are told by name and
+// fleet, one of the same name in another fleet among them; where one could
+// not be read, none is, and who is open is not read where all can be paused.
+//
+// What it costs when this fails: a person is told "skein can't pause 2 of
+// them" and has to find out which two.
+func TestAStopNamesTheAgentsItCantPause(t *testing.T) {
+	t.Parallel()
+	all := append(openOf("acme", []api.Agent{{Name: "web-1", Kind: "declared", State: "idle"}, {Name: "web-2", Kind: "declared", State: "working"}, {Name: "web-3", Kind: "declared", State: "stopped"}, {Name: "look", Kind: "subagent", State: "working"}}),
+		openOf("shop", []api.Agent{{Name: "web-1", Kind: "declared", State: "waiting on you"}, {Name: "ops", Kind: "declared", State: "unknown"}})...)
+	left := []tui.OpenAgent{{Name: "web-2", Fleet: "acme"}, {Name: "web-1", Fleet: "shop"}}
+	for _, c := range []struct {
+		open   int
+		unread error
+		want   []tui.OpenAgent
+		asks   bool
+	}{{3, nil, left, true}, {3, errors.New("its database is locked"), nil, true}, {1, nil, nil, false}} {
+		asked := false
+		h := appHand{
+			run: func(context.Context, []string, time.Duration) (string, string, int, error) {
+				return "  would park       web-1  acme's, idle at its prompt\n", "", 0, nil
+			},
+			open: func(context.Context) ([]tui.OpenAgent, error) { asked = true; return slices.Clone(all), c.unread },
+		}
+		if got := h.Pausable(t.Context(), c.open); got.N != 1 || !slices.Equal(got.Left, c.want) || asked != c.asks {
+			t.Errorf("%d open, unread %v: %+v, asked %v, want %v left and asked %v", c.open, c.unread, got, asked, c.want, c.asks)
 		}
 	}
 }

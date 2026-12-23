@@ -71,7 +71,7 @@ type Did struct {
 // for a person alone; a test hands in one that records.
 type Hand interface {
 	Hold(ctx context.Context, fleet, agent string) Hold
-	Pausable(ctx context.Context) Pausable
+	Pausable(ctx context.Context, open int) Pausable
 	Run(ctx context.Context, args []string) Did
 }
 
