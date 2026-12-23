@@ -125,7 +125,7 @@ func TestARestartSaysTheOldEngineIsStillEnding(t *testing.T) { //nolint:parallel
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer held.Release() //nolint:errcheck // the test's own lock, in its own folder
+	defer held.Release()
 	for _, unit := range []bool{true, false} {
 		cleared := false
 		engineHere(t, stopDoor(), &fakeEngineUnit{job: spec.ServiceJob{Installed: unit, Phase: spec.PhaseRunning}})
