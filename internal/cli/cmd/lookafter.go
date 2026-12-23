@@ -83,7 +83,20 @@ func ownFailed(project string, err error) int {
 	return ending.As(ending.Failed, ui.Die("the Engine does not look after %s, so an agent that falls or waits is not started again: %v", project, err))
 }
 
-// An owning is what the start of one agent settles of its fleet: list is the
+// An askedFor is who a start that is not the whole fleet's was asked for: who
+// names them in words, was is "was" or "were", and of is whether an agent is
+// one of them.
+type askedFor struct {
+	who, was string
+	of       func(name string) bool // nil for a start of the whole fleet
+}
+
+// oneAsked is a start asked for name alone.
+func oneAsked(name string) askedFor {
+	return askedFor{who: name, was: "was", of: func(n string) bool { return n == name }}
+}
+
+// An owning is what the start of a part of a fleet settles of it: list is the
 // Engine's, nil where the fleet is owned already or this command settles
 // nothing, off the agents the start leaves off, and late where the Engine is
 // down until the start itself brings it up, so nothing is read yet.
@@ -93,12 +106,12 @@ type owning struct {
 	late bool
 }
 
-// ownsWith is what the start of name settles, and says the agents it leaves
+// ownsWith is what a start of by settles, and says the agents it leaves
 // off. The rounds of a fleet the Engine owns start every agent declared, and
 // nobody asked for those: so where this start is what brings the fleet in,
 // each one that is down and not waiting is left off. Agents of a fleet owned
 // already are its rounds', as before.
-func ownsWith(ctx context.Context, fl *crew, name string) (owning, int) {
+func ownsWith(ctx context.Context, fl *crew, by askedFor) (owning, int) {
 	if ownDoor(ctx, fl) == nil {
 		return owning{}, 0
 	}
@@ -110,7 +123,7 @@ func ownsWith(ctx context.Context, fl *crew, name string) (owning, int) {
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
 		if con.DryRun() {
-			con.Info("%s", con.Note("the Engine is down, so whether it looks after "+fl.Roster.Project+" already is not read; if it does not, only "+name+" starts and the agents nobody asked for stay off"))
+			con.Info("%s", con.Note("the Engine is down, so whether it looks after "+fl.Roster.Project+" already is not read; if it does not, the agents nobody asked for stay off"))
 		}
 		return owning{late: true}, 0
 	case err != nil:
@@ -118,12 +131,12 @@ func ownsWith(ctx context.Context, fl *crew, name string) (owning, int) {
 	case slices.ContainsFunc(have, func(f spec.Fleet) bool { return f.Name == fl.Roster.Project }):
 		return owning{}, 0
 	}
-	off, err := fl.notAsked(ctx, name)
+	off, err := fl.notAsked(ctx, by.of)
 	if err != nil {
 		return owning{}, ending.As(ending.Failed, ui.Die("could not read who is held down: %v", err))
 	}
 	if len(off) > 0 {
-		con.Info("%s", con.Note("only "+name+" was asked for; left off: "+strings.Join(off, ", ")+"; "+names.Expand(names.Tool+" {up}")+" starts the whole fleet"))
+		con.Info("%s", con.Note("only "+by.who+" "+by.was+" asked for; left off: "+strings.Join(off, ", ")+"; "+names.Expand(names.Tool+" {up}")+" starts the whole fleet"))
 	}
 	return owning{list: list, off: off}, 0
 }
@@ -143,13 +156,35 @@ func (o owning) after(ctx context.Context, fl *crew, name string, code int) int 
 	if con.DryRun() || untaken(code) || code != 0 && ending.KindOf(code) != ending.NotReady && !fl.waits(name) {
 		return code
 	}
+	return o.settle(ctx, fl, oneAsked(name), code)
+}
+
+// settle ends a start of by, which came to code, by having the Engine own
+// fl's fleet, read first where the Engine was down until this start.
+func (o owning) settle(ctx context.Context, fl *crew, by askedFor, code int) int {
 	if o.late {
 		var unread int
-		if o, unread = ownsWith(ctx, fl, name); unread != 0 {
+		if o, unread = ownsWith(ctx, fl, by); unread != 0 {
 			return cmp.Or(code, unread)
 		}
 	}
 	return cmp.Or(code, o.own(ctx, fl))
+}
+
+// ownsUp is what a fleet start settles, as the func that ends it on a code:
+// the Engine owns the fleet, and where the start keeps to an agent's tree
+// (fl.tree), as the start of one agent does, with everyone outside it who
+// is down left off. Where what runs was not read (blind), nobody outside the
+// tree is known to be down, so a tree's start hands the Engine nothing.
+func ownsUp(ctx context.Context, fl *crew, blind bool) (end func(code int) int, code int) {
+	switch {
+	case fl.tree.of == nil:
+		return func(code int) int { return cmp.Or(ownFleet(ctx, fl), code) }, 0
+	case blind:
+		return func(code int) int { return code }, 0
+	}
+	own, code := ownsWith(ctx, fl, fl.tree)
+	return func(code int) int { return own.settle(ctx, fl, fl.tree, code) }, code
 }
 
 // waits is whether the ledger says name's start waits.
@@ -179,10 +214,10 @@ func (o owning) own(ctx context.Context, fl *crew) int {
 	return 0
 }
 
-// notAsked is every agent but name that a round would start though nobody
-// asked for it: declared to run, held by nothing, down and not waiting for a
+// notAsked is every agent but those of says that a round would start though
+// nobody asked for it: declared to run, held by nothing, down and not waiting for a
 // start. One that fell was asked for, and one whose state is unread may run.
-func (fl *crew) notAsked(ctx context.Context, name string) ([]string, error) {
+func (fl *crew) notAsked(ctx context.Context, of func(name string) bool) ([]string, error) {
 	holds, err := holdsOf(fl.Dirs, fl.Roster.Project).ReadStoppedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -192,7 +227,7 @@ func (fl *crew) notAsked(ctx context.Context, name string) ([]string, error) {
 		declared, ok := fl.Roster.Agent(a.Name)
 		_, held := holds[a.Name]
 		o := fl.World.Observed[a.Name]
-		if a.Name == name || !ok || a.Instance || a.Adopted || declared.OnDemand() || held || !fl.World.Since[a.Name].IsZero() || mayRun(o) || o.State == contract.StoppedUnexpectedly {
+		if of(a.Name) || !ok || a.Instance || a.Adopted || declared.OnDemand() || held || !fl.World.Since[a.Name].IsZero() || mayRun(o) || o.State == contract.StoppedUnexpectedly {
 			continue
 		}
 		off = append(off, a.Name)

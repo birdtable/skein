@@ -7,9 +7,14 @@ import (
 )
 
 // printStrangers says the sessions here that skein did not start, left alone,
-// and how many run elsewhere on the machine.
+// and how many run elsewhere on the machine. Where a session list was not
+// read it says so, never that there are none.
 func printStrangers(r StatusReport, o StatusOptions) {
-	if len(r.Others) == 0 && o.Others {
+	if r.NoList != "" && (o.Others || len(r.Others) > 0) {
+		con.Log("")
+		con.Log("%s", con.Attn("sessions here that skein did not start: unread"))
+	}
+	if len(r.Others) == 0 && o.Others && r.NoList == "" {
 		con.Log("")
 		con.Log("%s", con.Note("no session here that skein did not start"))
 	}

@@ -11,7 +11,12 @@ Five commands ask before they act, since what they take away does not come back 
 `--yes` they exit 2.
 
 An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7, `--apply` to act or
-`--dry-run` to preview. One that says neither is refused, exit 2, and runs nothing.
+`--dry-run` to preview. One that says neither is refused, exit 2, and runs nothing. A person's `--apply`
+does nothing, and one line on stderr says so. From v0.7 it is refused for both.
+
+A command of one agent needs the agent's name. With none, or an empty one, it exits 2 on the reason
+`no_name`, for a person and an agent alike, so a script whose `$NAME` came out empty never stops the fleet.
+The whole fleet has commands of its own, `skein fleet start` and `skein fleet stop`.
 
 ## The fleet
 
@@ -33,7 +38,7 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 
 | Command | What it does |
 |---|---|
-| `skein agent` | the reporting tree, each agent with its state and what it needs of you (`needs` and `needsYou` in `--json`); `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when |
+| `skein agent` | the reporting tree, each agent with its state and the one fact that matters of it: what it needs of you (`needs` and `needsYou` in `--json`), what holds its start, since when it is down, or its context. A tree taller than the terminal folds a team into one row that counts it. `--team T` shows one team, `--all-fleets` every fleet skein knows, and `--plain` one line an agent, a tab between its name, kind, lead, state and fact; `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when |
 | `skein agent add NAME --kind KIND` | add an agent to the roster |
 | `skein agent import SESSION --as NAME` | bring a Claude session skein did not start into the roster |
 | `skein agent rename OLD NEW` | call an agent something else once it stands down, and no other session works in its folder or below it: its roster lines, files, state, session and worktree move; its branch stays |
@@ -53,7 +58,9 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 | `skein agent attach NAME` | go into an agent's session, through the launcher that holds it: tmux at your own terminal, once it has said which keys bring you back, and Superset in its own window. With no terminal, with `--no-input` or `--dry-run`, in an agent's session, or for a session its launcher can't take you into, it prints the line to run and runs nothing |
 
 Inside an agent's session, `skein agent start`, `stop` and `pause` act only on that agent and the
-agents under it; a top agent and a person act on anyone.
+agents under it, and so do `skein fleet start` and `skein fleet stop`, which say so. A `skein fleet start`
+there that first has the Engine look after the fleet leaves off everyone outside that tree who is down, by name.
+A top agent and a person act on anyone. It is a guard against a mistake and no boundary: `SKEIN_AGENT` is the session's to set.
 
 ## Teams and kinds
 
@@ -92,11 +99,11 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | Command | What it does |
 |---|---|
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file is gone (`skein fleet remove` drops it); a fleet whose `skein.toml` can't be read is counted from the Engine's rows and the launchers' sessions, and is refused only where an agent runs there or that can't be told, naming `skein fleet check --fleet <name>`, where `--with-agents` stops the Engine and leaves its agents open; an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--park-first` first parks each agent idle at its prompt, and one that can't be parked, a session its launcher doesn't hold among them, is named and stops nothing; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file is gone (`skein fleet remove` drops it); a fleet whose `skein.toml` can't be read is counted from the Engine's rows and the launchers' sessions, and is refused only where an agent runs there or that can't be told, naming `skein fleet check --fleet <name>`, where `--with-agents` stops the Engine and leaves its agents open; an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--pause-first` first pauses each agent idle at its prompt, and one that can't be paused, a session its launcher doesn't hold among them, is named and stops nothing; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer |
 | `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
-| `skein data restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine` the machine's own database. An agent is refused |
+| `skein data restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
 | `skein data export` | write every table of the fleet's database to Parquet; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in |
 | `skein data backup` | copy each database the Engine holds, the machine's and each fleet's, into one file while agents run; `--dry-run` lists them |
 
@@ -140,7 +147,7 @@ exits 2. `--dry-run` and `--json` give the plan alone.
 
 A restore has the Engine put the newest backup in the fleet
 database's place, keep the replaced one beside it, write one `gap` line in the restored ledger
-naming the backup's time, and check the ledger's chain. `skein data restore --machine` does the same
+naming the backup's time, and check the ledger's chain. `skein data restore --machine-db` does the same
 for the machine's own database, which holds no ledger, so there is no `gap` line and no chain to
 check. Only a person applies a restore.
 
@@ -170,7 +177,7 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a 
 | `-q`, `--quiet` | leaves out the lines on the way. A run that did it all says its closing words alone, and one that fell short says every line. The `reason:` line and the exit code stay |
 | `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
-| `--no-input` | asks nothing, as with no terminal |
+| `--no-input` | asks nothing, as with no terminal and in an agent's session. A command that would ask before it acts exits 2 and names `--yes`. A list never asks |
 | `-y`, `--yes` | answers yes in advance, where a command asks before it acts. It changes nothing on one that does not ask, and the questions `skein fleet init` asks for its answers are still asked. With `--dry-run` it is a usage error |
 | `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). `hook` takes none, and neither does `skein` on its own |
 | `--debug` | says on stderr how long each read and call took; stdout is the same |

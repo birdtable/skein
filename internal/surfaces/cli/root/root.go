@@ -395,6 +395,7 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 		&cobra.Group{ID: groupMac, Title: "this computer"}, &cobra.Group{ID: groupAgents, Title: "for agents"})
 	globalFlags(root)
 	addCommands(root, version, commit)
+	wireAgentNames(root)
 	wireAgentJSON(root)
 	wireRunJSON(root)
 	// The help flag, the help command and completion are the tree's own, made
@@ -426,7 +427,8 @@ const (
 const flagApply = "apply"
 
 // acts marks c as a command that changes something: it does it when typed,
-// and under --dry-run says what it would do and changes nothing (R1).
+// and under --dry-run says what it would do and changes nothing (R1). A person's
+// --apply is taken and said to do nothing, until v0.7.
 func acts(c *cobra.Command) *cobra.Command {
 	marked(c, annotationActs)
 	c.Flags().Bool(flagApply, false, "Not needed: the command acts without it")
@@ -436,6 +438,10 @@ func acts(c *cobra.Command) *cobra.Command {
 		dry := is(c, flagDryRun)
 		cmd.Console().SetDryRun(dry) // the session outlives a run in the tests
 		cmd.Typed = typedLine(c, a)
+		if is(c, flagApply) && !byAgent() {
+			_, errOut := cmd.Console().Passthrough()
+			_, _ = fmt.Fprintln(errOut, "--apply isn't needed: skein acts without it. From v0.7 it's refused.") //nolint:errcheck // a stderr that fails has no one to tell
+		}
 		// a question under --quiet is still asked, over its plan
 		unasked := c.Annotations[annotationAsks] != "" && !is(c, flagYes)
 		return quietly(!dry && !unasked, func() error { return run(c, a) })
@@ -582,8 +588,12 @@ func answerFirst(c *cobra.Command, d paths.Dirs) {
 	cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
 }
 
-// forProgram is a run whose output a program reads: --json or --format.
+// forProgram is a run whose output a program reads: --json or --format, and the
+// agents' list with --plain, which is one line an agent.
 func forProgram(c *cobra.Command) bool {
+	if at := pathOf(c); is(c, flagPlain) && (at == names.Agent || at == names.Agent+" "+names.List) {
+		return true
+	}
 	for _, name := range []string{"json", "format"} {
 		if f := c.Flags().Lookup(name); f != nil && f.Changed {
 			return true
@@ -621,11 +631,13 @@ func rosterless(c *cobra.Command) bool {
 	case names.Init, names.Forget, names.Fleet, names.Fleets, names.Forge, names.Confine, names.Backup, names.Data, names.Version, "help", "completion":
 		return true
 	case names.Restore:
-		return given("machine") || given(flagFleet)
+		return given("machine-db") || given(flagFleet)
 	case names.Export:
 		return given(flagFleet)
 	case names.Proven:
 		return given("hosted") || given("tier")
+	case names.Agent, names.Agent + " " + names.List:
+		return given(flagAllFleets)
 	}
 	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, "completion")
 }

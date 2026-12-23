@@ -353,6 +353,11 @@ itself when nothing needs it.
 {up} releases the hold of every agent {stop} or {down} held down, and
 starts it; a paused one stays paused.
 
+In an agent's session it acts on that agent and the agents under it alone, the
+holds it releases among them, and says so. Where the Engine did not look after
+the fleet yet, the agents outside that tree who are down are left off, as
+{start} NAME leaves them. A top agent's acts on every one.
+
   skein {up} --dry-run
     would start      builder-2  declared, not running  · home work (account-1)
   skein {up}`),
@@ -818,7 +823,7 @@ each run with waited_s and ran_s.
 			return withDirs(func(d paths.Dirs) int { return cmd.JobHistory(c.Context(), d, o) })
 		},
 	}
-	c.Flags().DurationVar(&o.Since, "since", 0, "Only the runs started within this time, such as 24h")
+	c.Flags().StringVar(&o.Since, "since", "", "Only the runs started since then: 18:00, 24h, or a date and time (default: every run kept)")
 	c.Flags().StringVar(&o.Agent, "agent", "", "Only this agent's runs")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the runs in the machine-readable form")
 	return c
@@ -1116,7 +1121,9 @@ func engineCmd() *cobra.Command {
 	c.AddCommand(engineVerb(names.EngineStart, "Start the Engine, and list the fleets it resumes", cmd.EngineStart))
 	var o cmd.EngineStopOptions
 	stop := engineVerb(names.EngineStop, "Stop the Engine until started; refused while agents run", func(ctx context.Context, d paths.Dirs) int { return stopEngine(ctx, d, o) })
-	stop.Flags().BoolVar(&o.Park, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
+	stop.Flags().BoolVar(&o.Park, "pause-first", false, "Pause each agent idle at its prompt before the Engine stops; one that can't be paused stops nothing")
+	stop.Flags().Bool(flagParkFirst, false, "The old name of --pause-first")
+	_ = stop.Flags().MarkHidden(flagParkFirst) //nolint:errcheck // the line above made it
 	stop.Flags().BoolVar(&o.WithAgents, "with-agents", false, "Stand every running agent down first, after the word stop is typed")
 	stop.PreRunE = func(c *cobra.Command, _ []string) error { o.Yes = is(c, flagYes); return nil }
 	c.AddCommand(stop)

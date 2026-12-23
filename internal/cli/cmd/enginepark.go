@@ -1,6 +1,6 @@
 package cmd
 
-// skein engine stop --park-first: before the Engine stops, each agent of
+// skein engine stop --pause-first: before the Engine stops, each agent of
 // its fleets that skein's launcher holds is parked, idle at its prompt,
 // with its worktree and its conversation kept for its next start. Every
 // agent is read before any is closed: one that can't be parked now, mid

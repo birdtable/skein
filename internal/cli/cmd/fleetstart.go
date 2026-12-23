@@ -81,7 +81,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	}
 	var own owning
 	if !heldBack(a) {
-		if own, code = ownsWith(ctx, fl, o.Name); code != 0 {
+		if own, code = ownsWith(ctx, fl, oneAsked(o.Name)); code != 0 {
 			return code
 		}
 	}

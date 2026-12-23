@@ -20,12 +20,13 @@ import (
 // it; a flag with no agent named is refused by its argument rule, a usage error.
 var sendFlagRows = []flagRow{
 	{name: "a note of 1001 bytes names --body-file", args: []string{"agent", "send", "builder", strings.Repeat("x", 1001), "--apply"}, flags: []string{"--apply"},
-		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 bytes, and one note holds 1000", "skein agent send builder --body-file <file>. Or"}},
+		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 bytes, and one note holds 1000", "skein agent send builder --body-file <file>. Or",
+			"--apply isn't needed: skein acts without it. From v0.7 it's refused."}},
 	{name: "a note of 990 characters, 20 of them two bytes, is refused at the 1010 bytes the limit compared",
 		args: []string{"agent", "send", "builder", strings.Repeat("x", 970) + strings.Repeat("é", 20), "--apply"}, flags: []string{"--apply"},
 		code: ending.Code(ending.Usage), stderr: []string{"the note is 1010 bytes, and one note holds 1000"}},
 	{name: "send --held names no agent", args: []string{"agent", "send", "--held", "--dry-run"}, flags: []string{"--held"},
-		code: ending.Code(ending.Usage), stderr: []string{"requires at least 1 arg(s), only received 0"}},
+		code: ending.Code(ending.Usage), stderr: []string{"name an agent"}},
 }
 
 // send's refusals that need no fleet hold through the binary, in parallel; and send with an

@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,8 +44,11 @@ func upIn(ctx context.Context, o PlanOptions) int {
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases, fl.Handed = true, commandOf(ctx) != nil
+	if fl.treeNote, code = keepToTree(ctx, fl, names.VerbStart); code != 0 {
+		return code
+	}
 	if !con.DryRun() {
-		if code := liftHolds(ctx, fl, nil); code != 0 {
+		if code := liftTree(ctx, fl); code != 0 {
 			return code
 		}
 		defer fl.round(ctx)()
@@ -86,6 +88,10 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	if !again {
 		fl.sayAfter(ctx)
 	}
+	settled, code := ownsUp(ctx, fl, p.Blind())
+	if code != 0 {
+		return code, false
+	}
 	if err := pluginFor(fl, p); err != nil {
 		return ui.Die("could not write skein's plugin: %v", err), false
 	}
@@ -94,8 +100,7 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 		if !con.DryRun() {
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 		}
-		code := blindEnd()
-		return cmp.Or(ownFleet(ctx, fl), code), false
+		return settled(blindEnd()), false
 	}
 	if con.DryRun() {
 		return dryRan("nothing started"), false
@@ -117,7 +122,7 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	if untaken(code) {
 		return code, false
 	}
-	return cmp.Or(ownFleet(ctx, fl), code), false
+	return settled(code), false
 }
 
 // upPlan is up's plan. One the Engine's worker will apply is planned from

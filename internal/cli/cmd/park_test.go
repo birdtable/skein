@@ -245,9 +245,6 @@ func TestALeadActsOnlyOnTheAgentsUnderIt(t *testing.T) {
 			t.Errorf("lead-a %ss b1: exit %d\n%s", verb, code, out)
 		}
 	}
-	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "lead-a may stop only itself") {
-		t.Errorf("lead-a stops --all: exit %d\n%s", code, out)
-	}
 	if p.closes() != 1 {
 		t.Fatalf("a refusal closed something: %d", p.closes())
 	}

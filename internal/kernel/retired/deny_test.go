@@ -346,6 +346,8 @@ func TestANounsListIsReadUnderItsOldNames(t *testing.T) {
 		"git agent":                            "",
 		"skein":                                "",
 		"skein --fleet":                        "",
+		"skein agent --team core":              "skein status --team core",
+		"skein agent --team core send web":     "",
 	} {
 		got := Listed(strings.Fields(line))
 		if want == "" && len(got) > 0 || want != "" && !slices.ContainsFunc(got, func(g []string) bool { return strings.Join(g, " ") == want }) {

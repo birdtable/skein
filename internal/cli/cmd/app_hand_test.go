@@ -280,7 +280,7 @@ func TestWhatAStopWouldPauseIsItsDryRunsOwn(t *testing.T) {
 		if got := h.Pausable(t.Context(), 2); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out, got, c.want)
 		}
-		if want := []string{"engine", "stop", "--park-first", "--dry-run"}; !slices.Equal(asked, want) {
+		if want := []string{"engine", "stop", "--pause-first", "--dry-run"}; !slices.Equal(asked, want) {
 			t.Errorf("it ran %q, not the dry run %q", asked, want)
 		}
 	}

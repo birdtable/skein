@@ -51,6 +51,14 @@ func TestJobHistoryPrintsTheRunsTheEngineKeeps(t *testing.T) { //nolint:parallel
 	if err := json.Unmarshal([]byte(out), &got); code != 0 || err != nil || len(got) != 1 || got[0].Job != "heavy-test" || got[0].RanS != nil {
 		t.Errorf("--agent e2e --json: exit %d, %+v (%v)\n%s", code, got, err, out)
 	}
+	for since, want := range map[string]int{"30m": 0, "2h": 2, at.Add(-time.Minute).Format(time.RFC3339): 2} {
+		if out, code := capture(t, func() int { return JobHistory(t.Context(), d, JobHistoryOptions{Since: since}) }); code != 0 || strings.Count(out, "waited ") != want {
+			t.Errorf("--since %s: exit %d, want %d runs:\n%s", since, code, want, out)
+		}
+	}
+	if out, code := capture(t, func() int { return JobHistory(t.Context(), d, JobHistoryOptions{Since: "lately"}) }); code != 2 || !strings.Contains(out, "--since") {
+		t.Errorf("--since lately: exit %d, want 2:\n%s", code, out)
+	}
 	kept.Down = spec.ErrEngineDown
 	if out, code := capture(t, func() int { return JobHistory(t.Context(), d, JobHistoryOptions{}) }); code == 0 || !strings.Contains(out, "skein is not up") {
 		t.Errorf("a down Engine: exit %d:\n%s", code, out)

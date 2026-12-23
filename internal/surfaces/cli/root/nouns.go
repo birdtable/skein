@@ -129,18 +129,55 @@ func agentsCmd() *cobra.Command {
 knows, read from the runtime's own reports for the agent. A session whose
 reports cannot be read is unknown, with why, and never idle. While claude's
 session list can't be read it ends failed (exit 1), and an agent no live record
-speaks for is unknown. Sessions skein did not start are counted and left alone,
-and --unmanaged lists them. {overview} is the same without the tree. It only
-reads.
+speaks for is unknown. Beside the state is what matters of it: what it needs of
+you, what holds its start, since when it is down, or its context. A tree taller
+than the terminal folds a team into one row that counts it, and --team shows
+that team alone. Sessions skein did not start are counted and left alone, and
+--unmanaged lists them. {overview} is every agent in full, without the tree.
+With --plain it is one line an agent and no tree: its name, kind, lead, state
+and what matters of it, a tab between each, led by its fleet with --all-fleets.
+It only reads.
 
   skein {status}
+  skein {status} --team core
+  skein {status} --all-fleets
   skein {status} --json
   skein {status} --unmanaged`),
 	}
 	saysStates(c, &o, func(*cobra.Command) string { return listed() })
 	c.Flags().BoolVar(&o.Others, "unmanaged", false, "List the sessions skein did not start, not only count them")
+	c.Flags().StringVar(&o.Team, "team", "", "Show one team's agents alone")
+	c.Flags().BoolVar(&o.AllFleets, flagAllFleets, false, "Show the agents of every fleet skein knows, not of one")
+	run := c.RunE
+	c.RunE = func(c *cobra.Command, a []string) error {
+		if err := oneFleet(c, o); err != nil {
+			return err
+		}
+		o.Plain = is(c, flagPlain) && !o.Others // their list is lines already
+		return run(c, a)
+	}
 	return noun(c, startCmd(), stopCmd(), parkCmd(), openCmd(), sendCmd(), runCmd(),
 		addCmd(), adoptCmd(), removeCmd(), renameCmd(), showCmd(false), diffCmd(), floorCmd())
+}
+
+// flagAllFleets has skein agent read every fleet, so no roster is looked for.
+const flagAllFleets = "all-fleets"
+
+// oneFleet refuses --all-fleets beside a flag that names one fleet or a part
+// of one.
+func oneFleet(c *cobra.Command, o cmd.StatusOptions) error {
+	if c.Flags().Changed("team") && o.Team == "" {
+		return errors.New("--team takes a team's name: " + names.Tool + " " + names.Team + " lists them")
+	}
+	if !o.AllFleets {
+		return nil
+	}
+	for _, f := range []string{flagFleet, "file", "team"} {
+		if c.Flags().Changed(f) {
+			return errors.New("--" + flagAllFleets + " is every fleet and --" + f + " is of one: give one of them")
+		}
+	}
+	return nil
 }
 
 // saysStates has c say every agent's state, of the roster from names, with the
@@ -177,7 +214,10 @@ func downCmd() *cobra.Command {
 	c := acts(&cobra.Command{
 		Use:   names.Last(names.Down),
 		Short: "Close every agent once its work is saved and pushed",
-		Long: names.Expand(`Asks every running agent at once to stand down, except the one that ran the
+		Long: names.Expand(`In an agent's session it stands down the agents under that agent alone, and says
+so. A top agent's stands down every one.
+
+It asks every running agent at once to stand down, except the one that ran the
 command, then closes each as {stop} NAME does, the agents that report to a lead
 before the lead. An agent with unsaved work is refused, with what the stop check
 answered, and is left running (R3). It ends on one summary: who stood

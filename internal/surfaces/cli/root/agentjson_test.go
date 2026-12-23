@@ -191,8 +191,9 @@ func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:parallelt
 
 // A line the tree refuses before its command runs, a flag it does not have or
 // an argument too few, answers --json as any other run does: one object, no
-// agent in it, the reason usage. One that did not ask for --json, or whose
-// --json is past a --, has nothing on stdout.
+// agent in it, the reason usage, or no_name where the agent it needs is not
+// named. One that did not ask for --json, or whose --json is past a --, has
+// nothing on stdout.
 //
 // What it costs when this fails: a script with a typo in it parses an empty
 // stdout, and fails on that and not on the line skein would have told it of.
@@ -202,12 +203,16 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 		"agent start a b c --json --account", "agent run --json",
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
+		want := string(reasons.CauseUsage)
+		if line == "agent pause --json" {
+			want = string(reasons.CauseNoName)
+		}
 		var d agentDoc
 		if err := json.Unmarshal([]byte(out), &d); err != nil {
 			t.Errorf("%s: exit %d, stdout is no one object: %v\n%s\nstderr:\n%s", line, code, err, out, errOut)
 			continue
 		}
-		if code != 2 || d.Ending.Code != 2 || len(d.Agents) != 0 || d.Reason == nil || *d.Reason != string(reasons.CauseUsage) || !strings.Contains(errOut, "reason: usage") {
+		if code != 2 || d.Ending.Code != 2 || len(d.Agents) != 0 || d.Reason == nil || *d.Reason != want || !strings.Contains(errOut, "reason: "+want) {
 			t.Errorf("%s: exit %d answered %+v\nstderr:\n%s", line, code, d, errOut)
 		}
 	}

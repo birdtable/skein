@@ -30,7 +30,7 @@ func withParkWorker(t *testing.T, door *fakeDoor, file string) {
 	}
 }
 
-// engine stop --park-first parks each agent idle at its prompt before the
+// engine stop --pause-first parks each agent idle at its prompt before the
 // Engine stops, and a dry run names the park and does neither; an agent
 // mid turn or waiting on a person is named, and nothing is parked or
 // stopped. Each park is one line, above the stop, the order they come in.
@@ -94,7 +94,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 	}
 }
 
-// engine stop --park-first names a session the launcher doesn't hold, one
+// engine stop --pause-first names a session the launcher doesn't hold, one
 // whose state is unknown and one held under a name the roster lacks, and
 // then parks nothing and stops nothing, dry or not, though another agent
 // could be parked. An agent that is down is no reason to refuse.
