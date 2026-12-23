@@ -24,7 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/kernel/spec/launchfake"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -518,9 +518,7 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 		t.Fatal(unread)
 	}
 	for _, n := range []string{"acme", "zeta"} {
-		if _, err := registry.Register(d, n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
-			t.Fatal(err)
-		}
+		projectfake.Add(t, d.State, n, filepath.Join(state, n, "skein.toml"))
 	}
 	p := &ask.Person{Reply: func(title string) (string, bool) {
 		got, ok := map[string]string{"Which fleet?": "zeta"}[title]

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -52,6 +53,15 @@ func Wire(t testing.TB, state string) *Projects {
 	t.Helper()
 	t.Cleanup(spec.RegisterProjectRows(At))
 	return of(state)
+}
+
+// Add registers the fleet name, whose roster is at file, in the registry of
+// state, as a command that ran before the test would have.
+func Add(t testing.TB, state, name, file string) {
+	t.Helper()
+	if err := At(state).PutProject(t.Context(), spec.ProjectEntry{Name: name, File: file, Registered: time.Unix(1, 0).UTC()}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Projects is every project, by name.

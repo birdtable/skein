@@ -14,7 +14,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -65,9 +64,7 @@ func TestASendWaitsForARestartBeforeItLooksForItsFleet(t *testing.T) {
 		d := paths.Dirs{State: isolate.TempDir(t)}
 		rows := projectfake.Wire(t, d.State)
 		want := filepath.Join(d.State, "tidy", "skein.toml")
-		if _, err := registry.Register(d, "tidy", want, time.Unix(1, 0)); err != nil {
-			t.Fatal(err)
-		}
+		projectfake.Add(t, d.State, "tidy", want)
 		rows.Down = spec.ErrEngineDown
 		away := restarts{rows: rows, back: c.back}
 		cmd.ReadDirs = func() (paths.Dirs, error) { return d, nil }
