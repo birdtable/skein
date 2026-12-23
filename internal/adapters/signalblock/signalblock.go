@@ -25,14 +25,26 @@ type Block struct {
 	Step []string
 	// StepErr is why there is no Step; Check gives it.
 	StepErr error
+	// Optional is that a host may not give the block: Can's error then matches
+	// spec.ErrNoBlockHere.
+	Optional bool
+	// Also is Refuses' answer.
+	Also string
 }
+
+// Refuses is spec.SignalBlock's.
+func (b Block) Refuses() string { return b.Also }
 
 // Check is spec.SignalBlock's.
 func (b Block) Check() error {
 	if b.StepErr != nil {
 		return fmt.Errorf("skein's own program is unread: %w", b.StepErr)
 	}
-	return b.Can()
+	err := b.Can()
+	if err != nil && b.Optional {
+		return fmt.Errorf("%w: %w", spec.ErrNoBlockHere, err)
+	}
+	return err
 }
 
 // Argv is spec.SignalBlock's.

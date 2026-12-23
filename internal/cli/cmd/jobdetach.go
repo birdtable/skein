@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/jobs"
@@ -70,7 +72,7 @@ func jobDetach(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%v", err))
 	}
-	run.PID, run.Start, err = StartJobRun(program, detachedArgs(o, run.ID), dir, os.Environ(), log) //nolint:forbidigo // cli.config.3: the run has its caller's environment, whole
+	run.PID, run.Start, err = StartJobRun(program, detachedArgs(o, run.ID), dir, detachedEnv(os.Environ()), log) //nolint:forbidigo // cli.config.3: the run has its caller's environment
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("the run was not started: %v", err))
 	}
@@ -81,6 +83,12 @@ func jobDetach(d paths.Dirs, o JobOptions) int {
 	_, _ = fmt.Fprintln(out, run.ID)                                                                                                  //nolint:errcheck // a stdout that fails has no one to tell
 	_, _ = fmt.Fprintf(errOut, "skein: %s runs on its own; read how it ended with: skein job wait %s --timeout 9m\n", o.Name, run.ID) //nolint:errcheck // a stderr that fails has no one to tell
 	return 0
+}
+
+// detachedEnv is env, the caller's, without the slot a run it is inside holds:
+// a detached run outlives that run and is not inside it.
+func detachedEnv(env []string) []string {
+	return slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, spec.EnvJob+"=") })
 }
 
 // detachedArgs is the command line of o's run as id.

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -14,7 +15,12 @@ import (
 // the file report, which skein job reads and ends refused on.
 func Confine(report, program string, args []string) int {
 	_, errOut := Console().Passthrough()
-	b := spec.Wired.SignalBlock()
+	return enterBlock(spec.Wired.SignalBlock(), errOut, report, program, args)
+}
+
+// enterBlock is Confine by b. Every return ends the process: a block that failed
+// may be half set on it, so nothing else is run in it.
+func enterBlock(b spec.SignalBlock, errOut io.Writer, report, program string, args []string) int {
 	if b == nil {
 		_, _ = fmt.Fprintln(errOut, "skein: this build has no block of signals, so nothing was run") //nolint:errcheck // a stderr that fails has no one to tell
 		return ending.Code(ending.Refused)

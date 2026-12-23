@@ -172,8 +172,15 @@ func TestTheHookReadsADetachedWrapper(t *testing.T) {
 	if r := why("skein job build --detach -- npm run gates"); !strings.Contains(r, "Run it under its own wrapper: skein job heavy-test -- npm run gates") {
 		t.Errorf("in another job's slot: %q", r)
 	}
-	if r := why("skein job heavy-test --detach -- npm run gates"); r != "" {
-		t.Errorf("under its own wrapper: %q", r)
+	for _, line := range []string{"skein job --detach build -- npm run gates", "skein job --shell --again build --detach -- npm run gates"} {
+		if r := why(line); !strings.Contains(r, "Run it under its own wrapper: skein job heavy-test -- npm run gates") {
+			t.Errorf("%s: in another job's slot, its flags first: %q", line, r)
+		}
+	}
+	for _, line := range []string{"skein job heavy-test --detach -- npm run gates", "skein job --detach heavy-test -- npm run gates", "skein job --detach -- npm run gates"} {
+		if r := why(line); r != "" { // the last names no job, which skein job refuses itself
+			t.Errorf("%s: under its own wrapper, or none: %q", line, r)
+		}
 	}
 	if r := why("npm run gates"); !strings.Contains(r, "--detach") || !strings.Contains(r, "skein job wait") {
 		t.Errorf("bare: %q", r)

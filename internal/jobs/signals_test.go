@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,7 +20,8 @@ import (
 // fakeBlock is a system's block: no is Check's answer.
 type fakeBlock struct{ no error }
 
-func (b fakeBlock) Check() error { return b.no }
+func (b fakeBlock) Check() error  { return b.no }
+func (fakeBlock) Refuses() string { return "needs a thing" }
 func (fakeBlock) Argv(report, program string, args []string) []string {
 	return slices.Concat([]string{"step", report, program}, args)
 }
@@ -34,6 +36,7 @@ func (fakeBlock) Enter(string, string, []string, []string) error { return errors
 func TestAJobIsConfinedUnlessItOptsOutOrTheSystemHasNoBlock(t *testing.T) {
 	t.Parallel()
 	broken := fakeBlock{no: errors.New("the system sandbox is gone")}
+	none := fakeBlock{no: fmt.Errorf("%w: the kernel is old", kspec.ErrNoBlockHere)}
 	outside := machine.Job{SignalsOutside: true}
 	for _, c := range []struct {
 		name  string
@@ -43,7 +46,8 @@ func TestAJobIsConfinedUnlessItOptsOutOrTheSystemHasNoBlock(t *testing.T) {
 		open  string
 	}{
 		{"the block", machine.Job{}, fakeBlock{}, true, ""},
-		{"no block on the system", machine.Job{}, nil, false, "on macOS only"},
+		{"no block on the system", machine.Job{}, nil, false, "on macOS and Linux only"},
+		{"no block on this host", machine.Job{}, none, false, "gives no block of signals: the kernel is old"},
 		{"opted out", outside, fakeBlock{}, false, "[jobs.deploy] in machine.toml sets signals_outside = true"},
 		{"opted out where the block is broken", outside, broken, false, "signals_outside"},
 	} {
@@ -83,7 +87,7 @@ func TestHoldRunsACommandBehindTheBlockOrSaysItIsOpen(t *testing.T) { //nolint:p
 		want    int
 	}{
 		{name: "held and green", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self, "a", "b"}, ran: []string{"step", "", self, "a", "b"}},
-		{name: "held and red", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self}, code: 1, want: 1, ran: []string{"step", "", self}, said: "could signal only its own processes"},
+		{name: "held and red", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self}, code: 1, want: 1, ran: []string{"step", "", self}, said: "so is a program that needs a thing"},
 		{name: "the block fails as it is set", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{self}, code: 1, want: ending.Code(ending.Refused), fails: "the dry run was refused", ran: []string{"step", "", self}, refused: true},
 		{name: "open", signals: &Signals{job: "tests", Open: "no block here"}, argv: []string{"any", "a"}, ran: []string{"any", "a"}, said: "this run is not confined, it can signal any process of yours: no block here"},
 		{name: "a program that is not there", signals: &Signals{job: "tests", block: fakeBlock{}}, argv: []string{"no-such-program-skein"}, want: 127},
@@ -123,7 +127,7 @@ func TestHoldRunsACommandBehindTheBlockOrSaysItIsOpen(t *testing.T) { //nolint:p
 }
 
 // check, doctor and skein job name each job that opts out, and doctor warns
-// where the block can't be set, before a job is refused by it.
+// where the block can't be set, before a job is refused by it or runs unheld.
 //
 // What it costs when this fails: a job that can end every session of the
 // user's stands in machine.toml with nothing that shows it.
@@ -135,6 +139,10 @@ func TestAnOptedOutJobAndABrokenBlockAreNamed(t *testing.T) {
 	}
 	if w := BlockWarning(fakeBlock{no: errors.New("the system sandbox is gone")}); !strings.Contains(w, "refuses every job") || !strings.Contains(w, "the system sandbox is gone") {
 		t.Errorf("a broken block: %q", w)
+	}
+	none := fakeBlock{no: fmt.Errorf("%w: the kernel is old", kspec.ErrNoBlockHere)}
+	if w := BlockWarning(none); !strings.Contains(w, "does not keep") || !strings.Contains(w, "the kernel is old") || strings.Contains(w, "refuses every job") || strings.Contains(w, "\n") {
+		t.Errorf("no block on this host: %q", w)
 	}
 	if a, b := BlockWarning(nil), BlockWarning(fakeBlock{}); a != "" || b != "" {
 		t.Errorf("no block %q, a good one %q; want no warning", a, b)

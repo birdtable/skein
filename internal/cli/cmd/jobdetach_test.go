@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -156,5 +157,18 @@ func TestDetachRefusesWhatARunWould(t *testing.T) { //nolint:paralleltest // ser
 	}
 	if out, code := capture(t, func() int { return JobWait(t.Context(), d, JobWaitOptions{ID: id}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "no verdict") {
 		t.Errorf("a run that died: exit %d:\n%s", code, out)
+	}
+}
+
+// A detached run's environment is its caller's without SKEIN_JOB: it outlives
+// the run it was started in, and holds none of its slot.
+//
+// What it costs when this fails: a detached gate started from inside a held
+// run is told it waits behind a wrapper it is not in.
+func TestADetachedRunIsNotInsideItsCallersSlot(t *testing.T) {
+	t.Parallel()
+	got := detachedEnv([]string{"A=1", spec.EnvJob + "=check/0/7", spec.EnvJob + "S=2", "B=3"})
+	if want := []string{"A=1", spec.EnvJob + "S=2", "B=3"}; !slices.Equal(got, want) {
+		t.Errorf("the run's environment is %q, want %q", got, want)
 	}
 }
