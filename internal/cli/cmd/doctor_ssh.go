@@ -18,6 +18,7 @@ var (
 
 // printHostLists prints the lists of what skein and its launchers made or reach, in order.
 func printHostLists(r DoctorReport) {
+	printLauncher(r.Launcher)
 	printLayouts(r.Layouts)
 	printOrphans(r.Orphans)
 	printDirs(r.Dirs)

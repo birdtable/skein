@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -90,6 +91,55 @@ func TestARunWhoseAccountMovedIsRelinked(t *testing.T) {
 		if !(Plan{Actions: []Action{act}}).Drift() {
 			t.Error("a plan with a relink is no drift, so nothing applies it")
 		}
+	}
+}
+
+// An agent pinned to an account other than its home's keeps its link when
+// the home's account moves, and is left: the account it starts on is read
+// through its pin.
+//
+// What it costs when this fails: skein types into, or restarts, an agent
+// whose link never dropped.
+func TestAPinnedAgentOnAnotherAccountIsNotRelinked(t *testing.T) {
+	t.Parallel()
+	a := agent("hub", "lead", "", "", 0, 0)
+	a.Effective.RemoteControl, a.Effective.Account = true, "third"
+	w := World{Project: "acme", Pick: func(pin string) (spec.Account, error) {
+		return spec.Account{Home: "work", Label: cmp.Or(pin, "second")}, nil
+	}}
+	o := Observed{Held: true, State: statecontract.Idle, Account: "third", Version: bareVersion}
+	if act, _, _ := classify(w, a, o, time.Now()); act.Do != Leave {
+		t.Errorf("pinned: %s (%s), want %s", act.Do, act.Reason, Leave)
+	}
+	a.Effective.Account = ""
+	if act, _, _ := classify(w, a, o, time.Now()); act.Do != Relink {
+		t.Errorf("the same agent unpinned: %s (%s), want %s", act.Do, act.Reason, Relink)
+	}
+}
+
+// A second change of account before the first relink ends makes one relink,
+// on the latest account, and none once its link is seen there.
+//
+// What it costs when this fails: an agent is linked on an account nobody is
+// signed in to, or is relinked once for every change it lived through.
+func TestTwoAccountChangesEndInOneRelinkOnTheLatest(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	a := agent("hub", "lead", "", "", 0, 0)
+	a.Effective.RemoteControl = true
+	o := Observed{Held: true, State: statecontract.Idle, Account: "first", Version: bareVersion}
+	// the first relink, on second, saw no link before the account moved on
+	o.UnlinkedOn, o.Unlinks, o.UnlinkWhy = "second", 1, "no link was seen"
+	w := World{Project: "acme", Pick: onAccount("third", nil)}
+	act, _, _ := classify(w, a, o, now)
+	if act.Do != Relink || act.Acct.Label != "third" || !strings.Contains(act.Reason, "from first to third") {
+		t.Fatalf("after two changes: %s on %q (%s), want one relink from first to third", act.Do, act.Acct.Label, act.Reason)
+	}
+	// what the ledger then holds: linked on third, its record naming the link
+	o.Relinked, o.RemoteLink = "third", "session_x"
+	o.UnlinkedOn, o.Unlinks, o.UnlinkWhy = "", 0, ""
+	if act, _, _ := classify(w, a, o, now); act.Do != Leave {
+		t.Errorf("linked on third: %s (%s), want %s", act.Do, act.Reason, Leave)
 	}
 }
 
