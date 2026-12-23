@@ -260,7 +260,7 @@
 6 internal/hook/helpers_test.go
 1 internal/hook/lineends_test.go
 2 internal/hook/network_test.go
-6 internal/hook/plugin_test.go
+5 internal/hook/plugin_test.go
 1 internal/hook/record_test.go
 10 internal/hook/roster_test.go
 1 internal/hook/wait_test.go

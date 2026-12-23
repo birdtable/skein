@@ -150,7 +150,7 @@ func TestThePluginCarriesTheTeamSkill(t *testing.T) {
 }
 
 // The dispatch skill ships beside standdown, the same in every project, and
-// names a dispatch's steps in order: the issue, skein agent send --apply, the run
+// names a dispatch's steps in order: the ticket, skein agent send --apply, the run
 // log line. Its commands ask a person about nothing, and it names
 // no project.
 func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
@@ -159,7 +159,7 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 		t.Fatalf("the plugin does not carry the dispatch skill:\n%s", got)
 	}
 	last := -1
-	for _, step := range []string{"gh issue list", "gh issue create", "skein agent send <agent> <issue url> --apply", "DISPATCH (<your name>)"} {
+	for _, step := range []string{"Your role card says where tickets live", "skein agent send <agent> <ticket> --apply", "DISPATCH (<your name>)"} {
 		i := strings.Index(got, step)
 		if i < 0 || i < last {
 			t.Errorf("step %q is missing or out of order", step)
@@ -176,30 +176,6 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 	}
 }
 
-// In an agent's shell, gh issue view with --comments prints the comments and never the issue's own
-// text, and nothing for an issue with none. So a skill that names that read names the one without
-// it too.
-//
-// What it costs when this fails: an agent works from the comments, or from a title, and never sees
-// what the issue asks for.
-func TestNoSkillReadsAnIssueByItsCommentsAlone(t *testing.T) {
-	t.Parallel()
-	seen := false
-	for name, skill := range Plugin("/usr/local/bin/skein").Skills {
-		cmds := quoted(skill)
-		for _, cmd := range cmds {
-			body, ok := strings.CutSuffix(cmd, " --comments")
-			seen = seen || ok
-			if ok && !slices.Contains(cmds, body) {
-				t.Errorf("the skill %s names %q and not %q, which prints the issue itself", name, cmd, body)
-			}
-		}
-	}
-	if !seen {
-		t.Error("no skill names a read of an issue's comments: the check reads nothing")
-	}
-}
-
 // The pickup skill ships in the plugin, says to take the brief as
 // given and to fetch only what it marks unread, and asks a person about
 // nothing. A brief with every field present marks nothing unread,
@@ -209,7 +185,7 @@ func TestPickupSkillTakesTheBriefAsGiven(t *testing.T) {
 	if got := Plugin("/usr/local/bin/skein").Skills["pickup"]; got != PickupSkill || !strings.HasPrefix(got, "---\nname: pickup\ndescription: ") {
 		t.Fatalf("the plugin does not carry the pickup skill:\n%s", got)
 	}
-	for _, want := range []string{"Do not read the phase or the run log again", "the card was not", "never overrules them", "marks `unread:`", "git fetch", "`gh issue view <number>` for", "then `gh issue view <number> --comments`"} {
+	for _, want := range []string{"Do not read the phase or the run log again", "the card was not", "never overrules them", "marks `unread:`", "git fetch", "Read it once, whole", "the way your role\n   card says"} {
 		if !strings.Contains(PickupSkill, want) {
 			t.Errorf("the skill does not say %q", want)
 		}
