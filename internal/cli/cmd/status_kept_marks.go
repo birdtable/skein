@@ -3,12 +3,15 @@ package cmd
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/bareclone"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
+	"golang.org/x/sync/errgroup"
 )
 
 // markKept marks the report taken from the Engine's reading as a live read
@@ -19,10 +22,6 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	sr := statusRead{dirs: d}
 	r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(d, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(d, f)))
-	var lag string
-	if r.Roster, lag = rosterBehind(ctx, d, f, f.Path(), false); lag != "" {
-		r.Unread = append(r.Unread, rosterUnread(lag))
-	}
 	if err := markAsleep(f, r); err != nil { //nolint:contextcheck // reads the stop files, as readStatus's same call does
 		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
 	}
@@ -36,5 +35,44 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 	markAsked(f, r)
 	r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
-	r.Unarmed = lifecycle.PointsOffWired(ctx, f.ClonesIn(d))
+	markKeptGit(ctx, d, f, r)
+}
+
+// keptGitWithin bounds the git checks status makes beside the Engine's
+// reading: with the processor full each git takes seconds, and the answer
+// is due.
+var keptGitWithin = 1500 * time.Millisecond //nolint:gochecknoglobals // a test's bound
+
+// markKeptGit notes the roster's lag and each clone whose pushes miss the
+// armed hooks, both at once. A check keptGitWithin cuts off is unread, never
+// in step or armed (R5).
+func markKeptGit(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
+	ctx, cancel := context.WithTimeout(ctx, keptGitWithin)
+	defer cancel()
+	cut := "git did not answer within " + keptGitWithin.String()
+	var lag, armed string
+	var g errgroup.Group
+	g.Go(step.Guard(ctx, func() error {
+		r.Roster, lag = rosterBehind(ctx, d, f, f.Path(), false)
+		if ctx.Err() != nil && r.Roster == "" {
+			lag = cut
+		}
+		return nil
+	}))
+	g.Go(step.Guard(ctx, func() error {
+		r.Unarmed = lifecycle.PointsOffWired(ctx, f.ClonesIn(d))
+		if ctx.Err() != nil {
+			armed = "whether each clone's pushes run the armed hooks: " + cut
+		}
+		return nil
+	}))
+	if err := g.Wait(); err != nil { // only a panic, which has ended the step
+		lag, armed = err.Error(), ""
+	}
+	if lag != "" {
+		r.Unread = append(r.Unread, rosterUnread(lag))
+	}
+	if armed != "" {
+		r.Unread = append(r.Unread, armed)
+	}
 }
