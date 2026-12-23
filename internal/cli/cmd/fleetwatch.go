@@ -114,7 +114,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		clocks.set(ctx, fl, wake, p, found, began)
 		cost.Audit(clocks.found())
 	}
-	w := &plan.Watcher{Triggers: triggers, Rests: func(context.Context) bool { return fl.rests(cost) }, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
+	w := &plan.Watcher{Triggers: triggers, Rests: func(context.Context) bool { return fl.rests(cost) }, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, AtOnce: func(ctx context.Context, e plan.Event) bool { return fl.atOnce(ctx, e) }, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
 			onMemory.Store(p.OnMemory())
 			onRoom.Store(p.OnMachineRoom())

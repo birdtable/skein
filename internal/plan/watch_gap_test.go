@@ -37,12 +37,12 @@ func watched(t *testing.T, took, d, apart time.Duration, burst int) (wakes [][]s
 					wakes = append(wakes, wake.Agents)
 					mu.Unlock()
 				}
-				time.Sleep(took)
+				<-time.After(took)
 				return Plan{}, nil
 			}}
 		done := make(chan error)
 		go func() { done <- w.Run(ctx) }()
-		time.Sleep(d)
+		pass(d)
 		cancel()
 		if err := <-done; err != nil {
 			t.Error(err)
@@ -88,5 +88,60 @@ func TestTheGapTakesMoreEventsThanTheChannelHolds(t *testing.T) {
 			sizes[i] = len(w)
 		}
 		t.Errorf("the events of 60 agents in one gap woke rounds of %v agents, want one of 60", sizes)
+	}
+}
+
+// An event of AtOnce ends the gap: the round runs then, with what came
+// before it, and an event that is none waits out the gap.
+//
+// What it costs when this fails: a message to an agent, or the end of its
+// stand-down, waits half a minute in a fleet whose rounds are slow.
+func TestAnUrgentEventEndsTheGap(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		what []string // an event each second from one second into the gap
+		want time.Duration
+	}{
+		{"the first", []string{"sent", "other"}, time.Second},
+		{"a later one", []string{"other", "other", "sent"}, 3 * time.Second},
+		{"none", []string{"other", "other", "other"}, 6 * Gap},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				var ended time.Time
+				got := make(chan time.Duration, 1)
+				w := &Watcher{Every: func() time.Duration { return NoFloor }, Gap: Gap,
+					AtOnce: func(_ context.Context, e Event) bool { return e.What == "sent" },
+					Triggers: []Trigger{func(ctx context.Context, ch chan<- Event) {
+						<-time.After(time.Minute) // the first round
+						for _, what := range c.what {
+							<-time.After(time.Second)
+							send(ctx, ch, Event{Agent: "hub", What: what, Why: "changed"})
+						}
+					}},
+					Round: func(_ context.Context, wake Wake) (Plan, error) {
+						if len(wake.Agents) > 0 {
+							got <- time.Since(ended)
+							return Plan{}, nil
+						}
+						<-time.After(time.Minute)
+						ended = time.Now()
+						return Plan{}, nil
+					}}
+				done := make(chan error)
+				go func() { done <- w.Run(ctx) }()
+				if waited := <-got; waited != c.want {
+					t.Errorf("the next round ran %s after the last, want %s", waited, c.want)
+				}
+				cancel()
+				if err := <-done; err != nil {
+					t.Error(err)
+				}
+			})
+		})
 	}
 }

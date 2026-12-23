@@ -36,10 +36,14 @@ type FleetLook struct {
 	Ends           int    `json:"ends,omitempty"`
 	Acting         bool   `json:"acting,omitempty"`
 	LastRoundS     *int   `json:"last_round_s"`
-	BusyS          *int   `json:"busy_s"`
-	BusyWith       string `json:"busy_with,omitempty"`
-	LastUseS       *int   `json:"last_use_s"`
-	UsedBy         string `json:"used_by,omitempty"`
+	// RoundGapS is how many seconds its loop waits after its last round
+	// before one more that no message or stand-down hurries, longer after a
+	// long round (spec.GapAfter): nil where no round is read.
+	RoundGapS *float64 `json:"round_gap_s"`
+	BusyS     *int     `json:"busy_s"`
+	BusyWith  string   `json:"busy_with,omitempty"`
+	LastUseS  *int     `json:"last_use_s"`
+	UsedBy    string   `json:"used_by,omitempty"`
 
 	line string
 }
@@ -203,6 +207,7 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 			s := int(out.now.Sub(*k.LastRound).Seconds())
 			f.LastRoundS = &s
 		}
+		f.RoundGapS = gapOf(out.Processes, k.Fleet)
 		if k.LastUse != nil {
 			s := int(out.now.Sub(*k.LastUse).Seconds())
 			f.LastUseS, f.UsedBy = &s, k.UsedBy
@@ -232,6 +237,7 @@ func (o Looked) Lines() []string {
 	if o.SafetyRound != "" {
 		ls = append(ls, "Safety round", "  "+o.SafetyRound)
 	}
+	ls = append(ls, gapLines(o.Processes)...)
 	if o.SilenceRead != "" {
 		ls = append(ls, "Silence read", "  "+o.SilenceRead)
 	}

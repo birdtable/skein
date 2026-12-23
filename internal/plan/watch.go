@@ -49,16 +49,9 @@ const NoFloor time.Duration = -1
 // started by each line ran rounds back to back, holding the fleet's turn
 // that the worker's Commands wait on. Triggers within it are one round.
 //
-// It is the least: after a round that took long the gap is gapRounds times as
-// long as the round, so a big fleet's rounds take a third of the time at the
-// most, and gapMost gaps at the most, so a turn that ended is read within
-// half a minute.
-const Gap = 5 * time.Second
-
-const (
-	gapRounds = 2
-	gapMost   = 6
-)
+// It is the least: a round that took long is followed by a longer one
+// (spec.GapAfter), which an event of AtOnce ends.
+const Gap = spec.RoundGap
 
 // A Watcher runs a round, then waits for a trigger or the floor, and runs
 // the next. A time the plan comes due on its own (Plan.Clocks) is a trigger's
@@ -81,6 +74,9 @@ type Watcher struct {
 	// round a trigger starts (Gap, the const), longer after a long round;
 	// the floor is not held back by it.
 	Gap time.Duration
+	// AtOnce, when set, is whether an event ends the gap: the next round
+	// runs then, with the events that came by it, however long the last took.
+	AtOnce func(ctx context.Context, e Event) bool
 	// Rests, when set, is asked once, the triggers followed by then, whether
 	// the first round is left to the first event or the floor: nothing moved
 	// since a round that left nothing to do. Else a round runs at once.
@@ -121,7 +117,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 			}
 		}
 		var ok bool
-		if wake, ok = w.wait(ctx, ch, ended.Add(w.gapAfter(ended.Sub(began))), floor); !ok {
+		if wake, ok = w.wait(ctx, ch, ended.Add(spec.GapAfter(w.Gap, ended.Sub(began))), floor); !ok {
 			return nil
 		}
 	}
@@ -140,11 +136,6 @@ func (w *Watcher) round(ctx context.Context, wake Wake) {
 	done()
 }
 
-// gapAfter is the gap after a round that took took.
-func (w *Watcher) gapAfter(took time.Duration) time.Duration {
-	return max(w.Gap, min(gapRounds*took, gapMost*w.Gap))
-}
-
 // wait is what wakes the next round: an event no Aside took, with those that
 // came until the gap ends at until, or the floor, 0 or less for none. false
 // when ctx ends first.
@@ -161,7 +152,7 @@ func (w *Watcher) wait(ctx context.Context, ch <-chan Event, until time.Time, fl
 			if w.aside(ctx, first) {
 				continue
 			}
-			rest, ok := w.gap(ctx, ch, until)
+			rest, ok := w.gap(ctx, ch, first, until)
 			if !ok {
 				return Wake{}, false
 			}
@@ -175,30 +166,37 @@ func (w *Watcher) wait(ctx context.Context, ch <-chan Event, until time.Time, fl
 // aside is whether e was w.Aside's, and done.
 func (w *Watcher) aside(ctx context.Context, e Event) bool { return w.Aside != nil && w.Aside(ctx, e) }
 
-// gap takes the events the triggers send until until, and those sent by then,
-// for the round about to run. It takes each as it comes: ch holds few, and a
+// gap takes the events the triggers send until until, or until AtOnce takes
+// one, first among them, and those sent by then, for the round about to run.
+// It takes each as it comes: ch holds few, and a
 // trigger that waits for room in it would send the rest after the round began,
 // for a round more. false when ctx ends first.
-func (w *Watcher) gap(ctx context.Context, ch <-chan Event, until time.Time) (rest []Event, ok bool) {
+func (w *Watcher) gap(ctx context.Context, ch <-chan Event, first Event, until time.Time) (rest []Event, ok bool) {
 	over := time.After(time.Until(until))
-	for {
+	for last := first; !w.atOnce(ctx, last); {
 		select {
 		case <-ctx.Done():
 			return nil, false
 		case e := <-ch:
-			rest = append(rest, e)
+			rest, last = append(rest, e), e
 			continue
 		case <-over:
 		}
-		for {
-			select {
-			case e := <-ch:
-				rest = append(rest, e)
-			default:
-				return rest, true
-			}
+		break
+	}
+	for {
+		select {
+		case e := <-ch:
+			rest = append(rest, e)
+		default:
+			return rest, true
 		}
 	}
+}
+
+// atOnce is whether e ends the gap.
+func (w *Watcher) atOnce(ctx context.Context, e Event) bool {
+	return w.AtOnce != nil && w.AtOnce(ctx, e)
 }
 
 // Changed is a trigger that fires when any of paths changes size or time:
