@@ -1,7 +1,9 @@
 package journey
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,10 +40,12 @@ func TestFirstRun(t *testing.T) {
 	)
 	j.Part("working",
 		reports("idle", "busy"),
+		hears("UserPromptSubmit", `"prompt": "go"`),
 		shows("working"),
 	)
 	j.Part("stand-down",
 		reports("busy", "idle"),
+		hears("Stop", `"stop_hook_active": false`),
 		Do("the agent's hooks answer", func(j *Journey) error {
 			j.T().Cleanup(clitest.ClaudeHooks(j.T(), j.Env, "tidy"))
 			return nil
@@ -89,11 +93,37 @@ func absent(path string) error {
 	return nil
 }
 
-// shows asks fleet show each 200 ms, for up to 30 s, until it says word: no
-// event tells skein the runtime's list changed, so its next round sees it.
+// hears has the builder's session run skein's hook for event, with field in
+// its payload, as the runtime does at a prompt and at a turn's end.
+func hears(event, field string) Step {
+	return Do("the builder's session tells of "+event, func(j *Journey) error {
+		b, err := os.ReadFile(filepath.Join(j.Env["CLAUDE_CONFIG_DIR"], "fake-agents.json"))
+		if err != nil {
+			return err
+		}
+		var live []struct{ SessionID, Cwd string }
+		if err := json.Unmarshal(b, &live); err != nil {
+			return err
+		}
+		if len(live) != 1 {
+			return fmt.Errorf("the runtime lists %d sessions, want the builder's alone: %s", len(live), b)
+		}
+		env := maps.Clone(j.Env)
+		env["SKEIN_PROJECT"], env["SKEIN_AGENT"] = Project, "builder"
+		in := fmt.Sprintf(`{"session_id": %q, "cwd": %q, "hook_event_name": %q, %s}`, live[0].SessionID, live[0].Cwd, event, field)
+		if r := clitest.RunStdin(j.T(), j.Dir, env, in, "hook", "claude", event); r.Code != 0 {
+			return fmt.Errorf("the hook for %s: exit %d:\n%s", event, r.Code, r.Out())
+		}
+		return nil
+	})
+}
+
+// shows asks fleet show each 100 ms, for up to 5 s, until it says word: the
+// worker words its kept reading again a moment after the hook has answered,
+// and no round is due in that time.
 func shows(word string) Step {
 	return Do("fleet show says "+word, func(j *Journey) error {
-		deadline := time.After(30 * time.Second)
+		deadline := time.After(5 * time.Second)
 		for {
 			r := clitest.RunIn(j.T(), j.Dir, j.Env, "fleet", "show")
 			if r.Code == 0 && strings.Contains(r.Out(), word) {
@@ -102,7 +132,7 @@ func shows(word string) Step {
 			select {
 			case <-deadline:
 				return fmt.Errorf("exit %d, the output does not say %q:\n%s", r.Code, word, r.Out())
-			case <-time.After(200 * time.Millisecond):
+			case <-time.After(100 * time.Millisecond):
 			}
 		}
 	})
