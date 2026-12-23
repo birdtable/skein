@@ -1,3 +1,3 @@
-kind: Fixed
-body: When the Engine took a fleet over, it sent a "red run under load" note for every such run of the last two hours. Each agent and its lead now get one note with the count, the time span and the latest run, and only for runs of the last 15 minutes that ended after the fleet's loop began.
+body: |-
+  - Fixed: when the Engine took a fleet over, it sent a "red run under load" note for every such run of the last two hours. Each agent and its lead now get one note with the count, the time span and the latest run, and only for runs of the last 15 minutes that ended after the fleet's loop began.
 time: 2026-12-23T18:35:00.000000Z
