@@ -53,7 +53,7 @@ var (
 	Start  = "agent start"  // start one declared agent
 	Stop   = "agent stop"   // stand an agent or a team down
 	Park   = "agent pause"  // close an idle agent at its prompt, no stand-down, to resume
-	Open   = "agent attach" // the line that opens an agent's session, by the first opener that holds it
+	Open   = "agent attach" // a person taken into an agent's session, or the line that opens it
 	Send   = "agent send"   // a note to an agent through skein, waking it if it sleeps; --held delivers the ones that wait
 	Run    = "agent run"    // a throwaway instance of a kind
 

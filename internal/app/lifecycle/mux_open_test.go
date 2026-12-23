@@ -60,3 +60,33 @@ func TestTheMuxOpensThroughTheLauncherThatHoldsIt(t *testing.T) {
 		}
 	}
 }
+
+// going is a launcher that takes a person into its sessions.
+type going struct{ spec.Launcher }
+
+func (going) Back(context.Context, spec.Handle) string                 { return "" }
+func (going) Attach(context.Context, spec.Handle, spec.Terminal) error { return nil }
+
+// A person is taken in by the launcher that holds the session, looked for
+// behind the project's two, and by none where that one can't take them or no
+// launcher in use holds it.
+//
+// What it costs when this fails: tmux is asked into a session Superset holds,
+// or a launcher that can't take a person in is said to.
+func TestAPersonIsTakenInByTheLauncherThatHoldsTheSession(t *testing.T) {
+	t.Parallel()
+	m, tm, _ := twoLaunchers()
+	in := going{tm}
+	m.By["tmux"] = in
+	if got, ok := spec.AttacherOf(m, spec.NewHandle("tmux", "hub", "acme_hub", nil)); !ok || got != spec.Attacher(in) {
+		t.Errorf("tmux's session: %v, %v, want tmux", got, ok)
+	}
+	if got, ok := spec.AttacherOf(in, spec.NewHandle("tmux", "hub", "acme_hub", nil)); !ok || got != spec.Attacher(in) {
+		t.Errorf("one launcher alone: %v, %v, want it", got, ok)
+	}
+	for _, name := range []string{"superset", "claude"} {
+		if got, ok := spec.AttacherOf(m, spec.NewHandle(name, "hub", "k", nil)); ok {
+			t.Errorf("%s's session is gone into through %v", name, got)
+		}
+	}
+}

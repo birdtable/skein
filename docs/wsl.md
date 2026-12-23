@@ -135,7 +135,7 @@ skein's own file with a marker beside it, `.gh.exe.skein`. Other POSIX shells on
 mount a drive elsewhere (`/cygdrive/c`, `/mnt/c`), and skein does not write the folder their
 way.
 
-**`skein agent attach` prints a line for the shell you ran it from**: PowerShell, `cmd` or Git Bash,
+**Where `skein agent attach` prints a line, it is for the shell you ran it from**: PowerShell, `cmd` or Git Bash,
 as read from the processes above skein. Where the command needs a variable set first and the
 shell has no `env`, the line says so in words.
 

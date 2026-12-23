@@ -122,19 +122,19 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 	posixShell(t)
 	file := "../../formation/testdata/acme.toml"
 	for agent, want := range map[string]string{"builder-2": "env CLAUDE_CONFIG_DIR=" + work + " claude attach a1b2"} {
-		out, code := capture(t, func() int { return Open(OpenOptions{File: file, Agent: agent}) })
+		out, code := capture(t, func() int { return Open(t.Context(), OpenOptions{File: file, Agent: agent}) })
 		// read without its quotes: the shell's quoting of a folder has its own test
 		if code != 0 || !strings.Contains(strings.ReplaceAll(out, "'", ""), want) {
 			t.Errorf("%s: exit %d\n%s", agent, code, out)
 		}
 	}
-	if out, code := capture(t, func() int { return Open(OpenOptions{File: file, Agent: "hub"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "superset") {
+	if out, code := capture(t, func() int { return Open(t.Context(), OpenOptions{File: file, Agent: "hub"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "superset") {
 		t.Errorf("hub under Superset: exit %d\n%s", code, out)
 	}
-	if _, code := capture(t, func() int { return Open(OpenOptions{File: file, Agent: "shop-lead"}) }); code != ending.Code(ending.Failed) {
+	if _, code := capture(t, func() int { return Open(t.Context(), OpenOptions{File: file, Agent: "shop-lead"}) }); code != ending.Code(ending.Failed) {
 		t.Errorf("no live session: exit %d", code)
 	}
-	if _, code := capture(t, func() int { return Open(OpenOptions{File: file, Agent: "nobody"}) }); code != ending.Code(ending.Usage) {
+	if _, code := capture(t, func() int { return Open(t.Context(), OpenOptions{File: file, Agent: "nobody"}) }); code != ending.Code(ending.Usage) {
 		t.Errorf("no such agent: exit %d", code)
 	}
 }
