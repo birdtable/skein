@@ -43,6 +43,8 @@ type Maker struct {
 	// Look looks for the agents' program and the launchers here; nil looks
 	// for none.
 	Look func(ctx context.Context) (agent Tool, launchers []Tool)
+	// Commits makes the one commit a person may ask for; nil offers none.
+	Commits *Commits
 }
 
 // Dir is the folder a new fleet starts in: the current one.
@@ -255,17 +257,25 @@ func (m Maker) folder(dir string) (string, error) {
 }
 
 // Apply writes the plan, and nothing before it, then makes this machine ready
-// for the fleet. A failure of the second leaves the fleet written, and says so.
-func (m Maker) Apply(ctx context.Context, a Ask) error {
+// for the fleet, and says what is there now. A failure of the second leaves the
+// fleet written, and says so.
+func (m Maker) Apply(ctx context.Context, a Ask) (Made, error) {
 	p, _, err := m.asked(a, m.origin(ctx, a))
 	if err != nil {
-		return err
+		return Made{}, err
 	}
-	if err := p.Apply(); err != nil || m.Ready == nil {
-		return err
+	made, err := m.before(ctx, p)
+	if err != nil {
+		return Made{}, err
 	}
-	if err := m.Ready(ctx, p.Toml); err != nil {
-		return fmt.Errorf("the fleet is written, but this computer isn't set up for it (%w). Run skein fleet init in %s", err, p.Dir)
+	if err := p.Apply(); err != nil {
+		return Made{}, err
 	}
-	return nil
+	if m.Ready != nil {
+		if err := m.Ready(ctx, p.Toml); err != nil {
+			return Made{}, fmt.Errorf("the fleet is written, but this computer isn't set up for it (%w). Run skein fleet init in %s", err, p.Dir)
+		}
+	}
+	made.Branch, made.No = m.whyNot(ctx, made)
+	return made, nil
 }

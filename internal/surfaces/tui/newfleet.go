@@ -42,8 +42,11 @@ type FleetMaker interface {
 	// Plan is what Apply would write for a, reading only; an error is a reason
 	// it would write nothing. It starts git, as Repo does.
 	Plan(ctx context.Context, a initfleet.Ask) ([]initfleet.Line, error)
-	// Apply writes what Plan listed.
-	Apply(ctx context.Context, a initfleet.Ask) error
+	// Apply writes what Plan listed, and says what is there now.
+	Apply(ctx context.Context, a initfleet.Ask) (initfleet.Made, error)
+	// Commit commits what Apply wrote, or is why it did not. Only a person's key
+	// on the last screen calls it.
+	Commit(ctx context.Context, d initfleet.Made) error
 	// Found is the name of the fleet whose skein.toml is in dir and dir as a
 	// person writes it, or why it can't be added: there is none, it can't be
 	// read, or another fleet here has its name.
@@ -100,6 +103,10 @@ type newFleet struct {
 	no     string // why the plan would write nothing, "" where it would
 	done   bool   // the writing ended
 	failed string // why it did not finish, or ""
+
+	made       initfleet.Made // what the writing left
+	committing bool           // its commit is under way
+	refused    string         // why it was not committed, or ""
 }
 
 // A madeFleet is a fleet the app wrote: its name, and its folder as a person
@@ -142,7 +149,10 @@ func (m *Model) Making(mk FleetMaker) *Model {
 }
 
 // appliedMsg is the writing ended.
-type appliedMsg struct{ err error }
+type appliedMsg struct {
+	made initfleet.Made // a new fleet's
+	err  error
+}
 
 // placedMsg is what a folder's repo is, in words, and toolsMsg what this
 // computer has. Each is a read that ended.
@@ -242,7 +252,7 @@ func (m *Model) newFleetScopes() []keys.Scope {
 		return []keys.Scope{keys.Edits}
 	case m.nf.step == stepWhere:
 		return []keys.Scope{keys.Folder, keys.Steps, keys.All}
-	case m.nf.step == stepWho, m.nf.step == stepWrites && !m.nf.adds:
+	case m.nf.step == stepWho, m.nf.step == stepWrites && !m.nf.adds, m.nf.offers():
 		return []keys.Scope{keys.Steps, keys.Rows, keys.All}
 	}
 	return []keys.Scope{keys.Steps, keys.All}
@@ -266,7 +276,7 @@ func (m *Model) newFleetKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) 
 			m.nf.field = fieldFolder + fieldName - m.nf.field
 		}
 	case keys.Down, keys.Up:
-		if m.nf.step == stepWrites {
+		if m.nf.step == stepWrites || m.nf.step == stepWriting {
 			m.nf.choice = keys.Selection{Row: m.nf.choice}.Move(a, choices, 1).Row
 			break
 		}
@@ -392,9 +402,10 @@ func (m *Model) checkWhere() bool {
 }
 
 // stepBack is the step before, and Fleets from the first and from an ended
-// writing. One under way has no step back.
+// writing. One under way has no step back, nor has its commit.
 func (m *Model) stepBack() {
 	switch {
+	case m.nf.committing:
 	case m.nf.step == stepWhere, m.nf.step == stepWriting && m.nf.done:
 		m.back()
 	case m.nf.step == stepWrites && m.nf.adds:
@@ -449,10 +460,16 @@ func (m *Model) stepOn() tea.Cmd {
 		if m.nf.no != "" || len(m.nf.plan) == 0 { // refused, or not worked out yet
 			return nil
 		}
-		m.nf.step = stepWriting
-		return func() tea.Msg { return appliedMsg{err: mk.Apply(ctx, ask)} }
+		m.nf.step, m.nf.choice = stepWriting, choiceCommit
+		return func() tea.Msg {
+			made, err := mk.Apply(ctx, ask)
+			return appliedMsg{made: made, err: err}
+		}
 	case stepWriting:
-		if m.nf.done {
+		switch {
+		case m.nf.offers():
+			return m.commitOrLeave()
+		case m.nf.done && !m.nf.committing:
 			m.back()
 		}
 	}
@@ -460,10 +477,10 @@ func (m *Model) stepOn() tea.Cmd {
 }
 
 // applied takes the end of the writing.
-func (m *Model) applied(err error) {
-	m.nf.done = true
-	if err != nil {
-		m.nf.failed = err.Error()
+func (m *Model) applied(msg appliedMsg) {
+	m.nf.done, m.nf.made = true, msg.made
+	if msg.err != nil {
+		m.nf.failed = msg.err.Error()
 		return
 	}
 	// one found in this folder is set up now, and no longer said to wait for it
@@ -512,18 +529,7 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 		return m.writesRows()
 	case stepWriting:
 	}
-	switch {
-	case !m.nf.done:
-		return append(head("Writing"), widgets.PanelRow{Text: "writing…", Dim: true})
-	case m.nf.failed != "":
-		return append(head("Writing"), m.wrap("It did not finish: "+m.nf.failed, false)...)
-	}
-	rows := append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+", and this computer is set up for it.", false)...)
-	rows = append(rows, m.wrap("Put your repo's owner/name in its skein.toml, then run skein fleet start there to start its agents.", false)...)
-	// skein commits nothing: the person's repo is theirs to write
-	rows = append(rows, m.wrap("skein.toml and the run log in docs/runs aren't committed. To commit them, there:", false)...)
-	rows = append(rows, m.wrap(commitAdd, false)...)
-	return append(rows, m.wrap(commitSave, false)...)
+	return m.setupRows()
 }
 
 // addRows is a step of adding a fleet after its folder: what that does, and
@@ -554,13 +560,6 @@ func (m *Model) addRows() []widgets.PanelRow {
 	return rows
 }
 
-// The lines that commit what a new fleet wrote, two since not every shell joins
-// them.
-const (
-	commitAdd  = "git add skein.toml docs/runs"
-	commitSave = `git commit -m "Add a skein fleet"`
-)
-
 // sentence is a reason as a line of its own: a capital first, a full stop last.
 func sentence(s string) string {
 	s = strings.TrimSuffix(s, ".") + "."
@@ -577,9 +576,9 @@ func (m *Model) newFleetTyped() string {
 	switch {
 	case m.nf.dir != m.maker.Dir() || m.nf.typing || m.nf.bad != "" || m.nf.no != "" && m.nf.step == stepWrites:
 		return ""
-	case m.nf.copies && !(m.nf.step == stepWriting && m.nf.done): // no command copies a setup
+	case m.nf.copies: // no command copies a setup
 		return ""
-	case m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
+	case m.nf.adds && m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
 		return "skein fleet start"
 	case m.nf.adds: // in a folder with a skein.toml it sets that fleet up
 		return initLine
@@ -626,7 +625,14 @@ func (m *Model) newFleetKeys() []widgets.Key {
 		return []widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "↵", Words: does}, esc}
 	case stepWriting:
 	}
-	if m.nf.done {
+	switch {
+	case m.nf.offers():
+		does := "commit"
+		if m.nf.choice == choiceLeave {
+			does = "leave it"
+		}
+		return []widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "↵", Words: does}}
+	case m.nf.done && !m.nf.committing:
 		return []widgets.Key{{Cap: "↵", Words: wordFleets}}
 	}
 	return nil

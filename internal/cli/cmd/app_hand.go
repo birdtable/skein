@@ -74,7 +74,7 @@ func makerFor(d paths.Dirs, run ranSelf) tui.FleetMaker {
 	if ui.Run.DryRun {
 		return nil
 	}
-	return initfleet.Maker{Home: d.Home, RepoAt: repoAt, Look: func(ctx context.Context) (initfleet.Tool, []initfleet.Tool) {
+	return initfleet.Maker{Home: d.Home, RepoAt: repoAt, Commits: commitsHere(), Look: func(ctx context.Context) (initfleet.Tool, []initfleet.Tool) {
 		return toolsHere(ctx, d)
 	}, RosterOf: func(name string) (string, error) {
 		e, ok, err := registry.Lookup(d, name)

@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
 // repoAt is the git repo dir is in.
@@ -39,6 +40,22 @@ func repoAt(ctx context.Context, dir string) initfleet.Repo {
 		r.Branch, r.Changed = st.Branch, st.Dirty
 	}
 	return r
+}
+
+// commitsHere is the git a new fleet's one commit goes through: a person's key in
+// the app reaches it, and no command does.
+func commitsHere() *initfleet.Commits {
+	return &initfleet.Commits{Agent: agentEnv(), Untouched: gitread.Untouched,
+		State: func(ctx context.Context, dir string) (initfleet.RepoState, error) {
+			c, err := gitread.ReadCommittable(ctx, dir)
+			return initfleet.RepoState{Branch: c.Branch, Main: c.Main, Underway: c.Underway, Staged: c.Staged}, err
+		},
+		Make: func(ctx context.Context, dir string, files []string, message string) error {
+			return GitWrite.Commit(ctx, workspace.FileCommit{Dir: dir, Files: files, Message: message, Head: func(ctx context.Context) (string, error) {
+				c, err := gitread.ReadCommittable(ctx, dir)
+				return c.Head, err
+			}})
+		}}
 }
 
 // OriginOf is the owner/name init's agents work in where no flag named one: the

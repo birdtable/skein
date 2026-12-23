@@ -64,7 +64,7 @@ func TestTheMakerCopiesAnotherFleetsSetup(t *testing.T) {
 			t.Errorf("the plan lacks %q:\n%s", want, said)
 		}
 	}
-	if err := m.Apply(t.Context(), a); err != nil {
+	if _, err := m.Apply(t.Context(), a); err != nil {
 		t.Fatal(err)
 	}
 	got := read("tidy/skein.toml")
@@ -78,7 +78,7 @@ func TestTheMakerCopiesAnotherFleetsSetup(t *testing.T) {
 	}
 	put("docs/kinds/builder.md", "mine")
 	a.Dir = "~/docs"
-	if err := m.Apply(t.Context(), a); err == nil || !strings.Contains(err.Error(), "kinds/builder.md is there already") || read("docs/kinds/builder.md") != "mine" {
+	if _, err := m.Apply(t.Context(), a); err == nil || !strings.Contains(err.Error(), "kinds/builder.md is there already") || read("docs/kinds/builder.md") != "mine" {
 		t.Errorf("a folder with a kind of its own ends %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(home, "docs", "skein.toml")); err == nil {

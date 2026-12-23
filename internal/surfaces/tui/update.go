@@ -147,7 +147,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case stoppedMsg:
 		return m.ranStop(msg)
 	case appliedMsg:
-		m.applied(msg.err)
+		m.applied(msg)
+	case committedMsg:
+		m.committed(msg.err)
 	case placedMsg, toolsMsg, plannedMsg:
 		m.readNewFleet(msg)
 	case tea.PasteMsg:

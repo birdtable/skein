@@ -61,6 +61,8 @@ type Plan struct {
 	// once, and Repo the owner/name they work in.
 	Who, Agents, Launcher, Repo string
 	Cap                         int
+	// Names are the agents it lists.
+	Names []string
 	// Runlog is the run log's path under Dir, with / on every system, Log what goes in it.
 	Runlog, Log string
 	// Kinds are the files put in kinds/, by name: a copied setup's.
@@ -148,9 +150,18 @@ func Make(o Options) (Plan, error) {
 	}
 	what := fmt.Sprintf("%s, launcher %s, cap %d", lead, f.Launcher, f.Cap)
 	return Plan{Dir: dir, Toml: toml, Body: body, What: what,
-		Who: who, Agents: lead, Launcher: f.Launcher, Cap: f.Cap, Repo: repo,
+		Who: who, Agents: lead, Launcher: f.Launcher, Cap: f.Cap, Repo: repo, Names: namesOf(f),
 		Runlog: "docs/runs/" + now.Format("2006-01-02") + ".md",
 		Log:    "# Run log, " + now.Format("2 January 2006") + "\n\nEach agent writes a `NOW (<name>):` line here as it works.\n"}, nil
+}
+
+// namesOf are the agents f lists, by name.
+func namesOf(f *formation.Formation) []string {
+	out := make([]string, len(f.Agents))
+	for i, a := range f.Agents {
+		out[i] = a.Name
+	}
+	return out
 }
 
 // WriteFailure is a write of Apply that failed, with the file it was for.

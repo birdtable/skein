@@ -6,6 +6,7 @@
 package starterfile
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -63,6 +64,17 @@ func Files(dir string, maxFile int64, ends ...string) (map[string][]byte, error)
 		}
 	}
 	return out, nil
+}
+
+// Holds is whether the file at path holds body and no more: one that is gone, or
+// can't be read, does not.
+func Holds(path string, body []byte) bool {
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(len(body)) {
+		return false
+	}
+	b, err := os.ReadFile(path) //nolint:gosec // a file setup wrote, in the folder a person picked
+	return err == nil && bytes.Equal(b, body)
 }
 
 // MakeDir makes dir and what is above it.

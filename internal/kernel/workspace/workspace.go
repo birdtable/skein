@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // A Workspace is what an agent needs before its runtime can start: a
@@ -102,6 +103,20 @@ type Provided struct {
 	Made bool
 }
 
+// A FileCommit is a commit of named files and nothing else.
+type FileCommit struct {
+	// Dir is a folder of the work tree, Files are the files by their paths from
+	// it, with /, and Message is what the commit says.
+	Dir     string
+	Files   []string
+	Message string
+	// Head reads the commit Dir's branch is at, "" for one with none yet: the
+	// writer reads nothing.
+	Head func(ctx context.Context) (string, error)
+	// Limit is how long it may take, the writer's own where it is 0.
+	Limit time.Duration
+}
+
 // GitWrite is skein's one effector that writes with git. Its verbs add,
 // move a clean checkout forward, and take away a clean worktree skein
 // added, never forced (R3, R8).
@@ -134,6 +149,10 @@ type GitWrite interface {
 	// untracked file, a locked one and the main clone, and leaves it as it
 	// is. Whether dir is skein's to remove is lifecycle's (RetireWorktree).
 	WorktreeRemove(ctx context.Context, main, dir string) error
+	// Commit commits c's files and nothing else, as the person: their name,
+	// their signing and the repo's hooks. It pushes nothing. The app calls it on
+	// a person's key alone, for the files a new fleet wrote.
+	Commit(ctx context.Context, c FileCommit) error
 }
 
 // ErrLocked is a write that did not run because another git holds the

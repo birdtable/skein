@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/event"
@@ -51,6 +52,11 @@ func (s stubGitWrite) UnflipBare(_ context.Context, clone, lock string) error {
 
 func (s stubGitWrite) WorktreeRemove(_ context.Context, main, dir string) error {
 	*s.asked = append(*s.asked, "remove "+main+" "+dir)
+	return s.err
+}
+
+func (s stubGitWrite) Commit(_ context.Context, c workspace.FileCommit) error {
+	*s.asked = append(*s.asked, "commit "+c.Dir+" "+strings.Join(c.Files, " "))
 	return s.err
 }
 
@@ -110,10 +116,14 @@ func TestWrapGitWrite(t *testing.T) { //nolint:paralleltest // serial: freshLink
 				w.WorktreeRemove(ctx, "/box/acme", "/box/agents/builder-2"); !errors.Is(werr, err) {
 				t.Errorf("worktree remove: %v, want %v", werr, err)
 			}
+			c := workspace.FileCommit{Dir: "/box/acme", Files: []string{"skein.toml"}}
+			if err, werr := bare.Commit(ctx, c), w.Commit(ctx, c); !errors.Is(werr, err) {
+				t.Errorf("commit: %v, want %v", werr, err)
+			}
 			if !reflect.DeepEqual(asked, wrappedAsked) {
 				t.Errorf("git saw %q, want %q", wrappedAsked, asked)
 			}
-			ops := []string{"clone", "worktree add", "include", "fast-forward", "unflip bare", "worktree remove"}
+			ops := []string{"clone", "worktree add", "include", "fast-forward", "unflip bare", "worktree remove", "commit"}
 			if len(got) != len(ops) {
 				t.Fatalf("%d events, want %d", len(got), len(ops))
 			}

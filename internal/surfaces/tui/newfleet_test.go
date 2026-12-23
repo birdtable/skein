@@ -29,8 +29,11 @@ type fakeMaker struct {
 	lives   string // the folder as a person writes it, "" for as it was typed
 	repo    initfleet.Repo
 	tools   string
-	placed  []string      // the folders whose repo was read
-	asked   initfleet.Ask // what was last written
+	placed  []string       // the folders whose repo was read
+	asked   initfleet.Ask  // what was last written
+	made    initfleet.Made // what writing it leaves
+	commits int            // how often it was asked to commit
+	refuses error          // why a commit is refused
 }
 
 func (f *fakeMaker) Dir() string          { return f.dir }
@@ -70,9 +73,17 @@ func (f *fakeMaker) Plan(_ context.Context, a initfleet.Ask) ([]initfleet.Line, 
 	}, nil
 }
 
-func (f *fakeMaker) Apply(_ context.Context, a initfleet.Ask) error {
+func (f *fakeMaker) Apply(_ context.Context, a initfleet.Ask) (initfleet.Made, error) {
 	f.applied, f.asked = f.applied+1, a
-	return os.WriteFile(a.Dir+"/skein.toml", []byte("x"), 0o600)
+	if f.lives != "" { // the page's folder is on no disk
+		return f.made, nil
+	}
+	return f.made, os.WriteFile(a.Dir+"/skein.toml", []byte("x"), 0o600)
+}
+
+func (f *fakeMaker) Commit(context.Context, initfleet.Made) error {
+	f.commits++
+	return f.refuses
 }
 
 func (f *fakeMaker) Found(dir string) (name, shown string, err error) {
@@ -138,7 +149,7 @@ func TestAddAFleetTakesTheOneAFolderHas(t *testing.T) {
 func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	mk := &fakeMaker{dir: dir}
+	mk := &fakeMaker{dir: dir, made: initfleet.Made{Agents: []string{"lead", "builder"}, No: "git could not be read here"}}
 	m := New(widgets.Look{Plain: true}).Making(mk)
 	s := uitest.ModelScreen(m)
 	r := uitest.Run(s, 80, 20, "n")
@@ -155,19 +166,19 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 		t.Fatalf("written before it was set up: %v, applied %d", es, mk.applied)
 	}
 	r = uitest.Run(s, 80, 20, "enter")
-	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein fleet start") {
+	if mk.applied != 1 || !strings.Contains(r.Frame, "✓ skein.toml") {
 		t.Fatalf("set up wrote %d times:\n%s", mk.applied, r.Frame)
 	}
 	if _, err := os.Stat(dir + "/skein.toml"); err != nil {
 		t.Errorf("the roster was not written: %v", err)
 	}
-	for _, line := range []string{commitAdd, commitSave} {
+	for _, line := range []string{"git could not be read here", "git add skein.toml", `git commit -m "Add a skein fleet" skein.toml`} {
 		if !strings.Contains(r.Frame, line) {
 			t.Errorf("the end lacks the line %q to type:\n%s", line, r.Frame)
 		}
 	}
-	if strings.Contains(r.Frame, "Setting up") || !strings.Contains(r.Frame, "│ Written ") {
-		t.Errorf("the end promises more than was written:\n%s", r.Frame)
+	if strings.Contains(r.Frame, "Commit it") || strings.Contains(r.Frame, "the Engine") {
+		t.Errorf("the end offers a commit in a repo it could not read, or an Engine nobody saw:\n%s", r.Frame)
 	}
 	const waits = "shop is set up in "
 	if f := uitest.Run(s, 80, 20, "enter").Frame; m.Screen() != ScreenFleets || !strings.Contains(f, waits) || strings.Contains(f, "knows no fleet") {
@@ -296,9 +307,10 @@ func TestNewFleetDropsTheQuotesRoundAPastedFolder(t *testing.T) {
 // newFleetOf is the page's new fleet: acme, in a clean clone of its own repo.
 func newFleetOf() *fakeMaker {
 	clean := 0
-	return &fakeMaker{dir: "/home/me/Code/acme", lives: "~/Code/acme",
+	return &fakeMaker{dir: "/src/acme", lives: "~/Code/acme",
 		repo:  initfleet.Repo{Is: spec.Yes, Origin: "acme/shop", Branch: "main", Changed: &clean},
-		tools: "found claude 2.1.340, signed in · tmux 3.5 · Superset"}
+		tools: "found claude 2.1.340, signed in · tmux 3.5 · Superset",
+		made:  initfleet.Made{Agents: []string{"builder-1"}, Repo: spec.Yes, Branch: "main"}}
 }
 
 // The steps before the write are the page's: where it lives, who is on it and
@@ -308,11 +320,12 @@ func newFleetOf() *fakeMaker {
 // that say something else than the agreed page.
 func TestTheNewFleetStepsAreThePages(t *testing.T) {
 	t.Parallel()
-	for id, press := range map[string][]string{"2.2": {"n"}, "2.3": {"n", "enter"}, "2.4": {"n", "enter", "enter"}} {
+	for id, press := range map[string][]string{"2.2": {"n"}, "2.3": {"n", "enter"}, "2.4": {"n", "enter", "enter"},
+		"2.5": {"n", "enter", "enter", "enter"}} {
 		m := New(pageLook()).Making(newFleetOf()).Showing(World{Version: "v0.5", Engine: EngineUp, Counted: true})
 		got := pageDraws(m, press...)
 		pageframe.Same(t, id, got)
-		if id != "2.4" { // its golden waits for the starter's builder-1: the fake says it, init not yet
+		if id < "2.4" { // the later goldens wait for the starter's builder-1: the fake says it, init not yet
 			uitest.Golden(t, "frame-"+id+"-80", got)
 		}
 	}
@@ -427,5 +440,63 @@ func TestAFleetToSetUpNeedsYou(t *testing.T) {
 		if f := show(w); strings.Contains(f, "set up yet") {
 			t.Errorf("%s: the fleet is said to be still to set up:\n%s", name, f)
 		}
+	}
+}
+
+// The last step commits once, on the key, and only while the commit is lit.
+// Leaving it commits nothing, and one refused says why in its own words, with
+// the lines to type, and can be asked for again.
+//
+// What it costs when this fails: skein commits what a person left to themselves,
+// or a hook's refusal is lost and they think it is done.
+func TestOnlyTheKeyCommitsANewFleet(t *testing.T) {
+	t.Parallel()
+	to := []string{"n", "enter", "enter", "enter"}
+	mk := newFleetOf()
+	m := New(pageLook()).Making(mk)
+	s := uitest.ModelScreen(m)
+	if uitest.Run(s, 80, 24, to...); mk.commits != 0 {
+		t.Fatalf("setting up committed %d times", mk.commits)
+	}
+	has(t, uitest.Run(s, 80, 24, "down").Frame, "▌› Leave it to me", "↵  leave it")
+	if uitest.Run(s, 80, 24, "enter"); mk.commits != 0 || m.Screen() == ScreenNewFleet {
+		t.Errorf("leaving it committed %d times, or stayed", mk.commits)
+	}
+
+	mk = newFleetOf()
+	mk.refuses = errors.New("git commit: no ticket named")
+	m = New(pageLook()).Making(mk)
+	s = uitest.ModelScreen(m)
+	f := uitest.Run(s, 80, 24, append(to, "enter")...).Frame
+	has(t, f, "Not committed, and setup is as it was. git commit: no ticket named", "git add skein.toml", "not committed yet", "Commit it on main")
+	mk.refuses = nil
+	if uitest.Run(s, 80, 24, "enter"); mk.commits != 2 || m.Screen() == ScreenNewFleet {
+		t.Errorf("asked again it committed %d times, or stayed", mk.commits)
+	}
+}
+
+// While the commit is under way no key starts another or leaves, and where none
+// is offered the reason and the lines to type stand in its place.
+func TestACommitUnderWayIsLeftToEnd(t *testing.T) {
+	t.Parallel()
+	mk := newFleetOf()
+	m := New(pageLook()).Making(mk)
+	s := uitest.ModelScreen(m)
+	uitest.Run(s, 80, 24, "n", "enter", "enter", "enter")
+	m.nf.committing = true
+	f := uitest.Run(s, 80, 24, "enter", "esc").Frame
+	if has(t, f, "Committing…"); mk.commits != 0 || strings.Contains(f, "Commit it on") {
+		t.Errorf("a second commit began, or is offered:\n%s", f)
+	}
+
+	mk = newFleetOf()
+	mk.made.No = "this repo is on feature, not main"
+	f = uitest.Run(uitest.ModelScreen(New(pageLook()).Making(mk)), 80, 24, "n", "enter", "enter", "enter", "enter").Frame
+	if mk.commits != 0 {
+		t.Error("it committed where it offers none")
+	}
+	f = uitest.Run(uitest.ModelScreen(New(pageLook()).Making(mk)), 80, 24, "n", "enter", "enter", "enter").Frame
+	if has(t, f, "skein leaves the commit to you: this repo is on feature, not main.", "To commit it yourself, in ~/Code/acme:"); strings.Contains(f, "Commit it on") {
+		t.Errorf("it is offered:\n%s", f)
 	}
 }

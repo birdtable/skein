@@ -42,7 +42,7 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 	if name, shown, err := m.Check(Ask{Dir: "~/acme"}); err != nil || name != "acme" || shown != "~/acme" {
 		t.Errorf("~/acme is %q at %q, %v", name, shown, err)
 	}
-	if err := m.Apply(t.Context(), Ask{Dir: "~/acme", Setup: 1}); err != nil {
+	if _, err := m.Apply(t.Context(), Ask{Dir: "~/acme", Setup: 1}); err != nil {
 		t.Fatal(err)
 	}
 	want, err := Make(Options{Dir: isolate.TempDir(t), Project: "acme", Pin: DefaultPin, Team: 4})
@@ -80,7 +80,7 @@ func TestTheMakerAddsAFleetThatIsThere(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := (Maker{Home: home}).Apply(t.Context(), Ask{Dir: "~/acme", Setup: 1}); err != nil {
+	if _, err := (Maker{Home: home}).Apply(t.Context(), Ask{Dir: "~/acme", Setup: 1}); err != nil {
 		t.Fatal(err)
 	}
 	roster := filepath.Join(home, "acme", formation.FileName)
@@ -143,7 +143,7 @@ func TestTheMakerReadiesTheMachineOnceTheFleetIsWritten(t *testing.T) {
 		asked = roster
 		return errors.New("the Engine is down")
 	}}
-	err := m.Apply(t.Context(), Ask{Dir: dir})
+	_, err := m.Apply(t.Context(), Ask{Dir: dir})
 	if asked != filepath.Join(dir, formation.FileName) {
 		t.Errorf("the machine is readied for %q", asked)
 	}
@@ -189,7 +189,7 @@ func TestTheMakerFindsThisFoldersFleet(t *testing.T) { //nolint:paralleltest // 
 	if name, ok := m.Here(); ok {
 		t.Errorf("an empty folder holds the fleet %q", name)
 	}
-	if err := m.Apply(t.Context(), Ask{Dir: dir}); err != nil {
+	if _, err := m.Apply(t.Context(), Ask{Dir: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if name, ok := m.Here(); !ok || name != "acme" {

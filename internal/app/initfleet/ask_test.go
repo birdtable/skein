@@ -75,7 +75,7 @@ func TestTheMakerTakesTheFoldersOrigin(t *testing.T) {
 	if err != nil || len(lines) != 3 {
 		t.Fatalf("the plan is %q, %v", lines, err)
 	}
-	if err := m.Apply(t.Context(), Ask{Dir: dir, Name: "tidy"}); err != nil {
+	if _, err := m.Apply(t.Context(), Ask{Dir: dir, Name: "tidy"}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "skein.toml"))

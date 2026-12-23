@@ -1,5 +1,6 @@
 body: |-
   - Changed: New fleet in the app asks where the fleet lives, who is on it and what it will write, one screen each. It shows the folder's git repo, branch and changes, and the Claude, tmux and Superset this computer has. What it couldn't read, it says so. The name can be typed over the folder's.
   - Added: New fleet can copy another fleet's setup, its `skein.toml` and kinds, with new names for its agents and this folder's repo. The other fleet's home, phase, run log and notices are left out, and the plan says which.
+  - Added: once New fleet has set a fleet up, the app offers to commit `skein.toml`, a copied setup's `kinds/` files and the run log it made, on your key alone. It takes only those files, runs your hooks and your signing, and pushes nothing. Where something else is staged, or you're on another branch or in a merge, it says why not and shows the lines to type.
   - Changed: `skein fleet init` takes the folder's origin as the repo its agents work in. It writes `me/<name>`, as before, where the folder has none.
 time: 2026-12-23T21:15:00Z
