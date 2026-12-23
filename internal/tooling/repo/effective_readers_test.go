@@ -27,7 +27,7 @@ var notActedOn = map[string]string{ //nolint:gochecknoglobals // the test's tabl
 
 // wholesale are Effective's methods that take every field alike, to copy, to write or to compare
 // one: a field only they read changes nothing a session does.
-var wholesale = []string{"Clone", "Digested", "Encode"} //nolint:gochecknoglobals // read only
+var wholesale = []string{"Clone", "DiffKey", "Digested", "Encode"} //nolint:gochecknoglobals // read only
 
 // effectiveReads are the fields of roster.Effective the code outside domain/roster reads, by the
 // first place that does: off a value declared as one, handed back by a call that gives one, or held
