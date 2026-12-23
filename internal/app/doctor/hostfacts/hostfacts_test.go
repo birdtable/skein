@@ -31,7 +31,7 @@ func TestFindingsAskTheMachineUnderWSLAlone(t *testing.T) {
 		{spec.Unread, spec.ManagerReading{System: spec.No}, "", "WSL: the kernel's version line was not read", 0},
 	} {
 		asked := 0
-		warnings, unread := Findings(t.Context(), &roster.Tree{}, paths.Dirs{State: "state"}, Machine{
+		warnings, unread := Findings(t.Context(), &roster.Tree{Formation: &roster.Formation{}}, paths.Dirs{State: "state"}, Machine{
 			WSL:     c.wsl,
 			Volume:  func(string) spec.VolumeReading { asked++; return spec.VolumeReading{Local: spec.Yes} },
 			Manager: func(context.Context) spec.ManagerReading { asked++; return c.manager },
