@@ -5,7 +5,8 @@ package cmd
 // with its worktree and its conversation kept for its next start. Every
 // agent is read before any is closed: one that can't be paused now, mid
 // turn, unread or running outside the launcher, is named and stops nothing,
-// neither a park nor the stop.
+// neither a park nor the stop. What runs is read again after the parks, and
+// one that runs then stops the stop.
 
 import (
 	"context"
@@ -13,6 +14,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -24,14 +26,13 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// parkFirst parks the running agents of fleets, listed
-// above the stop as they come before it: 0 once each is parked, or on a dry run once
-// each could be; otherwise what was refused has been
-// said, and nothing was stopped.
-func parkFirst(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFleet) int {
-	type held struct{ file, name, fleet string }
-	var parks []held
-	var refused []string
+// A parking is one agent a stop parks first.
+type parking struct{ file, name, fleet string }
+
+// parkingsOf is each agent of fleets a park would close now, and why each
+// other session of theirs would be left open. A fleet that can't be read is
+// a failure, said, and its code.
+func parkingsOf(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFleet) (parks []parking, refused []string, code int) {
 	for _, f := range fleets {
 		if rosterless(d, f.File) { //nolint:contextcheck // the registry bounds its own wait; nothing of it can be parked
 			if b := readBlind(ctx, d, f, engineKeeps(owned, f.File)); len(b.running) > 0 || b.untold != "" {
@@ -41,16 +42,54 @@ func parkFirst(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFle
 		}
 		fl, code := startFleet(ctx, f.File)
 		if fl == nil {
-			return code
+			return nil, nil, code
 		}
 		if fl.read(ctx); fl.World.Unread+fl.World.NoList != "" {
-			return ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread+fl.World.NoList))
+			return nil, nil, ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread+fl.World.NoList))
 		}
 		idle, why := parkable(fl)
 		for _, name := range idle {
-			parks = append(parks, held{f.File, name, f.Name})
+			parks = append(parks, parking{f.File, name, f.Name})
 		}
 		refused = append(append(refused, why...), leftOpen(fl)...)
+	}
+	return parks, refused, 0
+}
+
+// openAfterParks refuses a stop whose parks are done while any agent runs:
+// the person agreed to the ones that ran then, and those are parked, so one
+// that runs now is another, or one started again. A session just closed may
+// be listed a moment longer, so what runs is read again for goneWithin. 0 is
+// nothing open.
+func openAfterParks(ctx context.Context, d paths.Dirs, owned []spec.EngineFleet) int {
+	fleets, code := machineFleets(d, owned) //nolint:contextcheck // the registry reads files under no context
+	if code != 0 {
+		return code
+	}
+	for end := time.Now().Add(goneWithin); ; time.Sleep(goneEvery) {
+		parks, open, code := parkingsOf(ctx, d, owned, fleets)
+		if code != 0 || len(parks)+len(open) == 0 {
+			return code
+		}
+		if time.Now().Before(end) && ctx.Err() == nil {
+			continue
+		}
+		for _, p := range slices.Backward(parks) {
+			open = slices.Insert(open, 0, p.fleet+"'s "+p.name+" runs")
+		}
+		con.Info("%s", con.Note("the agents paused stay paused"))
+		return stillRuns("after the pause, " + strings.Join(open, "; "))
+	}
+}
+
+// parkFirst parks the running agents of fleets, listed
+// above the stop as they come before it: 0 once each is parked, or on a dry run once
+// each could be; otherwise what was refused has been
+// said, and nothing was stopped.
+func parkFirst(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFleet) int {
+	parks, refused, code := parkingsOf(ctx, d, owned, fleets)
+	if code != 0 {
+		return code
 	}
 	if len(refused) > 0 {
 		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was paused: "+strings.Join(refused, "; ")).Because(reasons.CauseAgentsRunning)))

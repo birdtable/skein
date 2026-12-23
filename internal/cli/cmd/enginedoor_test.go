@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -85,6 +86,7 @@ func (f *fakeDoor) LetGo(_ context.Context, name string) (spec.EngineFleets, err
 	if f.upAt == 0 {
 		return spec.EngineFleets{}, spec.ErrEngineDown
 	}
+	f.owned = slices.DeleteFunc(slices.Clone(f.owned), func(o spec.EngineFleet) bool { return o.Name == name })
 	return spec.EngineFleets{Contract: spec.DoorVersion}, nil
 }
 

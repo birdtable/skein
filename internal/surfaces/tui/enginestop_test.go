@@ -167,6 +167,14 @@ func TestAStopLeftBeforeItRanStopsNothing(t *testing.T) {
 	m.Update(run())
 	has(t, m.View(), "The Engine wasn't stopped: web-2 was not paused")
 
+	h = &recordingHand{can: Pausable{N: 6}, dids: []Did{{Says: "the Engine was not stopped: after the pause, acme's late runs"}}}
+	_, s := stopModel(t, h, openWorld(4, 2))
+	f := uitest.Run(s, 80, 24, "enter", "down", "enter", "s", "t", "o", "p", "space", "6", "enter").Frame
+	has(t, f, "The Engine wasn't stopped: after the pause, acme's late runs.", "Any agent paused before that stays paused.")
+	if strings.Contains(f, "can't tell") {
+		t.Errorf("a refusal reads as a stop nobody can tell of:\n%s", f)
+	}
+
 	h = &recordingHand{dids: []Did{{Unsure: true, Says: "skein engine did not finish"}}}
 	m, _ = stopModel(t, h, openWorld(0, 0))
 	m.Update(m.Update(pressed(m)())())
