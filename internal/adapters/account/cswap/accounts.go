@@ -40,15 +40,15 @@ const (
 )
 
 // Dir is the switcher's folder: SKEIN_CSWAP_DIR, then cswap's own rule, its
-// data folder where the system lays out XDG folders (XDG_DATA_HOME, else
-// ~/.local/share) and ~/.claude-swap-backup elsewhere. go-files' appdirs says
-// which layout the system has, so no system is named here. e is the environment
-// it is read in.
+// data folder where the system's own layout gives each kind of folder a
+// variable of its own (as XDG does) and ~/.claude-swap-backup elsewhere.
+// go-files' appdirs says what the system's layout is, so none is named here.
+// e is the environment it is read in.
 func Dir(e environ.Env) (string, error) {
 	if d := e.Get("SKEIN_CSWAP_DIR"); d != "" {
 		return d, nil
 	}
-	if xdg, err := appdirs.Sources(appdirs.Native); err == nil && xdg.Data == "XDG_DATA_HOME" {
+	if own, err := appdirs.Sources(appdirs.Native); err == nil && own.Data != own.State {
 		f, err := appdirs.HereWith("claude-swap", appdirs.Native, e.Get)
 		if err != nil {
 			return "", err

@@ -7,7 +7,6 @@
 # A count of 0 is a place a person found and the check can't see: it allows nothing, and goes with it.
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
 Taskfile.yml build-exe 1 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
-internal/adapters/account/cswap/accounts.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
 internal/adapters/disk/disk.go code-mode 1 - go-files' trust and appdirs.Volume answer it
 internal/adapters/disk/disk.go code-octal 1 - go-files' trust and appdirs.Volume answer it
@@ -17,7 +16,6 @@ internal/adapters/forge/github/github.go env-APPDATA 1 - go-files' appdirs gives
 internal/adapters/forge/github/github.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/forge/github/shim/shim.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/git/git.go code-mode 1 - stays: a copy keeps the file's own permission
-internal/adapters/gitread/env.go env-HOME 2 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/gitread/hooks.go code-mode 1 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/gitread/hooks.go code-octal 1 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/gitread/hooks.go code-separator 0 - interpreterFound compares the separator: handed on twice, the check can't see it; go-proc's proc.OnPath takes its place
@@ -79,8 +77,6 @@ internal/app/doctor/wsl.go path-mnt 1 - go-files' trust and appdirs.Volume answe
 internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about one system, or another program's own script
 internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script
 internal/app/engine/engine.go end-exe 1 - go-proc's proc says which program a file name means
-internal/app/engine/env.go env-HOME 1 - go-files' appdirs gives the names of the variables that move a folder here
-internal/app/engine/env.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one system, or another program's own script
 internal/app/hooks/gatefolder.go code-separator 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/app/hooks/gatefolder.go value-SystemUnix 1 - go-shell gives this machine's System and Dialect, and what runs a line in it

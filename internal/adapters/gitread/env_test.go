@@ -5,7 +5,10 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
+
 	"github.com/birdtable/skein/internal/kernel/environ"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A fetch made for another session takes that session's PATH and ssh agent,
@@ -42,5 +45,21 @@ func TestAFetchTakesItsFleetsEnvironment(t *testing.T) {
 	defer environ.MustBeCarried()()
 	if _, err := gitFor(t.Context()); !errors.Is(err, environ.ErrNotCarried) {
 		t.Errorf("a git for no fleet: %v", err)
+	}
+}
+
+// A fleet's home, under the name this system reads a home by, is what its git
+// runs with, in a process of several where nothing else names one.
+//
+// What it costs when this fails: a fleet's git runs with another account's
+// config and login, or is refused though the fleet named its home.
+func TestAFleetsGitTakesTheHomeHandedIn(t *testing.T) {
+	defer environ.MustBeCarried()()
+	ctx := WithEnv(t.Context(), map[string]string{appdirs.HomeVar: isolate.TempDir(t)})
+	if _, err := gitFor(ctx); err != nil {
+		t.Errorf("a git for a fleet that names its home: %v", err)
+	}
+	if _, err := gitFor(WithEnv(t.Context(), map[string]string{"PATH": "/their/bin"})); !errors.Is(err, environ.ErrNotCarried) {
+		t.Errorf("a git for a fleet that names no home: %v", err)
 	}
 }

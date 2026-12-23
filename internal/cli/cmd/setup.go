@@ -103,7 +103,8 @@ func writePlugin(dir string, s spec.PluginSpec) error {
 // launchdEnv is a watch's environment, as the up that hands its fleet to
 // the Engine finds it, which the Engine gives that fleet's worker: a login
 // service sources no shell, so a PATH that reaches skein, tmux, claude and
-// every folder on this PATH, HOME, every XDG_ variable, and the launcher's
+// every folder on this PATH, the home, the variables that move skein's
+// folders (engine.Env), and the launcher's
 // and runtime's settings set now, without which a fleet on a private tmux
 // sees none of its agents. A profile's AWS_PROFILE stays the shell's.
 func launchdEnv(d paths.Dirs) map[string]string {
@@ -113,7 +114,7 @@ func launchdEnv(d paths.Dirs) map[string]string {
 }
 
 // carriedVars is the launcher's and the runtime's settings, which a worker is
-// handed beside PATH, HOME and every XDG_ variable (launchdEnv).
+// handed beside PATH, the home and the folders' variables (launchdEnv).
 func carriedVars() []string {
 	return slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())
 }

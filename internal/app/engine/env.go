@@ -7,22 +7,38 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-files/appdirs"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Env is what a login unit carries from environ, where skein's folders are:
-// HOME as home, every XDG_ variable set, and each of keys set.
+// home under the name this system reads it by, each variable set that moves
+// one of skein's folders (folderVars), and each of keys set.
 func Env(home string, environ []string, keys ...string) map[string]string {
 	env := map[string]string{}
 	if home != "" {
-		env["HOME"] = home
+		env[appdirs.HomeVar] = home
 	}
+	keys = slices.Concat(folderVars(), keys)
 	for _, kv := range environ {
-		if k, v, ok := strings.Cut(kv, "="); ok && v != "" && (strings.HasPrefix(k, "XDG_") || slices.Contains(keys, k)) {
+		if k, v, ok := strings.Cut(kv, "="); ok && v != "" && slices.Contains(keys, k) {
 			env[k] = v
 		}
 	}
 	return env
+}
+
+// folderVars names the variables that move a folder skein keeps its files in
+// on this system, the home's apart. They are Sources' and not appdirs.Vars',
+// which names the temp folder's too: a job's or a shell's own temp folder is
+// gone while the Engine still runs.
+func folderVars() []string {
+	f, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		return nil // a system appdirs names no folder on: none moves one
+	}
+	return slices.DeleteFunc([]string{f.Config, f.State, f.Cache, f.Run, f.Data}, func(v string) bool { return v == "" })
 }
 
 // agentVar names the agent whose session a process is.

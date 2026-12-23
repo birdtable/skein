@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -56,7 +58,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	off := spec.ServiceRestart{Off: true}
 	path, u, err := Unit(h, "/s/skein", Programs{Skein: "/opt/b/skein", Engine: "/usr/local/bin/skein-engine", GitFolder: "/opt/g/bin"}, map[string]string{"HOME": "/h"}, off)
 	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
-		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine-panic.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
+		u.Dir != filepath.FromSlash("/s/skein/engine") || u.Log != filepath.FromSlash("/s/skein/engine/engine-panic.log") || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
 		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/opt/g/bin:/usr/bin" || u.Env[spec.EngineServiceEnv] != "1" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
@@ -74,12 +76,23 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	}
 }
 
+// movesState is the variable that moves skein's state folder on this system.
+func movesState(t *testing.T) string {
+	t.Helper()
+	f, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f.State
+}
+
 // A fleet's loop runs with the Engine's environment under the fleet's own and the fleet named; a login
-// unit carries HOME, the XDG folders and the settings asked for, and
-// nothing else of the shell's.
+// unit carries the home, what moves skein's folders and the settings asked for, and
+// nothing else of the shell's, its temp folder among what is left out.
 //
 // What it costs when this fails: a fleet's watch runs on another fleet's
-// tmux or config home, or a profile's secrets go into a login unit.
+// tmux or config home, a profile's secrets go into a login unit, or an Engine
+// started inside a job keeps its sockets in the temp folder that job removes.
 func TestAFleetsLoopRunsWithItsOwnSettings(t *testing.T) {
 	t.Parallel()
 	f := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml", Env: map[string]string{"PATH": "/opt/acme/bin", "SKEIN_TMUX": "/opt/tmux"}}
@@ -91,9 +104,13 @@ func TestAFleetsLoopRunsWithItsOwnSettings(t *testing.T) {
 	if env := WorkerEnv([]string{"HOME=/h", "CLAUDE_CONFIG_DIR=/engine"}, unset, "SKEIN_ENGINE_FLEET"); !slices.Equal(env, []string{"HOME=/c", "SKEIN_ENGINE_FLEET=acme"}) {
 		t.Errorf("WorkerEnv of a caller with no CLAUDE_CONFIG_DIR = %v, want the Engine's left out", env)
 	}
-	got := Env("/h", []string{"XDG_STATE_HOME=/s", "XDG_EMPTY=", "SKEIN_TMUX=/opt/tmux", "AWS_PROFILE=prod"}, "SKEIN_TMUX")
-	if len(got) != 3 || got["HOME"] != "/h" || got["XDG_STATE_HOME"] != "/s" || got["SKEIN_TMUX"] != "/opt/tmux" {
-		t.Errorf("Env = %v", got)
+	state := movesState(t)
+	got := Env("/h", []string{state + "=/s", "TMPDIR=/t", "TMP=/t", "TEMP=/t", "SKEIN_TMUX=/opt/tmux", "AWS_PROFILE=prod"}, "SKEIN_TMUX")
+	if want := map[string]string{appdirs.HomeVar: "/h", state: "/s", "SKEIN_TMUX": "/opt/tmux"}; !maps.Equal(got, want) {
+		t.Errorf("Env = %v, want %v", got, want)
+	}
+	if got := Env("/h", []string{state + "="}); !maps.Equal(got, map[string]string{appdirs.HomeVar: "/h"}) {
+		t.Errorf("Env of a folder's variable set to nothing = %v, want the home alone", got)
 	}
 }
 
@@ -204,21 +221,27 @@ func TestDoctorNamesEachLogWhereItIs(t *testing.T) {
 }
 
 // A caller's environment taken by a process another caller started names ""
-// each variable that would be carried and the caller has not, by an XDG_
-// name or a setting's, and leaves what is never carried as the process has
+// each variable that would be carried and the caller has not, by a
+// folder's name or a setting's, and leaves what is never carried as the process has
 // it.
 //
 // What it costs when this fails: a stop typed in one shell runs with the
 // folders, or the Claude account, of another.
 func TestACallersEnvironmentLeavesNothingOfAnothers(t *testing.T) {
 	t.Parallel()
-	env := map[string]string{"HOME": "/b", "XDG_STATE_HOME": "/b/state"}
-	got := Exact(env, []string{"HOME=/a", "XDG_STATE_HOME=/a/state", "XDG_CACHE_HOME=/a/cache", "CLAUDE_CONFIG_DIR=/a/claude", "EDITOR=vi"}, "CLAUDE_CONFIG_DIR", "TMUX_TMPDIR")
-	want := map[string]string{"HOME": "/b", "XDG_STATE_HOME": "/b/state", "XDG_CACHE_HOME": "", "CLAUDE_CONFIG_DIR": ""}
+	state := movesState(t)
+	env := map[string]string{appdirs.HomeVar: "/b"}
+	others := []string{appdirs.HomeVar + "=/a", state + "=/a/state", "CLAUDE_CONFIG_DIR=/a/claude", "EDITOR=vi"}
+	got := Exact(env, others, "CLAUDE_CONFIG_DIR", "TMUX_TMPDIR")
+	want := map[string]string{appdirs.HomeVar: "/b", state: "", "CLAUDE_CONFIG_DIR": ""}
 	if !maps.Equal(got, want) {
 		t.Errorf("taken: %v, want %v", got, want)
 	}
-	if len(env) != 2 {
+	own := map[string]string{state: "/b/state"}
+	if got := Exact(own, others); !maps.Equal(got, own) {
+		t.Errorf("a caller's own folder: %v, want %v", got, own)
+	}
+	if len(env) != 1 {
 		t.Errorf("the caller's own was changed: %v", env)
 	}
 }

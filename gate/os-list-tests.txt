@@ -32,7 +32,7 @@
 3 cmd/skein-engine/runs_test.go
 6 cmd/skein-engine/workers_test.go
 3 cmd/skein-hook/main_test.go
-10 internal/adapters/account/cswap/accounts_test.go
+3 internal/adapters/account/cswap/accounts_test.go
 1 internal/adapters/account/cswap/home_test.go
 1 internal/adapters/account/cswap/nowait_test.go
 3 internal/adapters/anchor/file/file_test.go
@@ -133,7 +133,7 @@
 2 internal/app/edges/wrap_runtime_test.go
 6 internal/app/edges/wrap_service_test.go
 3 internal/app/edges/wrap_sessionlister_test.go
-67 internal/app/engine/engine_test.go
+57 internal/app/engine/engine_test.go
 14 internal/app/hooks/gate_folder_test.go
 1 internal/app/hooks/links_test.go
 2 internal/app/host/host_test.go
