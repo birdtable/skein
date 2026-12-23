@@ -129,18 +129,17 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	outchain.Posted(ctx, fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
-		con.Info("%s", heldWords(o.Name, with))
 		saysHeld(o.Name)
-		return 0
+		return ui.End(ui.Done(notePosted + ", " + heldWords(o.Name, with)))
 	}
 	if v.Said != "" {
 		con.Info("%s", v.Said)
 	}
 	if rate.KeptHeld(ctx, fl.Dirs, v, text, n.Ticket) {
 		saysHeld(o.Name)
-		return 0
+		return ui.End(ui.Done(notePosted + " and waits in " + o.Name + "'s inbox"))
 	}
-	return wake(ctx, fl, o.Name, 0, true)
+	return posted(o.Name, func() int { return wake(ctx, fl, o.Name, 0, true) })
 }
 
 // ofHeld is a send that posts nothing: --withdraw takes a held note back, and

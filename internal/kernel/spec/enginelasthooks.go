@@ -32,20 +32,22 @@ type LastHooksAsk struct {
 // kind of the session's last event of the ask's Turns, TurnAt when it came,
 // TurnWhy why it failed where it did, and Background the background tasks it said still run, the runtime's own
 // count, 0 where it said none. Tool is when its last tool event came, zero
-// for none; a row with only that has no Kind and no At.
+// for none; a row with only that has no Kind and no At. Refused is the
+// refused call the turn event says the turn ended on, nil for none.
 type LastHook struct {
-	Session    string    `json:"session"`
-	Agent      string    `json:"agent"`
-	Kind       string    `json:"kind"`
-	Why        string    `json:"why,omitempty"`
-	Call       string    `json:"call,omitempty"`
-	At         time.Time `json:"at"`
-	After      bool      `json:"after,omitempty"`
-	Tool       time.Time `json:"tool,omitzero"`
-	Turn       string    `json:"turn,omitempty"`
-	TurnAt     time.Time `json:"turn_at,omitzero"`
-	TurnWhy    string    `json:"turn_why,omitempty"`
-	Background int       `json:"background,omitempty"`
+	Session    string       `json:"session"`
+	Agent      string       `json:"agent"`
+	Kind       string       `json:"kind"`
+	Why        string       `json:"why,omitempty"`
+	Call       string       `json:"call,omitempty"`
+	At         time.Time    `json:"at"`
+	After      bool         `json:"after,omitempty"`
+	Tool       time.Time    `json:"tool,omitzero"`
+	Turn       string       `json:"turn,omitempty"`
+	TurnAt     time.Time    `json:"turn_at,omitzero"`
+	TurnWhy    string       `json:"turn_why,omitempty"`
+	Background int          `json:"background,omitempty"`
+	Refused    *RefusedCall `json:"refused,omitempty"`
 }
 
 // EngineLastHookRows answers it, a session's row each.

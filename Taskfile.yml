@@ -262,7 +262,7 @@ tasks:
     cmds: ['go tool -modfile=tools/task.mod task --list']
 
   # What a hook, a person and e2e run. Each runs a tier in a child go-task, wrapped in the
-  # machine's slots (skein job) where machine.toml declares them; jobs.TaskSelfTaking holds that a wrapper never wraps one of them.
+  # machine's slots (skein job) where machine.toml declares them; its own names them, so a wrapper never wraps one (docs/testing.md, Slots).
   pre-commit:
     desc: The commit tier, over what is staged, in about a second; it takes no slot
     cmds: [task: tier-pre-commit]

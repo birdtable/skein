@@ -22,7 +22,8 @@ var branchRef = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
 // branch protection says it. A rule it does not name is nil, unread; a
 // protection gh could not read is Unread, with gh's own words, and the
 // error.
-func (Reader) Protection(ctx context.Context, repo, branch string) (spec.Protection, error) {
+func (r Reader) Protection(ctx context.Context, repo, branch string) (spec.Protection, error) {
+	ctx = r.within(ctx)
 	if !repoRef.MatchString(repo) || !branchRef.MatchString(branch) {
 		err := fmt.Errorf("%q on %q is not a branch of a repo like owner/name", branch, repo)
 		return spec.Protection{Unread: err.Error()}, err

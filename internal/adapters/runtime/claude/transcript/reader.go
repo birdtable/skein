@@ -38,6 +38,9 @@ func (Reader) ReadReplies(path string, stop func(spec.TranscriptReading) bool) (
 	return ReadReplies(path, stop)
 }
 
+// LastRefusal is the package's LastRefusal.
+func (Reader) LastRefusal(path string) (spec.RefusedCall, bool, error) { return LastRefusal(path) }
+
 // SentText is the package's SentText.
 func (Reader) SentText(f *spec.TranscriptFile, s spec.TranscriptSent) (string, bool) {
 	return SentText(f, s)

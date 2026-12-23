@@ -198,7 +198,7 @@ func askEngine(runtime, event, guard string, d Deps) int {
 
 // keepTurnEnd keeps the end of a turn whose ask ended on err as an unsent
 // file, under the question's ids, so an Engine that was asked and wrote it
-// keeps it once. Without it the session's last kept event is one from inside
+// keeps it once; a session has one such file, written over. Without it the session's last kept event is one from inside
 // the turn, and it reads working until its next prompt. A fleet that is not
 // set up has no database to take it in.
 func keepTurnEnd(event string, payload []byte, question string, err error, d Deps) {
@@ -208,6 +208,9 @@ func keepTurnEnd(event string, payload []byte, question string, err error, d Dep
 	in, rerr := d.Read(bytes.NewReader(payload))
 	if rerr != nil {
 		return
+	}
+	if d.RecordEnd != nil {
+		d.Record = d.RecordEnd
 	}
 	d.answers(question)
 	in.Kind = event

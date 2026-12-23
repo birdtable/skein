@@ -34,7 +34,7 @@ func acmeRoster() Roster {
 		{Name: "hub", Status: StatusRunning},
 		{Name: "tester", Lead: "hub", Status: StatusRunning},
 		{Name: "scribe", Lead: "hub", Status: StatusRunning},
-		{Name: "web-lead", Lead: "hub", Status: StatusOff, Last: at(-30)},
+		{Name: "web-lead", Lead: "hub", Status: StatusOff, Last: at(50), Started: at(-30)},
 		{Name: "web-builder-1", Lead: "web-lead", Status: StatusOff},
 		{Name: "web-builder-2", Lead: "web-lead", Status: StatusQueued},
 		{Name: "web-fixer-1", Lead: "web-lead", Status: StatusOff, OnDemand: true},
@@ -42,7 +42,7 @@ func acmeRoster() Roster {
 		{Name: "api-fixer-1", Lead: "api-lead", Status: StatusQueued},
 		{Name: "api-fixer-2", Lead: "api-lead", Status: StatusDown, Last: at(2)},
 		{Name: "api-builder-1", Lead: "api-lead", Status: StatusOff},
-		{Name: "ops-fixer-1", Lead: "hub", Status: StatusOff, Last: at(40)},
+		{Name: "ops-fixer-1", Lead: "hub", Status: StatusOff, Last: at(40), Started: at(40)},
 		{Name: "ops-fixer-2", Lead: "hub", Status: StatusHeld},
 		{Name: "ops-builder-2", Lead: "hub"},
 	}}
@@ -157,27 +157,27 @@ func TestTypingFilters(t *testing.T) {
 	}
 }
 
-// With no agent down, the Start screen opens on the agent whose newest call
-// is the latest; with none read, on the first row.
+// With no agent down, the Start screen opens on the agent last started, never
+// one only because its call is newer; with no start read, on the first row.
 //
-// What it costs when this fails: ↵ on opening starts an agent nobody was
-// last working with.
-func TestTheDefaultIsTheLatestWithNoneDown(t *testing.T) {
+// What it costs when this fails: ↵ on opening starts an agent the person did
+// not last start.
+func TestTheDefaultIsTheLastStartedWithNoneDown(t *testing.T) {
 	t.Parallel()
 	r := acmeRoster()
 	r.Members[9].Status = StatusOff
 	m, _ := startModel(r)
 	uitest.Run(uitest.ModelScreen(m), 80, 24, "enter")
 	if m.Picked() != "ops-fixer-1" {
-		t.Errorf("with none down the selection is on %q, not ops-fixer-1, the latest at work", m.Picked())
+		t.Errorf("with none down the selection is on %q, not ops-fixer-1, the last started", m.Picked())
 	}
 	for i := range r.Members {
-		r.Members[i].Last = nil
+		r.Members[i].Started = nil
 	}
 	m, _ = startModel(r)
 	uitest.Run(uitest.ModelScreen(m), 80, 24, "enter")
 	if m.Picked() != "web-lead" {
-		t.Errorf("with no call read the selection is on %q, not the first row", m.Picked())
+		t.Errorf("with no start read the selection is on %q, not the first row", m.Picked())
 	}
 }
 

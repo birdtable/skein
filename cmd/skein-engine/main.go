@@ -53,6 +53,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -179,7 +180,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	rows, own := &ownRows{}, withoutUnit(os.Environ())
 	wireSeams(rows, d.State, say)
 	work, answers := bounded(d, workers(d, skein, own, say), say), decide(getenv, skein)
-	var last func(fleet string) (spec.EngineRound, bool) // nil with a worker process a fleet, which tells its rounds at the door
+	work.Grace = loop.PlantedLimit(getenv(loop.PlantedFaultEnv), work.Grace) // a test's planted hang names its own
+	var last func(fleet string) (spec.EngineRound, bool)                     // nil with a worker process a fleet, which tells its rounds at the door
 	listed := processes
 	on, err := runsLoops(getenv)
 	if err != nil {

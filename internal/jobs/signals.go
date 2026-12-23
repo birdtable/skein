@@ -34,11 +34,12 @@ type Signals struct {
 }
 
 // noBlock is why a run is open on a system skein has no block for.
-const noBlock = "skein confines a job's signals on macOS only"
+const noBlock = "skein confines a job's signals on macOS and Linux only"
 
 // SignalsOf is how a run of the job named name is held by b, nil on a system
-// with no block, where the run is open. The error, which matches
-// ErrNotConfined, is a block that can't be set here.
+// with no block, where the run is open, as it is on a host that gives none
+// (spec.ErrNoBlockHere). The error, which matches ErrNotConfined, is a block
+// that can't be set here.
 func SignalsOf(name string, j machine.Job, b kspec.SignalBlock) (*Signals, error) {
 	s := &Signals{job: name}
 	switch {
@@ -49,7 +50,11 @@ func SignalsOf(name string, j machine.Job, b kspec.SignalBlock) (*Signals, error
 		s.Open = noBlock
 		return s, nil
 	}
-	if err := b.Check(); err != nil {
+	switch err := b.Check(); {
+	case errors.Is(err, kspec.ErrNoBlockHere):
+		s.Open = err.Error()
+		return s, nil
+	case err != nil:
 		return nil, s.refused(err.Error())
 	}
 	s.block = b
@@ -91,14 +96,14 @@ func (s *Signals) run(ctx context.Context, host kspec.JobHost, run Run, dir stri
 	case !errors.Is(unread, fs.ErrNotExist):
 		return code, errors.Join(err, fmt.Errorf("whether the command ran is unread: %w", unread))
 	case code != 0:
-		say(confinedNote)
+		say(confinedNote + s.block.Refuses())
 	}
 	return code, err
 }
 
 // confinedNote is skein job's line after a red run behind the block, for a
 // command that failed because of it.
-const confinedNote = "this run could signal only its own processes. If that is why it failed: a signal to any other process is refused, and so is a program that starts a sandbox of its own or runs as another user (ps)"
+const confinedNote = "this run could signal only its own processes. If that is why it failed: a signal to any other process is refused, and so is a program that "
 
 // openNote is skein job's line for a run that may signal any process.
 func openNote(why string) string {
@@ -127,13 +132,16 @@ func OutsideJobs(js map[string]machine.Job) []string {
 }
 
 // BlockWarning is doctor's line where b can't be set, so that skein job
-// refuses every job that has not set signals_outside: "" where it can, and
-// where the system has none.
+// refuses every job that has not set signals_outside, or where the host gives
+// no block and jobs run unheld: "" where it can, and where the system has none.
 func BlockWarning(b kspec.SignalBlock) string {
 	if b == nil {
 		return ""
 	}
-	if err := b.Check(); err != nil {
+	switch err := b.Check(); {
+	case errors.Is(err, kspec.ErrNoBlockHere):
+		return "skein job does not keep a command's signals to its own processes here: " + err.Error()
+	case err != nil:
 		return "skein job refuses every job without signals_outside = true: it can't keep a command's signals to its own processes: " + err.Error()
 	}
 	return ""

@@ -62,12 +62,12 @@ func TestTheTimesNeitherMakeNorBreakAProof(t *testing.T) {
 		if !ok {
 			t.Fatalf("not a verdict: %q", note)
 		}
-		if _, ok := ProvenTree([]Verdict{v}, tree); !ok {
+		if _, ok := ProvenTree([]Verdict{v}, tree, owed()); !ok {
 			t.Errorf("%q does not prove its tree", note)
 		}
 	}
 	v, _ := ParseVerdict("E2E (box): proven acme#1 at abcdef1 — tree " + tree + ": go=71 race=118 accept=80 lint=30 load=9")
-	if _, ok := ProvenTree([]Verdict{v}, tree); ok {
+	if _, ok := ProvenTree([]Verdict{v}, tree, owed()); ok {
 		t.Errorf("a line short of fuzz proves its tree because it gives times")
 	}
 }

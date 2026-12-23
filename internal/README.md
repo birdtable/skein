@@ -63,6 +63,8 @@ If you're looking for something, start here.
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
+    kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
+                 folder: the forge asks nothing before it, status and doctor say it (B-732)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
     kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
@@ -194,7 +196,7 @@ same session.
     adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),
                  on kernel/spec's launcher types
     adapters/signalblock/  spec.SignalBlock: the step that keeps a job's command from signalling a
-                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS alone
+                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS and Linux
     adapters/service/   spec.Service: the watch as a login service through
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the

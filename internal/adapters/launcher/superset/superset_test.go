@@ -91,7 +91,7 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 	for _, want := range []string{
 		"projects list --local --json",
 		"workspaces create --local --project a0000000-0000-4000-8000-000000000001 --name acme-builder-2 --tag skein:acme --checkout local --json",
-		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env -u CLAUDE_CONFIG_DIR -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_DATA_HOME PATH=/opt/bin:/usr/bin SKEIN_AGENT=builder-2 SKEIN_PROJECT=acme XDG_STATE_HOME=/s sh ",
+		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env -u CLAUDE_CONFIG_DIR -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_DATA_HOME PATH=/opt/bin:/usr/bin SKEIN_AGENT=builder-2 SKEIN_PROJECT=acme XDG_STATE_HOME=/s sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
 	} {
 		if !strings.Contains(c, want) {
 			t.Errorf("no %q in:\n%s", want, c)
@@ -421,7 +421,7 @@ func TestSupersetsLineCarriesSkeinsEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "exec env -u CLAUDE_CONFIG_DIR -u PARADEV_PANE_ID -u PARADEV_TAB_ID -u PARADEV_TERMINAL_ID -u SUPERSET_PANE_ID -u SUPERSET_TAB_ID -u SUPERSET_TERMINAL_ID -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME 'PATH=/a b/bin' SKEIN_AGENT=hub XDG_DATA_HOME=/d claude --name hub"
+	want := "exec env -u CLAUDE_CONFIG_DIR -u PARADEV_PANE_ID -u PARADEV_TAB_ID -u PARADEV_TERMINAL_ID -u SUPERSET_PANE_ID -u SUPERSET_TAB_ID -u SUPERSET_TERMINAL_ID -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME 'PATH=/a b/bin' SKEIN_AGENT=hub XDG_DATA_HOME=/d sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --name hub"
 	if got != want {
 		t.Errorf("line:\n%s\nwant:\n%s", got, want)
 	}

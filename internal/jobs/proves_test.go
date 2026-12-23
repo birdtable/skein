@@ -42,14 +42,14 @@ func TestARunProvesATierOnlyAsOneCommandItsPatternsName(t *testing.T) {
 }
 
 // A command that proves a tier is never a quick run, whatever its job's
-// quick_packages: a quick run takes no slot and keeps no run, so it would
+// quick rules: a quick run takes no slot and keeps no run, so it would
 // prove nothing and run again on a proven tree.
 //
 // What it costs when this fails: a go test a job names as a tier's proof
 // runs free of the job history, and every push of its tree runs it again.
 func TestAProvingCommandIsNeverQuick(t *testing.T) {
 	t.Parallel()
-	j := machine.Job{Slots: 1, QuickPackages: 3, Proves: map[string][]string{"unit": {"Bash(go test ./internal/a)"}}}
+	j := machine.Job{Slots: 1, Quick: []string{"Bash(go test *)"}, Proves: map[string][]string{"unit": {"Bash(go test ./internal/a)"}}}
 	if Quick(j, []string{"go", "test", "./internal/a"}) {
 		t.Error("a proving go test ran as a quick run")
 	}

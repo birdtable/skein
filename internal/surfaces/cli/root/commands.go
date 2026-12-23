@@ -618,7 +618,8 @@ func logCmd() *cobra.Command {
   skein {log} now "<what you are doing>" --apply`),
 		Args: cobra.NoArgs,
 	}
-	c.AddCommand(withApply(&cobra.Command{
+	var lineFile string
+	now := withApply(&cobra.Command{
 		Use:   names.Now + " <text>",
 		Short: "Write your NOW line in your team's run log",
 		Long: names.Expand(`Writes one line, NOW (<you>): <HH:MM>Z <text>, as the last line of today's
@@ -633,13 +634,27 @@ fleet's next worker writes it, so don't send it again.
 
 Without --apply it says the line and the file and writes nothing.
 
+A line that holds what looks like a secret is refused. --body-file (- for
+stdin) takes the line from a file, for words about a command: a harness's
+deny rule reads the command line, and a line that only names a forbidden
+command is refused there. It runs nothing and is no way to run one. The
+line's text is then not said back, and the same limits hold.
+
   skein {log} now "picked up the stand-down fix; PR next"
-  skein {log} now "proved tree 3f2a9c1" --apply`),
-		Args: cobra.MinimumNArgs(1),
-		RunE: func(c *cobra.Command, a []string) error {
-			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " ")}))
+  skein {log} now "proved tree 3f2a9c1" --apply
+  skein {log} now --body-file line.txt --apply`),
+		Args: func(c *cobra.Command, a []string) error {
+			if lineFile != "" {
+				return cobra.NoArgs(c, a)
+			}
+			return cobra.MinimumNArgs(1)(c, a)
 		},
-	}, "Write it (default: say what would be written)"))
+		RunE: func(c *cobra.Command, a []string) error {
+			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " "), BodyFile: lineFile}))
+		},
+	}, "Write it (default: say what would be written)")
+	now.Flags().StringVar(&lineFile, "body-file", "", "The line from this file, - for stdin, so its words are not in the command")
+	c.AddCommand(now)
 	return c
 }
 

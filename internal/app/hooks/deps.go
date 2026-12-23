@@ -92,6 +92,9 @@ type Deps struct {
 	Watchers []Watcher
 	// Record appends to the spool under d, the run's Dirs.
 	Record func(d paths.Dirs, e event.Event) error
+	// RecordEnd keeps the end of a turn whose ask got no answer, one file a
+	// session; nil keeps it as Record does.
+	RecordEnd func(d paths.Dirs, e event.Event) error
 	// Bind writes the binding, and Bound reads the one there.
 	Bind  func(d paths.Dirs, b bound.Binding) error
 	Bound func(d paths.Dirs, project, agent string) (bound.Binding, error)

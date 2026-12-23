@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
+
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -228,16 +230,10 @@ func TestTheHooksFolderIsGitsOwnAndAHookIsNeverRun(t *testing.T) {
 
 // A hook that cannot be read is said, not assumed fine.
 func TestAHookThatCannotBeReadIsSaidAndNotAssumedFine(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root reads every file")
-	}
 	dir := hookRepo(t)
+	// a link to itself: no system and no account reads it, root neither
 	p := filepath.Join(dir, ".git", "hooks", "pre-commit")
-	write(t, p, "#!/bin/sh\nexit 1\n", 0o755)
-	if err := os.Chmod(p, 0o000); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(p, 0o755) })
+	testkit.Link(t, p, p)
 	h, err := ReadHooks(context.Background(), "", dir)
 	if err != nil {
 		t.Fatal(err)

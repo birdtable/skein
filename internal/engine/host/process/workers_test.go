@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,20 +59,45 @@ func (s *told) count(part string) int {
 }
 
 // until waits for ok, read again at each line told, failing t with what
-// was told after a minute.
+// was told after a minute. The signal of the next line is taken before ok is
+// read, so a line told while ok reads wakes it: taken after, it is the signal
+// of the line after that one.
 func (s *told) until(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	deadline := time.After(time.Minute)
-	for !ok() {
+	for {
 		s.mu.Lock()
 		next := s.changed
 		s.mu.Unlock()
+		if ok() {
+			return
+		}
 		select {
 		case <-next:
 		case <-deadline:
 			t.Fatalf("%s did not come within a minute; told:\n%s", what, s)
 		}
 	}
+}
+
+// A line told after until reads what it waits for, and before it waits,
+// wakes it to read again.
+//
+// What it costs when this fails: a test of the workers waits its whole
+// minute and fails for a line it was not woken by (a fleet held, and nothing
+// told after), though the workers did right.
+func TestToldUntilWakesForALineToldWhileItReads(t *testing.T) {
+	t.Parallel()
+	s := newTold()
+	reads := 0
+	s.until(t, "the read after a line told while it read", func() bool {
+		reads++
+		if reads == 1 {
+			s.say("told after the read, before the wait")
+			return false
+		}
+		return true
+	})
 }
 
 // engine runs an engine with c in a short folder of its own until the
@@ -308,6 +335,57 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 	if a, b := starts("acme"), starts("tidy"); a != 4 || b != 1 {
 		t.Errorf("acme's worker started %d times and tidy's %d, want 4 and 1:\n%s", a, b, s)
 	}
+}
+
+// A fleet nobody handed over that is sent a Command a minute, each from a
+// shell of its own, has the worker its first Command started, for as long as
+// they come: the workers are read again after each, and none is started or
+// ended.
+//
+// What it costs when this fails: each Command of such a fleet starts a
+// worker, seconds of the machine each, and ends the one still at the last.
+func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
+	t.Parallel()
+	dir, tidy := isolate.TempDir(t), roster(t, "tidy.toml")
+	var minutes atomic.Int64
+	began := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	fl := NewFleets(func() time.Time { return began.Add(time.Duration(minutes.Load()) * time.Minute) })
+	s, list := newTold(), readList{&heldList{}, make(chan struct{}, 1)}
+	ctx, stop := context.WithCancel(t.Context())
+	ended := runWorkers(ctx, Config{List: list, Workers: spec.Workers{
+		Program: fake.Program(t, dir, "worker", fake.Sleep(time.Hour)),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Every:   10 * time.Millisecond, Again: 10 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+	}}, fl, func(string, string) {})
+	t.Cleanup(func() {
+		stop()
+		if err := <-ended; err != nil {
+			t.Errorf("the workers' end: %v", err)
+		}
+	})
+	one := func(when string) {
+		t.Helper()
+		if starts, ends := s.count("tidy's worker starts"), s.count("its worker ends"); starts > 1 || ends != 0 {
+			t.Fatalf("%s: %d workers started and %d ended, want one started:\n%s", when, starts, ends, s)
+		}
+	}
+	for minute := range 15 {
+		minutes.Store(int64(minute))
+		if err := fl.Reach("tidy", tidy, map[string]string{"SHELL_OF": strconv.Itoa(minute)}); err != nil {
+			t.Fatalf("minute %d: %v", minute, err)
+		}
+		for range 3 { // the reading told before the Command, one after it, and that one matched
+			select {
+			case <-list.read:
+			case <-time.After(time.Minute):
+				t.Fatalf("minute %d: the list was not read within a minute", minute)
+			}
+			one("minute " + strconv.Itoa(minute))
+		}
+	}
+	s.until(t, "tidy's worker", func() bool { return s.count("tidy's worker starts") > 0 })
+	one("after the last")
 }
 
 // The workers are matched to the fleets as each is owned and let go, with

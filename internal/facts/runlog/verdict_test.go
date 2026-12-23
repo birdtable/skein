@@ -171,14 +171,14 @@ func TestAFailedLineRevokesItsTreeWhereverItIs(t *testing.T) {
 		{"a failure of another tree", []string{other, proof}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, ok := ProvenTree(vsOf(strings.Join(c.lines, "\n"), "docs/runs/2026-11-01.md"), tree); ok != c.want {
+			if _, ok := ProvenTree(vsOf(strings.Join(c.lines, "\n"), "docs/runs/2026-11-01.md"), tree, owed()); ok != c.want {
 				t.Errorf("ProvenTree = %v, want %v", ok, c.want)
 			}
 		})
 	}
 	// across files: a failure in another day's file revokes the tree too
 	vs := append(vsOf(proof, "docs/runs/2026-11-02.md"), vsOf(failed, "docs/runs/2026-11-01.md")...)
-	if _, ok := ProvenTree(vs, tree); ok {
+	if _, ok := ProvenTree(vs, tree, owed()); ok {
 		t.Error("a failure in another run-log file did not revoke the tree")
 	}
 }
@@ -210,7 +210,7 @@ func TestTheLinuxFormRefusesOnlyALeadingRefusalOrAFailedCount(t *testing.T) {
 		{"go, race, accept, lint", false},
 	} {
 		line := "E2E (e2e): proven #68 at 1111111 — tree 1a1a1a1: " + c.note
-		if _, ok := ProvenTree(vsOf(line, "docs/runs/2026-11-01.md"), "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"); ok != c.proof {
+		if _, ok := ProvenTree(vsOf(line, "docs/runs/2026-11-01.md"), "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", owed()); ok != c.proof {
 			t.Errorf("%q proves its tree: %v, want %v", c.note, ok, c.proof)
 		}
 	}

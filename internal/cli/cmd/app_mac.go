@@ -52,13 +52,16 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 			return r
 		}
 		readAtLogin(ctx, &got)
-		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, now)
+		countFleets(ctx, s.d, &got)
+		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, s.eventsWaiting(), s.engineLog(ctx), now)
 	case tui.EngineNeverRan, tui.EngineDown:
 		// what needs it, and so whether that is a fault, the app says
 		r.Down = true
+		r.Page = &tui.MacPage{Lines: []tui.MacLine{{}}}
 		if !unitInstalled(ctx) {
-			r.Page = &tui.MacPage{Lines: []tui.MacLine{{}, {Text: "Start at login   off · it stops by itself when nothing needs it"}}}
+			r.Page.Lines = append(r.Page.Lines, tui.MacLine{Text: "Start at login   off · it stops by itself when nothing needs it"})
 		}
+		r.Page.Lines = append(r.Page.Lines, logLine(s.engineLog(ctx)))
 	case tui.EngineOther:
 		r.Text = "runs another version · skein engine restart"
 	case tui.EngineUnread:
@@ -76,13 +79,16 @@ func clockWords(at, now time.Time) string {
 	return at.Format("2 Jan 15:04")
 }
 
-// enginePage is what Engine opens: how it started and what keeps it up, the
-// fleets it keeps, when it was last down, whether it starts at login, off
-// being no fault, the row that stops it, and the jobs it does for itself, which take no job slot. A
-// row it gave no answer for is left out.
-func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
+// enginePage is what Engine opens: how it started and what keeps it up, each
+// fleet's count line, the events that wait, when it was last down, whether it starts at login, off
+// being no fault, its log, the rows that restart and stop it, and the jobs it does for itself, which take no job slot. A
+// row it gave no answer for is left out. While it takes in what was kept as it was down, that is said first.
+func enginePage(got engine.Looked, waits eventsWaiting, log *tui.MacPage, now time.Time) *tui.MacPage {
 	run := got.Run()
-	lines := []tui.MacLine{{Start: true}}
+	lines, edge := []tui.MacLine{{Start: true}}, "running since "+clockWords(run.StartedAt, now)
+	if says := waits.catchingUp(run, now); says != "" {
+		lines, edge = append(lines, tui.MacLine{Text: says}, tui.MacLine{}), "catching up"
+	}
 	row := func(name, says string) {
 		lines = append(lines, tui.MacLine{Text: fmt.Sprintf("%-17s%s", name, says)})
 	}
@@ -97,15 +103,12 @@ func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
 	case run.NeededBy != "":
 		row("Stays up because", run.NeededBy)
 	}
-	var kept []string
+	label := "Fleets"
 	for _, f := range got.Fleets {
-		if f.Kept {
-			kept = append(kept, f.Name)
-		}
+		row(label, f.Name+"  "+f.Says())
+		label = ""
 	}
-	if len(kept) > 0 {
-		row("Fleets", strings.Join(kept, ", "))
-	}
+	row("Events waiting", waits.says(now))
 	if g := run.Gap; g != nil {
 		row("Last down", clockWords(g.From, now)+"–"+clockWords(g.To, now)+", "+agoWords(g.To.Sub(g.From)))
 	}
@@ -119,14 +122,14 @@ func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
 	for _, u := range got.Unread {
 		lines = append(lines, tui.MacLine{Text: "unread: " + account.Pathless(errors.New(u)), Dim: true})
 	}
-	lines = append(lines, tui.MacLine{}, tui.MacLine{Text: fmt.Sprintf("%-17s", "Stop"), Stop: true})
+	lines = append(lines, tui.MacLine{}, logLine(log), tui.MacLine{Text: fmt.Sprintf("%-17s", "Restart"), Restart: true}, tui.MacLine{Text: fmt.Sprintf("%-17s", "Stop"), Stop: true})
 	if len(got.Jobs) > 0 {
 		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "Its own jobs, which take no job slot", Head: true})
 		for _, j := range got.Jobs {
 			lines = append(lines, tui.MacLine{Text: ownJobName(j.Name) + "   " + ownJobWords(j, now), Dim: j.Unread != ""})
 		}
 	}
-	return &tui.MacPage{Edge: "running since " + clockWords(run.StartedAt, now), Lines: lines, Typed: names.Tool + " " + names.Engine}
+	return &tui.MacPage{Edge: edge, Lines: lines, Typed: names.Tool + " " + names.Engine}
 }
 
 // ownJobName is one of the Engine's own jobs in plain words, "writer acme" as
@@ -440,7 +443,7 @@ func modeLines(fleets []modeFleet) []tui.MacLine {
 			lines = append(lines, tui.MacLine{Text: f.name + "   unread: " + f.unread, Dim: true})
 		}
 	}
-	return append(lines, tui.MacLine{Text: "permission_mode in a fleet's files sets it. An agent's next start takes it.", Dim: true})
+	return append(lines, tui.MacLine{Text: "Whether agents ask before they act. Set permission_mode in the fleet's files; an agent's next start takes it.", Dim: true})
 }
 
 // floorRow is who puts the policy floor in place, and its page: what it holds
@@ -484,7 +487,11 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 func (s *appSource) policyRows() []tui.MacRow {
 	ps, err := s.projects()
 	if err != nil {
-		return []tui.MacRow{{Name: "Policy floor", Unread: cause(err)}, {Name: "Permissions", Unread: cause(err)}}
+		why := cause(err)
+		if errors.Is(err, spec.ErrEngineDown) {
+			why = engineOff
+		}
+		return []tui.MacRow{{Name: "Policy floor", Unread: why}, {Name: "Permissions", Unread: why}}
 	}
 	fleets := s.modes(ps)
 	bypass := 0

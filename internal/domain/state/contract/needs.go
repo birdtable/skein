@@ -8,6 +8,7 @@ package contract
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -161,4 +162,28 @@ func Tally(agents []Seen, engineDown bool) Count {
 		c.NeedsYou++
 	}
 	return c
+}
+
+// Line is c in a person's words, a part at zero left out: "6 running (2 need
+// you) · 10 queued · 11 off · 1 down". "nothing running" stands for none
+// running where nothing needs a person and nothing is unread.
+func (c Count) Line() string {
+	s := strconv.Itoa(c.Running) + " running"
+	switch {
+	case c.Running == 0 && c.NeedsYou == 0 && c.Unread == 0:
+		s = "nothing running"
+	case c.NeedsYou == 1:
+		s += " (1 needs you)"
+	case c.NeedsYou > 1:
+		s += " (" + strconv.Itoa(c.NeedsYou) + " need you)"
+	}
+	for _, part := range []struct {
+		n    int
+		word string
+	}{{c.Queued, "queued"}, {c.Off, "off"}, {c.Down, "down"}, {c.Unread, "unread"}} {
+		if part.n > 0 {
+			s += " · " + strconv.Itoa(part.n) + " " + part.word
+		}
+	}
+	return s
 }

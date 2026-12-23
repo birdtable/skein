@@ -140,12 +140,14 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 
 // homeArgv is argv run through env -u where env sets no config home, so a
 // remote tmux server begun with CLAUDE_CONFIG_DIR does not hand it on (the
-// tmux launcher's homeArgv, G-093).
+// tmux launcher's homeArgv, G-093), and narrowed, since the session's umask is
+// that server's too.
 func homeArgv(env map[string]string, argv []string) []string {
+	run := spec.Narrowed(argv)
 	if _, set := env[spec.ConfigDirVar]; set || len(argv) == 0 {
-		return argv
+		return run
 	}
-	return append([]string{"env", "-u", spec.ConfigDirVar}, argv...)
+	return append([]string{"env", "-u", spec.ConfigDirVar}, run...)
 }
 
 // Resume is not tmux's: a resume is a new start.

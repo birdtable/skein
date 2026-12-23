@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -133,6 +134,22 @@ type HookReading struct {
 	TurnWhy    string
 	Background int
 	Asked      time.Time
+	// Refused is the refused call that turn ended on, nil for none.
+	Refused *spec.RefusedCall
+}
+
+// RefusedNote says the session's last call was refused, "" where it was not
+// or a tool has run since the turn that ended on it.
+func (h *HookReading) RefusedNote() string {
+	if h == nil || h.Refused == nil || h.Turn != HookTurnEnd || h.Tool.After(h.TurnAt) {
+		return ""
+	}
+	return "its last call was refused, " + RefusedWords(*h.Refused)
+}
+
+// RefusedWords is when a call was refused, its tool and its rule.
+func RefusedWords(r spec.RefusedCall) string {
+	return r.At.UTC().Format("15:04Z") + " (" + r.Tool + "; " + cmp.Or(r.Rule, "rule not known") + ")"
 }
 
 // BackgroundReach is how long after a session's last event a turn's end

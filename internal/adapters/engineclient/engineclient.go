@@ -526,7 +526,8 @@ func refusal(resp *http.Response, method, path string) error {
 		if mismatched(resp, r) {
 			return fmt.Errorf("%w: %w", spec.ErrEngineNoWorker, doorMismatch(r.Error))
 		}
-		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
+		// the engine's own words open with the error's: said once
+		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, strings.TrimPrefix(r.Error, spec.ErrEngineNoWorker.Error()+": "))
 	case mismatched(resp, r):
 		return doorMismatch(r.Error)
 	}

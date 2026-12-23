@@ -66,6 +66,8 @@ type Model struct {
 	macSel        string   // the row of This computer selected, by name
 	macPage       string   // the row whose page is open, "" for the rows
 	macTop        int      // how many lines of that page are scrolled past
+	macSub        string   // the page opened from that page, "" for none
+	macPick       string   // what is chosen on that page, "" for its first
 	macOpening    int      // counts the times This computer was opened
 	rosterSrc     RosterSource
 	roster        Roster      // the Start screen's fleet, as read
@@ -210,8 +212,15 @@ func (m *Model) openFleet(name string) {
 // back is Fleets, the selection on the fleet that was on show; from a page of
 // This computer it is This computer, on the row that opened it.
 func (m *Model) back() {
+	if m.screen == ScreenMac && m.macSub != "" {
+		m.macPick, m.macSub, m.macTop = m.macSub, "", 0
+		return
+	}
 	if m.screen == ScreenMac && m.macPage != "" {
 		m.macSel, m.macPage = m.macPage, ""
+		if m.engine.reads != "" && !m.engine.doing {
+			m.engine = engineStart{} // said once
+		}
 		return
 	}
 	m.sawRun()

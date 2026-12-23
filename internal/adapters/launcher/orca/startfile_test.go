@@ -130,7 +130,7 @@ const helperArg = "start-file-helper"
 // would take the markers away.
 func helperProgram(args []string) int {
 	var saw []string
-	for _, kv := range os.Environ() {
+	for _, kv := range os.Environ() { // not a child's environment
 		for _, p := range []string{spec.EnvPrefix, orcaPrefix, spec.ConfigDirVar, spec.PluginDirsVar} {
 			if strings.HasPrefix(kv, p) {
 				saw = append(saw, kv)

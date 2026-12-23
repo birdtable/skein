@@ -1,5 +1,3 @@
-//go:build machine
-
 package tui
 
 import (
@@ -58,10 +56,10 @@ func TestPtyLeavesTheTerminalAsFound(t *testing.T) {
 	t.Parallel()
 	sh, err := exec.LookPath("sh")
 	if err != nil {
-		t.Skip("no sh to run the app in: ", err)
+		t.Skip("no sh to run the app in: ", err) //nolint:forbidigo // tests.admission.5: the case reads the terminal through a shell, which a system may not have
 	}
 	if _, err := exec.LookPath("stty"); err != nil {
-		t.Skip("no stty to read the terminal with: ", err)
+		t.Skip("no stty to read the terminal with: ", err) //nolint:forbidigo // tests.admission.5: stty is what reads the terminal the app left
 	}
 	for _, c := range []struct {
 		name, quit string
@@ -100,6 +98,9 @@ func TestPtyLeavesTheTerminalAsFound(t *testing.T) {
 			s, ok := p.WaitFor(20*time.Second, screenHas("SKEIN-END"))
 			if !ok {
 				t.Fatalf("the shell did not get the terminal back:\n%s", s)
+			}
+			if c.signal && strings.Contains(p.Scrollback()+p.Screen(), noSignal) {
+				t.Skip("this system sends a process no interrupt:\n", s) //nolint:forbidigo // tests.admission.5: Windows sends a process no interrupt, so there is none to restore the terminal after
 			}
 			if code := p.Wait(); code != 0 {
 				t.Fatalf("the shell ended %d, want 0:\n%s", code, s)
