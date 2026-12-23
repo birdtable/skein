@@ -8,6 +8,8 @@ import (
 
 	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The socket a killed engine left is replaced by a door whose caller is
@@ -44,7 +46,7 @@ func TestOnlyADoorAloneReplacesALeftSocket(t *testing.T) {
 			}
 			want := tc.opens
 			var before os.FileInfo
-			if listen.IsPipe(addr) {
+			if spec.IsPipe(addr) {
 				want = tc.pipesOpens
 				if tc.live {
 					first, err := Open(t.Context(), folder, &keeper{})

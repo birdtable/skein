@@ -164,7 +164,7 @@ func open(ctx context.Context, folder string, k Keeper, me string, options ...Op
 	// A pipe has no mode, and goes when its process does: go-socket gives it to
 	// this account alone as it is made, and refuses either option for one.
 	var opts []listen.ListenOption
-	if !listen.IsPipe(addr) {
+	if !spec.IsPipe(addr) {
 		opts = append(opts, listen.SocketMode(Mode))
 		if s.alone {
 			opts = append(opts, listen.ReplaceEvenIfBusy())

@@ -77,7 +77,7 @@ func piped(t *testing.T, state string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return listen.IsPipe(addr)
+	return spec.IsPipe(addr)
 }
 
 // stateFolder is a state folder of the test's own, 0700 as skein's is,

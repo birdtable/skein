@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/appdirs"
-	"github.com/birdtable/go-socket/listen"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -86,7 +85,7 @@ func foldersIn(t *testing.T, env map[string]string) paths.Dirs {
 // door's name alone, and its log says so.
 func aPipe(t *testing.T, addr string) bool {
 	t.Helper()
-	if !listen.IsPipe(addr) {
+	if !spec.IsPipe(addr) {
 		return false
 	}
 	if !strings.Contains(addr, `\`+door.Name+"-") {

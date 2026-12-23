@@ -290,6 +290,7 @@
 1 internal/kernel/spec/contract/runtime_test.go
 11 internal/kernel/spec/contract/simple_test.go
 2 internal/kernel/spec/enginehook_test.go
+6 internal/kernel/spec/localaddr_test.go
 1 internal/kernel/spec/runtime_standin_test.go
 2 internal/kernel/spec/runtime_test.go
 3 internal/kernel/spec/slots_sat_test.go
