@@ -61,7 +61,7 @@ members:
   - {id: secrets-history, tier: release, kind: scan, run: secrets-history, cost: 30, os: [darwin, linux, windows], net: false}
   # The install smoke: the snapshot archive for this system, run in a fresh home.
   - {id: smoke-install, tier: release, kind: tests, run: smoke-install, cost: 150, weight: 2, os: [darwin, linux], net: false}
-  - {id: licences, tier: release, kind: supply, run: licences, cost: 60, os: [darwin, linux], net: true}
+  - {id: licences, tier: release, kind: supply, run: licences, cost: 60, os: [darwin, linux, windows], net: true}
   # on-demand: no hook runs these.
   # A proof's own runs: go test over every package, and the race on three packages, which
   # proof-go and proof-mac run.

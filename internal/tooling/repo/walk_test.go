@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A file of the repository as the tests read it: its content and mode.
@@ -153,6 +155,23 @@ func filesIn(t *testing.T, want func(rel string) bool) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// indexModes is each file below dir in git's index with the mode git keeps for it (100755 for one
+// that can be run), which a checkout on Windows has no bit to show.
+func indexModes(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out, code := isolate.Exec(t, filepath.Join("..", "..", ".."), nil, "", "git", "ls-files", "--stage", "--", dir)
+	if code != 0 {
+		t.Fatalf("git ls-files --stage %s: exit %d\n%s", dir, code, out)
+	}
+	modes := map[string]string{}
+	for line := range strings.Lines(out) {
+		if what, name, ok := strings.Cut(strings.TrimSpace(line), "\t"); ok {
+			modes[name], _, _ = strings.Cut(what, " ")
+		}
+	}
+	return modes
 }
 
 // A new test that walks the tree again, or lists it, is the second read this
