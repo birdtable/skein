@@ -804,7 +804,7 @@ each run with waited_s and ran_s.
 			return withDirs(func(d paths.Dirs) int { return cmd.JobHistory(c.Context(), d, o) })
 		},
 	}
-	c.Flags().DurationVar(&o.Since, "since", 0, "Only the runs started within this time, such as 24h")
+	c.Flags().StringVar(&o.Since, "since", "", "Only the runs started since then: 18:00, 24h, or a date and time (default: every run kept)")
 	c.Flags().StringVar(&o.Agent, "agent", "", "Only this agent's runs")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the runs in the machine-readable form")
 	return c

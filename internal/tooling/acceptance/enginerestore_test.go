@@ -25,7 +25,7 @@ import (
 // one gap line on its ledger's chain, which verify holds whole; data says
 // each database and its backup; data restore --yes takes an older backup only
 // by its name; data export --to writes the fleet's tables to a folder
-// elsewhere; and restore --machine puts the machine's back.
+// elsewhere; and restore --machine-db puts the machine's back.
 //
 // What it costs when this fails: every part of backup and restore passes its
 // own test, and the day a database is lost there is no command that brings
@@ -124,7 +124,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		t.Errorf("the export's manifest in %s: %v, %v; want one", out, made, err)
 	}
 
-	says("restore --machine by name", run("data", "restore", "--machine", "--backup", filepath.Base(machine), "--yes"), "the replaced database is kept at ", "restored the machine's database")
+	says("restore --machine-db by name", run("data", "restore", "--machine-db", "--backup", filepath.Base(machine), "--yes"), "the replaced database is kept at ", "restored the machine's database")
 	enginetest.Stop(t, env)
 }
 

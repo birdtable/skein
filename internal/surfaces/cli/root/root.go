@@ -589,7 +589,7 @@ func rosterless(c *cobra.Command) bool {
 	case names.Init, names.Forget, names.Fleet, names.Fleets, names.Forge, names.Confine, names.Backup, names.Data, names.Version, "help", "completion":
 		return true
 	case names.Restore:
-		return given("machine") || given(flagFleet)
+		return given("machine-db") || given(flagFleet)
 	case names.Export:
 		return given(flagFleet)
 	case names.Proven:

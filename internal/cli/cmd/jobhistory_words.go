@@ -54,8 +54,8 @@ func sinceWords(o JobHistoryOptions) string {
 	if o.Agent != "" {
 		w += " of " + o.Agent
 	}
-	if o.Since > 0 {
-		w += " in the last " + o.Since.String()
+	if o.Since != "" {
+		w += " since " + o.Since
 	}
 	return w
 }

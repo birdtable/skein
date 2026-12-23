@@ -432,7 +432,7 @@ func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
 		if !want {
 			continue // data restore would go on to wake an Engine
 		}
-		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
+		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine-db", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
 			t.Errorf("data restore --json %s: exit %d, want its --yes refused beside the plan's form\n%s", flag, code, errOut)
 		}
 	}

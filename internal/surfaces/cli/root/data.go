@@ -59,7 +59,7 @@ terminal and no --yes it exits 2. An agent's is refused.
 	}
 	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in (default: [backup] to in machine.toml)")
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup to restore, by its file's name (default: the newest)")
-	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
+	c.Flags().BoolVar(&o.Machine, "machine-db", false, "Restore the machine's own database, not the fleet's")
 	planJSON(c, &o.JSON)
 	c.PreRunE = func(c *cobra.Command, _ []string) error {
 		o.Yes, o.Preview = is(c, flagYes), is(c, flagDryRun)
