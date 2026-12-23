@@ -109,7 +109,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		return w
 	}
 	for _, p := range projects {
-		f := tui.Fleet{Name: p.Name, Here: s.here(p.File), Dir: tilde(s.d.Home, filepath.Dir(p.File))}
+		f := tui.Fleet{Name: p.Name, Here: s.here(p.File), Dir: tilde(s.d, filepath.Dir(p.File))}
 		if p.Formation != nil {
 			f.Names = p.Formation.AgentNames()
 			f.Agents = len(f.Names)
@@ -241,13 +241,11 @@ func realPath(p string) string {
 	return p
 }
 
-// tilde is dir as a person writes it: ~ for the home.
-func tilde(home, dir string) string {
+// tilde is dir as a person writes it, ~ and forward slashes under the home
+// on every system, "" for the folder the app is in.
+func tilde(d paths.Dirs, dir string) string {
 	if dir == "." {
 		return ""
 	}
-	if rel, err := filepath.Rel(home, dir); home != "" && err == nil && !strings.HasPrefix(rel, "..") {
-		return filepath.Join("~", rel)
-	}
-	return dir
+	return d.Tilde(dir)
 }

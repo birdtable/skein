@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,5 +59,22 @@ func TestTheStartScreenReadsTheLastStart(t *testing.T) {
 	}
 	if got, want := statusread.LastStart(s.starts("acme"), "hub"), at.Add(time.Hour); !got.Equal(want) {
 		t.Errorf("hub was last started %s, want %s", got, want)
+	}
+}
+
+// A fleet's folder reads as New fleet writes one, ~ and forward slashes on
+// every system, and Permissions says what permission_mode sets.
+//
+// What it costs when this fails: one folder is written two ways, or a person
+// is told to set a key and not what it does.
+func TestTheAppWritesFoldersAndPermissionsPlainly(t *testing.T) {
+	t.Parallel()
+	home := isolate.TempDir(t)
+	if got := tilde(paths.Dirs{Home: home}, filepath.Join(home, "fleets", "acme")); got != "~/fleets/acme" {
+		t.Errorf("acme's folder reads %q", got)
+	}
+	lines := modeLines(nil)
+	if got := lines[len(lines)-1].Text; !strings.HasPrefix(got, "Whether agents ask before they act. Set permission_mode") {
+		t.Errorf("Permissions ends on %q", got)
 	}
 }

@@ -112,7 +112,7 @@ func startIt(ctx context.Context, d paths.Dirs, tell teller) (spec.EngineStarted
 	if err != nil {
 		return spec.EngineStarted{}, err
 	}
-	tell.change("start %s  the Engine, which does not answer and has no %s to start it", program, unitWord())
+	tell.change("start %s  the Engine, which does not answer and has no login service to start it", program)
 	if RunEngine == nil || d.State == "" {
 		return spec.EngineStarted{}, errors.New("this skein can't start a program, or has no state folder")
 	}

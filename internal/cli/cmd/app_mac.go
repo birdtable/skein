@@ -437,7 +437,7 @@ func modeLines(fleets []modeFleet) []tui.MacLine {
 			lines = append(lines, tui.MacLine{Text: f.name + "   unread: " + f.unread, Dim: true})
 		}
 	}
-	return append(lines, tui.MacLine{Text: "permission_mode in a fleet's files sets it. An agent's next start takes it.", Dim: true})
+	return append(lines, tui.MacLine{Text: "Whether agents ask before they act. Set permission_mode in the fleet's files; an agent's next start takes it.", Dim: true})
 }
 
 // floorRow is who puts the policy floor in place, and its page: what it holds
@@ -481,7 +481,11 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 func (s *appSource) policyRows() []tui.MacRow {
 	ps, err := s.projects()
 	if err != nil {
-		return []tui.MacRow{{Name: "Policy floor", Unread: cause(err)}, {Name: "Permissions", Unread: cause(err)}}
+		why := cause(err)
+		if errors.Is(err, spec.ErrEngineDown) {
+			why = engineOff
+		}
+		return []tui.MacRow{{Name: "Policy floor", Unread: why}, {Name: "Permissions", Unread: why}}
 	}
 	fleets := s.modes(ps)
 	bypass := 0
