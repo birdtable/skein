@@ -8,7 +8,7 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: skein.toml:7: capp is not a key skein knows. Did you mean cap?
+warning: skein.toml:7: capp is not a key skein knows (expected a top-level key). Did you mean cap?
 warning: kinds/lead.toml:2: idle_timeout = never does not stop pausing: a start short of room can pause shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 2. misspelt key in a kind (kinds/builder.toml)
 exit 0
@@ -20,7 +20,7 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: kinds/builder.toml:1: modell is not a key skein knows. Did you mean model?
+warning: kinds/builder.toml:1: modell is not a key skein knows (expected a top-level key). Did you mean model?
 warning: kinds/lead.toml:2: idle_timeout = never does not stop pausing: a start short of room can pause shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 3. misspelt key in an agent (agents/web-builder.toml)
 exit 0
@@ -32,7 +32,7 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: agents/web-builder.toml:1: contxt is not a key skein knows. Did you mean context?
+warning: agents/web-builder.toml:1: contxt is not a key skein knows (expected a top-level key). Did you mean context?
 warning: kinds/lead.toml:2: idle_timeout = never does not stop pausing: a start short of room can pause shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 4. misspelt key in machine.toml (xdg/skein/machine.toml)
 exit 0
@@ -44,13 +44,13 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: machine.toml:3: capp is not a key skein knows. Did you mean cap?
+warning: machine.toml:3: capp is not a key skein knows (expected a top-level key). Did you mean cap?
 warning: kinds/lead.toml:2: idle_timeout = never does not stop pausing: a start short of room can pause shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 5. wrong type for an integer (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:6: cap: a string given for an integer
+error: $ROOT/skein.toml:6: cap is a string here, an integer was expected
 reason: failed · retry: no
 === 6. wrong type for a list (kinds/builder.toml)
 exit 1
@@ -59,7 +59,7 @@ acme   Engine down · counts unread
 picked by --file · this folder has no fleet
 
 --- stderr
-error: kinds/builder.toml:3: allow is a list of strings
+error: kinds/builder.toml:3: allow is a string here, a list of strings was expected
 reason: failed · retry: no
 === 7. wrong type for a duration (kinds/builder.toml)
 exit 1
@@ -80,19 +80,19 @@ ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
-warning: skein.toml:50: widgets is not a key skein knows. Did you mean budgets?
+warning: skein.toml:50: widgets is not a key skein knows (expected a top-level key). Did you mean budgets?
 warning: kinds/lead.toml:2: idle_timeout = never does not stop pausing: a start short of room can pause shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 9. a repeated agent (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:49: key hub is already defined
+error: $ROOT/skein.toml:49: key hub is already defined, and a key is set once
 reason: failed · retry: no
 === 10. a bad name (skein.toml)
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:49: agent name "Builder 3!" is not a name skein can give a session
+error: $ROOT/skein.toml:49: agent name "Builder 3!" is not a name skein can give a session: lower case letters, digits and -
 reason: failed · retry: no
 === 11. a missing file (no file)
 exit 1
@@ -106,4 +106,13 @@ exit 1
 --- stdout
 --- stderr
 error: skein.toml: 1049792 bytes, more than the 1048576 a config file may hold
+reason: failed · retry: no
+=== 13. a value out of range in machine.toml (xdg/skein/machine.toml)
+exit 1
+--- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
+--- stderr
+error: $ROOT/xdg/skein/machine.toml:17: store.keep_days is -1: a day or more is kept, or 0 for good
 reason: failed · retry: no

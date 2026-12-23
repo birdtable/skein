@@ -12,19 +12,18 @@ import (
 	acmeset "github.com/birdtable/skein/internal/tooling/fixtures"
 )
 
-// Twelve bad roster and machine files through skein fleet check, each made from
+// Thirteen bad roster and machine files through skein fleet check, each made from
 // the acme set by one change, and what a person reads back held as one
 // golden table, testdata/badroster/errors.golden: the exit code, stdout
 // less the banner and stderr, the case's temp folder written as $ROOT.
-// Today a bad key or value is told three ways (the formation's parse, the
-// config's load and machine.toml's parse); this pins the words, so a
-// change is seen as a diff of the table. A misspelt key outside the security class is a
+// A bad key or value is told one way in every file (domain/roster's
+// errors.go); this pins the words, so a change is seen as a diff of the
+// table. A misspelt key outside the security class is a
 // warning, and check passes it: the first four cases and the
 // unknown table show it.
 //
 // What it costs when this fails: an error a person reads changes words,
-// stream or exit code with no golden line moving, and the unification
-// changes more than it meant to.
+// stream or exit code with no golden line moving.
 func TestBadRosterErrors(t *testing.T) {
 	t.Parallel()
 	pad := "# " + strings.Repeat("x", 1<<20) + "\n"
@@ -49,6 +48,7 @@ func TestBadRosterErrors(t *testing.T) {
 		}},
 		{"a missing file", "", nil},
 		{"a file over the size cap", "skein.toml", func(s string) string { return pad + s }},
+		{"a value out of range in machine.toml", "xdg/skein/machine.toml", func(s string) string { return s + "\n[store]\nkeep_days = -1\n" }},
 	}
 	var table strings.Builder
 	for i, c := range cases {
