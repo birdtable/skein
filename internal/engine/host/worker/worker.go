@@ -147,8 +147,8 @@ func (c pool) within() time.Duration { return c.Grace + stuckWait(c.Grace) }
 // environment than the worker runs with (serves), or, where its worker is
 // held, kept now and not before or handed over again since. A worker that
 // ended is forgotten, so its fleet listed again has one again. Once ctx
-// has ended, no worker starts: a stop that came while match waited on a
-// worker's end has ended the others too, and fleets is the list from
+// has ended, no worker starts, and match waits on none: a stop that came
+// while it did has ended the others too, and fleets is the list from
 // before it. Each worker it starts tells done (start).
 func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet, done chan<- struct{}) {
 	listed := map[string]spec.Fleet{}
@@ -168,7 +168,11 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 				c.say("%s is off the list, or listed anew: its loop ends", name)
 			}
 			w.end()
-			<-w.done
+			select {
+			case <-w.done:
+			case <-ctx.Done():
+				return // endAll waits for it, and tells the stop so
+			}
 		}
 		c.ended(workers, name)
 	}
