@@ -81,7 +81,7 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | Command | What it does |
 |---|---|
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a project registered on this machine, one whose state is unread among them, and while a registered project's file does not open (`skein fleet remove` drops a project that is gone); an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--park-first` first parks each agent idle at its prompt, and one that can't be parked, a session its launcher doesn't hold among them, is named and stops nothing; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's worker is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file does not open (`skein fleet remove` drops a fleet that is gone); an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--park-first` first parks each agent idle at its prompt, and one that can't be parked, a session its launcher doesn't hold among them, is named and stops nothing; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's worker is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer |
 | `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
@@ -135,7 +135,7 @@ check. Only a person applies a restore.
 
 ## Which roster a command reads
 
-A command finds its roster from `--file`, `--fleet`, `SKEIN_FILE`, `SKEIN_FLEET`, the `skein.toml` in the current folder, or the one project skein
+A command finds its roster from `--file`, `--fleet`, `SKEIN_FILE`, `SKEIN_FLEET`, the `skein.toml` in the current folder, or the one fleet skein
 knows, in that order:
 
 ```bash
@@ -146,7 +146,7 @@ SKEIN_FLEET=acme skein agent pause builder-2 --apply
 Every session skein starts carries `SKEIN_FLEET`, and its old name `SKEIN_PROJECT` for one release. A
 person's `SKEIN_PROJECT` is refused, and so is `--project`, each naming the new one.
 
-The Engine keeps the list of projects. While it can't be read, a command that `--fleet`
+The Engine keeps the list of fleets. While it can't be read, a command that `--fleet`
 names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a fleet for, unless the
 `skein.toml` in the current folder is that fleet's: it never runs on another's. `--file` needs no list.
 

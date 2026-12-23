@@ -1,6 +1,6 @@
 # The roster: skein.toml
 
-`skein.toml` names the project's agents, who each reports to and where each works. It
+`skein.toml` names the fleet's agents, who each reports to and where each works. It
 sits at the root of a git repository of its own. Every example below is one `skein fleet check`
 passes as it stands, with `acme` and its repos made up: replace them with yours.
 
@@ -17,17 +17,17 @@ hub       = { kind = "lead", repo = "acme/hq" }
 builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 ```
 
-## The project keys
+## The fleet keys
 
 | key | what it is |
 | --- | --- |
 | `fleet` | the fleet's name: lower-case letters, digits and `-`. Required. It was `project` until 0.6: that is still read, with a warning from `skein fleet check`, and refused from v0.7. |
-| `skein` | the skein version this project pins. Required: `skein fleet check` refuses a file without it. |
+| `skein` | the skein version this fleet pins. Required: `skein fleet check` refuses a file without it. |
 | `launcher` | what hosts each agent's session: `tmux`, `superset` or `orca` ([what Orca needs](configuration.md#the-orca-launcher)). |
-| `cap` | how many agents may run at once across the project. The machine's own cap also applies, and the lower one holds. |
+| `cap` | how many agents may run at once across the fleet. The machine's own cap also applies, and the lower one holds. |
 
-A project can also set `trust_folders = false` (the start then leaves the trust dialog to a
-person), `phase` (the file the project's phase is read from) and `[budgets]`. The
+A fleet can also set `trust_folders = false` (the start then leaves the trust dialog to a
+person), `phase` (the file the fleet's phase is read from) and `[budgets]`. The
 [configuration page](configuration.md) has each of them.
 
 ## The agents: `[agents]`

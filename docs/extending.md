@@ -41,7 +41,7 @@ by method, and runs its suite.
    tmux `tmux.Exec`, which runs tmux only and under `go test` only the fake `SKEIN_TMUX` names,
    and every launcher registered without one `spec.Refuse`, so a test sees the argv and
    nothing starts.
-   A launcher that can list every project's sessions implements `spec.AllLister`, which
+   A launcher that can list every fleet's sessions implements `spec.AllLister`, which
    the machine cap counts. One that leaves something behind for an agent, as
    Superset's workspace is, implements `spec.Orphaner`: `Orphans` names what it made for
    agents the roster no longer declares, by its own record and never by a label alone, and
@@ -136,7 +136,7 @@ A guard is one of the checks on a start. It reads and never acts, and says how i
 ## The hook
 
 `skein hook claude <event> [guard]` is `internal/hook.Run`, with everything it reads beyond
-its payload in `hook.Deps`, so a test hands in a fake for each: the project's config tree
+its payload in `hook.Deps`, so a test hands in a fake for each: the fleet's config tree
 (`Load`), the phase and the run logs, what a push carries, the clock, the event send and the
 binding writers, and the watchers. `hook.Machine()` is the binary's.
 
@@ -169,7 +169,7 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
 What a launch gives the hook: the per-agent settings file carries
 `crossSessionInbound` from `config.Effective.Inbound`, and `SKEIN_CONFIG` from
 `Effective.Hash` in its `env`, with `SKEIN_FLEET` (and `SKEIN_PROJECT`, its old name), `SKEIN_AGENT`, `SKEIN_START_ID`,
-`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the project, which
+`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the fleet, which
 the hook loads it through.
 
 ## The phase, the run logs and the watch
