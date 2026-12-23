@@ -142,3 +142,66 @@ func TestACreateWithNoTurnToTakeStillRuns(t *testing.T) {
 		}
 	}
 }
+
+// A create GitHub refuses for its limit is sent again after a minute with the same text,
+// the agent told once and shown the last run's words alone. Meanwhile another fleet's
+// create waits as well.
+//
+// What it costs when this fails: a comment is lost while both quotas show room, and its
+// agent, which may not try by itself, stops there.
+func TestACreateRefusedForTheLimitIsSentAgain(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t, &locks{})
+	var out bytes.Buffer
+	m.d.In, m.d.Out = strings.NewReader("the text"), &out
+	m.cli.tries = []spec.ForgeTry{{Code: 1, Refused: true, Out: []byte("{}"), Err: []byte("secondary rate limit\n")}, {Out: []byte("https://example.com/1\n")}}
+	start := m.now
+	if code := m.create(t, "acme", "hub"); code != 0 || out.String() != "https://example.com/1\n" {
+		t.Fatalf("exit %d, wrote %q: %s", code, out.String(), m.warn.String())
+	}
+	if !slices.Equal(m.cli.ins, []string{"the text", "the text"}) || !slices.Equal(m.waits, []time.Duration{forgecalls.RefusedWait}) {
+		t.Errorf("given %q after waits of %v; want the text twice, a minute apart", m.cli.ins, m.waits)
+	}
+	if said := m.warn.String(); strings.Count(said, "skein: ") != 1 || !strings.Contains(said, "sends it again in 1m0s") || strings.Contains(said, "secondary") {
+		t.Errorf("said %q, want the one line", said)
+	}
+
+	// a refusal is every fleet's: one asked for in its minute waits it out
+	m.now, m.waits, m.cli.tries = start.Add(20*time.Second), nil, nil
+	if err := os.Remove(filepath.Join(m.d.Dirs.State, paths.MachineScope, "forge-creates")); err != nil {
+		t.Fatal(err)
+	}
+	if code := m.create(t, "tidy", "lead"); code != 0 || !slices.Equal(m.waits, []time.Duration{40 * time.Second}) {
+		t.Errorf("tidy's in the same minute: exit %d, waits %v, want 40s", code, m.waits)
+	}
+}
+
+// Refused again, the create fails with its own exit and words and the time to send it
+// after, and so does one whose first run left no time to wait. A failure that is no
+// limit's is never sent again. The waits and the second run fit in two minutes.
+//
+// What it costs when this fails: an agent's shell ends the call as it waits, and nobody
+// knows whether the comment was made; or a failed create is made twice.
+func TestACreateIsSentAgainOnceAndInTime(t *testing.T) {
+	t.Parallel()
+	refused := spec.ForgeTry{Code: 1, Refused: true, Err: []byte("secondary rate limit\n")}
+	m := newMachine(t, &locks{})
+	m.cli.tries = []spec.ForgeTry{refused, refused}
+	start := m.now
+	if code := m.create(t, "acme", "hub"); code != 1 || len(m.cli.ran) != 2 {
+		t.Fatalf("exit %d after %d runs, want 1 after 2", code, len(m.cli.ran))
+	}
+	at := start.Add(2 * forgecalls.RefusedWait).Local().Format("15:04:05")
+	if said := m.warn.String(); !strings.Contains(said, "secondary rate limit") || !strings.Contains(said, "nothing was made: send it again after "+at) {
+		t.Errorf("said %q, want GitHub's words and %s", said, at)
+	}
+	if whole := m.now.Sub(start) + m.cli.limits[1]; whole >= 2*time.Minute {
+		t.Errorf("the waits and the second run take up to %s", whole)
+	}
+
+	m = newMachine(t, &locks{})
+	m.cli.tries = []spec.ForgeTry{{Code: 1, Err: []byte("not found\n")}}
+	if code := m.create(t, "acme", "hub"); code != 1 || len(m.cli.ran) != 1 || len(m.waits) != 0 {
+		t.Errorf("a failure of another kind: exit %d, %d runs, waits %v", code, len(m.cli.ran), m.waits)
+	}
+}

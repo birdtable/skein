@@ -13,8 +13,8 @@ import (
 )
 
 // TestOfSaysWhatAGhCallAsks holds the one reading of gh's arguments: which
-// API a call reaches, whether it writes, whether that makes something, and
-// whether it watches.
+// API a call reaches, whether it writes, whether that makes something and in
+// one request, with its text on stdin or not, and whether it watches.
 func TestOfSaysWhatAGhCallAsks(t *testing.T) {
 	t.Parallel()
 	rest, graphql := spec.ForgeREST, spec.ForgeGraphQL
@@ -28,12 +28,21 @@ func TestOfSaysWhatAGhCallAsks(t *testing.T) {
 		{[]string{"api", "graphql", "-f", "query=x"}, spec.ForgeCall{API: graphql, Write: true}},
 		{[]string{"api", "-X", "GET", "graphql", "-f", "query=x"}, spec.ForgeCall{API: graphql}},
 		{[]string{"api", "--method=PATCH", "repos/acme/app/issues/1"}, spec.ForgeCall{API: rest, Write: true}},
-		{[]string{"api", "repos/acme/app/issues/1/comments", "-f", "body=hi"}, spec.ForgeCall{API: rest, Write: true, Create: true}},
+		{[]string{"api", "repos/acme/app/issues/1/comments", "-f", "body=hi"}, spec.ForgeCall{API: rest, Write: true, Create: true, Once: true}},
+		{[]string{"api", "repos/acme/app/issues", "--input", "-"}, spec.ForgeCall{API: rest, Write: true, Create: true, Once: true, Stdin: true}},
+		{[]string{"api", "repos/acme/app/issues/1/comments", "-F", "body=@-"}, spec.ForgeCall{API: rest, Write: true, Create: true, Once: true, Stdin: true}},
 		{[]string{"api", "-q", ".state", "repos/acme/app/issues/1"}, spec.ForgeCall{API: rest}},
 		{[]string{"issue", "view", "1"}, spec.ForgeCall{API: graphql}},
-		{[]string{"pr", "comment", "1", "--body", "x"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"pr", "comment", "1", "--body", "x"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
+		{[]string{"pr", "comment", "1", "--body-file=-"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true, Stdin: true}},
+		{[]string{"pr", "comment", "1", "--edit-last", "-b", "x"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
 		{[]string{"issue", "create", "--title", "x"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
-		{[]string{"pr", "review", "1", "--approve"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"issue", "create", "-t", "x", "-b", "- a list"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
+		{[]string{"issue", "create", "-t", "x", "-b", "y", "--label", "bug"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"pr", "create", "--fill", "--draft"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
+		{[]string{"pr", "create", "--fill", "-r", "hub"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"release", "create", "v1", "-t", "x", "-b", "y"}, spec.ForgeCall{API: rest, Write: true, Create: true}},
+		{[]string{"pr", "review", "1", "--approve"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
 		{[]string{"pr", "merge", "1"}, spec.ForgeCall{API: graphql, Write: true}},
 		{[]string{"issue", "close", "1"}, spec.ForgeCall{API: graphql, Write: true}},
 		{[]string{"issue", "close", "1", "--comment=done"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},

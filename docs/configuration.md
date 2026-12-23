@@ -797,6 +797,13 @@ An agent's create takes its turn among those of every fleet on the machine, one 
 last and at most 500 in an hour, the figures GitHub gives. One with no turn within 90 seconds is
 refused, naming when the next goes through, and nothing is made.
 
+When GitHub refuses one for its limit, the call waits a minute, as GitHub asks, and sends it again
+once, all inside those 90 seconds, and the other fleets' creates wait that minute too. Refused again,
+the call fails with GitHub's words and the time to send it after: skein keeps no create to post
+later. Only a create that is one request is sent again: a comment, a review, `gh api` with a REST
+POST, and an issue or a pull request with its title and text given (or `--fill`) and no label,
+reviewer, assignee, milestone or project, which `gh` may add in a second request.
+
 ## `[sweep]`
 
 The fleet's loop in the Engine runs a round of the plan whenever something it reads

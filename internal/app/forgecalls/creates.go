@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,7 +18,9 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/domain/hourshare"
+	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 const (
@@ -30,6 +33,14 @@ const (
 	// CreateWait is the longest a create waits in all: an agent's shell call ends at
 	// two minutes, and the create itself is to fit in them.
 	CreateWait = 90 * time.Second
+	// RefusedWait is how long GitHub asks a login to wait after a refusal that names no
+	// time, as gh's words never do.
+	RefusedWait = time.Minute
+	// firstLimit ends a create that never answers: a pull request's may push first, and
+	// a push may run a repo's checks. againLimit is one sent again, which with CreateWait
+	// keeps the whole inside an agent's two minutes.
+	firstLimit = 30 * time.Minute
+	againLimit = 25 * time.Second
 	// createLockWait is how long the turn's lock is waited for: it is held for one
 	// read and one write of a small file.
 	createLockWait = 5 * time.Second
@@ -95,6 +106,9 @@ func (d Deps) takeTurn(now, by time.Time) (time.Time, error) {
 		return now, err
 	}
 	at := nextCreate(made, now)
+	if until, ok := forgelimit.Until(d.Dirs.State, forgelimit.Creates, now); ok && until.After(at) {
+		at = until // GitHub refused one: every fleet waits
+	}
 	if at.After(by) {
 		return at, nil
 	}
@@ -123,6 +137,68 @@ func createsSince(file string, since time.Time) ([]time.Time, error) {
 	}
 	slices.SortFunc(out, time.Time.Compare)
 	return out, nil
+}
+
+// tryCreate runs args, a create that is Once, and sends it again after GitHub refused it for
+// its limit, where its wait ends by by: the agent is told so once, and what the program wrote
+// is its last run's. A refusal with no time left is the call's, and names the time.
+func (d Deps) tryCreate(ctx context.Context, args []string, stdin bool, by time.Time) (int, error) {
+	var in []byte
+	if stdin && d.In != nil {
+		b, err := io.ReadAll(d.In)
+		if err != nil {
+			return 1, fmt.Errorf("the text on stdin could not be read, and nothing was made: %w", err)
+		}
+		in = b
+	}
+	for limit := firstLimit; ; limit = againLimit {
+		t, err := d.CLI.Try(ctx, args, in, limit)
+		if err != nil || !t.Refused {
+			d.show(t)
+			return t.Code, err
+		}
+		now := d.now()
+		until := now.Add(RefusedWait)
+		if err := forgelimit.Hold(d.Dirs.State, forgelimit.Creates, now, until); err != nil {
+			d.warnf("skein: the other fleets are not told of this refusal: %v\n", err)
+		}
+		at := until
+		if !until.After(by) {
+			turn, err := d.takeTurn(now, by)
+			if err != nil {
+				d.warnf("skein: this create is not spaced from the other fleets': %v\n", err)
+			}
+			at = later(turn, until)
+		}
+		if at.After(by) {
+			d.show(t)
+			d.warnf("skein: GitHub refused this create for a limit of the login's, and nothing was made: send it again after %s\n", at.Local().Format("15:04:05"))
+			return t.Code, nil
+		}
+		d.warnf("skein: GitHub refused this create for a limit of the login's, and nothing was made: skein sends it again in %s\n", at.Sub(now).Round(time.Second))
+		if err := d.wait(ctx, at.Sub(now)); err != nil {
+			d.show(t)
+			return t.Code, fmt.Errorf("it was ended before it was sent again, and nothing was made: %w", err)
+		}
+	}
+}
+
+// later is the later of a and b.
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+// show writes what t wrote where the program would have.
+func (d Deps) show(t spec.ForgeTry) {
+	if d.Out != nil {
+		_, _ = d.Out.Write(t.Out) //nolint:errcheck // a stdout that fails has no one to tell
+	}
+	if d.Warn != nil {
+		_, _ = d.Warn.Write(t.Err) //nolint:errcheck // nor a stderr
+	}
 }
 
 // wait is Wait's, or the clock's, for long, cut short by ctx's end.

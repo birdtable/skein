@@ -104,6 +104,7 @@ func (CLI) Of(args []string) spec.ForgeCall {
 	}
 	if len(args) > 1 && slices.Contains(writeVerbs(), args[1]) {
 		c.Write, c.Create = true, creates(args)
+		c.Once, c.Stdin = once(args)
 	}
 	c.Watch = slices.ContainsFunc(args, func(a string) bool {
 		flag, _, _ := strings.Cut(a, "=")
@@ -136,7 +137,8 @@ func local(args []string) bool {
 
 // apiCall is what gh api's arguments, after api, ask. A POST of the REST API
 // makes something, as far as its arguments say, and so does a GraphQL
-// mutation; one whose query is in a file is not read, and is no create.
+// mutation; one whose query is in a file is not read, and is no create. A
+// REST create is one request, and a mutation may hold several.
 func apiCall(args []string) spec.ForgeCall {
 	c, method := spec.ForgeCall{API: spec.ForgeREST}, ""
 	endpoint, mutates := "", false
@@ -158,6 +160,7 @@ func apiCall(args []string) spec.ForgeCall {
 			if !inline {
 				i++
 			}
+			c.Stdin = c.Stdin || value == "-" || strings.HasSuffix(value, "=@-")
 			query, isQuery := strings.CutPrefix(value, "query=")
 			mutates = mutates || isQuery && strings.HasPrefix(strings.TrimSpace(query), "mutation")
 		case slices.Contains(apiValueFlags(), flag):
@@ -175,6 +178,8 @@ func apiCall(args []string) spec.ForgeCall {
 		c.Write = method != "GET" && method != "HEAD"
 	}
 	c.Create = c.Write && (method == "" || method == "POST") && (c.API == spec.ForgeREST || mutates)
+	c.Once = c.Create && c.API == spec.ForgeREST
+	c.Stdin = c.Stdin && c.Once
 	return c
 }
 

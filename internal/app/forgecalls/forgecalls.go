@@ -41,7 +41,11 @@ type Deps struct {
 	Events spec.EngineEvents
 	// Warn is where Run says what it could not count, the shim's stderr.
 	Warn io.Writer
-	Now  func() time.Time
+	// In and Out are the shim's stdin and stdout, for a create that may be sent
+	// again (tryCreate): any other call has the process's own.
+	In  io.Reader
+	Out io.Writer
+	Now func() time.Time
 	// Calls is where an agent's count is read from; nil is a count unread,
 	// so only a watch is refused (R9).
 	Calls Source
@@ -98,7 +102,9 @@ var ErrNoCLI = errors.New("this skein wired no forge program to run")
 // being on no PATH but a session's skein started, and an agent's call past
 // its share is refused: each is 1, said on Warn, and a guard.decision line
 // where who is counted. A create waits for its turn among every fleet's
-// (createTurn), and one with none in time is refused as they are. A read the program can keep runs with [forge] cache.
+// (createTurn), and one with none in time is refused as they are; one the
+// forge refuses for a limit is sent again in that time (tryCreate). A read
+// the program can keep runs with [forge] cache.
 // A call that asks the forge nothing runs as it is: neither counted nor
 // refused.
 func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
@@ -121,9 +127,10 @@ func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 	if counted && !call.Watch && rule.Share > 0 {
 		used, next = d.used(who, rule.Share)
 	}
+	by := d.now().Add(CreateWait)
 	v := hourshare.Of(call, used, rule.Share, next)
 	if v.Code == "" && call.Create {
-		v = d.createTurn(ctx, d.now().Add(CreateWait))
+		v = d.createTurn(ctx, by)
 	}
 	if v.Code != "" {
 		if counted {
@@ -138,6 +145,9 @@ func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 		if err := record(ctx, d, who, call); err != nil {
 			d.warnf("skein: this call of the forge is not counted: %v\n", err)
 		}
+	}
+	if call.Once {
+		return d.tryCreate(ctx, args, call.Stdin, by)
 	}
 	return d.CLI.Run(ctx, d.CLI.Cached(args, rule.Cache))
 }
