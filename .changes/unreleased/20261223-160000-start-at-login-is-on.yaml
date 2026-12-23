@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: on a Mac, after `skein engine enable`, a command that started the Engine said that start at login was off. It is on, and the line now says so: macOS takes it up at the next login.
-time: 2026-12-23T16:00:00.000000Z

@@ -1,3 +1,0 @@
-body: |-
-  - `skein agent start` says what came of the agent when the Engine got to it first: that it is already running, or that it is queued and why. Before, it could end with "the Engine applied it" alone.
-time: 2026-12-23T15:50:00Z

@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: `skein fleet start --dry-run` and `skein agent start NAME --dry-run` work while the Engine is stopped. They say they would start it, and that each agent's start is checked once it answers. They failed with `nothing can be planned`.
-time: 2026-12-23T16:06:00.000000Z
