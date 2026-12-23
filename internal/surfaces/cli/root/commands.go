@@ -351,7 +351,8 @@ off until {engine} enable turns it on, and while it is off the Engine stops by
 itself when nothing needs it.
 
 {up} releases the hold of every agent {stop} or {down} held down, and
-starts it; a paused one stays paused.
+starts it. It starts the agents {engine} stop --pause-first paused too; one
+paused for any other reason stays paused.
 
 In an agent's session it acts on that agent and the agents under it alone, the
 holds it releases among them, and says so. Where the Engine did not look after
