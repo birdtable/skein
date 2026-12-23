@@ -31,11 +31,13 @@ var pendingRowsAllowed = []string{"agent", "agent show", "agent diff", "doctor",
 
 // pendingAtV06 is the pending list as it began, by the names 0.6 gave: a command may leave it, and none
 // may join. The verbs under a noun are named one by one since then, so log now and job's are in it,
-// whose flags the list by first word never read.
+// whose flags the list by first word never read. The lists of agent, team and kind are in it as well:
+// they were there and hidden, and each is its noun said in full, with the noun's own flags, which are
+// pending too.
 var pendingAtV06 = []string{ //nolint:gochecknoglobals // a fixed list the tests read
-	"agent", "agent add", "agent brief", "agent diff", "agent import", "agent remove", "agent rename", "agent show",
+	"agent", "agent add", "agent brief", "agent diff", "agent import", "agent list", "agent remove", "agent rename", "agent show",
 	"fleet", "fleet check", "fleet list", "fleet remove", "fleet report", "fleet show", "fleet usage",
-	"team", "team update", "kind", "kind show", "data backup", "data export", "data restore",
+	"team", "team list", "team update", "kind", "kind list", "kind show", "data backup", "data export", "data restore",
 	"engine", "engine disable", "engine enable", "engine logs", "engine restart", "engine start", "engine status", "engine stop",
 	"job", "job history", "job stop", "job wait", "log now", "doctor", "hook", "proven", "version",
 }

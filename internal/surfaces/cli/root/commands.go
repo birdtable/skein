@@ -1243,12 +1243,11 @@ func versionCmd(version, commit string) *cobra.Command {
 func hookCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   names.Hook + " <runtime> <event> [guard]",
-		Short: "The hook a runtime runs for each event, and what is passed where",
+		Short: "The hook a runtime runs for each event",
 		Long: names.Expand(`Run by the agent runtime, never typed: skein passes it to every session it
 starts, for that launch only. A hook that only records exits 0 whatever went
-wrong (R9). To see what is passed where:
+wrong (R9).
 
-  skein {hook} list
   skein {hook} claude SessionStart`),
 		Args: cobra.RangeArgs(2, 3),
 		RunE: func(_ *cobra.Command, a []string) error {
