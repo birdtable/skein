@@ -1,0 +1,151 @@
+package tui
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/surfaces/tui/keys"
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+)
+
+// panelFoot is the typed command where the key bar has no room for it, for the
+// panel's bottom edge: "" where the bar shows it or one of rows says it already.
+func (m *Model) panelFoot(rows []widgets.PanelRow) string {
+	typed := m.typed()
+	if typed == "" || (m.err == "" && widgets.BarHolds(m.look, m.barKeys(), typed, m.width)) {
+		return ""
+	}
+	for _, r := range rows {
+		if strings.Contains(r.Text, typed) {
+			return ""
+		}
+	}
+	return typed
+}
+
+// typed is the command a person types for what the selection is on: the
+// fleet's status, an agent's start, this computer's checks, or the fleets
+// skein knows.
+func (m *Model) typed() string {
+	switch f, ok := m.selected(); {
+	case m.help:
+		return "" // the help is no screen of its own
+	case m.finding:
+		return m.findTyped()
+	case m.screen == ScreenNewFleet:
+		return m.newFleetTyped()
+	case m.onEngine():
+		return "" // the row says it, where a narrow bar would drop it
+	case m.screen == ScreenStop:
+		return "" // the screen says it, where a narrow bar would drop it
+	case m.screen == ScreenMac && m.page() != nil:
+		return m.page().Typed
+	case m.onNew(), m.onAdd():
+		return initLine
+	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
+		return "skein doctor"
+	case m.screen == ScreenStarting:
+		if lines := m.runLines(); len(lines) > 0 {
+			return asTyped(lines...)
+		}
+		return asTyped(m.lineOf(names.Start, m.run.agent))
+	case m.screen == ScreenStart && m.canAct():
+		return "" // the screen says it, under the agents
+	case m.screen == ScreenStart && m.picked() != "" && m.hand != nil:
+		return asTyped(m.lineOf(names.Start, m.picked()))
+	case m.screen == ScreenStart && m.picked() != "":
+		// in the fleet's own folder skein start names that fleet already
+		if f, ok := m.world.find(m.fleet); ok && f.Here {
+			return "skein agent start " + m.picked()
+		}
+		return "skein agent start " + m.picked() + " --fleet " + m.fleet
+	case m.screen == ScreenAgents:
+		return "skein agent --fleet " + m.fleet
+	case m.needTyped() != "":
+		return m.needTyped()
+	case m.screen == ScreenAgent:
+		return m.agentTyped()
+	case m.screen == ScreenFleet, m.screen == ScreenStart:
+		return "skein fleet show --fleet " + m.fleet
+	case ok:
+		return "skein fleet show --fleet " + f.Name
+	}
+	return "skein fleet list"
+}
+
+// typedRows are lines as a person types them, on one row where they fit and a
+// row each where they don't. A long one goes on at a space, never at a
+// hyphen, which would part a flag from its dashes.
+func (m *Model) typedRows(lines ...[]string) []widgets.PanelRow {
+	const joined = "\u2011" // a hyphen no wrap breaks at, and as wide as one
+	text := "$ " + asTyped(lines...)
+	if ansi.StringWidth(text) > m.width-6 {
+		text = strings.ReplaceAll(text, " && ", " &&\n")
+	}
+	rows := m.wrap(strings.ReplaceAll(text, "-", joined), true)
+	for i := range rows {
+		rows[i].Text = strings.ReplaceAll(rows[i].Text, joined, "-")
+	}
+	return rows
+}
+
+// startKeys is the Start screen's keys: any letter filters, so no other key
+// works there.
+func (m *Model) startKeys() []widgets.Key {
+	esc := wordBack
+	if m.filter != "" {
+		esc = "clear"
+	}
+	out := []widgets.Key{{Cap: "type", Words: "to filter"}, {Cap: "↑↓", Words: wordMove}}
+	if m.canAct() {
+		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+	}
+	return append(out, widgets.Key{Cap: capEsc, Words: esc})
+}
+
+// barKeys is the key bar's keys for the screen on show: only keys that work
+// there, the screen's own first, then quit and help.
+func (m *Model) barKeys() []widgets.Key {
+	var out []widgets.Key
+	find := widgets.Key{Cap: "/", Words: "find"}
+	switch {
+	case m.help:
+		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
+	case m.finding:
+		return append(out, widgets.Key{Cap: "↵", Words: wordOpen}, widgets.Key{Cap: capEsc, Words: wordBack})
+	case m.screen == ScreenStart:
+		return m.startKeys()
+	case m.screen == ScreenStarting:
+		out = append(out, m.runKeys()...)
+	case m.screen == ScreenNewFleet:
+		out = append(out, m.newFleetKeys()...)
+		if m.nf.typing {
+			return out // q and ? are letters of the folder
+		}
+	case m.screen == ScreenMac:
+		out = append(out, m.macKeys()...)
+	case m.screen == ScreenStop:
+		out = append(out, m.stopKeys()...)
+		if m.stop.typing {
+			return out // q and ? are text
+		}
+	case m.screen == ScreenAgents:
+		out = append(append(out, m.treeKeys()...), find)
+	case m.screen == ScreenAgent && m.one.typing:
+		return m.agentKeys() // q and ? are letters of the note
+	case m.screen == ScreenAgent:
+		out = append(out, m.agentKeys()...)
+	case m.screen == ScreenFleet:
+		out = append(append(out, m.fleetKeys()...), find)
+	default:
+		out = append(out, m.fleetsKeys(find)...)
+	}
+	for _, b := range keys.For(keys.All) {
+		if b.Foot && (!m.help || b.Action != keys.ToggleHelp) { // esc closes the help
+			out = append(out, widgets.Key{Cap: b.Keys[0], Words: b.Help})
+		}
+	}
+	return out
+}
