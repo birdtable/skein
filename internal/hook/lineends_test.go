@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A Bash or Monitor line that holds a carriage return is refused wherever it
@@ -70,7 +71,7 @@ func TestAShellLineHasToEndItsLinesWithLFAlone(t *testing.T) { //nolint:parallel
 // What it costs when this fails: an agent is told of a rule, and not first
 // how to write its line.
 func TestTheLineEndsAreAskedBeforeEveryGuard(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	dir := filepath.Join(t.TempDir(), "acme")
+	dir := filepath.Join(isolate.TempDir(t), "acme")
 	if err := os.CopyFS(dir, os.DirFS("testdata/acme")); err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package runlogs_test
 
 import (
 	"context"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -45,7 +46,7 @@ func TestAPlaceIsOpenedInTheRostersClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g, ok := src.(runlog.Git); !ok || g.Clone != clone || g.Repo != "acme/hq" || g.Dir != "docs/runs" {
+	if g, ok := src.(runlog.Git); !ok || g.Clone != clone || g.Repo != "acme/hq" || g.Dir != path.Join("docs", "runs") {
 		t.Errorf("%+v, want acme/hq's docs/runs in %s", src, clone)
 	}
 	if _, err := runlogs.SourceWith(d, nil)(f, roster.Runs{Repo: "hq"}); err == nil {

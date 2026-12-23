@@ -152,7 +152,6 @@
 2 internal/app/rostertree/phases_test.go
 2 internal/app/rostertree/repos_test.go
 2 internal/app/rostertree/setup_test.go
-1 internal/app/runlogs/runlogs_test.go
 1 internal/app/usage/usage_test.go
 2 internal/app/warm/warm_test.go
 6 internal/cli/cmd/adopt_test.go
@@ -237,9 +236,7 @@
 1 internal/domain/roster/internal/check/location/location_test.go
 1 internal/domain/roster/internal/resolve/grant/grant_test.go
 1 internal/domain/roster/machine_backup_test.go
-2 internal/domain/roster/machine_build_test.go
 1 internal/domain/roster/machine_jobenv_test.go
-3 internal/domain/roster/machine_test.go
 4 internal/domain/roster/roster_test.go
 2 internal/domain/roster/skills_test.go
 1 internal/domain/state/match_test.go
@@ -467,7 +464,6 @@
 5 internal/tooling/repo/listener_test.go
 2 internal/tooling/repo/oneworker_test.go
 2 internal/tooling/repo/oscode_test.go
-2 internal/tooling/repo/readonce_test.go
 4 internal/tooling/repo/release_stage_test.go
 1 internal/tooling/repo/release_test.go
 6 internal/tooling/repo/releasearchive_test.go

@@ -251,6 +251,12 @@ func (s *tomlScan) top(e ast.Expr) []string {
 	return slices.DeleteFunc(slices.Clone(s.text(e)), func(k string) bool { return !slices.Contains(s.tables, k) })
 }
 
+// inPackage is whether rel is a file of the package at pkg itself, not of one below it.
+func inPackage(rel, pkg string) bool {
+	in, err := path.Match(pkg+"/*", rel)
+	return err == nil && in
+}
+
 // opensTOML is whether src, in the package dir, can hold a TOML tree: by what it imports.
 func opensTOML(dir string, src []byte) bool {
 	switch dir {
@@ -303,14 +309,15 @@ func readFaults(code map[string][]byte, files ...any) ([]string, error) {
 	readers := map[string][]string{}
 	for _, rel := range slices.Sorted(maps.Keys(code)) {
 		dir := path.Dir(rel)
-		if dir != rosterPkg && !opensTOML(dir, code[rel]) {
+		ofRoster := inPackage(rel, rosterPkg)
+		if !ofRoster && !opensTOML(dir, code[rel]) {
 			continue
 		}
 		reads, err := rawReads(rel, code[rel], tables, consts)
 		if err != nil {
 			return nil, err
 		}
-		if dir == rosterPkg { // its structs' keys are taken; what it reads by name is a table handed on
+		if ofRoster { // its structs' keys are taken; what it reads by name is a table handed on
 			for at, field := range handed {
 				byName := slices.ContainsFunc(reads, func(r rawRead) bool { return r.table == at })
 				if (byName || bytes.Contains(code[rel], []byte("."+field+"."))) && !slices.Contains(readers[at], dir) {

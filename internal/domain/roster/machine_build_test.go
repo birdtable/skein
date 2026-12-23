@@ -16,7 +16,7 @@ func FuzzMachine(f *testing.F) {
 	f.Add([]byte("[guards]\naccount = 1\n"))
 	f.Add([]byte("cap = 1e999\n[[accounts.homes]]\n"))
 	f.Add([]byte("[floor]\nwrite = true\n"))
-	f.Add([]byte("[disk]\nwatch = [\"/var/cache\", \"\", 3]\n"))
+	f.Add([]byte("[disk]\nwatch = [\"/acme/cache\", \"\", 3]\n"))
 	f.Add([]byte("[jobs.t]\nslots = 1\nexamples = [\"make race\", \"\"]\n"))
 	f.Add([]byte("[push]\ngate = \"light\"\nhosted = [\"new-tests\", \"\"]\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
@@ -40,7 +40,7 @@ func FuzzMachine(f *testing.F) {
 // guard, no job slots and no launcher over a tuning key that does nothing.
 func TestAWorkersKeyIsReadPastAndTheRestStands(t *testing.T) {
 	t.Parallel()
-	body := "[guards]\naccount_reserve = 80\n\n[engine]\nworker_memory = \"1G\"\nrest_after = \"2h\"\nworker_gc = 50\nworker_profile = \"/tmp/p\"\n\n" +
+	body := "[guards]\naccount_reserve = 80\n\n[engine]\nworker_memory = \"1G\"\nrest_after = \"2h\"\nworker_gc = 50\nworker_profile = \"/acme/p\"\n\n" +
 		"[[accounts.homes]]\nlabel = \"work\"\ndir = \"~/.claude-work\"\n"
 	c, err := parseMachine("machine.toml", []byte(body))
 	if err != nil {
