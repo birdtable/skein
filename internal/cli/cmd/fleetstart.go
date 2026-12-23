@@ -91,11 +91,12 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		toldPlan(keep)
 	}
 	switch {
-	case a.Do == plan.Leave && strings.HasPrefix(a.Reason, runningMark):
-		con.Info("%s   already running, %s.  talk to it: %s", o.Name, strings.TrimPrefix(a.Reason, runningMark), con.Action(names.Tool+" "+names.Open+" "+o.Name))
-		return 0
 	case a.Do == plan.Leave:
 		toldLeft(o.Name, a.Reason)
+		if state, runs := strings.CutPrefix(a.Reason, runningMark); runs {
+			con.Info("%s   already running, %s.  talk to it: %s", o.Name, state, con.Action(names.Tool+" "+names.Open+" "+o.Name))
+			return own.after(ctx, fl, o.Name, 0)
+		}
 		return own.after(ctx, fl, o.Name, ui.End(ui.Done(leftLine(o.Name, a.Reason))))
 	case heldBack(a) && con.DryRun() && !p.Blind(): // a blind plan fails, as fleet start's dry run does
 		return dryRan(fmt.Sprintf("nothing started: %s would be refused: %s", o.Name, a.Reason))

@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	look "github.com/birdtable/go-console/ui"
 
@@ -34,12 +33,9 @@ type PlanOptions struct {
 // runningMark opens the plan's reason for leaving an agent that runs.
 const runningMark = "running, "
 
-// leftLine is start's word on an agent its plan leaves: "is" and its state
-// where it runs, else its reason as the plan says it.
+// leftLine is start's word on an agent its plan leaves that is not known to
+// run: its reason as the plan says it.
 func leftLine(name, reason string) string {
-	if state, ok := strings.CutPrefix(reason, runningMark); ok {
-		return name + " is " + state
-	}
 	return name + ": " + reason
 }
 
