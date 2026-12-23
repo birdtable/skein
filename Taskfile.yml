@@ -184,7 +184,7 @@ x-select: &select
       {{if .BRANCHPUSH}}true{{else}}m=$(git rev-parse --git-path skein-gta.mod) && git show HEAD:go.mod > "$m" && git show HEAD:go.sum > "${m%.mod}.sum" &&
       c=$(git rev-parse --git-path skein-gta.changed) && git diff --name-only --no-renames --line-prefix="$PWD/" {{.BASE}}...HEAD
       -- . {{.UNIGNORED}} > "$c" &&
-      g=$(git rev-parse --path-format=absolute --git-path skein-gtaselect) && go -C {{.ROOT}} build -modfile=tools/gta.mod -o "$g" tools/gtaselect.go &&
+      g=$(git rev-parse --path-format=absolute --git-path skein-gtaselect{{exeExt}}) && go -C {{.ROOT}} build -modfile=tools/gta.mod -o "$g" tools/gtaselect.go &&
       GOFLAGS="-modfile=$m -mod=mod" "$g" -changed-files "$c" -module {{.MODULE}}{{end}}
   # skein's policy, the paths gta cannot see (measured against testsel on 20 pushes):
   # a build input means every package (.golangci.yml is lint's alone, above); a document or a

@@ -6,7 +6,26 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/confine"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
+
+// runnable is whether this system would run the file at path.
+func runnable(t *testing.T, path string) bool {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	ok, err := confine.IsRunnableFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ok
+}
 
 // The members run copies of the Go tools, not the build cache's own,
 // which another checkout's build may hold open for writing. A copy is made
@@ -19,7 +38,8 @@ import (
 func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	t.Parallel()
 	cache, dir := t.TempDir(), filepath.Join(t.TempDir(), "bin")
-	src := filepath.Join(cache, "hatch")
+	// .exe on every system: Windows runs a file by its extension, Unix by its bit
+	src := filepath.Join(cache, "hatch.exe")
 	if err := os.WriteFile(src, []byte("one"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -28,12 +48,12 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	if code := tools(dir, []string{src}, &e); code != 0 {
 		t.Fatalf("tools: exit %d: %s", code, buf.String())
 	}
-	dst := filepath.Join(dir, "hatch")
+	dst := filepath.Join(dir, "hatch.exe")
 	if got := textOf(t, dst); got != "one" {
 		t.Fatalf("the copy holds %q, not the cache's", got)
 	}
-	if fi, err := os.Stat(dst); err != nil || fi.Mode().Perm()&0o100 == 0 {
-		t.Fatalf("the copy is not a program: %v %v", fi, err)
+	if !runnable(t, dst) {
+		t.Fatal("the copy is not a program")
 	}
 	before, err := os.Stat(dst)
 	if err != nil {
@@ -71,9 +91,12 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 // that is, read against skein's own go.mod, is refused for a reason that is
 // not the tool's.
 func TestToolModReadsAModfileInAModuleOfItsOwn(t *testing.T) {
-	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
-	tools := t.TempDir()
+	t.Parallel()
+	state, err := stateFolder() // the tests' own, under the home testkit gives them
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := isolate.TempDir(t)
 	for name, body := range map[string]string{"hatch.mod": "module x\n\ntool example.com/hatch\n", "hatch.sum": "sum\n", "gta.mod": "module y\n"} {
 		if err := os.WriteFile(filepath.Join(tools, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -84,8 +107,11 @@ func TestToolModReadsAModfileInAModuleOfItsOwn(t *testing.T) {
 		t.Fatalf("toolmod: exit %d: %s", code, errs.String())
 	}
 	dir := strings.TrimSpace(out.String())
-	if want := filepath.Join(state, "skein", "gate", "toolmod", "hatch"); dir != want {
-		t.Errorf("toolmod made %s, want %s, outside the clone", dir, want)
+	if want := filepath.Join(state, "gate", "toolmod", "hatch"); dir != want {
+		t.Errorf("toolmod made %s, want %s", dir, want)
+	}
+	if in, err := filepath.Rel(root(t), dir); err == nil && filepath.IsLocal(in) {
+		t.Errorf("toolmod made %s, inside the clone", dir)
 	}
 	for name, want := range map[string]string{"go.mod": "module github.com/birdtable/skein/tools\n", "hatch.mod": "module x\n\ntool example.com/hatch\n", "hatch.sum": "sum\n"} {
 		if got := textOf(t, filepath.Join(dir, name)); got != want {
@@ -94,7 +120,7 @@ func TestToolModReadsAModfileInAModuleOfItsOwn(t *testing.T) {
 	}
 	// a modfile with no .sum is read without one, and the last run's files are gone
 	out.Reset()
-	stale := filepath.Join(state, "skein", "gate", "toolmod", "gta", "stale.sum")
+	stale := filepath.Join(state, "gate", "toolmod", "gta", "stale.sum")
 	if err := os.MkdirAll(filepath.Dir(stale), 0o700); err != nil {
 		t.Fatal(err)
 	}
