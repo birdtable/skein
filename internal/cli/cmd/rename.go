@@ -11,8 +11,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
@@ -130,7 +128,7 @@ func Rename(o RenameOptions) int {
 			return ui.Die("could not move %s: %v", ui.Name(oldState), err)
 		}
 	}
-	if err := write.File(o.File, next, write.KeepMode()); err != nil {
+	if err := edit.Save(o.File, next); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
 	return ui.End(ui.Done(fmt.Sprintf("%s is now %s", a.Name, o.New)))

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/formation"
 )
@@ -153,7 +154,7 @@ func (e *WriteFailure) Error() string { return fmt.Sprintf("could not %s: %v", e
 // Apply writes the plan: the roster, then the run log's folder and file. It is
 // the one place init writes; a run log that is there already is left.
 func (p Plan) Apply() error {
-	if err := starterfile.WriteNew(p.Toml, p.Body); err != nil {
+	if err := edit.Create(p.Toml, p.Body); err != nil {
 		return &WriteFailure{What: "write " + p.Toml, Cause: err}
 	}
 	if err := starterfile.MakeDir(filepath.Join(p.Dir, "docs", "runs")); err != nil {
@@ -216,6 +217,3 @@ func CheckRepo(s string) error {
 	}
 	return nil
 }
-
-// WriteNew writes a file that must not be there yet.
-func WriteNew(path string, b []byte) error { return starterfile.WriteNew(path, b) }

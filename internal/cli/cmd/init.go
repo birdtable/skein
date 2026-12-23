@@ -155,6 +155,3 @@ func teamChoices() []look.Choice {
 	}
 	return choices
 }
-
-// writeNew writes a file that must not be there yet.
-func writeNew(path string, b []byte) error { return initfleet.WriteNew(path, b) }

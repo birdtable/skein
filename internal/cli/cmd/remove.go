@@ -16,8 +16,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
@@ -124,7 +122,7 @@ func Remove(o RemoveOptions) int {
 			return code
 		}
 	}
-	if err := write.File(o.File, next, write.KeepMode()); err != nil {
+	if err := edit.Save(o.File, next); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
 	clearAccountBy(ctx, d, f.Project, a.Name)

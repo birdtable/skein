@@ -12,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
@@ -114,7 +112,7 @@ func Team(o TeamOptions) int {
 	if code := writeKindFile(kindFile, leadKind); code != 0 {
 		return code
 	}
-	if err := write.File(o.File, next, write.KeepMode()); err != nil {
+	if err := edit.Save(o.File, next); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
 	if why := restart(context.Background(), after.Formation, moves); why != "" {

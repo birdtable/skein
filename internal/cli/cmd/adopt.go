@@ -18,8 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
@@ -318,12 +316,12 @@ func writeAdoption(d paths.Dirs, t *config.Tree, o AdoptOptions, ad adoption) in
 		if err := os.MkdirAll(filepath.Dir(ad.agentFile), 0o750); err != nil {
 			return ui.Die("could not make %s: %v", config.AgentsDir, err)
 		}
-		if err := writeNew(ad.agentFile, fmt.Appendf(nil, "# %s's own: the config home its imported session ran in.\naccount = %q\n", o.As, ad.account)); err != nil {
+		if err := edit.Create(ad.agentFile, fmt.Appendf(nil, "# %s's own: the config home its imported session ran in.\naccount = %q\n", o.As, ad.account)); err != nil {
 			return ui.Die("could not write %s: %v", ui.Name(ad.agentFile), err)
 		}
 	}
 	if ad.changed {
-		if err := write.File(o.File, ad.next, write.KeepMode()); err != nil {
+		if err := edit.Save(o.File, ad.next); err != nil {
 			return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 		}
 	}
