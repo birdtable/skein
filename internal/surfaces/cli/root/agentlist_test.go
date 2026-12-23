@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // skein agent --all-fleets is every fleet, so a flag beside it that names one,
@@ -39,7 +40,7 @@ func TestTheTreeLeavesTheCountLineOnTheScreen(t *testing.T) { //nolint:parallelt
 	t.Cleanup(func() { cmd.EngineReadings = was })
 	cmd.EngineReadings = func(string) cmd.ReadingRows { return spec.UnwiredReadings{} }
 	file := fixtures.Roster("acme")
-	t.Chdir(t.TempDir())
+	t.Chdir(isolate.TempDir(t))
 	const typed = 2 // the line typed and the prompt
 	at := func(height int) (rows int, out string) {
 		out = run(t, look.Terminal{Width: 200, Height: height}, []string{"agent", "--file", file})
