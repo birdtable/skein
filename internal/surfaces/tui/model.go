@@ -299,7 +299,10 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.screen == ScreenMac {
 		return m.macScopes()
 	}
-	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
+	out := []keys.Scope{keys.Fleets, keys.All}
+	if len(m.world.Fleets) > 0 { // with none, Fleets is the one tab
+		out = append(out, keys.Tabs)
+	}
 	if m.maker != nil {
 		out = append(out, keys.Makes)
 	}

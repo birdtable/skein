@@ -13,8 +13,12 @@ import (
 )
 
 // helpAt draws the root screen at w by h with the help overlay open.
+// glyphs are the keys the help draws as the key bar does.
+var glyphs = strings.NewReplacer("enter", "↵", "left", "←", "right", "→", "up", "↑", "down", "↓")
+
 func helpAt(w, h int) string {
-	return uitest.Run(uitest.ModelScreen(tui.New(widgets.Look{Plain: true})), w, h, "?").Frame
+	fleets := tui.World{Fleets: []tui.Fleet{{Name: "acme"}}} // a second tab, so the keys between them show
+	return uitest.Run(uitest.ModelScreen(tui.New(widgets.Look{Plain: true}).Showing(fleets)), w, h, "?").Frame
 }
 
 // No key is bound twice in one scope, and the help overlay lists every key of the
@@ -31,12 +35,12 @@ func TestKeymap(t *testing.T) {
 		t.Errorf("a q bound twice in All is found as %v, not [all q]", d)
 	}
 	frame := helpAt(80, 24)
-	for _, b := range keys.For(keys.Help, keys.All, keys.Tabs) {
-		if want := strings.Join(b.Keys, " ") + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
+	for _, b := range keys.For(keys.Help, keys.All, keys.Tabs, keys.Move, keys.Rows) {
+		if want := glyphs.Replace(strings.Join(b.Keys, " ")) + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
 			t.Errorf("the help lacks %q %q:\n%s", want, b.Help, frame)
 		}
 	}
-	for _, b := range keys.For(keys.Move, keys.Rows, keys.Agents) {
+	for _, b := range keys.For(keys.Agents) {
 		if strings.Contains(frame, b.Help) {
 			t.Errorf("the root's help shows %q, a key the root lacks:\n%s", b.Help, frame)
 		}
