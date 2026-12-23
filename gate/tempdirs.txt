@@ -148,7 +148,6 @@
 1 internal/cli/cmd/launcherfor_test.go
 1 internal/cli/cmd/licence_test.go
 1 internal/cli/cmd/main_test.go
-4 internal/cli/cmd/pick_test.go
 6 internal/cli/cmd/plugin_test.go
 5 internal/cli/cmd/readdirs_once_test.go
 9 internal/cli/cmd/report_test.go

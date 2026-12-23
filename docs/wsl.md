@@ -89,7 +89,8 @@ needs nothing from you: sessions started after the upgrade carry no mark.
 CLAUDE_CONFIG_DIR`, because a tmux session inherits its server's environment. psmux hands
 a session the environment of the command that made it, so where the machine has no `env`
 skein leaves those words out and takes the variable out of the environment it runs tmux
-in.
+in. The words that keep a session's files from being group-writable (`umask g-w,o-w`,
+[commands.md](./commands.md)) are left out on Windows too, where a folder has no such bits.
 
 **A session with no label is listed by its name alone.** tmux prints the empty labels'
 tabs and psmux v3.4.0 does not. skein reads the short line as a session it did not start,

@@ -59,7 +59,7 @@ func TestADryRunEndsOnTheLineThatAppliesIt(t *testing.T) {
 		t.Fatalf("init: exit %d\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
-	if b, _ := os.ReadFile(roster); !strings.Contains(string(b), `project  = "tidy"`) && !strings.Contains(string(b), `project = "tidy"`) || !strings.Contains(string(b), "me/tidy") {
+	if b, _ := os.ReadFile(roster); !strings.Contains(string(b), `fleet    = "tidy"`) && !strings.Contains(string(b), `fleet = "tidy"`) || !strings.Contains(string(b), "me/tidy") {
 		t.Fatalf("init's hint wrote another project:\n%s", b)
 	}
 

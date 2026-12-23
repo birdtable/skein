@@ -1,7 +1,7 @@
 package cmd
 
 // skein engine, with no subcommand: the Engine's state in plain words (app/engine's
-// Look). It only reads and starts nothing, and with the Engine down it
+// Look), each fleet by its count line. It only reads and starts nothing, and with the Engine down it
 // prints one line and ends not ready.
 
 import (
@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -35,18 +36,22 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 		if why := whyDown(ctx, d.State); why != "" {
 			con.Log("  %s", why)
 		}
-		return ending.Code(ending.NotReady)
+		con.Log("  %s", atLoginLine(ctx))
+		return because(reasons.CauseEngineDown, ending.Code(ending.NotReady))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err)))
 	}
 	got.SafetyRound, got.SilenceRead, got.AuditRead = safetyWords(d), silenceWords(d), auditReadWords(d)
 	got.HTTPHook = httpHookWords(ctx, d)
+	readAtLogin(ctx, &got)
+	countFleets(ctx, d, &got)
 	if asJSON {
 		return printJSON(got)
 	}
 	for _, l := range got.Lines() {
 		con.Log("%s", l)
 	}
+	con.Log("%s", atLoginLine(ctx))
 	return 0
 }
 

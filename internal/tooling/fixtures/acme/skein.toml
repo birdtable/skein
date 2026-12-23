@@ -1,6 +1,6 @@
 # The project: who is in the fleet and who they report to, the phases it
 # runs under and where its run logs live. Settings live in kinds/ and agents/.
-project  = "acme"
+fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 12
@@ -25,8 +25,9 @@ tags        = ["bash:git push *", "bash:make deploy *"]
 allow_paths = ["docs/**", "**/*.md"]
 
 [runs]
-repo = "acme/hq"
-dir  = "docs/runs"
+repo  = "acme/hq"
+dir   = "docs/runs"
+tiers = ["race", "vuln=reused"]
 
 [teams.core]
 share = 0.25

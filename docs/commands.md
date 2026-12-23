@@ -25,7 +25,7 @@ does nothing until you add `--apply`.
 |---|---|
 | `skein setup` | install skein's Claude Code plugin and register the project |
 | `skein plan` | the roster against what runs, and each guard's verdict |
-| `skein up` | start what the roster names and isn't running; `--watch` hands the fleet to the Engine, which goes on doing it |
+| `skein up` | start what the roster names and isn't running, a line for each agent as it lands; `--watch` hands the fleet to the Engine, which goes on doing it |
 | `skein down` | take the fleet off the Engine, so it does not come back at login; the Engine runs on; stops no agent |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
@@ -35,13 +35,13 @@ does nothing until you add `--apply`.
 | `skein park NAME` | close an idle agent now, keeping its worktree and conversation; `--wait 3m` gives it longer than its 20 s on a loaded machine, and a park the Engine took and did not answer goes on in the Engine |
 | `skein send NAME TEXT` | a note to an agent, waking it if it sleeps. Once the note is in its inbox the last line says `the note is posted`, whatever came of the wake: where the agent could not be woken it reads `needs you`, says why and that the note waits, so don't send it again, and the exit code is the wake's. A send that posts nothing ends `refused` or `failed` |
 | `skein release NAME` | deliver the notes held for an agent, waking it if it sleeps |
-| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's `SKEIN_CORES` and nothing more, and its `env` table sets the rest of the run's environment, `${SKEIN_CORES}` and the caller's `${NAME}` read in, so `GOMAXPROCS = "${SKEIN_CORES}"` keeps go to it (a job with no `cores` runs without `SKEIN_CORES`, its own choice; every session skein starts has `SKEIN_CORES=2` outside a job), and `skein check` warns where slots x cores pass the machine's cores less 2; the run's temp folder is a folder of its own, `/tmp/skj-<random>`, short so a tool's socket in it fits the system's limit on a socket's path (on Windows, which has no `/tmp` and no such limit, `skj-<random>` in the temp folder Windows gives), named to the run by `TMPDIR`, `TMP` and `TEMP` alike, and removed when the run ends; a command a job's `[jobs.NAME.proves]` names for a tier proves it of the clean tree it runs on: a run that exits 0 and leaves the tree as it found it is kept as the proof, and a second run of the same command on that tree is not made (it says when and by whom it was proven, and exits 0) unless `--again`; the command's program runs itself, so a shell function or alias of the caller's does not, and `--shell`, or `shell = true` on the job, runs it through the caller's `$SHELL -i +m` with the caller's PATH, at the cost of the shell's start each run; on macOS the command, and what it starts, can signal only the processes of its own run, and skein job refuses to run it where macOS can't hold it to that, unless the job sets `signals_outside = true`; on Linux and Windows nothing holds it, and skein job says so in one line ([configuration.md](./configuration.md#a-jobs-signals)) |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's `SKEIN_CORES` and nothing more, and its `env` table sets the rest of the run's environment, `${SKEIN_CORES}` and the caller's `${NAME}` read in, so `GOMAXPROCS = "${SKEIN_CORES}"` keeps go to it (a job with no `cores` runs without `SKEIN_CORES`, its own choice; every session skein starts has `SKEIN_CORES=2` outside a job), and `skein check` warns where slots x cores pass the machine's cores less 2; the run's temp folder is a folder of its own, `/tmp/skj-<random>`, short so a tool's socket in it fits the system's limit on a socket's path (on Windows, which has no `/tmp` and no such limit, `skj-<random>` in the temp folder Windows gives), named to the run by `TMPDIR`, `TMP` and `TEMP` alike, and removed when the run ends; a command a job's `quick` names, and its `quick_except` does not, runs at once with no slot; one that `own` names takes its slot itself and is run bare (docs/configuration.md); a command a job's `[jobs.NAME.proves]` names for a tier proves it of the clean tree it runs on: a run that exits 0 and leaves the tree as it found it is kept as the proof, and a second run of the same command on that tree is not made (it says when and by whom it was proven, and exits 0) unless `--again`; the command's program runs itself, so a shell function or alias of the caller's does not, and `--shell`, or `shell = true` on the job, runs it through the caller's `$SHELL -i +m` with the caller's PATH, at the cost of the shell's start each run; on macOS and Linux the command, and what it starts, can signal only the processes of its own run, unless the job sets `signals_outside = true`; skein job refuses to run it where macOS can't hold it to that; on a Linux that gives no block, and on Windows, nothing holds it, and skein job says so in one line ([configuration.md](./configuration.md#a-jobs-signals)) |
 | `skein job NAME --detach -- CMD` | the same run in a session of its own, for one that may outlast the call that starts it (Claude Code ends a Bash call at 600 s): it prints the run's id at once, and the run waits for its slot and holds it there. On Windows a shell whose job lets no program leave it is refused, with nothing started: so is one inside a `skein job` run, and an agent's session on a tmux server an older skein started, until that server is started again |
 | `skein job wait ID` | how a detached run ended, with where its log is and the log's last 20 lines, exiting with the command's own status; `--timeout 9m` bounds the wait, and a run still going then exits busy (3); a run whose process is gone and kept no exit has no verdict and exits 1; `--json` gives `state` (`running`, `ended` or `lost`) beside `exit`. A run's exit and log are kept in `_machine/job-runs/ID` of skein's state folder for a week past its last word |
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end, its CPU time and peak memory, and `load-suspect` on a red run that ended at a mean load above the cores (its agent and lead are told once: rerun alone before you diagnose); `--since 24h`, `--agent A`, `--json` |
 | `skein warm` | this worktree's setup step (a repo's `[repos."owner/name".setup]`): whether it is due, by its last run and its inputs' hash, and with `--apply` its run under its job, recorded; `--again` runs it due or not |
 | `skein open NAME` | print the line that attaches you to an agent's session |
-| `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's loop in the Engine; a person's run is refused. The loop holds the line on the machine and answers `held`, and once a minute writes every line it holds, one commit a file, in the order they came. Lines GitHub fails on stay held for the next minute's write. On a fleet nobody handed to the Engine the loop holds none and writes each line at once: a write GitHub fails on in a way that passes (an empty answer, a 5xx, no answer in time) is tried again after pauses, four tries in all, and a line still not written is kept on the machine (`kept, not lost`) and the next `skein log now` writes it first. While the loop's writes fail, `log now` says the line is held and not written, since when and why, and after 3 minutes the lead of an agent whose line waits is told, once. A line no loop takes (the Engine down or refusing the fleet) is kept on the machine too: `log now` says `held, not written` and why, ends 0, and the fleet's next loop writes it. A line held 3 minutes is told once to the agent that wrote it, with why, while its session runs, and `skein status` says it until it is written. A day's log past 1 MiB goes on in `<date>_02.md`, then `_03`, which skein reads as the newer one |
+| `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's loop in the Engine; a person's run is refused. The loop holds the line on the machine and answers `held`, and every 5 minutes writes every line it holds, one commit a file, in the order they came. Lines GitHub fails on stay held for the next write. A fleet's run log asks GitHub at most 100 times an hour: a write that would pass that waits, and `log now` says from when it is written. On a fleet nobody handed to the Engine the loop holds none and writes each line at once: a write GitHub fails on in a way that passes (an empty answer, a 5xx, no answer in time) is tried again after pauses, four tries in all, and a line still not written is kept on the machine (`kept, not lost`) and the next `skein log now` writes it first. While the loop's writes fail, `log now` says the line is held and not written, since when and why, and after 10 minutes the lead of an agent whose line waits is told, once. A line no loop takes (the Engine down or refusing the fleet) is kept on the machine too: `log now` says `held, not written` and why, ends 0, and the fleet's next loop writes it. A line held 10 minutes is told once to the agent that wrote it, with why, while its session runs, and `skein status` says it until it is written. A day's log past 1 MiB goes on in `<date>_02.md`, then `_03`, which skein reads as the newer one. `--body-file <file>` (`-` for stdin) takes the line from a file, so its words are not in the command a harness's deny rules read, and neither the command nor the worker says them back. A line holds at most 8 KiB, and one that looks like it holds a secret is refused, however it was given |
 
 Inside an agent's session, `start`, `stop` and `park` act only on that agent and the agents
 under it; a top agent and a person act on anyone.
@@ -50,14 +50,14 @@ under it; a top agent and a person act on anyone.
 
 | Command | What it does |
 |---|---|
-| `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
+| `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `status` (`forgeLimit` in `--json`) and `doctor` say until when |
 | `skein report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein prune` | the agents' folders in skein's state that may go; an agent's stay while a session works in its folder or below it. It says why each kept folder stays and how much would be freed, then asks; `--yes` answers in advance, `--dry-run` lists and exits 0, and with no terminal and no `--yes` it exits 2. An agent is refused |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. With `--hosted` it asks the forge for the tree's hosted proof instead, which a tag's push asks. With `--tier TIER` it asks this machine's job history for a green run that proves the tier on the tree (`[jobs.NAME.proves]`), which a repo's own hook can ask before its tier. It only reads |
 | `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
-| `skein` | at a terminal, skein's terminal app, on the alternate screen until q, ctrl+c or a signal, the terminal left as it was found; off a terminal, or in an agent's session, the help alone, exit 0 |
+| `skein` | at a terminal, skein's terminal app, on the alternate screen until q, ctrl+c or a signal, the terminal left as it was found; off a terminal, or in an agent's session, the help alone, exit 0, or with a `--project` skein doesn't know that name refused, exit 2 |
 | `skein tui` | refused, exit 2, with one line naming bare `skein`, for one release. Hidden from help |
 | `skein version` | this build |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
@@ -72,9 +72,9 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | Command | What it does |
 |---|---|
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but every tool call of theirs is refused until the Engine is up again; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked, a session its launcher doesn't hold among them, is named and stops nothing; a stop whose fleet's loop is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a project registered on this machine, one whose state is unread among them, and while a registered project's file does not open (`skein projects forget` drops a project that is gone); an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--park-first` first parks each agent idle at its prompt, and one that can't be parked, a session its launcher doesn't hold among them, is named and stops nothing; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer |
-| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
+| `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
 | `skein data backup` | `skein backup`, below |
 | `skein data restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine` the machine's own database. An agent is refused |
@@ -88,6 +88,12 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 1m or more; `never` when unset) the Engine copies each database again once its newest copy is
 that old. `skein doctor` says how old each database's newest copy is and which file it is, or
 that no backup is set.
+
+**Folders others can write.** A session takes its umask from the tmux server or the shell that hosts it, and
+0002, common on Debian, would leave each file an agent makes writable by its group. So an agent's command starts through
+`umask g-w,o-w`, which only takes rights away: a stricter umask stays. A clone or a worktree skein makes itself
+still takes the umask skein runs under. `skein doctor` names each worktree, main clone and state folder its
+group or others can write, with one `chmod` line that mends them all.
 
 **Folders to watch.** `skein doctor` names no tool's cache; `watch` under `[disk]` in machine.toml
 lists the absolute paths of the folders that fill this machine's disk (a Go build cache, a
@@ -124,21 +130,39 @@ check. Only a person applies a restore.
 
 ## Which roster a command reads
 
-A command finds its roster from `--file`, `--project`, `SKEIN_FILE`, `SKEIN_PROJECT`, the
-`skein.toml` in the current folder, or the one project skein knows, in that order:
+A command finds its roster from `--file`, `--fleet` (or `--project`, the same), `SKEIN_FILE`,
+`SKEIN_FLEET`, `SKEIN_PROJECT`, the `skein.toml` in the current folder, or the one project skein
+knows, in that order:
 
 ```bash
-skein status --project acme
-SKEIN_PROJECT=acme skein park builder-2 --apply
+skein status --fleet acme
+SKEIN_FLEET=acme skein park builder-2 --apply
 ```
 
-The Engine keeps the list of projects. While it can't be read, a command that `--project` names a
-fleet for stops and says so, and so does one that `SKEIN_PROJECT` names a fleet for, unless the
+`--fleet` and `--project` naming two fleets is a usage error.
+
+The Engine keeps the list of projects. While it can't be read, a command that `--fleet` or `--project`
+names a fleet for stops and says so, and so does one that `SKEIN_FLEET` or `SKEIN_PROJECT` names a fleet for, unless the
 `skein.toml` in the current folder is that fleet's: it never runs on another's. `--file` needs no list.
+
+## The flags every command takes
+
+| Flag | What it does |
+|---|---|
+| `--file`, `--fleet`, `--project` | which roster, above |
+| `-n`, `--dry-run` | says what would happen and changes nothing, as a command without `--apply` does, and asks no "Apply?". A read that starts the Engine where it is down, such as `usage` or `report`, starts nothing and ends not ready. What skein keeps for itself is still written: what it last read of the phase, the tickets and the clones, a clone's fetched refs, and the run's own record. `skein --dry-run` opens the app with nothing to act through: it shows each command and runs none, and makes no fleet. With `--apply` it is a usage error, and so it is on a job's command and on `hook`, which have no dry run |
+| `-q`, `--quiet` | leaves out the lines on the way. An `--apply` that did it all says its closing words alone, and one that fell short says every line. The `reason:` line and the exit code stay |
+| `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
+| `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
+| `--no-input` | asks nothing, as with no terminal |
+| `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). `config` alone and `hook` take none, and neither does `skein` on its own |
+| `--debug` | says on stderr how long each read and call took; stdout is the same |
+| `--version` | prints the build and runs nothing |
+| `-h`, `--help` | the command's help |
 
 ## Where a slow command spent its time
 
-`SKEIN_STATUS_TRACE=1 skein status` (or `send`, `up` or any command) prints one `trace <what> <elapsed>`
+`skein status --debug`, or `SKEIN_STATUS_TRACE=1 skein status` (or `send`, `up` or any command), prints one `trace <what> <elapsed>`
 line on stderr for each program it started (git, claude, tmux, Superset, ssh, hatch, gh, a hook and the
 rest), each Engine call, each start guard it asked (`guard <name> <agent>`) and each step of its plan
 (`step ...`), and ends with `trace command <name> <elapsed>`, the whole run: what the lines above leave

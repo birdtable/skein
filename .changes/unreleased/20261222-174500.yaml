@@ -1,0 +1,3 @@
+body: |-
+  - `up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release` take `--json`, and answer once the run ends with one object on stdout: the fleet, each agent with what came of it (such as `started`, `queued` or `not_stopped`) and its reason and retry, the run's own reason and retry, and the word and code it ends on. The person's lines go to stderr, and the exit code is unchanged. A dry run says `planned` for an agent it would act on, and `up` and `start` still answer a dry run with the plan. A line skein can't read answers too, with no agents and the reason `usage`. The Engine's door has a new number: after updating, restart the Engine.
+time: 2026-12-22T17:45:00Z

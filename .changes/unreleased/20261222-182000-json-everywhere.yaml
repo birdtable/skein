@@ -1,0 +1,3 @@
+body: |-
+  - Every command that had no `--json` takes it, such as `add`, `remove`, `setup`, `check`, `projects`, `prune` and `engine start`, and answers with one object for its run: each change it made or would make, the lines a person reads, the error, the reason and retry, and the word and code it ends on. The person's lines go to stderr too, and the exit code is unchanged. A run with `--json` asks nothing at a terminal.
+time: 2026-12-22T18:20:00Z

@@ -95,7 +95,8 @@ func (w *Writer) readLastHooks(ctx context.Context, q spec.LastHooksAsk) (out []
 			h.Why, h.Call = data.Why, data.Call
 		}
 		if turnFields.Valid {
-			if h.Background, h.TurnWhy, err = readTurn(turnFields.String); err != nil {
+			var err error
+			if h.Background, h.TurnWhy, h.Refused, err = readTurn(turnFields.String); err != nil {
 				return nil, fmt.Errorf("the data of %s's last %s: %w", h.Session, h.Turn, err)
 			}
 		}

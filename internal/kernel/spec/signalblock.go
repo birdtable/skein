@@ -1,21 +1,30 @@
 package spec
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // EnvConfined is set, to 1, in the environment of a command behind a
 // SignalBlock and of all it starts, which stay behind it whatever they run: a
 // test that needs a process it may not signal reads it.
 const EnvConfined = "SKEIN_JOB_CONFINED"
 
+// ErrNoBlockHere is matched by a Check that says this host gives no block,
+// where the system's installs may or may not: the job runs unheld and says so.
+var ErrNoBlockHere = errors.New("this host gives no block of signals")
+
 // A SignalBlock keeps a job's command, and every process it starts, from
-// signalling a process outside the job (skein job). A build registers one
-// only where every install of the system has it, so one that fails refuses
-// the run. It guards against a wrong process number and is not containment:
+// signalling a process outside the job (skein job). One that fails refuses
+// the run, but for ErrNoBlockHere. It guards against a wrong process number and is not containment:
 // a service manager or a daemon outside can still be asked to act.
 type SignalBlock interface {
 	// Check is nil where the block can be set, else why not. It sets and
 	// starts nothing, so Enter can still fail after a nil.
 	Check() error
+	// Refuses is what else a command behind the block can't do, as the end of
+	// "so is a program that".
+	Refuses() string
 	// Argv is the step that calls Enter for program and args, in a process
 	// of its own that then becomes program.
 	Argv(report, program string, args []string) []string

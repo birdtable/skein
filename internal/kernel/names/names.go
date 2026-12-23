@@ -60,7 +60,10 @@ var (
 	Export   = "export"   //nolint:gochecknoglobals // hidden while the Engine is: a fleet's database written to Parquet
 	Engine   = "engine"   //nolint:gochecknoglobals // the Engine, one per user; the login unit runs skein-engine
 	Restart  = "restart"  //nolint:gochecknoglobals // engine restart: the Engine, stopped and started again
-	Log      = "log"      //nolint:gochecknoglobals // engine log: the end of the Engine's log
+	Log      = "log"      //nolint:gochecknoglobals // log, and engine log: the older name of engine logs
+	Logs     = "logs"     //nolint:gochecknoglobals // engine logs: the end of the Engine's log
+	Enable   = "enable"   //nolint:gochecknoglobals // engine enable: the Engine starts at login
+	Disable  = "disable"  //nolint:gochecknoglobals // engine disable: it does not
 )
 
 // byKey is what Expand reads. A key is the command's own default name, so it

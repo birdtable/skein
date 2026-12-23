@@ -5,13 +5,38 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
+
+// runJSONDoc is docs/exit-codes.md's section on a command whose --json is
+// its run.
+const runJSONDoc = "\n" +
+	"## Any other command in `--json`\n" +
+	"\n" +
+	"A command that answers in a shape of its own, such as `status` or `plan`, keeps it. The\n" +
+	"rest, which change something or answer in lines, end on one object that says how the run\n" +
+	"went. The person's lines go to stderr as well, and the exit code is the text form's.\n" +
+	"\n" +
+	"    {\"fleet\": \"\", \"dry_run\": true,\n" +
+	"     \"changes\": [\"write skein.toml\"], \"lines\": [\"write skein.toml\"],\n" +
+	"     \"error\": null, \"reason\": null, \"retry\": null,\n" +
+	"     \"ending\": {\"word\": \"done\", \"code\": 0}}\n" +
+	"\n" +
+	"`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is\n" +
+	"what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is\n" +
+	"empty where the command does not say its fleet. `config` alone, `hook`,\n" +
+	"`tui` and the shell's completion take no `--json`.\n" +
+	"A line skein can't read, or flags that say two things, such as `--json` with `--plain`,\n" +
+	"end on usage: the object then has no changes, no lines and the reason `usage`.\n"
 
 // exitDoc is docs/exit-codes.md as skein's table of endings writes it: the
 // table, then what became of the old codes.
@@ -37,6 +62,46 @@ line.
 	}
 	fmt.Fprintf(&b, "\nThe table also holds %s, at code %d, because go-console's session needs\nthe kind. No skein command ends on it.\n",
 		ending.Declined, ending.Code(ending.Declined))
+	b.WriteString(`
+## A failure's last line
+
+A run that fails ends on one more line, last, on stderr, so a ` + "`--json`" + ` run's stdout
+stays its objects: why, in a token a script matches, and whether running the
+same command again can help. A start that queued says it too, though it exits 0.
+
+    reason: <token> · retry: safe|no|after N s
+
+A command whose exit code is another program's (` + "`skein job`" + `'s
+command, the forge program, the hook) passes it on with no line. A tool call the
+hook refuses for want of the Engine's answer says the line in its refusal.
+
+| Token | Retry | Meaning |
+|---|---|---|
+`)
+	said := words.Tokens()
+	for _, t := range slices.Sorted(maps.Keys(said)) {
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, said[t].Retry, said[t].Meaning)
+	}
+	b.WriteString("\nNo command ends on `renamed` or `needs_yes` yet: they are for the refusals of a\nretired name, and of a question with nobody to answer it.\n")
+	b.WriteString(`
+## An agent's verb in ` + "`--json`" + `
+
+` + "`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release`" + ` with ` + "`--json`" + `
+answer once the run ends, with one object on stdout. The person's lines and the reason
+line go to stderr, and the exit code is the text form's. A dry run says ` + "`planned`" + ` for
+an agent it would act on, but for ` + "`up` and `start`, whose dry run's `--json`" + ` is the plan.
+
+    {"fleet": "acme",
+     "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
+     "reason": null, "retry": null,
+     "ending": {"word": "done", "code": 0}}
+
+A line skein can't read, ending on usage, answers with no agents.
+
+An agent has one entry. Its result is one of: ` + strings.Join(ui.Results(), ", ") + `.
+Its reason and retry, and the run's, are the tokens above, or null.
+`)
+	b.WriteString(runJSONDoc)
 	b.WriteString(`
 ## The old codes
 

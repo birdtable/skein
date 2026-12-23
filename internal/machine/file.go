@@ -82,7 +82,8 @@ type Config struct {
 	// Linux machine (systemd-inhibit) from idle sleep while any skein session
 	// on it runs; "" or "off" leaves sleep to the system.
 	HoldAwake string `toml:"hold_awake"`
-	// Unknown are the keys the file holds that skein does not know, outside
+	// Unknown are the keys the file holds that a coming release refuses
+	// (goingKeys), and those that skein does not know, outside
 	// the security class: read past, and told as warnings by check, so one
 	// written for a newer skein does not stop every project here.
 	Unknown []keyclass.Unknown `toml:"-"`
@@ -476,11 +477,20 @@ type Job struct {
 	// is given, so GOMAXPROCS = "${SKEIN_CORES}" keeps go to the job's
 	// cores. skein sets no tool's variable of its own. Unset, nothing.
 	Env map[string]string `toml:"env"`
-	// QuickPackages is the most packages a go test run may name and still
-	// take no slot: skein job runs it at once, beside whatever holds the
-	// slots, since a few packages' tests are seconds of CPU. A pattern that
-	// reaches the tree (./...), -race, -fuzz and -bench are never quick.
-	// Unset (0) leaves every run in the queue.
+	// Own are the commands, as Commands are, that take a slot themselves,
+	// through a skein job of their own: one needs no wrapper from any job,
+	// and wrapped it would hold a slot while it waits for another, so the
+	// hook lets it through bare and refuses it wrapped. Unset, none does.
+	Own []string `toml:"own"`
+	// Quick are the commands, as Commands are, that skein job runs at once
+	// and with no slot, beside whatever holds them: seconds of CPU, for
+	// which a queue costs minutes. QuickExcept are those of them that wait
+	// for a slot all the same. Unset, every run waits.
+	Quick       []string `toml:"quick"`
+	QuickExcept []string `toml:"quick_except"`
+	// QuickPackages is Quick as it was, read until v0.7 where Quick is unset
+	// (goingKeys says so): the most packages a go test run may name and
+	// still take no slot.
 	QuickPackages int `toml:"quick_packages"`
 	// Shell runs every command of this job through the caller's $SHELL,
 	// interactive, so the functions and aliases its startup files define
@@ -867,6 +877,7 @@ func ParseConfig(path string, b []byte) (Config, error) {
 	if c.Skein.Path != "" && !filepath.IsAbs(c.Skein.Path) {
 		return Config{}, fmt.Errorf("%s: [skein] path %q is not an absolute path", path, c.Skein.Path)
 	}
+	c.Unknown = append(c.Unknown, c.goingKeys(b)...)
 	return c, nil
 }
 
@@ -997,6 +1008,7 @@ func (c Config) checkJobs() []error {
 			}
 		}
 		errs = append(errs, checkProves(name, j.Proves)...)
+		errs = append(errs, checkSlotRules(name, j)...)
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
 				if err := bashRule(r); err != nil {

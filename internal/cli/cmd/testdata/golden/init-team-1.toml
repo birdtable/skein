@@ -1,5 +1,5 @@
 # The agents this project has, for skein. The README's "How it works" says what goes in each file.
-project  = "tidy"
+fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1

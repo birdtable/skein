@@ -106,7 +106,6 @@ jobs:
         "github.com/birdtable/skein/internal/kernel/tickets",
         "github.com/birdtable/skein/internal/surfaces",
         "github.com/birdtable/skein/internal/tooling/acceptance/enginetest",
-        "github.com/birdtable/skein/internal/tooling/ask",
         "github.com/birdtable/skein/internal/tooling/golive/cmd/golive",
         "github.com/birdtable/skein/internal/tooling/leftstep",
         "github.com/birdtable/skein/internal/tooling/r7names",

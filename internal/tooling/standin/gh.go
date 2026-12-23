@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -19,7 +20,11 @@ var alias = regexp.MustCompile(`(t[0-9]*): repository`)
 // a repo's pull requests, is answered with the file as it is. Each call is a line in the file
 // SKEIN_FAKE_GH_CALLS names, when it names one. With SKEIN_FAKE_GH_ROUTES
 // set, every call is answered from that file instead (ghRoutes).
+//
+// skein asks every call with --include, so that is left out of what is
+// matched and kept; a route's head is what gh would print for it.
 func gh(s sys, args []string) (int, bool) {
+	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--include" })
 	if routes := s.env("SKEIN_FAKE_GH_ROUTES"); routes != "" {
 		return ghRoutes(s, routes, args)
 	}
@@ -49,8 +54,10 @@ func gh(s sys, args []string) (int, bool) {
 }
 
 // ghRoute is one call's answer: what gh prints on each stream and ends with,
-// and the file its stdin is kept in, when it names one.
+// and the file its stdin is kept in, when it names one. Head is the status
+// line and the headers, printed before Out with the blank line that ends them.
 type ghRoute struct {
+	Head string `json:"head"`
 	Out  string `json:"out"`
 	Err  string `json:"err"`
 	Code int    `json:"code"`
@@ -88,6 +95,9 @@ func ghRoutes(s sys, routes string, args []string) (int, bool) {
 		if err != nil {
 			return failed(s, err)
 		}
+	}
+	if r.Head != "" {
+		_, _ = io.WriteString(s.out, r.Head+"\r\n\r\n") //nolint:errcheck // as below
 	}
 	if r.Out != "" {
 		_, _ = io.WriteString(s.out, r.Out+"\n") //nolint:errcheck // a reader that stops early is its own test

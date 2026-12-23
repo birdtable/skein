@@ -206,7 +206,8 @@ label `ci:full`, given once to a change of `.github/`, packaging or OS-only code
 A draft runs no test, `ci:full` or not, and its `verdict` is red with `ci:full` (`draft: no test ran`).
 A drain's pull request (and one labelled `ci:full`) once it is not a draft runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
-modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree;
+its `ci-engine-link` links `skein-engine` on an arm64 runner in `release.yml`'s `engine-image`, as the release does, and says how many entries its table of addresses holds; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
 `gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
 `static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
@@ -299,7 +300,7 @@ couldn't read, and while claude's session list can't be read nothing starts. A r
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
-session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
+session records when neither can be read, whichever launcher started the session; a record idle since the last hook event outranks events that still read working. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the TUI read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
@@ -336,14 +337,14 @@ and a runtime says what the process is. Nothing else calls tmux, Superset or
 `claude`, and nothing but a runtime names an agent's program or its flags. `gate/runs.txt`
 says, program by program, which package starts each, and `hatch runs` (`TestHatchRunsHoldsTheTreeToGateRuns`, in make
 check's tests) holds the tree to it, with the sites where it cannot see the program named; depguard's `os-exec` row holds `os/exec` to the packages it names. Today they are
-`internal/adapters/launcher/tmux` and `internal/adapters/launcher/superset` (each its own program, and tmux a heavy job's host),
+`internal/adapters/launcher/tmux`, `internal/adapters/launcher/superset` and `internal/adapters/launcher/orca` (each its own program, and tmux a heavy job's host),
 `internal/adapters/runtime/claude`, `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and status, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's
 main clone, `git worktree add` of an agent's folder under the project's agents folder, and
 the copy of the ignored files `.worktreeinclude` names into it, and `git merge --ff-only` of the roster's own clone to its origin's default branch,
-only when it is clean and behind, never while another git holds its index.lock, which it
+only when it is behind and nothing of its own, ignored files too, is where the commits write, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
 logged with the commits it applied, and `git worktree remove`, never forced, of
 an agent's folder skein added under the agents folder, on `skein remove --apply` once the
@@ -495,7 +496,8 @@ funny. The CLI can't.
                            and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for; access, one reading of an access a
-                           roster needs; layout, the words for how a Superset
+                           roster needs; forgelimit, until when the forge's shared limit is
+                           used up; layout, the words for how a Superset
                            workspace is laid out, shared by skein.toml's check and the
                            launcher
     internal/adapters/     L1: runtime/claude/,
@@ -520,7 +522,7 @@ funny. The CLI can't.
     internal/adapters/gitread/  a worktree's git status, read-only (R3, status)
     internal/machine/      machine.toml, and the OS reader's names, forwarded
     kernel/spec's Launcher the one interface to tmux and Superset (R8); each runs in
-                           adapters/launcher/tmux and superset, a fake in fake/, and
+                           adapters/launcher/tmux, superset and orca, a fake in fake/, and
                            tmux's job.go hosts a heavy job's command
     kernel/spec's Runtime  the one interface to an agent CLI; its runtime #1 is
                            adapters/runtime/claude, whose transcript/ reads

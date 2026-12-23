@@ -122,6 +122,7 @@ func TestTheEngineIsNotStoppedOnAnOldOrUnreadCount(t *testing.T) {
 		{"unread agent", Pausable{N: 6}, unreadAgent, stop, nil, []string{"what 1 of acme's agents does couldn't be read"}},
 		{"unread at the end", Pausable{N: 6}, openWorld(4, 2), typed, unreadFleet, []string{"The Engine wasn't stopped: what runs in shop"}},
 		{"not all held", Pausable{N: 4}, openWorld(4, 2), []string{"enter", "down", "down"}, nil, []string{"skein can't pause 2 of them", "▌› Keep it running"}},
+		{"not all held, by name", Pausable{N: 3, Left: []OpenAgent{{"web-3", "acme"}, {"web-4", "acme"}, {"ops-1", "shop"}}}, openWorld(4, 2), []string{"enter", "down", "down"}, nil, []string{"skein can't pause web-3 and web-4", "in acme, ops-1 in shop.", "▌› Keep it running"}},
 		{"one is working", Pausable{Why: "web-1 is left running: it is working"}, openWorld(4, 2), stop, nil, []string{"for a stop now: web-1 is left running"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

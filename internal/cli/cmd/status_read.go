@@ -37,8 +37,9 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	r := sr.report(ctx, f, l.Reads)
 	r.Unread = append(unread, r.withHooks(sr.markEngine(ctx, f, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), &r))...)
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(sr.dirs, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(sr.dirs, f)))
+	r.Tiers = f.NoTiers()
 	var unreadLag string
-	if r.Roster, unreadLag = rosterBehind(ctx, sr.dirs, f, f.Path(), false); unreadLag != "" {
+	if r.Roster, unreadLag = rosterStated(ctx, sr.dirs, f); unreadLag != "" {
 		r.Unread = append(r.Unread, rosterUnread(unreadLag))
 	}
 	blind(&r, l.NoList)

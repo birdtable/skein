@@ -19,10 +19,40 @@ import (
 )
 
 // A Pausable is what a stop that pauses every agent first would do now: how
-// many it would pause, or Why it would pause nobody and stop nothing.
+// many it would pause, or Why it would pause nobody and stop nothing. Left is
+// the open agents it would not pause, none where they weren't read.
 type Pausable struct {
-	N   int
-	Why string
+	N    int
+	Why  string
+	Left []OpenAgent
+}
+
+// An OpenAgent is an agent with a session open, and its fleet.
+type OpenAgent struct{ Name, Fleet string }
+
+// openNames is agents by name, those of one fleet together: "web-3 and web-4
+// in acme, web-1 in shop".
+func openNames(agents []OpenAgent) string {
+	var fleets, out []string
+	in := map[string][]string{}
+	for _, a := range agents {
+		if len(in[a.Fleet]) == 0 {
+			fleets = append(fleets, a.Fleet)
+		}
+		in[a.Fleet] = append(in[a.Fleet], a.Name)
+	}
+	for _, f := range fleets {
+		out = append(out, listed(in[f])+" in "+f)
+	}
+	return strings.Join(out, ", ")
+}
+
+// listed is words as a list: "a", "a and b", "a, b and c".
+func listed(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
 }
 
 // stopping is one stop of the Engine from ↵ to its end. n is the agents open
@@ -100,10 +130,7 @@ func (w World) openIn() string {
 			in = append(in, strconv.Itoa(f.Running)+" in "+f.Name)
 		}
 	}
-	if len(in) < 2 {
-		return strings.Join(in, "")
-	}
-	return strings.Join(in[:len(in)-1], ", ") + " and " + in[len(in)-1]
+	return listed(in)
 }
 
 // stopWords is what the Engine page's Stop row says of what runs now.
@@ -141,7 +168,7 @@ func (m *Model) readStop() tea.Cmd {
 		defer cancel()
 		out := stopReadMsg{asked: asked, world: src(ctx, true)}
 		if out.world.Engine == EngineUp && out.world.openUnread() == "" && out.world.open() > 0 {
-			out.can = hand.Pausable(ctx)
+			out.can = hand.Pausable(ctx, out.world.open())
 		}
 		return out
 	}
@@ -189,7 +216,9 @@ func (p Pausable) cant(n int) string {
 	switch {
 	case p.Why != "":
 		return p.Why
-	case p.N < n:
+	case p.N < n && len(p.Left) > 0:
+		return "skein can't pause " + openNames(p.Left)
+	case p.N < n: // who they are wasn't read
 		return "skein can't pause " + strconv.Itoa(n-p.N) + " of them"
 	case p.N > n:
 		return "what runs changed while skein read it"
@@ -444,7 +473,7 @@ func (m *Model) stopScopes() []keys.Scope {
 // onStop is whether ↵ on the page open opens the stop: a person's app, on the
 // page's Stop row.
 func (m *Model) onStop() bool {
-	return m.hand != nil && m.ctx != nil && m.src != nil && m.engineRow() == 0 && m.pageOn()
+	return m.src != nil && m.onPick(pickStop)
 }
 
 // pageOn is whether the row of the page open that selects is in sight.

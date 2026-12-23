@@ -65,7 +65,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	a := plan.Named(fl.Agents, o.Name)
 	if why := fl.Unparkable(a); why != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
+		return ending.As(ending.Refused, ui.End(ui.Refused(why).Because(parkCause(fl, a))))
 	}
 	if code := fl.talkRefuses(ctx, ledger.WithYouPark, a.Name); code != 0 {
 		return code
@@ -80,7 +80,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 		}
 		return ui.Die("%v", err)
 	} else if refused != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(refused)))
+		return ending.As(ending.Refused, ui.End(ui.Refused(refused).Because(parkCause(fl, a))))
 	}
 	return parkedAt(ctx, fl, a, o)
 }

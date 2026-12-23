@@ -31,6 +31,7 @@ const (
 	ApplyPath   = spec.EngineApplyPath
 	AppliedPath = spec.EngineAppliedPath
 	PendingPath = spec.EnginePendingPath
+	LandedPath  = spec.EngineLandedPath
 )
 
 const (
@@ -50,12 +51,17 @@ var (
 )
 
 // A held Command, from when it was taken, and what was done with it once
-// done is closed.
+// done is closed. Until then landed is what its worker said it did so far,
+// said how many of those its caller was answered with, and more is closed,
+// and made again, as landed grows.
 type held struct {
 	cmd     spec.EngineCommand
 	at      time.Time
 	done    chan struct{}
 	applied spec.EngineApplied
+	landed  []spec.EngineAction
+	said    int
+	more    chan struct{}
 	ends    bool // the engine ends once this Command's answer is taken
 	// by is the fleet whose worker took it, "" while none has: that
 	// worker answers it, or the door does once that worker ended (ended).
@@ -83,7 +89,7 @@ func newCommands(now func() time.Time) *commands {
 		asked: map[string]time.Time{}, asking: map[string]int{}, wake: map[string]chan struct{}{}, exitIn: machineExit}
 }
 
-// commandRoutes adds the Command call's four routes to mux, its Commands
+// commandRoutes adds the Command call's five routes to mux, its Commands
 // for the fleets k owns.
 func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 	mux.HandleFunc("POST "+ApplyPath, func(w http.ResponseWriter, r *http.Request) {
@@ -108,8 +114,8 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 			refuse(w, http.StatusNotFound, ErrUnknown)
 			return
 		}
-		if !waited(r, h.done) {
-			answer(w, http.StatusAccepted, spec.EngineQueued{Contract: spec.DoorVersion, ID: h.cmd.ID})
+		if !waited(r, h.done, c.unsaid(h)) || !isDone(h) {
+			answer(w, http.StatusAccepted, spec.EngineQueued{Contract: spec.DoorVersion, ID: h.cmd.ID, Landed: c.say(h)})
 			return
 		}
 		answer(w, http.StatusOK, h.applied)
@@ -130,15 +136,27 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		switch err := c.answer(m); {
-		case errors.Is(err, ErrUnknown):
-			refuse(w, http.StatusNotFound, err)
-		case err != nil:
-			refuse(w, http.StatusConflict, err)
-		default:
-			answer(w, http.StatusOK, spec.EngineQueued{Contract: spec.DoorVersion, ID: m.ID})
-		}
+		toldOf(w, m.ID, c.answer(m))
 	})
+	mux.HandleFunc("POST "+LandedPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineLanded
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		toldOf(w, m.ID, c.land(m))
+	})
+}
+
+// toldOf answers a worker's word of the Command id, err what came of it.
+func toldOf(w http.ResponseWriter, id string, err error) {
+	switch {
+	case errors.Is(err, ErrUnknown):
+		refuse(w, http.StatusNotFound, err)
+	case err != nil:
+		refuse(w, http.StatusConflict, err)
+	default:
+		answer(w, http.StatusOK, spec.EngineQueued{Contract: spec.DoorVersion, ID: id})
+	}
 }
 
 // hold takes m: the machine's Command, fleet "", as the engine's own
@@ -263,7 +281,7 @@ func (c *commands) next(r *http.Request, fleet string, k Keeper) (spec.EngineCom
 			return h.cmd, true
 		}
 		c.mu.Unlock()
-		if !waited(r, ch) {
+		if !waited(r, ch, nil) {
 			return spec.EngineCommand{}, false
 		}
 	}
@@ -288,6 +306,61 @@ func (c *commands) find(id string) (*held, bool) {
 	c.expire(c.now())
 	h, ok := c.byID[id]
 	return h, ok
+}
+
+// isDone is whether h has its answer.
+func isDone(h *held) bool {
+	select {
+	case <-h.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// land holds what a worker did so far with its Command, and wakes the
+// caller that waits on it: nothing where it says no more than it said.
+func (c *commands) land(m spec.EngineLanded) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	h, ok := c.byID[m.ID]
+	switch {
+	case !ok:
+		return ErrUnknown
+	case h.applied.ID != "":
+		return ErrAnswered
+	case len(m.Actions) <= len(h.landed):
+		return nil
+	}
+	h.landed = m.Actions
+	if h.more != nil {
+		close(h.more)
+		h.more = nil
+	}
+	return nil
+}
+
+// unsaid is closed once h has landed more than its caller was told.
+func (c *commands) unsaid(h *held) <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(h.landed) > h.said {
+		now := make(chan struct{})
+		close(now)
+		return now
+	}
+	if h.more == nil {
+		h.more = make(chan struct{})
+	}
+	return h.more
+}
+
+// say is what h has landed, which its caller is told now.
+func (c *commands) say(h *held) []spec.EngineAction {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	h.said = len(h.landed)
+	return h.landed
 }
 
 // answer holds what a worker did with its Command, once.
@@ -365,7 +438,7 @@ func (c *commands) forget(now time.Time) {
 
 // waited is whether ch closed within r's wait, at most
 // spec.EngineWaitMost; a wait that is not a duration is none.
-func waited(r *http.Request, ch <-chan struct{}) bool {
+func waited(r *http.Request, ch, or <-chan struct{}) bool {
 	wait, err := time.ParseDuration(r.URL.Query().Get("wait"))
 	if err != nil || wait < 0 {
 		wait = 0
@@ -373,12 +446,16 @@ func waited(r *http.Request, ch <-chan struct{}) bool {
 	select {
 	case <-ch:
 		return true
+	case <-or:
+		return true
 	default:
 	}
 	t := time.NewTimer(min(wait, spec.EngineWaitMost))
 	defer t.Stop()
 	select {
 	case <-ch:
+		return true
+	case <-or:
 		return true
 	case <-t.C:
 		return false

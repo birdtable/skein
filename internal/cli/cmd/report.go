@@ -6,6 +6,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -13,8 +14,10 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -53,6 +56,8 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	g := reportGather(context.Background(), f, st, code == 0, since, now) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
 		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(rootCtx(), d, f.Project), Disk: append(diskLines(d, f.Project, false), reportSizes(d, now)), Budgets: st.Budgets, Flags: f.ReportFlags, Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
+	heldBy(d, f.Project, st, in.Agents)
+	in.EngineDown = engineIsDown(context.Background(), d)                                                                                              //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	in.Spans, in.SpansErr = reportSpans(context.Background(), d, spec.ReportAsk{Project: f.Project, From: since, To: now, WakeWithin: f.WakeWithin()}) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	readJudged(&in, statusread.Reader{Dirs: d, Project: f.Project}.Judged(f.AgentNames(), since, now), f.NoteHeldAfter())
 	r := morning.Build(in.WithNight(context.Background(), EngineSizes, d.State, statusread.RuntimeVersion)) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
@@ -65,6 +70,34 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	}
 	fmt.Print(morning.Markdown(r))
 	return 0
+}
+
+// heldBy adds to each queued agent of agents the guard that holds its start,
+// read from the hold the ledger says stands, and its why from st. An unread
+// ledger leaves both out: the report's own ledger line says so.
+func heldBy(d paths.Dirs, project string, st StatusReport, agents []morning.Agent) {
+	holding, err := observe.Holds(d, project)
+	if err != nil {
+		return
+	}
+	why := map[string]string{}
+	for _, a := range st.Agents {
+		why[a.Name] = a.Why
+	}
+	for i := range agents {
+		a := &agents[i]
+		if a.State != contract.Queued {
+			continue
+		}
+		if reason, ok := holding(a.Name); ok {
+			a.HeldBy, a.Why = guardcontract.HoldGuard(reason), why[a.Name]
+		}
+	}
+}
+
+// engineIsDown is whether the Engine is down, not merely slow or unread.
+func engineIsDown(ctx context.Context, d paths.Dirs) bool {
+	return EngineDoor != nil && d.State != "" && errors.Is(EngineDoor(d.State).Up(ctx), spec.ErrEngineDown)
 }
 
 // WatchRound is one round of the watch: every agent's findings now, each told to its lead and, where

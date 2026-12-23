@@ -1,4 +1,4 @@
-project  = "acme"
+fleet    = "acme"
 skein    = "0.1"           # the skein version this project pins
 launcher = "superset"      # or "tmux"
 cap      = 12              # at most this many agents running at once

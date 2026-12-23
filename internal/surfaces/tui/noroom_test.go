@@ -23,7 +23,7 @@ type recordingHand struct {
 	can  Pausable
 }
 
-func (h *recordingHand) Pausable(context.Context) Pausable { return h.can }
+func (h *recordingHand) Pausable(context.Context, int) Pausable { return h.can }
 
 func (h *recordingHand) Hold(_ context.Context, _, agent string) Hold {
 	out := h.hold

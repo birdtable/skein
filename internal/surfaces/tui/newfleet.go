@@ -23,6 +23,9 @@ import (
 type FleetMaker interface {
 	// Dir is the folder offered first: the one the app was opened in.
 	Dir() string
+	// Here is the fleet whose skein.toml is in Dir, and false where there is
+	// none or it can't be read.
+	Here() (name string, ok bool)
 	// Teams is a plain word for each team size, 1 first.
 	Teams() []string
 	// Check is the name a fleet in dir takes and dir as a person writes it, or
@@ -62,24 +65,38 @@ type newFleet struct {
 }
 
 // A madeFleet is a fleet the app wrote: its name, and its folder as a person
-// writes it.
+// writes it, "" for one found in the folder the app was opened in.
 type madeFleet struct{ name, dir string }
 
-// madeRows is each fleet the app wrote that Fleets does not list yet, since
-// setup, which lists it, is still to run, and the command that is.
+// madeRows is each fleet the app wrote, or found where it was opened, that
+// Fleets does not list yet, since setup, which lists it, is still to run, and
+// the command that is. Whether one found was set up is said only where the
+// fleets skein knows were read (R5).
 func (m *Model) madeRows() []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	for _, f := range m.made {
-		if _, listed := m.world.find(f.name); !listed {
+		_, listed := m.world.find(f.name)
+		switch {
+		case listed, f.dir == "" && (!m.seen || m.world.Unread != ""):
+		case f.dir == "":
+			rows = append(rows, m.wrap("This folder's fleet, "+f.name+", isn't set up yet: run skein setup --apply.", false)...)
+		default:
 			rows = append(rows, m.wrap(f.name+" is written, not set up yet: run skein setup --apply in "+f.dir+".", false)...)
 		}
 	}
 	return rows
 }
 
-// Making is m offering fleets to be made through mk: the n key opens it.
+// Making is m offering fleets to be made through mk, the n key opening it,
+// and saying the one in this folder where it is still to be set up.
 func (m *Model) Making(mk FleetMaker) *Model {
 	m.maker = mk
+	if mk == nil {
+		return m
+	}
+	if name, ok := mk.Here(); ok {
+		m.made = append(m.made, madeFleet{name: name})
+	}
 	return m
 }
 
@@ -161,14 +178,10 @@ func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 	return true
 }
 
-// typeFolder adds typed or pasted text to the folder being edited, up to its
-// first line end or control character.
+// typeFolder adds typed or pasted text to the folder being edited.
 func (m *Model) typeFolder(text string) {
 	if m.screen != ScreenNewFleet || !m.nf.typing {
 		return
-	}
-	if at := strings.IndexFunc(text, func(r rune) bool { return r < ' ' }); at >= 0 {
-		text = text[:at]
 	}
 	before, after := m.nf.halves()
 	m.nf.set(append(before, []rune(text)...), after)

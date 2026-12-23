@@ -63,6 +63,8 @@ If you're looking for something, start here.
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
+    kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
+                 folder: the forge asks nothing before it, status and doctor say it (B-732)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
     kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
@@ -186,12 +188,15 @@ same session.
                  tag, name and record), superset_move.go, superset_orphans.go, layout.go (the
                  clone and session layouts), titles.go, supersetexec.go (the one place superset
                  runs) and run.go (its run); cmd/internal/wire registers it
+    adapters/launcher/orca/   the Orca launcher: orca.go (a terminal per agent), startfile.go (what a
+                              session runs as, in a file that removes itself), record.go (which
+                              terminals are skein's), exec.go (the one place orca runs)
     adapters/launcher/fake/   the launcher held in memory that the tests above the launchers hand
                  in: fake.New, Hold, Exit, ServerGone, Provide, Gone
     adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),
                  on kernel/spec's launcher types
     adapters/signalblock/  spec.SignalBlock: the step that keeps a job's command from signalling a
-                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS alone
+                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS and Linux
     adapters/service/   spec.Service: the watch as a login service through
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the

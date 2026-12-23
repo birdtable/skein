@@ -21,13 +21,19 @@ import (
 type engineStart struct {
 	doing, up bool
 	told      string
+	of        string // the fleet it started, until the fleets are read again
+	again     bool   // it is a restart
+	reads     string // the row of This computer it was started to read, "" for none
 }
 
 // engineMsg is how the Engine's start ended, when, and how long it took.
 type engineMsg struct {
-	did  Did
-	at   time.Time
-	took time.Duration
+	of    string // the fleet it was run for, "" for the Engine alone
+	again bool   // it was a restart
+	reads string // the row of This computer it was run to read, "" for none
+	did   Did
+	at    time.Time
+	took  time.Duration
 }
 
 // flagApply is the flag that makes a command do what it said it would (R1).
@@ -48,16 +54,20 @@ func (m *Model) engineRow() int {
 	return 0
 }
 
-// onEngine is whether the selected row starts the Engine.
+// onEngine is whether the selected row starts the Engine, or on an overview
+// its fleet.
 func (m *Model) onEngine() bool {
 	at := m.act
 	if m.screen == ScreenFleets {
 		at = m.sel
 	}
 	if m.screen == ScreenMac {
-		return m.engineRow() == 1 && m.pageOn()
+		return m.engineRow() == 1 && m.onPick(pickStart)
 	}
-	return (m.screen == ScreenFleets || m.screen == ScreenFleet) && m.engineRow() == 1 && at == 0
+	if m.screen == ScreenFleet {
+		return m.topRow() == 1 && at == 0
+	}
+	return m.screen == ScreenFleets && m.engineRow() == 1 && at == 0
 }
 
 // canStartEngine is whether ↵ starts the Engine now: a person's app, on its
@@ -71,28 +81,48 @@ func (m *Model) startEngine() tea.Cmd {
 	if !m.canStartEngine() {
 		return nil
 	}
+	of := ""
+	if _, ok := m.fleetStart(); ok && m.screen == ScreenFleet {
+		of = m.fleet
+	}
 	m.engine = engineStart{doing: true}
+	return m.runEngine(engineMsg{of: of}, m.topLine())
+}
+
+// runEngine runs line, a start, and hands on how it ended in msg.
+func (m *Model) runEngine(msg engineMsg, line []string) tea.Cmd {
 	hand, ctx := m.hand, m.ctx
 	return func() tea.Msg {
 		began := time.Now()
-		did := hand.Run(ctx, engineLine())
-		return engineMsg{did: did, at: time.Now(), took: time.Since(began)}
+		msg.did = hand.Run(ctx, line)
+		msg.at, msg.took = time.Now(), time.Since(began)
+		return msg
 	}
 }
 
 // startedEngine takes how the start ended, and reads the fleets again.
 func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
+	if msg.of != "" {
+		return m.startedFleet(msg)
+	}
+	if msg.reads != "" {
+		return m.startedToRead(msg)
+	}
 	rest, up := strings.CutPrefix(msg.did.Says, "the Engine is up")
+	word, row := names.Start, 1
+	if msg.again { // its own row is on no other screen
+		word, row = names.Restart, 0
+	}
 	switch {
 	case msg.did.Unsure:
-		m.engine = engineStart{told: "skein can't tell yet whether the Engine started: " + msg.did.Says}
+		m.engine = engineStart{told: "skein can't tell yet whether the Engine " + word + "ed: " + msg.did.Says}
 		return m.read(true)
 	case !msg.did.OK:
-		m.engine = engineStart{told: "The Engine didn't start: " + msg.did.Says}
+		m.engine = engineStart{told: "The Engine didn't " + word + ": " + msg.did.Says}
 		return m.read(true)
 	case up && (rest == "" || rest[0] == ':'):
 		says := fmt.Sprintf("Engine up in %.1f s.", msg.took.Seconds())
-		if was := wasDown(m.world.EngineDownAt, msg.at); was != "" {
+		if was := wasDown(m.world.EngineDownAt, msg.at); was != "" && !msg.again {
 			says += " " + was
 		}
 		if fleets := strings.TrimPrefix(rest, ": "); fleets != "" {
@@ -103,7 +133,7 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 		m.engine = engineStart{up: true, told: sentence(msg.did.Says)}
 	}
 	m.world.Engine = EngineUp // until the next reading says for itself
-	m.sel, m.act = max(m.sel-1, 0), max(m.act-1, 0)
+	m.sel, m.act = max(m.sel-row, 0), max(m.act-row, 0)
 	if m.screen == ScreenMac {
 		m.macOpening++ // its rows are read again now, and once
 		return tea.Batch(m.read(true), m.readMac(m.macOpening))
@@ -130,14 +160,16 @@ func wasDown(from, to time.Time) string {
 // stops.
 func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
-	if m.engine.told != "" && (!m.engine.up || m.engineRow() == 0) {
+	if m.engine.told != "" && m.engine.reads == "" && (!m.engine.up || m.engineRow() == 0) {
 		rows = m.wrap(m.engine.told, false)
 	}
 	switch {
+	case m.engine.doing && m.engine.again:
+		return append(rows, m.startingRow())
 	case m.engineRow() == 0:
 		return rows
 	case m.engine.doing:
-		return append(rows, widgets.PanelRow{Text: "Starting the Engine…"})
+		return append(rows, m.startingRow())
 	}
 	label := "Start the Engine"
 	if len(rows) > 0 {

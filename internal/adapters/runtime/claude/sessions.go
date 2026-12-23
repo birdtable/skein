@@ -123,7 +123,11 @@ func listHome(ctx context.Context, run Runner, alive spec.Liveness, h Home) ([]s
 			// The record fills the keys the list lacks, and only those:
 			// where the two disagree, the list is the newer word.
 			rd.Record.ProcStart = rec.ProcStart
-			rd.Record.StatusUpdatedAt = rec.StatusUpdatedAt
+			// The time is of the record's status: under a listed idle that
+			// the record does not say, it would date an idle that never was.
+			if rd.Record.Status != spec.StatusIdle || rec.Status == spec.StatusIdle {
+				rd.Record.StatusUpdatedAt = rec.StatusUpdatedAt
+			}
 			rd.Record.Version = rec.Version
 			rd.Record.RemoteLink = rec.RemoteLink
 		}

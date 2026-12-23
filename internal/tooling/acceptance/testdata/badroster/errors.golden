@@ -39,16 +39,19 @@ exit 1
 --- stdout
 --- stderr
 error: $ROOT/skein.toml:6: cap: a string given for an integer
+reason: failed · retry: no
 === 6. wrong type for a list (kinds/builder.toml)
 exit 1
 --- stdout
 --- stderr
 error: kinds/builder.toml:3: allow is a list of strings
+reason: failed · retry: no
 === 7. wrong type for a duration (kinds/builder.toml)
 exit 1
 --- stdout
 --- stderr
 error: kinds/builder.toml:4: idle_timeout "soon" is not a time like 30m or 2h, or never
+reason: failed · retry: no
 === 8. an unknown table (skein.toml)
 exit 0
 --- stdout
@@ -63,19 +66,23 @@ exit 1
 --- stdout
 --- stderr
 error: $ROOT/skein.toml:48: key hub is already defined
+reason: failed · retry: no
 === 10. a bad name (skein.toml)
 exit 1
 --- stdout
 --- stderr
 error: $ROOT/skein.toml:48: agent name "Builder 3!" is not a name skein can give a session
+reason: failed · retry: no
 === 11. a missing file (no file)
 exit 1
 --- stdout
 --- stderr
 error: $ROOT/nowhere/skein.toml does not exist: name a roster that does with --file, or run skein from a fleet folder
        skein knows no fleet yet: skein init makes one
+reason: failed · retry: no
 === 12. a file over the size cap (skein.toml)
 exit 1
 --- stdout
 --- stderr
 error: skein.toml: 1049758 bytes, more than the 1048576 a config file may hold
+reason: failed · retry: no

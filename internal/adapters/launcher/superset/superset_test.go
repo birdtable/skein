@@ -91,7 +91,7 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 	for _, want := range []string{
 		"projects list --local --json",
 		"workspaces create --local --project a0000000-0000-4000-8000-000000000001 --name acme-builder-2 --tag skein:acme --checkout local --json",
-		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env -u CLAUDE_CONFIG_DIR -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_DATA_HOME PATH=/opt/bin:/usr/bin SKEIN_AGENT=builder-2 SKEIN_PROJECT=acme XDG_STATE_HOME=/s claude --session-id",
+		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env -u CLAUDE_CONFIG_DIR -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_DATA_HOME PATH=/opt/bin:/usr/bin SKEIN_AGENT=builder-2 SKEIN_PROJECT=acme XDG_STATE_HOME=/s sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
 	} {
 		if !strings.Contains(c, want) {
 			t.Errorf("no %q in:\n%s", want, c)
@@ -149,8 +149,8 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 
 // A close closes the desktop's pane with its terminal, so stop,
 // start, stop, start leaves one tab, showing the live terminal. A start
-// closes the dead panes an older skein's close left, and opens a tab for a
-// terminal that runs with no pane. Where the panes can't be read, terminals
+// closes the pane of an agent's terminal Superset lists as ended, and opens a
+// tab for a terminal that runs with no pane. Where the panes can't be read, terminals
 // close still ends the session.
 //
 // Superset 1.38's terminals create mostly opens no pane, so each case runs
@@ -216,8 +216,8 @@ func oneTab(t *testing.T, nopane bool) {
 		only(round+" start", h)
 	}
 
-	// an older skein's close left a dead pane, and a running terminal
-	// lost its own: the next start mends both
+	// the agent ended by itself and Superset lists it so, and a running
+	// terminal lost its pane: the next start mends both
 	orphan := unTidy(t, s, h)
 	if h, err = s.Start(ctx, "acme", "builder", cmd); err != nil {
 		t.Fatal(err)
@@ -243,14 +243,15 @@ func oneTab(t *testing.T, nopane bool) {
 	}
 }
 
-// unTidy leaves h's workspace as an older skein's close did: the session's
-// terminal closed and its pane left, dead, and another terminal running
+// unTidy leaves h's workspace as a session that ended by itself does: its
+// terminal listed as ended with its pane left, and another terminal running
 // with no pane. It returns that terminal.
 func unTidy(t *testing.T, s *Launcher, h spec.Handle) string {
 	t.Helper()
 	ctx := context.Background()
 	term, _ := s.terminal(h)
-	if _, err := s.Run(ctx, []string{"superset", "terminals", "close", "--local", "--workspace", h.Key, "--terminal", term}); err != nil {
+	dead := filepath.Join(os.Getenv("SKEIN_FAKE_SUPERSET_DIR"), "ws", h.Key, "terms", term, "dead")
+	if err := os.WriteFile(dead, []byte("1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, err := s.Run(ctx, []string{"superset", "terminals", "create", "--local", "--workspace", h.Key, "--command", "sleep 9", "--json"})
@@ -416,17 +417,20 @@ func TestSupersetsLineCarriesSkeinsEnvironment(t *testing.T) {
 	s := &Launcher{Env: func(k string) string {
 		return map[string]string{"PATH": "/a b/bin", "XDG_DATA_HOME": "/d", "HOME": "/h"}[k]
 	}}
-	got, err := s.line(spec.Command{Argv: []string{"claude", "--name", "hub"}, Env: map[string]string{"SKEIN_AGENT": "hub"}})
+	got, err := s.line(spec.Command{Argv: []string{"claude", "--name", "hub"}, Env: map[string]string{"SKEIN_AGENT": "hub"}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "exec env -u CLAUDE_CONFIG_DIR -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME 'PATH=/a b/bin' SKEIN_AGENT=hub XDG_DATA_HOME=/d claude --name hub"
+	want := "exec env -u CLAUDE_CONFIG_DIR -u PARADEV_PANE_ID -u PARADEV_TAB_ID -u PARADEV_TERMINAL_ID -u SUPERSET_PANE_ID -u SUPERSET_TAB_ID -u SUPERSET_TERMINAL_ID -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME 'PATH=/a b/bin' SKEIN_AGENT=hub XDG_DATA_HOME=/d sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --name hub"
 	if got != want {
 		t.Errorf("line:\n%s\nwant:\n%s", got, want)
 	}
-	home, _ := s.line(spec.Command{Argv: []string{"claude"}, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/c"}})
+	home, _ := s.line(spec.Command{Argv: []string{"claude"}, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/c"}}, "/s/agent.sh")
 	if strings.Contains(home, "-u CLAUDE_CONFIG_DIR") || !strings.Contains(home, "CLAUDE_CONFIG_DIR=/c") {
 		t.Errorf("a pinned home: %s", home)
+	}
+	if !strings.HasSuffix(home, " sh /s/agent.sh claude") || strings.Contains(home, "SUPERSET_") {
+		t.Errorf("through the agent's script, which needs the terminal's names: %s", home)
 	}
 }
 

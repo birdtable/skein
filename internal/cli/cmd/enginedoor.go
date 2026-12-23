@@ -52,7 +52,7 @@ func woken(ctx context.Context, fl *crew) (*crew, int) {
 		down = errors.New("the Engine's answer could not be read, and an apply goes only through it")
 	}
 	if down != nil {
-		return nil, ending.As(ending.NotReady, ui.End(ui.Refused("nothing was done: "+down.Error())))
+		return nil, ending.As(ending.NotReady, ui.End(ui.Refused("nothing was done: "+down.Error()).Because(engineCause(down))))
 	}
 	fl.Unread = unread
 	// a dry run's Engine, down, is one its --apply starts

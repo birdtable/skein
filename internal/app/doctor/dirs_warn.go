@@ -60,7 +60,7 @@ func DirWarnings(folders []Folder) []string {
 
 // twoClaims is the warning for f, a folder rs, two rosters or more, claim.
 func twoClaims(f Folder, rs []string) string {
-	fix := "remove and prune delete nothing in it from any roster but the one registered as " + f.Project + "; give each of them a project name of its own (project = in its skein.toml)"
+	fix := "remove and prune delete nothing in it from any roster but the one registered as " + f.Project + "; give each of them a name of its own (fleet = in its skein.toml)"
 	if f.Where == "home" {
 		fix = "give each of them a home of its own (home = in its skein.toml)"
 	}

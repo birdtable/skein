@@ -41,6 +41,8 @@ func (o *notKept) Pending(ctx context.Context, _ string, _ bool, _ time.Duration
 	return spec.EngineCommand{}, false, nil
 }
 
+func (o *notKept) Landed(context.Context, string, []spec.EngineAction) error { return nil }
+
 func (o *notKept) Done(_ context.Context, a spec.EngineApplied) error {
 	o.answered <- a
 	return nil

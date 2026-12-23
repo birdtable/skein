@@ -1,4 +1,4 @@
-project  = "tidy"
+fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2

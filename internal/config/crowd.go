@@ -60,6 +60,7 @@ func (t *Tree) Warnings() []Warning {
 	out = append(out, t.pastMax()...)
 	out = append(out, t.unknownKeys()...)
 	out = append(out, t.denyGlobs()...)
+	out = append(out, t.noTiers()...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].File != out[j].File {
 			return out[i].File < out[j].File
@@ -85,6 +86,23 @@ func (t *Tree) unknownKeys() []Warning {
 		}
 	}
 	return out
+}
+
+// noTiers is a roster whose run logs prove no tree (Formation.NoTiers), at its
+// [runs], or its land_requires where it has none.
+func (t *Tree) noTiers() []Warning {
+	if t.project == nil {
+		return nil
+	}
+	said := t.Formation.NoTiers()
+	if said == "" {
+		return nil
+	}
+	at := "runs"
+	if t.Formation.Runs == nil {
+		at = "gate.land_requires"
+	}
+	return []Warning{{File: t.project.show, Line: formation.LineOf(t.project.lines, at), Msg: said}}
 }
 
 // pastMax is a machine.toml [git] status_timeout longer than a status read

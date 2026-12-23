@@ -98,7 +98,11 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals})
+		return passed(jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals}))
+	}
+	h, said := jobs.Nested(d, all, o.Name, os.Getenv(spec.EnvJob), time.Now()) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+	if h != nil {
+		tellf("skein: %s\n", said)
 	}
 	// the waiter is told its place, who is ahead, and why it is there
 	s.Waiting = func(held, ahead []jobs.Holder) {
@@ -108,7 +112,9 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	if take.Proven(ctx, jobs.Proves(j, o.Argv), o.Again, tellf) {
 		return 0
 	}
-	h, err := jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
+	if h == nil {
+		h, err = jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
+	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))
 	}
@@ -120,7 +126,7 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		tellf("skein: %v\n", err)
 	}
-	return code
+	return passed(code)
 }
 
 // jobAsked is the job o names, or the exit of a run refused before it asks

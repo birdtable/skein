@@ -53,3 +53,54 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 		}
 	}
 }
+
+// A folder in the quotes Windows puts around a copied path is that folder, and
+// one no name can hold is not there, in those words and not the system's.
+//
+// What it costs when this fails: a person pastes the path Explorer copied and
+// reads six lines of the path joined to itself.
+func TestTheMakerTakesAQuotedFolder(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if name, _, err := (Maker{}).Check(`"` + dir + `"`); err != nil || name != "acme" {
+		t.Errorf("the quoted folder is %q, %v", name, err)
+	}
+	for _, bad := range []string{`"` + dir, dir + `-?`} {
+		if _, _, err := (Maker{}).Check(bad); !errors.Is(err, errNoFolder) {
+			t.Errorf("%s: %v, not that there is no such folder", bad, err)
+		}
+	}
+}
+
+// The fleet of the folder the app is opened in is told by its skein.toml, and
+// a folder with none, or one that can't be read, has none.
+//
+// What it costs when this fails: the app says nothing of the fleet a person
+// has just made there, or names one it only guessed at.
+func TestTheMakerFindsThisFoldersFleet(t *testing.T) { //nolint:paralleltest // it changes the folder
+	home := isolate.TempDir(t)
+	dir := filepath.Join(home, "acme")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	m := Maker{Home: home}
+	if name, ok := m.Here(); ok {
+		t.Errorf("an empty folder holds the fleet %q", name)
+	}
+	if err := m.Apply(t.Context(), dir, 2); err != nil {
+		t.Fatal(err)
+	}
+	if name, ok := m.Here(); !ok || name != "acme" {
+		t.Errorf("acme's own folder holds the fleet %q, %v", name, ok)
+	}
+	if err := os.WriteFile(filepath.Join(dir, formation.FileName), []byte("= broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if name, ok := m.Here(); ok {
+		t.Errorf("a broken roster holds the fleet %q", name)
+	}
+}

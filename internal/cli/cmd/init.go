@@ -43,7 +43,7 @@ func Init(o InitOptions) int {
 		}
 	}
 	con.Change("write %s  %s", formation.FileName, p.What)
-	con.Change("write %s", p.Runlog)
+	con.Change("write %s", filepath.FromSlash(p.Runlog))
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {init} --apply"))))
 	}
@@ -55,7 +55,7 @@ func Init(o InitOptions) int {
 			case "make docs/runs":
 				return ui.Die("could not make docs/runs: %v", w.Cause)
 			}
-			return ui.Die("could not write %s: %v", p.Runlog, w.Cause)
+			return ui.Die("could not write %s: %v", filepath.FromSlash(p.Runlog), w.Cause)
 		}
 		return ui.Die("%v", err)
 	}

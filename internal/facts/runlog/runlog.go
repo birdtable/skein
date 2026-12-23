@@ -316,7 +316,7 @@ var dated = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
 // could not be read.
 func Proofs(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (Source, error)) (proof func(tree string) (Verdict, bool), errs []string) {
 	vs, errs := e2eVerdicts(ctx, f, since, open)
-	return func(tree string) (Verdict, bool) { return ProvenTree(vs, tree) }, errs
+	return func(tree string) (Verdict, bool) { return ProvenTree(vs, tree, f.ProofTiers()) }, errs
 }
 
 // e2eVerdicts are the verdicts of the run logs since that an e2e agent wrote, in file order.
@@ -342,10 +342,14 @@ func e2eVerdicts(ctx context.Context, f *formation.Formation, since time.Time, o
 }
 
 // noProofWords says what an unproven tree lacks: the train's line once the logs hold one, since
-// the first train line ends the old forms (ProvenTree), and "make verify" before it.
-func noProofWords(vs []Verdict) string {
+// the first train line ends the old forms (ProvenTree), and "make verify" before it. With no
+// tiers in the roster a train line proves nothing, and the words say so.
+func noProofWords(vs []Verdict, tiers []string) string {
 	for _, v := range vs {
 		if trainShaped(v.Note) {
+			if len(tiers) == 0 {
+				return "the run logs hold E2E train lines, and skein.toml's [runs] names no tiers, so none of them proves a tree: list there the tiers a train owes"
+			}
 			return "no E2E train line names it with every tier (tree <hash>: train on= start= end= go= ... bin=)"
 		}
 	}
@@ -359,8 +363,8 @@ func noProofWords(vs []Verdict) string {
 // errs.
 func ProofOf(ctx context.Context, f *formation.Formation, tree string, since time.Time, open func(*formation.Formation, formation.Runs) (Source, error), commitTree func(ctx context.Context, sha string) (string, error)) (v Verdict, ok bool, refused string, errs []string) {
 	vs, errs := e2eVerdicts(ctx, f, since, open)
-	if v, ok = ProvenTree(vs, tree); !ok {
-		return v, false, noProofWords(vs), errs
+	if v, ok = ProvenTree(vs, tree, f.ProofTiers()); !ok {
+		return v, false, noProofWords(vs, f.ProofTiers()), errs
 	}
 	if v.SHA == "" {
 		return v, false, v.Where + " names no commit, so the tree it ran on cannot be checked", errs
@@ -369,7 +373,7 @@ func ProofOf(ctx context.Context, f *formation.Formation, tree string, since tim
 	if err != nil {
 		return v, false, "its commit could not be read", append(errs, v.Where+": commit "+v.SHA+": "+err.Error())
 	}
-	if line := ProvedHash(v, tree); !strings.HasPrefix(got, line) {
+	if line := ProvedHash(v, tree, f.ProofTiers()); !strings.HasPrefix(got, line) {
 		return v, false, fmt.Sprintf("%s names commit %s, whose tree is %s, not tree %s", v.Where, v.SHA, got, line), errs
 	}
 	return v, true, "", errs

@@ -2,75 +2,60 @@ package jobs
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/machine"
 )
 
-// A branch push's make check-fast takes no slot (the operator's
-// budgets of 3 Dec), so a job whose commands match it, as Bash(make check*)
-// does on a machine that queues make check, asks no wrapper for it. It is
-// not SelfTaking: its recipe takes no slot either.
-//
-// What it costs when this fails: every branch push waits behind the drain's
-// make check for the machine's check slot, minutes for a check of seconds.
-func TestASlotFreeGoalNeedsNoWrapper(t *testing.T) {
-	t.Parallel()
-	check := map[string]machine.Job{"check": {Slots: 1, Commands: []string{"Bash(make check*)"}}}
-	for _, g := range SlotFree() {
-		if slices.Contains(SelfTaking(), g) {
-			t.Errorf("%s is SlotFree() and SelfTaking(): it takes no slot, so it can't take its own", g)
-		}
-		for _, cmd := range []string{"make " + g, "cd /srv/acme && make " + g + " > out.log 2>&1"} {
-			if name, part, ok := Matched(check, cmd); ok {
-				t.Errorf("%s needs no slot, and %q matched the %s job at %q", g, cmd, name, part)
-			}
-		}
-	}
-	// The drive: the same goal, once not SlotFree, is held by the rule.
-	if _, _, ok := Matched(check, "make check-fastest"); !ok {
-		t.Error("make check-fastest is not SlotFree() and the rule did not hold it, so this checked nothing")
-	}
-}
-
-// The Taskfile's runs are held as make's were: push, check, verify
-// and release-mac take their slot themselves, pre-commit needs none, and the
-// heavy members take heavy-test themselves, so a job whose commands match
-// them asks no wrapper, however go-task is spelled; another task is held by
-// the rule.
+// A command that takes its slot itself, as machine.toml's own names it, needs
+// no wrapper from any job whose commands match it, however the line leads up
+// to it, and is refused inside one; the job that names it need not be the one
+// that matches. A command own does not name is held as before, the same one
+// with no own among them: skein knows no tool's goals itself.
 //
 // What it costs when this fails: the push hook's own check is told to run
 // under skein job, where it holds a slot while its members wait behind it
 // for another, as B-681 found for make verify.
-func TestTheTaskfilesOwnRunsNeedNoWrapper(t *testing.T) {
+func TestACommandOwnNamesNeedsNoWrapperAndMayHaveNone(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{
-		"check":      {Slots: 2, Commands: []string{"Bash(go tool *)", "Bash(task *)"}},
-		"heavy-test": {Slots: 1, Commands: []string{"Bash(go tool -modfile=tools/task.mod task smoke*)"}},
-	}
-	goals := slices.Concat(TaskSelfTaking(), TaskSlotFree(), TaskHeavyTaking())
-	for _, g := range goals {
-		for _, cmd := range []string{
-			"go tool -modfile=tools/task.mod task " + g,
-			"go tool -modfile tools/task.mod task -v " + g + " FULL=1",
-			"go -C /srv/acme tool -modfile=tools/task.mod task " + g,
-			"cd /srv/acme && task -d . " + g + " > out.log 2>&1",
-		} {
-			if name, part, ok := Matched(jobs, cmd); ok {
-				t.Errorf("%s takes its own slot or none, and %q matched the %s job at %q", g, cmd, name, part)
-			}
+	jobs := func(own ...string) map[string]machine.Job {
+		return map[string]machine.Job{
+			"check":      {Slots: 2, Commands: []string{"Bash(npm run *)"}},
+			"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run verify*)"}, Own: own},
 		}
 	}
-	// The drive: a task that is none of them, and go tool's other tools, are held by the rule.
-	for _, cmd := range []string{"go tool -modfile=tools/task.mod task race", "go tool -modfile=tools/hatch.mod hatch tests"} {
-		if _, _, ok := Matched(jobs, cmd); !ok {
-			t.Errorf("%q takes no slot of its own and the rule did not hold it, so this checked nothing", cmd)
+	named := jobs("Bash(npm run verify *)", "Bash(npm run push-gate)")
+	for _, cmd := range []string{
+		"npm run verify",
+		"npm run verify -- --all",
+		"npm run push-gate",
+		"cd /srv/acme && GATES=all npm run verify > out.log 2>&1; echo exit=$?",
+	} {
+		if name, part, ok := Matched(named, cmd); ok {
+			t.Errorf("%q takes its own slot and matched the %s job at %q", cmd, name, part)
+		}
+		if _, _, ok := Matched(jobs(), cmd); !ok {
+			t.Errorf("with no own %q was not held, so this checked nothing", cmd)
 		}
 	}
-	if part := wrapsOwn("skein job check -- go tool -modfile=tools/task.mod task verify"); part == "" {
-		t.Error("task verify wrapped in skein job is not refused, and it takes its own slot")
+	for _, cmd := range []string{"npm run verify-links", "npm run push-gate -- --dry", "npm run race"} {
+		if _, _, ok := Matched(named, cmd); !ok {
+			t.Errorf("%q is not in own and was not held", cmd)
+		}
+	}
+	for cmd, want := range map[string]string{
+		"skein job check -- npm run verify":                                           "npm run verify",
+		"/opt/skein job heavy-test -- sh -c 'cd /srv/acme && npm run verify > a.log'": "npm run verify",
+		"skein job check -- npm run race":                                             "",
+		"npm run verify":                                                              "",
+	} {
+		if part := wrapsOwn(named, cmd); part != want {
+			t.Errorf("%q wraps %q, want %q", cmd, part, want)
+		}
+	}
+	if part := wrapsOwn(jobs(), "skein job check -- npm run verify"); part != "" {
+		t.Errorf("with no own, %q was refused its wrapper", part)
 	}
 }
 

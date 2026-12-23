@@ -494,7 +494,7 @@ func (p *project) heldSince(ag *agent) (time.Time, bool) {
 // plan's own words. An account's limit reads "queued until 14:40:
 // account-1 is at 100% of its 5-hour limit": the agent says what holds it,
 // and Needs you does not, since no one can lift a limit before its reset
-// (contract.NeedOf).
+// (contract.NeedFor).
 func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 	if at, ok := p.asleep[ag.a.Name]; ok && d.State == contract.Idle {
 		// asked to stand down and still at its prompt: the hook has read
@@ -520,6 +520,21 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 func (p *project) heldByLimit(ag *agent) bool {
 	l, ok := p.holding(ag)
 	return ok && strings.HasPrefix(l.Reason, guardcontract.LimitMark)
+}
+
+// heldBy is the name of the guard whose refusal holds the named agent's
+// start, read from the hold's reason in the ledger, "" when none holds it
+// or the words are no guard's.
+func (p *project) heldBy(name string) string {
+	ag := p.byName[name]
+	if ag == nil {
+		return ""
+	}
+	l, ok := p.holding(ag)
+	if !ok {
+		return ""
+	}
+	return guardcontract.HoldGuard(l.Reason)
 }
 
 // ended is what the ledger says of ag's last session: both unread when the

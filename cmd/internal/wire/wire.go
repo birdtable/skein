@@ -65,6 +65,7 @@ func Commands(p Program) {
 		wireLedger,
 		wireMachine,
 		wireNotify,
+		wireOrca,
 		wireProc,
 		wireReceipts,
 		wireRegistry,

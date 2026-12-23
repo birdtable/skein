@@ -24,6 +24,82 @@ line.
 The table also holds declined, at code 6, because go-console's session needs
 the kind. No skein command ends on it.
 
+## A failure's last line
+
+A run that fails ends on one more line, last, on stderr, so a `--json` run's stdout
+stays its objects: why, in a token a script matches, and whether running the
+same command again can help. A start that queued says it too, though it exits 0.
+
+    reason: <token> · retry: safe|no|after N s
+
+A command whose exit code is another program's (`skein job`'s
+command, the forge program, the hook) passes it on with no line. A tool call the
+hook refuses for want of the Engine's answer says the line in its refusal.
+
+| Token | Retry | Meaning |
+|---|---|---|
+| agents_running | no | an agent has to be stopped or parked first, and it still runs |
+| busy | safe | exit 3, busy, where no step named the cause |
+| declined | no | exit 6, declined, where no step named the cause |
+| door_mismatch | no | skein and its Engine are of two releases, and a person restarts the Engine |
+| engine_down | no | skein's Engine is not running, and a person starts it |
+| engine_restarting | safe | skein's Engine is restarting and did not answer in the wait, and nothing needs starting |
+| engine_rested | no | skein's Engine stopped by itself since nothing needed it, and a person starts it |
+| engine_slow | safe | skein's Engine runs and did not answer in time |
+| engine_unread | safe | skein's Engine did not answer, and whether it runs could not be read |
+| event_unread | no | the runtime's event could not be read, so nothing was asked |
+| failed | no | exit 1, failed, where no step named the cause |
+| fleet_moved | safe | the fleet moved since the plan was made, so nothing was applied |
+| needs_yes | no | the command asks before it acts, and there was no terminal to ask at and no yes given |
+| no_name | no | the command needs an agent's name, and none was given |
+| not_idle | safe | the agent is not idle at its prompt, and only an idle one is parked |
+| not_ready | no | exit 4, not ready, where no step named the cause |
+| not_set_up | no | skein's Engine keeps no database for the fleet on this machine |
+| queued | no | a guard holds the start, and it waits its turn: the lines above say what for |
+| refused | no | exit 5, refused, where no step named the cause |
+| renamed | no | what was typed has a new name, which the line above gives |
+| start_failed | safe | a start was tried and did not take |
+| unsaved_work | no | the agent's work is not committed or not pushed, so it was not stopped or removed (R3) |
+| usage | no | exit 2, usage, where no step named the cause |
+
+No command ends on `renamed` or `needs_yes` yet: they are for the refusals of a
+retired name, and of a question with nobody to answer it.
+
+## An agent's verb in `--json`
+
+`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release` with `--json`
+answer once the run ends, with one object on stdout. The person's lines and the reason
+line go to stderr, and the exit code is the text form's. A dry run says `planned` for
+an agent it would act on, but for `up` and `start`, whose dry run's `--json` is the plan.
+
+    {"fleet": "acme",
+     "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
+     "reason": null, "retry": null,
+     "ending": {"word": "done", "code": 0}}
+
+A line skein can't read, ending on usage, answers with no agents.
+
+An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused.
+Its reason and retry, and the run's, are the tokens above, or null.
+
+## Any other command in `--json`
+
+A command that answers in a shape of its own, such as `status` or `plan`, keeps it. The
+rest, which change something or answer in lines, end on one object that says how the run
+went. The person's lines go to stderr as well, and the exit code is the text form's.
+
+    {"fleet": "", "dry_run": true,
+     "changes": ["write skein.toml"], "lines": ["write skein.toml"],
+     "error": null, "reason": null, "retry": null,
+     "ending": {"word": "done", "code": 0}}
+
+`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is
+what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is
+empty where the command does not say its fleet. `config` alone, `hook`,
+`tui` and the shell's completion take no `--json`.
+A line skein can't read, or flags that say two things, such as `--json` with `--plain`,
+end on usage: the object then has no changes, no lines and the reason `usage`.
+
 ## The old codes
 
 Earlier releases of skein exited with sysexits' codes, and a script that branched on

@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -35,7 +36,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 			return 0, false
 		}
 		a.moved = true
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again"))), true
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved))), true
 	}
 	door, ctx := commandDoor(ctx, fl), handWaiting(ctx, fl, wait)
 	if door == nil {
@@ -53,7 +54,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done, and its worker goes on: it parks "+name+" once it is idle at its prompt, or leaves it running and says why. "+names.Expand(names.Tool+" {status}")+" shows whether it is parked; --wait 5m waits for the answer"))), true
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done, and its worker goes on: it parks "+name+" once it is idle at its prompt, or leaves it running and says why. "+names.Expand(names.Tool+" {status}")+" shows whether it is parked; --wait 5m waits for the answer").Because(sentCause(err)))), true
 	case enginecmd.Done:
 	}
 	return quietApplied(quiet, done), true

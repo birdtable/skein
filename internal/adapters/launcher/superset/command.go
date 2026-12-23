@@ -30,9 +30,13 @@ func inherited() []string {
 // ends when the session does, then env with skein's environment and c's.
 // What skein has unset is unset (-u), CLAUDE_CONFIG_DIR among them unless c
 // sets it, since the person's shell may export another account's.
+// script is the one the agent is started through (status.go); with "" the names
+// Superset's hook finds its terminal by are unset here, and it shows no state.
+// What runs, the script too, runs narrowed (spec.Narrowed), for the umask is
+// that shell's.
 // An argv a shell line cannot carry, a newline, a NUL or a rune that does not
 // show, is refused, and nothing runs.
-func (s *Launcher) line(c spec.Command) (string, error) {
+func (s *Launcher) line(c spec.Command, script string) (string, error) {
 	get := s.Env
 	if get == nil {
 		get = os.Getenv //nolint:forbidigo // the default reader of skein's own environment, nil in a test; moved here unchanged
@@ -47,6 +51,12 @@ func (s *Launcher) line(c spec.Command) (string, error) {
 		}
 	}
 	maps.Copy(env, c.Env)
+	run := c.Argv
+	if script == "" {
+		unset = append(unset, hookNames()...)
+	} else {
+		run = append([]string{"sh", script}, run...)
+	}
 	if _, ok := env["CLAUDE_CONFIG_DIR"]; !ok {
 		unset = append(unset, "CLAUDE_CONFIG_DIR")
 	}
@@ -63,5 +73,5 @@ func (s *Launcher) line(c spec.Command) (string, error) {
 	for _, k := range keys {
 		argv = append(argv, k+"="+env[k])
 	}
-	return shell.Quote(shell.POSIX, append(argv, c.Argv...))
+	return shell.Quote(shell.POSIX, append(argv, spec.Narrowed(run)...))
 }

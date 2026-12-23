@@ -130,7 +130,7 @@ machine that has another names its own in `machine.toml`, and `skein.toml` stays
 ```
 # ~/.config/skein/machine.toml
 [launcher]
-kind = "tmux"   # or superset, or claude
+kind = "tmux"   # or superset, orca or claude
 ```
 
 It is over the roster's launcher and over each one a kind's or an agent's file names, so every
@@ -145,6 +145,66 @@ argv in batch mode, as you, with your own keys and `known_hosts`, and still list
 nothing and holds no credential. The key is read and checked, and no start runs over
 ssh. [SECURITY.md](../SECURITY.md) says what you
 trust with it.
+
+## The Orca launcher
+
+`launcher = "orca"`, in `skein.toml` or in a kind's or an agent's file, runs each agent as a
+terminal in [Orca](https://github.com/stablyai/orca), the desktop app, through Orca's own
+`orca` command. Two things are yours to do first, and skein does neither for you:
+
+- **Start Orca.** skein opens no app. While Orca is closed or does not answer, its agents are
+  unread, never gone, and nothing is started in their place.
+- **Tell Orca about each repo**, once: `orca repo add --path <the repo's main clone>`. That
+  covers the agents' worktrees too. A start in a repo Orca does not know is refused and names
+  the command.
+
+skein keeps a record of each terminal it makes: Orca's handle, the terminal's incarnation, its
+process and when that process started. A terminal that does not match all of them is yours,
+whatever its title and folder say. It is listed as outside, and never typed into or closed.
+
+Orca gives a new terminal the environment Orca was started in, so skein writes each start's
+own as a small file in its state folder that only your account can read. The file removes itself
+before the agent runs, so a tab Orca brings back later finds nothing to run and no agent runs
+twice. A value that reads as a secret refuses the start.
+
+What it can't do:
+
+- **Outlive a restart of the machine, or of Orca's terminal host.** Closing Orca's server left
+  the terminals running, and they were there when it came back. The host is the process
+  that holds them, and when it ends they end. skein asks Orca about the host before each start,
+  and refuses where a new terminal would not be kept.
+- **Say which terminals are a project's.** Orca has no label for it, so every terminal skein has
+  no record of is listed as outside in every project.
+- **Say after a lost answer whether the agent runs.** The start then says it may be running, and
+  to look in Orca before you start it again.
+- **On Windows, start with a very long line.** The start file is one for `cmd`, which reads 8,191
+  characters a line, and a start with a longer command or variable is refused.
+
+We have run two agents in it for four minutes, which is not a long time. That was on Windows, with
+Orca 1.4.259 and its server without the window: they started, took notes, were parked and resumed
+their conversations, and no second copy ran when we ended Orca's server, or its terminal host,
+under them. On macOS and Linux the start file is one for `sh`, tested by itself and never yet
+inside Orca. A stop after a stand-down, an update of Orca, and what closing its window does to a
+running agent we have not seen.
+
+**After a restart**, Orca brings its tabs back. We ended its window and its terminal host together,
+twice. An agent someone had typed into a tab by hand was running again within seconds, and later
+ran twice. An agent skein started came back as an empty shell and nothing more, because Orca is
+never told an agent is there. A start looks at the agent's old tab first, known by the tab and leaf
+ids Orca gave when skein made it:
+
+- Nobody used it: it is closed. That is a plain shell which runs nothing and last printed within
+  5 seconds of its birth. Whatever someone types there is printed, so even a half typed line keeps
+  the tab. A pane someone split off beside it stays.
+- Someone uses it, or used it: it stays, the agent starts beside it, and the start's line names it
+  and why.
+- The agent's own program runs in it, or that can't be told, as with `wsl.exe`: the start is
+  refused, naming the tab. Close it yourself and start again.
+
+We have seen the first of these in Orca itself, on Windows, with plain shells: two old tabs closed,
+a split pane and a used tab left. One case skein can't close: Orca lists no tab until its workspace
+has been opened since the restart, so an old one may still turn up, empty. The first start after
+someone opened it closes it.
 
 ## A repo's git hooks
 
@@ -200,7 +260,7 @@ whatever GOFLAGS the caller had. skein names no tool's variable itself, so a job
 cores only as its `env` tells them; `SKEIN_CORES` and `TMPDIR` are skein job's and the table cannot
 set them. The gate inherits them all, so a gate that sizes its workers from `SKEIN_CORES` runs at
 most `slots` x `cores` workers across every push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
-skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
+skein's full push takes `check`, holds the push's slot while it waits for its own. The run is also told the slot it holds, as `SKEIN_JOB`, which the table cannot set either. A push from a
 person's shell passes no Bash hook and takes no slot.
 
 How much the push hook runs is the machine's too, for a repo whose gate reads it (skein's own
@@ -241,18 +301,43 @@ warn of a rule that catches more than one, of an example two jobs catch and of o
 like a gate that no job catches. Only these lines are tested: skein reads no tool's file, a
 package.json or a Makefile, to find them. With no examples, nothing is listed.
 
+A command that takes its slot itself, through a `skein job` of its own, must not be wrapped in
+another: the wrapper holds a slot while the run inside it waits for one. And a run of seconds need not
+wait at all. skein knows no tool, so the job says which are which, by the same rules:
+
+```
+[jobs.heavy-test]
+slots        = 1
+commands     = ["Bash(npm run *)", "Bash(npm test *)"]
+except       = ["Bash(npm run lint)"]      # needs no slot: no wrapper is asked for
+own          = ["Bash(npm run verify *)"]  # takes its slot itself: runs bare, refused wrapped
+quick        = ["Bash(npm test *)"]        # skein job runs it at once, with no slot
+quick_except = ["Bash(npm *--all*)"]       # of those, the ones that wait in the queue
+```
+
+`own` holds for every job, whichever one names it. A leading `*` reaches into the program's name and no
+further, so a rule about an argument starts with the program: `Bash(npm *--all*)`, not `Bash(*--all*)`.
+`quick` reads one simple command; a chain waits in the queue, and so does a run that proves a tier.
+Where a wrapped command turns out to take its slot itself, the `skein job` inside it runs at once in the slot
+its wrapper holds. Where no `own` names the command, that run says which line to add, and `doctor` says it for
+30 days after, or until the line is there; before such a run nothing can tell. `quick_packages`, the count of packages a `go test` might name, is still read in v0.6
+where `quick` is unset, with a warning from `check` and `doctor`, and is refused from v0.7.
+
 ## A job's signals
 
-On macOS a command run by `skein job`, and everything it starts, can signal only the processes of
-its own run. A signal to any other process fails with "operation not permitted", so a test that
+On macOS and Linux a command run by `skein job`, and everything it starts, can signal only the
+processes of its own run. A signal to any other process fails with "operation not permitted", so a test that
 kills by a wrong number ends nothing of yours. This is for accidents, not for a program you do not
 trust: the command can still ask launchd or a daemon to act, and an agent can edit machine.toml.
 
 Where macOS can't hold a command to that, `skein job` does not run it. It ends refused and says
-why. `doctor` warns of it before any job runs.
+why. A Linux that gives no block (it takes Landlock ABI 6, Linux 6.12, or a kernel with the same
+fixes) runs the job unheld, and `skein job` says so in one line. `doctor` says either before any
+job runs. Windows has no block, and `skein job` says so.
 
-Two kinds of program do not work inside such a run, because macOS refuses them there: one that
-starts a sandbox of its own, and one that runs as another user, `ps` and `sudo` among them. A run
+Two kinds of program do not work inside such a run on macOS, which refuses them there: one that
+starts a sandbox of its own, and one that runs as another user, `ps` and `sudo` among them. On
+Linux a program that would run as another user, `sudo` among them, runs without that right. A run
 that ends red says so in its last line. `SKEIN_JOB_CONFINED=1` in the command's environment says it is
 inside one.
 
@@ -416,6 +501,12 @@ the state's, and `record` is the default. Where the question can't be recorded, 
 is never lost. `skein report` adds the minutes sessions sat blocked on a person, per phase and
 config version, and a question still waiting is unread there, never 0 minutes.
 
+A turn that ends on a call a permission rule or the auto mode classifier refused is said too.
+`skein status` adds "its last call was refused" to the agent's row, with the time, the tool and
+the rule, until a tool runs, and the agent's lead is told once. A refusal by a hook or a person
+is not counted. skein keeps no shell command of a step or a permission dialog, only the tool,
+so a note about a wait on a shell call names the tool alone.
+
 ```
 # skein.toml
 [phase]                         # the file on acme/hq's default branch that names the live phase
@@ -428,6 +519,24 @@ ask        = ["hub"]
 tell       = ["approval"]   # an approval still reaches a person at night
 ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
 ```
+
+## What proves a tree
+
+An e2e agent's train line in the run logs proves a tree when it holds every tier the project owes,
+which `[runs]` names:
+
+```
+# skein.toml
+[runs]
+repo  = "acme/hq"
+tiers = ["unit", "race", "vuln=reused", "browser=unreached"]
+```
+
+Each is the tier's key on the line, whose value must be its seconds (`race=88`), or, for one written
+`key=word`, its seconds or that word. A line short of one, or with any other value, proves nothing, and with no
+`tiers` no train line proves a tree: `skein proven` says so, a push that `land_requires` holds is
+refused, and `check`, `status` and `doctor` say which line to add. `on`, `start`, `end`, `bin` and `load` are the line's own and no tier. The tiers are the
+project's, so a team's `runs` takes none.
 
 ## What the record keeps
 

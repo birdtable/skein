@@ -1,6 +1,7 @@
 package root
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -65,7 +66,7 @@ terminal and no --yes it exits 2. An agent's is refused.
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup to restore, by its file's name (default: the newest)")
 	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
 	planJSON(c, &o.JSON, "--yes")
-	answers(c, &o.Yes, &o.Preview, "Restore it without asking", "Say what would be restored, and write nothing")
+	answers(c, &o.Yes, &o.Preview, "Restore it without asking")
 	return c
 }
 
@@ -83,13 +84,16 @@ rows and a sum of the files, and checks it before it answers. The folder is in
   skein {data} {export} --fleet acme --to ~/exports --apply`),
 		Args: cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
-			if o.Fleet == "" {
+			fleet, err := fleetNamed(run)
+			if err != nil {
+				return err
+			}
+			if o.Fleet = fleet; fleet == "" {
 				o.File = file(run)
 			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Export(run.Context(), d, o) })
 		},
 	}, "Write it (default: say what would be written)")
-	c.Flags().StringVar(&o.Fleet, "fleet", "", "The fleet to export (default: this folder's)")
 	c.Flags().StringVar(&o.To, "to", "", "The folder the export's own folder goes in")
 	planJSON(c, &o.JSON, "--apply")
 	return c
@@ -100,10 +104,22 @@ func planJSON(c *cobra.Command, to *bool, acts string) {
 	c.Flags().BoolVar(to, "json", false, "Emit the plan in its machine-readable form (not with "+acts+")")
 }
 
-// answers gives c, which asks before it acts, the two flags that say so in
-// advance: --yes, and --dry-run, which asks nothing and changes nothing.
-func answers(c *cobra.Command, yes, preview *bool, yesUsage, previewUsage string) {
+// answers gives c, which asks before it acts, --yes, which answers in advance
+// and is its --apply where it has one, and tells it in preview of a
+// --dry-run, which asks nothing and changes nothing. The two together are
+// refused.
+func answers(c *cobra.Command, yes, preview *bool, yesUsage string) {
 	c.Flags().BoolVarP(yes, "yes", "y", false, yesUsage)
-	c.Flags().BoolVarP(preview, "dry-run", "n", false, previewUsage)
-	c.MarkFlagsMutuallyExclusive("yes", "dry-run")
+	c.PreRunE = func(c *cobra.Command, _ []string) error {
+		*preview = is(c, flagDryRun)
+		switch {
+		case !*yes:
+			return nil
+		case *preview:
+			return errors.New("--dry-run changes nothing and --yes does it: give one of them")
+		case c.Flags().Lookup("apply") != nil:
+			return c.Flags().Set("apply", "true")
+		}
+		return nil
+	}
 }

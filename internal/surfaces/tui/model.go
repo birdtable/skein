@@ -58,12 +58,16 @@ type Model struct {
 	query         string
 	hit           int                 // the selected hit of the filter
 	opened        *Hit                // the agent the person opened from the filter
+	openedRuns    bool                // the start screen read it as running, so its fleet says so
+	pickNext      string              // the agent the start screen opens on, once read
 	warned        map[string][]string // each fleet's warnings a person has seen
 	macSrc        MacSource
 	macRead       []MacRow // the This computer screen, as last read
 	macSel        string   // the row of This computer selected, by name
 	macPage       string   // the row whose page is open, "" for the rows
 	macTop        int      // how many lines of that page are scrolled past
+	macSub        string   // the page opened from that page, "" for none
+	macPick       string   // what is chosen on that page, "" for its first
 	macOpening    int      // counts the times This computer was opened
 	rosterSrc     RosterSource
 	roster        Roster      // the Start screen's fleet, as read
@@ -76,6 +80,9 @@ type Model struct {
 	engine        engineStart // the Engine's start, asked for from an overview
 	run           starting    // the start asked for, from ↵ to its end
 	stop          stopping    // the Engine's stop asked for, from ↵ to its end
+	looks         Looks       // reads and moves the last look; empty, the app says nothing of it
+	quitting      bool        // q was pressed: the program is on its way out
+	since         Since       // what happened in the fleet on show since then, as last read
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -115,7 +122,7 @@ func (m *Model) Showing(w World) *Model {
 func (m *Model) see(w World) {
 	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
 	w.Fleets = inOrder(w.Fleets)
-	m.world, m.seen = w, true
+	m.world, m.seen, m.engine.of = w, true, ""
 	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
 	case !m.placed:
 		m.sel, m.placed = 0, w.Counted
@@ -127,9 +134,9 @@ func (m *Model) see(w World) {
 	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); fresh {
 		m.act = 0
 	} else if at >= 0 {
-		m.act = m.engineRow() + at
+		m.act = m.topRow() + at
 	} else if action >= 0 {
-		m.act = m.engineRow() + len(needs) + action
+		m.act = m.topRow() + len(needs) + action
 	}
 	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
 	if m.openHere {
@@ -199,14 +206,21 @@ func (m *Model) tab(by int) {
 // start while it is down, else its oldest need, else its first action.
 func (m *Model) openFleet(name string) {
 	m.sawRun()
-	m.screen, m.fleet, m.act, m.engine.told = ScreenFleet, name, 0, ""
+	m.screen, m.fleet, m.act, m.engine.told, m.openedRuns = ScreenFleet, name, 0, "", false
 }
 
 // back is Fleets, the selection on the fleet that was on show; from a page of
 // This computer it is This computer, on the row that opened it.
 func (m *Model) back() {
+	if m.screen == ScreenMac && m.macSub != "" {
+		m.macPick, m.macSub, m.macTop = m.macSub, "", 0
+		return
+	}
 	if m.screen == ScreenMac && m.macPage != "" {
 		m.macSel, m.macPage = m.macPage, ""
+		if m.engine.reads != "" && !m.engine.doing {
+			m.engine = engineStart{} // said once
+		}
 		return
 	}
 	m.sawRun()
