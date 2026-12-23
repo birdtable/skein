@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/workspace"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // accountHooks gives the test a home whose global config names two config
@@ -29,7 +31,7 @@ func accountHooks(t *testing.T) (mark string) {
 	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", home)
+	isolate.Home(t, home)
 	return mark
 }
 

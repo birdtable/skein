@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitrun"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // login is what a remote on the test's own http server saw of the git that
@@ -52,7 +54,7 @@ func accountLogin(t *testing.T, hooks bool) (url string, l *login) {
 	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", home)
+	isolate.Home(t, home)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		l.mu.Lock()
 		defer l.mu.Unlock()

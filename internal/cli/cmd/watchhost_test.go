@@ -25,7 +25,7 @@ func TestTheEnginesSystemdUnitOnLinux(t *testing.T) {
 		t.Skipf("go-proc/service drives %q here, and systemctl is systemd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
 	}
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	t.Setenv("HOME", t.TempDir())
+	isolate.Home(t, t.TempDir())
 	cfg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
