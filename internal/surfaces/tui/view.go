@@ -333,6 +333,8 @@ func (m *Model) typed() string {
 		return "skein agent start " + m.picked() + " --fleet " + m.fleet
 	case m.screen == ScreenAgents:
 		return "skein agent --fleet " + m.fleet
+	case m.needTyped() != "":
+		return m.needTyped()
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
 		return "skein fleet show --fleet " + m.fleet
 	case ok:
@@ -366,6 +368,8 @@ func (m *Model) fleetKeys() []widgets.Key {
 	} else if _, ok := m.opens(); ok {
 		f, _ := m.world.find(m.fleet)
 		out = append(out, widgets.Key{Cap: "↵", Words: shownActions(f)[m.action()].verb})
+	} else if verb := m.needVerb(); verb != "" {
+		out = append(out, widgets.Key{Cap: "↵", Words: verb})
 	}
 	return out
 }

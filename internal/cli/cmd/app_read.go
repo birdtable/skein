@@ -136,7 +136,11 @@ func needOf(n api.NeedsYou) tui.Need {
 	if do := needDoes[contract.Need(n.Kind)]; do != "" {
 		reason += ": " + do
 	}
-	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: reason, Since: n.Since}
+	verb := ""
+	if n.Agent != "" { // a need of no agent has no session to go into
+		verb = needVerbs[contract.Need(n.Kind)]
+	}
+	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: reason, Since: n.Since, Verb: verb}
 }
 
 // answerThere is what a person does where only the agent's own session takes
@@ -149,6 +153,16 @@ var needDoes = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed ta
 	contract.NeedQuestion:   answerThere,
 	contract.NeedLogin:      answerThere,
 	contract.NeedStalled:    "nudge it or look",
+}
+
+// needVerbs is what ↵ does about each need an agent has.
+var needVerbs = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed table, read by needOf
+	contract.NeedPermission: tui.VerbAnswer,
+	contract.NeedQuestion:   tui.VerbAnswer,
+	contract.NeedLogin:      tui.VerbAnswer,
+	contract.NeedStandDown:  tui.VerbTalk,
+	contract.NeedStalled:    tui.VerbTalk,
+	contract.NeedGuard:      tui.VerbStart,
 }
 
 // warnings is the settings warnings of the roster at file, those skein check

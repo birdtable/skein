@@ -21,6 +21,8 @@ import (
 type OpenOptions struct {
 	File  string
 	Agent string
+	// Took, where set, is made true once the person was taken into the session.
+	Took *bool
 }
 
 // Open takes the person at the terminal into o.Agent's session through the
@@ -76,7 +78,11 @@ func Open(ctx context.Context, o OpenOptions) int {
 	why := ""
 	if CanAsk() && !ui.Run.DryRun {
 		if in := takesIn(held, t.Handle, by); in != nil {
-			return attach(ctx, in, *t.Handle, a.Name, openLine(c))
+			code := attach(ctx, in, *t.Handle, a.Name, openLine(c))
+			if o.Took != nil {
+				*o.Took = code == 0
+			}
+			return code
 		}
 		why = names.Tool + " can't take you there itself, so "
 	}

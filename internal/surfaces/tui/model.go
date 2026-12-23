@@ -271,7 +271,7 @@ func (m *Model) screenScopes() []keys.Scope {
 	}
 	if m.screen == ScreenFleet {
 		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
-		if _, ok := m.opens(); ok || m.canStartEngine() {
+		if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" {
 			out = append(out, keys.Move)
 		}
 		if m.acts() > 1 {
