@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 
+	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/tooling/pageframe"
 )
@@ -31,4 +32,32 @@ func TestTheHelpAndANamelessStartAreThePages(t *testing.T) {
 	both := "$ skein agent start\n" + none + "\n$ skein agent start \"\"\n" + empty
 	pageframe.Same(t, "8.7", both)
 	uitest.Golden(t, "frame-8.7-80", both)
+}
+
+// A start names its agent to the count line, and a fleet start, which counts
+// its fleet in its own first line, takes none; its preview and any other do.
+//
+// What it costs when this fails: a fleet start counts its fleet twice, or a
+// start at the fleet's share doesn't say so first.
+func TestTheFirstLineIsTheCommandsOwn(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	for _, c := range []struct {
+		argv []string
+		want cmd.RosterAsk
+	}{
+		{names.Argv(names.Start, "hub"), cmd.RosterAsk{Starts: "hub"}},
+		{names.Argv(names.Up), cmd.RosterAsk{Counts: true}},
+		{names.Argv(names.Up, "-n"), cmd.RosterAsk{}},
+		{names.Argv(names.Stop, "hub"), cmd.RosterAsk{}},
+	} {
+		at, rest, err := newRoot("", "").Find(c.argv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := at.ParseFlags(rest); err != nil {
+			t.Fatal(err)
+		}
+		if got := firstLineOf(at, cmd.RosterAsk{}); got != c.want {
+			t.Errorf("%v asks for %+v, want %+v", c.argv, got, c.want)
+		}
+	}
 }

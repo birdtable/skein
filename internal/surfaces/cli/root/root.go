@@ -611,11 +611,19 @@ func answerFirst(c *cobra.Command, d paths.Dirs) {
 	if rosterAsk.Spare || hiddenAt(c) || forProgram(c) || ui.Run.Quiet {
 		return
 	}
-	ask := rosterAsk
-	if pathOf(c) == names.Start {
+	countRows += cmd.AnswerFirst(c.Context(), d, firstLineOf(c, rosterAsk), rosterFile)
+}
+
+// firstLineOf is ask with what c's first line needs: the agent a start names,
+// and that a fleet start, which is no preview, counts its fleet itself.
+func firstLineOf(c *cobra.Command, ask cmd.RosterAsk) cmd.RosterAsk {
+	switch pathOf(c) {
+	case names.Start:
 		ask.Starts = c.Flags().Arg(0)
+	case names.Up:
+		ask.Counts = !is(c, flagDryRun)
 	}
-	countRows += cmd.AnswerFirst(c.Context(), d, ask, rosterFile)
+	return ask
 }
 
 // forProgram is a run whose output a program reads: --json or --format, and the

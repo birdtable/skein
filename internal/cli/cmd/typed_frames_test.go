@@ -121,16 +121,20 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 	done := func(verb, name string) spec.EngineAction { return did(verb, name, spec.EngineActionDone, "") }
 	t.Run("a fleet start", func(t *testing.T) {
 		typedFrame(t, "8.1", "skein fleet start", func() int {
+			ask.Counts = true
+			count("")
 			return startPlays(t, 13, true, 0, heldEnding(3, 10), []string{"the disk is nearly full", "memory is low"}, done("resumed", "hub"), done("started", "steward"), done("started", "e2e"))
 		})
 	})
 	t.Run("a fleet start whose lead fails", func(t *testing.T) {
 		typedFrame(t, "8.2", "skein fleet start", func() int {
+			count("")
 			return startPlays(t, 13, true, ending.Code(ending.Failed), applyFailed(1, 0, 0, []string{"hub"}), nil,
 				did("queued", "e2e", spec.EngineActionRefused, "hub is not up"), did("failed", "hub", spec.EngineActionFailed, "skein waited 30 s for the Engine"), done("started", "steward"))
 		})
 	})
 
+	ask.Counts = false
 	t.Run("a start at the share", func(t *testing.T) {
 		pageCounts(t, "acme", append(pageFleet(), AgentStatus{Name: "api-lead", State: string(contract.Exited)}))
 		idle := func(d time.Duration) plan.Observed {

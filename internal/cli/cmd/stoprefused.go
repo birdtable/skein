@@ -45,7 +45,6 @@ func endUnsaved(name string, out stopOutcome) int {
 	}
 	e := ui.Refused(name + " was not stopped: " + what).Because(reasons.CauseUnsavedWork)
 	ui.Ended.Store(&e) // the run log's word: the lines below are the ending's
-	con.Log("")
 	sayUnder(name, con.Bad("not stopped:")+" "+unsavedWords(out)+". Nothing was touched.")
 	con.Log("")
 	con.Info("%s%s", con.Column("keep it all, close it", 23), con.Action(nextLine(names.Tool+" "+names.Park+" "+name)))
