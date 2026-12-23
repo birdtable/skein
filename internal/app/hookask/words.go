@@ -41,7 +41,8 @@ const WaitAtStop = "wait"
 // Timeouts, in seconds, each the hook's own (hooks, timeout). Recording is
 // D1's 2 seconds; a plain tool call's entry keeps that window for its first
 // ask and holds 12, room to wait out an Engine's restart (RestartWait)
-// before it refuses; SessionStart reads git for the brief; a gate may fetch
+// before it refuses; SessionStart reads git for the brief, and one cut off
+// leaves its session no brief and nothing watched; a gate may fetch
 // the phase within a fetch's limit, tried twice (D6, B-496), and then read
 // what a push carries; SessionEnd shares the runtime's 1.5 second budget;
 // the stop's wait lasts a day, past which a session at its prompt waits for
@@ -49,7 +50,7 @@ const WaitAtStop = "wait"
 const (
 	TimeoutRecord = 2
 	TimeoutTool   = 12
-	TimeoutBrief  = 10
+	TimeoutBrief  = 20
 	TimeoutGuard  = 40
 	TimeoutEnd    = 1
 	TimeoutWake   = 5
