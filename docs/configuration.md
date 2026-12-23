@@ -229,16 +229,19 @@ package.json or a Makefile, to find them. With no examples, nothing is listed.
 
 ## A job's signals
 
-On macOS a command run by `skein job`, and everything it starts, can signal only the processes of
-its own run. A signal to any other process fails with "operation not permitted", so a test that
+On macOS and Linux a command run by `skein job`, and everything it starts, can signal only the
+processes of its own run. A signal to any other process fails with "operation not permitted", so a test that
 kills by a wrong number ends nothing of yours. This is for accidents, not for a program you do not
 trust: the command can still ask launchd or a daemon to act, and an agent can edit machine.toml.
 
 Where macOS can't hold a command to that, `skein job` does not run it. It ends refused and says
-why. `doctor` warns of it before any job runs.
+why. A Linux that gives no block (it takes Landlock ABI 6, Linux 6.12, or a kernel with the same
+fixes) runs the job unheld, and `skein job` says so in one line. `doctor` says either before any
+job runs. Windows has no block, and `skein job` says so.
 
-Two kinds of program do not work inside such a run, because macOS refuses them there: one that
-starts a sandbox of its own, and one that runs as another user, `ps` and `sudo` among them. A run
+Two kinds of program do not work inside such a run on macOS, which refuses them there: one that
+starts a sandbox of its own, and one that runs as another user, `ps` and `sudo` among them. On
+Linux a program that would run as another user, `sudo` among them, runs without that right. A run
 that ends red says so in its last line. `SKEIN_JOB_CONFINED=1` in the command's environment says it is
 inside one.
 

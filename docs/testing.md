@@ -64,7 +64,7 @@ A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` le
 
 `skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
-On macOS a job's command can signal only its own processes (docs/configuration.md, "A job's
+On macOS and Linux a job's command can signal only its own processes (docs/configuration.md, "A job's
 signals"), and that holds for skein's tests too. No Mac sets `signals_outside` on `check`, `heavy-test`
 or another job that runs tests: machine.toml's jobs are every fleet's on that machine. So a test
 
