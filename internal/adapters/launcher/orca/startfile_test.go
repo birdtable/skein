@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/go-testkit"
 
@@ -147,9 +148,9 @@ func helperProgram(args []string) int {
 	return 3
 }
 
-// A session gets skein's own folders, not those of whoever started Orca:
-// they come from the home and, on Windows, LOCALAPPDATA. A command's own
-// value wins.
+// A session gets skein's own folders, not those of whoever started Orca: each
+// variable that moves one on this system is skein's. A command's own value
+// wins.
 //
 // What it costs when this fails: an agent's hooks look for the Engine in
 // another state folder, and reach another fleet's or none.
@@ -160,7 +161,7 @@ func TestAStartFileCarriesSkeinsFolders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_STATE_HOME"} {
+	for _, k := range appdirs.Vars() {
 		if env[k] != "/skein/"+k {
 			t.Errorf("%s is %q, want skein's own", k, env[k])
 		}

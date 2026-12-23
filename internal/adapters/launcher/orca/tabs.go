@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/write"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -26,14 +27,18 @@ import (
 // is never seen again, so without an end the file would only grow.
 const keptTabs = 20
 
-// consoles are what Windows runs beside a shell with nothing in it, and
-// shells the programs that wait for a line.
+// consoles are what Windows runs beside a shell with nothing in it.
 //
-//nolint:gochecknoglobals // tables, never written
-var (
-	consoles = []string{"conhost", "openconsole"}
-	shells   = []string{"pwsh", "powershell", "cmd", "bash", "zsh", "sh", "fish", "dash", "ksh", "nu"}
-)
+//nolint:gochecknoglobals // a table, never written
+var consoles = []string{"conhost", "openconsole"}
+
+// waits is whether the program called name, a bare one, is a shell on this
+// system, which waits for a line. One go-shell knows and writes no line for,
+// as fish, is one too.
+func waits(name string) bool {
+	d, err := shell.ProgramDialect(shell.LocalSystem(), name)
+	return d != 0 || errors.Is(err, shell.ErrNoDialect)
+}
 
 // tabs is the pane key, "<tab>:<leaf>", of each tab skein made for agent and
 // does not know closed, oldest first, from <state>/<project>/orca/<agent>.tabs.
@@ -195,7 +200,7 @@ func (l *Launcher) inside(t terminal, pid int, argv []string) (sh spec.Proc, why
 			return sh, "", fmt.Errorf("%s, pid %d, runs in it", p.Name, p.PID)
 		case n == "wsl" || n == "wslhost":
 			return sh, "", fmt.Errorf("%s, pid %d, runs in it, and what runs in there is unread", p.Name, p.PID)
-		case i == 0 && !slices.Contains(shells, n), i > 0 && !slices.Contains(consoles, n):
+		case i == 0 && !waits(n), i > 0 && !slices.Contains(consoles, n):
 			why = cmp.Or(why, fmt.Sprintf("%s, pid %d, runs in it", p.Name, p.PID))
 		}
 	}

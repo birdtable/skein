@@ -74,13 +74,13 @@
 2 internal/adapters/hatch/live_test.go
 1 internal/adapters/identity/osuser/osuser_test.go
 2 internal/adapters/launcher/orca/orca_test.go
-10 internal/adapters/launcher/orca/startfile_test.go
+6 internal/adapters/launcher/orca/startfile_test.go
 12 internal/adapters/launcher/orca/tabs_test.go
 1 internal/adapters/launcher/ssh/contract_test.go
 4 internal/adapters/launcher/ssh/launcher_test.go
 4 internal/adapters/launcher/ssh/quote_fuzz_test.go
 3 internal/adapters/launcher/superset/status_test.go
-9 internal/adapters/launcher/superset/superset_test.go
+6 internal/adapters/launcher/superset/superset_test.go
 3 internal/adapters/launcher/superset/temp_test.go
 1 internal/adapters/launcher/tmux/attach_test.go
 2 internal/adapters/launcher/tmux/beside_test.go
