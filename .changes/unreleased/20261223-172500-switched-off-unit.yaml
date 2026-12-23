@@ -1,4 +1,4 @@
-body: >-
-  On macOS, when the Engine's login item has been switched off with `launchctl disable`, setup
-  now says so and names the command that switches it back on, and carries on.
+body: |-
+  - On macOS, when the Engine's login item has been switched off with `launchctl disable`, setup
+    now says so and names the command that switches it back on, and carries on.
 time: 2026-12-23T17:25:00Z
