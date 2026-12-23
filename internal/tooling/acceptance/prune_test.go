@@ -45,24 +45,22 @@ func TestPruneDeletesAnOrphanOnlyOnApply(t *testing.T) {
 		{env, []string{"prune"}, 2, "skein prune --yes"},
 		{env, []string{"prune"}, 2, "reason: needs_yes · retry: no"},
 		{env, []string{"prune", "--dry-run"}, 0, "no roster names gone"},
-		{agent, []string{"prune", "--yes"}, 5, "builder is an agent"},
+		{agent, []string{"prune", "--yes", "--apply"}, 5, "builder is an agent"},
 	} {
 		r := clitest.RunIn(t, dir, c.env, c.args...)
 		if _, err := os.Stat(gone); r.Code != c.code || err != nil || !strings.Contains(r.Out(), c.says) {
 			t.Fatalf("%v: exit %d, want %d, gone's file %v:\n%s", c.args, r.Code, c.code, err, r.Out())
 		}
 	}
-	for _, yes := range []string{"--apply", "--yes"} {
-		if err := os.MkdirAll(filepath.Dir(gone), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(gone, []byte("x"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		r := clitest.RunIn(t, dir, env, "prune", yes)
-		if _, err := os.Stat(filepath.Join(agents, "gone")); r.Code != 0 || !os.IsNotExist(err) || !strings.Contains(r.Out(), "pruned") {
-			t.Fatalf("%s: exit %d, gone's folder %v:\n%s", yes, r.Code, err, r.Out())
-		}
+	if err := os.MkdirAll(filepath.Dir(gone), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gone, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := clitest.RunIn(t, dir, env, "prune", "--yes")
+	if _, err := os.Stat(filepath.Join(agents, "gone")); r.Code != 0 || !os.IsNotExist(err) || !strings.Contains(r.Out(), "pruned") {
+		t.Fatalf("prune --yes: exit %d, gone's folder %v:\n%s", r.Code, err, r.Out())
 	}
 	if _, err := os.Stat(kept); err != nil {
 		t.Errorf("the roster agent's recent scratch went: %v", err)

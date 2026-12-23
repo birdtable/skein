@@ -89,7 +89,7 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 				t.Fatalf("the door's sentence names neither the Engine nor the line to type: %s", sentence)
 			}
 
-			r := clitest.RunAt(t, skein, dir, env, "engine", "start")
+			r := clitest.RunAt(t, skein, dir, env, "engine", "start", "--dry-run")
 			if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), sentence) {
 				t.Errorf("skein engine start: exit %d, want %d with %q:\n%s", r.Code, ending.Code(ending.Failed), sentence, r.Out())
 			}

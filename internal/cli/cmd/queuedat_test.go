@@ -14,7 +14,7 @@ import (
 // no queue has.
 func TestAQueuedLineHasNoZerothPlace(t *testing.T) { //nolint:paralleltest // serial: capture swaps the console
 	p := plan.Plan{Project: "acme", Actions: []plan.Action{
-		{Do: plan.Wait, Agent: "hub", Reason: "its start is checked once the Engine answers, which --apply starts first"},
+		{Do: plan.Wait, Agent: "hub", Reason: "its start is checked once the Engine answers, which starts first"},
 		{Do: plan.Queued, Agent: "builder-2", Position: 1, Reason: "cap 1 reached"},
 	}}
 	said, _ := capture(t, func() int { printPlan(p); return 0 })

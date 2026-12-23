@@ -28,7 +28,7 @@ func parkPlan(project, name string) plan.Plan {
 // parks name itself, in the worker.
 func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait time.Duration) (int, bool) {
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
+		return dryRan("nothing closed"), true
 	}
 	keep := parkPlan(fl.Roster.Project, name)
 	if a := commandOf(ctx); a != nil {

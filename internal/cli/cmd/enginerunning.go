@@ -37,7 +37,7 @@ func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, 
 		case seen[p.File]:
 		case p.Status != registry.OK:
 			return nil, stillRuns("what " + p.Name + " runs is unread: its file does not open: " + p.File +
-				". Mend it, or where the project is gone " + names.Expand(names.Tool+" {forget} "+p.Name+" --apply") + " drops it")
+				". Mend it, or where the project is gone " + names.Expand(names.Tool+" {forget} "+p.Name+"") + " drops it")
 		default:
 			all = append(all, spec.EngineFleet{Name: p.Name, File: p.File})
 		}
@@ -148,7 +148,7 @@ func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) 
 	}
 	if !with {
 		return stillRuns("agents run: " + namedRunning(busy, everyRunning) + ". Stop them first, or " +
-			names.Expand(names.Tool+" engine stop --with-agents --apply") + " stands them down and then stops it")
+			names.Expand(names.Tool+" engine stop --with-agents") + " stands them down and then stops it")
 	}
 	if out := namedRunning(busy, func(b busyFleet) []string { return b.outside }); out != "" {
 		return stillRuns(out + " run outside their launcher, where " + names.Tool + " closes nothing: end them where they were started")

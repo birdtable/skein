@@ -195,7 +195,7 @@ func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 		{flagRow{name: "code 75", args: []string{"version", "--json"}, flags: []string{"--json"}, code: 75}, "code 75 is not one"},
 		{flagRow{name: "code 99", args: []string{"version", "--json"}, flags: []string{"--json"}, code: 99}, "code 99 is not one"},
 		{flagRow{name: "flag not in args", args: []string{"version"}, flags: []string{"--json"}}, "flag --json is not in args"},
-		{flagRow{name: "dry run names a file", args: []string{"fleet", "init"}, flags: []string{"fleet", "init"}, wrote: []string{"skein.toml"}}, "dry run names the files"},
+		{flagRow{name: "dry run names a file", args: []string{"fleet", "init", "--dry-run"}, flags: []string{"fleet", "init", "--dry-run"}, wrote: []string{"skein.toml"}}, "dry run names the files"},
 	}
 	for _, c := range bad {
 		if p := strings.Join(c.row.problems(), "; "); !strings.Contains(p, c.want) {
@@ -229,7 +229,7 @@ func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 
 	runFlagRows(t, []flagRow{
 		ok,
-		{name: "a dry init writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy"}, flags: []string{"--project", "--repo"},
+		{name: "a dry init writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run"}, flags: []string{"--project", "--repo"},
 			files: map[string]string{"note.txt": "kept"}, stdout: []string{"dry run, nothing written"}},
 	})
 }

@@ -45,10 +45,10 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "a note sent to it") {
 		t.Fatalf("plan of an on-demand agent: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "send", "--held", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
+	if r := run("agent", "send", "--held", "builder", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
 		t.Fatalf("release with nothing held: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "send", "builder", "ticket 41 is yours"); r.Code != 0 || !strings.Contains(r.Out(), "would post") || !strings.Contains(r.Out(), "builder") {
+	if r := run("agent", "send", "builder", "ticket 41 is yours", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would post") || !strings.Contains(r.Out(), "builder") {
 		t.Fatalf("a dry send: exit %d:\n%s", r.Code, r.Out())
 	}
 	if enginetest.Inbox(t, env, "tidy", "builder") != "" || strings.Contains(calls(t, env), "new-session") {
@@ -62,7 +62,7 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 		t.Errorf("the woken start does not carry the note:\n%s", c)
 	}
 	wokenLedger(t, env)
-	if r := run("agent", "send", "--held", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held") {
+	if r := run("agent", "send", "--held", "builder", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held") {
 		t.Errorf("the note it started with is still held: exit %d:\n%s", r.Code, r.Out())
 	}
 

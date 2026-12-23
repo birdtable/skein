@@ -1,9 +1,9 @@
 package acceptance
 
-// R1 and hard rule 12 (7.7): nothing changes without --apply. The tests above
-// hold it a command at a time; this one holds it over every command that
-// declares the flag, found in the binary's own help, so a command added
-// tomorrow is in the sweep without anyone listing it.
+// R1 and hard rule 12 (7.7): --dry-run changes nothing. The tests above hold
+// it a command at a time; this one holds it over every command that acts,
+// found through the binary's own help, so a command added tomorrow is in the
+// sweep without anyone listing it.
 
 import (
 	"crypto/sha256"
@@ -19,13 +19,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-var (
-	// helpEntry is a command's line under COMMANDS or MORE in help: its
-	// name and arguments, then (after two spaces or more) what it does.
-	helpEntry = regexp.MustCompile(`^ {4}(\S.*?)(?:\s{2,}.*)?$`)
-	// applyFlag is --apply declared under FLAGS, and not named in prose.
-	applyFlag = regexp.MustCompile(`(?m)^\s+--apply(\s|$)`)
-)
+// helpEntry is a command's line under COMMANDS or MORE in help: its name and
+// arguments, then (after two spaces or more) what it does.
+var helpEntry = regexp.MustCompile(`^ {4}(\S.*?)(?:\s{2,}.*)?$`)
 
 // subcommands reads a help text's commands: the entries under COMMANDS and
 // MORE, each as its usage tokens (name first). The flags and "[command]" are
@@ -73,15 +69,17 @@ func stand(command, placeholder string) string {
 	return "x"
 }
 
-// withApply walks the command tree through its help and returns every
-// command path that declares --apply, each with the arguments its usage
-// requires (optional ones, in [], are left out).
-func withApply(t *testing.T, env map[string]string, dir string, path, tokens []string) [][]string {
+// thatAct walks the command tree through its help and returns every command
+// path that acts, each with the arguments its usage requires (optional ones,
+// in [], are left out). No help says which act, since --dry-run is every
+// command's: one that acts alone knows --apply until v0.7, and refuses
+// --apply=false before it does anything.
+func thatAct(t *testing.T, env map[string]string, dir string, path, tokens []string) [][]string {
 	t.Helper()
 	r := clitest.RunIn(t, dir, env, append(slices.Clone(path), "--help")...)
 	var out [][]string
-	if applyFlag.MatchString(r.Out()) {
-		args := slices.Clone(path)
+	args := slices.Clone(path)
+	if tokens != nil {
 		for i := len(path); i < len(tokens); i++ {
 			tok := tokens[i]
 			switch {
@@ -100,13 +98,16 @@ func withApply(t *testing.T, env map[string]string, dir string, path, tokens []s
 		if strings.Join(path, " ") == "agent stop" {
 			args = append(args, "builder-2")
 		}
-		out = append(out, args)
+		probe := clitest.RunIn(t, dir, env, append(slices.Clone(args), "--apply=false")...)
+		if strings.Contains(probe.Out(), "--apply=false is no dry run") {
+			out = append(out, args)
+		}
 	}
 	for _, sub := range subcommands(r.Out()) {
 		if sub[0] == "claude" || len(path) > 1 { // the hook's events take a payload, not a flag
 			continue
 		}
-		out = append(out, withApply(t, env, dir, append(slices.Clone(path), sub[0]), append(slices.Clone(path), sub...))...)
+		out = append(out, thatAct(t, env, dir, append(slices.Clone(path), sub[0]), append(slices.Clone(path), sub...))...)
 	}
 	return out
 }
@@ -148,15 +149,14 @@ func snapshot(t *testing.T, skip func(string) bool, roots ...string) map[string]
 	return out
 }
 
-// A command that declares --apply and runs without it leaves the project, the
-// home, the config and state folders and Claude's folder as they were. The
-// sweep takes its commands from the binary's help, so each new one is in it,
-// and fails if it finds too few to have walked the tree at all.
+// A command that acts, run with --dry-run, leaves the project, the home, the
+// config and state folders and Claude's folder as they were. The sweep takes
+// its commands from the binary's help, so each new one is in it, and fails if
+// it finds too few to have walked the tree at all.
 //
 // What it costs when this fails: a dry run, the thing a person runs to see
-// what would happen, changes it, and R1's plan-then-apply is a plan that has
-// already been applied.
-func TestEveryCommandWithApplyWritesNothingWithoutIt(t *testing.T) {
+// what would happen, has already done it.
+func TestEveryCommandThatActsWritesNothingInADryRun(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	home, config, state, data := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
@@ -181,10 +181,10 @@ func TestEveryCommandWithApplyWritesNothingWithoutIt(t *testing.T) {
 	root := clitest.RunIn(t, dir, env, "--help").Out()
 	var cmds [][]string
 	for _, sub := range subcommands(root) {
-		cmds = append(cmds, withApply(t, env, dir, sub[:1], sub)...)
+		cmds = append(cmds, thatAct(t, env, dir, sub[:1], sub)...)
 	}
 	if len(cmds) < 15 {
-		t.Fatalf("the sweep found %d commands with --apply, want 15 or more; its reading of the help is wrong: %v", len(cmds), cmds)
+		t.Fatalf("the sweep found %d commands that act, want 15 or more; its reading of the help is wrong: %v", len(cmds), cmds)
 	}
 	blank := filepath.Join(t.TempDir(), "tidy") // init writes a roster where there is none, named for its folder
 	if err := os.Mkdir(blank, 0o700); err != nil {
@@ -195,19 +195,19 @@ func TestEveryCommandWithApplyWritesNothingWithoutIt(t *testing.T) {
 	for _, args := range cmds {
 		t.Logf("skein %s", strings.Join(args, " "))
 		before := snapshot(t, skip, roots...)
-		r := clitest.RunIn(t, map[bool]string{true: blank, false: dir}[slices.Equal(args[:min(2, len(args))], []string{"fleet", "init"})], env, args...)
+		r := clitest.RunIn(t, map[bool]string{true: blank, false: dir}[slices.Equal(args[:min(2, len(args))], []string{"fleet", "init"})], env, append(slices.Clone(args), "--dry-run")...)
 		after := snapshot(t, skip, roots...)
 		t.Logf("  exit %d", r.Code)
 		for p, was := range before {
 			if now, ok := after[p]; !ok {
 				t.Errorf("skein %s (exit %d) removed %s", strings.Join(args, " "), r.Code, p)
 			} else if now != was {
-				t.Errorf("skein %s (exit %d) changed %s without --apply", strings.Join(args, " "), r.Code, p)
+				t.Errorf("skein %s (exit %d) changed %s in a dry run", strings.Join(args, " "), r.Code, p)
 			}
 		}
 		for p := range after {
 			if _, ok := before[p]; !ok {
-				t.Errorf("skein %s (exit %d) wrote %s without --apply", strings.Join(args, " "), r.Code, p)
+				t.Errorf("skein %s (exit %d) wrote %s in a dry run", strings.Join(args, " "), r.Code, p)
 			}
 		}
 	}

@@ -138,7 +138,7 @@ var heldBy = map[string]map[string]string{
 	"agent pause": {"--apply": "TestASupersetFleetStartsAndStops"},
 	"fleet stop":  {"--apply": "stopAllLeavesFirst", "--wait": "stopAllLeavesFirst"},
 	"agent stop":  {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
-	"prune":       {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply", "--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply", "--yes": "TestPruneDeletesAnOrphanOnlyOnApply"},
+	"prune":       {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply", "--yes": "TestPruneDeletesAnOrphanOnlyOnApply"},
 	"data":        {"--json": "TestABackupIsRestoredByTheCommands"},
 	"warm":        {"--apply": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply", "--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
 	"agent send":  {"--held": "TestANoteSentToASleepingAgentWakesIt", "--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},

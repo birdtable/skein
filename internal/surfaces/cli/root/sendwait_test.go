@@ -82,7 +82,7 @@ func TestASendWaitsForARestartBeforeItLooksForItsFleet(t *testing.T) {
 		}
 		got := "" // the roster the send is handed
 		send.RunE = func(c *cobra.Command, _ []string) error { got = file(c); return nil }
-		r.SetArgs(append(append(names.Argv(names.Send), "builder", "the review is yours"), c.args...))
+		r.SetArgs(append(append(names.Argv(names.Send), "builder", "the review is yours", "--apply"), c.args...))
 		if code := exitFor(r.Execute()); code != c.code {
 			t.Errorf("%s: exit %d, want %d", c.name, code, c.code)
 		}

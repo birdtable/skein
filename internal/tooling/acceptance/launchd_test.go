@@ -88,7 +88,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		return string(calls)
 	}
 	before := since()
-	if r := run("fleet", "start"); !strings.Contains(r.Out(), "would start") || !strings.Contains(r.Out(), "dev.skein.engine") {
+	if r := run("fleet", "start", "--dry-run"); !strings.Contains(r.Out(), "would start") || !strings.Contains(r.Out(), "dev.skein.engine") {
 		t.Errorf("a dry up: exit %d, want it to say it would start dev.skein.engine:\n%s", r.Code, r.Out())
 	}
 	if calls := strings.TrimPrefix(since(), before); strings.Contains(calls, "kickstart") {
@@ -436,7 +436,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	}
 	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
 	home := "the fleet's worker runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
-	if r := run("fleet", "start", "--watch"); !strings.Contains(r.Out(), home) {
+	if r := run("fleet", "start", "--watch", "--dry-run"); !strings.Contains(r.Out(), home) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR set: exit %d, no %q:\n%s", r.Code, home, r.Out())
 	}
 	if r, _ := upAsLaunchdRunsIt(t, dir, env, run, "fleet", "start", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), home) {
@@ -448,7 +448,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 
 	env["CLAUDE_CONFIG_DIR"] = ""
 	const def = "the fleet's worker runs with the default config home"
-	if r := run("fleet", "start", "--watch"); !strings.Contains(r.Out(), def) {
+	if r := run("fleet", "start", "--watch", "--dry-run"); !strings.Contains(r.Out(), def) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR unset: exit %d, no %q:\n%s", r.Code, def, r.Out())
 	}
 	if r := run("fleet", "start", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), def) {

@@ -24,7 +24,7 @@ const (
 )
 
 // restartLine is the command that restarts the Engine.
-func restartLine() []string { return names.Argv(names.EngineRestart, flagApply) }
+func restartLine() []string { return names.Argv(names.EngineRestart) }
 
 // pick is what l is chosen as, "" for a line that can't be: what acts on the
 // Engine is a person's alone, a start for while it is down and the others for

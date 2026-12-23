@@ -252,7 +252,7 @@ func TestEngineStopCountsWhatItCannotRead(t *testing.T) { //nolint:paralleltest 
 	door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
 	engineHere(t, door, &fakeEngineUnit{})
 	out, code := capture(t, func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
-	if code != ending.Code(ending.Refused) || len(door.sent) != 0 || !strings.Contains(out, "skein fleet remove gone --apply") {
+	if code != ending.Code(ending.Refused) || len(door.sent) != 0 || !strings.Contains(out, "skein fleet remove gone") {
 		t.Errorf("exit %d, %d stops:\n%s", code, len(door.sent), out)
 	}
 }

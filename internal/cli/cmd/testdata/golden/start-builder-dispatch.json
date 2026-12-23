@@ -69,7 +69,7 @@
     }
   ],
   "warnings": [
-    "builder: the runtime in default has not trusted <tmp>/acme/agents/builder/scratch, a directory this start adds: --apply trusts it first, setting projects[\"<tmp>/acme/agents/builder/scratch\"].hasTrustDialogAccepted in the .claude.json of home default",
-    "approve_moves is off in machine.toml, so --apply approves no account moves and a switch of account may hold a session at the account dialog until a person answers"
+    "builder: the runtime in default has not trusted <tmp>/acme/agents/builder/scratch, a directory this start adds: the start trusts it first, setting projects[\"<tmp>/acme/agents/builder/scratch\"].hasTrustDialogAccepted in the .claude.json of home default",
+    "approve_moves is off in machine.toml, so a start approves no account moves and a switch of account may hold a session at the account dialog until a person answers"
   ]
 }

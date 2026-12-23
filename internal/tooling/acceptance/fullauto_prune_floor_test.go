@@ -58,7 +58,7 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 			break
 		}
 		if time.Now().After(end) {
-			t.Fatalf("the round that queued builder on the disk floor: %s is still there 45 s on; skein prune plans:\n%s", old, run("prune").Out())
+			t.Fatalf("the round that queued builder on the disk floor: %s is still there 45 s on; skein prune plans:\n%s", old, run("prune", "--dry-run").Out())
 		}
 		select {
 		case <-t.Context().Done():

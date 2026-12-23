@@ -1,6 +1,7 @@
 package root
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -20,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/kernel/spec/launchfake"
@@ -49,7 +51,7 @@ func asked(t *testing.T, yes bool, roster string, argv ...string) ([]string, boo
 	return askedAfter(t, yes, roster, reachLine{}, argv...)
 }
 
-// askedAfter is asked, after running each line of r.before with --apply.
+// askedAfter is asked, after running each line of r.before.
 // The agents' clones are made only for a line that reads them: each is
 // two trees copied, most of what a case cost.
 func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...string) ([]string, bool) {
@@ -83,7 +85,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 		tree.SetArgs(line)
 		ui.Died.Store(nil)
 		if err := tree.Execute(); err != nil {
-			t.Fatalf("%v: %v%s", line, err, timedOut())
+			t.Fatalf("%v: %v%s%s", line, err, timedOut(), diedOf())
 		}
 	}
 	t.Setenv("SKEIN_AGENT", agent)
@@ -103,38 +105,36 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 		t.Errorf("%v: %v%s", argv, err, timedOut())
 	}
 	_, serr := os.Stat(filepath.Join(dir, "skein.toml"))
+	askedErr = err
 	return p.Asked(), serr == nil
 }
 
-// at a terminal a dry run that ends on its --apply line asks
-// "Apply?", and a yes runs that line, so a person never retypes it; a no
-// leaves the dry run as it was. In an agent's session nothing is asked, as
-// off a terminal, and the dry run ends as before.
+// askedErr is how the last line askedAfter ran ended.
+var askedErr error //nolint:gochecknoglobals // one serial test's line at a time
+
+// init acts when it is typed and asks a person nothing it was told; in an
+// agent's session a bare one is refused, and writes nothing.
 //
-// What it costs when this fails: a person reads the plan and retypes it with
-// --apply; or an agent's skein waits on a question nobody will answer.
-func TestADryRunAsksToApplyOnlyAPerson(t *testing.T) {
-	t.Setenv("SKEIN_AGENT", "")
-	if qs, wrote := asked(t, true, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1"); !slices.Equal(qs, []string{"apply"}) || !wrote {
-		t.Errorf("a yes: asked %v, wrote %v", qs, wrote)
-	}
-	if qs, wrote := asked(t, false, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1"); len(qs) != 1 || wrote {
-		t.Errorf("a no: asked %v, wrote %v", qs, wrote)
-	}
-	if qs, wrote := asked(t, true, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1", "--apply"); len(qs) != 0 || !wrote {
-		t.Errorf("--apply: asked %v, wrote %v", qs, wrote)
-	}
-	t.Setenv("SKEIN_AGENT", "builder")
-	if qs, wrote := asked(t, true, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1"); len(qs) != 0 || wrote {
-		t.Errorf("in an agent's session: asked %v, wrote %v", qs, wrote)
+// What it costs when this fails: a person answers "Apply?" to every command,
+// or an agent's skein waits on a question nobody will answer.
+func TestACommandActsWithNoQuestion(t *testing.T) { //nolint:paralleltest // serial: it runs the tree on the one session
+	line := []string{"fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1"}
+	for _, c := range []struct {
+		agent string
+		more  []string
+		wrote bool
+	}{{"", nil, true}, {"", []string{"--dry-run"}, false}, {"", []string{"--apply"}, true}, {"builder", nil, false}, {"builder", []string{"--dry-run"}, false}, {"builder", []string{"--apply"}, true}} {
+		t.Setenv("SKEIN_AGENT", c.agent)
+		if qs, wrote := asked(t, false, "", append(slices.Clone(line), c.more...)...); len(qs) != 0 || wrote != c.wrote {
+			t.Errorf("SKEIN_AGENT=%q init %v: asked %v, wrote %v, want %v", c.agent, c.more, qs, wrote, c.wrote)
+		}
 	}
 }
 
-// reach is, for each command that takes --apply, by its path under the
-// root or else its name, a line that reaches its dry run in a folder
-// holding roster, with the fake claude and tmux, and the lines to run
-// first with --apply. A command whose dry run can't be reached there says
-// why instead.
+// reach is, for each command that acts, by its path under the root, a line
+// that reaches its dry run in a folder holding roster, with the fake claude
+// and tmux, and the lines to run first. A command whose dry run can't be
+// reached there says why instead.
 var reach = map[string]reachLine{
 	"agent add":      {args: []string{"builder-9", "--kind", "builder"}},
 	"team update":    {args: []string{"core"}},
@@ -144,25 +144,24 @@ var reach = map[string]reachLine{
 	"fleet start":    {},
 	"agent start":    {args: []string{"hub"}, pushed: true},
 	"agent send":     {args: []string{"hub", "rebase on main"}, pushed: true},
-	"agent stop":     {before: [][]string{{"fleet", "start", "--apply"}}, args: []string{"hub"}, pushed: true},
-	"agent pause":    {before: [][]string{{"fleet", "start", "--apply"}}, args: []string{"hub"}, pushed: true},
+	"agent stop":     {before: [][]string{{"fleet", "start"}}, args: []string{"hub"}, pushed: true},
+	"agent pause":    {before: [][]string{{"fleet", "start"}}, args: []string{"hub"}, pushed: true},
 	"agent run":      {args: []string{"lead", "a task"}},
 	"data backup":    {args: []string{"--to", "backups"}},
-	"data export":    {before: [][]string{{"fleet", "init", "--apply"}}, args: []string{"--fleet", "acme", "--to", "exports"}},
-	"fleet stop":     {before: [][]string{{"fleet", "start", "--apply", "--watch"}}, pushed: true},
-	"fleet remove":   {before: [][]string{{"fleet", "init", "--apply"}}, args: []string{"acme"}},
-	"agent import":   {why: "needs a Claude session skein did not start"},
-	"data restore":   {why: "it asks for the backup's name, not Apply?: TestDataRestoreAsksForTheBackupsName"},
-	"assign":         {why: "not built"},
-	"prune":          {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
-	"engine start":   {before: [][]string{{"fleet", "start", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
+	"data export":    {before: [][]string{{"fleet", "init"}}, args: []string{"--fleet", "acme", "--to", "exports"}},
+	"fleet stop":     {before: [][]string{{"fleet", "start", "--watch"}}, pushed: true},
+	"fleet remove":   {before: [][]string{{"fleet", "init"}}, args: []string{"acme"}},
+	"agent import":   {args: []string{"6f1c2a9e", "--as", "web", "--kind", "builder"}, why: "needs a Claude session skein did not start"},
+	"assign":         {args: []string{"builder", "41"}, why: "not built"},
+	"prune":          {},
+	"engine start":   {before: [][]string{{"fleet", "start", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
 	"engine enable":  {why: "its plan turns on the machine's login service: TestEngineEnableAndDisableNeverStartOrStopTheEngine"},
 	"engine disable": {why: "as engine enable"},
 	"engine stop":    {door: fakeEngine{}},
-	"engine restart": {before: [][]string{{"fleet", "start", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
-	"log now":        {why: "only an agent writes a NOW line: with no agent it is refused and asks nothing: TestANowLineIsNeverWrittenByTheCommandItself"},
-	"warm":           {why: "only an agent's worktree has a setup step: with no agent it refuses and asks nothing: TestWarmMakesAWorktreesSetupOutputsOnlyOnApply holds the plan and the apply"},
-	"job stop":       {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
+	"engine restart": {before: [][]string{{"fleet", "start", "--watch"}}, pushed: true, door: fakeEngine{}},
+	"log now":        {args: []string{"proved a tree"}, why: "only an agent writes a NOW line: TestANowLineIsNeverWrittenByTheCommandItself"},
+	"warm":           {why: "only an agent's worktree has a setup step: TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
+	"job stop":       {why: "this roster's machine declares no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds it through the binary"},
 }
 
 // reachLine is one command's line in reach.
@@ -171,7 +170,7 @@ type reachLine struct {
 	args   []string
 	why    string
 	// pushed is whether it or a line of before reads the agents' clones:
-	// a dry run that reads them, or an up --apply first. A line without it
+	// a dry run that reads them, or an up first. A line without it
 	// gets none, as each is two trees copied, most of what a case costs.
 	pushed bool
 	// door is the Engine's socket as the command finds it, after before's
@@ -199,7 +198,7 @@ func (f fakeEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
 }
 
 // keptEngine is an Engine that keeps the fleets handed to it, as up
-// --apply --watch hands one over and down takes it off. It answers from
+// --watch hands one over and down takes it off. It answers from
 // the first wait for it on, as launchd's starts once its unit is loaded.
 type keptEngine struct {
 	spec.EngineDoor
@@ -283,11 +282,13 @@ func (noRestore) LedgerAfter(context.Context, string, string, uint64, io.Writer)
 func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
 
 // offMacOS is the line of down, engine start and engine restart where launchd runs no watch:
-// there up --apply --watch is the watch itself, run until interrupted, as it
+// there up --watch is the watch itself, run until interrupted, as it
 // hung a Linux run, and with no unit none of them asks anything.
-var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --apply --watch would be the watch, run until stopped"}
+//
+//nolint:gochecknoglobals // a fixed row, read only
+var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --watch would be the watch, run until stopped"}
 
-// reachFor is c's line in reach, by its path or else its name, and
+// reachFor is c's line in reach, by its path, and
 // offMacOS for those three where launchd runs no watch.
 func reachFor(c *cobra.Command) (reachLine, bool) {
 	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
@@ -295,19 +296,15 @@ func reachFor(c *cobra.Command) (reachLine, bool) {
 		return offMacOS, true
 	}
 	r, ok := reach[path]
-	if !ok {
-		r, ok = reach[c.Name()]
-	}
 	return r, ok
 }
 
-// no command that takes --apply asks anything in an agent's session,
-// though each one asks there for a person; and a yes to a dry run runs the
-// line it printed: the same command, its arguments and flags, with --apply.
+// A dry run of any command that acts asks nothing, of a person or an agent,
+// and a person's ends 0: the plan could be made, whatever it found.
 //
-// What it costs when this fails: one command asks where the rest don't,
-// and the agent that runs it hangs.
-func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
+// What it costs when this fails: "Apply?" is back on one command, an agent
+// that runs it hangs, or a script reads a plan with work in it as a failure.
+func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	t.Setenv("SKEIN_SEND_WAIT", "0") // send to a held agent would wait for a hook no test runs
 	// The fake tmux is a program, which a loaded machine can hold past the
 	// 10 s of the machine's own tmux while it does nothing wrong: this walks every
@@ -326,7 +323,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))
-	besideEngine(t, dir) // down's up --apply --watch needs the Engine's program
+	besideEngine(t, dir) // down's up --watch needs the Engine's program
 	was := cmd.EngineBackups
 	t.Cleanup(func() { cmd.EngineBackups = was })
 	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
@@ -338,30 +335,23 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	t.Cleanup(func() { cmd.EngineLaunches = launches })
 	cmd.EngineLaunches = func(string) spec.LaunchRows { return rows }
 	spec.RegisterHolds(holdfake.At) // stop and park hold agents as rows of the fleet's database
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		for _, sub := range c.Commands() {
-			walk(sub)
+	for _, c := range acting(t) {
+		r, _ := reachFor(c)
+		if r.why != "" {
+			continue
 		}
-		if c.Flags().Lookup("apply") == nil {
-			return
-		}
-		r, ok := reachFor(c)
-		if !ok {
-			t.Errorf("%s takes --apply and has no line in reach", c.CommandPath())
-		}
-		argv := strings.Fields(c.CommandPath())[1:]
-		argv = append(argv, r.args...)
-		t.Setenv("SKEIN_AGENT", "")
-		if qs, _ := askedAfter(t, false, roster, r, argv...); r.why == "" && (len(qs) == 0 || qs[len(qs)-1] != "apply") {
-			t.Errorf("%s asked %v of a person, and not Apply? last, so its dry run was not reached", c.CommandPath(), qs)
-		}
-		t.Setenv("SKEIN_AGENT", "builder")
-		if qs, _ := askedAfter(t, true, roster, r, argv...); len(qs) != 0 {
-			t.Errorf("%s asked %v in an agent's session", c.CommandPath(), qs)
+		argv := append(append(strings.Fields(c.CommandPath())[1:], r.args...), "--dry-run")
+		for _, agent := range []string{"", "builder"} {
+			t.Run(strings.Join(argv, " ")+" as "+cmp.Or(agent, "a person"), func(t *testing.T) {
+				t.Setenv("SKEIN_AGENT", agent)
+				qs, _ := askedAfter(t, true, roster, r, argv...)
+				// some of them are a person's, or an agent's own tree's: refused is no plan
+				if len(qs) != 0 || agent == "" && askedErr != nil {
+					t.Errorf("asked %v and ended %v%s", qs, askedErr, diedOf())
+				}
+			})
 		}
 	}
-	walk(newRoot("", ""))
 
 	// #203's picker: with several projects registered and no roster here,
 	// a command that reaches for one asks which of a person, and bare
@@ -381,8 +371,131 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 
 	c, _, _ := newRoot("", "").Find([]string{"agent", "stop"})
 	_ = c.Flags().Parse([]string{"--wait", "1m"}) //nolint:errcheck // the test's own flags
-	if got := strings.Join(applyArgs(c, []string{"builder"}), " "); got != "agent stop builder --wait 1m0s --apply" {
-		t.Errorf("the line a yes runs: %q", got)
+	if got := strings.Join(typedArgs(c, []string{"builder"}), " "); got != "agent stop builder --wait 1m0s" {
+		t.Errorf("the line as typed: %q", got)
+	}
+}
+
+// reads is every command that changes nothing, or that --apply never had act:
+// what a command added to the tree must be in, or in reach.
+//
+//nolint:gochecknoglobals // a fixed list, read only
+var reads = func() map[string]bool {
+	m := map[string]bool{}
+	for _, path := range []string{
+		"skein", // bare, it opens the app
+		"agent", "agent attach", "agent brief", "agent diff", "agent list", "agent show",
+		"completion bash", "completion fish", "completion powershell", "completion zsh", "confine",
+		"data", "doctor", "engine", "engine logs", "engine status",
+		"fleet", "fleet check", "fleet history", "fleet list", "fleet report", "fleet show", "fleet usage",
+		"forge", "help", "hook", "hook claude", "hook list", "job", "job history", "job wait",
+		"kind", "kind list", "kind show", "open", "proven", "team", "team list", "version",
+		"data restore", // it writes, on the backup's name typed out or --yes, and never took --apply
+	} {
+		m[path] = true
+	}
+	return m
+}()
+
+// isRetired is whether c is a name 0.6 retires, which is refused.
+func isRetired(c *cobra.Command, path string) bool {
+	return c.Hidden && slices.ContainsFunc(retired.All(), func(r retired.Name) bool {
+		return r.Kind == retired.Command && (r.Old == path || strings.HasPrefix(r.Old, path+" "))
+	})
+}
+
+// acting is every command of the tree that acts, each one in reach. A command
+// in neither reach nor reads fails the test.
+func acting(t *testing.T) []*cobra.Command {
+	t.Helper()
+	var out []*cobra.Command
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+		path := strings.TrimPrefix(c.CommandPath(), "skein ")
+		_, acts := reach[path]
+		read := reads[path]
+		switch {
+		case !c.Runnable() || isRetired(c, path):
+		case acts == read:
+			t.Errorf("%s is in %s: say in one of them whether it acts", c.CommandPath(), map[bool]string{true: "both reach and reads", false: "neither reach nor reads"}[acts])
+		case acts:
+			out = append(out, c)
+		}
+	}
+	walk(newRoot("", ""))
+	return out
+}
+
+// An agent that runs a command that acts, and says neither --apply nor
+// --dry-run, is refused as a usage error that names both, and nothing runs:
+// every one of them, --yes or not.
+//
+// What it costs when this fails: a card that still says a bare verb previews
+// has an agent stop its teammate, and a roster's deny rule on
+// "skein agent stop* --apply*" never sees the stop that goes without it.
+func TestAnAgentsBareVerbIsRefused(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_AGENT
+	cmds := acting(t)
+	if len(cmds) != len(reach) {
+		t.Errorf("%d commands act, and reach has %d", len(cmds), len(reach))
+	}
+	for _, c := range cmds {
+		argv := append(strings.Fields(c.CommandPath())[1:], reach[strings.TrimPrefix(c.CommandPath(), "skein ")].args...)
+		lines := [][]string{argv}
+		if c.Flags().Lookup(flagYes) != nil {
+			lines = append(lines, append(slices.Clone(argv), "--yes"))
+		}
+		for _, line := range lines {
+			line = append(line, "--file", "no-such-roster.toml")
+			t.Setenv("SKEIN_AGENT", "builder")
+			_, errOut, code := runStreams(t, line)
+			if want := "an agent's " + c.CommandPath() + " needs --apply to act or --dry-run to preview, until v0.7. Nothing ran"; code != 2 || !strings.Contains(errOut, want) {
+				t.Errorf("an agent's skein %v: exit %d, want 2 and %q\n%s", line, code, want, errOut)
+			}
+		}
+	}
+}
+
+// Three commands ask before they act, by their mark, and with data restore
+// and engine stop --with-agents, which ask for a word typed out, no other
+// does. A no leaves everything as it was, a yes does it, and --yes asks
+// nothing.
+//
+// What it costs when this fails: an agent is taken out of the roster on one
+// keystroke, or a command that never deletes asks.
+func TestThreeCommandsAskYesOrNo(t *testing.T) {
+	var marked []string
+	for _, c := range acting(t) {
+		if c.Annotations[annotationAsks] != "" {
+			marked = append(marked, strings.TrimPrefix(c.CommandPath(), "skein "))
+		}
+	}
+	slices.Sort(marked)
+	if want := []string{"agent remove", "fleet remove", "prune"}; !slices.Equal(marked, want) {
+		t.Errorf("these ask yes or no: %v, want %v", marked, want)
+	}
+	t.Setenv("SKEIN_AGENT", "")
+	for _, c := range []struct {
+		yes   bool
+		more  []string
+		asks  []string
+		stays bool
+	}{
+		{false, nil, []string{"take builder out of the roster"}, true},
+		{true, nil, []string{"take builder out of the roster"}, false},
+		{false, []string{"--yes"}, nil, false},
+		{true, []string{"--dry-run"}, nil, true},
+	} {
+		qs, _ := asked(t, c.yes, roster, append([]string{"agent", "remove", "builder"}, c.more...)...)
+		body, err := os.ReadFile("skein.toml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stays := strings.Contains(string(body), "builder = {"); !slices.Equal(qs, c.asks) || stays != c.stays || askedErr != nil {
+			t.Errorf("remove %v, answered %t: asked %v, want %v; builder stays %t, want %t; ended %v", c.more, c.yes, qs, c.asks, stays, c.stays, askedErr)
+		}
 	}
 }
 
@@ -418,6 +531,16 @@ func loadNow() string {
 		return fmt.Sprintf("load %.1f", l.One)
 	}
 	return "load unread"
+}
+
+// diedOf is what the last command said it died of, for a failure message.
+func diedOf() string {
+	for _, e := range []*ui.Ending{ui.Died.Load(), ui.Ended.Load()} {
+		if e != nil {
+			return ": " + e.What() + " " + e.Next()
+		}
+	}
+	return ""
 }
 
 // timedOut says a command's failure was a fake that did not answer in time, and at what

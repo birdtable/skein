@@ -77,19 +77,19 @@ func TestAnUnreadRegistryStopsACommandAndNeverFallsToTheFolder(t *testing.T) {
 		ran           bool
 	}{
 		{name: "a read", project: "acme", args: names.Argv(names.Check)},
-		{name: "a start", project: "acme", args: names.Argv(names.Start, "builder")},
+		{name: "a start", project: "acme", args: names.Argv(names.Start, "builder", "--apply")},
 		{name: "--fleet", args: names.Argv(names.Check, "--fleet", "acme")},
 		{name: "SKEIN_FLEET over the folder's SKEIN_PROJECT", project: "tidy", fleet: "acme", args: names.Argv(names.Check)},
 		{name: "the folder's own by SKEIN_FLEET", project: "acme", fleet: "tidy", args: names.Argv(names.Check), ran: true},
 		{name: "the folder's own fleet", project: "tidy", args: names.Argv(names.Check), ran: true},
 		{name: "no fleet named", args: names.Argv(names.Check), ran: true},
 		{name: "--file", project: "acme", args: names.Argv(names.Check, "--file", "skein.toml"), ran: true},
-		{name: "the Engine's start", project: "acme", args: names.Argv(names.EngineStart), ran: true},
+		{name: "the Engine's start", project: "acme", args: names.Argv(names.EngineStart, "--apply"), ran: true},
 		{name: "a job", project: "acme", args: []string{names.Job, "tests", "--", "true"}, ran: true},
 		{name: "the data's health", project: "acme", args: []string{names.Data}, ran: true},
 		{name: "data's restore of the machine's", project: "acme", args: names.Argv(names.Restore, "--machine"), ran: true},
 		{name: "data's restore of a fleet's", project: "acme", args: names.Argv(names.Restore)},
-		{name: "data's export of this folder's fleet", project: "acme", args: names.Argv(names.Export)},
+		{name: "data's export of this folder's fleet", project: "acme", args: names.Argv(names.Export, "--apply")},
 		{name: "a tier's proof", project: "acme", args: []string{names.Proven, "--tier", "stop", "abc"}, ran: true},
 	} {
 		t.Setenv("SKEIN_PROJECT", c.project)
@@ -134,7 +134,7 @@ func TestEveryCommandThatActsWaitsForAPlannedRestart(t *testing.T) {
 		if err := c.ParseFlags(nil); err != nil {
 			t.Fatal(err)
 		}
-		_, writes := c.Annotations[annotationApplyUsage]
+		_, writes := c.Annotations[annotationActs]
 		want, code := 0, 0
 		if writes && c.Parent().Name() != names.Engine {
 			want, code = 1, ending.Code(ending.NotReady)

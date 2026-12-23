@@ -30,7 +30,7 @@ data is unread and exits 4.
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the machine-readable form")
 	backup, planned := newBackup()
-	planJSON(backup, planned, "--apply")
+	planJSON(backup, planned)
 	c.AddCommand(backup, dataRestoreCmd(), dataExportCmd())
 	return c
 }
@@ -50,11 +50,11 @@ terminal and no --yes it exits 2. An agent's is refused.
   skein {restore} --dry-run
   skein {restore} --backup fleet-acme-20261222T030000Z.duckdb --yes`),
 		Args: cobra.NoArgs,
-		// it acts, so it waits for an Engine being restarted, as one with --apply does
-		Annotations: map[string]string{annotationApplyUsage: ""},
+		// it acts, so it waits for an Engine being restarted
+		Annotations: map[string]string{annotationActs: given},
 		RunE: func(run *cobra.Command, a []string) error {
 			cmd.Console().SetDryRun(true)
-			cmd.Typed = applyLine(run, a)
+			cmd.Typed = typedLine(run, a)
 			o.File = file(run)
 			return withDirs(func(d paths.Dirs) int { return cmd.Restore(run.Context(), d, o) })
 		},
@@ -62,14 +62,14 @@ terminal and no --yes it exits 2. An agent's is refused.
 	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in (default: [backup] to in machine.toml)")
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup to restore, by its file's name (default: the newest)")
 	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
-	planJSON(c, &o.JSON, "--yes")
+	planJSON(c, &o.JSON)
 	answers(c, &o.Yes, &o.Preview, "Restore it without asking")
 	return c
 }
 
 func dataExportCmd() *cobra.Command {
 	var o cmd.ExportOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Export),
 		Short: "Write a fleet's database to Parquet",
 		Long: names.Expand(`The Engine writes every table of the fleet's database to a Parquet file of its
@@ -78,7 +78,7 @@ rows and a sum of the files, and checks it before it answers. The folder is in
 --to, or else beside the database.
 
   skein {export} --to ~/exports
-  skein {export} --fleet acme --to ~/exports --apply`),
+  skein {export} --fleet acme --to ~/exports`),
 		Args: cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
 			if o.Fleet = fleetNamed(run); o.Fleet == "" {
@@ -86,32 +86,26 @@ rows and a sum of the files, and checks it before it answers. The folder is in
 			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Export(run.Context(), d, o) })
 		},
-	}, "Write it (default: say what would be written)")
+	})
 	c.Flags().StringVar(&o.To, "to", "", "The folder the export's own folder goes in")
-	planJSON(c, &o.JSON, "--apply")
+	planJSON(c, &o.JSON)
 	return c
 }
 
-// planJSON gives c its plan's machine-readable form, which acts refuses.
-func planJSON(c *cobra.Command, to *bool, acts string) {
-	c.Flags().BoolVar(to, "json", false, "Emit the plan in its machine-readable form (not with "+acts+")")
+// planJSON gives c its plan's machine-readable form, a dry run's.
+func planJSON(c *cobra.Command, to *bool) {
+	c.Flags().BoolVar(to, "json", false, "Emit the plan in its machine-readable form: a dry run's")
 }
 
-// answers gives c, which asks before it acts, --yes, which answers in advance
-// and is its --apply where it has one, and tells it in preview of a
-// --dry-run, which asks nothing and changes nothing. The two together are
-// refused.
+// answers gives c, which asks before it acts, --yes, which answers in advance,
+// and tells it in preview of a --dry-run, which asks nothing and changes
+// nothing. The two together are refused.
 func answers(c *cobra.Command, yes, preview *bool, yesUsage string) {
-	c.Flags().BoolVarP(yes, "yes", "y", false, yesUsage)
+	c.Flags().BoolVarP(yes, flagYes, "y", false, yesUsage)
 	c.PreRunE = func(c *cobra.Command, _ []string) error {
 		*preview = is(c, flagDryRun)
-		switch {
-		case !*yes:
-			return nil
-		case *preview:
+		if *yes && *preview {
 			return errors.New("--dry-run changes nothing and --yes does it: give one of them")
-		case c.Flags().Lookup("apply") != nil:
-			return c.Flags().Set("apply", given)
 		}
 		return nil
 	}

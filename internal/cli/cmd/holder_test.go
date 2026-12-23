@@ -71,7 +71,7 @@ func TestAResumeIntoASessionAnotherProcessHoldsIsRefused(t *testing.T) {
 	dryRun(t, false)
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	if len(p.starts()) != 1 || p.closes() != 0 || strings.Contains(out, "queued 1st") || !strings.Contains(out, "held         builder") || !strings.Contains(out, "already held by pid") {
-		t.Fatalf("up --apply: exit %d starts %v closes %d\n%s", code, p.starts(), p.closes(), out)
+		t.Fatalf("up: exit %d starts %v closes %d\n%s", code, p.starts(), p.closes(), out)
 	}
 
 	rep, code := ReadStatus(context.Background(), envDirs(t), p.file)
@@ -115,6 +115,6 @@ func TestAResumeIntoASessionOneUnboundProcessHoldsIsQueued(t *testing.T) {
 
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	if len(p.starts()) != 1 || strings.Contains(out, "queued 1st") || !strings.Contains(out, "held         builder") || !strings.Contains(out, "already held by pid "+strconv.Itoa(os.Getpid())) {
-		t.Fatalf("up --apply: exit %d starts %v\n%s", code, p.starts(), out)
+		t.Fatalf("up: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 }

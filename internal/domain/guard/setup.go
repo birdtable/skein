@@ -8,7 +8,7 @@ import (
 
 // Setup is the check after the holder: an agent whose worktree's last run
 // of its repo's setup step failed is held, since that start already ran on
-// the worktree, until a person runs the step again (skein warm --apply)
+// the worktree, until a person runs the step again (skein warm)
 // and it ends 0. Failed reads the agent's record: why its last run failed,
 // "" where it did not or there is none. A record that can't be read
 // refuses the start, as every check does.

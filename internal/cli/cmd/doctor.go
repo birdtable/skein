@@ -72,7 +72,7 @@ type DoctorReport struct {
 	// their workspaces, with what each layout costs its host.
 	Layouts []DoctorLayout `json:"layouts"`
 	// Orphans are what a launcher made for an agent the roster no longer
-	// declares: setup --apply archives each that is not kept.
+	// declares: setup archives each that is not kept.
 	Orphans []DoctorOrphan `json:"orphans"`
 	// Unseen are the records of workspaces a launcher's last listing did
 	// not hold: kept until the agent's next stop or start finds the
@@ -374,7 +374,7 @@ func deadProjects(d paths.Dirs, r *DoctorReport) {
 	}
 	for _, p := range ps {
 		if p.Status == registry.Missing || p.Status == registry.Unreadable || p.Status == registry.Renamed {
-			r.Warnings = append(r.Warnings, fmt.Sprintf("project %s is %s: %v; skein fleet remove %s --apply drops it", p.Name, p.Status, p.Err, p.Name))
+			r.Warnings = append(r.Warnings, fmt.Sprintf("project %s is %s: %v; skein fleet remove %s drops it", p.Name, p.Status, p.Err, p.Name))
 		}
 	}
 }

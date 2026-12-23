@@ -25,7 +25,7 @@ func instanceName(out, kind string) string {
 func TestRunStartsAnInstanceOfAKindToldItsTask(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
-	dry := run("agent", "run", "reviewer", "read the diff")
+	dry := run("agent", "run", "reviewer", "read the diff", "--dry-run")
 	if dry.Code != 0 || !strings.Contains(dry.Out(), "run: read the diff") || !strings.Contains(dry.Out(), "dry run, nothing started") || instanceName(dry.Out(), "reviewer") == "" {
 		t.Fatalf("run reviewer: exit %d, want a start named reviewer-xxxx:\n%s", dry.Code, dry.Out())
 	}

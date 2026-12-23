@@ -265,7 +265,7 @@ func TestAStopStartsNoWorkerAgain(t *testing.T) {
 // one added has one started.
 //
 // What it costs when this fails: down leaves a fleet's watch running, or
-// up --apply --watch's fleet gets none until the Engine starts again.
+// up --watch's fleet gets none until the Engine starts again.
 func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)

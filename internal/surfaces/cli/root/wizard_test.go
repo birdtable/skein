@@ -63,9 +63,8 @@ func (b backingOut) Pick(title string, choices []look.Choice, flag string) (stri
 }
 
 // Init at a terminal asks for the project, its repo and its team,
-// each one no flag gave, and a yes to Apply? writes the roster the answers
-// make; backing out of a question writes nothing and asks nothing more. In
-// an agent's session it asks nothing, and the dry run is as it was.
+// each one no flag gave, and writes the roster the answers make; backing out of a question writes nothing and asks nothing more. In
+// an agent's session it asks nothing, and a bare init is refused.
 //
 // What it costs when this fails: a person types init's three flags from
 // its help, or an agent's init waits on a question nobody answers.
@@ -75,12 +74,12 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 
 	dir := t.TempDir()
 	qs := wizard(t, dir, answers, "fleet", "init")
-	if want := []string{"The project's name", "The repo", "How many agents?", "apply"}; !slices.Equal(qs, want) {
+	if want := []string{"The project's name", "The repo", "How many agents?"}; !slices.Equal(qs, want) {
 		t.Errorf("asked %v, want %v", qs, want)
 	}
 	body, err := os.ReadFile(filepath.Join(dir, "skein.toml"))
 	if err != nil {
-		t.Fatalf("a yes wrote no skein.toml: %v", err)
+		t.Fatalf("init wrote no skein.toml: %v", err)
 	}
 	for _, want := range []string{`"tidy"`, `"me/tidy-app"`, `kind = "lead"`, `kind = "e2e"`} {
 		if !strings.Contains(string(body), want) {
@@ -89,7 +88,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 	}
 
 	dir = t.TempDir()
-	if qs := wizard(t, dir, answers, "fleet", "init", "--name", "acme", "--agents", "1"); !slices.Equal(qs, []string{"The repo", "apply"}) {
+	if qs := wizard(t, dir, answers, "fleet", "init", "--name", "acme", "--agents", "1"); !slices.Equal(qs, []string{"The repo"}) {
 		t.Errorf("with --name and --agents: asked %v", qs)
 	}
 
@@ -118,7 +117,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 		got, ok := answers[title]
 		return got, ok
 	}, "fleet", "init")
-	if want := []string{"The project's name", "The project's name", "The repo", "How many agents?", "apply"}; !slices.Equal(qs, want) {
+	if want := []string{"The project's name", "The project's name", "The repo", "How many agents?"}; !slices.Equal(qs, want) {
 		t.Errorf("a name the roster refuses: asked %v, want %v", qs, want)
 	}
 	if body, err := os.ReadFile(filepath.Join(dir, "skein.toml")); err != nil || !strings.Contains(string(body), `"tidy"`) {

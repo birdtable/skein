@@ -54,7 +54,7 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 		b, _ := os.ReadFile(calls) // no call yet is 0
 		return strings.Count(string(b), "\n")
 	}
-	r := run("agent", "send", "builder", "one more")
+	r := run("agent", "send", "builder", "one more", "--dry-run")
 	if r.Code != 0 && r.Code != ending.Code(ending.Refused) || strings.Contains(r.Out(), "would drop") {
 		t.Fatalf("send: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -62,7 +62,7 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 		b, _ := os.ReadFile(calls) // for the message
 		t.Fatalf("a send to a builder holding 10 notes made %d gh calls, want 1:\n%s", n, b)
 	}
-	run("agent", "send", "builder", "and another")
+	run("agent", "send", "builder", "and another", "--dry-run")
 	if n := count(); n != 1 {
 		t.Errorf("a second send within 5 minutes made %d more gh calls, want 0", n-1)
 	}
@@ -99,7 +99,7 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 	for end := time.Now().Add(30 * time.Second); ; <-each.C {
 		// the worker's round has queued the start, its one line, and kept a world since
 		if strings.Contains(enginetest.Ledger(t, env, "tidy"), `"action":"queued"`) {
-			if r := run("agent", "send", "builder", "the second"); strings.Contains(r.Out(), kept) {
+			if r := run("agent", "send", "builder", "the second", "--dry-run"); strings.Contains(r.Out(), kept) {
 				break
 			}
 		}

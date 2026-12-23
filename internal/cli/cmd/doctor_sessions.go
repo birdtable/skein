@@ -45,7 +45,7 @@ func sessionsHeldTwice(ctx context.Context, homes []spec.Home) []string {
 // "" when that home is not among homes. A seam for the tests.
 var untrustedIn = spec.UntrustedIn
 
-// unacceptedNote is what --apply does about a mode's acceptance a home has
+// unacceptedNote is what a start does about a mode's acceptance a home has
 // not made. A seam for the tests.
 var unacceptedNote = spec.UnacceptedNote
 

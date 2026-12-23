@@ -4,7 +4,7 @@ package cmd
 // service manager where its unit is installed, else the program beside
 // skein, started as a terminal would (startIt), which is all that can act
 // while its socket takes no call. It shows what it would start, and the fleets the Engine resumes,
-// and starts nothing without --apply (R1). An agent is refused.
+// and starts nothing under --dry-run (R1). An agent is refused.
 
 import (
 	"cmp"
@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -54,7 +53,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	}
 	if con.DryRun() {
 		sayResumed(ctx, d, "would resume")
-		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" engine start --apply"))))
+		return dryRan("nothing started")
 	}
 	return startEngine(ctx, d, door, label, runs)
 }

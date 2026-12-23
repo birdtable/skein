@@ -11,14 +11,14 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// asking is the test binary's Book, each read of it counted: an ask of the
+// askedBook is the test binary's Book, each read of it counted: an ask of the
 // ledger.
-type asking struct {
+type askedBook struct {
 	*ledger.Memory
 	asks *atomic.Int64
 }
 
-func (a asking) Lines(d paths.Dirs, project string) ([]ledger.Line, int, error) {
+func (a askedBook) Lines(d paths.Dirs, project string) ([]ledger.Line, int, error) {
 	a.asks.Add(1)
 	return a.Memory.Lines(d, project)
 }
@@ -47,7 +47,7 @@ func TestARoundAsksForTheLedgerTwice(t *testing.T) { //nolint:paralleltest // se
 	}
 	fl.AsRound()
 	var asks atomic.Int64
-	ledger.Use(asking{kept, &asks})
+	ledger.Use(askedBook{kept, &asks})
 	t.Cleanup(func() { ledger.Use(kept) })
 	ctx := context.Background()
 	round := func(meanwhile func()) (int64, bool) {

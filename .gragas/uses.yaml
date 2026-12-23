@@ -472,7 +472,7 @@ findings:
     pattern: "\"launchctl\""
     note: "the folder is gone: go-proc/service calls launchctl"
   - where: "internal/surfaces/cli/ui/ui.go:1 (ui.go, style.go, theme.go, design.go, ending.go, progress.go, wait.go, ask.go) and internal/surfaces/cli/root/root.go withApply, applyLine, shellWord, errorHandler, oneGap"
-    what: "terminal look: printing, endings, questions, progress; the dry run and --apply rule; the fang wrapper; one shell quote copy (95 importing files, about 950 calls)"
+    what: "terminal look: printing, endings, questions, progress; the dry run rule; the fang wrapper; one shell quote copy (95 importing files, about 950 calls)"
     replaced_by: "go-console/ui al.essio.dev/pkg/shellescape v1.6.1"
     removed_by: "wave-14"
     status: "removed"

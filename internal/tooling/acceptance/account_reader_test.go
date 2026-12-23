@@ -44,7 +44,7 @@ func TestTheAccountGuardAppliesOnlyWhereAReaderIsDeclared(t *testing.T) {
 	t.Run("no reader declared", func(t *testing.T) {
 		t.Parallel()
 		env, run := readerFleet(t, "")
-		if r := run("agent", "start", "builder", "--json"); r.Code != 0 || !strings.Contains(r.Stdout, `"not_applicable": true`) ||
+		if r := run("agent", "start", "builder", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"not_applicable": true`) ||
 			!strings.Contains(r.Stdout, "not applicable: no reader declared (no account switcher on this machine)") {
 			t.Fatalf("the plan: exit %d:\n%s", r.Code, r.Out())
 		}

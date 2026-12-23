@@ -244,7 +244,7 @@ func TestAFailedRunTellsTheAgentAndItsLeadAndHoldsItsNextStart(t *testing.T) {
 		t.Errorf("notes: %q", in.notes)
 	}
 	failed := warm.Failed(d)
-	if why, err := failed("acme", "builder-2", "acme/hq", []string{"make", "deps"}); err != nil || !strings.Contains(why, "run build@2026-12-12T22:00:00Z") || !strings.Contains(why, "until a person runs skein warm --apply") {
+	if why, err := failed("acme", "builder-2", "acme/hq", []string{"make", "deps"}); err != nil || !strings.Contains(why, "run build@2026-12-12T22:00:00Z") || !strings.Contains(why, "until a person runs skein warm") {
 		t.Errorf("the check's reading: %q %v", why, err)
 	}
 	p, _ = warm.Here(seat, root, aStep(), false)
