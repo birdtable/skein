@@ -76,9 +76,9 @@ func guiGuard(in spec.Event, perr error, d Deps) guiVerdict {
 		}
 	}
 	if g.Rule.On {
-		if drives, target := g.Rule.Drives(in.Tool, in.Command); drives && d.Screen != nil {
+		if drives, _ := g.Rule.Drives(in.Tool, in.Command); drives && d.Screen != nil {
 			ctx, cancel := context.WithTimeout(d.ctx(), screenBudget)
-			g.Screen = d.Screen(ctx, target != "")
+			g.Screen = d.Screen(ctx)
 			cancel()
 		} else if drives {
 			g.Screen = spec.Screen{Unread: []string{"the screen: no reader"}}
