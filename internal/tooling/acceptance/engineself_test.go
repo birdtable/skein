@@ -108,6 +108,10 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, not kept up at login") {
 		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
 	}
+	defer clitest.ClaudeHooks(t, env, "tidy")()
+	if s := run("stop", "builder", "--apply", "--wait", "20s"); s.Code != 0 { // engine stop is refused while it runs
+		t.Fatalf("stop builder: exit %d:\n%s", s.Code, s.Out())
+	}
 	if s := run("engine", "stop", "--apply"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
 		t.Fatalf("engine stop with no unit: exit %d:\n%s", s.Code, s.Out())
 	}
