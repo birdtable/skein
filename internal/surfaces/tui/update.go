@@ -126,14 +126,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.readAgain()
 	case agentMsg, agentLogMsg, deedMsg:
 		return m.agentSaid(msg)
-	case sinceMsg:
-		if msg.since.Fleet == m.Fleet() {
-			m.since = msg.since
-		}
-	case soonMsg:
-		if msg.fleet == m.soon.fleet {
-			m.soon = soonRead(msg)
-		}
+	case sinceMsg, soonMsg:
+		m.seeFleet(msg)
 	case runLogMsg:
 		m.seeRunLog(msg)
 	case editedMsg:
@@ -163,10 +157,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.PasteMsg:
 		m.paste(msg.Content)
 	case ErrMsg:
-		m.err = ""
-		if msg.Err != nil {
-			m.err = msg.Err.Error()
-		}
+		m.failed(msg.Err)
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case holdMsg, didMsg:
@@ -175,6 +166,29 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.entered(msg)
 	}
 	return nil
+}
+
+// seeFleet takes what was read of one fleet, where that fleet is still the one
+// it is read for.
+func (m *Model) seeFleet(msg tea.Msg) {
+	switch msg := msg.(type) {
+	case sinceMsg:
+		if msg.since.Fleet == m.Fleet() {
+			m.since = msg.since
+		}
+	case soonMsg:
+		if msg.fleet == m.soon.fleet {
+			m.soon = soonRead(msg)
+		}
+	}
+}
+
+// failed is what the key bar says went wrong, nothing where err is nil.
+func (m *Model) failed(err error) {
+	m.err = ""
+	if err != nil {
+		m.err = err.Error()
+	}
 }
 
 // readAgain reads the world again, and what the screen on show reads beside it.

@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/pageframe"
 )
 
@@ -98,7 +99,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 			rests = append(rests, a)
 		}
 		pageCounts(t, "shop", rests)
-		here := filepath.Join(t.TempDir(), "skein.toml")
+		here := filepath.Join(isolate.TempDir(t), "skein.toml")
 		if err := os.WriteFile(here, []byte(asleepRoster), 0o600); err != nil {
 			t.Fatal(err)
 		}
