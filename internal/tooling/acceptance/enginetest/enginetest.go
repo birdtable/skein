@@ -257,14 +257,24 @@ func AsService(t *testing.T, dir string, env map[string]string) (stop func()) {
 }
 
 // AsServiceOf is AsService with the skein-engine at program, for a case
-// whose Engine has a skein of the case's own beside it.
+// whose Engine has a skein of the case's own beside it. An Engine that runs
+// on env already, as the one fleet init starts by hand, is stopped first
+// (End): it holds the lock, so the service's would end at once and the case
+// would go on with the other. The one that answers must be the one started
+// here.
 func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop func()) {
 	t.Helper()
+	if err := End(t, env); err != nil {
+		t.Fatalf("the Engine that ran before the service's: %v\n%s", err, Output(env))
+	}
 	p := clitest.StartOther(t, program, dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	if err := client(env).Await(ctx, time.Now().Add(30*time.Second)); err != nil {
 		skipOrFail(t, err.Error()+"\n"+p.Out())
+	}
+	if pid, err := answers(ctx, env); err != nil || pid != p.Pid() {
+		t.Fatalf("the Engine that answers is process %d (%v), want the service's, %d:\n%s", pid, err, p.Pid(), p.Out())
 	}
 	services.Store(env["XDG_STATE_HOME"], p)
 	running.Store(env["XDG_STATE_HOME"], func() {
@@ -273,6 +283,21 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 		}
 	})
 	return func() { p.Stop() }
+}
+
+// answers is the process id of the Engine that answers on env's state
+// folder, as it says itself.
+func answers(ctx context.Context, env map[string]string) (int, error) {
+	run, err := client(env).OwnRun(ctx)
+	if err != nil {
+		return 0, err //nolint:wrapcheck // the caller names what it asked
+	}
+	for _, p := range run.Processes {
+		if p.Role == spec.ProcessEngine {
+			return p.PID, nil
+		}
+	}
+	return 0, errors.New("it names no process of its own")
 }
 
 // running is how the Engine last started on each state folder is stopped,
