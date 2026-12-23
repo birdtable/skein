@@ -18,7 +18,7 @@ import (
 // a roster with a file left out of it and says nothing.
 func FuzzReadProject(f *testing.F) {
 	const opus = "model = \"opus\"\n"
-	rosters, _ := filepath.Glob("../../../formation/testdata/*.toml")
+	rosters, _ := filepath.Glob("../../../app/rostertree/testdata/*.toml")
 	rosters = append(rosters, filepath.Join(acme, "skein.toml"))
 	for _, p := range rosters {
 		f.Add(seed(f, p), []byte(nil), []byte(nil))

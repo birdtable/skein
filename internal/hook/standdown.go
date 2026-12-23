@@ -20,6 +20,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/hooks"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
@@ -105,7 +106,7 @@ func machineJobs(d paths.Dirs, exe, command string) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	c, err := formation.ReadMachine(p)
+	c, err := rostertree.ReadMachine(p)
 	if err != nil || len(c.Jobs) == 0 {
 		return nil, false
 	}

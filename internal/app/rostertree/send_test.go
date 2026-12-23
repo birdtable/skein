@@ -1,9 +1,11 @@
-package formation
+package rostertree
 
 import (
 	"strings"
 	"testing"
 	"time"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // [send] wait is how long send and release wait for the fleet's turn: 30s
@@ -19,15 +21,15 @@ func TestSendWaitIsTheRostersWithTheDefault(t *testing.T) {
 		wait string
 		want time.Duration
 	}{
-		{"", DefaultSendWait},
+		{"", domainroster.DefaultSendWait},
 		{"10s", 10 * time.Second},
-		{"45s", MaxSendWait},
+		{"45s", domainroster.MaxSendWait},
 	} {
 		src := base + builder
 		if c.wait != "" {
 			src = base + "[send]\nwait = \"" + c.wait + "\"\n" + builder
 		}
-		f, err := Parse("skein.toml", []byte(src))
+		f, err := ParseRoster("skein.toml", []byte(src))
 		if err != nil {
 			t.Fatalf("%q: %v", c.wait, err)
 		}
@@ -40,7 +42,7 @@ func TestSendWaitIsTheRostersWithTheDefault(t *testing.T) {
 		"never": "can't be never",
 		"2m":    "is over 45s",
 	} {
-		if _, err := Parse("skein.toml", []byte(base+"[send]\nwait = \""+wait+"\"\n"+builder)); err == nil || !strings.Contains(err.Error(), says) {
+		if _, err := ParseRoster("skein.toml", []byte(base+"[send]\nwait = \""+wait+"\"\n"+builder)); err == nil || !strings.Contains(err.Error(), says) {
 			t.Errorf("[send] wait %q: %v, want it refused saying %q", wait, err, says)
 		}
 	}

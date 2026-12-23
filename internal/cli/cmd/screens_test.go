@@ -71,7 +71,7 @@ func acme(t *testing.T) string {
 	swap(t, &proc.StartOf, func(pid int) (string, error) {
 		return map[int]string{101: "a", 102: "b", 103: "c"}[pid], nil
 	})
-	return "../../formation/testdata/acme.toml"
+	return "../../app/rostertree/testdata/acme.toml"
 }
 
 // Every picture the README shows is what the command prints now.

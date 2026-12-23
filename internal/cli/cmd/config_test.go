@@ -250,7 +250,7 @@ func TestAddLeavesAnOldRostersRolesAlone(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	dir := t.TempDir()
-	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
+	b, _ := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	roster := filepath.Join(dir, "skein.toml")
 	if err := os.WriteFile(roster, b, 0o600); err != nil {
 		t.Fatal(err)

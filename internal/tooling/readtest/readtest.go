@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 
 	"github.com/birdtable/skein/internal/app/projectscope"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -144,14 +145,14 @@ func Projects() ([]projectscope.Project, error) {
 func load(file string) (*formation.Formation, error) {
 	home := Home()
 	if home == writtenHome {
-		return formation.Load(paths.Dirs{}, file)
+		return rostertree.LoadRoster(paths.Dirs{}, file)
 	}
 	b, err := os.ReadFile(file) //nolint:gosec // a fixture
 	if err != nil {
 		return nil, err
 	}
 	// A literal string: a backslash in it is the path's own.
-	return formation.Parse(file, []byte(strings.Replace(string(b), `"`+writtenHome+`"`, "'"+home+"'", 1)))
+	return rostertree.ParseRoster(file, []byte(strings.Replace(string(b), `"`+writtenHome+`"`, "'"+home+"'", 1)))
 }
 
 // writtenCwd is a session record's folder under writtenHome.
@@ -222,7 +223,7 @@ func Config(t testing.TB) read.Config {
 		Observe:      observe.Port{},
 		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
 		MachineFile:  filepath.Join(root, "machine.toml"),
-		MachineView:  formation.ReadMachineView,
+		MachineView:  rostertree.ReadMachineView,
 		Projects:     Projects,
 		Now:          func() time.Time { return Now },
 		Procs:        func() (proc.Table, error) { return Table(), nil },

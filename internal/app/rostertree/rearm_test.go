@@ -1,8 +1,10 @@
-package formation
+package rostertree
 
 import (
 	"strings"
 	"testing"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // [repos."owner/name"] rearm is on unless set false; true where the
@@ -15,7 +17,7 @@ import (
 func TestARepoRearmsUnlessSetFalse(t *testing.T) {
 	t.Parallel()
 	for setting, want := range map[string]bool{"": true, "rearm = true": true, "rearm = false": false, "hooks = \"none\"\nrearm = false": false} {
-		f, err := Parse("skein.toml", []byte(top+"\n[repos.\"acme/hq\"]\n"+setting+"\n"+roster))
+		f, err := ParseRoster("skein.toml", []byte(top+"\n[repos.\"acme/hq\"]\n"+setting+"\n"+hubOnly))
 		if err != nil {
 			t.Fatalf("%q: %v", setting, err)
 		}
@@ -23,11 +25,11 @@ func TestARepoRearmsUnlessSetFalse(t *testing.T) {
 			t.Errorf("%q: RepoRearms %v, want %v", setting, got, want)
 		}
 	}
-	if !(&Formation{}).RepoRearms("acme/none") {
+	if !(&domainroster.Formation{}).RepoRearms("acme/none") {
 		t.Error("a repo with no table does not rearm")
 	}
 	for _, bad := range []string{"hooks = \"none\"\nrearm = true", "hooks = \"lefthook\"\nrearm = true"} {
-		_, err := Parse("skein.toml", []byte(top+"\n[repos.\"acme/hq\"]\n"+bad+"\n"+roster))
+		_, err := ParseRoster("skein.toml", []byte(top+"\n[repos.\"acme/hq\"]\n"+bad+"\n"+hubOnly))
 		if err == nil || !strings.Contains(err.Error(), "rearm = true arms nothing") || !strings.Contains(err.Error(), "skein.toml:") {
 			t.Errorf("%q: %v", bad, err)
 		}

@@ -17,7 +17,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/httphook"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -52,7 +52,7 @@ func pluginRuns(dir string) (string, error) {
 // running binary, as on a fresh machine.
 var installedSkein = func(d paths.Dirs) (path, from string) { //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	if mp, err := machine.ConfigPath(d); err == nil {
-		if c, err := formation.ReadMachine(mp); err == nil && c.Skein.Path != "" {
+		if c, err := rostertree.ReadMachine(mp); err == nil && c.Skein.Path != "" {
 			return resolved(c.Skein.Path), fromSkeinPath
 		}
 	}

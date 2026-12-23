@@ -15,12 +15,12 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/store"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -64,7 +64,7 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 func shares(d paths.Dirs, fleet string) (fl, mach spec.DatabaseShare) {
 	var c roster.Machine
 	if path, err := machine.ConfigPath(d); err == nil {
-		if read, err := formation.ReadMachine(path); err == nil {
+		if read, err := rostertree.ReadMachine(path); err == nil {
 			c = read
 		}
 	}

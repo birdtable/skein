@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -39,7 +39,7 @@ func Machine(d paths.Dirs) (map[string]roster.Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := formation.ReadMachine(p)
+	c, err := rostertree.ReadMachine(p)
 	if errors.Is(err, machine.ErrNoConfig) {
 		return nil, nil
 	}

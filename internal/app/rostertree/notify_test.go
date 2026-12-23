@@ -1,10 +1,12 @@
-package formation
+package rostertree
 
 import (
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A whole [notify] reads: the digest, the quiet span, urgent, the routes in
@@ -34,7 +36,7 @@ channels = ["inbox"]
 [notify.channel.push]
 content = "pointer"
 `
-	f, err := Parse("skein.toml", []byte(src))
+	f, err := ParseRoster("skein.toml", []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,19 +44,19 @@ content = "pointer"
 	if n == nil || n.Digest != "30m" || n.Quiet != "22:00-07:00" || !slices.Equal(n.UrgentKinds(), []string{"ask"}) {
 		t.Fatalf("[notify]: %+v", n)
 	}
-	if len(n.Routes) != 2 || n.Routes[0].To != ToOperator || n.Routes[0].Escalate != "20m" || n.Routes[1].To != "builder" || !slices.Equal(n.Routes[1].Channels, []string{ChannelInbox}) {
+	if len(n.Routes) != 2 || n.Routes[0].To != domainroster.ToOperator || n.Routes[0].Escalate != "20m" || n.Routes[1].To != "builder" || !slices.Equal(n.Routes[1].Channels, []string{domainroster.ChannelInbox}) {
 		t.Errorf("routes: %+v", n.Routes)
 	}
-	if n.Channels[ChannelPush].Content != "pointer" {
+	if n.Channels[domainroster.ChannelPush].Content != "pointer" {
 		t.Errorf("channels: %+v", n.Channels)
 	}
-	if u := (*Notify)(nil).UrgentKinds(); !slices.Equal(u, DefaultUrgent()) {
+	if u := (*domainroster.Notify)(nil).UrgentKinds(); !slices.Equal(u, domainroster.DefaultUrgent()) {
 		t.Errorf("no [notify]: urgent %v", u)
 	}
-	if u := (&Notify{Urgent: []string{}}).UrgentKinds(); len(u) != 0 {
+	if u := (&domainroster.Notify{Urgent: []string{}}).UrgentKinds(); len(u) != 0 {
 		t.Errorf("urgent = []: %v", u)
 	}
-	if f, err := Parse("skein.toml", []byte(base+builder)); err != nil || f.Notify != nil {
+	if f, err := ParseRoster("skein.toml", []byte(base+builder)); err != nil || f.Notify != nil {
 		t.Errorf("no [notify]: %+v, %v", f, err)
 	}
 }
@@ -87,7 +89,7 @@ func TestNotifyMistakesAreRefusedByLine(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := Parse("skein.toml", []byte(c.src))
+			_, err := ParseRoster("skein.toml", []byte(c.src))
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("got %v, want %q", err, c.want)
 			}
@@ -102,14 +104,14 @@ func TestNotifyMistakesAreRefusedByLine(t *testing.T) {
 // warned of a missing channel at every plan.
 func TestNotifyOperatorNoneTellsNoPerson(t *testing.T) {
 	t.Parallel()
-	f, err := Parse("skein.toml", []byte(base+builder+"\n[notify]\noperator = \"none\"\n\n[[notify.route]]\nkinds = [\"ask\"]\nto = \"lead\"\nchannels = [\"inbox\"]\n"))
+	f, err := ParseRoster("skein.toml", []byte(base+builder+"\n[notify]\noperator = \"none\"\n\n[[notify.route]]\nkinds = [\"ask\"]\nto = \"lead\"\nchannels = [\"inbox\"]\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !f.Notify.TellsNoPerson() {
 		t.Errorf("operator = \"none\" read as %+v", f.Notify)
 	}
-	if g, err := Parse("skein.toml", []byte(base+builder)); err != nil || g.Notify.TellsNoPerson() {
+	if g, err := ParseRoster("skein.toml", []byte(base+builder)); err != nil || g.Notify.TellsNoPerson() {
 		t.Errorf("no [notify] tells no person: %v", err)
 	}
 }
@@ -120,7 +122,7 @@ func TestNotifyOperatorNoneTellsNoPerson(t *testing.T) {
 // What it costs when this fails: escalte = "20m" reads as no escalation.
 func TestNotifyUnknownKeyIsToldWithTheNearest(t *testing.T) {
 	t.Parallel()
-	f, err := Parse("skein.toml", []byte(base+builder+"\n[[notify.route]]\nkinds = [\"ask\"]\nto = \"operator\"\nchannels = [\"push\"]\nescalte = \"20m\"\n"))
+	f, err := ParseRoster("skein.toml", []byte(base+builder+"\n[[notify.route]]\nkinds = [\"ask\"]\nto = \"operator\"\nchannels = [\"push\"]\nescalte = \"20m\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,14 +135,14 @@ func TestNotifyUnknownKeyIsToldWithTheNearest(t *testing.T) {
 // refuses what is not one.
 func TestParseQuiet(t *testing.T) {
 	t.Parallel()
-	if from, to, ok := ParseQuiet("22:00-07:30"); !ok || from != 22*time.Hour || to != 7*time.Hour+30*time.Minute {
+	if from, to, ok := domainroster.ParseQuiet("22:00-07:30"); !ok || from != 22*time.Hour || to != 7*time.Hour+30*time.Minute {
 		t.Errorf("22:00-07:30: %v %v %v", from, to, ok)
 	}
-	if from, to, ok := ParseQuiet(" 12:00 - 13:00 "); !ok || from != 12*time.Hour || to != 13*time.Hour {
+	if from, to, ok := domainroster.ParseQuiet(" 12:00 - 13:00 "); !ok || from != 12*time.Hour || to != 13*time.Hour {
 		t.Errorf("12:00-13:00: %v %v %v", from, to, ok)
 	}
 	for _, s := range []string{"", "22:00", "22:00-22:00", "25:00-07:00", "10pm-7am"} {
-		if _, _, ok := ParseQuiet(s); ok {
+		if _, _, ok := domainroster.ParseQuiet(s); ok {
 			t.Errorf("%q read as a span", s)
 		}
 	}

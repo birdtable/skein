@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/formation"
@@ -131,7 +132,7 @@ func Make(o Options) (Plan, error) {
 		body = formation.TeamStarter(project, o.Pin, repo, o.Team)
 		lead = fmt.Sprintf("%d agents (a lead, %s)", o.Team, TeamOf(o.Team))
 	}
-	f, err := formation.Parse(toml, body)
+	f, err := rostertree.ParseRoster(toml, body)
 	if err != nil {
 		// what the check refuses is the person's flags, the starter's only parts that vary
 		return Plan{}, &Failure{Kind: FailCheck, Cause: err}

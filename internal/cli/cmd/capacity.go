@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/projectscope"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -27,7 +27,7 @@ var capacityConfig = machineReaderConfig //nolint:gochecknoglobals // the seam t
 // machineReaderConfig is the reader over this machine, under d: the reader's
 // defaults, with machine.toml's readers, the machine file's, handed in.
 func machineReaderConfig(d paths.Dirs) (read.Config, error) {
-	return read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: formation.ReadMachineView})
+	return read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: rostertree.ReadMachineView})
 }
 
 // CapacityPlan prints the plan for one machine.toml profile over the

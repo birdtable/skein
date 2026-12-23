@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -27,7 +28,7 @@ func TestACommandsCrewBuildsTheMachinesTurn(t *testing.T) { //nolint:paralleltes
 	was := RoomLocker
 	t.Cleanup(func() { RoomLocker = was })
 	RoomLocker = nowhereLocker{}
-	m, err := formation.ParseMachine("machine.toml", nil)
+	m, err := rostertree.ParseMachine("machine.toml", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

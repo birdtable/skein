@@ -6,21 +6,20 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// acme loads whole through today's formation.Load and
+// acme loads whole through today's rostertree.LoadRoster and
 // rostertree.Load: its four agents, two teams, both phases, its run logs, its
 // four kinds, web-builder's own file and the machine. tidy loads through
-// formation.Load. A file of the set that stops loading fails here, with
+// rostertree.LoadRoster. A file of the set that stops loading fails here, with
 // the loader's own words, before a test that reads it does.
 //
 // What it costs when this fails: the packages that move read a fixture
 // set that no longer loads, and each move's tests fail for the set, not
 // for the move.
 func TestEveryFixtureLoads(t *testing.T) {
-	f, err := formation.Load(paths.Dirs{}, Roster("acme"))
+	f, err := rostertree.LoadRoster(paths.Dirs{}, Roster("acme"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +53,7 @@ func TestEveryFixtureLoads(t *testing.T) {
 	if w := slices.DeleteFunc(tr.Warnings(), func(w roster.Warning) bool { return w.Inert }); len(w) != 0 { // an inert key is named until its release
 		t.Errorf("acme warns: %+v", w)
 	}
-	tidy, err := formation.Load(paths.Dirs{}, Roster("tidy"))
+	tidy, err := rostertree.LoadRoster(paths.Dirs{}, Roster("tidy"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 // The roster's file read from where it is, with the machine's clones and launcher.
 
@@ -9,19 +9,20 @@ import (
 	"path/filepath"
 	"strings"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Load reads and checks the formation file at path, with machine.toml's
+// LoadRoster reads and checks the roster file at path, with machine.toml's
 // [clones] and launcher from d's config folder. A file it cannot read is an
 // error naming the file and the line, never the defaults.
-func Load(d paths.Dirs, path string) (*Formation, error) {
+func LoadRoster(d paths.Dirs, path string) (*domainroster.Formation, error) {
 	files, err := spec.WiredConfigFiles()
 	if err != nil {
 		return nil, err
 	}
-	b, err := files.Read(path, maxFile)
+	b, err := files.Read(path, MaxFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, &NoRosterError{Path: path}
 	}
@@ -31,21 +32,17 @@ func Load(d paths.Dirs, path string) (*Formation, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := Parse(path, b)
+	f, err := ParseRoster(path, b)
 	if err == nil {
 		takeMachine(f, d)
 	}
 	return f, err
 }
 
-// maxFile is the most of a roster file read, as machine.toml's reader holds
-// its own.
-const maxFile = 1 << 20
-
 // takeMachine puts machine.toml's [clones] and its launcher, from d's config
 // folder, on f, and neither where it can't be read: rostertree.Load is what says a
 // machine.toml does not read.
-func takeMachine(f *Formation, d paths.Dirs) {
+func takeMachine(f *domainroster.Formation, d paths.Dirs) {
 	if d.Config == "" {
 		return
 	}
@@ -65,8 +62,8 @@ func (e *NoRosterError) Error() string {
 	if err != nil {
 		abs = e.Path
 	}
-	if filepath.Base(e.Path) == FileName && !strings.ContainsRune(e.Path, filepath.Separator) {
-		return fmt.Sprintf("no %s in %s: run skein from a fleet folder, one that holds a %s, or name one with --file", FileName, filepath.Dir(abs), FileName)
+	if filepath.Base(e.Path) == domainroster.FileName && !strings.ContainsRune(e.Path, filepath.Separator) {
+		return fmt.Sprintf("no %s in %s: run skein from a fleet folder, one that holds a %s, or name one with --file", domainroster.FileName, filepath.Dir(abs), domainroster.FileName)
 	}
 	return fmt.Sprintf("%s does not exist: name a roster that does with --file, or run skein from a fleet folder", abs)
 }

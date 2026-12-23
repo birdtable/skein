@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 import (
 	"strings"
@@ -11,14 +11,14 @@ const recordBase = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap 
 // sets nothing.
 func TestTheRecordKeysAreRead(t *testing.T) {
 	t.Parallel()
-	f, err := Parse("skein.toml", []byte(recordBase+"[record]\nkeep_days = 90\n"))
+	f, err := ParseRoster("skein.toml", []byte(recordBase+"[record]\nkeep_days = 90\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n, set := f.KeepDays(); n != 90 || !set {
 		t.Errorf("keep_days = %d, %v", n, set)
 	}
-	f, err = Parse("skein.toml", []byte(recordBase))
+	f, err = ParseRoster("skein.toml", []byte(recordBase))
 	if err != nil || f.Record != nil {
 		t.Errorf("a roster without [record] reads %+v, %v", f.Record, err)
 	}
@@ -38,12 +38,12 @@ func TestARemovedRecordKeyIsRefused(t *testing.T) {
 		{`keep_days = -1`, `[record] keep_days is -1`},
 		{`retenton = { full = { for = "1y", then = "nothing" } }`, `record.retenton is not a key skein knows (expected a key of [record])`},
 	} {
-		_, err := Parse("skein.toml", []byte(recordBase+"[record]\n"+c.record+"\n"))
+		_, err := ParseRoster("skein.toml", []byte(recordBase+"[record]\n"+c.record+"\n"))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.record, err, c.want)
 		}
 	}
-	if f, err := Parse("skein.toml", []byte(recordBase)); err != nil || f.Record != nil {
+	if f, err := ParseRoster("skein.toml", []byte(recordBase)); err != nil || f.Record != nil {
 		t.Errorf("a roster without [record] reads %+v, %v", f, err)
 	}
 }

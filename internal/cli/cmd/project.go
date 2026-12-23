@@ -7,7 +7,7 @@ import (
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/app/projectscope"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -46,7 +46,7 @@ func unreadRegistry(asked string, err error) int {
 
 // isFleets is whether file is the skein.toml of the project called name.
 func isFleets(d paths.Dirs, file, name string) bool {
-	f, err := formation.Load(d, file)
+	f, err := rostertree.LoadRoster(d, file)
 	return err == nil && f.Project == name
 }
 

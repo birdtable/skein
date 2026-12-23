@@ -77,7 +77,7 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 		return ending.As(ending.Failed, ui.Die("could not read %s: %v", ui.Name(o.File), err))
 	}
 	next := insertEntry(src, line)
-	if _, err := formation.Parse(o.File, next); err != nil {
+	if _, err := rostertree.ParseRoster(o.File, next); err != nil {
 		return ending.As(ending.Failed, ui.Die("%s with %s added does not pass check: %v", ui.Name(o.File), o.Name, err))
 	}
 	kindFile := kindFileFor(t, o.Kind)

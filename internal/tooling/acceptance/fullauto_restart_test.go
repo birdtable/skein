@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
@@ -25,7 +25,7 @@ func fullAutoRestart(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
 	roster, body, agents := leadFleet(t, dir, env, run, "", "every = \"10s\"\nrestart_max = 2\nrestart_window = \"2h\"\nrestart_gap = \"1s\"\n")
-	f, err := formation.Parse(roster, []byte(body))
+	f, err := rostertree.ParseRoster(roster, []byte(body))
 	if err != nil {
 		t.Fatal(err)
 	}

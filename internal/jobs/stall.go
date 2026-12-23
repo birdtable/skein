@@ -13,8 +13,8 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
@@ -204,7 +204,7 @@ func StalledNow(d paths.Dirs) func(time.Time) ([]kspec.StalledSlot, []kspec.Unre
 		if err != nil {
 			return nil, nil, "machine.toml: " + err.Error()
 		}
-		c, err := formation.ReadMachine(mf)
+		c, err := rostertree.ReadMachine(mf)
 		switch {
 		case errors.Is(err, machine.ErrNoConfig):
 			return nil, nil, ""

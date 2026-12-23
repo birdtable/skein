@@ -8,8 +8,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/daylog"
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -45,7 +45,7 @@ func logKeep(d paths.Dirs) (int, error) {
 	if err != nil {
 		return roster.DefaultEngineLogKeep, err
 	}
-	c, err := formation.ReadMachine(path)
+	c, err := rostertree.ReadMachine(path)
 	switch {
 	case errors.Is(err, machine.ErrNoConfig):
 		return roster.DefaultEngineLogKeep, nil

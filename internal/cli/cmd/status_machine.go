@@ -8,8 +8,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -63,7 +63,7 @@ func switcherIn(ctx context.Context) (string, error) {
 // readMachineConfig is machine.toml at path; a machine with none has the zero
 // config and no error.
 func readMachineConfig(path string) (roster.Machine, error) {
-	c, err := formation.ReadMachine(path)
+	c, err := rostertree.ReadMachine(path)
 	if errors.Is(err, machine.ErrNoConfig) {
 		err = nil
 	}

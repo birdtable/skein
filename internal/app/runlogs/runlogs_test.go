@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/runlogs"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -20,7 +20,7 @@ const head = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\
 
 func parse(t *testing.T, name, src string) *roster.Formation {
 	t.Helper()
-	f, err := formation.Parse(name, []byte(src))
+	f, err := rostertree.ParseRoster(name, []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}

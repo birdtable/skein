@@ -3,6 +3,5 @@
 gate/runs.txt
 go.mod
 internal/domain/roster/roster.go
-internal/formation/keylines_test.go
 internal/kernel/ending/ending.go
 internal/tooling/repo/ciworkflows_test.go

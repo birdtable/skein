@@ -11,7 +11,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/dustin/go-humanize"
@@ -50,7 +50,7 @@ func belowFloor(d paths.Dirs) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	c, err := formation.ReadMachine(p)
+	c, err := rostertree.ReadMachine(p)
 	if err != nil && !errors.Is(err, machine.ErrNoConfig) {
 		return "", err
 	}

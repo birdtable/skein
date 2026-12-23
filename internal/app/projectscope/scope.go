@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/registry"
@@ -91,7 +92,7 @@ func Resolve(a Ask) (Scope, error) {
 // named is the scope of one file, by the project it names: a file that
 // does not read is the caller's to report.
 func named(d paths.Dirs, how How, file string) (Scope, error) {
-	f, err := formation.Load(d, file)
+	f, err := rostertree.LoadRoster(d, file)
 	if err != nil {
 		return Scope{How: how, File: file}, err
 	}
@@ -144,7 +145,7 @@ func (s Scope) Served(d paths.Dirs) ([]Project, error) {
 			break
 		}
 	}
-	f, err := formation.Load(d, s.File)
+	f, err := rostertree.LoadRoster(d, s.File)
 	p := Project{Name: s.Name, File: s.File, Status: Unregistered, Formation: f,
 		Err: fmt.Errorf("%s is not in the registry; a command that changes things registers it", s.File)}
 	if err != nil {

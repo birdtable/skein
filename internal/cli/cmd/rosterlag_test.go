@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -432,7 +433,7 @@ func rosterCurrent(ctx context.Context, d paths.Dirs, f *formation.Formation) (a
 // acme and its file roster, with no agents in a repo of its own.
 func rosterOf(t *testing.T, roster string) *formation.Formation {
 	t.Helper()
-	f, err := formation.Parse(roster, []byte(soloRoster))
+	f, err := rostertree.ParseRoster(roster, []byte(soloRoster))
 	if err != nil {
 		t.Fatal(err)
 	}

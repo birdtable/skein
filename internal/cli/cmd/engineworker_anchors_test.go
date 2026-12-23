@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -59,7 +60,7 @@ func (*madeUpService) Verify(context.Context, spec.Head, spec.Receipt) error { r
 func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest // serial: it sets anchoring's wiring
 	dir := isolate.TempDir(t)
 	load := func(record string) *formation.Formation {
-		f, err := formation.Parse(filepath.Join(dir, "skein.toml"), []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n"+record+"[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
+		f, err := rostertree.ParseRoster(filepath.Join(dir, "skein.toml"), []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n"+record+"[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
 		if err != nil {
 			t.Fatal(err)
 		}

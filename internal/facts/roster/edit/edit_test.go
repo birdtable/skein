@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 const editRoster = `# acme's roster
@@ -154,7 +154,7 @@ share = 1
 	if string(got) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if _, err := formation.Parse("skein.toml", got); err != nil {
+	if _, err := rostertree.ParseRoster("skein.toml", got); err != nil {
 		t.Errorf("the renamed roster does not parse: %v", err)
 	}
 	if _, err := RenameAgent(src, "lead", "e2e"); err == nil {

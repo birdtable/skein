@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 import (
 	"strings"
@@ -25,7 +25,7 @@ func TestARepoNamesHowItsHooksAreArmed(t *testing.T) {
 		"hooks = \"lefthook\"":     "lefthook",
 		"hooks = \"none\"":         "none",
 	} {
-		f, err := Parse("skein.toml", []byte(top+"\n[repos.\"acme/hq\"]\n"+setting+"\n"+roster))
+		f, err := ParseRoster("skein.toml", []byte(top+"\n[repos.\"acme/hq\"]\n"+setting+"\n"+hubOnly))
 		if err != nil {
 			t.Fatalf("%q: %v", setting, err)
 		}
@@ -47,7 +47,7 @@ func TestARepoNamesHowItsHooksAreArmed(t *testing.T) {
 		"[repos.\"acme/hq\"]\nhooks = \"./hooks\"":    `hooks "./hooks" is not none`,
 		"[repos.\"hq\"]\nhooks = \"hooks\"":           `"hq" is not owner/name`,
 	} {
-		_, err := Parse("skein.toml", []byte(top+"\n"+bad+"\n"+roster))
+		_, err := ParseRoster("skein.toml", []byte(top+"\n"+bad+"\n"+hubOnly))
 		if err == nil || !strings.Contains(err.Error(), says) || !strings.Contains(err.Error(), "skein.toml:") {
 			t.Errorf("%s: %v", bad, err)
 		}

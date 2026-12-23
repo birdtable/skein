@@ -29,17 +29,10 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tomllines"
-)
-
-// The folders beside skein.toml that hold a kind's and an agent's files.
-const (
-	KindsDir  = formation.KindsDir
-	AgentsDir = formation.AgentsDir
 )
 
 const (
@@ -69,7 +62,7 @@ type Paths struct {
 	// Source is the roster as a plan would write it, read in place of the
 	// file at Roster, which names it: nil reads the file (team, remove).
 	Source []byte
-	// Dirs is skein's folders: machine.toml's [clones] for formation.Load,
+	// Dirs is skein's folders: machine.toml's [clones] for LoadRoster,
 	// and the stored configs in the state folder.
 	Dirs paths.Dirs
 }
@@ -99,9 +92,9 @@ func read(p Paths) (domainroster.Docs, error) {
 	r := reader{files}
 	d := domainroster.Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
 	if p.Source != nil {
-		d.Roster, err = formation.Parse(p.Roster, p.Source)
+		d.Roster, err = ParseRoster(p.Roster, p.Source)
 	} else {
-		d.Roster, err = formation.Load(p.Dirs, p.Roster)
+		d.Roster, err = LoadRoster(p.Dirs, p.Roster)
 	}
 	if err != nil {
 		return domainroster.Docs{}, err
@@ -117,8 +110,8 @@ func read(p Paths) (domainroster.Docs, error) {
 		r.file(&d.Project)
 	}
 	d.ProjectCard = r.cardAt(domainroster.LevelProject, ProjectMD, filepath.Join(d.Dir, ProjectMD))
-	d.Kinds = r.folder(d.Dir, KindsDir, domainroster.LevelKind)
-	d.Agents = r.folder(d.Dir, AgentsDir, domainroster.LevelAgent)
+	d.Kinds = r.folder(d.Dir, domainroster.KindsDir, domainroster.LevelKind)
+	d.Agents = r.folder(d.Dir, domainroster.AgentsDir, domainroster.LevelAgent)
 	d.Cards = map[string]domainroster.Card{}
 	for _, a := range d.Roster.Agents {
 		if a.Card != "" {
@@ -138,7 +131,7 @@ func (r reader) machine(d *domainroster.Docs, path string) {
 	if path == "" {
 		return
 	}
-	c, err := formation.ReadMachine(path)
+	c, err := ReadMachine(path)
 	if errors.Is(err, spec.ErrNoMachineFile) {
 		return
 	}
@@ -265,7 +258,7 @@ func capped(show string, size int64) error {
 
 // watched is every path the read of d from p read or looked for: each file
 // it read, each instruction file beside them, machine.toml where it is and
-// where formation reads its clones from and the machine.md beside it, there
+// where LoadRoster reads its clones from and the machine.md beside it, there
 // or not, and the roster's folders, whose listing it read or in which it
 // looked for a file, so a file added or taken away there is a change.
 func watched(p Paths, d domainroster.Docs) []string {
@@ -289,7 +282,7 @@ func watched(p Paths, d domainroster.Docs) []string {
 	for _, a := range slices.Sorted(maps.Keys(d.Cards)) {
 		cards = append(cards, d.Cards[a].File)
 	}
-	out = append(out, p.Roster, d.Dir, filepath.Join(d.Dir, KindsDir), filepath.Join(d.Dir, AgentsDir))
+	out = append(out, p.Roster, d.Dir, filepath.Join(d.Dir, domainroster.KindsDir), filepath.Join(d.Dir, domainroster.AgentsDir))
 	out = append(out, cards...)
 	// the two files by name, never their folder: on Windows it holds skein's
 	// state, cache and plugins too, so skein's own writes would move it

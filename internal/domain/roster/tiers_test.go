@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 // A roster that keeps run logs, or holds a landing for a verdict, and names no
@@ -27,7 +27,7 @@ func TestARosterWithNoTiersIsToldTheLineToAdd(t *testing.T) {
 		"tiers":                      {"[gate]\nland_requires = \"verdict\"\n[runs]\nrepo = \"acme/hq\"\ntiers = [\"race\"]\n", nil},
 		"neither":                    {"", nil},
 	} {
-		f, err := formation.Parse("skein.toml", []byte(base+c.toml+agent))
+		f, err := rostertree.ParseRoster("skein.toml", []byte(base+c.toml+agent))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

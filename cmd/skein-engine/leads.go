@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -9,7 +10,7 @@ import (
 // the engine asks.
 func leads(d paths.Dirs) func(file string) ([]string, error) {
 	return func(file string) ([]string, error) {
-		f, err := formation.Load(d, file)
+		f, err := rostertree.LoadRoster(d, file)
 		if err != nil {
 			return nil, err
 		}

@@ -7,7 +7,7 @@ import (
 )
 
 // parseMachine is machine.toml's bytes made a Machine, as
-// formation.ParseMachine makes them.
+// rostertree.ParseMachine makes them.
 func parseMachine(path string, b []byte) (Machine, error) {
 	doc, err := tomllines.Doc(path, LevelMachine.String(), b)
 	if err != nil {

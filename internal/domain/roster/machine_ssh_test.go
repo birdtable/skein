@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -44,14 +43,14 @@ func TestSSHIsChosenByTheMachineOnly(t *testing.T) {
 	t.Parallel()
 	t.Run("machine.toml chooses ssh and its host", func(t *testing.T) {
 		t.Parallel()
-		c, err := formation.ParseMachine("machine.toml", []byte("[launcher]\nkind = \"ssh\"\nhost = \"box\"\n"))
+		c, err := rostertree.ParseMachine("machine.toml", []byte("[launcher]\nkind = \"ssh\"\nhost = \"box\"\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if host, ok := c.Launcher.SSH(); !ok || host != "box" {
 			t.Errorf("SSH() = %q, %v, want box, true", host, ok)
 		}
-		if c, err := formation.ParseMachine("machine.toml", nil); err != nil {
+		if c, err := rostertree.ParseMachine("machine.toml", nil); err != nil {
 			t.Fatal(err)
 		} else if _, ok := c.Launcher.SSH(); ok {
 			t.Error("a machine.toml with no [launcher] chose ssh: it is never a default")
@@ -73,14 +72,14 @@ func TestSSHIsChosenByTheMachineOnly(t *testing.T) {
 			{"a host ssh reads as an option", "[launcher]\nkind = \"ssh\"\nhost = \"-oProxyCommand=x\"\n",
 				`launcher.host "-oProxyCommand=x" is not a host: it begins with a dash or holds a space`},
 		} {
-			if _, err := formation.ParseMachine("machine.toml", []byte(c.toml)); err == nil || !strings.Contains(err.Error(), c.want) {
+			if _, err := rostertree.ParseMachine("machine.toml", []byte(c.toml)); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("%s: err = %v, want refused with %q", c.name, err, c.want)
 			}
 		}
 	})
 	t.Run("a roster naming ssh or an ssh host is refused", func(t *testing.T) {
 		t.Parallel()
-		if _, err := formation.Parse("skein.toml", sshRoster("tmux", "")); err != nil {
+		if _, err := rostertree.ParseRoster("skein.toml", sshRoster("tmux", "")); err != nil {
 			t.Fatalf("the roster without ssh: %v", err)
 		}
 		for _, c := range []struct {
@@ -92,7 +91,7 @@ func TestSSHIsChosenByTheMachineOnly(t *testing.T) {
 			{"machine.toml's [launcher] written in the roster", sshRoster("tmux", "\n[launcher]\nkind = \"ssh\"\nhost = \"box\"\n"),
 				"skein.toml:9: [launcher] is a table of machine.toml's: " + machineHome},
 		} {
-			if _, err := formation.Parse("skein.toml", c.toml); err == nil || !strings.Contains(err.Error(), c.want) {
+			if _, err := rostertree.ParseRoster("skein.toml", c.toml); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("%s: err = %v, want refused with %q", c.name, err, c.want)
 			}
 		}

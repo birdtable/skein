@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -100,7 +100,7 @@ func guiRule(d Deps) (guard.GUIRule, error) {
 	if err != nil {
 		return guard.GUIRule{}, err
 	}
-	c, err := formation.ReadMachine(p)
+	c, err := rostertree.ReadMachine(p)
 	if errors.Is(err, machine.ErrNoConfig) {
 		return guard.GUIRule{}, nil
 	}

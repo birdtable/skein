@@ -11,9 +11,9 @@ import (
 	runclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
@@ -59,7 +59,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 	// the hook events decide these, and nothing else would say them
 	hooked := map[string]string{"acme/hub": string(contract.WaitingOnYou), "acme/shop-lead": string(contract.Idle)}
 	for _, project := range []string{"acme", "tidy"} {
-		f, err := formation.Load(envDirs(t), filepath.Join(readtest.Root(), project, "skein.toml"))
+		f, err := rostertree.LoadRoster(envDirs(t), filepath.Join(readtest.Root(), project, "skein.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 import (
 	"errors"

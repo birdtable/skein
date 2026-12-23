@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/projectscope"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -47,7 +47,7 @@ func TestAnAgentsConfigTakesItsMachineLevelFromTheReadersMachineFile(t *testing.
 		}
 	}
 	file := filepath.Join(dir, "skein.toml")
-	f, err := formation.Load(paths.Dirs{}, file)
+	f, err := rostertree.LoadRoster(paths.Dirs{}, file)
 	if err != nil {
 		t.Fatal(err)
 	}

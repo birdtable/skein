@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 import (
 	"fmt"
@@ -6,28 +6,30 @@ import (
 	"strings"
 	"testing"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 const top = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
-const roster = "\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
+const hubOnly = "\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
 
 // [states], [rules.irreversible], [gate] and [runs] are checked as the gate and the brief will
 // read them: a table without [phase], an ask or a tell in an attended
 // state, an ask for no agent, a tell of no notice kind, a gate key that moved, a repo that is not
 // owner/name, and a run log folder outside the repo each fail.
 func TestPhasesGateAndRunsAreChecked(t *testing.T) {
+	t.Parallel()
 	ok := top + "[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\nmax_age = \"5m\"\n" +
 		"[states.night]\nroles = [\"*\"]\nrepos = [\"*\"]\nunattended = true\nask = [\"hub\", \"lead\"]\ntell = [\"ask\"]\n" +
-		"[rules.irreversible]\ntags = [\"bash:git push *\"]\nallow_paths = [\"docs/**\"]\n[runs]\nrepo = \"acme/hq\"\n" + roster
-	f, err := Parse("skein.toml", []byte(ok))
+		"[rules.irreversible]\ntags = [\"bash:git push *\"]\nallow_paths = [\"docs/**\"]\n[runs]\nrepo = \"acme/hq\"\n" + hubOnly
+	f, err := ParseRoster("skein.toml", []byte(ok))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.Phases["night"].Tell; len(got) != 1 || got[0] != NoticeAsk {
+	if got := f.Phases["night"].Tell; len(got) != 1 || got[0] != domainroster.NoticeAsk {
 		t.Errorf("[states.night] tell: %q", got)
 	}
-	if f.Phase.Age().Minutes() != 5 || f.Runs.Folder() != DefaultRunsDir || (Runs{Dir: "/logs/"}).Folder() != "logs" || (Phase{}).Age() != DefaultMaxAge {
+	if f.Phase.Age().Minutes() != 5 || f.Runs.Folder() != domainroster.DefaultRunsDir || (domainroster.Runs{Dir: "/logs/"}).Folder() != "logs" || (domainroster.Phase{}).Age() != domainroster.DefaultMaxAge {
 		t.Error("defaults")
 	}
 	dirs := paths.Dirs{Home: "/u", Data: "/u/.local/share/skein"}
@@ -48,42 +50,42 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 		t.Errorf("a repo [clones] does not name: %s %v", d, err)
 	}
 	for name, c := range map[string]struct{ toml, says string }{
-		"states with no phase":    {top + "[states.x]\nroles = []\n" + roster, "no [phase]"},
-		"gate with no phase":      {top + "[gate]\nland_requires = \"verdict\"\n" + roster, "[gate] holds pushes"},
-		"ask for nobody":          {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask = [\"nobody\"]\n" + roster, "is no agent"},
-		"ask while attended":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask = [\"hub\"]\n" + roster, "is not unattended"},
-		"tell while attended":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\ntell = [\"ask\"]\n" + roster, "tell lists what a person is still sent in an unattended state, and the state is not unattended"},
-		"tell unknown kind":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\ntell = [\"stall\"]\n" + roster, `tell holds "stall", which is no notice kind: one of info, ask, approval`},
-		"ask_mode unknown":        {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask_mode = \"wait\"\n" + roster, `ask_mode is "wait": one of record, block`},
-		"ask_mode while attended": {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask_mode = \"block\"\n" + roster, "ask_mode says what a question to a person does in an unattended state, and the state is not unattended"},
-		"repo not owner/name":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nrepos = [\"shop\"]\n" + roster, "not owner/name or *"},
-		"gate commands moved":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\ncommands = [\"Bash(git push *)\"]\n" + roster, "write it as [rules.irreversible] tags"},
-		"land_requires unknown":   {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nland_requires = \"review\"\n" + roster, "land_requires"},
-		"gate paths moved":        {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nallow_paths = [\"docs/**\"]\n" + roster, "write it as [rules.irreversible] allow_paths"},
-		"runs repo":               {top + "[runs]\nrepo = \"fleet\"\n" + roster, "[runs] repo"},
-		"runs dir":                {top + "[runs]\nrepo = \"a/b\"\ndir = \"../x\"\n" + roster, "[runs] dir"},
-		"runs tiers, no key":      {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"go\", \"Race 1\"]\n" + roster, `[runs] tiers: "Race 1" is not a tier's key`},
-		"runs tiers, no word":     {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"vuln=\"]\n" + roster, `[runs] tiers: "vuln=" is not a tier's key`},
-		"runs tiers, a fact":      {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"bin\"]\n" + roster, "[runs] tiers: bin is a fact of the train's line and no tier"},
-		"runs tiers, twice":       {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"vuln\", \"vuln=reused\"]\n" + roster, "[runs] tiers: vuln is listed twice"},
-		"irreversible no phase":   {top + "[rules.irreversible]\ntags = [\"bash:git push*\"]\n" + roster, "[rules.irreversible] holds pushes"},
-		"tag with no prefix":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"git push\"]\n" + roster, "none of the prefixes"},
-		"tag the gate can't see":  {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"tool:Write\"]\n" + roster, "only bash: tags"},
-		"irreversible path":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\nallow_paths = [\"/etc/**\"]\n" + roster, "not a path pattern"},
-		"max_age":                 {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\nmax_age = \"never\"\n" + roster, "max_age"},
+		"states with no phase":    {top + "[states.x]\nroles = []\n" + hubOnly, "no [phase]"},
+		"gate with no phase":      {top + "[gate]\nland_requires = \"verdict\"\n" + hubOnly, "[gate] holds pushes"},
+		"ask for nobody":          {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask = [\"nobody\"]\n" + hubOnly, "is no agent"},
+		"ask while attended":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask = [\"hub\"]\n" + hubOnly, "is not unattended"},
+		"tell while attended":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\ntell = [\"ask\"]\n" + hubOnly, "tell lists what a person is still sent in an unattended state, and the state is not unattended"},
+		"tell unknown kind":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\ntell = [\"stall\"]\n" + hubOnly, `tell holds "stall", which is no notice kind: one of info, ask, approval`},
+		"ask_mode unknown":        {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask_mode = \"wait\"\n" + hubOnly, `ask_mode is "wait": one of record, block`},
+		"ask_mode while attended": {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask_mode = \"block\"\n" + hubOnly, "ask_mode says what a question to a person does in an unattended state, and the state is not unattended"},
+		"repo not owner/name":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nrepos = [\"shop\"]\n" + hubOnly, "not owner/name or *"},
+		"gate commands moved":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\ncommands = [\"Bash(git push *)\"]\n" + hubOnly, "write it as [rules.irreversible] tags"},
+		"land_requires unknown":   {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nland_requires = \"review\"\n" + hubOnly, "land_requires"},
+		"gate paths moved":        {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nallow_paths = [\"docs/**\"]\n" + hubOnly, "write it as [rules.irreversible] allow_paths"},
+		"runs repo":               {top + "[runs]\nrepo = \"fleet\"\n" + hubOnly, "[runs] repo"},
+		"runs dir":                {top + "[runs]\nrepo = \"a/b\"\ndir = \"../x\"\n" + hubOnly, "[runs] dir"},
+		"runs tiers, no key":      {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"go\", \"Race 1\"]\n" + hubOnly, `[runs] tiers: "Race 1" is not a tier's key`},
+		"runs tiers, no word":     {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"vuln=\"]\n" + hubOnly, `[runs] tiers: "vuln=" is not a tier's key`},
+		"runs tiers, a fact":      {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"bin\"]\n" + hubOnly, "[runs] tiers: bin is a fact of the train's line and no tier"},
+		"runs tiers, twice":       {top + "[runs]\nrepo = \"a/b\"\ntiers = [\"vuln\", \"vuln=reused\"]\n" + hubOnly, "[runs] tiers: vuln is listed twice"},
+		"irreversible no phase":   {top + "[rules.irreversible]\ntags = [\"bash:git push*\"]\n" + hubOnly, "[rules.irreversible] holds pushes"},
+		"tag with no prefix":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"git push\"]\n" + hubOnly, "none of the prefixes"},
+		"tag the gate can't see":  {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"tool:Write\"]\n" + hubOnly, "only bash: tags"},
+		"irreversible path":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\nallow_paths = [\"/etc/**\"]\n" + hubOnly, "not a path pattern"},
+		"max_age":                 {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\nmax_age = \"never\"\n" + hubOnly, "max_age"},
 	} {
-		_, err := Parse("skein.toml", []byte(c.toml))
+		_, err := ParseRoster("skein.toml", []byte(c.toml))
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if !Allows([]string{"*"}, "x") || Allows(nil, "x") || !Allows([]string{"a"}, "a") || Allows([]string{"a"}, "") {
+	if !domainroster.Allows([]string{"*"}, "x") || domainroster.Allows(nil, "x") || !domainroster.Allows([]string{"a"}, "a") || domainroster.Allows([]string{"a"}, "") {
 		t.Error("Allows")
 	}
 	// GatePattern and MatchPath are the gate's, and their cases with them
 	// (domain/gate's TestAGateRuleIsItsPatternAndAPathItsGlob); one
 	// of each holds that formation's forwards answer as the gate does.
-	if p, ok := GatePattern(" Bash(make deploy *) "); !ok || p != "make deploy *" || !MatchPath("docs/**", "docs/runs/a.md") || MatchPath("docs/**", "src/docs/a") {
+	if p, ok := domainroster.GatePattern(" Bash(make deploy *) "); !ok || p != "make deploy *" || !domainroster.MatchPath("docs/**", "docs/runs/a.md") || domainroster.MatchPath("docs/**", "src/docs/a") {
 		t.Errorf("formation's forwards: %q %v", p, ok)
 	}
 }
@@ -107,7 +109,8 @@ const twoTeams = top + "[runs]\nrepo = \"acme/hq\"\n" +
 // each in its lead's repo, briefs every agent with no NOW line, and the
 // morning report reads no verdict.
 func TestATeamsRunLogsAreItsOwn(t *testing.T) {
-	f, err := Parse("skein.toml", []byte(twoTeams))
+	t.Parallel()
+	f, err := ParseRoster("skein.toml", []byte(twoTeams))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +127,7 @@ func TestATeamsRunLogsAreItsOwn(t *testing.T) {
 	if want := "acme/hq:docs/runs true [ops] | acme/shop:docs/runs false [shop] | acme/web:logs false [web]"; strings.Join(got, " | ") != want {
 		t.Errorf("RunLogs:\n%s\nwant\n%s", strings.Join(got, " | "), want)
 	}
-	none, err := Parse("skein.toml", []byte(top+roster))
+	none, err := ParseRoster("skein.toml", []byte(top+hubOnly))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +148,7 @@ func TestTheProjectsTiersAreRead(t *testing.T) {
 		"[runs]\nrepo = \"acme/hq\"\n": "",
 		"":                             "",
 	} {
-		f, err := Parse("skein.toml", []byte(top+body+roster))
+		f, err := ParseRoster("skein.toml", []byte(top+body+hubOnly))
 		if err != nil {
 			t.Errorf("%q: %v", body, err)
 			continue
@@ -160,6 +163,7 @@ func TestTheProjectsTiersAreRead(t *testing.T) {
 // not owner/name, a folder outside the repo, and the [teams.<team>.runs]
 // table, which remove would leave behind; and a team's tiers, which nothing reads.
 func TestCheckRefusesABadTeamRuns(t *testing.T) {
+	t.Parallel()
 	shop := top + "[teams.shop]\nshare = 0.5\n"
 	member := "\n[agents]\nhub = { kind = \"lead\", team = \"shop\", repo = \"acme/hq\" }\n"
 	for name, c := range map[string]struct{ toml, says string }{
@@ -171,12 +175,12 @@ func TestCheckRefusesABadTeamRuns(t *testing.T) {
 		"tiers":               {shop + "runs = { repo = \"acme/shop\", tiers = [\"go\"] }\n" + member, "team shop: runs tiers is not read"},
 		"a sub-table":         {shop + "[teams.shop.runs]\nrepo = \"acme/shop\"\n" + member, "write its run logs in [teams.shop] as runs = { repo = \"acme/shop\", dir = \"docs/runs\" }"},
 	} {
-		_, err := Parse("skein.toml", []byte(c.toml))
+		_, err := ParseRoster("skein.toml", []byte(c.toml))
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := Parse("skein.toml", []byte(shop+"runs = { repo = \"acme/shop\", dir = \"docs/runs/\" }\n"+member)); err != nil {
+	if _, err := ParseRoster("skein.toml", []byte(shop+"runs = { repo = \"acme/shop\", dir = \"docs/runs/\" }\n"+member)); err != nil {
 		t.Errorf("a good team runs: %v", err)
 	}
 }
@@ -193,14 +197,14 @@ func TestAMovedPhasesTableIsRefused(t *testing.T) {
 	t.Parallel()
 	head := top + "[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n"
 	for name, c := range map[string]struct{ toml, says string }{
-		"phases alone": {head + "[phases.build]\nroles = [\"*\"]\nunattended = true\n" + roster,
+		"phases alone": {head + "[phases.build]\nroles = [\"*\"]\nunattended = true\n" + hubOnly,
 			"skein.toml:8: [phases.build] is now [states.build]: write roles, unattended under [states.build], which is where they are read"},
-		"inline": {head + "[phases]\nbuild = { repos = [\"*\"] }\n" + roster,
+		"inline": {head + "[phases]\nbuild = { repos = [\"*\"] }\n" + hubOnly,
 			"skein.toml:9: [phases.build] is now [states.build]"},
-		"both": {head + "[states.build]\nroles = [\"*\"]\n\n[phases.build]\nroles = [\"lead\"]\n" + roster,
+		"both": {head + "[states.build]\nroles = [\"*\"]\n\n[phases.build]\nroles = [\"lead\"]\n" + hubOnly,
 			"skein.toml:11: [phases.build] is now [states.build], and [states.build] is set too: move roles into it and delete them here"},
 	} {
-		f, err := Parse("skein.toml", []byte(c.toml))
+		f, err := ParseRoster("skein.toml", []byte(c.toml))
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v, want %q", name, err, c.says)
 		}
@@ -208,7 +212,7 @@ func TestAMovedPhasesTableIsRefused(t *testing.T) {
 			t.Errorf("%s: a roster was read", name)
 		}
 	}
-	_, err := Parse("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+roster))
+	_, err := ParseRoster("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+hubOnly))
 	if err == nil || !strings.Contains(err.Error(), "skein.toml:12: phases.<name>.rollout was removed in v0.4.0") {
 		t.Errorf("[states.build] with a rollout in [phases.build]: %v, want it refused as removed", err)
 	}
@@ -222,17 +226,17 @@ func TestAMovedPhasesTableIsRefused(t *testing.T) {
 // wait.
 func TestAnAgentsAskModeWinsOverItsStates(t *testing.T) {
 	t.Parallel()
-	f, err := Parse("skein.toml", []byte(top+"[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.night]\nunattended = true\nask = [\"hub\"]\nask_mode = \"block\"\n"+roster))
+	f, err := ParseRoster("skein.toml", []byte(top+"[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.night]\nunattended = true\nask = [\"hub\"]\nask_mode = \"block\"\n"+hubOnly))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.Phases["night"].AskMode; got != AskBlock {
+	if got := f.Phases["night"].AskMode; got != domainroster.AskBlock {
 		t.Errorf("the night's ask mode is %q, want block", got)
 	}
 	for _, c := range []struct{ state, own, want string }{
-		{"", "", AskRecord}, {AskBlock, "", AskBlock}, {AskBlock, AskRecord, AskRecord}, {"", AskBlock, AskBlock},
+		{"", "", domainroster.AskRecord}, {domainroster.AskBlock, "", domainroster.AskBlock}, {domainroster.AskBlock, domainroster.AskRecord, domainroster.AskRecord}, {"", domainroster.AskBlock, domainroster.AskBlock},
 	} {
-		if got := AskModeOf(c.state, c.own); got != c.want {
+		if got := domainroster.AskModeOf(c.state, c.own); got != c.want {
 			t.Errorf("AskModeOf(%q, %q) = %q, want %q", c.state, c.own, got, c.want)
 		}
 	}

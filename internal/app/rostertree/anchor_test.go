@@ -1,10 +1,12 @@
-package formation
+package rostertree
 
 import (
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // [record] anchor names a time stamp service or a folder, with how often;
@@ -24,8 +26,8 @@ func TestRecordAnchor(t *testing.T) {
 		bad   string
 	}{
 		"": {},
-		`anchor = { to = "https://tsa.example.com/stamp" }`:   {kind: AnchorService, every: time.Hour},
-		`anchor = { to = "` + folder + `", every = "15m" }`:   {kind: AnchorFolder, every: 15 * time.Minute},
+		`anchor = { to = "https://tsa.example.com/stamp" }`:   {kind: domainroster.AnchorService, every: time.Hour},
+		`anchor = { to = "` + folder + `", every = "15m" }`:   {kind: domainroster.AnchorFolder, every: 15 * time.Minute},
 		`anchor = { to = "receipts" }`:                        {bad: "[record] anchor to"},
 		`anchor = { to = "https://u:p@tsa.example.com" }`:     {bad: "[record] anchor to"},
 		`anchor = { to = "https://tsa.example.com?key=1" }`:   {bad: "[record] anchor to"},
@@ -35,7 +37,7 @@ func TestRecordAnchor(t *testing.T) {
 		if line != "" {
 			src += "[record]\n" + line + "\n"
 		}
-		f, err := Parse("skein.toml", []byte(src))
+		f, err := ParseRoster("skein.toml", []byte(src))
 		if want.bad != "" {
 			if err == nil || !strings.Contains(err.Error(), want.bad) {
 				t.Errorf("%s: %v, want %q", line, err, want.bad)

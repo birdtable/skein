@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 // The roster's bytes made a Doc by kernel/tomllines and a Formation by
 // domain/roster, with the files beside it read through the wired config
@@ -12,9 +12,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/tomllines"
 )
 
-// Parse reads and checks a formation held in memory. path is only for the
+// ParseRoster reads and checks a roster held in memory. path is only for the
 // errors, and the folder its kinds/ and agents/ files are read from.
-func Parse(path string, b []byte) (*Formation, error) {
+func ParseRoster(path string, b []byte) (*domainroster.Formation, error) {
 	doc, err := tomllines.Doc(path, "project", b)
 	if err != nil {
 		// A [launcher] table beside the roster's own launcher = "tmux" is a key
@@ -38,7 +38,7 @@ func (beside) File(path string) spec.Doc {
 	if err != nil {
 		return spec.Doc{Path: path} // no reader wired reads nothing, as an unreadable file; rostertree.Load refuses it
 	}
-	b, err := files.Read(path, maxFile)
+	b, err := files.Read(path, MaxFile)
 	if err != nil {
 		return spec.Doc{Path: path}
 	}
@@ -61,9 +61,3 @@ func (beside) List(dir string) []string {
 	}
 	return names
 }
-
-// KeyLines is tomllines.KeyLines.
-func KeyLines(src []byte) map[string]int { return tomllines.KeyLines(src) }
-
-// TableLines is tomllines.TableLines.
-func TableLines(src []byte) map[string]int { return tomllines.TableLines(src) }

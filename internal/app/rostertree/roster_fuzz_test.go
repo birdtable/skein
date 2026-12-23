@@ -1,9 +1,11 @@
-package formation
+package rostertree
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // Whatever bytes are handed to Parse, it returns a formation or an error and
@@ -32,7 +34,7 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte("[[agent]]\nname = \"\"\n[teams.x]\nshare = -1\n"))
 	f.Add([]byte("cap = 1e999\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
-		got, err := Parse("skein.toml", b)
+		got, err := ParseRoster("skein.toml", b)
 		if err != nil {
 			return
 		}
@@ -47,7 +49,7 @@ func FuzzParse(f *testing.F) {
 				walk(c.Name, depth+1)
 			}
 		}
-		walk(Operator, 0)
+		walk(domainroster.Operator, 0)
 		for _, a := range got.Agents {
 			if seen[a.Name] != 1 {
 				t.Fatalf("%s is reached %d times from the operator:\n%s", a.Name, seen[a.Name], b)

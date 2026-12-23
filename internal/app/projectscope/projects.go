@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -34,7 +35,7 @@ type Project = spec.OpenedProject[*formation.Formation]
 // Open is e as the overview shows it: ok, missing, renamed or unreadable.
 func Open(d paths.Dirs, e registry.Entry) Project {
 	p := Project{Name: e.Name, File: e.File}
-	f, err := formation.Load(d, e.File)
+	f, err := rostertree.LoadRoster(d, e.File)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		p.Status, p.Err = Missing, fmt.Errorf("%s is not there any more", e.File)

@@ -14,7 +14,7 @@ import (
 // acmeRoster is the fixture roster by its absolute path, for a row built
 // before any test runs.
 func acmeRoster() string {
-	p, err := filepath.Abs(filepath.Join("..", "..", "formation", "testdata", "acme.toml"))
+	p, err := filepath.Abs(filepath.Join("..", "..", "app", "rostertree", "testdata", "acme.toml"))
 	if err != nil {
 		panic(err)
 	}

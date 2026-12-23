@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 )
 
@@ -114,7 +115,7 @@ func TestTheStrictStatesReaderKeepsTheLooseReadersKeys(t *testing.T) {
 		"\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n" +
 		"shop-lead = { kind = \"lead\", repo = \"acme/shop\", reports_to = \"hub\" }\nb = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"shop-lead\" }\n" +
 		"r = { kind = \"reviewer\", repo = \"acme/shop\", reports_to = \"shop-lead\" }\n"
-	f, err := formation.Parse("skein.toml", []byte(roster))
+	f, err := rostertree.ParseRoster("skein.toml", []byte(roster))
 	if err != nil {
 		t.Fatal(err)
 	}

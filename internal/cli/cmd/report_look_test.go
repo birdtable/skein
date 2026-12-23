@@ -29,7 +29,7 @@ func TestTheReportStartsWhereYouLastLooked(t *testing.T) { //nolint:paralleltest
 	report := func(since string, want time.Time, unread bool) {
 		t.Helper()
 		out, code := capture(t, func() int {
-			return MorningReport(envDirs(t), ReportOptions{File: "../../formation/testdata/acme.toml", Since: since, JSON: true})
+			return MorningReport(envDirs(t), ReportOptions{File: "../../app/rostertree/testdata/acme.toml", Since: since, JSON: true})
 		})
 		var r struct {
 			Since  time.Time `json:"since"`

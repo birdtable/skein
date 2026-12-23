@@ -13,8 +13,8 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
@@ -108,7 +108,7 @@ func machinePush(getenv func(string) string) (roster.Push, error) {
 	if err != nil {
 		return roster.Push{}, err
 	}
-	c, err := formation.ReadMachine(path)
+	c, err := rostertree.ReadMachine(path)
 	if errors.Is(err, machine.ErrNoConfig) {
 		return roster.Push{}, nil
 	}

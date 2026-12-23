@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 // machine.toml read from its file: the trusted read and the Doc are the
 // kernel's and the wired reader's, and what the keys mean is domain/roster's.

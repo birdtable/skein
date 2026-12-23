@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 const underFleet = `
@@ -33,7 +33,7 @@ func TestTheOldProjectKeyIsReadAsFleet(t *testing.T) {
 		"a project unnamed": {top: `project = "Not A Name"`, refused: `skein.toml:1: fleet "Not A Name" is not a name`},
 		"a project of 3":    {top: `project = 3`, refused: "skein.toml:1: fleet"},
 	} {
-		f, err := formation.Parse("skein.toml", []byte(c.top+underFleet))
+		f, err := rostertree.ParseRoster("skein.toml", []byte(c.top+underFleet))
 		if c.refused != "" {
 			if err == nil || !strings.Contains(err.Error(), c.refused) {
 				t.Errorf("%s: refused with %v, want %q", name, err, c.refused)

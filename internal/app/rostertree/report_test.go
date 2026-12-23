@@ -1,9 +1,11 @@
-package formation
+package rostertree
 
 import (
 	"strings"
 	"testing"
 	"time"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // [report] unset flags an agent at 3 restarts and 3 failed turns; each key
@@ -15,14 +17,14 @@ import (
 // should have caught.
 func TestReportFlagsDefaultsAndTheirCheck(t *testing.T) {
 	t.Parallel()
-	f, err := Parse("skein.toml", []byte(base+builder))
+	f, err := ParseRoster("skein.toml", []byte(base+builder))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, ft := f.ReportFlags(); r != DefaultRestartsFlag || ft != DefaultFailedTurnsFlag || DefaultRestartsFlag != 3 || DefaultFailedTurnsFlag != 3 {
+	if r, ft := f.ReportFlags(); r != domainroster.DefaultRestartsFlag || ft != domainroster.DefaultFailedTurnsFlag || domainroster.DefaultRestartsFlag != 3 || domainroster.DefaultFailedTurnsFlag != 3 {
 		t.Errorf("unset: %d, %d", r, ft)
 	}
-	f, err = Parse("skein.toml", []byte(base+"[report]\nrestarts_flag = 5\nfailed_turns_flag = 0\n"+builder))
+	f, err = ParseRoster("skein.toml", []byte(base+"[report]\nrestarts_flag = 5\nfailed_turns_flag = 0\n"+builder))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +35,7 @@ func TestReportFlagsDefaultsAndTheirCheck(t *testing.T) {
 		{"restarts_flag = -1", "[report] restarts_flag -1 is below 0"},
 		{"failed_turns_flag = -2", "[report] failed_turns_flag -2 is below 0"},
 	} {
-		if _, err := Parse("skein.toml", []byte(base+"[report]\n"+c.table+"\n"+builder)); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := ParseRoster("skein.toml", []byte(base+"[report]\n"+c.table+"\n"+builder)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.table, err)
 		}
 	}
@@ -57,7 +59,7 @@ func TestReportWakeWithinDefaultsToAMinute(t *testing.T) {
 		if c.within != "" {
 			src = base + "[report]\nwake_within = \"" + c.within + "\"\n" + builder
 		}
-		f, err := Parse("skein.toml", []byte(src))
+		f, err := ParseRoster("skein.toml", []byte(src))
 		if err != nil {
 			t.Fatalf("%q: %v", c.within, err)
 		}
@@ -66,7 +68,7 @@ func TestReportWakeWithinDefaultsToAMinute(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"soon", "never", "11m"} {
-		if _, err := Parse("skein.toml", []byte(base+"[report]\nwake_within = \""+bad+"\"\n"+builder)); err == nil || !strings.Contains(err.Error(), "[report] wake_within \""+bad+"\" is not a time like 1m or 90s, at most 10m0s") {
+		if _, err := ParseRoster("skein.toml", []byte(base+"[report]\nwake_within = \""+bad+"\"\n"+builder)); err == nil || !strings.Contains(err.Error(), "[report] wake_within \""+bad+"\" is not a time like 1m or 90s, at most 10m0s") {
 			t.Errorf("a wake_within of %q: %v", bad, err)
 		}
 	}
@@ -81,14 +83,14 @@ func TestReportWakeWithinDefaultsToAMinute(t *testing.T) {
 // failed.
 func TestReportNightSettingsDefaultAndTheirCheck(t *testing.T) {
 	t.Parallel()
-	f, err := Parse("skein.toml", []byte(base+builder))
+	f, err := ParseRoster("skein.toml", []byte(base+builder))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.NoteHeldAfter() != 15*time.Minute || f.NightMin() != 8*time.Hour {
 		t.Errorf("unset: %v, %v", f.NoteHeldAfter(), f.NightMin())
 	}
-	f, err = Parse("skein.toml", []byte(base+"[report]\nnote_held_after = \"5m\"\nnight_min = \"never\"\n"+builder))
+	f, err = ParseRoster("skein.toml", []byte(base+"[report]\nnote_held_after = \"5m\"\nnight_min = \"never\"\n"+builder))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +101,7 @@ func TestReportNightSettingsDefaultAndTheirCheck(t *testing.T) {
 		{`note_held_after = "soon"`, `[report] note_held_after "soon" is not a time above 0`},
 		{`night_min = "long"`, `[report] night_min "long" is not a time like 8h, or never`},
 	} {
-		if _, err := Parse("skein.toml", []byte(base+"[report]\n"+c.table+"\n"+builder)); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := ParseRoster("skein.toml", []byte(base+"[report]\n"+c.table+"\n"+builder)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.table, err)
 		}
 	}

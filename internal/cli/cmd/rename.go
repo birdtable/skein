@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
@@ -81,7 +82,7 @@ func Rename(o RenameOptions) int {
 	}
 	// Not loadNext: the agents/ files still carry the old name until they
 	// move, and the tree rejects a file for an agent the roster lacks.
-	if _, err := formation.Parse(o.File, next); err != nil {
+	if _, err := rostertree.ParseRoster(o.File, next); err != nil {
 		return ending.As(ending.Failed, ui.Die("%s as it would be does not pass check: %v", ui.Name(o.File), err))
 	}
 

@@ -1,10 +1,11 @@
-package formation
+package rostertree
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -17,11 +18,11 @@ import (
 // and no agent's model, effort or context, and a kind's max holds nothing.
 func TestTheRosterHoldsItsKindsAndAgentsFiles(t *testing.T) {
 	t.Parallel()
-	f, err := Load(paths.Dirs{}, "testdata/acme.toml")
+	f, err := LoadRoster(paths.Dirs{}, "testdata/acme.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]Kind{}
+	got := map[string]domainroster.Kind{}
 	for _, k := range f.Kinds {
 		got[k.Name] = k
 	}
@@ -44,14 +45,14 @@ func TestTheRosterHoldsItsKindsAndAgentsFiles(t *testing.T) {
 func TestAStateMayAskAKindOfKindsFolder(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	if err := os.Mkdir(filepath.Join(dir, KindsDir), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, domainroster.KindsDir), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, KindsDir, "scout.md"), []byte("# Scout\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, domainroster.KindsDir, "scout.md"), []byte("# Scout\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b := []byte(top + "[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n[states.night]\nunattended = true\nask = [\"scout\"]\n" + roster)
-	f, err := Parse(filepath.Join(dir, FileName), b)
+	b := []byte(top + "[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n[states.night]\nunattended = true\nask = [\"scout\"]\n" + hubOnly)
+	f, err := ParseRoster(filepath.Join(dir, domainroster.FileName), b)
 	if err != nil {
 		t.Fatalf("an ask of kinds/scout.md: %v", err)
 	}

@@ -132,7 +132,7 @@ func engineIsDown(ctx context.Context, d paths.Dirs) bool {
 // remember, so a long wait is not told again each round. The reconcile calls it on its timer; nothing else
 // does, and never the hook.
 func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier, now time.Time) ([]watch.Sent, error) {
-	f, err := formation.Load(d, file)
+	f, err := rostertree.LoadRoster(d, file)
 	if err != nil {
 		return nil, err
 	}
@@ -399,7 +399,7 @@ func machineConfig(d paths.Dirs) (roster.Machine, error) {
 	if err != nil {
 		return roster.Machine{}, err
 	}
-	return formation.ReadMachine(mf)
+	return rostertree.ReadMachine(mf)
 }
 
 // fieldsOf is the changed fields between two stored configs of an agent.

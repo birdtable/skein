@@ -1,4 +1,4 @@
-package formation
+package rostertree
 
 import (
 	"slices"
@@ -18,7 +18,7 @@ import (
 func TestARepoDeclaresItsSetupStep(t *testing.T) {
 	t.Parallel()
 	const step = "\n[repos.\"acme/hq\".setup]\nrun = [\"make\", \"deps\"]\njob = \"build\"\nwhen = [\"create\", \"change\"]\ninputs = [\"deps.lock\"]\nenv = { DEPS_STORE = \"/srv/store\" }\n"
-	f, err := Parse("skein.toml", []byte(top+step+roster))
+	f, err := ParseRoster("skein.toml", []byte(top+step+hubOnly))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestARepoDeclaresItsSetupStep(t *testing.T) {
 		"run = [\"x\"]\njob = \"j\"\nwhen = [\"change\"]\ninputs = [\"./a\"]":       `"./a" is not a path inside the repo`,
 		"run = [\"x\"]\njob = \"j\"\nwhen = [\"create\"]\nenv = { \"1X\" = \"y\" }": `env "1X" is not a variable's name`,
 	} {
-		_, err := Parse("skein.toml", []byte(top+"\n[repos.\"acme/hq\".setup]\n"+bad+"\n"+roster))
+		_, err := ParseRoster("skein.toml", []byte(top+"\n[repos.\"acme/hq\".setup]\n"+bad+"\n"+hubOnly))
 		if err == nil || !strings.Contains(err.Error(), says) || !strings.Contains(err.Error(), "skein.toml:") {
 			t.Errorf("%s: %v", bad, err)
 		}

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -19,7 +19,7 @@ func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 		if err != nil {
 			return spec.BackupSchedule{}, err
 		}
-		c, err := formation.ReadMachine(path)
+		c, err := rostertree.ReadMachine(path)
 		if errors.Is(err, machine.ErrNoConfig) {
 			return spec.BackupSchedule{}, nil
 		}
@@ -48,7 +48,7 @@ func engineTime(d paths.Dirs, of func(roster.Engine) time.Duration) func() time.
 	return func() time.Duration {
 		var e roster.Engine
 		if path, err := machine.ConfigPath(d); err == nil {
-			if c, err := formation.ReadMachine(path); err == nil {
+			if c, err := rostertree.ReadMachine(path); err == nil {
 				e = c.Engine
 			}
 		}
@@ -62,7 +62,7 @@ func engineTime(d paths.Dirs, of func(roster.Engine) time.Duration) func() time.
 func doorBounds(d paths.Dirs) (limit, every time.Duration) {
 	var e roster.Engine
 	if path, err := machine.ConfigPath(d); err == nil {
-		if c, err := formation.ReadMachine(path); err == nil {
+		if c, err := rostertree.ReadMachine(path); err == nil {
 			e = c.Engine
 		}
 	}
@@ -75,7 +75,7 @@ func doorBounds(d paths.Dirs) (limit, every time.Duration) {
 func bounded(d paths.Dirs, w spec.Workers, say func(string, ...any)) spec.Workers {
 	var e roster.Engine
 	if path, err := machine.ConfigPath(d); err == nil {
-		c, err := formation.ReadMachine(path)
+		c, err := rostertree.ReadMachine(path)
 		switch {
 		case err == nil:
 			e = c.Engine

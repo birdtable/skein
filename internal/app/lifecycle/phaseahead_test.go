@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -53,7 +54,7 @@ func TestPlansFirstPhaseCheckTakesTheReadBegunBeforeIt(t *testing.T) {
 		"[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.paused]\nroles = [\"lead\"]\n" +
 		"\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
-	f, err := formation.Parse("skein.toml", []byte(roster))
+	f, err := rostertree.ParseRoster("skein.toml", []byte(roster))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,7 +22,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -46,7 +45,7 @@ func fleetAt(t *testing.T, now time.Time) string {
 	lead := filepath.Join(envDirs(t).Data, "acme", "agents", "shop-lead")
 	_ = os.MkdirAll(hub, 0o700)
 	_ = os.MkdirAll(lead, 0o700)
-	tr, err := rostertree.Load(rostertree.Paths{Roster: "../../formation/testdata/acme.toml"})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: "../../app/rostertree/testdata/acme.toml"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +80,7 @@ func TestStatusMarksAnAgentOnAnOlderConfig(t *testing.T) {
 	now := time.Now()
 	old := fleetAt(t, now)
 	out, code := capture(t, func() int {
-		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+		return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml", JSON: true})
 	})
 	if code != ending.Code(ending.Failed) { // fleetAt's list fails, so its records answer (failed, unread)
 		t.Fatalf("exit %d\n%s", code, out)
@@ -92,7 +91,7 @@ func TestStatusMarksAnAgentOnAnOlderConfig(t *testing.T) {
 	if hub.Config == nil || !hub.Config.Changed() || hub.Config.Started != old || strings.Join(hub.Config.Fields(), ",") != "summary (next compaction)" {
 		t.Errorf("%+v", hub.Config)
 	}
-	out, _ = capture(t, func() int { return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml"}) })
+	out, _ = capture(t, func() int { return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml"}) })
 	says(t, "status", out, "config changed since its start (0123456 → ", "summary (next compaction)")
 }
 
@@ -113,7 +112,7 @@ func TestTheMorningReportCommand(t *testing.T) {
 	}
 	swap(t, &reportNow, func() time.Time { return now })
 	out, code := capture(t, func() int {
-		return MorningReport(envDirs(t), ReportOptions{File: "../../formation/testdata/acme.toml", Since: "12h"})
+		return MorningReport(envDirs(t), ReportOptions{File: "../../app/rostertree/testdata/acme.toml", Since: "12h"})
 	})
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
@@ -124,7 +123,7 @@ func TestTheMorningReportCommand(t *testing.T) {
 		t.Error("needs you does not lead")
 	}
 	out, code = capture(t, func() int {
-		return MorningReport(envDirs(t), ReportOptions{File: "../../formation/testdata/acme.toml", Since: "12h", JSON: true})
+		return MorningReport(envDirs(t), ReportOptions{File: "../../app/rostertree/testdata/acme.toml", Since: "12h", JSON: true})
 	})
 	var r map[string]any
 	if err := json.Unmarshal([]byte(out), &r); code != 0 || err != nil || r["reviewMinutes"].(float64) < 1 {
@@ -133,7 +132,7 @@ func TestTheMorningReportCommand(t *testing.T) {
 	// --check judges the night: acme's has an agent waiting and counts it
 	// could not read, so it is never 0, and --json says why.
 	out, code = capture(t, func() int {
-		return MorningReport(envDirs(t), ReportOptions{File: "../../formation/testdata/acme.toml", Since: "12h", Check: true, JSON: true})
+		return MorningReport(envDirs(t), ReportOptions{File: "../../app/rostertree/testdata/acme.toml", Since: "12h", Check: true, JSON: true})
 	})
 	var v map[string]any
 	if err := json.Unmarshal([]byte(out), &v); err != nil || code == 0 || v["clean"] != false || float64(code) != v["code"].(float64) {
@@ -160,7 +159,7 @@ func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //n
 	now := time.Now()
 	fleetAt(t, now)
 	fake := &nfake.Fake{}
-	sent, err := WatchRound(context.Background(), envDirs(t), "../../formation/testdata/acme.toml", fake, now)
+	sent, err := WatchRound(context.Background(), envDirs(t), "../../app/rostertree/testdata/acme.toml", fake, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +171,7 @@ func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //n
 	if len(notes) != 1 || !strings.Contains(notes[0].Text, "shop-lead waiting on permission") {
 		t.Errorf("%+v", notes)
 	}
-	if again, _ := WatchRound(context.Background(), envDirs(t), "../../formation/testdata/acme.toml", fake, now.Add(time.Minute)); len(again) != 0 {
+	if again, _ := WatchRound(context.Background(), envDirs(t), "../../app/rostertree/testdata/acme.toml", fake, now.Add(time.Minute)); len(again) != 0 {
 		t.Errorf("a second round sent %+v", again)
 	}
 	if _, err := WatchRound(context.Background(), envDirs(t), "missing.toml", fake, now); err == nil {
@@ -197,7 +196,7 @@ func TestAWatchRoundHandsBackWhenAStallComesDue(t *testing.T) { //nolint:paralle
 		return lateRows{events: []spec.SpoolEvent{{ID: "q.tool.before.1", TS: now.Add(-30 * time.Minute), Project: "acme", Agent: "hub", Session: "s-hub",
 			Kind: event.ToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}}}}
 	}))
-	f, err := formation.Load(envDirs(t), "../../formation/testdata/acme.toml")
+	f, err := rostertree.LoadRoster(envDirs(t), "../../app/rostertree/testdata/acme.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +286,7 @@ func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := t.TempDir()
-	b, err := os.ReadFile("../../formation/testdata/acme.toml")
+	b, err := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -440,7 +440,7 @@ funny. The CLI can't.
                            the go-console session every command prints through
     internal/surfaces/cli/ui/  skein's style layer: its theme, words, error page and closing words,
                            drawn by go-console
-    internal/formation/    skein.toml and machine.toml read from their files; their types and checks are domain/roster's
+    internal/formation/    domain/roster's names, forwarded until their last reader takes them there
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
     internal/registry/     the fleets on the machine: a name and a file each
     internal/domain/guard/ R4's checks on a start: the cap, the share, a

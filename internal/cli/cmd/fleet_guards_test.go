@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
@@ -22,7 +23,7 @@ import (
 // account whose model's week is spent.
 func TestTheFleetsAccountGuardHoldsTheScopedMap(t *testing.T) {
 	t.Parallel()
-	m, err := formation.ParseMachine("machine.toml", []byte("[accounts.scoped]\nopus = \"Fable\"\n"))
+	m, err := rostertree.ParseMachine("machine.toml", []byte("[accounts.scoped]\nopus = \"Fable\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
