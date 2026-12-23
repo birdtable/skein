@@ -33,7 +33,7 @@ func Load(d paths.Dirs, path string) (*Formation, error) {
 	}
 	f, err := Parse(path, b)
 	if err == nil {
-		takeMachine(f, files, d)
+		takeMachine(f, d)
 	}
 	return f, err
 }
@@ -45,15 +45,15 @@ const maxFile = 1 << 20
 // takeMachine puts machine.toml's [clones] and its launcher, from d's config
 // folder, on f, and neither where it can't be read: config.Load is what says a
 // machine.toml does not read.
-func takeMachine(f *Formation, files spec.ConfigFiles, d paths.Dirs) {
+func takeMachine(f *Formation, d paths.Dirs) {
 	if d.Config == "" {
 		return
 	}
-	c, err := files.Machine(filepath.Join(d.Config, "machine.toml"))
+	c, err := ReadMachine(filepath.Join(d.Config, "machine.toml"))
 	if err != nil {
 		return
 	}
-	f.Clones = c.MachineClones()
+	f.Clones = c.Clones
 	f.TakeLauncher(c.MachineLauncher())
 }
 

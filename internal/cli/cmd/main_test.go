@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -53,7 +54,7 @@ func madeMachine(string) machine.Info {
 	used, swap, free, load := int64(16<<30), int64(0), int64(48<<30), 1.0
 	boot := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	return machine.Info{RAM: 64 << 30, Cores: 8, Used: &used, Swap: &swap, Available: &free,
-		Pressure: machine.PressureNormal, Load: &load, Boot: &boot, Disk: roomyDisk, WSL: spec.No}
+		Pressure: roster.PressureNormal, Load: &load, Boot: &boot, Disk: roomyDisk, WSL: spec.No}
 }
 
 // bindings are the agents' bindings the tests' program keeps, a fleet's

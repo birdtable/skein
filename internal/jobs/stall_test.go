@@ -12,10 +12,10 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -191,7 +191,7 @@ func TestAHeldRunRecordsItsProgress(t *testing.T) {
 func TestAStalledSlotIsListedAndFound(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	all := map[string]machine.Job{"heavy-test": {Slots: 2, StallAfter: "30m"}}
+	all := map[string]roster.Job{"heavy-test": {Slots: 2, StallAfter: "30m"}}
 	dir, err := Dir(d, "heavy-test")
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest //
 	was := slots
 	t.Cleanup(func() { slots = was })
 	slots = saysStatus{st: st}
-	got, unread, why := StalledRead(paths.Dirs{State: isolate.TempDir(t)}, "acme", map[string]machine.Job{"heavy-test": {Slots: 4, StallAfter: "30m"}}, now)
+	got, unread, why := StalledRead(paths.Dirs{State: isolate.TempDir(t)}, "acme", map[string]roster.Job{"heavy-test": {Slots: 4, StallAfter: "30m"}}, now)
 	if len(got) != 1 || got[0].Holder.Agent != "builder-2" || got[0].Quiet != 42*time.Minute || got[0].Waiting != 1 || !slices.Equal(got[0].Waiters, []string{"acme/hub"}) {
 		t.Errorf("stalled %+v, want builder-2's alone, quiet 42m, acme/hub waiting", got)
 	}

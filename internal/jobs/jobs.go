@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -41,7 +42,7 @@ var errNoState = errors.New("skein's state folder is not known")
 
 // DirOf is the folder of the slots job name, as machine.toml says j, waits
 // for: its pool's, where a [pools.<name>] holds it, or its own.
-func DirOf(d paths.Dirs, name string, j machine.Job) (string, error) { return Dir(d, j.Queue(name)) }
+func DirOf(d paths.Dirs, name string, j roster.Job) (string, error) { return Dir(d, j.Queue(name)) }
 
 func nameOK(s string) bool {
 	if s == "" || len(s) > 40 || s[0] < 'a' || s[0] > 'z' {

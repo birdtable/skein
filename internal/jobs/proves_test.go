@@ -3,7 +3,7 @@ package jobs
 import (
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A run proves a tier only as one simple command a pattern of the tier
@@ -16,7 +16,7 @@ import (
 // skips its check on that word.
 func TestARunProvesATierOnlyAsOneCommandItsPatternsName(t *testing.T) {
 	t.Parallel()
-	j := machine.Job{Slots: 1, Proves: map[string][]string{
+	j := roster.Job{Slots: 1, Proves: map[string][]string{
 		"stop": {"Bash(npm run gates -- --tier=stop*)"},
 		"fast": {"Bash(npm run gates:fast*)", "Bash(npm run gates -- --fast*)"},
 		"any":  {"Bash(npm run gates -- --fast)"},
@@ -36,7 +36,7 @@ func TestARunProvesATierOnlyAsOneCommandItsPatternsName(t *testing.T) {
 			t.Errorf("%q proves %q, want %q", c.argv, tier, c.tier)
 		}
 	}
-	if tier := Proves(machine.Job{Slots: 1}, []string{"npm", "run", "gates", "--", "--tier=stop"}); tier != "" {
+	if tier := Proves(roster.Job{Slots: 1}, []string{"npm", "run", "gates", "--", "--tier=stop"}); tier != "" {
 		t.Errorf("a job with no proves proved %q", tier)
 	}
 }
@@ -49,7 +49,7 @@ func TestARunProvesATierOnlyAsOneCommandItsPatternsName(t *testing.T) {
 // runs free of the job history, and every push of its tree runs it again.
 func TestAProvingCommandIsNeverQuick(t *testing.T) {
 	t.Parallel()
-	j := machine.Job{Slots: 1, Quick: []string{"Bash(go test *)"}, Proves: map[string][]string{"unit": {"Bash(go test ./internal/a)"}}}
+	j := roster.Job{Slots: 1, Quick: []string{"Bash(go test *)"}, Proves: map[string][]string{"unit": {"Bash(go test ./internal/a)"}}}
 	if Quick(j, []string{"go", "test", "./internal/a"}) {
 		t.Error("a proving go test ran as a quick run")
 	}
@@ -66,7 +66,7 @@ func TestAProvingCommandIsNeverQuick(t *testing.T) {
 // nothing useful, or an empty command takes a slot.
 func TestARunNamesAKnownJobAndACommand(t *testing.T) {
 	t.Parallel()
-	all := map[string]machine.Job{"tests": {Slots: 2}, "heavy-test": {Slots: 1}}
+	all := map[string]roster.Job{"tests": {Slots: 2}, "heavy-test": {Slots: 1}}
 	if j, err := Named(all, "tests", []string{"go", "test"}); err != nil || j.Slots != 2 {
 		t.Errorf("a known job: %+v %v", j, err)
 	}

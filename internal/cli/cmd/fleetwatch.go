@@ -15,12 +15,12 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/watch"
@@ -50,7 +50,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	clocks := newClocks(ctx, fl)
 	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, clocks.heard), clocks.timers.Trigger, plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
-		if floor, err := machine.ParseSize(m.Available); err == nil {
+		if floor, err := roster.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
 		}
 	}

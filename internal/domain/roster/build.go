@@ -174,7 +174,9 @@ type row struct {
 
 // unknownIn is what to tell of v, the value of a key no field takes. A table
 // is told by each header that opens it or a table in it, so [teamz.core] is
-// told whole and not as teamz; one no header opens is told once, by its key.
+// told whole and not as teamz; one written inline is told once, by its key;
+// and one a dotted key opened is told by each key under it, whole, so the
+// class of teamz.core.max is read from max and not from teamz.
 func unknownIn(key []string, v spec.Value, line int) []row {
 	tables := v.Tables
 	if v.Kind == spec.ValueTable {
@@ -188,8 +190,9 @@ func unknownIn(key []string, v spec.Value, line int) []row {
 		if t.Header {
 			out = append(out, row{key, t.Line})
 		}
+		dotted := v.Kind == spec.ValueTable && !t.Header && !t.Inline
 		for _, e := range t.Entries {
-			if opened(e.Value) {
+			if dotted || opened(e.Value) {
 				out = append(out, unknownIn(append(slices.Clip(key), e.Key), e.Value, e.Value.Line)...)
 			}
 		}

@@ -45,11 +45,6 @@ func (r *reads) Read(path string, limit int64) ([]byte, error) {
 	return r.ConfigFiles.Read(path, limit)
 }
 
-func (r *reads) Machine(path string) (spec.MachineFile, error) {
-	r.count(path)
-	return r.ConfigFiles.Machine(path)
-}
-
 // under is how many reads were made of files under root, by the path's
 // part below it.
 func (r *reads) under(root string) map[string]int {

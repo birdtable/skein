@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 func spec(dir string, slots int, agent string, prio int) Spec {
@@ -35,7 +35,7 @@ func TestDirNamesOnlyAJob(t *testing.T) {
 	}
 }
 
-var heavy = map[string]machine.Job{
+var heavy = map[string]roster.Job{ //nolint:gochecknoglobals // the cases' jobs, read and never changed
 	"heavy-test": {Slots: 1, Commands: []string{"Bash(npm test *)", "Bash(make journeys:*)"}},
 	"build":      {Slots: 2, Commands: []string{"Bash(go build *)"}},
 }
@@ -51,7 +51,7 @@ var heavy = map[string]machine.Job{
 // What it costs when this fails: a light run (gates:fast, gates:docs) takes
 // the heavy-test slot and waits behind a real one, as 26 Oct's did.
 func TestMatchHonoursExcept(t *testing.T) {
-	jobs := map[string]machine.Job{
+	jobs := map[string]roster.Job{
 		"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run gates*)"}, Except: []string{"Bash(npm run gates:fast*)", "Bash(npm run gates:docs*)"}},
 		"light":      {Slots: 2, Commands: []string{"Bash(npm run gates:docs*)"}},
 	}
@@ -69,7 +69,7 @@ func TestMatchHonoursExcept(t *testing.T) {
 			t.Errorf("%q: %q, want %q", cmd, got, want)
 		}
 	}
-	if got, _ := Match(map[string]machine.Job{"heavy-test": {Commands: jobs["heavy-test"].Commands}}, "npm run gates:fast"); got != "heavy-test" {
+	if got, _ := Match(map[string]roster.Job{"heavy-test": {Commands: jobs["heavy-test"].Commands}}, "npm run gates:fast"); got != "heavy-test" {
 		t.Errorf("without except the glob catches gates:fast: %q", got)
 	}
 }
@@ -96,8 +96,8 @@ func TestMatchReadsThePermissionRuleForm(t *testing.T) {
 	if Rule("Read(*)", []string{"x"}) || !Pattern("a*b*c", []string{"aXbYc"}) || Pattern("a*b*c", []string{"aXbY"}) {
 		t.Error("rule forms")
 	}
-	if Priority(machine.Job{}, "x", "e2e") != 1 || Priority(machine.Job{}, "x", "builder") != 0 ||
-		Priority(machine.Job{First: []string{"hub"}}, "hub", "lead") != 1 || Priority(machine.Job{First: []string{}}, "e", "e2e") != 0 {
+	if Priority(roster.Job{}, "x", "e2e") != 1 || Priority(roster.Job{}, "x", "builder") != 0 ||
+		Priority(roster.Job{First: []string{"hub"}}, "hub", "lead") != 1 || Priority(roster.Job{First: []string{}}, "e", "e2e") != 0 {
 		t.Error("priority")
 	}
 }
@@ -145,7 +145,7 @@ func TestTheHookNamesTheWrapper(t *testing.T) {
 // What it costs when this fails: 13 of 14 gate runs in one night began with
 // a cd or an assignment and none but one held the slot.
 func TestEachPartOfAChainIsMatched(t *testing.T) {
-	jobs := map[string]machine.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run gate*)"}}}
+	jobs := map[string]roster.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run gate*)"}}}
 	for _, c := range []struct{ cmd, want string }{
 		{"cd /srv/adapter; AWS_PROFILE=acme npm run gate > out.log", "heavy-test"},
 		{"cd /srv/party && npm run gates > out.log", "heavy-test"},
@@ -185,7 +185,7 @@ func TestEachPartOfAChainIsMatched(t *testing.T) {
 // minutes on 1 Nov, until a person stopped one).
 func TestTheHookGivesNoAdviceForACommandThatTakesItsOwnSlot(t *testing.T) {
 	t.Parallel()
-	check := map[string]machine.Job{"check": {Slots: 2, Commands: []string{"Bash(make check*)", "Bash(*make verify)"},
+	check := map[string]roster.Job{"check": {Slots: 2, Commands: []string{"Bash(make check*)", "Bash(*make verify)"},
 		Own: []string{"Bash(make check *)", "Bash(*make verify)"}, Except: []string{"Bash(make check-fast*)"}}}
 	reason := func(cmd string) (string, bool) {
 		in := ToolUse{ToolName: "Bash"}
@@ -233,7 +233,7 @@ func TestTheHookGivesNoAdviceForACommandThatTakesItsOwnSlot(t *testing.T) {
 // waits behind another project's push gate, and a person unblocks it by
 // hand.
 func TestE2EGoesFirstFromAnyProjectAsThePrintedRuleSays(t *testing.T) {
-	j := machine.Job{Slots: 1}
+	j := roster.Job{Slots: 1}
 	lead := Holder{Project: "zeta", Agent: "lead", Kind: "lead"}
 	e2e := Holder{Project: "acme", Agent: "e2e-1", Kind: "e2e"}
 	lead.Priority, e2e.Priority = Priority(j, lead.Agent, lead.Kind), Priority(j, e2e.Agent, e2e.Kind)
@@ -245,15 +245,15 @@ func TestE2EGoesFirstFromAnyProjectAsThePrintedRuleSays(t *testing.T) {
 		t.Errorf("the printed rule: %q", o)
 	}
 	for _, c := range []struct {
-		j    machine.Job
+		j    roster.Job
 		h    Holder
 		want string
 	}{
 		{j, e2e, "goes first: e2e is in this job's first"},
 		{j, lead, "waits in the order asked: lead is not in this job's first (e2e)"},
 		{j, Holder{PID: 1}, "waits in the order asked: skein does not know its agent or kind (no SKEIN_AGENT or SKEIN_KIND), so it is not in this job's first (e2e)"},
-		{machine.Job{First: []string{"hub"}}, Holder{Agent: "e2e-1", Kind: "e2e"}, "waits in the order asked: e2e is not in this job's first (hub)"},
-		{machine.Job{First: []string{}}, e2e, "waits in the order asked"},
+		{roster.Job{First: []string{"hub"}}, Holder{Agent: "e2e-1", Kind: "e2e"}, "waits in the order asked: e2e is not in this job's first (hub)"},
+		{roster.Job{First: []string{}}, e2e, "waits in the order asked"},
 	} {
 		h := c.h
 		h.Priority = Priority(c.j, h.Agent, h.Kind)
@@ -261,10 +261,10 @@ func TestE2EGoesFirstFromAnyProjectAsThePrintedRuleSays(t *testing.T) {
 			t.Errorf("%+v in %v: %q, want %q", h, c.j.First, got, c.want)
 		}
 	}
-	if o := Order(machine.Job{First: []string{"hub", "lead"}}); o != "hub, lead first, from any fleet; then whoever asked first, across every fleet" {
+	if o := Order(roster.Job{First: []string{"hub", "lead"}}); o != "hub, lead first, from any fleet; then whoever asked first, across every fleet" {
 		t.Errorf("a job that names its own first: %q", o)
 	}
-	if o := Order(machine.Job{First: []string{}}); o != "whoever asked first, across every fleet" {
+	if o := Order(roster.Job{First: []string{}}); o != "whoever asked first, across every fleet" {
 		t.Errorf("a job that names no first: %q", o)
 	}
 }
@@ -303,7 +303,7 @@ func slotPath(dir string, n int) string { return filepath.Join(dir, "slot-"+strc
 // What it costs when this fails: skein agent send "... go test -race ..." or an
 // echo of a note waits behind another agent's heavy run, and runs nothing.
 func TestAHeavyCommandsWordsInsideQuotesHoldNothing(t *testing.T) {
-	jobs := map[string]machine.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*-race*)", "Bash(*task* full*)", "Bash(*go test*./...*)"}}}
+	jobs := map[string]roster.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*-race*)", "Bash(*task* full*)", "Bash(*go test*./...*)"}}}
 	for _, c := range []struct{ cmd, want string }{
 		{`skein agent send hub "run go test -race ./... then task full"`, ""},
 		{`echo "go test -race ./..." > note.txt`, ""},

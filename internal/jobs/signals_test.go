@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -37,17 +37,17 @@ func TestAJobIsConfinedUnlessItOptsOutOrTheSystemHasNoBlock(t *testing.T) {
 	t.Parallel()
 	broken := fakeBlock{no: errors.New("the system sandbox is gone")}
 	none := fakeBlock{no: fmt.Errorf("%w: the kernel is old", kspec.ErrNoBlockHere)}
-	outside := machine.Job{SignalsOutside: true}
+	outside := roster.Job{SignalsOutside: true}
 	for _, c := range []struct {
 		name  string
-		job   machine.Job
+		job   roster.Job
 		block kspec.SignalBlock
 		held  bool
 		open  string
 	}{
-		{"the block", machine.Job{}, fakeBlock{}, true, ""},
-		{"no block on the system", machine.Job{}, nil, false, "on macOS and Linux only"},
-		{"no block on this host", machine.Job{}, none, false, "gives no block of signals: the kernel is old"},
+		{"the block", roster.Job{}, fakeBlock{}, true, ""},
+		{"no block on the system", roster.Job{}, nil, false, "on macOS and Linux only"},
+		{"no block on this host", roster.Job{}, none, false, "gives no block of signals: the kernel is old"},
 		{"opted out", outside, fakeBlock{}, false, "[jobs.deploy] in machine.toml sets signals_outside = true"},
 		{"opted out where the block is broken", outside, broken, false, "signals_outside"},
 	} {
@@ -56,7 +56,7 @@ func TestAJobIsConfinedUnlessItOptsOutOrTheSystemHasNoBlock(t *testing.T) {
 			t.Errorf("%s: %+v, %v; want held %v and %q", c.name, s, err, c.held, c.open)
 		}
 	}
-	s, err := SignalsOf("tests", machine.Job{}, broken)
+	s, err := SignalsOf("tests", roster.Job{}, broken)
 	if s != nil || !errors.Is(err, ErrNotConfined) || !strings.Contains(err.Error(), "the system sandbox is gone") || !strings.Contains(err.Error(), "signals_outside = true under [jobs.tests]") {
 		t.Errorf("a broken block: %+v, %v", s, err)
 	}
@@ -133,7 +133,7 @@ func TestHoldRunsACommandBehindTheBlockOrSaysItIsOpen(t *testing.T) { //nolint:p
 // user's stands in machine.toml with nothing that shows it.
 func TestAnOptedOutJobAndABrokenBlockAreNamed(t *testing.T) {
 	t.Parallel()
-	got := OutsideJobs(map[string]machine.Job{"tests": {}, "restart": {SignalsOutside: true}, "deploy": {SignalsOutside: true}})
+	got := OutsideJobs(map[string]roster.Job{"tests": {}, "restart": {SignalsOutside: true}, "deploy": {SignalsOutside: true}})
 	if len(got) != 2 || !strings.HasPrefix(got[0], "deploy: signals_outside = true") || !strings.HasPrefix(got[1], "restart: ") {
 		t.Errorf("the opted-out jobs: %q", got)
 	}

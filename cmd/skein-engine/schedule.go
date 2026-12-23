@@ -4,6 +4,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -17,7 +19,7 @@ func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 		if err != nil {
 			return spec.BackupSchedule{}, err
 		}
-		c, err := machine.ReadConfig(path)
+		c, err := formation.ReadMachine(path)
 		if errors.Is(err, machine.ErrNoConfig) {
 			return spec.BackupSchedule{}, nil
 		}
@@ -36,17 +38,17 @@ func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 // under d says it now: [engine] job_history_days, its default without a file
 // or where the file can't be read, since a run is never kept for good.
 func jobHistoryKeep(d paths.Dirs) func() time.Duration {
-	return engineTime(d, machine.Engine.JobHistoryKeep)
+	return engineTime(d, roster.Engine.JobHistoryKeep)
 }
 
 // engineTime is one time of [engine], which of says, as the machine file
 // under d says it at each call: its default without a file or where the file
 // can't be read.
-func engineTime(d paths.Dirs, of func(machine.Engine) time.Duration) func() time.Duration {
+func engineTime(d paths.Dirs, of func(roster.Engine) time.Duration) func() time.Duration {
 	return func() time.Duration {
-		var e machine.Engine
+		var e roster.Engine
 		if path, err := machine.ConfigPath(d); err == nil {
-			if c, err := machine.ReadConfig(path); err == nil {
+			if c, err := formation.ReadMachine(path); err == nil {
 				e = c.Engine
 			}
 		}
@@ -58,9 +60,9 @@ func engineTime(d paths.Dirs, of func(machine.Engine) time.Duration) func() time
 // under d says them now, the defaults without a file or with one that does
 // not read, which the Engine's other reads of it say.
 func doorBounds(d paths.Dirs) (limit, every time.Duration) {
-	var e machine.Engine
+	var e roster.Engine
 	if path, err := machine.ConfigPath(d); err == nil {
-		if c, err := machine.ReadConfig(path); err == nil {
+		if c, err := formation.ReadMachine(path); err == nil {
 			e = c.Engine
 		}
 	}
@@ -71,9 +73,9 @@ func doorBounds(d paths.Dirs) (limit, every time.Duration) {
 // a first end, the window and the most ends in it. A file that can't be
 // read keeps the defaults, which the start says.
 func bounded(d paths.Dirs, w spec.Workers, say func(string, ...any)) spec.Workers {
-	var e machine.Engine
+	var e roster.Engine
 	if path, err := machine.ConfigPath(d); err == nil {
-		c, err := machine.ReadConfig(path)
+		c, err := formation.ReadMachine(path)
 		switch {
 		case err == nil:
 			e = c.Engine

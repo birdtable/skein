@@ -13,6 +13,8 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
@@ -160,7 +162,7 @@ func (q Queue) StallNote(h Holder, now time.Time) string {
 // the queues of all, machine.toml's [jobs], with its slots in d's state
 // folder. Slots that can't be read give none: AgentsHolding names them
 // unread.
-func StalledRuns(d paths.Dirs, project string, all map[string]machine.Job, now time.Time) []kspec.StalledSlot {
+func StalledRuns(d paths.Dirs, project string, all map[string]roster.Job, now time.Time) []kspec.StalledSlot {
 	out, _, _ := StalledRead(d, project, all, now)
 	return out
 }
@@ -169,7 +171,7 @@ func StalledRuns(d paths.Dirs, project string, all map[string]machine.Job, now t
 // holders too, with the holders it could not read, which
 // may be project's, are not known to stall and are never said stalled
 // (#396), and why the slots themselves were not read, "" when they were.
-func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
+func StalledRead(d paths.Dirs, project string, all map[string]roster.Job, now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
 	qs, err := Queues(d, all)
 	if err != nil {
 		return nil, nil, err.Error()
@@ -202,7 +204,7 @@ func StalledNow(d paths.Dirs) func(time.Time) ([]kspec.StalledSlot, []kspec.Unre
 		if err != nil {
 			return nil, nil, "machine.toml: " + err.Error()
 		}
-		c, err := machine.ReadConfig(mf)
+		c, err := formation.ReadMachine(mf)
 		switch {
 		case errors.Is(err, machine.ErrNoConfig):
 			return nil, nil, ""

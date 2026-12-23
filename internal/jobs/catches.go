@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A Script is one example line a job names, as a person types it:
@@ -25,8 +25,8 @@ type Script struct {
 // commands, the example lines its commands catch among every job's
 // examples, and the warnings. Nothing is said where no job has commands or
 // no job names an example.
-func Catching(js map[string]machine.Job) (said, warn []string) {
-	if !slices.ContainsFunc(slices.Collect(maps.Values(js)), func(j machine.Job) bool { return len(j.Commands) > 0 }) {
+func Catching(js map[string]roster.Job) (said, warn []string) {
+	if !slices.ContainsFunc(slices.Collect(maps.Values(js)), func(j roster.Job) bool { return len(j.Commands) > 0 }) {
 		return nil, nil
 	}
 	ex := Examples(js)
@@ -38,7 +38,7 @@ func Catching(js map[string]machine.Job) (said, warn []string) {
 
 // Examples are every job's example lines, job by job in name order, each
 // line once: the first job that names it.
-func Examples(js map[string]machine.Job) []Script {
+func Examples(js map[string]roster.Job) []Script {
 	var out []Script
 	seen := map[string]bool{}
 	for _, n := range slices.Sorted(maps.Keys(js)) {
@@ -89,7 +89,7 @@ var gateWords = strings.Fields("gate check verify race e2e journey integration r
 // Catches is what each job's rules catch among scripts, the example lines,
 // matched as the hook matches a command (Rule, then except), each line
 // taken as one simple command.
-func Catches(jobs map[string]machine.Job, scripts []Script) Caught {
+func Catches(jobs map[string]roster.Job, scripts []Script) Caught {
 	names := slices.Sorted(maps.Keys(jobs))
 	c := Caught{ByJob: map[string][]Script{}}
 	wide := map[[2]string][]Script{}
@@ -124,7 +124,7 @@ func Catches(jobs map[string]machine.Job, scripts []Script) Caught {
 // caughtBy is the jobs of names one of whose commands catches s, and
 // whether an except of any job leaves it out; each rule's catch is noted
 // in wide, by job and rule.
-func caughtBy(jobs map[string]machine.Job, names []string, s Script, wide map[[2]string][]Script) (by []string, freed bool) {
+func caughtBy(jobs map[string]roster.Job, names []string, s Script, wide map[[2]string][]Script) (by []string, freed bool) {
 	words := strings.Fields(s.Line)
 	for _, n := range names {
 		j := jobs[n]
@@ -149,7 +149,7 @@ func caughtBy(jobs map[string]machine.Job, names []string, s Script, wide map[[2
 
 // oneQueue is whether every job of by waits in one queue, a pool's: a run
 // takes a slot of the same pool whichever of them it is matched to.
-func oneQueue(jobs map[string]machine.Job, by []string) bool {
+func oneQueue(jobs map[string]roster.Job, by []string) bool {
 	q := jobs[by[0]].Queue(by[0])
 	for _, n := range by[1:] {
 		if jobs[n].Queue(n) != q {

@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
+
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -221,7 +222,7 @@ func Config(t testing.TB) read.Config {
 		Observe:      observe.Port{},
 		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
 		MachineFile:  filepath.Join(root, "machine.toml"),
-		MachineView:  machine.ReadView,
+		MachineView:  formation.ReadMachineView,
 		Projects:     Projects,
 		Now:          func() time.Time { return Now },
 		Procs:        func() (proc.Table, error) { return Table(), nil },

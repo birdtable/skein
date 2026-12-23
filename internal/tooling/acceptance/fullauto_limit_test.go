@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -31,7 +31,7 @@ func fullAutoLimit(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(readFile(mt)+more), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m, err := machine.ParseConfig(mt, []byte(readFile(mt)))
+	m, err := formation.ParseMachine(mt, []byte(readFile(mt)))
 	if err != nil {
 		t.Fatal(err)
 	}

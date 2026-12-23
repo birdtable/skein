@@ -16,8 +16,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // verifyLedger is what is wrong with b's ledger as a chain: each line b's,
@@ -80,7 +80,7 @@ func twoMachineFaults(t *testing.T, a, b Box) []string {
 	}
 	for _, m := range []Box{a, b} {
 		out = append(out, verifyLedger(m)...)
-		if _, err := machine.ReadConfig(m.MachineFile); err != nil {
+		if _, err := formation.ReadMachine(m.MachineFile); err != nil {
 			out = append(out, fmt.Sprintf("%s: machine.toml: %v", m.Name, err))
 		}
 		hs, err := m.Launcher.List(context.Background(), "acme")

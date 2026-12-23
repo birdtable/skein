@@ -440,7 +440,7 @@ funny. The CLI can't.
                            the go-console session every command prints through
     internal/surfaces/cli/ui/  skein's style layer: its theme, words, error page and closing words,
                            drawn by go-console
-    internal/formation/    skein.toml read from its file; its types and checks are domain/roster's
+    internal/formation/    skein.toml and machine.toml read from their files; their types and checks are domain/roster's
     internal/config/       machine, fleet, kind and agent files into one effective config
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
     internal/registry/     the fleets on the machine, read only
@@ -519,7 +519,7 @@ funny. The CLI can't.
                            prune/, which of the agents' folders may go and why: old scratch,
                            orphans, never unsaved work nor a live agent's
     internal/adapters/gitread/  a worktree's git status, read-only (R3, status)
-    internal/machine/      machine.toml, and the OS reader's names, forwarded
+    internal/machine/      where machine.toml is, and the OS reader's names, forwarded
     kernel/spec's Launcher the one interface to tmux and Superset (R8); each runs in
                            adapters/launcher/tmux, superset and orca, a fake in fake/, and
                            tmux's job.go hosts a heavy job's command

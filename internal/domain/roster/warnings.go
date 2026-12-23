@@ -80,7 +80,7 @@ func (t *Tree) unknownKeys() []Warning {
 		}
 	}
 	if t.machine != nil && t.Machine != nil {
-		for _, u := range t.Machine.MachineUnknown() {
+		for _, u := range t.Machine.Unknown {
 			out = append(out, Warning{File: t.machine.Show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
 		}
 	}
@@ -110,12 +110,12 @@ func (t *Tree) pastMax() []Warning {
 	if t.machine == nil || t.Machine == nil {
 		return nil
 	}
-	said, d, longest := t.Machine.StatusTimeout()
-	if d <= longest {
+	git := t.Machine.Git
+	if git.Timeout() <= MaxStatusTimeout {
 		return nil
 	}
 	return []Warning{{File: t.machine.Show, Line: LineOf(t.machine.Lines, "git.status_timeout"),
-		Msg: fmt.Sprintf("git.status_timeout is %s, and a git status read is ended at %s: it is read as %s", said, longest, longest)}}
+		Msg: fmt.Sprintf("git.status_timeout is %s, and a git status read is ended at %s: it is read as %s", git.StatusTimeout, MaxStatusTimeout, MaxStatusTimeout)}}
 }
 
 // long is a file of more than MaxLines lines of keys, and the old single

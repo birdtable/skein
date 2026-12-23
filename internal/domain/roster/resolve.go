@@ -242,7 +242,7 @@ func (t *Tree) machineCap() *int {
 	if t.Machine == nil || t.machine == nil {
 		return nil
 	}
-	return t.Machine.MachineCap()
+	return t.Machine.Cap
 }
 
 // instructions are the Markdown files of each level that has one, general

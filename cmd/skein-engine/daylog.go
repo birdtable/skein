@@ -8,6 +8,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/daylog"
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -41,14 +43,14 @@ func dayLog(getenv func(string) string) func() {
 func logKeep(d paths.Dirs) (int, error) {
 	path, err := machine.ConfigPath(d)
 	if err != nil {
-		return machine.DefaultEngineLogKeep, err
+		return roster.DefaultEngineLogKeep, err
 	}
-	c, err := machine.ReadConfig(path)
+	c, err := formation.ReadMachine(path)
 	switch {
 	case errors.Is(err, machine.ErrNoConfig):
-		return machine.DefaultEngineLogKeep, nil
+		return roster.DefaultEngineLogKeep, nil
 	case err != nil:
-		return machine.DefaultEngineLogKeep, fmt.Errorf("its machine file %s was not read: %w", path, err)
+		return roster.DefaultEngineLogKeep, fmt.Errorf("its machine file %s was not read: %w", path, err)
 	}
 	return c.Engine.LogKeepOr(), nil
 }

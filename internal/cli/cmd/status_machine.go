@@ -8,6 +8,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -60,8 +62,8 @@ func switcherIn(ctx context.Context) (string, error) {
 
 // readMachineConfig is machine.toml at path; a machine with none has the zero
 // config and no error.
-func readMachineConfig(path string) (machine.Config, error) {
-	c, err := machine.ReadConfig(path)
+func readMachineConfig(path string) (roster.Machine, error) {
+	c, err := formation.ReadMachine(path)
 	if errors.Is(err, machine.ErrNoConfig) {
 		err = nil
 	}
@@ -69,16 +71,16 @@ func readMachineConfig(path string) (machine.Config, error) {
 }
 
 // thisMachineConfig is this machine's machine.toml (readMachineConfig).
-func thisMachineConfig(d paths.Dirs) (machine.Config, error) {
+func thisMachineConfig(d paths.Dirs) (roster.Machine, error) {
 	mf, err := machine.ConfigPath(d)
 	if err != nil {
-		return machine.Config{}, err
+		return roster.Machine{}, err
 	}
 	return readMachineConfig(mf)
 }
 
 // extraHomes are the homes machine.toml's [accounts] names.
-func extraHomes(c machine.Config) []account.Extra {
+func extraHomes(c roster.Machine) []account.Extra {
 	var extra []account.Extra
 	for _, h := range c.Accounts.Homes {
 		extra = append(extra, account.Extra{Label: h.Label, Dir: h.Dir, Account: h.Account})

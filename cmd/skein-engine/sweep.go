@@ -6,6 +6,8 @@ import (
 	"time"
 
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
+
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/retain"
@@ -55,7 +57,7 @@ func machineRule(d paths.Dirs, fleet string, rule *spec.SweepRule) error {
 	if err != nil {
 		return err
 	}
-	c, err := machine.ReadConfig(path)
+	c, err := formation.ReadMachine(path)
 	if errors.Is(err, machine.ErrNoConfig) {
 		return nil
 	}
@@ -69,13 +71,13 @@ func machineRule(d paths.Dirs, fleet string, rule *spec.SweepRule) error {
 		return nil
 	}
 	rule.KeepDays, rule.From = c.KeepDays(), "machine.toml [store] keep_days"
-	rule.Config, err = machine.ConfigVersion(path)
+	rule.Config, err = formation.MachineVersion(path)
 	return err
 }
 
 // maxBytesOf is machine.toml's size limit of fleet's database, or of the
 // machine's where fleet is "".
-func maxBytesOf(c machine.Config, fleet string) int64 {
+func maxBytesOf(c roster.Machine, fleet string) int64 {
 	f, m := c.MaxBytes()
 	if fleet == "" {
 		return m

@@ -59,9 +59,11 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/machine"
 )
 
 func main() {
+	machine.Wire()                                  // the config files' reader, as cmd/skein wires it (wire_dirs.go), for machine.toml's [push]
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) //nolint:forbidigo // the helper's one exit, and its two streams
 }
 

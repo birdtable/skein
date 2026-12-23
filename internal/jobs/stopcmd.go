@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -32,12 +34,12 @@ var sessionID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 
 // Machine is machine.toml's [jobs] in d's config folder, none where there
 // is no machine.toml.
-func Machine(d paths.Dirs) (map[string]machine.Job, error) {
+func Machine(d paths.Dirs) (map[string]roster.Job, error) {
 	p, err := machine.ConfigPath(d)
 	if err != nil {
 		return nil, err
 	}
-	c, err := machine.ReadConfig(p)
+	c, err := formation.ReadMachine(p)
 	if errors.Is(err, machine.ErrNoConfig) {
 		return nil, nil
 	}
@@ -67,7 +69,7 @@ func StopRuns(ctx context.Context, d paths.Dirs, name string, who Owner, apply b
 }
 
 // stopRuns is StopRuns over all, machine.toml's [jobs] as read.
-func stopRuns(ctx context.Context, d paths.Dirs, all map[string]machine.Job, name string, who Owner, apply bool) ([]string, error) {
+func stopRuns(ctx context.Context, d paths.Dirs, all map[string]roster.Job, name string, who Owner, apply bool) ([]string, error) {
 	if sessionID.MatchString(name) {
 		return nil, fmt.Errorf("%s: %w", name, ErrSessionID)
 	}

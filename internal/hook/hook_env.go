@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/app/runlogs"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
@@ -297,7 +298,7 @@ func loadAt(d paths.Dirs, name, file string) (*Project, error) {
 	if t.Formation.Project != name {
 		return nil, fmt.Errorf("the roster file for %s holds fleet %s", name, t.Formation.Project)
 	}
-	gitread.SetFetchTimeout(machine.Of(t.Machine).Git.FetchTimeoutDur())
+	gitread.SetFetchTimeout(roster.MachineOf(t.Machine).Git.FetchTimeoutDur())
 	return &Project{Tree: t}, nil
 }
 

@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
@@ -32,7 +32,7 @@ func fullAutoStall(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(readFile(mt)+"\n[notify]\nquiet_after = \"1s\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m, err := machine.ParseConfig(mt, []byte(readFile(mt)))
+	m, err := formation.ParseMachine(mt, []byte(readFile(mt)))
 	if err != nil {
 		t.Fatal(err)
 	}

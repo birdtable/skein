@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/hookport"
 	"github.com/birdtable/skein/internal/facts/hooktoken"
 	"github.com/birdtable/skein/internal/facts/unsent"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -68,7 +69,7 @@ func httpHookPort(d paths.Dirs) int {
 	if err != nil {
 		return 0
 	}
-	c, err := machine.ReadConfig(path)
+	c, err := formation.ReadMachine(path)
 	if err != nil {
 		return 0
 	}

@@ -193,7 +193,6 @@
 3 internal/kernel/paths/home_test.go link
 1 internal/kernel/spec/floor/floor_test.go
 4 internal/machine/install_test.go
-4 internal/machine/machine_test.go
 1 internal/phase/phase_test.go
 1 internal/plan/mark_test.go
 1 internal/plan/plan_test.go

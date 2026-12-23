@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -264,7 +265,7 @@ type fleetRound struct {
 // newFleetRound reads, for f under d at now, what every agent's gathering
 // shares: mc's thresholds, w's events and the jobs; gatherFleet adds the
 // holds.
-func newFleetRound(d paths.Dirs, f *formation.Formation, mc machine.Config, w window, now time.Time) *fleetRound {
+func newFleetRound(d paths.Dirs, f *formation.Formation, mc roster.Machine, w window, now time.Time) *fleetRound {
 	stall, wait := mc.Notify.Durations()
 	r := &fleetRound{
 		dirs: d, f: f, now: now,
@@ -392,12 +393,12 @@ func (g *fleet) assessLeads(d paths.Dirs, f *formation.Formation, byName map[str
 	}
 }
 
-func machineConfig(d paths.Dirs) (machine.Config, error) {
+func machineConfig(d paths.Dirs) (roster.Machine, error) {
 	mf, err := machine.ConfigPath(d)
 	if err != nil {
-		return machine.Config{}, err
+		return roster.Machine{}, err
 	}
-	return machine.ReadConfig(mf)
+	return formation.ReadMachine(mf)
 }
 
 // fieldsOf is the changed fields between two stored configs of an agent.

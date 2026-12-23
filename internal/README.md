@@ -161,8 +161,10 @@ same session.
 ## The rest
 
     formation/   load.go (the file read), decode.go (its bytes, a Doc for roster.Build),
+                 machine.go (machine.toml read, kept while it stands, a Doc for roster.BuildMachine),
                  forward.go (domain/roster's names, as formation named them)
     domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes),
+                 machine.go and machine_*.go (machine.toml's tables; BuildMachine makes them of a Doc),
                  keys.go (the settings' table), tree.go (config's files as one tree, each key checked),
                  resolve.go (the merge), effective.go (its result and hash), diff.go, warnings.go (check's warnings)
     config/      load.go (every file, read once), kept.go (a tree kept while its files stand),

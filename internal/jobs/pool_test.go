@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // apart is today's machine: check and heavy-test in slots of their own,
 // made new for each test.
-func apart() map[string]machine.Job {
-	return map[string]machine.Job{
+func apart() map[string]roster.Job {
+	return map[string]roster.Job{
 		"check":      {Slots: 1, Commands: []string{"Bash(make lint*)"}},
 		"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run gates*)"}},
 	}
@@ -22,8 +22,8 @@ func apart() map[string]machine.Job {
 
 // pooled is a machine whose check and heavy-test share one pool, made new
 // for each test.
-func pooled() map[string]machine.Job {
-	return map[string]machine.Job{
+func pooled() map[string]roster.Job {
+	return map[string]roster.Job{
 		"check":      {Slots: 2, Pool: "heavy", Commands: []string{"Bash(make lint*)"}},
 		"heavy-test": {Slots: 2, Pool: "heavy", Commands: []string{"Bash(npm run gates*)"}},
 		"build":      {Slots: 3, Commands: []string{"Bash(go build*)"}},
@@ -91,7 +91,7 @@ func TestEveryPartSaysItsJobAndAWrapperCarriesOnlyItsOwn(t *testing.T) {
 		t.Errorf("the most constrained: %s %q", n, part)
 	}
 	for _, c := range []struct {
-		jobs map[string]machine.Job
+		jobs map[string]roster.Job
 		name string
 		argv []string
 		want string

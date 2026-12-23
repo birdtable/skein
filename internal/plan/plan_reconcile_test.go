@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -108,7 +109,7 @@ func TestACrashedAgentKeepsItsSeat(t *testing.T) {
 // it, while a head held by its own team's share holds only itself.
 func TestAHeadThatDoesNotFitHoldsTheRest(t *testing.T) {
 	ctx := context.Background()
-	mem := guard.Memory{Limits: (&machine.Memory{Available: "1G"}).Limits(),
+	mem := guard.Memory{Limits: (&roster.Memory{Available: "1G"}).Limits(),
 		Read: func() spec.MemoryReading { a := int64(1<<30 + 300<<20); return machine.Info{Available: &a}.Reading() },
 		Footprint: func(kind string) (int64, int, bool) {
 			if kind == "lead" {
@@ -140,7 +141,7 @@ func TestADiskBelowTheFloorQueuesEveryStart(t *testing.T) {
 	free := func(n int64) func() spec.DiskReading { return read(spec.DiskReading{Path: "/state", Free: &n}) }
 	w := World{Project: "acme", Observed: map[string]Observed{},
 		Agents: []Agent{agent("lead", "lead", "", "", 0, 1), agent("scout", "scout", "", "", 1, 0)}}
-	low := guard.Disk{Limits: (machine.Config{}).DiskLimits(), Read: free(5 << 30)}
+	low := guard.Disk{Limits: (roster.Machine{}).DiskLimits(), Read: free(5 << 30)}
 	p := Make(ctx, w, guards(4, low), t0)
 	if got := actions(p); got != "queued lead #1, queued scout #2" || !strings.Contains(p.Actions[0].Reason, "disk below floor: 5.0 GiB free on /state") ||
 		p.Actions[0].Guard != guard.NameDisk || p.Actions[0].Code != ending.Code(ending.Refused) || !strings.Contains(p.Actions[1].Reason, "no backfill") {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -228,7 +229,7 @@ func expand(v string, get func(string) string) string {
 // CoreWarnings are what is wrong with c's jobs' cores on this machine:
 // slots x cores past its cores less the reserve. Said by check, never a
 // refusal, as its other [jobs] lines are.
-func CoreWarnings(c machine.Config) []string {
+func CoreWarnings(c roster.Machine) []string {
 	var out []string
 	for _, err := range c.CoreErrors(runtime.NumCPU()) {
 		out = append(out, err.Error())

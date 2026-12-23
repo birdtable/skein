@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
+
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -22,13 +22,13 @@ import (
 // account whose model's week is spent.
 func TestTheFleetsAccountGuardHoldsTheScopedMap(t *testing.T) {
 	t.Parallel()
-	m, err := machine.ParseConfig("machine.toml", []byte("[accounts.scoped]\nopus = \"Fable\"\n"))
+	m, err := formation.ParseMachine("machine.toml", []byte("[accounts.scoped]\nopus = \"Fable\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := &formation.Formation{Project: "acme", Cap: 2}
 	dir := isolate.TempDir(t)
-	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &config.Tree{Formation: f, Machine: m}, Roster: f, Now: time.Now}
+	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &config.Tree{Formation: f, Machine: &m}, Roster: f, Now: time.Now}
 	g, ok := fl.guards().Get(guard.NameAccount)
 	if !ok {
 		t.Fatalf("no %s guard", guard.NameAccount)

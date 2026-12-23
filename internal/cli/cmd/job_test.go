@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -68,7 +68,7 @@ func TestAJobCommandIsMasked(t *testing.T) {
 	}
 	// a holder and a waiter from an older, raw slot file, as text and --json list them
 	raw := jobs.Holder{Job: "heavy-test", Project: "acme", Agent: "builder-2", Command: strings.Join(argv, " ")}
-	qs := []jobs.Queue{{Name: "heavy-test", Rule: machine.Job{Slots: 1},
+	qs := []jobs.Queue{{Name: "heavy-test", Rule: roster.Job{Slots: 1},
 		Status: jobs.Status{Holders: []jobs.Holder{raw}, Waiting: []jobs.Holder{raw}}}}
 	if n := jobs.MaskQueues(qs); n != 4 {
 		t.Errorf("the listing masked %d secrets, want 4", n)
@@ -102,7 +102,7 @@ func TestJobNamesAHoldersLeadAndRoster(t *testing.T) {
 	if _, err := registry.Register(d, "shop", shop, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	all := map[string]machine.Job{"heavy-test": {Slots: 1}}
+	all := map[string]roster.Job{"heavy-test": {Slots: 1}}
 	dir, err := jobs.DirOf(d, "heavy-test", all["heavy-test"])
 	if err != nil {
 		t.Fatal(err)

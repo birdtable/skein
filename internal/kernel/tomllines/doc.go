@@ -87,7 +87,8 @@ func (b builder) table(path string, m map[string]any, line int) (*spec.Table, er
 		return strings.Compare(x.key, y.key)
 	})
 	_, header := b.lines.Headers[path]
-	t := &spec.Table{Line: line, Header: header}
+	_, whole := b.lines.set[path]
+	t := &spec.Table{Line: line, Header: header, Inline: whole && !header}
 	for _, k := range keys {
 		v, err := b.value(join(path, k.key), m[k.key], k.line)
 		if err != nil {

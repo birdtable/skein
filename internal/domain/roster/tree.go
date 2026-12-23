@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Docs are a project's config files as their reader found them: what a Tree
@@ -27,7 +26,7 @@ type Docs struct {
 	Dirs paths.Dirs
 	// Machine is machine.toml's own reading, nil where there is none, and
 	// MachineFile its keys.
-	Machine     spec.MachineFile
+	Machine     *Machine
 	MachineFile *File
 	Project     File
 	// Starters are the starter kinds, which no file holds.
@@ -81,8 +80,8 @@ type Pair struct {
 type Tree struct {
 	Formation *Formation
 	// Machine is machine.toml as the tree read it, nil when there is none;
-	// machine.Of gives the machine file's own type.
-	Machine spec.MachineFile
+	// MachineOf gives the empty Machine then.
+	Machine *Machine
 
 	docs    Docs
 	machine *File // nil when there is no machine.toml
@@ -202,7 +201,7 @@ func (t *Tree) takeMachine() []error {
 	}
 	t.Machine, t.machine = t.docs.Machine, f
 	t.files = append(t.files, f)
-	t.Formation.Clones = t.Machine.MachineClones()
+	t.Formation.Clones = t.Machine.Clones
 	t.Formation.TakeLauncher(t.Machine.MachineLauncher())
 	var errs []error
 	t.machineL, errs = t.settings(table(f.Keys, "defaults"), f, "defaults.")

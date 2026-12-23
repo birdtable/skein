@@ -127,19 +127,19 @@ func (r reader) machine(d *domainroster.Docs, path string) {
 	if path == "" {
 		return
 	}
-	c, err := r.Machine(path)
+	c, err := formation.ReadMachine(path)
 	if errors.Is(err, spec.ErrNoMachineFile) {
 		return
 	}
 	if err == nil {
-		err = c.FloorsFit()
+		err = c.FloorsFit(r.Derive)
 	}
 	f := &domainroster.File{Path: path, Show: machineShow, Level: Machine, Err: err}
 	d.MachineFile = f
 	if err != nil {
 		return
 	}
-	d.Machine = c
+	d.Machine = &c
 	r.file(f)
 	d.MachineCard = r.cardAt(Machine, MachineMD, filepath.Join(filepath.Dir(path), MachineMD))
 }

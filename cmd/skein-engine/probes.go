@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/engine"
+
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -28,7 +29,7 @@ func probes(d paths.Dirs) func(fleet string) ([]spec.Probe, error) {
 		if err != nil {
 			return nil, err
 		}
-		c, err := machine.ReadConfig(path)
+		c, err := formation.ReadMachine(path)
 		if errors.Is(err, machine.ErrNoConfig) || err == nil && len(c.Probes) == 0 {
 			return nil, nil
 		}
