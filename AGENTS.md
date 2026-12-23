@@ -468,7 +468,8 @@ funny. The CLI can't.
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
     internal/domain/gate/  the gate's matcher: a Bash line read as a shell reads it
-    internal/phase/        the phase file on the remote, its cache, and what [states.X] allows
+    internal/domain/phase/ the phase file's rules and what [states.X] allows; app/observe's Phase
+                           reads the file off the remote, facts/phasecache keeps the last read
     internal/talk/         whether the operator has focused on an agent: the latest /skein:focus
                            or /skein:unfocus in the hook events, [talk] window the default length, and
                            whether held notes wait for it

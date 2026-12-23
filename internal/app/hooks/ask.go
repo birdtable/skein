@@ -13,12 +13,11 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/domain/guard"
-	dphase "github.com/birdtable/skein/internal/domain/phase"
+	"github.com/birdtable/skein/internal/domain/phase"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 // The words and data of a recorded question's line: its decision, record,
@@ -75,8 +74,8 @@ func askVerdict(in spec.Event, perr error, d Deps) (verdict, bool) {
 
 // askState is r as the ask guard reads the state: its [states.<name>],
 // which the formation folds into the phase's rules, so Known.
-func askState(r phase.Reading) dphase.State {
-	return dphase.State{Known: true, Name: r.File.Phase, Decision: r.File.Decision, Unattended: r.Rules.Unattended, Ask: r.Rules.Ask, Repos: r.Rules.Repos}
+func askState(r phase.Reading) phase.State {
+	return phase.State{Known: true, Name: r.File.Phase, Decision: r.File.Decision, Unattended: r.Rules.Unattended, Ask: r.Rules.Ask, Repos: r.Rules.Repos}
 }
 
 // errNoRecord is a hook with no record wired: a question it would record

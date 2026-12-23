@@ -18,7 +18,7 @@ import (
 func loopFolders() []string {
 	return []string{
 		"internal/adapters/", "internal/app/", "internal/domain/", "internal/engine/orchestrator/", "internal/facts/", "internal/kernel/",
-		"internal/phase/", "internal/plan/", "internal/standdown/", "internal/talk/", "internal/watch/",
+		"internal/plan/", "internal/standdown/", "internal/talk/", "internal/watch/",
 	}
 }
 

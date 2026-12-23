@@ -1,10 +1,8 @@
-// Package phase is the state check R4 uses: what a
-// project's live state lets happen, as its [states.<name>] table writes it,
-// or the [phases.<name>] it replaces. The state's name comes from the phase
-// file on the remote, whose locator keeps its name; reading the file and the
-// roster is the caller's, and this package is handed the state. Its answers
-// are the ones internal/phase and the phase guard give today, word for
-// word, so a roster moving from [phases] to [states] reads the same.
+// Package phase is what a project's live phase lets happen: the phase
+// file's rules (Parse), what one reading of it means (Judge, Reading), when
+// a kept one is too old (Young), and the state check R4 uses (Allows,
+// MayAsk), as the phase's [states.<name>] table writes it. It reads no file
+// and no roster: app/observe's Phase does, and hands both in as values.
 package phase
 
 import "slices"

@@ -9,10 +9,11 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/phase"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 // GuardPermit is the permission guard's name on its guard.decision line.
@@ -54,7 +55,7 @@ func Permit(in spec.Event, d Deps) spec.Reply {
 			if src, err := d.Phase(f); err != nil {
 				r.Err = err
 			} else {
-				r = phase.Read(d.ctx(), f, src, phase.Options{TakeStale: true, Now: d.now, Dirs: d.Dirs})
+				r = observe.Phase(d.ctx(), f, src, observe.PhaseOptions{TakeStale: true, Now: d.now, Dirs: d.Dirs})
 			}
 		}
 		p.Configured, p.StateErr = r.Configured, r.Err

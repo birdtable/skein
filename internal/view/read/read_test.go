@@ -626,7 +626,7 @@ func BenchmarkSnapshotCold(b *testing.B) {
 }
 
 // The view says what it does not read, and never that a reader is not
-// built when one is: the phase file's (internal/phase) and the hook
+// built when one is: the phase file's (app/observe's Phase) and the hook
 // events' (skein-engine's rows) are, and only the view does not read them.
 //
 // What it costs when this fails: a person reading the page's unread list
