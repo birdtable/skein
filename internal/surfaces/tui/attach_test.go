@@ -41,8 +41,8 @@ func TestANeedRowNamesItsVerbAndDoesIt(t *testing.T) {
 		verb, bar, typed string
 		entered          []string
 	}{
-		{VerbAnswer, "↵  answer", "skein agent attach hub --fleet shop", []string{"shop/hub"}},
-		{VerbTalk, "↵  talk", "skein agent attach hub --fleet shop", []string{"shop/hub"}},
+		{VerbAnswer, "↵  answer", "skein fleet show shop", []string{"shop/hub"}},
+		{VerbTalk, "↵  talk", "skein fleet show shop", []string{"shop/hub"}},
 		{VerbStart, "↵  start …", "skein fleet show shop", nil},
 		{"", "", "skein fleet show shop", nil},
 	} {
@@ -119,13 +119,13 @@ func TestANeedOpensItsAgentsScreen(t *testing.T) {
 
 	m.openFleet("acme")
 	m.actOnNeed(w.needsOf("acme")[1].key())
-	has(t, m.View(), "▌› builder-2", "↵  open", "skein agent show builder-2")
+	has(t, m.View(), "▌› builder-2", "↵  open", "nudge or look")
 	pressed(m)
 	if m.Screen() != ScreenAgent || m.one.name != "builder-2" || len(h.entered) != 0 {
 		t.Errorf("↵ on a stalled agent opens %v on %q and enters %q", m.Screen(), m.one.name, h.entered)
 	}
 	uitest.Run(s, 100, 24, "esc", "up")
-	has(t, m.View(), "▌› hub", "↵  answer", "skein agent attach hub")
+	has(t, m.View(), "▌› hub", "↵  answer", "skein fleet show")
 	pressed(m)
 	if m.Screen() != ScreenFleet || !slices.Equal(h.entered, []string{"acme/hub"}) {
 		t.Errorf("↵ on a question opens %v and enters %q", m.Screen(), h.entered)

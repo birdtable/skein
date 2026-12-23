@@ -69,12 +69,22 @@ func (m *Model) typed() string {
 		return "skein agent start " + m.picked() + " --fleet " + m.fleet
 	case m.screen == ScreenAgents:
 		return "skein agent --fleet " + m.fleet
-	case m.needTyped() != "":
-		return m.needTyped()
 	case m.screen == ScreenAgent:
 		return m.agentTyped()
+	case m.needByHand() != "":
+		return m.needByHand()
 	}
 	return m.fleetTyped(names.Overview)
+}
+
+// needByHand is the command that answers the overview's selected need where ↵
+// can't: an app that only shows, in an agent's session or a dry run.
+func (m *Model) needByHand() string {
+	n, ok := m.needAt()
+	if verb := m.verbOf(n); !ok || m.needVerb() != "" || verb != VerbAnswer && verb != VerbTalk {
+		return ""
+	}
+	return asTyped(m.lineIn(n.Fleet, names.Open, n.Agent))
 }
 
 // fleetTyped is command on the fleet on show, as a person types it: by its name,

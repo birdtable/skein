@@ -54,7 +54,7 @@ func TestAResumingRowCountsItsSeconds(t *testing.T) {
 func TestAFleetsStartCountsItsSeconds(t *testing.T) {
 	t.Parallel()
 	h := &recordingHand{dids: []Did{{OK: true, Says: "started 3"}}}
-	w := stuckAcme(5)
+	w := stoppedAcme(5)
 	m := New(widgets.Look{Plain: true}).Reading(t.Context(), nil).Showing(w).Acting(h)
 	m.openFleet("acme")
 	uitest.Run(uitest.ModelScreen(m), 80, 24)

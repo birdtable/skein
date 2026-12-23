@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets  │  acme  2   shop  1  +2
+╭─ Overview ───────────────────────────────────────────────────────────────────╮
+│ Since 09:42: 1 start failed, 1 agent exited · see the run log                │
+│ 6 running (2 need you) · 10 queued · 11 off · 1 down                         │
+│                                                                              │
+│ Running 6                                                                    │
+│▌› hub                asks: merge drain 51 now?                  31 min       │
+│   web-builder        stalled 25 min, no event · nudge or look                │
+│   web-lead           working   for 12 min                                    │
+│   ops-designer       working   for 3 min                                     │
+│   e2e                idle      for 40 min                                    │
+│   steward            idle      for 2 h                                       │
+│   Not running 22 …   api-fixer-2 down · the rest wait or are off             │
+│                                                                              │
+│   Start one agent …                                                          │
+│   Settings …         skein.toml · 1 new warning                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ←→  fleet   ↵  answer   /  find   q  quit    $ skein fleet show

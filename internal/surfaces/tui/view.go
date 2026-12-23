@@ -41,8 +41,8 @@ func (m *Model) View() string {
 	title, edge, rows := fleetsTab, "", m.fleetRows()
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
 		title, edge, rows = "Overview", m.world.edge(f), m.fleetOverview(f)
-		if m.world.resting(f) {
-			edge = "" // the first row says it
+		if f.Read {
+			edge = "" // the first rows say it
 		}
 	}
 	if m.reads() {

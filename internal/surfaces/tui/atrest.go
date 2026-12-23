@@ -51,8 +51,7 @@ func (m *Model) Planning(src SoonSource) *Model {
 
 // resting is whether f was read whole and nothing of it runs, waits or fell.
 func (w World) resting(f Fleet) bool {
-	return f.Read && f.Agents > 0 && f.Running == 0 && f.Unread == 0 && f.Queued == 0 && f.Down == 0 &&
-		f.Keeps != KeepsStopped && len(w.needsOf(f.Name)) == 0
+	return f.idle() && len(w.needsOf(f.Name)) == 0
 }
 
 // readSoon is the command that plans the start of the fleet on show, once each

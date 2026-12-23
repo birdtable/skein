@@ -33,9 +33,15 @@ func pageBusy() World {
 	acme.Running, acme.NeedsYou, acme.Queued, acme.Off, acme.Down = 6, 2, 10, 11, 1
 	shop.Running, shop.NeedsYou, shop.Off = 4, 1, 26
 	w.Needs = []Need{
-		{Fleet: "acme", Agent: "hub", Reason: "asks: merge drain 51 now?", Since: ago(31 * time.Minute)},
-		{Fleet: "acme", Agent: "web-builder", Reason: "stalled 25 min, no event", Since: ago(25 * time.Minute)},
+		{Fleet: "acme", Agent: "hub", Reason: "asks: merge drain 51 now?", Verb: VerbAnswer, Since: ago(31 * time.Minute)},
+		{Fleet: "acme", Agent: "web-builder", Reason: "stalled 25 min, no event", Verb: VerbOpen, Since: ago(25 * time.Minute)},
 		{Fleet: "shop", Agent: "lead", Reason: "asks: ship the release notes?", Since: ago(11 * time.Minute)},
+	}
+	acme.DownNames, acme.Keeps = []string{"api-fixer-2"}, KeepsYes
+	acme.Runs = []AtWork{
+		{Agent: "hub", State: "waiting"}, {Agent: "web-builder", State: "working"},
+		{Agent: "web-lead", State: "working", Since: ago(12 * time.Minute)}, {Agent: "ops-designer", State: "working", Since: ago(3 * time.Minute)},
+		{Agent: "e2e", State: "idle", Since: ago(40 * time.Minute)}, {Agent: "steward", State: "idle", Since: ago(2 * time.Hour)},
 	}
 	return w
 }

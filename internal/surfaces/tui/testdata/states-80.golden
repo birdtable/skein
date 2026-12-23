@@ -1,19 +1,19 @@
  :● skein  v0.5.0
   Fleets  │ [acme] 2   shop  1  +2
-╭─ Overview ──────────── 6 running (2 need you) · 10 queued · 11 off · 1 down ─╮
-│ Needs you                                                                    │
-│▌› hub         waiting on a permission prompt   31 min                        │
-│   builder-2   its tests job has stalled                                      │
+╭─ Overview ───────────────────────────────────────────────────────────────────╮
+│ 6 running (2 need you) · 10 queued · 11 off · 1 down                         │
 │                                                                              │
-│ Not running                                                                  │
-│   1 down     start it again                                                  │
-│   9 queued   start by themselves, nothing for you to do                      │
-│   11 off     start only when you ask                                         │
+│ Needs you                                                                    │
+│▌› hub                waiting on a permission prompt   31 min                 │
+│   builder-2          its tests job has stalled                               │
+│                                                                              │
+│   Not running 22 …   1 down · the rest wait or are off                       │
 │                                                                              │
 │   Start one agent …                                                          │
+│   Settings …         skein.toml                                              │
 │                                                                              │
-│   Agents …          28, by team                                              │
-│   Settings …        skein.toml                                               │
+│                                                                              │
+│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

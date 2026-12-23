@@ -1,17 +1,17 @@
  :● skein  v0.5.0
   Fleets  │ [acme] +3
-╭─ Overview ──────────────────────────────────────────── 6 running · 3 queued ─╮
-│   Queued agents won't start by themselves: skein stopped trying after acme's │
-│   loop failed 5 times. Its Engine log says why.                              │
+╭─ Overview ───────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│ Queued agents won't start by themselves: acme's queue stopped, after its     │
+│ agents ended 5 times. This computer › Engine says why.                       │
+│                                                                              │
 │▌› Start acme                                                                 │
-│                                                                              │
-│ Not running                                                                  │
-│   3 queued   won't start until you start acme                                │
-│                                                                              │
+│   Open the Engine …                                                          │
 │   Start one agent …                                                          │
 │                                                                              │
-│   Agents …          28, by team                                              │
-│   Settings …        skein.toml                                               │
+│   Not running 28 …   3 queued · 25 off                                       │
+│                                                                              │
+│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

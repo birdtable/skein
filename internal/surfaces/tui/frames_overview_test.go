@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-console/uitest"
 
@@ -121,4 +122,75 @@ func TestTheOverviewOpensWhatIsRead(t *testing.T) {
 	lines, why = nil, "no remote"
 	m.Update(m.openRunLog()())
 	has(t, uitest.Run(s, 80, 24).Frame, "The run log is unread: no remote")
+}
+
+// A fleet at work is one list on the agreed page: what happened since the person
+// last looked and what runs, in a line each, then every agent that runs, those
+// that need a person first with why, and one row for those that don't run.
+//
+// What it costs when this fails: a person can't see at once who waits on them
+// and who works, or the screen is not the one that was agreed.
+func TestAFleetAtWorkIsOneList(t *testing.T) {
+	t.Parallel()
+	w := pageBusy()
+	m := pageApp(t, w).Entering().OpenHere().Showing(w)
+	m.sawSettingsOf("acme", "skein.toml: 3 deny rules read the whole command line")
+	looked := time.Date(2026, 12, 10, 9, 42, 0, 0, time.Local)
+	m.Update(sinceMsg{Since{Fleet: "acme", Looked: looked, Read: w.At, Failed: []Happened{{Agent: "api-lead", Reason: "start: no room", Start: true}}, Exited: []string{"api-fixer-2"}}})
+	s := uitest.ModelScreen(m)
+	f := uitest.Run(s, 80, 24).Frame
+	uitest.Golden(t, "at-work-80", f)
+	if strings.Contains(f, "Agents …") || strings.Contains(f, "Needs you") {
+		t.Errorf("the agents are listed twice over:\n%s", f)
+	}
+	for range 5 { // past the two that need a person, and three that run
+		uitest.Run(s, 80, 24, "down")
+	}
+	if p, _ := m.overOn(); p.run != "steward" {
+		t.Errorf("down five from hub is %+v, not steward", p)
+	}
+	if uitest.Run(s, 80, 24, "down", "enter"); m.Screen() != ScreenAgents {
+		t.Errorf("↵ on Not running opened %v, not the agents", m.Screen())
+	}
+}
+
+// Entering is m with a hand that can take a person into a session.
+func (m *Model) Entering() *Model { return m.Acting(&enteringHand{}) }
+
+// sawSettingsOf is fleet's settings opened when they had warnings alone.
+func (m *Model) sawSettingsOf(fleet string, warnings ...string) {
+	m.warned = map[string][]string{fleet: warnings}
+}
+
+// A queue skein stopped starting is the agreed page's: why nothing starts by
+// itself, and the Engine's page selected, which says it and starts it again. With
+// nobody queued it is said too, and with nobody running the fleet's own start is
+// offered first.
+//
+// What it costs when this fails: agents stay queued for good while the app says
+// they start by themselves.
+func TestAStoppedQueueIsThePages(t *testing.T) {
+	t.Parallel()
+	w := pageWorld()
+	ago := func(d time.Duration) *time.Time { t := w.At.Add(-d); return &t }
+	f := &w.Fleets[1]
+	f.Running, f.Queued, f.Off, f.Keeps, f.Ends = 4, 3, 23, KeepsStopped, 5
+	f.StoppedAt = time.Date(2026, 12, 10, 13, 2, 0, 0, time.Local)
+	f.Runs = []AtWork{{Agent: "lead", State: "working", Since: ago(20 * time.Minute)}, {Agent: "builder-1", State: "idle", Since: ago(3 * time.Minute)}}
+	m := pageApp(t, w).Showing(w)
+	m.openFleet("shop")
+	frame := pageDraws(m)
+	uitest.Golden(t, "frame-7.9-80", frame)
+	pageframe.Same(t, "7.9", frame)
+	if uitest.Run(uitest.ModelScreen(m), 80, 24, "enter"); m.Screen() != ScreenMac || m.macPage != macEngine {
+		t.Errorf("↵ opened %v on %q, not the Engine's page", m.Screen(), m.macPage)
+	}
+	f.Queued, f.Off = 0, 26
+	m = pageApp(t, w).Showing(w)
+	m.openFleet("shop")
+	has(t, inLine(pageDraws(m)), "No agent will start by itself: shop's queue stopped at 13:02, after its agents ended 5 times.", "Not running 26 … 26 off")
+	f.Running, f.Off, f.Runs = 0, 30, nil
+	m = pageApp(t, w).Showing(w)
+	m.openFleet("shop")
+	has(t, inLine(pageDraws(m)), "None of shop's 30 agents is running.", "No agent will start by itself", "▌› Start shop Open the Engine …")
 }

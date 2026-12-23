@@ -2,7 +2,7 @@ package tui
 
 import (
 	"context"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +32,7 @@ type Since struct {
 type Happened struct {
 	Agent, Reason string
 	At            time.Time
+	Start         bool // the action was a start
 }
 
 // Looks reads what happened in a fleet since a person last looked, and moves
@@ -84,12 +85,9 @@ func (m *Model) mark(fleet string) tea.Cmd {
 	}
 }
 
-// happenedShown is how many failures and refusals the overview says in full.
-const happenedShown = 3
-
-// sinceRows is what happened in f since the person last looked: counts, then
-// the first failures and refusals with their reasons. No row where nothing
-// did, or before the first look, and the reason where it could not be read.
+// sinceRows is what happened in f since the person last looked, in one line of
+// counts: its run log screen says each. No row where nothing did, or before the
+// first look, and the reason where it could not be read.
 func (m *Model) sinceRows(f Fleet) []widgets.PanelRow {
 	s := m.since
 	if s.Fleet != f.Name {
@@ -106,36 +104,58 @@ func (m *Model) sinceRows(f Fleet) []widgets.PanelRow {
 	if s.Why != "" {
 		return m.wrap("What happened since you last looked is unread: "+s.Why, true)
 	}
-	var parts []string
-	for _, p := range []struct {
-		n    int
-		word string
-	}{{len(s.Failed), "failed"}, {len(s.Refused), "refused"}} {
-		if p.n > 0 {
-			parts = append(parts, strconv.Itoa(p.n)+" "+p.word)
-		}
-	}
-	if n := len(s.Exited); n > 0 && n <= happenedShown {
-		parts = append(parts, strings.Join(s.Exited, ", ")+" exited")
-	} else if n > 0 {
-		parts = append(parts, strconv.Itoa(n)+" agents exited")
-	}
-	if len(parts) == 0 || s.Looked.IsZero() {
+	line := s.line()
+	if line == "" {
 		return nil
 	}
-	rows := m.wrap("Since you last looked, "+lookedAt(s.Looked, s.Read)+": "+strings.Join(parts, " · "), false)
-	all := append(append([]Happened{}, s.Failed...), s.Refused...)
-	for _, h := range all[:min(len(all), happenedShown)] {
+	return m.says(line, false)
+}
+
+// line is s in one line, "" where nothing happened or nobody had looked.
+func (s Since) line() string {
+	starts := 0
+	for _, h := range s.Failed {
+		if h.Start {
+			starts++
+		}
+	}
+	other := "action"
+	if starts > 0 {
+		other = "other action"
+	}
+	var parts []string
+	for _, p := range []struct {
+		n           int
+		what, ended string
+	}{{starts, "start", " failed"}, {len(s.Failed) - starts, other, " failed"}, {len(s.Refused), "action", " refused"}, {len(s.Exited), "agent", " exited"}} {
+		if p.n > 0 {
+			parts = append(parts, many(p.n, p.what)+p.ended)
+		}
+	}
+	if len(parts) == 0 || s.Looked.IsZero() {
+		return ""
+	}
+	return "Since " + lookedAt(s.Looked, s.Read) + ": " + strings.Join(parts, ", ") + " · see the run log"
+}
+
+// each is what happened by name: each failure and refusal with its reason, and
+// who exited.
+func (s Since) each() []string {
+	if s.line() == "" {
+		return nil
+	}
+	out := []string{"Since " + lookedAt(s.Looked, s.Read)}
+	for _, h := range slices.Concat(s.Failed, s.Refused) {
 		line := h.Reason
 		if h.Agent != "" {
 			line = h.Agent + ": " + line
 		}
-		rows = append(rows, widgets.PanelRow{Text: line, Dim: true})
+		out = append(out, line)
 	}
-	if n := len(all) - happenedShown; n > 0 {
-		rows = append(rows, widgets.PanelRow{Text: strconv.Itoa(n) + " more", Dim: true})
+	if len(s.Exited) > 0 {
+		out = append(out, strings.Join(s.Exited, ", ")+" exited")
 	}
-	return rows
+	return out
 }
 
 // lookedAt is at as a person says it on the day of now: the clock alone, and

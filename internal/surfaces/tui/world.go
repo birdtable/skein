@@ -123,6 +123,8 @@ type Fleet struct {
 	// many times what starts them ended before skein stopped.
 	Keeps       Keeps
 	Ends        int
+	StoppedAt   time.Time // when that was, zero where it was not said
+	DownNames   []string  // the Down agents, in the roster's order
 	Waits       []LeadOff // of Queued, those behind a lead only a person starts
 	Unread      int       // whose state was not read, never folded into off (R5)
 	Read        bool

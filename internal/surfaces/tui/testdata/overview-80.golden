@@ -1,11 +1,11 @@
  :● skein  v0.5.0
   Fleets  │ [acme] 2   shop  1  +2
-╭─ Overview ────────────────────────────────────────── 6 running (2 need you) ─╮
+╭─ Overview ───────────────────────────────────────────────────────────────────╮
+│ 6 running (2 need you)                                                       │
+│                                                                              │
 │ Needs you                                                                    │
 │▌› hub         waiting on a permission prompt   31 min                        │
 │   builder-2   its tests job has stalled                                      │
-│                                                                              │
-│   ~/src/acme                                                                 │
 │                                                                              │
 │   Start one agent …                                                          │
 │                                                                              │

@@ -6,6 +6,7 @@ package tui
 import (
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
@@ -28,6 +29,17 @@ type Command struct{ Name, Does string }
 
 // commandsTitle is the screen that lists every command.
 const commandsTitle = "Every command"
+
+// macEngine is the Engine's row on This computer.
+const macEngine = "Engine"
+
+// openMacPage opens This computer on the page of its row name, which is drawn
+// once the rows are read.
+func (m *Model) openMacPage(name string) tea.Cmd {
+	cmd := m.openMac()
+	m.macSel, m.macPage, m.macTop, m.macPick = name, name, 0, ""
+	return tea.Batch(cmd, m.readSlow())
+}
 
 // The rows of Something else.
 const (

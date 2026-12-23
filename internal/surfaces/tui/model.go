@@ -155,7 +155,8 @@ func (m *Model) Showing(w World) *Model {
 // person moves it, it opens on the oldest need, which the first world with its
 // counts says, else on this folder's fleet, the first listed.
 func (m *Model) see(w World) {
-	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
+	was, fresh := m.selKey(), !m.placed
+	on, _ := m.overKept()
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen, m.slow, m.engine.of = w, true, false, ""
 	m.keepWarnings()
@@ -170,13 +171,10 @@ func (m *Model) see(w World) {
 		m.sel = at
 	}
 	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
-	needs := w.needsOf(m.fleet)
-	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); fresh {
+	if at := m.overFind(on); fresh {
 		m.act = 0
 	} else if at >= 0 {
-		m.act = m.topRow() + at
-	} else if action >= 0 {
-		m.act = m.topRow() + len(needs) + action
+		m.act = at
 	}
 	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
 	if m.openHere {
@@ -249,8 +247,8 @@ func (m *Model) openFleet(name string) {
 // actOnNeed puts the overview's selection on the need key names, where it
 // lists it: a fleet with two opens on the one a person chose.
 func (m *Model) actOnNeed(key string) {
-	if at := slices.IndexFunc(m.world.needsOf(m.fleet), func(n Need) bool { return n.key() == key }); at >= 0 {
-		m.act, m.placed = m.topRow()+at, true
+	if at := slices.IndexFunc(m.overPicks(), func(p overPick) bool { return p.kind == overNeed && p.key() == key }); at >= 0 {
+		m.act, m.placed = at, true
 	}
 }
 

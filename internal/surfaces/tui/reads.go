@@ -112,9 +112,9 @@ func (m *Model) runLogRows() []widgets.PanelRow {
 	case !l.read:
 		return []widgets.PanelRow{{}, {Text: "reading it…", Dim: true}}
 	case l.why != "" && len(l.lines) == 0:
-		return append([]widgets.PanelRow{{}}, m.wrap("The run log is unread: "+l.why, false)...)
+		return slices.Concat([]widgets.PanelRow{{}}, m.wrap("The run log is unread: "+l.why, false), m.eachRows())
 	case len(l.lines) == 0:
-		return []widgets.PanelRow{{}, {Text: "Nothing is written in it today."}}
+		return append([]widgets.PanelRow{{}, {Text: "Nothing is written in it today."}}, m.eachRows()...)
 	}
 	var rows []widgets.PanelRow
 	if m.runLog.why != "" {
@@ -122,6 +122,23 @@ func (m *Model) runLogRows() []widgets.PanelRow {
 	}
 	for _, l := range m.runLog.lines {
 		rows = append(rows, m.wrap(markdown.Clean(l), false)...)
+	}
+	return append(rows, m.eachRows()...)
+}
+
+// eachRows is what happened in the fleet since the person last looked, each by
+// name, after its log.
+func (m *Model) eachRows() []widgets.PanelRow {
+	if m.since.Fleet != m.fleet {
+		return nil
+	}
+	var rows []widgets.PanelRow
+	for i, l := range m.since.each() {
+		if i == 0 {
+			rows = []widgets.PanelRow{{}, {Text: l, Head: true}}
+			continue
+		}
+		rows = append(rows, m.wrap(l, false)...)
 	}
 	return rows
 }

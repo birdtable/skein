@@ -242,7 +242,7 @@ func TestAgentsNotReadAreCountedApart(t *testing.T) {
 			t.Errorf("acme's row does not say %q:\n%s", c.want, f)
 		}
 		f = uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
-		if !strings.Contains(strings.Split(f, "\n")[2], c.want) || !strings.Contains(f, "of its 28 agents do.") || strings.Contains(f, "None of its") {
+		if !strings.Contains(f, "│ "+c.want+" ") || !strings.Contains(f, "of its 28 agents do.") || strings.Contains(f, "None of its") {
 			t.Errorf("acme's overview does not say %q, or says that none runs:\n%s", c.want, f)
 		}
 	}

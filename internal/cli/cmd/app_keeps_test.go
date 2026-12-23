@@ -86,13 +86,14 @@ func TestTheAppPutsNoLookWhereNoEngineEverRan(t *testing.T) { //nolint:parallelt
 // names an agent that is off.
 func TestTheAppNamesTheAgentsThatRun(t *testing.T) {
 	t.Parallel()
-	got := runsOf([]api.Agent{
+	got, down := runsOf([]api.Agent{
 		{Name: "hub", State: string(states.WaitingOnYou)},
 		{Name: "builder", State: string(states.Idle)},
 		{Name: "e2e", State: string(states.NotStarted)},
+		{Name: "web", State: string(states.StoppedUnexpectedly)},
 	})
 	want := []tui.AtWork{{Agent: "hub", State: "waiting on you"}, {Agent: "builder", State: "idle"}}
-	if !slices.Equal(got, want) {
-		t.Errorf("the agents that run are %+v, want %+v", got, want)
+	if !slices.Equal(got, want) || !slices.Equal(down, []string{"web"}) {
+		t.Errorf("the agents that run are %+v, want %+v, and those that fell %q", got, want, down)
 	}
 }

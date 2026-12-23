@@ -35,7 +35,7 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	}
 	fill(w, h)
 	for i := range w.Fleets {
-		w.Fleets[i].Runs = runsOf(agents[w.Fleets[i].Name])
+		w.Fleets[i].Runs, w.Fleets[i].DownNames = runsOf(agents[w.Fleets[i].Name])
 		s.off(ctx, &w.Fleets[i], agents[w.Fleets[i].Name], h.NeedsYou)
 	}
 	if EngineLooks != nil {
@@ -110,15 +110,18 @@ func leadsOff(agents []api.Agent, holds map[string]plan.Stop, needs []api.NeedsY
 	return out
 }
 
-// runsOf is those of agents that run.
-func runsOf(agents []api.Agent) []tui.AtWork {
-	var out []tui.AtWork
+// runsOf is those of agents that run, and the names of those that fell.
+func runsOf(agents []api.Agent) (runs []tui.AtWork, down []string) {
 	for _, a := range agents {
-		if a.Standing() == api.StandingRunning {
-			out = append(out, tui.AtWork{Agent: a.Name, State: a.State, Since: a.Since})
+		switch a.Standing() {
+		case api.StandingRunning:
+			runs = append(runs, tui.AtWork{Agent: a.Name, State: a.State, Since: a.Since})
+		case api.StandingDown:
+			down = append(down, a.Name)
+		default:
 		}
 	}
-	return out
+	return runs, down
 }
 
 // keepsOf puts in each fleet of w whether skein starts its queued agents by
@@ -135,7 +138,7 @@ func keepsOf(w *tui.World, ks []spec.Keeping, handed func(string) tui.Keeps) {
 			case k.State == spec.KeepingKept, k.State == spec.KeepingHeld && k.Acting: // the second starts again by itself
 				f.Keeps, f.Ends = tui.KeepsYes, k.Ends
 			case k.State == spec.KeepingHeld:
-				f.Keeps, f.Ends = tui.KeepsStopped, k.Ends
+				f.Keeps, f.Ends, f.StoppedAt = tui.KeepsStopped, k.Ends, k.Since
 			default:
 				f.Keeps = tui.KeepsUnread
 			}

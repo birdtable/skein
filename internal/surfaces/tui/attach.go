@@ -5,8 +5,6 @@ import (
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/birdtable/skein/internal/kernel/names"
 )
 
 // ExecCommand is tea's, named here so that what makes one needs no Charm.
@@ -29,11 +27,8 @@ type enteredMsg struct {
 
 // needAt is the need selected on the overview, false for none.
 func (m *Model) needAt() (Need, bool) {
-	ns, at := m.world.needsOf(m.fleet), m.act-m.topRow()
-	if m.screen != ScreenFleet || at < 0 || at >= len(ns) {
-		return Need{}, false
-	}
-	return ns[at], true
+	p, ok := m.overOn()
+	return p.need, ok && p.kind == overNeed
 }
 
 // needPicked is the need selected on Fleets, false for none.
@@ -73,25 +68,6 @@ func (m *Model) needVerb() string {
 		return ""
 	}
 	return verb
-}
-
-// needTyped is the command a person types for the selected need, on the
-// overview or on Fleets, "" where the need has none of its own.
-func (m *Model) needTyped() string {
-	if n, ok := m.needPicked(); ok && m.hasScreen(n) {
-		return asTyped(m.lineIn(n.Fleet, names.Show, n.Agent))
-	}
-	n, ok := m.needAt()
-	if !ok {
-		return ""
-	}
-	switch m.verbOf(n) {
-	case VerbAnswer, VerbTalk:
-		return asTyped(m.lineIn(n.Fleet, names.Open, n.Agent))
-	case VerbOpen:
-		return asTyped(m.lineIn(n.Fleet, names.Show, n.Agent))
-	}
-	return ""
 }
 
 // openNeed is ↵ on a need of the overview.

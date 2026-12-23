@@ -6,40 +6,47 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// fleetOverview is a fleet's own screen: who in it needs you and why, oldest
-// first, its agents that don't run by state, what happened since the person
-// last looked, what the count on its edge does not say, and its folder, then
-// its actions; above them all, the Engine while it is down.
-// The Engine's start, the needs and the actions are its rows that select.
+// fleetOverview is a fleet's own screen: what happened since the person last
+// looked and what runs, then its agents, those that need a person first, and its
+// actions; above them, the start of the Engine while it is down, or the fleet's
+// own where nothing runs. overPicks is its rows that select, in this order.
 func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
-	var needs, about []widgets.PanelRow
-	lines := m.world.needLines(m.world.needsOf(f.Name), true, m.width-6)
-	if len(lines) > 0 {
-		needs = append(needs, widgets.PanelRow{Text: needsHead, Head: true})
-	}
-	for i, l := range lines {
-		needs = append(needs, widgets.PanelRow{Text: l, Sel: m.topRow()+i == m.act})
-	}
-	if says := m.world.overview(f); says != "" {
-		about = append(about, m.wrap(says, false)...)
-	}
-	top := m.engineRows(m.act == 0)
+	on, _ := m.overOn()
+	top := m.engineRows(on.kind == overTop && m.act == 0)
 	if s, ok := m.fleetStart(); ok {
 		top = m.fleetStartRows(f, s, m.act == 0)
 	}
-	rest := m.world.resting(f)
-	if !rest && f.Dir != "" {
-		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
+	acts := m.actionRows(f, func(a action) bool { return on.kind == overAct && on.act.opens == a.opens && m.act < m.acts() }, m.world.agentsAt(f)+3)
+	since := m.sinceRows(f)
+	needy, running := m.agentRowsOf(f)
+	if m.queueStopped(f) {
+		says := m.says(m.stoppedSays(f), false)
+		if m.world.resting(f) {
+			says = append(m.restingRows(f), says...)
+		}
+		engine := []widgets.PanelRow{{Text: "Open the Engine …", Sel: on.kind == overEngine}}
+		return append([]widgets.PanelRow{{}}, spaced(m.leftRows(), since, says, slices.Concat(top, engine, acts), needy, running)...)
 	}
-	acts := m.actionRows(f, m.act-m.topRow()-len(lines))
-	if rest && !m.engine.doing {
-		return slices.Concat([]widgets.PanelRow{{}}, spaced(m.leftRows(), m.restingRows(f), m.sinceRows(f)), top, acts)
+	if m.world.resting(f) && !m.engine.doing {
+		return slices.Concat([]widgets.PanelRow{{}}, spaced(m.leftRows(), since, m.restingRows(f)), top, acts)
 	}
-	var found []widgets.PanelRow
+	var found, about []widgets.PanelRow
 	if m.openedRuns {
 		found = m.wrap(m.opened.Agent+" is running.", false)
 	}
-	return spaced(m.leftRows(), top, found, needs, m.world.runRows(f), m.world.restRows(f), m.sinceRows(f), about, acts)
+	if f.Read && f.Agents > 0 {
+		since = append(since, m.says(m.world.running(f), false)...)
+	}
+	for _, l := range m.world.waitsOn(f) {
+		since = append(since, m.says(l, false)...)
+	}
+	if says := m.world.overview(f); says != "" {
+		about = append(about, m.wrap(says, false)...)
+		if f.Dir != "" {
+			about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
+		}
+	}
+	return spaced(m.leftRows(), since, top, found, needy, running, about, acts)
 }
 
 // spaced is parts one after another, a blank row after each that has rows.
@@ -59,8 +66,7 @@ func (m *Model) fleetKeys() []widgets.Key {
 	if m.canStartEngine() {
 		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
 	} else if _, ok := m.opens(); ok {
-		f, _ := m.world.find(m.fleet)
-		out = append(out, widgets.Key{Cap: "↵", Words: shownActions(f)[m.action()].verb})
+		out = append(out, widgets.Key{Cap: "↵", Words: m.openVerb()})
 	} else if verb := m.needVerb(); verb != "" {
 		out = append(out, widgets.Key{Cap: "↵", Words: verb})
 	}

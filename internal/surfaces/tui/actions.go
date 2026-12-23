@@ -38,7 +38,7 @@ func overviewActions() []action {
 		{
 			label: func(Fleet) string { return "Agents …" },
 			says:  func(_ *Model, f Fleet) string { return agentsSays(f) },
-			show:  func(f Fleet) bool { return f.Read && f.Agents > 0 },
+			show:  func(f Fleet) bool { return f.Read && f.Agents > 0 && f.others() == 0 },
 			opens: ScreenAgents,
 			verb:  wordOpen,
 			reads: true,
@@ -46,7 +46,7 @@ func overviewActions() []action {
 		{
 			label: func(Fleet) string { return "Settings …" },
 			says:  (*Model).settingsSays,
-			show:  func(f Fleet) bool { return f.Read || f.File != "" },
+			show:  func(f Fleet) bool { return (f.Read || f.File != "") && (f.Keeps != KeepsStopped || f.idle()) },
 			opens: ScreenSettings,
 			verb:  wordOpen,
 			reads: true,
@@ -54,7 +54,7 @@ func overviewActions() []action {
 		{
 			label: func(Fleet) string { return "Run log …" },
 			says:  func(*Model, Fleet) string { return "today's" },
-			show:  func(f Fleet) bool { return f.Read && f.Log },
+			show:  func(f Fleet) bool { return f.idle() && f.Log },
 			opens: ScreenRunLog,
 			verb:  wordOpen,
 			reads: true,
@@ -85,22 +85,22 @@ func shownActions(f Fleet) []action {
 // saysAt is where what is said of an action starts, counted from its label.
 const saysAt = 18
 
-// actionRows is f's overview actions as rows, the one at sel selected, a blank
-// row before those that only read.
-func (m *Model) actionRows(f Fleet, sel int) []widgets.PanelRow {
+// actionRows is f's overview actions as rows, sel saying which is selected, a
+// blank row before those that only read where nothing runs.
+func (m *Model) actionRows(f Fleet, sel func(action) bool, width int) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	apart := false
 	for i, a := range shownActions(f) {
-		if a.reads && !apart {
+		if a.reads && f.others() == 0 && !apart {
 			if apart = true; i > 0 {
 				rows = append(rows, widgets.PanelRow{})
 			}
 		}
 		text := a.label(f)
 		if a.says != nil {
-			text = strings.TrimRight(padTo(text, saysAt)+a.says(m, f), " ")
+			text = strings.TrimRight(padTo(text, max(saysAt, width))+a.says(m, f), " ")
 		}
-		rows = append(rows, widgets.PanelRow{Text: text, Sel: i == sel})
+		rows = append(rows, widgets.PanelRow{Text: text, Sel: sel(a)})
 	}
 	return rows
 }

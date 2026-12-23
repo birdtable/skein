@@ -20,18 +20,17 @@ func tabsLine(frame string) string { return strings.Split(frame, "\n")[1] }
 func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 	t.Parallel()
 	w := threeNeeds()
-	w.Fleets[1].Dir = "~/src/acme"
 	frame := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
 	uitest.Golden(t, "overview-80", frame)
 	lines := strings.Split(frame, "\n")
 	if want := "  Fleets  │ [acme] 2   shop  1  +2"; tabsLine(frame) != want {
 		t.Errorf("the tabs are %q, not %q, acme's lit", tabsLine(frame), want)
 	}
-	if !strings.HasPrefix(lines[2], "╭─ Overview ─") || !strings.Contains(lines[2], "6 running (2 need you)") {
-		t.Errorf("the panel is not acme's, with what runs on its edge: %q", lines[2])
+	if !strings.HasPrefix(lines[2], "╭─ Overview ─") || !strings.HasPrefix(lines[3], "│ 6 running (2 need you) ") {
+		t.Errorf("the panel is not acme's, with what runs first: %q", lines[2:4])
 	}
-	if got, want := rowsUnder(frame, "Needs you", 2), "hub waiting on a permission prompt 31 min\nbuilder-2 its tests job has stalled"; got != want || !strings.Contains(frame, "~/src/acme") {
-		t.Errorf("the overview does not say who in acme needs you, oldest first, and where it is:\n%s", frame)
+	if got, want := rowsUnder(frame, "Needs you", 2), "hub waiting on a permission prompt 31 min\nbuilder-2 its tests job has stalled"; got != want {
+		t.Errorf("the overview does not say who in acme needs you, oldest first:\n%s", frame)
 	}
 	if f := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24, "down").Frame; !strings.Contains(frame, "▌› hub") || !strings.Contains(f, "▌› builder-2") {
 		t.Errorf("the oldest need is not selected, or down does not move to the next:\n%s", f)

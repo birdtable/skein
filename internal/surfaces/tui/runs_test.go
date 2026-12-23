@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,8 +12,8 @@ import (
 )
 
 // A fleet's screen lists each agent that runs with its state, at 60, 80 and
-// 120 columns, and one that needs a person is under Needs you alone. Where it
-// does not fit, its end says how much is left, and the last row, selected,
+// 120 columns, one that needs a person first, with why, and ↵ on one opens it.
+// Where the list does not fit, its end says how much is left, and the last row, selected,
 // says how much is above.
 //
 // What it costs when this fails: a person sees "3 running" and not who, or
@@ -34,16 +35,22 @@ func TestTheOverviewListsEachAgentThatRuns(t *testing.T) {
 	draw := func(width, height int, keys ...string) string {
 		return uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), width, height, keys...).Frame
 	}
-	want := "builder idle for 2 min\nreviewer working since just now\nsteward starting"
+	want := "hub waiting on a permission prompt 31 min\nbuilder idle for 2 min\nreviewer working since just now\nsteward starting"
 	for _, width := range []int{60, 80, 120} {
-		if f := draw(width, 24); rowsUnder(f, "Running", 3) != want {
+		if f := draw(width, 24); rowsUnder(f, "Running 6", 4) != want {
 			t.Errorf("at %d the agents that run are not\n%s\n%s", width, want, f)
 		}
 	}
 	if f := draw(80, 16); !strings.Contains(f, "↓ ") || !strings.Contains(f, " more ") || strings.Contains(f, "Agents …") {
 		t.Errorf("the cut end has no mark:\n%s", f)
 	}
-	if f := draw(80, 16, "down", "down", "down", "down", "down", "down"); !strings.Contains(f, "↑ ") || !strings.Contains(f, "▌› Settings …") {
+	end := slices.Repeat([]string{"down"}, 20)
+	if f := draw(80, 16, end...); !strings.Contains(f, "↑ ") || !strings.Contains(f, "▌› Settings …") {
 		t.Errorf("on the last action the rows above are not counted:\n%s", f)
+	}
+	w.Fleets[1].Names = []string{"builder"}
+	m := New(widgets.Look{Plain: true}).OpenHere().Reading(t.Context(), nil).Opening(&oneAgent{}).Showing(w)
+	if uitest.Run(uitest.ModelScreen(m), 80, 24, "down", "down", "enter"); m.Screen() != ScreenAgent || m.one.name != "builder" {
+		t.Errorf("↵ on builder opened %v on %q", m.Screen(), m.one.name)
 	}
 }

@@ -277,6 +277,10 @@ func (m *Model) open() tea.Cmd {
 			m.openSettings()
 		} else if ok && to == ScreenRunLog {
 			return m.openRunLog()
+		} else if ok && to == ScreenMac {
+			return m.openMacPage(macEngine)
+		} else if on, _ := m.overOn(); ok && to == ScreenAgent {
+			return m.openAgentIn(m.fleet, on.run)
 		}
 	case ScreenAgents:
 		return m.openFromTree()
