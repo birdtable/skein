@@ -9,7 +9,7 @@ body: |-
       - **A script that runs `skein prune`, `data restore`, `agent remove`, `fleet remove` or `engine stop --with-agents` with no terminal needs `--yes`**, and exits 2 without it.
       - **A `SKEIN_PROJECT` you set yourself is refused.** Use `SKEIN_FLEET`. Sessions that skein started still carry both.
       - **An allow rule on an old command name allows nothing now.** Rewrite it, or the agent is asked. A deny rule keeps holding.
-      - **`skein fleet start` no longer sets the Engine to start at login.** On a new machine run `skein engine enable` if you want that.
+      - **`skein fleet start` no longer sets the Engine to start at login.** On a new Mac or Linux machine run `skein engine enable` if you want that.
       - **If your fleet proves trees with train lines in its run logs**, name its `tiers` under `[runs]`, or `land_requires` refuses the push (below).
       - **If a command of yours starts a `skein job` of its own**, such as a push gate, name it under that job's `own` in machine.toml (below).
       - **Scripts that read `--json` or exit codes:** a dry run of `fleet start` now exits 0 where it exited 1, and `fleet start` and `agent diff` put the plan and the changes under `plan` and `diff`. `skein engine --json` no longer gives a fleet's `kept` and `since`.

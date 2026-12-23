@@ -1,3 +1,4 @@
 body: |-
-  - The app says a fleet it started is running, in place of "Started 0; the roster runs.", and takes it back once the count of running agents changes.
+  - The app says a fleet is running after a start that started an agent and left none paused, and takes it back once the count of running agents changes.
+  - `skein fleet start` leaves paused agents paused, and now says so: how many they are, and that `skein agent start NAME` starts one. When it starts nobody it says "nothing was started" and why, in place of "started 0; the roster runs", and the app says the same. Its row for a fleet whose agents are all paused says that a start starts none of them. In `--json` each agent left paused is listed as `parked`.
 time: 2026-12-23T05:00:00.000000+01:00
