@@ -10,9 +10,12 @@ package gate
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/go-shell/shell/bash"
+
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // gitCmd is the git program's name.
@@ -112,8 +115,11 @@ func gitGlobals(w []string) []string {
 // option, and reads it as the command does (flags.go). Both name their
 // program as Named does, so a rule may be written with .exe or without, and
 // a program is the rule's in any case, as Windows and a Mac's disk find it.
+// A noun's own list, "skein agent --json", is read under its old names too,
+// since no pattern holds it with every flag and none of the noun's verbs.
 func Match(pattern string, words []string) bool {
-	return readArgv(words).match(Named(strings.Fields(pattern)), 0)
+	p := Named(strings.Fields(pattern))
+	return readArgv(words).match(p, 0) || slices.ContainsFunc(retired.Listed(words), func(old []string) bool { return readArgv(old).match(p, 0) })
 }
 
 // Gated is the first rule of rules, each a pattern, that a command of line

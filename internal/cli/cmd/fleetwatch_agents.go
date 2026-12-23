@@ -57,6 +57,7 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	planStep("home writes", func() { p.Warnings = append(p.Warnings, fl.homeWrites(ctx, p)...) })
 	planStep("beside", func() { p.Warnings = append(p.Warnings, fl.beside(ctx, p)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
+	p.Warnings = append(p.Warnings, fl.renamedDenies()...)
 	planStep("notes", func() { p.Notes = append(fl.runtimeNotes(), fl.hooksNote()...) })
 	p.Warnings = append(p.Warnings, ownPluginStarts(fl.Dirs, p)...)
 	fl.keepReading(ctx)

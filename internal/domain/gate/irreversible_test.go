@@ -67,3 +67,43 @@ func TestIrreversibleEmpty(t *testing.T) {
 		t.Errorf("the gate holds:\n%s\nthe golden says:\n%s", b.String(), want)
 	}
 }
+
+// A [rules] line on a name 0.6 retires gates the command under today's name.
+//
+// What it costs when this fails: a command a person has to allow each time
+// runs without asking from the day it is renamed.
+func TestARuleOnARetiredCommandGatesItsNewName(t *testing.T) {
+	t.Parallel()
+	for _, rule := range []string{"Bash(skein stop *)", "Bash(skein *stop* *)", "Bash(* skein stop *)"} {
+		gatesStop(t, Patterns([]string{rule}, nil))
+	}
+}
+
+// gatesStop holds pats to gating a stop under every name and no start.
+func gatesStop(t *testing.T, pats []string) {
+	t.Helper()
+	for line, gated := range map[string]bool{"skein agent stop web": true, "skein fleet stop --apply": true, "skein stop web": true, "skein agent start web": false} {
+		if rule, _, err := Gated(pats, line); err != nil || (rule != "") != gated {
+			t.Errorf("%q by %q: rule %q, %v, want gated %v", line, pats, rule, err, gated)
+		}
+	}
+}
+
+// A rule on skein status holds the list skein agent gives, with any flags,
+// and no command behind them.
+//
+// What it costs when this fails: an agent denied skein status reads it with
+// --fleet, or can send no message once it asks for --json.
+func TestARuleOnStatusHoldsTheListWithAnyFlagAndNoVerb(t *testing.T) {
+	t.Parallel()
+	rules := []string{"Bash(skein status *)"}
+	for line, held := range map[string]bool{
+		"skein agent": true, "skein agent --fleet acme --json": true, "skein agent -q": true, "skein agent --plain list": true,
+		"skein agent --json send web hi": false, "skein agent --fleet acme send web hi": false, "skein fleet --json": false,
+	} {
+		rule, _, err := Gated(Patterns(rules, nil), line)
+		if err != nil || (rule != "") != held {
+			t.Errorf("%s is held by %q, %v", line, rule, err)
+		}
+	}
+}

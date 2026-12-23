@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
@@ -230,19 +231,46 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 		return "", ""
 	}
 	for _, words := range cmds {
-		for _, r := range e.Denies {
-			pat, ok := gate.RulePattern(r.Rule)
-			if !ok || !gate.Match(prefixed(pat), words) {
-				continue
-			}
-			why := r.Why
-			if why == "" {
-				why = "the rule gives no why, so skein can't say what to run instead: ask your lead"
-			}
-			return r.Rule, fmt.Sprintf("skein: the roster denies %s (%s:%d deny), which %q matches: %s", r.Rule, r.File, r.Line, strings.Join(words, " "), why)
+		r, held := deniedBy(e.Denies, words)
+		if !held {
+			continue
 		}
+		why := r.Why
+		if why == "" {
+			why = "the rule gives no why, so skein can't say what to run instead: ask your lead"
+		}
+		rule := r.Rule
+		if r.Written != "" {
+			rule = r.Written + ", so " + r.Rule + " too"
+		}
+		return r.Rule, fmt.Sprintf("skein: the roster denies %s (%s:%d deny), which %q matches: %s", rule, r.File, r.Line, strings.Join(words, " "), why)
 	}
 	return "", ""
+}
+
+// deniedBy is the first of rules that names words, one command of a line. The
+// rules hold their 0.6 names as the runtime matches them, so where none does,
+// each written one is read again under those names as the gate's matcher, whose
+// globs stay within one word, needs them.
+func deniedBy(rules []config.DenyRule, words []string) (config.DenyRule, bool) {
+	for _, r := range rules {
+		if pat, ok := gate.RulePattern(r.Rule); ok && gate.Match(prefixed(pat), words) {
+			return r, true
+		}
+	}
+	for _, r := range rules {
+		pat, ok := gate.RulePattern(r.Rule)
+		if !ok || r.Written != "" {
+			continue
+		}
+		for _, now := range gate.Held(prefixed(pat))[1:] {
+			if gate.Match(now, words) {
+				r.Rule, r.Written = ToolBash+"("+now+")", r.Rule
+				return r, true
+			}
+		}
+	}
+	return config.DenyRule{}, false
 }
 
 // prefixed is a deny rule's pattern as the gate's matcher takes it. The
