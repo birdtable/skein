@@ -25,7 +25,7 @@ func drives(t *testing.T, m spec.ServiceManager) {
 }
 
 // manages skips where go-proc/service drives no login service: there is no
-// unit there, nor a folder, a log or a PATH of one.
+// unit there, nor a folder of them.
 func manages(t *testing.T) {
 	t.Helper()
 	if manager() == spec.ManagerNone {
@@ -203,7 +203,6 @@ func TestTheRunnerNeverRunsTheMachinesToolInATest(t *testing.T) {
 // upgrade refuses the Engine's unit over a log the system wrote at 0644.
 func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 	t.Parallel()
-	manages(t)
 	dir := isolate.TempDir(t)
 	if err := ownersLog(filepath.Join(dir, "missing.log")); err != nil {
 		t.Errorf("a missing log: %v", err)
@@ -221,8 +220,28 @@ func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 		if err := ownersLog(log); err != nil {
 			t.Errorf("%o: %v", c.mode, err)
 		}
-		if fi, err := os.Stat(log); err != nil || fi.Mode().Perm() != c.want {
-			t.Errorf("%o: the log is %v, want %o (%v)", c.mode, fi.Mode().Perm(), c.want, err)
+		// What this system makes of the wanted mode: not each keeps all of it.
+		like := log + ".want"
+		f, err := os.Create(like)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(like, c.want); err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.Stat(like)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.Stat(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g, w := got.Mode(), want.Mode(); g != w {
+			t.Errorf("%o: the log is %v, want %v", c.mode, g, w)
 		}
 	}
 }

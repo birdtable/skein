@@ -2,8 +2,15 @@ package spec
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrServiceSwitchedOff is Install's and Enable's refusal of a unit the
+// system holds switched off, as launchd does a label after launchctl
+// disable. Its message holds the command that switches the unit back on,
+// which only a person runs.
+var ErrServiceSwitchedOff = errors.New("the system holds the unit switched off")
 
 // A Service is the host that brings the Engine back after a reboot and
 // keeps it running: launchd's user domain on macOS, systemd's user manager
