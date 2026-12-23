@@ -22,10 +22,10 @@ type Outside struct {
 // Outsider is the Launcher's role for the sessions it hosts that skein did
 // not start.
 type Outsider interface {
-	// Outside is every session the launcher holds for project that skein
+	// Outside is every session the launcher holds for fleet that skein
 	// did not start. Where it cannot say, it is ErrOutsideUnread and no
 	// list: unread is never an empty list.
-	Outside(ctx context.Context, project string) ([]Outside, error)
+	Outside(ctx context.Context, fleet string) ([]Outside, error)
 }
 
 // ErrOutsideUnread is a launcher that could not say which sessions it holds

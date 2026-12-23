@@ -27,6 +27,6 @@ func Words() []Word {
 		{"desktop server", Retired},
 		{"overview app", Retired},
 		{"one binary, three modes", Retired},
-		{"on-call", Retired},
+		{"on call", Retired}, // on-call too, which no name in the code may be
 	}
 }
