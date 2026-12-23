@@ -86,7 +86,7 @@ func TestStartOneAgentListsWhatAStartCanActOn(t *testing.T) {
 		"Type to filter. The 3 running aren't listed.",
 		"Went down", "▌› " + row("api-fixer-2", "down"),
 		"Others wait for it", row("web-lead", "off · starts 2 with it"), row("api-lead", "off · starts 2 with it"),
-		"On demand, a note wakes them", "Held by you", "↓ 1 more: 1 unread",
+		"On demand, a note wakes them", "Held by you", "↓ 2 more: 1 queued · 1 unread",
 		row("web-builder-2", "queued · waits for web-lead"),
 	} {
 		if !strings.Contains(f, want) {
@@ -219,7 +219,7 @@ func TestWhatDoesNotFitIsCounted(t *testing.T) {
 	t.Parallel()
 	m, _ := startModel(acmeRoster())
 	f := uitest.Run(uitest.ModelScreen(m), 80, 16, "enter").Frame
-	if !strings.Contains(f, "↓ 6 more: 1 off · 1 on demand · 1 held by you · 2 queued · 1 unread") {
+	if !strings.Contains(f, "↓ 7 more: 2 off · 1 on demand · 1 held by you · 2 queued · 1 unread") {
 		t.Errorf("at 16 lines the agents left out are not counted:\n%s", f)
 	}
 	if f := uitest.Run(uitest.ModelScreen(m), 80, 30).Frame; strings.Contains(f, " more: ") {

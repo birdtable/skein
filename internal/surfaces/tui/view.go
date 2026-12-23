@@ -39,7 +39,7 @@ func (m *Model) View() string {
 		widgets.Brand(m.look, m.world.Version, engine, fix, !m.world.atRest(), m.width),
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
-	title, edge, rows := fleetsTab, "", m.fleetRows()
+	title, edge, rows := fleetsTab, m.world.total(), m.fleetRows()
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
 		title, edge, rows = f.Name, m.world.edge(f), m.fleetOverview(f)
 	}
@@ -51,25 +51,25 @@ func (m *Model) View() string {
 		rows = m.stopPanel()
 	}
 	if m.screen == ScreenStart {
-		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
+		title, edge, rows = "Start one agent", m.startEdge(), m.counted(m.startPanel(m.height-frameRows-1))
 	}
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenAgents {
 		title, edge, rows = f.Name+" › Agents", m.treeEdge(f), m.treeRows()
 	}
 	if m.screen == ScreenAgent {
-		title, edge, rows = m.agentTitle(), m.agentEdge(), m.agentPanel(m.height-frameRows)
+		title, edge, rows = m.agentTitle(), m.agentEdge(), m.counted(m.agentPanel(m.height-frameRows-1))
 	}
 	if m.screen == ScreenStarting {
-		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)
+		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.counted(m.runPanel(m.height-frameRows-1))
 	}
 	if m.screen == ScreenNewFleet {
 		title, edge, rows = "New fleet", m.newFleetEdge(), m.newFleetRows()
 	}
 	if m.finding {
-		title, edge, rows = findTitle, "", m.findRows()
+		title, edge, rows = findTitle, m.world.total(), m.findRows()
 	}
 	if m.help {
-		title, rows = "Keys", helpRows(append(m.screenScopes(), keys.Help))
+		title, edge, rows = "Keys", "", helpRows(append(m.screenScopes(), keys.Help))
 	}
 	if m.screen == ScreenFleet && !m.help && !m.finding {
 		rows = marked(rows, m.height-frameRows)
@@ -82,6 +82,16 @@ func (m *Model) View() string {
 		foot = widgets.Strip(m.look, []widgets.Fact{{Value: m.err, Tone: ui.ToneBad}}, m.width)
 	}
 	return strings.Join(append(out, foot), "\n")
+}
+
+// counted is rows under the count line of the fleet on show, for a screen whose
+// top edge says something else of it.
+func (m *Model) counted(rows []widgets.PanelRow) []widgets.PanelRow {
+	f, ok := m.world.find(m.fleet)
+	if !ok {
+		return append([]widgets.PanelRow{{}}, rows...)
+	}
+	return append([]widgets.PanelRow{{Text: f.Name + ": " + m.world.edge(f), Dim: true}}, rows...)
 }
 
 // panelFoot is the typed command where the key bar has no room for it, for the

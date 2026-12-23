@@ -275,8 +275,7 @@ func (m *Model) agentPanel(n int) []widgets.PanelRow {
 			who = append(who, w)
 		}
 	}
-	out := []widgets.PanelRow{{}}
-	out = append(out, m.wrap(strings.Join(who, " · "), false)...)
+	out := m.wrap(strings.Join(who, " · "), false)
 	for _, l := range r.words() {
 		out = append(out, m.wrap(l, false)...)
 	}

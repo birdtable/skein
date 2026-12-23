@@ -352,8 +352,9 @@ func (m *Model) leaveStop() tea.Cmd {
 // stopTitle is the stop screen's title and its top edge.
 func (m *Model) stopTitle() (title, edge string) {
 	s := m.stop
-	if s.n > 0 && len(s.told) == 0 {
-		edge = strconv.Itoa(s.n) + " running"
+	edge = m.world.total()
+	if s.n != m.world.open() && s.n > 0 && len(s.told) == 0 {
+		edge = strconv.Itoa(s.n) + " running" // read since the fleets were
 	}
 	if s.typing {
 		return m.stopAll(), edge

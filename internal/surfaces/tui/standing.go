@@ -68,9 +68,9 @@ func (w World) restRows(f Fleet) []widgets.PanelRow {
 // runRows is f's agents that run, a row each: who, its state and for how
 // long. One that needs a person is with the needs, never here too.
 func (w World) runRows(f Fleet) []widgets.PanelRow {
-	head := "Running"
+	head := "Running, nothing for you to do"
 	if w.Engine == EngineDown {
-		head = "Open"
+		head = "Open, waiting for the Engine: start it"
 	}
 	rows := []widgets.PanelRow{{Text: head, Head: true}}
 	needs := w.needsOf(f.Name)

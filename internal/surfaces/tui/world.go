@@ -272,10 +272,57 @@ func (w World) running(f Fleet) string {
 	case !f.Read:
 		return wordUnread
 	}
-	s := contract.Count{Running: f.Running, Queued: f.Queued, Off: f.Off, Down: f.Down, Unread: f.Unread, NeedsYou: f.NeedsYou}.Line()
-	if w.Engine == EngineDown && f.Running > 0 {
-		n := strconv.Itoa(f.Running)
+	return w.countLine(f.count())
+}
+
+// count is f's agents, each in one group.
+func (f Fleet) count() contract.Count {
+	return contract.Count{Running: f.Running, Queued: f.Queued, Off: f.Off, Down: f.Down, Unread: f.Unread, NeedsYou: f.NeedsYou}
+}
+
+// countLine is c in words, those that run only open while the Engine is down.
+func (w World) countLine(c contract.Count) string {
+	s := c.Line()
+	if w.Engine == EngineDown && c.Running > 0 {
+		n := strconv.Itoa(c.Running)
 		s = n + " open, tool calls refused" + strings.TrimPrefix(s, n+" running")
 	}
 	return s
+}
+
+// total is the count line of every fleet's agents together, for a screen that
+// is no one fleet's: "" with no fleet, and the fleets not read counted apart,
+// so nothing is said to run only where all were read (R5).
+func (w World) total() string {
+	var c contract.Count
+	missed := 0
+	for _, f := range w.Fleets {
+		if !f.Read {
+			missed++
+			continue
+		}
+		n := f.count()
+		c.Running, c.Queued, c.Off = c.Running+n.Running, c.Queued+n.Queued, c.Off+n.Off
+		c.Down, c.Unread, c.NeedsYou = c.Down+n.Down, c.Unread+n.Unread, c.NeedsYou+n.NeedsYou
+	}
+	if read := len(w.Fleets) - missed; w.Engine == EngineDown && c.NeedsYou >= read && read > 0 {
+		c.NeedsYou -= read - 1 // each fleet counts the one Engine that is down
+	}
+	switch {
+	case w.Unread != "":
+		return wordUnread
+	case len(w.Fleets) == 0:
+		return ""
+	case missed > 0 && !w.Counted:
+		return wordReading
+	case missed == len(w.Fleets):
+		return wordUnread
+	case missed == 0:
+		return w.countLine(c)
+	}
+	s := w.countLine(c)
+	if rest, ok := strings.CutPrefix(s, "nothing running"); ok {
+		s = "0 running" + rest
+	}
+	return s + " · " + strconv.Itoa(missed) + " " + plural(missed, "fleet") + " unread"
 }
