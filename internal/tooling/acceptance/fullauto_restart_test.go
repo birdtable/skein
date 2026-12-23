@@ -35,7 +35,7 @@ func fullAutoRestart(t *testing.T) {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
 	// its lead runs, at its prompt after a turn: the restarts wait on that
-	if r := run("agent", "start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "lead", "--apply"); r.Code != 0 || !startedOrRuns(r, "lead") {
 		t.Fatalf("start lead: exit %d:\n%s", r.Code, r.Out())
 	}
 	hadATurn(t, env, "tidy", "lead", filepath.Join(agents, "lead"))

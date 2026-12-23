@@ -160,7 +160,7 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 		t.Errorf("start hub --json --dry-run: exit %d, want 0 and the cap as the guard:\n%s", r.Code, r.Out())
 	}
 
-	env["SKEIN_CLAUDE"] = "/nonexistent/claude"
+	claudeGone(t, run)
 	for _, args := range [][]string{{"agent", "start", "hub", "--dry-run"}, {"agent", "start", "hub", "--apply"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "claude's session list is unread") {

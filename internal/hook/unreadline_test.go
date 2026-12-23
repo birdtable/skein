@@ -1,0 +1,102 @@
+package hook
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/domain/guard"
+)
+
+// A Bash or Monitor line that can't be read is refused by the gate's entry
+// and by the plain one, saying what can't be read and how to write it; the
+// record names the refusal and holds nothing of the line. A line that can be
+// read goes through.
+//
+// What it costs when this fails: an agent is refused and not told what to
+// change.
+func TestAShellLineThatCannotBeReadIsRefusedAndToldHowToWriteIt(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	const how = "Write it another way: close every quote and bracket; give each here-document a command and a line of its own, no quote after it, and its end word a line of its own; end lines with LF alone; "
+	for _, tool := range []string{ToolBash, guard.MonitorTool} {
+		for _, entry := range []string{GuardGate, ""} {
+			for _, c := range []struct{ line, why string }{
+				{"echo 'hello", "without closing quote"},
+				{"echo $(ls", "without matching"},
+				{"if true; then ls", "must end with"},
+				{"ls )", "encountered"},
+				{"cat <<EOF\nhello", "unclosed here-document"},
+				{"cat <<EOF\nhello EOF\n", "unclosed here-document"},
+				{"timeout --hello 5 ls", "timeout has no known option --hello"},
+				{"bash -c 'echo \"hello'", "without closing quote"},
+				{"skein job tests -- bash -c 'echo \"hello'", "without closing quote"},
+				{"echo " + strings.Repeat("hello ", 50<<10), "longer than"},
+				{"echo 'hello'", ""},
+				{"cat <<EOF\nhello\nEOF\n", ""},
+				{"cat <<'EOF'\nit's\nEOF\n", ""},
+				{"# it's", ""},
+				{"", ""},
+			} {
+				name := fmt.Sprintf("%s, entry %q, %.40q", tool, entry, c.line)
+				x := newFixture(t, "builder-2", "building")
+				code, got := x.run(EvPreToolUse, entry, shell(tool, c.line)), denied(t, x)
+				if c.why == "" {
+					if code != 0 || got != "" || !slices.Equal(x.kinds(), []string{"tool.before"}) {
+						t.Errorf("%s: exit %d, %q, recorded %v", name, code, got, x.kinds())
+					}
+					continue
+				}
+				if code != 0 || !strings.Contains(got, c.why) || !strings.Contains(got, how) {
+					t.Errorf("%s: exit %d, %q, want %q and how to write it", name, code, got, c.why)
+				}
+				if len(x.events) != 2 || x.events[1].Str("guard") != "unread-line" || x.events[1].Str("reason") != unreadLine || strings.Contains(fmt.Sprint(x.events[1].Data), "hello") {
+					t.Errorf("%s: recorded %v", name, x.events)
+				}
+			}
+		}
+	}
+}
+
+// A line that can't be read gets the same refusal whatever it runs, and no
+// roster, phase or job list is read for it.
+//
+// What it costs when this fails: an agent is told of a rule, and not how to
+// write its line.
+func TestAnUnreadLineIsRefusedBeforeEveryGuard(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	for _, cmd := range []string{"git push origin main", "make deploy prod", "npm publish", "killall node", "go test ./...", "ls"} {
+		for _, phase := range []string{"paused", "building"} {
+			x := newFixture(t, "builder-2", phase)
+			asked := 0
+			load := x.d.Load
+			x.d.Load = func(p string) (*Project, error) { asked++; return load(p) }
+			x.d.Jobs = func(string) ([]byte, bool) { asked++; return nil, false }
+			x.run(EvPreToolUse, GuardGate, bash(cmd+"\necho 'a"))
+			if got := denied(t, x); !strings.HasPrefix(got, "skein: this command can't be read, so nothing ran: ") || asked != 0 || x.phase.Calls != 0 {
+				t.Errorf("%s, %s: %q, %d guards asked, the phase %d times", phase, cmd, got, asked, x.phase.Calls)
+			}
+		}
+	}
+}
+
+// Only a skein session's shell lines have to be read: a session skein did not
+// start and another tool's input are answered as they were, and a refusal
+// that can't be written is exit 2.
+//
+// What it costs when this fails: a person's own session is refused a line, or
+// a refusal is lost and nobody is told.
+func TestOnlyASkeinSessionsShellLinesHaveToBeRead(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "building")
+	x.d.Env = Env{}
+	if code := x.run(EvPreToolUse, "", bash("echo 'a")); code != 0 || denied(t, x) != "" || len(x.events) != 0 {
+		t.Errorf("a session skein did not start: exit %d, %q, recorded %v", code, denied(t, x), x.kinds())
+	}
+	y := newFixture(t, "builder-2", "building")
+	if code := y.run(EvPreToolUse, "", `{"session_id":"s1","tool_name":"Write","tool_input":{"file_path":"a.txt","content":"it's"}}`); code != 0 || denied(t, y) != "" {
+		t.Errorf("another tool: exit %d, %q", code, denied(t, y))
+	}
+	z := newFixture(t, "builder-2", "building")
+	z.d.Out = failWriter{}
+	if code := z.run(EvPreToolUse, GuardGate, bash("echo 'a")); code != 2 || !strings.Contains(z.err.String(), "can't be read") {
+		t.Errorf("a refusal that can't be written: exit %d, %q", code, z.err.String())
+	}
+}

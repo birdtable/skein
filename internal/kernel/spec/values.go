@@ -63,6 +63,7 @@ type Event struct {
 	Tool         string // the tool a step calls
 	ToolUse      string
 	Command      string // the command line of a shell tool, "" for another tool
+	CommandRead  bool   // the tool's input was read and says what Command is, or that it runs none
 	Target       string // the path, pattern or receiver of any other tool, unclipped
 	Send         Send   // a message tool's receiver and text
 	Prompt       string // what the person typed

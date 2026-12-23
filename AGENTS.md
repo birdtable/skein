@@ -389,7 +389,8 @@ one with neither a tool call is refused, naming `skein fleet init`. The hook dec
 it put to the engine. In what the hook answers itself (a session start, a watched file's change
 and the wait at a stop) and what the engine runs, a hook that only records fails open: it exits 0
 within its budget, whatever went wrong. The push and deploy gate fails closed, through the
-runtime's own switch, so a gate that can't run refuses. Every other guard fails open and
+runtime's own switch, so a gate that can't run refuses. A Bash or Monitor line that can't be
+read is refused before any guard is asked. Every other guard fails open and
 records what it could not read.
 
 **R10. Claude first.** What the runtime already does, skein calls. skein builds only what

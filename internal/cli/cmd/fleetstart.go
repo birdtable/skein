@@ -95,13 +95,14 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		toldLeft(o.Name, a.Reason)
 		if state, runs := strings.CutPrefix(a.Reason, runningMark); runs {
 			con.Info("%s   already running, %s.  talk to it: %s", o.Name, state, con.Action(names.Tool+" "+names.Open+" "+o.Name))
+			tellEnding(ctx, ui.Done(o.Name+" is already running, "+state)) // a round of the Engine's started it since the caller's plan
 			return own.after(ctx, fl, o.Name, 0)
 		}
-		return own.after(ctx, fl, o.Name, ui.End(ui.Done(leftLine(o.Name, a.Reason))))
+		return own.after(ctx, fl, o.Name, closed(ctx, ui.Done(leftLine(o.Name, a.Reason))))
 	case heldBack(a) && con.DryRun() && !p.Blind(): // a blind plan fails, as fleet start's dry run does
 		return dryRan(fmt.Sprintf("nothing started: %s would be refused: %s", o.Name, a.Reason))
 	case heldBack(a):
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))
+		return ending.As(ending.KindOf(a.Code), closed(ctx, ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))
 	case !a.Starts():
 		return own.after(ctx, fl, o.Name, queuedStart(ctx, fl, a, room))
 	}
@@ -126,7 +127,7 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 		lost = logQueued(ctx, fl, a)
 	}
 	if !con.DryRun() && a.Code == ending.Code(ending.Failed) {
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room)).Because(reasons.CauseQueued)))
+		return ending.As(ending.KindOf(a.Code), closed(ctx, ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room)).Because(reasons.CauseQueued)))
 	}
 	idle := idleRoom(fl, a)
 	is, when := a.QueuedAt(), "It starts by itself"
@@ -150,6 +151,7 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 	if con.DryRun() {
 		return dryRan("nothing started")
 	}
+	tellEnding(ctx, ui.StoppedAt(fmt.Sprintf("%s: %s is %s: %s", startedWords(0, 1), a.Agent, is, a.Reason), when).Because(reasons.CauseQueued))
 	return because(reasons.CauseQueued, 0)
 }
 

@@ -102,20 +102,29 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	}
 }
 
-// dropRounds takes out of a state folder's tree what the Engine's rounds of
-// tidy write beside any command: its database, its watch's log and when its
-// last round ran, with the temp file that is written through.
+// dropRounds takes out of a state folder's tree what the Engine writes beside
+// any command (engineWrites).
 func dropRounds(files map[string]string) {
 	for p := range files {
-		rel := filepath.ToSlash(p)
-		switch rel {
-		case "skein/tidy/fleet.duckdb", "skein/tidy/fleet.duckdb.wal", "skein/tidy/watch.log", "skein/tidy/last-round":
-			delete(files, p)
-		}
-		if name, ok := strings.CutPrefix(rel, "skein/tidy/"); ok && lastRoundTemp(name) {
+		if engineWrites(p) {
 			delete(files, p)
 		}
 	}
+}
+
+// engineWrites is whether rel, a path under XDG_STATE_HOME, is a file a
+// running Engine writes beside any command: the machine's database, and
+// tidy's, its watch's log and when its last round ran, with the temp file that
+// is written through. Every other file there is a command's to answer for.
+func engineWrites(rel string) bool {
+	rel = filepath.ToSlash(rel)
+	switch rel {
+	case "skein/_machine/machine.duckdb", "skein/_machine/machine.duckdb.wal",
+		"skein/tidy/fleet.duckdb", "skein/tidy/fleet.duckdb.wal", "skein/tidy/watch.log", "skein/tidy/last-round":
+		return true
+	}
+	name, ok := strings.CutPrefix(rel, "skein/tidy/")
+	return ok && lastRoundTemp(name)
 }
 
 // lastRoundTemp is whether base is the temp file a round writes last-round

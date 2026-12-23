@@ -85,7 +85,7 @@ login or `skein engine start`. Command by command:
 | `skein agent send --held` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
 | `skein fleet history --check` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
 | `skein agent` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
-| `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
+| `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine, and a person's `skein fleet start -n` says it would start it, with each agent's start checked once it answers |
 | `skein engine start` | starts it; `--dry-run` shows what it would start |
 | an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage`, `job history`, `data` or `skein data export` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
@@ -95,8 +95,9 @@ Engine's lock, which it holds for as long as it runs, never from how fast it ans
 call's hook waits for the Engine's answer for a second, a closed guard's until half a second
 before its own limit. If no
 answer comes and the Engine is not down, the plain tool-call hook answers alone from local
-files: the kill guard, the GUI guard and the heavy-job slot still deny, and the messages' rate
-and held guards let the call through, since they need the Engine's counts. The same holds when
+files: the line-ends check, the check that a shell line can be read, the kill guard, the GUI
+guard and the heavy-job slot still deny, and
+the messages' rate and held guards let the call through, since they need the Engine's counts. The same holds when
 the Engine answers that it speaks another release's door, as it does for a moment while a new
 skein is installed, or that it doesn't answer hook questions at all, and when the call to it
 fails some other way. Its record is kept as an unsent file, marked `answered_alone_ms` with how

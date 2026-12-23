@@ -153,7 +153,8 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
   can't read denies. The recording `PreToolUse` entry's matcher leaves out the tools a closed
   guard matches, so a call of one runs that guard's entry alone: the entry records the step
   and asks the open guards first (`toolBefore`), and each tool call starts one hook process,
-  as perf's `calls_pre` holds.
+  as perf's `calls_pre` holds. Before any guard, `toolBefore` refuses a Bash or Monitor line
+  that can't be read (`lineEndsDeny`, `unreadDeny`).
 - **An open guard** lives in the recording `PreToolUse` entry, as the rate guard does, and
   records `guard.unread` when it can't read.
 - **A watcher** (`hook.Watcher`) is a file the brief names in `watchPaths` and

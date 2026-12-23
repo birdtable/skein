@@ -736,6 +736,9 @@ func (p *Process) result() Result {
 	return Result{Stdout: p.Out(), Code: code}
 }
 
+// Pid is the process id of the program itself.
+func (p *Process) Pid() int { return p.tree.Leader.Pid() }
+
 // Out is what it has printed so far.
 func (p *Process) Out() string {
 	b, _ := os.ReadFile(p.output) //nolint:errcheck // nothing printed reads as ""

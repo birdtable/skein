@@ -22,8 +22,14 @@ const closingMark = "ends "
 // closed ends an apply on e, which the worker also tells its caller
 // (closingReason).
 func closed(ctx context.Context, e ui.Ending) int {
-	tell(ctx, spec.EngineActionDone, closingMark+e.Word(), closingReason(e))
+	tellEnding(ctx, e)
 	return ui.End(e)
+}
+
+// tellEnding tells a worker's caller that its command ended on e, where the
+// worker's own line says it another way; nothing in the command's own process.
+func tellEnding(ctx context.Context, e ui.Ending) {
+	tell(ctx, spec.EngineActionDone, closingMark+e.Word(), closingReason(e))
 }
 
 // applied says what the worker did, tells it for --json, and ends on its
