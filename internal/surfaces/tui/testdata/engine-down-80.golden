@@ -3,11 +3,10 @@
 ╭─ Overview ───────────────────────────────────────────────────────────────────╮
 │ 6 open, tool calls refused (2 need you)                                      │
 │                                                                              │
+│ The Engine is down. A command stopped it at 11:45. 10 agents are still       │
+│ open, but every tool call they make is refused until it's back.              │
+│                                                                              │
 │▌› Start the Engine                                                           │
-│   $ skein engine start                                                       │
-│   The Engine is down. A command stopped it at 11:45. Until it's back, every  │
-│   tool call any of the 10 open agents makes is refused and no note reaches   │
-│   them.                                                                      │
 │                                                                              │
 │ Needs you                                                                    │
 │   hub         waiting on a permission prompt   31 min                        │
@@ -20,5 +19,6 @@
 │   Settings …        skein.toml                                               │
 │                                                                              │
 │                                                                              │
+│                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ←→  fleet   ↵  start   /  find   q  quit
+  esc  fleets   ←→  fleet   ↵  start   /  find   q  quit   $ skein engine start

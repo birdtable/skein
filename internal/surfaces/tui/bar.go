@@ -41,7 +41,7 @@ func (m *Model) typed() string {
 	case m.onEngine() && m.screen == ScreenFleet && m.topRow() == 1 && m.engineRow() == 0:
 		return m.fleetTyped(names.Up)
 	case m.onEngine():
-		return "" // the row says it, where a narrow bar would drop it
+		return asTyped(m.topLine())
 	case m.reads():
 		return m.readTyped()
 	case m.screen == ScreenStop:

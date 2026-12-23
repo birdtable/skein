@@ -1,5 +1,5 @@
  :● skein  v0.5.0
-  Fleets  │ [acme] +3
+  Fleets  │ [acme]  shop  +2
 ╭─ Start api-fixer-2 ──────────────────────────────── no room: 6 of 6 running ─╮
 │   acme: 6 running                                                            │
 │   acme runs at most 6 agents at once, and 6 are running.                     │

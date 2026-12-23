@@ -1,5 +1,5 @@
  :● skein
-  Fleets  │  +2
+  Fleets  │  acme   shop
 ╭─ Stop the Engine ──────────────────────────────────────────────── 6 running ─╮
 │   The Engine can't stop while agents run: 4 in acme and 2 in shop.           │
 │   Without it, every tool call they make is refused.                          │

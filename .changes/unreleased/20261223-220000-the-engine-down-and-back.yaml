@@ -1,0 +1,4 @@
+body: |-
+  - Changed: with the Engine down, the app says when it stopped and how many agents are still open, then the one row that starts it. Once it is back it says how long it was down.
+  - Changed: the app's tabs hold every fleet with an agent running, beside this folder's.
+time: 2026-12-23T22:00:00.000000Z

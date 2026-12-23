@@ -61,7 +61,7 @@ func (m *Model) Listing(cs []Command) *Model {
 func (m *Model) elseRows() []elseRow {
 	w := m.world
 	read := len(w.Fleets) > 0 || w.Counted || w.Unread != "" || m.src == nil
-	if !read || m.engineRow() == 1 || m.engine.told != "" || m.engine.doing {
+	if !read || m.aboutEngine() {
 		return nil
 	}
 	rows := []elseRow{{elseComputer, w.computerLine()}}

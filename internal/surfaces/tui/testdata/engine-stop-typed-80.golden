@@ -1,5 +1,5 @@
  :● skein
-  Fleets  │  +2
+  Fleets  │  acme   shop
 ╭─ Stop the Engine and its 6 agents ─────────────────────────────── 6 running ─╮
 │   First the 6 agents are paused, then the Engine stops.                      │
 │   Their files and conversations are kept for their next start.               │
