@@ -50,7 +50,7 @@ func TestTheEnginesSystemdUnitOnLinux(t *testing.T) {
 	con.SetDryRun(false)
 
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_FAULT", "1")
-	if out, code := enable(); code != ending.Code(ending.Failed) || !strings.Contains(out, "with no systemd user session") || exists(unit) {
+	if out, code := enable(); code != ending.Code(ending.Failed) || !strings.Contains(out, "this shell can't reach") && !strings.Contains(out, "with no systemd user session") || exists(unit) {
 		t.Fatalf("no user session: exit %d\n%s", code, out)
 	}
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_FAULT", "")

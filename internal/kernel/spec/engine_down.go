@@ -93,8 +93,11 @@ func (j ServiceJob) Ended() string {
 
 // EngineStarted is a start of the Engine's program by a command, where no
 // service runs it: its process, and Ended, closed once that process has
-// ended. nil is an end nobody watches for.
+// ended. nil is an end nobody watches for. Said is the line that says best why
+// it ended, of those this run left, and the file it stands in, both "" where it
+// left none; nil where nobody reads it.
 type EngineStarted struct {
 	PID   int
 	Ended <-chan struct{}
+	Said  func() (line, file string)
 }

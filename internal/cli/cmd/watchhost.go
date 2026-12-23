@@ -5,9 +5,11 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"os"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // systemdHere is whether the Engine's host here is systemd's user manager (UseService).
@@ -35,11 +37,26 @@ func unitWord() string {
 	return "plist"
 }
 
-// noSession is the one step after the host could not be read on Linux:
-// with no systemd user session, as in a container or a bare login, the
-// watch can't be a login service. "" on macOS.
-func noSession() string {
-	if !systemdHere {
+// unitJob is the Engine's unit as l holds it. Where no login service runs for
+// this account no unit does either: the zero job, and none says why. One that
+// could not be asked is an error, since it may run the Engine already.
+func unitJob(ctx context.Context, l spec.Service) (job spec.ServiceJob, none string, err error) {
+	job, err = l.State(ctx, l.EngineLabel())
+	if errors.Is(err, spec.ErrNoLoginService) {
+		return spec.ServiceJob{}, err.Error(), nil
+	}
+	return job, "", err
+}
+
+// noSession is a person's step after the host could not be read, for err. A
+// login service that may be there is not this shell's to ask, as after su. On
+// Linux, with no systemd user session, as in a container or a bare login, the
+// Engine can't be a login service. "" for any other failure, and on macOS.
+func noSession(err error) string {
+	if errors.Is(err, spec.ErrLoginServiceUnread) {
+		return "; this account may have a login service that this shell can't reach, as after su: sign in to the account itself, then run it again"
+	}
+	if !systemdHere || !errors.Is(err, spec.ErrNoLoginService) {
 		return ""
 	}
 	return "; with no systemd user session (a container, a bare login) the Engine can't be a login service: log in to a session that runs systemd, or run it in a terminal with " +
