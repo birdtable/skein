@@ -57,7 +57,7 @@ func TestWhatAStartedEngineSaidIsThisRunsOwnLine(t *testing.T) {
 // put adds text to the file at path.
 func put(t *testing.T, path, text string) {
 	t.Helper()
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // the test's own file
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

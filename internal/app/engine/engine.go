@@ -56,6 +56,8 @@ func Moving(ctx context.Context, svc spec.Service, path string, unit spec.Servic
 	label := svc.EngineLabel()
 	job, err := svc.State(ctx, label)
 	switch {
+	case errors.Is(err, spec.ErrNoLoginService): // no unit runs where none does
+		return false, nil
 	case err != nil:
 		return false, fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
 	case !job.Installed:

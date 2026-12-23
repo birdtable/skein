@@ -116,7 +116,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 	label := unit.Label
 	job, err := l.State(ctx, label)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
+		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession(err)))
 	}
 	if job.Installed && !job.Enabled || heldOff(d) {
 		return runDisabled(ctx, d, path, unit, job)

@@ -115,9 +115,12 @@ func startIt(ctx context.Context, d paths.Dirs, tell teller) (label string, _ sp
 	unit, login := "has no login service to start it", "start at login is off: "+enableLine()+" turns it on"
 	if l := launchd(); loginServiceHere && l != nil {
 		label = l.EngineLabel()
-		job, err := l.State(ctx, label)
+		job, none, err := unitJob(ctx, l)
 		if err != nil {
-			return "", spec.EngineStarted{}, fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
+			return "", spec.EngineStarted{}, fmt.Errorf("whether %s is loaded could not be read: %w%s", label, err, noSession(err))
+		}
+		if none != "" {
+			login = "start at login is off: " + none
 		}
 		if job.Installed {
 			tell.change("start %s  the Engine, which does not answer on its socket", label)
@@ -194,7 +197,7 @@ func unitInstalled(ctx context.Context) bool {
 	if !loginServiceHere || l == nil {
 		return false
 	}
-	job, err := l.State(ctx, l.EngineLabel())
+	job, _, err := unitJob(ctx, l)
 	return err != nil || job.Installed
 }
 
