@@ -245,7 +245,7 @@ func Minutes(d time.Duration) string {
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
 	return slices.Concat(heldFinding(a, now, th), diskFinding(a), contextFinding(a), questionFindings(a, events),
-		refusedFindings(a, events), assessState(a, events, now, th))
+		refusedFindings(a, events), shareFinding(a, events, now), assessState(a, events, now, th))
 }
 
 // ClimbUnread is whether the round can't say that a's climb has ended: its

@@ -1,7 +1,9 @@
 package hourshare_test
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/domain/hourshare"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -29,8 +31,21 @@ func TestAWatchAndACallPastTheShareAreRefused(t *testing.T) {
 		{read, 9000, 0, ""},
 		{read, -1, 500, ""},
 	} {
-		if got := hourshare.Of(c.call, c.used, c.share); got.Code != c.want || (got.Code != "") != (got.Why != "") {
+		if got := hourshare.Of(c.call, c.used, c.share, time.Time{}); got.Code != c.want || (got.Code != "") != (got.Why != "") {
 			t.Errorf("Of(%+v, %d, %d) = %+v, want %q", c.call, c.used, c.share, got, c.want)
 		}
+	}
+}
+
+// TestARefusalPastTheShareSaysWhenTheNextCallGoesThrough: the reason names
+// the time, this machine's, and what to do until then.
+//
+// What it costs when this fails: a refused agent retries all hour, or gives up.
+func TestARefusalPastTheShareSaysWhenTheNextCallGoesThrough(t *testing.T) {
+	t.Parallel()
+	next := time.Date(2026, 1, 2, 5, 12, 0, 0, time.Local)
+	got := hourshare.Of(spec.ForgeCall{API: spec.ForgeREST}, 500, 500, next)
+	if !strings.Contains(got.Why, "goes through at 05:12: wait until then, or ask your lead") {
+		t.Errorf("Why = %q", got.Why)
 	}
 }
