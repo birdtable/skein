@@ -277,6 +277,9 @@ type Observed struct {
 	// Unended is when each of its last runs began, back to one skein
 	// ended (ledger.Unended): the restart bound counts them.
 	Unended []time.Time
+	// Busy is a session of it whose own record says busy, whatever the hook
+	// events say: it is never parked to make room.
+	Busy bool `json:"busy,omitempty"`
 	// Conversation is whether Session's transcript is there to resume:
 	// only No starts it fresh, and Unread resumes (R5).
 	Conversation spec.Tri

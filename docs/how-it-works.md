@@ -20,7 +20,8 @@ that holds it, `skein.toml`'s cap or the machine's. Each team's share is of `ske
 where that cap is below `machine.toml`'s, `plan` and `doctor` say so, with the seats each team gets
 under both. An agent idle at its
 prompt can be parked to make room: closed with its worktree and conversation kept, and resumed
-by its next start.
+by its next start. One whose own session record says busy is never parked, whatever its hook
+events say.
 
 An agent idle at its prompt waits for its next note on one read held open at skein-engine: it asks
 nothing while nothing comes, and the note answers the read and wakes it. Every 30 seconds it looks
