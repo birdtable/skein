@@ -12,82 +12,78 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
-	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// engine worker is one fleet's rounds as the Engine runs them: without
-// --apply, or with a roster by a relative path, it is refused and runs no
-// round; with --apply it makes the fleet's round, its lines in its log and
-// none on its streams, and says in its log when it stops.
+// loopCtx is ctx carrying the environment the Engine hands the loop of acme,
+// whose roster is file: this process's, with the fleet named.
+func loopCtx(ctx context.Context, file string) context.Context {
+	vars := engine.WorkerEnv(os.Environ(), spec.Fleet{Name: "acme"}, engineFleetVar) // not a child's environment
+	return environ.With(ctx, filepath.Dir(file), vars)
+}
+
+// A fleet's loop applies each round's plan: in a session that applies nothing
+// it is refused and runs no round, and in one that does it makes the fleet's
+// round, its lines in the fleet's log and none on the process's streams, and
+// says in that log when it stops.
 //
-// What it costs when this fails: the Engine's worker for a fleet plans
+// What it costs when this fails: the Engine's loop for a fleet plans
 // without applying, so no agent is started or stopped.
-func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltest // serial: the worker takes the process's streams
+func TestAFleetsLoopAppliesItsRounds(t *testing.T) { //nolint:paralleltest // serial: it takes the process's streams, and Lines is the package's
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	file, err := filepath.Abs(p.file)
 	if err != nil {
 		t.Fatal(err)
 	}
+	acme := spec.Fleet{Name: "acme", File: file, Kept: true}
 	dryRun(t, true)
-	out, code := capture(t, func() int { return EngineWorker(t.Context(), envDirs(t), EngineWorkerOptions{Roster: file}) })
-	if code != ending.Code(ending.Usage) || !strings.Contains(out, "runs with --apply") {
-		t.Errorf("a worker without --apply, exit %d:\n%s", code, out)
+	if err := FleetLoop(loopCtx(t.Context(), file), acme); err == nil || !strings.Contains(err.Error(), "this session applies none") {
+		t.Errorf("a loop in a session that applies nothing: %v, want it refused", err)
 	}
 	dryRun(t, false)
 	p.worktree(t, "hub")
 	if err := ensurePlugin(envDirs(t)); err != nil {
 		t.Fatal(err)
 	}
-	out, code = capture(t, func() int {
-		return EngineWorker(t.Context(), envDirs(t), EngineWorkerOptions{Roster: filepath.Base(file)})
-	})
-	if code != ending.Code(ending.Usage) || !strings.Contains(out, "by its full path") {
-		t.Errorf("a worker on a relative roster, exit %d:\n%s", code, out)
-	}
-
-	log := filepath.Join(isolate.TempDir(t), "state", "watch.log")
-	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	out, _ = capture(t, func() int {
-		ctx, cancel := context.WithCancel(context.Background())
+	log := &fleetLog{}
+	saidBy(t, map[string]*fleetLog{"acme": log})
+	out, _ := capture(t, func() int {
+		ctx, cancel := context.WithCancel(loopCtx(context.Background(), file))
 		defer cancel()
-		done := make(chan int, 1)
-		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Roster: file, Log: log}) }()
+		done := make(chan error, 1)
+		go func() { done <- FleetLoop(ctx, acme) }()
 		// its first round planned and applied, hub's start in the ledger,
-		// then a stop, as the Engine sends one
+		// then a stop, as the Engine ends one
 		deadline := time.After(time.Minute)
 		for b := strings.Join(lines(t), "\n"); !strings.Contains(b, "started hub"); b = strings.Join(lines(t), "\n") {
 			select {
-			case c := <-done:
-				t.Errorf("the worker ended (%d) before hub's start:\n%s", c, b)
-				return c
+			case err := <-done:
+				t.Errorf("the loop ended (%v) before hub's start:\n%s", err, b)
+				return 0
 			case <-deadline:
 				t.Errorf("no start of hub within a minute:\n%s", b)
 				cancel()
-				return <-done
+				<-done
+				return 0
 			case <-time.After(20 * time.Millisecond):
 			}
 		}
 		cancel()
-		return <-done
+		if err := <-done; err != nil {
+			t.Errorf("a loop told to end: %v, want none", err)
+		}
+		return 0
 	})
 	if strings.TrimSpace(out) != "" {
-		t.Errorf("the worker printed on its streams:\n%s", out)
+		t.Errorf("the loop printed on the process's streams:\n%s", out)
 	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := string(b); !strings.Contains(got, "plan acme: 1 to start") || !strings.Contains(got, "the watch stopped") {
-		t.Errorf("the worker's log lacks its round or its stop:\n%s", got)
-	}
+	says(t, "the fleet's log", log.String(), "plan acme: 1 to start", "the watch stopped")
 }
 
-// rowsEngine is skein-engine's socket as the worker's rows reach it: down
+// rowsEngine is skein-engine's socket as a loop's rows reach it: down
 // while down is set, each row it takes kept by agent.
 type rowsEngine struct {
 	fake.Queue // the fleet's queue and timers, read under mu
@@ -173,10 +169,10 @@ func (e *rowsEngine) row(agent string) (spec.AgentState, bool) {
 	return a, ok
 }
 
-// The Engine's worker sends its fleet's rows to the Engine each round: an
-// Engine that does not answer is said in the worker's log and the rounds
+// A fleet's loop sends its rows to the Engine's store each round: one
+// that does not answer is said in the fleet's log and the rounds
 // go on, hub started all the same; once it answers, the fleet's
-// Orchestrator row reaches it, this machine since the worker began, once,
+// Orchestrator row reaches it, this machine since the loop began, once,
 // and hub's row running, in the session its start made; builder, held
 // back by the cap of 1, waits in the fleet's queue, and the round's timer
 // is set; and the log says the rows are sent again.
@@ -185,7 +181,7 @@ func (e *rowsEngine) row(agent string) (spec.AgentState, bool) {
 // Orchestrator and no agent's state, so a reader of the record sees no one
 // orchestrate the fleet and no agent run, nor any start wait; or an Engine
 // that is down stops the fleet's rounds with it.
-func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltest // serial: the worker takes the process's streams, and EngineRows is the package's
+func TestAFleetsLoopSendsItsAgentsState(t *testing.T) { //nolint:paralleltest // serial: it takes the process's streams, and EngineRows and Lines are the package's
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	file, err := filepath.Abs(p.file)
 	if err != nil {
@@ -196,25 +192,24 @@ func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltes
 	if err := ensurePlugin(envDirs(t)); err != nil {
 		t.Fatal(err)
 	}
-	engine := &rowsEngine{down: true, rows: map[string]spec.AgentState{}}
-	swap(t, &EngineRows, func(string) spec.EngineRows { return engine })
-	log := filepath.Join(isolate.TempDir(t), "state", "watch.log")
-	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	store := &rowsEngine{down: true, rows: map[string]spec.AgentState{}}
+	swap(t, &EngineRows, func(string) spec.EngineRows { return store })
+	log := &fleetLog{}
+	saidBy(t, map[string]*fleetLog{"acme": log})
 	var hub spec.AgentState
 	capture(t, func() int {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(loopCtx(context.Background(), file))
 		defer cancel()
-		done := make(chan int, 1)
-		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Roster: file, Log: log}) }()
-		ended := -1
+		done := make(chan error, 1)
+		go func() { done <- FleetLoop(ctx, spec.Fleet{Name: "acme", File: file, Kept: true}) }()
+		ended := false
 		until := func(what string, ok func() bool) bool {
 			deadline := time.After(time.Minute)
 			for !ok() {
 				select {
-				case ended = <-done:
-					t.Errorf("the worker ended (%d) before %s", ended, what)
+				case err := <-done:
+					ended = true
+					t.Errorf("the loop ended (%v) before %s", err, what)
 					return false
 				case <-deadline:
 					t.Errorf("no %s within a minute", what)
@@ -224,45 +219,40 @@ func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltes
 			}
 			return true
 		}
-		said := func() bool { b, _ := os.ReadFile(log); return strings.Contains(string(b), "the Engine was not sent") } // a log not there yet says nothing
+		said := func() bool { return strings.Contains(log.String(), "the Engine was not sent") }
 		if until("start of hub with the Engine down", func() bool { return strings.Contains(strings.Join(lines(t), "\n"), "started hub") }) &&
 			until("the Engine down said in the log", said) {
-			engine.mu.Lock()
-			engine.down = false
-			engine.mu.Unlock()
+			store.mu.Lock()
+			store.down = false
+			store.mu.Unlock()
 			// the roster touched, a trigger, so the next round comes before the floor's
 			if err := os.Chtimes(file, time.Now(), time.Now().Add(time.Second)); err != nil {
 				t.Error(err)
 			}
 			until("hub's row running", func() bool {
 				var ok bool
-				hub, ok = engine.row("hub")
+				hub, ok = store.row("hub")
 				return ok && hub.State == spec.AgentRunning
 			})
-			until("builder's start waiting in the queue, and the round's timer", func() bool { return engine.waits("builder") })
+			until("builder's start waiting in the queue, and the round's timer", func() bool { return store.waits("builder") })
 		}
 		cancel()
-		if ended >= 0 {
-			return ended
+		if !ended {
+			if err := <-done; err != nil {
+				t.Errorf("a loop told to end: %v, want none", err)
+			}
 		}
-		return <-done
+		return 0
 	})
 	if hub.Project != "acme" || hub.Session == "" || hub.Launcher == "" || hub.Machine == "" || hub.Since.IsZero() || hub.Seen.IsZero() {
 		t.Errorf("hub's row is %+v, want acme's, its session, launcher and machine named", hub)
 	}
-	engine.mu.Lock()
-	orch := slices.Clone(engine.orch)
-	engine.mu.Unlock()
+	store.mu.Lock()
+	orch := slices.Clone(store.orch)
+	store.mu.Unlock()
 	if len(orch) != 1 || orch[0].Project != "acme" || orch[0].Place != spec.PlaceMachine || orch[0].Machine != hub.Machine ||
 		orch[0].Since.IsZero() || orch[0].Since.After(hub.Since) || orch[0].Protocol != spec.ContractVersion {
-		t.Errorf("the Engine holds the Orchestrator rows %+v, want one: acme on this machine, since the worker's first round", orch)
+		t.Errorf("the Engine holds the Orchestrator rows %+v, want one: acme on this machine, since the loop's first round", orch)
 	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := string(b); !strings.Contains(got, "the Engine was not sent the round's rows") || !strings.Contains(got, "skein-engine does not answer") ||
-		!strings.Contains(got, "the Engine is sent the round's rows again") {
-		t.Errorf("the worker's log does not say the Engine was down, then sent again:\n%s", got)
-	}
+	says(t, "the fleet's log", log.String(), "the Engine was not sent the round's rows", "skein-engine does not answer", "the Engine is sent the round's rows again")
 }

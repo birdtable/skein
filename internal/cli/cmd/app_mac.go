@@ -229,7 +229,8 @@ func (s *appSource) diskRow() tui.MacRow {
 	if d.Free == nil {
 		return tui.MacRow{Name: "Disk", Unread: d.Unread}
 	}
-	return tui.MacRow{Name: "Disk", Text: fmt.Sprintf("%.0f GiB free", float64(*d.Free)/(1<<30))}
+	free := fmt.Sprintf("%.0f GiB free", float64(*d.Free)/(1<<30))
+	return tui.MacRow{Name: "Disk", Text: free, Page: s.diskPage(free)}
 }
 
 // slotsRow is the machine's job slots, from their files, in one line, and its

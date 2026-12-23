@@ -59,7 +59,6 @@ var (
 	Forge    = "forge"    //nolint:gochecknoglobals // hidden: the forge program's shim on an agent's PATH, which counts each call
 	Export   = "export"   //nolint:gochecknoglobals // hidden while the Engine is: a fleet's database written to Parquet
 	Engine   = "engine"   //nolint:gochecknoglobals // the Engine, one per user; the login unit runs skein-engine
-	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own
 	Restart  = "restart"  //nolint:gochecknoglobals // engine restart: the Engine, stopped and started again
 	Log      = "log"      //nolint:gochecknoglobals // log, and engine log: the older name of engine logs
 	Logs     = "logs"     //nolint:gochecknoglobals // engine logs: the end of the Engine's log

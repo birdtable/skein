@@ -103,7 +103,8 @@ script it names must exist, and every asset it lists must be one the release bui
      build and once for rebuild, on hosted runners of their own. Both Linux engines are linked in
      one image, `engine-image`, Ubuntu 24.04's by its digest: on arm64 the `libc.a` of Ubuntu 22.04
      and Debian 12 reaches only the first 4,096 entries of the program's table of addresses, and DuckDB
-     needs more, so a static engine doesn't link there;
+     needs more, so a static engine doesn't link there. Each drain links the arm64 one the same way
+     (`task ci-engine-link`), and says how many entries that table holds;
    - **build:** GoReleaser builds `skein`, joins the engine job's four `skein-engine`s, and
      makes the archives, the Linux packages and `checksums.txt`, and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`

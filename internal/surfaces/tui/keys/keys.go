@@ -26,6 +26,7 @@ const (
 	Steps   Scope = "steps"  // the new-fleet steps: on and back
 	Folder  Scope = "folder" // the step whose folder can be edited
 	Agents  Scope = "agents"
+	Tree    Scope = "tree"    // one fleet's agents by who leads whom: ← and → fold and show a team
 	Finds   Scope = "finds"   // a screen that opens the filter over every fleet's agents
 	Typing  Scope = "typing"  // a filter while it is open, over every fleet or on the Start screen: text goes to it, so it takes no letter key
 	Edits   Scope = "edits"   // a folder being edited: text goes to it, and it takes only keys that move and delete
@@ -72,23 +73,28 @@ type Binding struct {
 	Foot   bool
 }
 
-// The keys that open and leave, as bubbletea names them.
+// The keys bound in several scopes, as bubbletea names them, and the words two of
+// them share.
 const (
 	enter = "enter"
 	esc   = "esc"
 	back  = "back"
+	left  = "left"
+	right = "right"
+	ctrlC = "ctrl+c"
+	quit  = "quit"
 )
 
 // Table is every key of every screen, in the order the help overlay lists them.
 func Table() []Binding {
 	return []Binding{
-		{Keys: []string{"q", "ctrl+c"}, Scope: All, Action: Quit, Help: "quit", Foot: true},
+		{Keys: []string{"q", ctrlC}, Scope: All, Action: Quit, Help: quit, Foot: true},
 		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help", Foot: true},
 		{Keys: []string{enter}, Scope: Move, Action: Open, Help: "open"},
 		{Keys: []string{"j", "down"}, Scope: Rows, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Rows, Action: Up, Help: "move up"},
-		{Keys: []string{"h", "left"}, Scope: Tabs, Action: Left, Help: "the tab before"},
-		{Keys: []string{"l", "right"}, Scope: Tabs, Action: Right, Help: "the tab after"},
+		{Keys: []string{"h", left}, Scope: Tabs, Action: Left, Help: "the tab before"},
+		{Keys: []string{"l", right}, Scope: Tabs, Action: Right, Help: "the tab after"},
 		{Keys: []string{esc}, Scope: Fleet, Action: Back, Help: "fleets"},
 		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this computer"},
 		{Keys: []string{"n"}, Scope: Makes, Action: NewFleet, Help: "new fleet"},
@@ -97,13 +103,16 @@ func Table() []Binding {
 		{Keys: []string{esc}, Scope: Steps, Action: Back, Help: back},
 		{Keys: []string{enter}, Scope: Edits, Action: Open, Help: "keep the folder"},
 		{Keys: []string{esc}, Scope: Edits, Action: CloseFind, Help: "leave it as it was"},
-		{Keys: []string{"left"}, Scope: Edits, Action: Left, Help: "a letter left"},
-		{Keys: []string{"right"}, Scope: Edits, Action: Right, Help: "a letter right"},
+		{Keys: []string{left}, Scope: Edits, Action: Left, Help: "a letter left"},
+		{Keys: []string{right}, Scope: Edits, Action: Right, Help: "a letter right"},
 		{Keys: []string{"home", "ctrl+a"}, Scope: Edits, Action: Home, Help: "the start"},
 		{Keys: []string{"end", "ctrl+e"}, Scope: Edits, Action: End, Help: "the end"},
 		{Keys: []string{"backspace"}, Scope: Edits, Action: Backspace, Help: "delete a letter"},
 		{Keys: []string{"ctrl+u"}, Scope: Edits, Action: Clear, Help: "delete all before the cursor"},
-		{Keys: []string{"ctrl+c"}, Scope: Edits, Action: Quit, Help: "quit"},
+		{Keys: []string{ctrlC}, Scope: Edits, Action: Quit, Help: quit},
+		{Keys: []string{"h", left}, Scope: Tree, Action: Left, Help: "fold its team"},
+		{Keys: []string{"l", right}, Scope: Tree, Action: Right, Help: "show its team"},
+		{Keys: []string{esc}, Scope: Tree, Action: Back, Help: back},
 		{Keys: []string{enter}, Scope: Chooses, Action: Open, Help: "do the selected row"},
 		{Keys: []string{esc}, Scope: Chosen, Action: Back, Help: back},
 		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find an agent"},
@@ -113,7 +122,7 @@ func Table() []Binding {
 		{Keys: []string{"up", "ctrl+p"}, Scope: Typing, Action: Up, Help: "previous agent"},
 		{Keys: []string{"backspace"}, Scope: Typing, Action: Backspace, Help: "delete a letter"},
 		{Keys: []string{"ctrl+u"}, Scope: Typing, Action: Clear, Help: "delete all"},
-		{Keys: []string{"ctrl+c"}, Scope: Typing, Action: Quit, Help: "quit"},
+		{Keys: []string{ctrlC}, Scope: Typing, Action: Quit, Help: quit},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
 		// last, after the keys of the screen the help is opened on; ? closes it
@@ -177,7 +186,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, OpenMac, Find, CloseFind, Backspace, NewFleet, Next, Edit:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, OpenMac, Find, CloseFind, Backspace, NewFleet, Next, Edit, Home, End, Clear:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))

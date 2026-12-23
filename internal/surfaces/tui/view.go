@@ -51,6 +51,9 @@ func (m *Model) View() string {
 	if m.screen == ScreenStart {
 		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
 	}
+	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenAgents {
+		title, edge, rows = f.Name+" › Agents", m.treeEdge(f), m.treeRows()
+	}
 	if m.screen == ScreenStarting {
 		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)
 	}
@@ -113,10 +116,14 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
 		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
 	case len(m.world.Fleets) == 0 && len(m.madeRows()) > 0:
-		return append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true})
+		rows = append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true})
+		if m.offersNew() {
+			rows = append(rows, m.newRow())
+		}
+		return rows
 	case len(m.world.Fleets) == 0:
-		if m.maker != nil {
-			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. n makes one.", Dim: true})
+		if m.offersNew() {
+			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}, m.newRow())
 		}
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
 	}
@@ -127,7 +134,15 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	for i, f := range m.world.Fleets {
 		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: m.engineRow()+len(m.world.Needs)+i == m.sel})
 	}
+	if m.offersNew() {
+		rows = append(rows, m.newRow())
+	}
 	return rows
+}
+
+// newRow is the row that makes a new fleet.
+func (m *Model) newRow() widgets.PanelRow {
+	return widgets.PanelRow{Text: "+ New fleet …", Sel: m.onNew()}
 }
 
 // unreadForEngine is whether no fleet was read and the row that starts the
@@ -245,6 +260,8 @@ func (m *Model) typed() string {
 		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
+	case m.onNew():
+		return "skein init"
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
 	case m.screen == ScreenStarting:
@@ -261,11 +278,13 @@ func (m *Model) typed() string {
 		if f, ok := m.world.find(m.fleet); ok && f.Here {
 			return "skein start " + m.picked()
 		}
-		return "skein start " + m.picked() + " --project " + m.fleet
+		return "skein start " + m.picked() + " --fleet " + m.fleet
+	case m.screen == ScreenAgents:
+		return "skein status --tree --fleet " + m.fleet
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
-		return "skein status --project " + m.fleet
+		return "skein status --fleet " + m.fleet
 	case ok:
-		return "skein status --project " + f.Name
+		return "skein status --fleet " + f.Name
 	}
 	return "skein projects"
 }
@@ -325,6 +344,8 @@ func (m *Model) barKeys() []widgets.Key {
 		if m.stop.typing {
 			return out // q and ? are text
 		}
+	case m.screen == ScreenAgents:
+		out = append(append(out, m.treeKeys()...), find)
 	case m.screen == ScreenFleet:
 		out = append(append(out, m.fleetKeys()...), find)
 	case len(m.world.Fleets) > 0:
@@ -339,6 +360,8 @@ func (m *Model) barKeys() []widgets.Key {
 	default:
 		if m.canStartEngine() {
 			out = append(out, widgets.Key{Cap: "↵", Words: names.Start})
+		} else if m.onNew() {
+			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 		}
 		if m.maker != nil {
 			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})

@@ -66,7 +66,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: loop.PartOf(rep.hooksUnread, besideContexts(rep.Unread))}
 	for _, a := range named {
 		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
-			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince})
+			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince, Busy: a.busy})
 	}
 	return out
 }

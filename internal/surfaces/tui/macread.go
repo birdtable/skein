@@ -32,6 +32,7 @@ func (m *Model) macStartsOn() string {
 // startToRead opens the page of the row on and starts the Engine to read it.
 func (m *Model) startToRead(on string) tea.Cmd {
 	m.macPage, m.macTop, m.macPick = on, 0, ""
+	delete(m.macSlow, on)
 	m.engine = engineStart{doing: true, reads: on}
 	return m.runEngine(engineMsg{reads: on}, engineLine())
 }

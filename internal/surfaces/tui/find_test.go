@@ -55,7 +55,7 @@ func TestFindFiltersEveryFleetsAgents(t *testing.T) {
 
 	_, built := open("/", "B", "u", "i")
 	rows := strings.Join(strings.Fields(built), " ")
-	for _, want := range []string{"builder-1 tidy", "builder-1 acme", "builder-2 acme", "/ Bui▏", "$ skein status --project acme"} {
+	for _, want := range []string{"builder-1 tidy", "builder-1 acme", "builder-2 acme", "/ Bui▏", "$ skein status --fleet acme"} {
 		if !strings.Contains(rows, want) {
 			t.Errorf("the filter for Bui lacks %q:\n%s", want, built)
 		}

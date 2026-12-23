@@ -62,7 +62,7 @@ func self() string {
 // askerName is how a command line is named to the Engine: its program and
 // its command's words, never a flag or an argument's value, since a command
 // line is where text a person typed travels. "skein status", "skein hook
-// claude pretooluse", "skein engine worker".
+// claude pretooluse", "skein engine start".
 func askerName(args []string) string {
 	if len(args) == 0 {
 		return ""

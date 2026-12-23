@@ -1,0 +1,3 @@
+body: |-
+  - The commands the app shows and runs name the fleet with `--fleet`, as in `skein status --fleet acme`.
+time: 2026-12-23T07:30:00Z

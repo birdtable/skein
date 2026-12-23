@@ -340,11 +340,7 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 	// answers root itself (cmd.Hook). hook floor is a person's, and reads the
 	// roster --file names as every other command does.
 	root.PersistentPreRunE = func(c *cobra.Command, args []string) error {
-		// The Engine's workers keep go-console's stop, their context ended by
-		// the stop's signal the Engine sends: a worker ends its rounds.
-		if c.Name() != names.Worker || c.Parent() == nil || c.Parent().Name() != names.Engine {
-			keepInterrupt()
-		}
+		keepInterrupt()
 		for p := c; p != nil; p = p.Parent() {
 			if p.Parent() == root && p.Name() == names.Hook && c.Name() != names.Floor {
 				if is(c, flagDryRun) {

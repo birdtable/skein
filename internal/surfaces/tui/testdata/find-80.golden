@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↵  open   esc  back                             $ skein status --project acme
+  ↵  open   esc  back                               $ skein status --fleet acme

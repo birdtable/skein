@@ -36,7 +36,7 @@ const budgetRuns = 3
 // fleet's 40.
 const budgetFewAgents = 10
 
-// The Engine's budget run: a real skein-engine and the worker it starts,
+// The Engine's budget run: a real skein-engine and the worker inside it,
 // on the made-up fleet's database written through the store's own writer
 // (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
 // warms up, serves each command budgetRuns times (a status, a send and an
@@ -102,10 +102,8 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 }
 
 // budgetFleet is a size's fleet up: the fleet's database from cache, a
-// machine whose roster names its agents, and the Engine owning it. Where
-// profiles names a folder, the worker writes its allocation profile there
-// as each round ends (SKEIN_WORKER_PROFILE).
-func budgetFleet(t *testing.T, cache string, s perf.FleetDB, profiles string) (context.Context, engineclient.Client, map[string]string, string) {
+// machine whose roster names its agents, and the Engine owning it.
+func budgetFleet(t *testing.T, cache string, s perf.FleetDB) (context.Context, engineclient.Client, map[string]string, string) {
 	t.Helper()
 	// building the fleet's database and its ledger is a cache step, not the run: it has its own
 	// time, since the epic's sizes take longer than the run's ten minutes on a hosted runner
@@ -123,9 +121,6 @@ func budgetFleet(t *testing.T, cache string, s perf.FleetDB, profiles string) (c
 	}
 	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
-	if profiles != "" {
-		env["SKEIN_WORKER_PROFILE"] = profiles
-	}
 	roster := budgetRoster(t, dir, env, run, s.Agents)
 	fleetDB := filepath.Join(env["XDG_STATE_HOME"], "skein", perf.Project, "fleet.duckdb")
 	if err := copyFile(db, fleetDB); err != nil {
@@ -154,7 +149,7 @@ func budgetFleet(t *testing.T, cache string, s perf.FleetDB, profiles string) (c
 // budgetRun is one size's run: the fleet up, and the costs read.
 func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	t.Helper()
-	ctx, client, env, roster := budgetFleet(t, cache, s, "")
+	ctx, client, env, roster := budgetFleet(t, cache, s)
 	warm := workerRounds(ctx, t, client, time.Time{}) // the cold start's round, which a steady round is not
 	mark := warm[len(warm)-1].At
 
@@ -194,28 +189,8 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
 		c.Counts[perf.Processes] += float64(r.Children) / float64(len(rounds))
 	}
-	if heap, ok := workerHeap(ctx, t, client); ok {
-		c.Counts[perf.HeapInuse] = heap
-	}
 	out.Costs = append([]perf.Cost{c}, out.Costs...)
 	return out
-}
-
-// workerHeap is the fleet's worker's Go heap in use, as it last told the
-// Engine, once its rounds ran: what its window of the day's events keeps,
-// and what its next collection frees. false where no worker told one.
-func workerHeap(ctx context.Context, t *testing.T, client engineclient.Client) (float64, bool) {
-	t.Helper()
-	own, err := client.OwnRun(ctx)
-	if err != nil {
-		t.Fatalf("the Engine's own run: %v", err)
-	}
-	for _, p := range own.Processes {
-		if p.Fleet == perf.Project && p.GoHeapInuse != nil {
-			return float64(*p.GoHeapInuse), true
-		}
-	}
-	return 0, false
 }
 
 // budgetRepos is how many repos the roster's agents work in: the
@@ -416,8 +391,7 @@ func applied(ctx context.Context, t *testing.T, client engineclient.Client, m sp
 }
 
 // workerServed waits, within ctx, for the n last commands named command
-// the Engine's worker served after since, which ride on the memory it
-// tells every engine.MemoryEvery, and returns them.
+// the Engine's worker served after since, and returns them.
 func workerServed(ctx context.Context, t *testing.T, client engineclient.Client, command string, since time.Time, n int) []spec.EngineRound {
 	t.Helper()
 	for {
@@ -508,8 +482,7 @@ func costDelta(t *testing.T, before, after spec.EngineCost) spent {
 }
 
 // workerRounds waits, within ctx, for a round the Engine's worker measured
-// after since, which ride on the memory it tells every engine.MemoryEvery,
-// and returns every one after since it told.
+// after since, and returns every one after since it lists.
 func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time) []spec.EngineRound {
 	t.Helper()
 	for {

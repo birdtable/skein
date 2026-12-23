@@ -19,7 +19,8 @@ import (
 // tool event (q.After's kinds) came, and a session with tool events but none
 // of q.Kinds has a row with no kind, so a wait the list still holds can be set
 // against the work done since. It holds the session's last event of q.Turns
-// too, and the background tasks that event said still run.
+// too, and the background tasks that event said still run. A session start a
+// compaction made is none of its events (notCompaction).
 //
 // It is answered from the hook state the writer keeps (keptHooks) where that
 // holds the whole of q, and read from the rows where it does not: an ask
@@ -34,6 +35,11 @@ func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) ([]spec.Las
 	}
 	return w.readLastHooks(ctx, q)
 }
+
+// notCompaction holds a read of hook events to all but the session start a
+// compaction makes, in mid-turn as at the prompt: it starts and ends no
+// turn, so the event before it still says where the session is.
+const notCompaction = "NOT (kind = '" + spec.SpoolSessionStart + "' AND coalesce(fields->>'source', '') = '" + spec.SourceCompact + "')"
 
 // readLastHooks is LastHooks read from the rows.
 func (w *Writer) readLastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec.LastHook, err error) {
@@ -60,7 +66,7 @@ func (w *Writer) readLastHooks(ctx context.Context, q spec.LastHooksAsk) (out []
 	//nolint:gosec // only placeholders and fixed column names are joined in; every value is bound
 	rows, err := w.s.db.QueryContext(ctx, `WITH h AS (
 			SELECT id, "at", session_id, agent, kind, fields::VARCHAR AS fields FROM events
-			WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND "at" <= ? AND `+narrowed+`),
+			WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND "at" <= ? AND `+notCompaction+` AND `+narrowed+`),
 		l AS (SELECT * FROM h WHERE `+kinds+`
 			QUALIFY row_number() OVER (PARTITION BY session_id ORDER BY "at" DESC, id DESC) = 1),
 		t AS (SELECT session_id, arg_max(agent, "at") AS agent, max("at") AS "at" FROM h WHERE `+tools+` GROUP BY session_id),

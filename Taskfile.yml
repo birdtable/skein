@@ -1005,6 +1005,23 @@ tasks:
         go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
         -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
 
+  # What the engine's table of addresses (the GOT) holds, against what the libraries it was linked
+  # from reach: run where release-engine linked it, since it reads that C compiler's own libraries.
+  engine-table:
+    desc: The entries of a Linux skein-engine's table of addresses (TARGET=linux_arm64), red at 80% of what a library it links reaches
+    requires: {vars: [TARGET]}
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    vars:
+      DUCKDB: {sh: 'go list -m -f "{{"{{.Dir}}"}}" go.duckdb.org/libduckdb/{{.TARGET | replace "_" "-"}}'}
+      LIBC: {sh: 'dirname "$(gcc -print-file-name=libc.a)"'}
+      LIBGCC: {sh: 'dirname "$(gcc -print-file-name=libgcc.a)"'}
+    cmds:
+      - '.tools/engine/{{.TARGET}}/skein-engine --version'
+      - >-
+        {{.G}} engine-table .tools/engine/{{.TARGET}}/skein-engine {{.LIBC}}/libc.a {{.LIBC}}/libm*.a {{.LIBC}}/libresolv.a
+        {{.LIBGCC}}/libstdc++.a {{.LIBGCC}}/libgcc.a {{.LIBGCC}}/libgcc_eh.a {{.DUCKDB}}/*.a
+
   # A candidate: the two programs a release carries, built from this clone and stamped, into one
   # folder (INTO), with no tier and no member, so a fresh clone on any branch builds them. VERSION
   # on the command line is the stamp, else git describe's. Not a release: it publishes nothing,
@@ -1413,6 +1430,22 @@ tasks:
     cmds:
       - '{{.CHILD}} os-files {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge os-files'
+  # The release's own link of the engine, in a drain: birdtable/ci's engine-check.sh, which builds an
+  # engine target as go-release does (go-lib's checkout holds it), in release.yml's image, for the
+  # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.
+  # The script's line is the one the gate's no-script rule lets through (taskfile_test.go).
+  ci-engine-link:
+    desc: test.yml's engine link (a go-lib extra-check, on Linux in CI only) - skein-engine for this runner's arch, linked as the release links it, in release.yml's engine-image, and the size of its table of addresses
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    vars:
+      TASK: go tool -modfile=tools/task.mod task
+    cmds:
+      - >-
+        image=$({{.G}} engine-image .github/workflows/release.yml) || exit 1;
+        env -u GOPROXY TARGET=linux_{{ARCH}} ENGINE_IMAGE="$image"
+        ENGINE_COMMAND='{{.TASK}} release-engine TARGET="$TARGET" && {{.TASK}} engine-table TARGET="$TARGET"'
+        bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"
   ci-licences:
     desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:

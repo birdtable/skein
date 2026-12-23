@@ -65,6 +65,18 @@ func TestFleetsListsWhatNeedsYouOldestFirst(t *testing.T) {
 	}
 }
 
+// ↵ on a need opens its fleet on that need, not on the fleet's oldest.
+//
+// What it costs when this fails: a person picks builder-2's stalled job and the
+// screen has the hub's row selected, so the next ↵ is on another agent.
+func TestEnterOnANeedOpensItsFleetOnThatNeed(t *testing.T) {
+	t.Parallel()
+	f := uitest.Run(uitest.ModelScreen(fleetsModel(threeNeeds())), 80, 24, "down", "down", "enter").Frame
+	if !strings.Contains(tabsLine(f), "[acme") || !strings.Contains(f, "▌› builder-2") || strings.Count(f, "▌›") != 1 {
+		t.Errorf("enter on acme/builder-2's need is not on it in acme:\n%s", f)
+	}
+}
+
 // The selection opens on the oldest need once the counts come, and a person
 // who has moved it keeps the row they are on, whatever is read after.
 //

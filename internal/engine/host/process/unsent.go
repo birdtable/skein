@@ -114,7 +114,7 @@ func (f *Fleets) takeOf(ctx context.Context, fleet string, later bool) {
 func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byte, later bool) error {
 	// A take-in is the Engine's own work, not a use of the fleet, so it never keeps its
 	// database open.
-	rows, err := f.Ledger(door.WithAsker(ctx, door.WorkerAsker), e.Project, true)
+	rows, err := f.Ledger(door.WithAsker(ctx, door.OwnWork), e.Project, true)
 	if err != nil {
 		return err
 	}

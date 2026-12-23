@@ -37,9 +37,6 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	fl.AsRound()
 	fl.roundLines()
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
-	// --log's day log: the Engine runs one worker for a fleet, so its file
-	// has one writer
-	defer WatchLog(fl.WatchLog)()
 	// whether the last round queued a start on memory, which Freed reads
 	// memory only while it did, or on the machine's room, which another fleet's end wakes
 	var onMemory, onRoom atomic.Bool
@@ -126,9 +123,9 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			failing.round(ctx, fl, err)
 			rd.Fail(err)
 			rd.Waits(p.Waits())
-			rd.End()
+			rd.EndIn(ctx)
 		},
-		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, cmp.Or(fl.roundLimit, machineOf(fl.Tree.Machine).Engine.Rounds()), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, cmp.Or(fl.roundLimit, machineOf(fl.Tree.Machine).Engine.Rounds())), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()
 			rd = cost.Start(why)
 			if planted != nil {

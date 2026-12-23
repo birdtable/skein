@@ -28,10 +28,9 @@ const annotationAnswers = "skein.json.answers"
 // why.
 func noAnswer() map[string]string {
 	return map[string]string{
-		names.Config:                      "it prints its help",
-		names.Hook:                        "its stdout is the runtime's",
-		names.Hook + " claude":            "its stdout is the runtime's",
-		names.Engine + " " + names.Worker: "the Engine reads its stdout",
+		names.Config:           "it prints its help",
+		names.Hook:             "its stdout is the runtime's",
+		names.Hook + " claude": "its stdout is the runtime's",
 	}
 }
 

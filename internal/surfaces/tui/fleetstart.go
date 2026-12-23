@@ -32,7 +32,7 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 	up := func(flags ...string) []string {
 		line := append([]string{names.Up}, flags...)
 		if !f.Here { // in the fleet's own folder skein names that fleet already
-			line = append(line, "--project", f.Name)
+			line = append(line, "--fleet", f.Name)
 		}
 		return append(line, flagApply)
 	}

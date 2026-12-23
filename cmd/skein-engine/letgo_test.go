@@ -67,7 +67,7 @@ func TestTheEngineListsAFleetUntilItLetsItGo(t *testing.T) {
 	defer cancel()
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
 	done := make(chan int, 1)
-	go func() { done <- run(ctx, nil, func(k string) string { return env[k] }, said) }()
+	go func() { done <- run(ctx, nil, func(k string) string { return env[k] }, said, noLoop) }()
 	limit := time.After(10 * time.Second)
 	for !strings.Contains(said.String(), "listening at ") {
 		select {

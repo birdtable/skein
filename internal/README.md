@@ -25,7 +25,7 @@ If you're looking for something, start here.
                  doctor prints and the plan blocks with, its readings handed in (G-603)
                  host/, the machine's own faults that take the controls down with them: a
                  failing user lookup and a launchd that does not answer;
-                 agentrows/, the Engine's worker's rows: the fleet's Orchestrator row until
+                 agentrows/, a fleet's loop's rows: the fleet's Orchestrator row until
                  the engine commits it as it is, then each agent's agent_state, what moved
                  sent whole and a running agent's sign of life once a minute, to the socket
                  through spec.EngineRows, keeping only what it last sent;
@@ -201,9 +201,9 @@ same session.
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the
                  systemd user unit on Linux (G-220); cmd/internal/wire wires it in
-    adapters/daylog/   the watch's day log: --log's file through timberjack, its one
-                 importer, a new file at midnight and seven kept, and Streams, which sends the
-                 process's stdout and stderr to it; cmd/internal/wire wires it in as cmd.WatchLog
+    adapters/daylog/   a day log through timberjack, its one importer: a new file at midnight and a
+                 count of days kept. skein-engine writes both: its own streams, through
+                 StreamsKeeping, and each fleet's log, its loop's lines, seven days kept
     adapters/filenotice/   the system's notice that a file or a folder's entries moved, through
                  fsnotify, its one importer; skein-engine waits on it for an unsent event and for
                  its own program replaced, and looks on its own once a minute too
@@ -216,7 +216,7 @@ same session.
                  listens on, is spec.ErrEngineDown, a permission refused or the context's end is
                  not. cmd/internal/wire wires it in, through edges' WrapEngineDoor, WrapEngineRows and
                  WrapEngineReads, as cmd.EngineDoor, which a person's up, start and stop --all
-                 ask, cmd.EngineRows, which the Engine's worker sends its rows through, and
+                 ask, cmd.EngineRows, which a fleet's loop sends its rows through, and
                  cmd.EngineReads, which status reads a fleet's rows through, and, through
                  WrapNotices, cmd.EngineNotices, the spec.Notices a watch round tells once
                  through (AddNotice, PutNotice, OpenNotices), the memory of who was told. Follow is

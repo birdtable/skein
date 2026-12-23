@@ -2,12 +2,12 @@
   Fleets  ╎  acme   shop  [tidy] +1 more
 ╭─ tidy ─────────────────────────────────── nothing running ─╮
 │▌› Start tidy                                               │
-│   $ skein up --project tidy --apply                        │
+│   $ skein up --fleet tidy --apply                          │
 │                                                            │
 │   None of its 3 agents is running.                         │
 │                                                            │
 │   Start one agent …                                        │
-│                                                            │
+│   Agents …   3, by team                                    │
 │                                                            │
 │                                                            │
 │                                                            │

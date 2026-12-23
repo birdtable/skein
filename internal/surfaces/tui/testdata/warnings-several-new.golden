@@ -6,6 +6,7 @@
 │   c                                                                          │
 │                                                                              │
 │▌› Start one agent …                                                          │
+│   Agents …   28, by team                                                     │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -19,6 +20,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
-╰────────────────────────────────────────────── $ skein status --project acme ─╯
-  esc  fleets   ←→  fleet   ↵  start …   /  find   q  quit   ?  help
+╰──────────────────────────────────────────────── $ skein status --fleet acme ─╯
+  esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help

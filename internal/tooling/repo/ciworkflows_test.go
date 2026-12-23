@@ -313,7 +313,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-engine-link", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}
@@ -508,6 +508,30 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 	}
 	if ciKey(jobs["verdict"], "needs") != "[ci]" || !strings.Contains(ciKey(jobs["verdict"], "if"), "always()") {
 		t.Error("test.yml's verdict is skipped, which a required check takes as passed, when the call failed or the run was cancelled")
+	}
+}
+
+// A drain links skein-engine for Linux on arm64 as the release does: on that system's own runner, by
+// the script go-release runs an engine-command with, in the image release.yml names, and counts what
+// its table of addresses holds. It runs for a change to anything that program links, or that builds it.
+//
+// What it costs when this fails: an engine that links nowhere but on amd64 reaches the tag, and the
+// release can't be published, as v0.5.1 could not.
+func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
+	t.Parallel()
+	call := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["ci"], "\n")
+	_, entry, _ := strings.Cut(call, `{"task": "ci-engine-link"`)
+	entry, _, _ = strings.Cut(entry, "}")
+	for _, want := range []string{`"ubuntu-24.04-arm"`, `"go.mod"`, `"go.sum"`, `"Taskfile.yml"`, `"tools/**"`, `"cmd/**"`, `"internal/**"`, `".github/**"`} {
+		if !strings.Contains(entry, want) {
+			t.Errorf("test.yml's ci-engine-link lacks %s", want)
+		}
+	}
+	link := ciTaskBlock(t, "ci-engine-link")
+	for _, want := range []string{"engine-image .github/workflows/release.yml", "release-engine TARGET=", "engine-table TARGET=", "go-lib/engine-check.sh"} {
+		if !strings.Contains(link, want) {
+			t.Errorf("Taskfile.yml's ci-engine-link lacks %q", want)
+		}
 	}
 }
 

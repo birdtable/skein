@@ -1,15 +1,13 @@
 package engine
 
-// What a fleet's worker runs with: its line and its environment.
+// What a fleet's loop runs with: its environment.
 
 import (
 	"context"
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -28,25 +26,11 @@ func Env(home string, environ []string, keys ...string) map[string]string {
 	return env
 }
 
-// WorkerArgs is skein's line for f's worker: engine worker on its roster,
-// applying, logging to log when it is not "", and told where it is the first
-// since the Engine stopped by itself.
-func WorkerArgs(f spec.Fleet, log string) []string {
-	args := []string{names.Engine, names.Worker, "--apply", "--roster", f.File}
-	if log != "" {
-		args = append(args, "--log", log)
-	}
-	if !f.RestedAt.IsZero() {
-		args = append(args, "--rested-at", f.RestedAt.UTC().Format(time.RFC3339Nano))
-	}
-	return args
-}
-
 // agentVar names the agent whose session a process is.
 const agentVar = "SKEIN_AGENT"
 
 // NoAgentEnv is environ with no agent named in it: what the Engine starts is
-// nobody's session, and engine worker refuses an agent.
+// nobody's session.
 func NoAgentEnv(environ []string) []string {
 	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")

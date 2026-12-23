@@ -5,14 +5,12 @@ package acceptance
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/go-testkit"
-	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -30,16 +28,17 @@ import (
 var skeinProgram = testkit.Build("cmd/skein") //nolint:gochecknoglobals // clitest's build, by the same key
 
 // installedEngine is skein-engine copied into a folder of t's own, as a
-// release lays it out, with worker beside it as skein: the program the
-// Engine runs as each fleet's worker. worker nil is the skein the tests run.
-func installedEngine(t *testing.T, worker func(folder string)) string {
+// release lays it out, with skein beside it: the program the Engine runs as
+// Skein Web and names for the hooks of the agents it starts. skein writes
+// that program into the folder; nil is the skein the tests run.
+func installedEngine(t *testing.T, skein func(folder string)) string {
 	t.Helper()
 	folder := isolate.TempDir(t)
 	engine := enginetest.Program.Install(t, folder, "skein-engine")
-	if worker == nil {
+	if skein == nil {
 		skeinProgram.Install(t, folder, "skein")
 	} else {
-		worker(folder)
+		skein(folder)
 	}
 	return engine
 }
@@ -74,16 +73,14 @@ func engineAnswering(ctx context.Context, t *testing.T, engine, dir string, env 
 // The whole way an agent's state takes, with nothing faked on it but tmux
 // and claude: a person's up --apply starts builder in its one round, their
 // up --apply --watch hands the fleet to the running skein-engine, the
-// Engine runs the fleet's worker, the skein beside it, whose round reads
-// builder running and sends its row over the socket, with the fleet's
-// Orchestrator row, this machine, before it, and the Engine's one writer
-// commits both into the fleet's database, where they are read once the
+// Engine runs the fleet's worker inside itself, whose round reads builder
+// running and puts its row, with the fleet's Orchestrator row, this machine,
+// before it, and the Engine's one writer commits both into the fleet's database, where they are read once the
 // Engine has stopped.
 //
 // What it costs when this fails: every piece passes its own test, and the
 // fleet's database still holds no agent, or no Orchestrator, because one
-// hand-over between the worker, the client, the socket and the writer is
-// not made.
+// hand-over between the worker and the writer is not made.
 func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
@@ -152,67 +149,4 @@ func orchestratedHere(t *testing.T, db *store.Writer, machine string) {
 	if err != nil || !ok || o.Place != spec.PlaceMachine || o.Machine != machine || o.Since.IsZero() || o.Protocol <= 0 || o.HandedFrom != "" {
 		t.Errorf("tidy's Orchestrator: %+v, recorded %v, %v; want this machine, %s, since the worker's first round, speaking a protocol", o, ok, err, machine)
 	}
-}
-
-// One fleet's worker that keeps ending ends no other, on the built
-// skein-engine: of two fleets a person hands it, the worker of one ends 1 at each
-// start and is run again, while the other's, started once, runs on, and
-// the Engine answers throughout and stops with 0. The loops inside the Engine
-// have their own case (engineloops_test.go).
-//
-// What it costs when this fails: one project's broken roster or crashing
-// round takes every other project on the machine down with it.
-func TestOneFleetsEndingWorkerLeavesTheOthersRunning(t *testing.T) {
-	t.Parallel()
-	_, env, _ := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t) // the Engine's socket, held to a socket path's length
-	engineBesideSkein(t, env)                                                                // which up looks for before it hands a fleet over
-	env[loopsEnv] = "worker"
-	starts := isolate.TempDir(t)
-	fleets := []struct{ name, dir string }{{"crashes", isolate.TempDir(t)}, {"steady", isolate.TempDir(t)}}
-	crashed, ran := filepath.Join(starts, "crashes"), filepath.Join(starts, "steady")
-	engine := installedEngine(t, func(folder string) {
-		fake.Program(t, folder, "skein",
-			fake.When("*engine web*", fake.Sleep(10*time.Minute)), // Skein Web, which is no fleet's worker
-			fake.When("*--roster "+filepath.Join(fleets[0].dir, "skein.toml")+"*", fake.AppendFile(crashed, "start\n"), fake.Exit(1)),
-			fake.AppendFile(ran, "start\n"), fake.Sleep(10*time.Minute))
-	})
-	service := func() func() { return enginetest.AsServiceOf(t, engine, starts, env) }
-	service() // a command's, until a login service's takes its place
-	in := func(dir string) func(args ...string) clitest.Result {
-		return func(args ...string) clitest.Result {
-			t.Helper()
-			return clitest.RunIn(t, dir, env, args...)
-		}
-	}
-	for _, f := range fleets {
-		for _, args := range [][]string{{"init", "--project", f.name, "--repo", "me/" + f.name, "--apply"}, {"setup", "--apply"}} {
-			if r := in(f.dir)(args...); r.Code != 0 {
-				t.Fatalf("%s: %v: exit %d:\n%s", f.name, args, r.Code, r.Out())
-			}
-		}
-	}
-	for _, f := range fleets {
-		handedOver(t, f.name, env, in(f.dir), service)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
-	lines := func(f string) int {
-		b, _ := os.ReadFile(f)
-		return strings.Count(string(b), "\n")
-	}
-	for lines(crashed) < 3 {
-		select {
-		case <-ctx.Done():
-			t.Fatalf("the ending worker ran %d times in 2 minutes, want 3:\n%s", lines(crashed), enginetest.Output(env))
-		case <-time.After(200 * time.Millisecond):
-		}
-	}
-	if err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Up(ctx); err != nil {
-		t.Errorf("the Engine, with one worker ending: %v", err)
-	}
-	if n := lines(ran); n != 1 {
-		t.Errorf("the steady fleet's worker started %d times while the other ended, want once:\n%s", n, enginetest.Output(env))
-	}
-	enginetest.Stop(t, env)
 }

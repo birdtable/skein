@@ -82,7 +82,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
-		if m.screen == ScreenStart || m.screen == ScreenStarting {
+		if m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
 			return tea.Batch(m.read(true), m.readRoster())
 		}
 		return tea.Batch(m.read(true), m.readSince())
@@ -96,6 +96,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.seeRoster(msg.roster)
 	case macMsg:
 		return m.seeMac(msg)
+	case slowMsg:
+		m.macSlow[msg.page] = slowRead{lines: msg.lines}
 	case macTickMsg:
 		return m.readMac(msg.opening)
 	case stopReadMsg:
@@ -154,10 +156,14 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 		m.help = false
 	case keys.Down, keys.Up:
 		m.move(a)
-	case keys.Left:
-		m.tab(-1)
-	case keys.Right:
-		m.tab(1)
+	case keys.Left, keys.Right:
+		if m.screen == ScreenAgents {
+			m.foldTeam(a == keys.Left)
+		} else if a == keys.Left {
+			m.tab(-1)
+		} else {
+			m.tab(1)
+		}
 	case keys.Open:
 		return m.open()
 	case keys.Back:
@@ -194,13 +200,15 @@ func (m *Model) move(a keys.Action) {
 		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
 	case ScreenMac:
 		m.moveMac(a)
+	case ScreenAgents:
+		m.moveAgent(a)
 	case ScreenStop:
 		m.stop.sel = keys.Selection{Row: m.stop.sel}.Move(a, m.stopRows(), 1).Row
 	case ScreenNewFleet:
 	}
 }
 
-// open is ↵: on Fleets the selected row's fleet, or This computer for a need
+// open is ↵: on Fleets the selected row's fleet, on the need itself for a need, or This computer for a need
 // of no fleet; on an overview the screen its selected action opens; on Start it
 // starts the agent picked, and where a guard holds that, what the row says.
 func (m *Model) open() tea.Cmd {
@@ -209,8 +217,14 @@ func (m *Model) open() tea.Cmd {
 		if m.onEngine() {
 			return m.startEngine()
 		}
+		if m.onNew() {
+			m.openNewFleet()
+			return nil
+		}
 		if f, ok := m.selected(); ok {
+			on := m.selKey()
 			m.openFleet(f.Name)
+			m.actOnNeed(on)
 		} else if len(m.picks()) > 0 {
 			return m.openMac()
 		}
@@ -220,7 +234,11 @@ func (m *Model) open() tea.Cmd {
 		}
 		if to, ok := m.opens(); ok && to == ScreenStart {
 			return m.openStart(m.fleet)
+		} else if ok && to == ScreenAgents {
+			return m.openAgents(m.fleet)
 		}
+	case ScreenAgents:
+		return m.startFromTree()
 	case ScreenStart:
 		if m.canAct() {
 			return m.ask(m.picked())
@@ -253,6 +271,7 @@ func (m *Model) openOnMac() tea.Cmd {
 	}
 	if on := m.macPageOn(); on != "" {
 		m.macPage, m.macTop, m.macPick = on, 0, ""
+		return m.readSlow()
 	} else if on := m.macStartsOn(); on != "" {
 		return m.startToRead(on)
 	}

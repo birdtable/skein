@@ -2,11 +2,15 @@ package tui
 
 // A pick is one row of Fleets that a person can select: a need, by its index
 // in the world's needs, or a fleet, by its index in its fleets; the other is
-// -1, and both are for the row that starts the Engine.
-type pick struct{ need, fleet int }
+// -1, and both are for the row that starts the Engine and, where makes is set,
+// the one that makes a new fleet.
+type pick struct {
+	need, fleet int
+	makes       bool
+}
 
 // picks is Fleets' rows that select, in order: the Engine's start while it is
-// down, what needs you, then the fleets.
+// down, what needs you, the fleets, then the new fleet.
 func (m *Model) picks() []pick {
 	out := make([]pick, 0, 1+len(m.world.Needs)+len(m.world.Fleets))
 	if m.engineRow() == 1 {
@@ -18,7 +22,22 @@ func (m *Model) picks() []pick {
 	for i := range m.world.Fleets {
 		out = append(out, pick{need: -1, fleet: i})
 	}
+	if m.offersNew() {
+		out = append(out, pick{need: -1, fleet: -1, makes: true})
+	}
 	return out
+}
+
+// offersNew is whether Fleets has the row that makes a new fleet: under the
+// fleets it lists, or where it has read that there are none.
+func (m *Model) offersNew() bool {
+	return m.maker != nil && m.world.Unread == "" && (len(m.world.Fleets) > 0 || m.world.Counted || m.src == nil)
+}
+
+// onNew is whether that row is selected.
+func (m *Model) onNew() bool {
+	ps := m.picks()
+	return m.screen == ScreenFleets && m.sel < len(ps) && ps[m.sel].makes
 }
 
 // keyOf is p by name, so a selection outlives a reading that moves it.
@@ -28,6 +47,8 @@ func (m *Model) keyOf(p pick) string {
 		return m.world.Needs[p.need].key()
 	case p.fleet >= 0:
 		return "fleet " + m.world.Fleets[p.fleet].Name
+	case p.makes:
+		return "new"
 	}
 	return "engine"
 }
