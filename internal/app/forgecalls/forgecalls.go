@@ -93,15 +93,21 @@ var ErrNoCLI = errors.New("this skein wired no forge program to run")
 // being on no PATH but a session's skein started, and an agent's call past
 // its share is refused: each is 1, said on Warn, and a guard.decision line
 // where who is counted. A read the program can keep runs with [forge] cache.
+// A call that asks the forge nothing runs as it is: neither counted nor
+// refused.
 func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 	if d.CLI == nil {
 		return 127, ErrNoCLI
+	}
+	call := d.CLI.Of(args)
+	if call.Local {
+		return d.CLI.Run(ctx, args)
 	}
 	rule := Rule{}
 	if d.Rule != nil {
 		rule = *d.Rule
 	}
-	call, counted := d.CLI.Of(args), who.Agent != "" && who.Project != ""
+	counted := who.Agent != "" && who.Project != ""
 	if counted && rule.Unread != nil {
 		d.warnf("skein: this agent's share of the forge is not checked: %v\n", rule.Unread)
 	}

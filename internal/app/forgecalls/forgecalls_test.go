@@ -20,10 +20,11 @@ type fakeCLI struct {
 	code  int
 	ran   [][]string
 	watch bool
+	local bool
 }
 
 func (f *fakeCLI) Of([]string) spec.ForgeCall {
-	return spec.ForgeCall{API: spec.ForgeREST, Watch: f.watch}
+	return spec.ForgeCall{API: spec.ForgeREST, Watch: f.watch, Local: f.local}
 }
 
 func (f *fakeCLI) Link(string) error { return nil }
@@ -121,6 +122,27 @@ func TestAWatchIsRefusedForEveryCaller(t *testing.T) {
 	}
 	if strings.Count(warn.String(), "refused") != 2 {
 		t.Errorf("stderr = %q, want each refusal said", warn.String())
+	}
+}
+
+// TestACallThatAsksTheForgeNothingIsNeverCountedOrRefused: a token or
+// credential read runs for an agent past its share, and leaves no line.
+//
+// What it costs when this fails: an agent past its share loses its
+// sign-in, gh auth token answering empty.
+func TestACallThatAsksTheForgeNothingIsNeverCountedOrRefused(t *testing.T) {
+	t.Parallel()
+	cli := &fakeCLI{local: true}
+	var warn bytes.Buffer
+	d := forgecalls.Deps{CLI: cli, Warn: &warn, Rule: &forgecalls.Rule{Share: 1},
+		Append: func(_ context.Context, _ paths.Dirs, e spec.SpoolEvent) error {
+			t.Errorf("a line was written: %+v", e)
+			return nil
+		},
+		Calls: events{err: errors.New("the count was read")}}
+	code, err := forgecalls.Run(context.Background(), d, forgecalls.Caller{Project: "acme", Agent: "builder-2"}, []string{"auth", "token"})
+	if err != nil || code != 0 || len(cli.ran) != 1 || warn.Len() != 0 {
+		t.Errorf("Run = %d, %v, ran %d, stderr %q; want it run and nothing said", code, err, len(cli.ran), warn.String())
 	}
 }
 

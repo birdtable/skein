@@ -1,0 +1,3 @@
+body: |-
+  - An agent past its share of GitHub calls keeps its sign-in: `gh auth token`, the git credential helper, `gh config`, `alias`, `completion`, `help`, `version` and any `--help` or `--version` ask GitHub nothing, so they are no longer counted or refused.
+time: 2026-12-23T09:30:00.000000+01:00
