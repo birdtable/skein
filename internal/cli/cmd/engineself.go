@@ -198,8 +198,7 @@ func stopLoose(ctx context.Context, d paths.Dirs, installed bool) int {
 	if installed || EngineDoor == nil || d.State == "" {
 		return 0
 	}
-	door := EngineDoor(d.State)
-	owned, err := door.Fleets(ctx)
+	door, owned, _, err := runningEngine(ctx, d.State)
 	if err != nil {
 		return 0 // none answers, so none holds the lock
 	}

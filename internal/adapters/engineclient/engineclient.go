@@ -16,6 +16,7 @@ package engineclient
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,6 +64,7 @@ type Client struct {
 	where   func() (string, error)
 	dial    LocalDialer
 	timeout time.Duration // Timeout where 0
+	speaks  int           // the door number it speaks, spec.DoorVersion where 0
 }
 
 var (
@@ -73,6 +75,16 @@ var (
 
 // At is the client of the engine whose state folder is state.
 func At(state string) spec.EngineDoor { return AtSocket(state) }
+
+// AtDoor is At speaking door number door, the running Engine's own where it
+// is of another release, for a person's stop of it: Up, Fleets, Apply and
+// Applied say one thing at every number since the first Engine took a stop.
+// No other call is asked through it.
+func AtDoor(state string, door int) spec.EngineDoor {
+	c := AtSocket(state)
+	c.speaks = door
+	return c
+}
 
 // AtSocket is the Client of the engine whose state folder is state, for
 // the calls of both its ports: each call reads the socket's path from the
@@ -194,7 +206,7 @@ func (c Client) Up(ctx context.Context) error {
 	if err := c.call(ctx, http.MethodGet, spec.EngineUpPath, nil, &up); err != nil {
 		return err
 	}
-	return contract(up.Contract)
+	return c.contract(up.Contract)
 }
 
 // Fleets is every fleet the engine owns.
@@ -203,7 +215,7 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 	if err := c.call(ctx, http.MethodGet, spec.EngineFleetsPath, nil, &out); err != nil {
 		return spec.EngineFleets{}, err
 	}
-	return out, contract(out.Contract)
+	return out, c.contract(out.Contract)
 }
 
 // OwnRun is the Engine's own run: since when it runs, who started it and
@@ -542,12 +554,27 @@ func dialErr(addr string, err error) error {
 
 // contract refuses an answer of another door number than this binary's, as
 // the engine refuses a request of one: this binary is the caller.
-func contract(got int) error {
-	if got != spec.DoorVersion {
-		return doorMismatch(reasons.DoorMismatch(strconv.Itoa(got), strconv.Itoa(spec.DoorVersion)))
+func contract(got int) error { return Client{}.contract(got) }
+
+// door is the door number c speaks.
+func (c Client) door() int { return cmp.Or(c.speaks, spec.DoorVersion) }
+
+// contract refuses an answer of another door number than c speaks.
+func (c Client) contract(got int) error {
+	if got != c.door() {
+		return anotherDoor{doorMismatch: doorMismatch(reasons.DoorMismatch(strconv.Itoa(got), strconv.Itoa(c.door()))), engine: got}
 	}
 	return nil
 }
+
+// anotherDoor is a doorMismatch by the Engine's own answer, which gave its
+// number (spec.EngineSpeaks).
+type anotherDoor struct {
+	doorMismatch
+	engine int
+}
+
+func (a anotherDoor) EngineSpeaks() int { return a.engine }
 
 // mismatched is whether the engine refused a message for its door number.
 func mismatched(resp *http.Response, r spec.EngineRefusal) bool {

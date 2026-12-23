@@ -56,7 +56,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 		sayResumed(ctx, d, "would resume")
 		return dryRan("nothing started")
 	}
-	return startEngine(ctx, d, door, label, runs)
+	return startEngine(ctx, d, door, label, runs, func() string { return "" })
 }
 
 // engineInstalled is the Engine's unit and its job: no label where no
@@ -81,13 +81,13 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 
 // startEngine starts the unit label unless it runs, or with no label the
 // program beside skein (bringUp), waits for the Engine's socket and lists
-// what it resumes.
-func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool) int {
+// what it resumes. now is what its last line adds of the release that runs.
+func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool, now func() string) int {
 	if label == "" {
 		if err := BringUp(ctx, d, door); err != nil {
 			return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%v", err)))
 		}
-		return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
+		return ui.End(ui.Done("the Engine is up" + now() + sayResumed(ctx, d, "resumed")))
 	}
 	if !runs {
 		if err := launchd().Start(ctx, label); err != nil {
@@ -97,7 +97,7 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 	if err := door.Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err)))
 	}
-	return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
+	return ui.End(ui.Done("the Engine is up" + now() + sayResumed(ctx, d, "resumed")))
 }
 
 // sayResumed is a line for each fleet on the Engine's list, with its
