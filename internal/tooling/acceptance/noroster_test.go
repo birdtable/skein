@@ -74,11 +74,7 @@ func TestNoRosterNamedReadsTheFlagsTheEnvironmentTheFolderThenTheOneProject(t *t
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := clitest.RunIn(t, more, env, "fleet", "init", "--name", "more", "--repo", "me/more", "--apply"); r.Code != 0 {
-		t.Fatalf("init more: exit %d:\n%s", r.Code, r.Out())
-	}
-	tidyFile, moreFile := filepath.Join(dir, "skein.toml"), filepath.Join(more, "skein.toml")
-	enginetest.Register(t, env, "tidy", tidyFile)
+	moreFile := filepath.Join(more, "skein.toml")
 	// plan says the project it read in its first line
 	planned := func(in string, vars map[string]string, args ...string) string {
 		t.Helper()
@@ -96,7 +92,9 @@ func TestNoRosterNamedReadsTheFlagsTheEnvironmentTheFolderThenTheOneProject(t *t
 	if got := planned(away, nil); got != "tidy" {
 		t.Errorf("the one registered project: plan read %s", got)
 	}
-	enginetest.Register(t, env, "more", moreFile)
+	if r := clitest.RunIn(t, more, env, "fleet", "init", "--name", "more", "--repo", "me/more", "--apply"); r.Code != 0 {
+		t.Fatalf("init more: exit %d:\n%s", r.Code, r.Out())
+	}
 	for _, c := range []struct {
 		why  string
 		vars map[string]string

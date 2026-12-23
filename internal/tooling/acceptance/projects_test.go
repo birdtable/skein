@@ -32,6 +32,10 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
+	// init registered the fleet; forgotten, it is a second machine's clone
+	if r := from("fleet", "remove", "tidy", "--yes"); r.Code != 0 {
+		t.Fatalf("forget after init: exit %d:\n%s", r.Code, r.Out())
+	}
 	if r := from("fleet", "init", dir, "--dry-run"); !strings.Contains(r.Out(), "would register") {
 		t.Errorf("dry add: exit %d:\n%s", r.Code, r.Out())
 	}

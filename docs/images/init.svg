@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="487" viewBox="0 0 760 487" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein fleet init">
-<rect x="0.5" y="0.5" width="759" height="486" rx="10" fill="#ffffff" stroke="#edebe7"/>
-<path d="M0 10a10 10 0 0 1 10-10h740a10 10 0 0 1 10 10v24H0z" fill="#edebe7"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="870" height="550" viewBox="0 0 870 550" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein fleet init">
+<rect x="0.5" y="0.5" width="869" height="549" rx="10" fill="#ffffff" stroke="#edebe7"/>
+<path d="M0 10a10 10 0 0 1 10-10h850a10 10 0 0 1 10 10v24H0z" fill="#edebe7"/>
 <circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
-<text x="380" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein fleet init</text>
+<text x="435" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein fleet init</text>
 <text x="22.00" y="64" fill="#6b7078">$</text>
 <text x="38.86 47.29 55.72 64.15 72.58" y="64" fill="#1e1e1e">skein</text>
 <text x="89.44 97.87 106.30 114.73 123.16" y="64" fill="#1e1e1e">fleet</text>
@@ -90,9 +90,32 @@
 <text x="207.46 215.89 224.32" y="421" fill="#1e1e1e">the</text>
 <text x="241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62" y="421" fill="#1e1e1e">machine&#39;s</text>
 <text x="325.48 333.91 342.34 350.77 359.20 367.63 376.06 384.49" y="421" fill="#1e1e1e">database</text>
-<text x="38.86 47.29 55.72 64.15" y="463" fill="#15803d">done</text>
-<text x="131.59 140.02 148.45" y="463" fill="#1e1e1e">dry</text>
-<text x="165.31 173.74 182.17 190.60" y="463" fill="#1e1e1e">run,</text>
-<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="463" fill="#1e1e1e">nothing</text>
-<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="463" fill="#1e1e1e">written</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="442" fill="#1e1e1e">floor</text>
+<text x="165.31 173.74 182.17 190.60 199.03" y="442" fill="#6b7078">skein</text>
+<text x="215.89 224.32 232.75 241.18 249.61" y="442" fill="#6b7078">would</text>
+<text x="266.47 274.90 283.33 291.76 300.19" y="442" fill="#6b7078">write</text>
+<text x="317.05 325.48 333.91" y="442" fill="#6b7078">the</text>
+<text x="350.77 359.20 367.63" y="442" fill="#6b7078">151</text>
+<text x="384.49 392.92 401.35 409.78 418.21" y="442" fill="#6b7078">bytes</text>
+<text x="435.07 443.50 451.93 460.36 468.79" y="442" fill="#6b7078">skein</text>
+<text x="485.65 494.08 502.51 510.94 519.37 527.80" y="442" fill="#6b7078">doctor</text>
+<text x="544.66 553.09 561.52 569.95 578.38 586.81" y="442" fill="#6b7078">prints</text>
+<text x="603.67 612.10" y="442" fill="#6b7078">to</text>
+<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20" y="463" fill="#6b7078">/etc/claude-code/managed-settings.json;</text>
+<text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50 451.93 460.36 468.79 477.22 485.65" y="463" fill="#6b7078">machine.toml&#39;s</text>
+<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09" y="463" fill="#6b7078">[floor]</text>
+<text x="569.95 578.38 586.81 595.24 603.67" y="463" fill="#6b7078">write</text>
+<text x="620.53" y="463" fill="#6b7078">=</text>
+<text x="637.39 645.82 654.25 662.68" y="463" fill="#6b7078">true</text>
+<text x="679.54 687.97 696.40 704.83" y="463" fill="#6b7078">lets</text>
+<text x="721.69 730.12 738.55 746.98 755.41" y="463" fill="#6b7078">skein</text>
+<text x="772.27 780.70 789.13 797.56 805.99" y="463" fill="#6b7078">fleet</text>
+<text x="38.86 47.29 55.72 64.15" y="484" fill="#6b7078">init</text>
+<text x="81.01 89.44 97.87 106.30 114.73" y="484" fill="#6b7078">write</text>
+<text x="131.59 140.02" y="484" fill="#6b7078">it</text>
+<text x="38.86 47.29 55.72 64.15" y="526" fill="#15803d">done</text>
+<text x="131.59 140.02 148.45" y="526" fill="#1e1e1e">dry</text>
+<text x="165.31 173.74 182.17 190.60" y="526" fill="#1e1e1e">run,</text>
+<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="526" fill="#1e1e1e">nothing</text>
+<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="526" fill="#1e1e1e">written</text>
 </svg>
