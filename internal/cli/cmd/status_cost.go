@@ -32,10 +32,10 @@ func markWorkerCost(ctx context.Context, state, fleet string, r *StatusReport) {
 			if r.Cost != nil {
 				r.Cost.Shared = p.Role == spec.ProcessLoop
 			}
-			return
+			break
 		}
 	}
-	switch k, err := heldKeeping(ctx, state, fleet); { // no worker of it runs
+	switch k, err := heldKeeping(ctx, state, fleet); { // asked whatever is listed: a held fleet's loop keeps its last rounds there
 	case err != nil:
 		r.Unread = append(r.Unread, "whether the fleet's worker is held: "+err.Error())
 	case k != nil:

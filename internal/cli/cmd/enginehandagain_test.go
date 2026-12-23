@@ -63,14 +63,16 @@ func TestUpWatchHandsAHeldFleetOverAgain(t *testing.T) {
 	}
 }
 
-// Status says a fleet's worker is held, since when and what starts it, where
-// no worker of it runs; nothing of it where one does or another fleet's is
-// held; and unread where it could not be read.
+// Status says a fleet's worker is held, since when and what starts it, also
+// where the Engine still lists the fleet's loop, whose last rounds it keeps;
+// nothing of it where the worker is kept or another fleet's is held; and
+// unread where it could not be read.
 //
 // What it costs when this fails: status shows the agents of a fleet that no
 // round looks after, and nobody knows.
 func TestStatusSaysTheFleetsWorkerIsHeld(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineLooks
 	ks := []spec.Keeping{{Fleet: "acme", State: spec.KeepingHeld, Since: time.Date(2026, 12, 22, 13, 2, 0, 0, time.UTC), Ends: 5}}
+	loop := spec.EngineOwnRun{Processes: []spec.EngineProcess{{Role: spec.ProcessLoop, PID: 1, Fleet: "acme"}}}
 	for _, c := range []struct {
 		name, fleet  string
 		looks        engineLooks
@@ -78,7 +80,8 @@ func TestStatusSaysTheFleetsWorkerIsHeld(t *testing.T) { //nolint:paralleltest /
 	}{
 		{name: "held", fleet: "acme", looks: engineLooks{ks: ks}, line: "the fleet's worker is held since 2026-12-22T13:02:00Z, after it ended 5 times, so no round runs: skein up --apply --watch starts it again; the Engine's log says why it ended"},
 		{name: "another's", fleet: "tidy", looks: engineLooks{ks: ks}},
-		{name: "it runs", fleet: "acme", looks: engineLooks{ks: ks, run: spec.EngineOwnRun{Processes: []spec.EngineProcess{{Role: spec.ProcessChild, PID: 2, Fleet: "acme"}}}}},
+		{name: "held, its loop's rounds listed still", fleet: "acme", looks: engineLooks{ks: ks, run: loop}, line: "the fleet's worker is held since 2026-12-22T13:02:00Z, after it ended 5 times, so no round runs: skein up --apply --watch starts it again; the Engine's log says why it ended"},
+		{name: "it runs", fleet: "acme", looks: engineLooks{ks: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, run: loop}},
 		{name: "unread", fleet: "acme", looks: engineLooks{kerr: errors.New("no answer in 1 s")}, unread: "whether the fleet's worker is held: no answer in 1 s"},
 	} {
 		swap(t, &EngineLooks, func(string) spec.EngineLook { return c.looks })
