@@ -209,6 +209,14 @@ func (m *Model) openFleet(name string) {
 	m.screen, m.fleet, m.act, m.engine.told, m.openedRuns = ScreenFleet, name, 0, "", false
 }
 
+// actOnNeed puts the overview's selection on the need key names, where it
+// lists it: a fleet with two opens on the one a person chose.
+func (m *Model) actOnNeed(key string) {
+	if at := slices.IndexFunc(m.world.needsOf(m.fleet), func(n Need) bool { return n.key() == key }); at >= 0 {
+		m.act, m.placed = m.topRow()+at, true
+	}
+}
+
 // back is Fleets, the selection on the fleet that was on show; from a page of
 // This computer it is This computer, on the row that opened it.
 func (m *Model) back() {
