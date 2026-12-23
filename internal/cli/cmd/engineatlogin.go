@@ -5,7 +5,12 @@ package cmd
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
+	"path/filepath"
+
+	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -23,6 +28,35 @@ func startsAtLogin(ctx context.Context) (bool, error) {
 	}
 	job, err := l.State(ctx, l.EngineLabel())
 	return job.Enabled, err
+}
+
+// offFile is where a disable is kept on macOS, which removes the unit's
+// file with it: setup and up run with the Engine down, so it is a file and
+// not the Engine's row.
+func offFile(d paths.Dirs) string { return filepath.Join(d.State, "engine-start-at-login-off") }
+
+// heldOff is whether a person turned start at login off where only skein's
+// file says so.
+func heldOff(d paths.Dirs) bool {
+	if l := launchd(); l == nil || l.Manager() != spec.ManagerLaunchd {
+		return false
+	}
+	_, err := os.Stat(offFile(d))
+	return !errors.Is(err, fs.ErrNotExist) // one that can't be read is not turned back on
+}
+
+// keepOff writes the file heldOff reads, or with on removes it.
+func keepOff(d paths.Dirs, on bool) error {
+	if on {
+		if err := os.Remove(offFile(d)); !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if err := os.MkdirAll(d.State, 0o700); err != nil {
+		return err
+	}
+	return write.File(offFile(d), []byte("skein engine disable\n"), write.Mode(0o600))
 }
 
 // atLoginLine is whether start at login is on, as skein engine says it.
@@ -68,7 +102,9 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read whether %s starts at login: %v%s", label, err, noSession()))
 	}
-	if job.Enabled == on {
+	// a disable with no unit is still kept, so up and setup install none at login
+	unkept := l.Manager() == spec.ManagerLaunchd && heldOff(d) == on
+	if job.Enabled == on && !unkept {
 		return ui.End(ui.Done("start at login is already " + word))
 	}
 	var unit spec.ServiceUnit
@@ -78,9 +114,6 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 		}
 	}
 	con.Change("%s %s  start at login %s; it starts and stops nothing now", verb, label, word)
-	if !on && l.Manager() == spec.ManagerLaunchd {
-		con.Info("%s", con.Note("on macOS this is not kept yet: after your next login, the next skein setup or skein up --watch turns start at login on again"))
-	}
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing changed", applyLine(names.Expand(names.Tool+" engine "+verb+" --apply"))))
 	}
@@ -89,6 +122,9 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 		err = l.Enable(ctx, unit)
 	} else {
 		err = l.Disable(ctx, label)
+	}
+	if err == nil && l.Manager() == spec.ManagerLaunchd {
+		err = keepOff(d, on)
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("start at login was not changed: %v", err))

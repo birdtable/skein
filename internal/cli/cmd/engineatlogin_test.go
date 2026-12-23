@@ -12,8 +12,8 @@ import (
 
 // engine enable and disable change whether the unit starts at login, and
 // start and stop nothing: as asked already is done, a dry run writes
-// nothing, and an agent is refused. On macOS, disable says up and setup
-// turn it on again.
+// nothing, and an agent is refused. On macOS a disable is kept in
+// the state folder, and enable removes it.
 //
 // What it costs when this fails: a person who turns start at login on or
 // off finds the Engine started or stopped under their agents, or nothing
@@ -32,7 +32,8 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 		{name: "enable", on: true, say: "start at login is on", wrote: "enable"},
 		{name: "enable, on already", on: true, enabled: true, say: "already on"},
 		{name: "disable", enabled: true, manager: spec.ManagerSystemd, say: "start at login is off", wrote: "disable"},
-		{name: "disable on macOS", enabled: true, manager: spec.ManagerLaunchd, say: "turns start at login on again", wrote: "disable"},
+		{name: "disable on macOS", enabled: true, manager: spec.ManagerLaunchd, say: "start at login is off", wrote: "disable"},
+		{name: "disable on macOS, no unit", manager: spec.ManagerLaunchd, say: "start at login is off", wrote: "disable"},
 		{name: "disable, off already", say: "already off"},
 		{name: "an agent", who: "hub", on: true, code: ending.Code(ending.Refused), say: "hub is an agent"},
 	} {
@@ -45,8 +46,48 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 			dryRun(t, c.dry)
 			d := paths.Dirs{State: t.TempDir(), Config: t.TempDir()}
 			out, code := capture(t, func() int { return engineAtLogin(t.Context(), d, c.who, c.on) })
+			if kept := c.manager == spec.ManagerLaunchd; heldOff(d) != kept {
+				t.Errorf("kept off: %t, want %t", !kept, kept)
+			}
 			if code != c.code || unit.starts != 0 || unit.wrote != c.wrote || !strings.Contains(out, c.say) {
 				t.Errorf("exit %d, %d starts, wrote %q; want %d, none, %q, saying %q:\n%s", code, unit.starts, unit.wrote, c.code, c.wrote, c.say, out)
+			}
+		})
+	}
+}
+
+// On macOS, up and setup leave what a disable kept off: with no unit's
+// file they install and turn it off again, a running Engine is left alone,
+// and enable forgets the choice.
+//
+// What it costs when this fails: after a login the next up turns start at
+// login on again.
+func TestAMacDisableIsKept(t *testing.T) { //nolint:paralleltest // serial: it swaps launchd
+	for _, c := range []struct { //nolint:paralleltest // serial, as the test
+		name      string
+		pid       int
+		installed bool
+		wrote     string
+	}{
+		{name: "after a login", wrote: "install disable"},
+		{name: "loaded and running", installed: true, pid: 7},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			job := spec.ServiceJob{Installed: c.installed, PID: c.pid}
+			unit := &fakeEngineUnit{job: job, differs: true, manager: spec.ManagerLaunchd}
+			engineHere(t, &fakeDoor{err: spec.ErrEngineDown}, unit)
+			d := paths.Dirs{State: t.TempDir()}
+			if err := keepOff(d, false); err != nil {
+				t.Fatal(err)
+			}
+			out, code := capture(t, func() int {
+				return runDisabled(t.Context(), d, "/box/unit", spec.ServiceUnit{Label: unit.EngineLabel()}, job, false)
+			})
+			if code != 0 || unit.starts != 0 || unit.wrote != c.wrote {
+				t.Errorf("exit %d, %d starts, wrote %q; want 0, none, %q:\n%s", code, unit.starts, unit.wrote, c.wrote, out)
+			}
+			if err := keepOff(d, true); err != nil || heldOff(d) {
+				t.Errorf("after enable: held %t, %v", heldOff(d), err)
 			}
 		})
 	}

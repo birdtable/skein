@@ -342,8 +342,9 @@ Engine stays up. Windows has no login unit, so there it always may stop.
 **Start at login.** `skein engine disable --apply` stops the Engine starting at login, and `skein
 engine enable --apply` turns it back on. Neither starts or stops it now. On Linux `setup` and `up
 --watch` leave a disabled unit disabled, and start it when they need the Engine, writing it again
-first where it differs. On macOS disable removes the unit's file, and for now, after your next
-login, the next `setup` or `up --watch` turns start at login on again.
+first where it differs.
+On macOS disable removes the unit's file, so skein keeps your choice in its state folder until you
+enable it again.
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it

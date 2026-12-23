@@ -61,7 +61,11 @@ func runDisabled(ctx context.Context, d paths.Dirs, path string, unit spec.Servi
 	l, label := launchd(), unit.Label
 	con.Info("%s", con.Note(label+" does not start at login, and is left so"))
 	differs := job.Path != path || !l.UnitHolds(path, l.Unit(unit))
-	if job.PID != 0 && (!differs || keep && leftRunning(l, label, path, unit, job)) {
+	held := heldOff(d) // on macOS what runs is left alone, its file gone
+	if job.PID != 0 && (held || !differs || keep && leftRunning(l, label, path, unit, job)) {
+		return 0
+	}
+	if held && !job.Installed && EngineDoor != nil && EngineDoor(d.State).Up(ctx) == nil {
 		return 0
 	}
 	if !differs {
@@ -125,7 +129,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) 
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
 	}
-	if job.Installed && !job.Enabled {
+	if job.Installed && !job.Enabled || heldOff(d) {
 		return runDisabled(ctx, d, path, unit, job, keep)
 	}
 	if keep && leftRunning(l, label, path, unit, job) {
