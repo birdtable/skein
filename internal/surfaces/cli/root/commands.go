@@ -5,7 +5,6 @@ package root
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -1274,18 +1273,6 @@ func engineVerb(use, short, ask string, run func(context.Context, paths.Dirs) in
 			return withDirs(func(d paths.Dirs) int { return run(c.Context(), d) })
 		},
 	}, ask)
-}
-
-// personsOnly refuses a process of the Engine's own to an agent, saying
-// what was not done: the other engine commands refuse in their own words.
-func personsOnly(not string) func(*cobra.Command, []string) error {
-	return func(*cobra.Command, []string) error {
-		who := os.Getenv("SKEIN_AGENT") //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
-		if who == "" {
-			return nil
-		}
-		return exitErr(ending.As(ending.Refused, ui.End(ui.Refused(not+": "+who+" is an agent, and the engine commands are a person's"))))
-	}
 }
 
 // engineCmd is the Engine, one per user on the machine; a person needs it
