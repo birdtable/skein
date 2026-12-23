@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -55,10 +54,8 @@ func Init(ctx context.Context, o InitOptions) int {
 	if err != nil {
 		return ending.As(kind, ui.Die("%v", err))
 	}
-	if e, ok, err := registry.Lookup(d, t.Formation.Project); err == nil && ok { //nolint:contextcheck // the registry bounds its own wait on the Engine
-		if err := nameTaken(e, rosterPath(t.Formation)); err != nil {
-			return ui.End(ui.Refused(err.Error()))
-		}
+	if err := nameFree(d, t.Formation.Project, rosterPath(t.Formation)); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
+		return ui.End(ui.Refused(err.Error()))
 	}
 	con.Change("write %s  %s", formation.FileName, p.What)
 	con.Change("write %s", filepath.FromSlash(p.Runlog))

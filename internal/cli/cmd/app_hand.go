@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -23,8 +24,11 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
@@ -63,20 +67,35 @@ func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
 	return appHand{s: s, run: run, open: s.openAgents}
 }
 
-// makerFor is what the app makes a new fleet with, for a person whose home is
-// home, its machine steps run by skein's own fleet init: none under --dry-run,
-// since a new fleet is files written.
-func makerFor(home string, run ranSelf) tui.FleetMaker {
+// makerFor is what the app makes a new fleet with, for a person whose folders
+// are d: a name another fleet here has is refused before a write, and so is
+// one that could not be read, since the app starts no Engine. Its machine steps are run by skein's own fleet init. None under --dry-run, since a new fleet is files written.
+func makerFor(d paths.Dirs, run ranSelf) tui.FleetMaker {
 	if ui.Run.DryRun {
 		return nil
 	}
-	return initfleet.Maker{Home: home, Ready: func(ctx context.Context, roster string) error {
+	return initfleet.Maker{Home: d.Home, Free: func(name, roster string) error { return freeInApp(d, name, roster) }, Ready: func(ctx context.Context, roster string) error {
 		did := appHand{run: run}.Run(ctx, names.Argv(names.Init, roster))
 		if !did.OK {
 			return errors.New(did.Says)
 		}
 		return nil
 	}}
+}
+
+// freeInApp is nameFree for the app: it reads the registry and starts no
+// Engine, whose lines would be printed over the screen.
+func freeInApp(d paths.Dirs, name, roster string) error {
+	e, ok, err := registry.Lookup(d, name)
+	switch {
+	case errors.Is(err, spec.ErrEngineDown):
+		return fmt.Errorf("the Engine is down, so whether another fleet here is called %s is not known: run %s first", name, names.Tool+" "+names.EngineStart)
+	case err != nil:
+		return fmt.Errorf("whether another fleet here is called %s could not be read: %w", name, err)
+	case ok:
+		return nameTaken(e, roster)
+	}
+	return nil
 }
 
 // asAsked is args with the --quiet the app itself was given, before any --.

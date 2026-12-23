@@ -744,8 +744,8 @@ every Claude session on the machine, so skein writes it only on a machine whose
 write = true    # fleet init and fleet start write the managed file; missing or false writes nothing
 ```
 
-Without the key `skein fleet init` says what it would write and where, and a person installs the
-file as admin. With it, `skein fleet init` writes the file where you can already write its
+Without the key `skein fleet init`, and the dry run of `skein fleet start`, say what skein would
+write and where, and a person installs the file as admin. With it, `skein fleet init` writes the file where you can already write its
 folder, and so does a person's `skein fleet start` while it is missing or differs. Where
 you can't, neither writes anything: each names the path and leaves it to a person with admin
 rights. skein never asks for sudo and never changes a folder's rights.

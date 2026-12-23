@@ -25,6 +25,10 @@ var (
 type Maker struct {
 	// Home is what a leading ~ in a typed folder stands for.
 	Home string
+	// Free is why the fleet whose roster is at the path given can't take the
+	// name: another fleet here has it, or that could not be read. Asked before
+	// anything is written; nil asks nothing.
+	Free func(name, roster string) error
 	// Ready makes this machine ready for the fleet whose roster is at the
 	// path given, as skein fleet init does in its folder.
 	Ready func(ctx context.Context, roster string) error
@@ -105,6 +109,9 @@ func (m Maker) plan(dir string, team int) (Plan, error) {
 			return p, errName
 		case FailDir, FailRead, FailTeam:
 		}
+	}
+	if err == nil && m.Free != nil {
+		err = m.Free(ProjectOf(p.Dir), p.Toml)
 	}
 	return p, err
 }

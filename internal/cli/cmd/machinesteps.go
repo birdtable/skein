@@ -40,27 +40,51 @@ func readyMachine(d paths.Dirs, t *config.Tree) ([]string, error) {
 }
 
 // readyForStart is readyMachine for a person's fleet start, which also takes
-// away the fleet's own watch unit from before the Engine. What a person has
-// left to do stops no start, so it is said and the start goes on.
+// away the fleet's own watch unit from before the Engine: once the fleet is
+// registered, since the unit is found by the fleet's name and a name another
+// fleet has is refused there. What a person has left to do stops no start, so
+// it is said and the start goes on.
 func readyForStart(ctx context.Context, fl *crew) error {
-	dropOldUnit(ctx, fl.Roster.Project)
 	if err := ensurePlugin(fl.Dirs); err != nil {
 		return fmt.Errorf("could not write skein's plugin: %w", err)
 	}
 	if err := registerFor(fl.Dirs, fl.Roster); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
 		return fmt.Errorf("could not register %s: %w", fl.Roster.Project, err)
 	}
+	dropOldUnit(ctx, fl.Roster.Project)
 	f := plan.RosterFloor(fl.Tree, floorSystem(), writesFloor(fl.Dirs))
-	if f == nil || !f.Writes { // unasked for, it is init's and doctor's to say
+	if f == nil || !f.Writes && !con.DryRun() { // it writes none, and init, doctor and a dry run say so: not each start
 		return nil
 	}
 	sayYours(floorSteps(f))
 	return nil
 }
 
+// nameFree is nil where the fleet at file may take the name project, asked
+// before anything is written: another fleet's name is refused, and so is one
+// the registry could not be read for (R5). A dry run with the Engine down
+// goes on, and its register line says the registry was not read.
+func nameFree(d paths.Dirs, project, file string) error {
+	look := registry.LookupToWrite
+	if con.DryRun() {
+		look = registry.Lookup
+	}
+	e, ok, err := look(d, project)
+	switch {
+	case err != nil && con.DryRun() && errors.Is(err, spec.ErrEngineDown):
+		return nil
+	case err != nil:
+		return fmt.Errorf("nothing is written: whether another fleet here is called %s could not be read: %w", project, err)
+	case ok:
+		return nameTaken(e, file)
+	}
+	return nil
+}
+
 // registerFor puts f's project in the machine's registry, which the
 // hook reads it through, so a session skein starts is briefed: a Change, so
-// a dry run says it would, and says a refusal the real run would make.
+// a dry run says it would, and says a refusal the real run would make. The
+// name is always the one f's own file holds.
 func registerFor(d paths.Dirs, f *formation.Formation) error {
 	abs, unread := rosterPath(f), ""
 	switch e, ok, err := registry.Lookup(d, f.Project); {
@@ -97,8 +121,8 @@ func nameTaken(e registry.Entry, file string) error {
 
 // dropOldUnit removes project's own watch unit from before the Engine, whose
 // rounds the Engine's worker makes now: the unit runs a command skein no
-// longer has at every login. Only a unit that runs skein is one, and a
-// failure is said and stops no start.
+// longer has at every login. Only a unit that runs skein is one, one that
+// can't be read is left, and a failure is said and stops no start.
 func dropOldUnit(ctx context.Context, project string) {
 	if !launchdHere {
 		return
@@ -109,12 +133,16 @@ func dropOldUnit(ctx context.Context, project string) {
 	if err != nil || label == l.EngineLabel() || !slices.Contains(units, label) {
 		return // no unit is found there, and doctor says what it can't read
 	}
+	program := ""
 	path, err := l.UnitFile(label)
+	if err == nil {
+		program, err = l.UnitProgram(path)
+	}
 	if err != nil {
+		con.Info("%s", con.Attn(label+" is left as it is: what it runs could not be read: "+err.Error()))
 		return
 	}
-	program, err := l.UnitProgram(path)
-	if name := strings.TrimSuffix(filepath.Base(program), ".exe"); err != nil || name != names.Tool {
+	if strings.TrimSuffix(filepath.Base(program), ".exe") != names.Tool {
 		return
 	}
 	con.Change("remove %s  %s's own unit from before the Engine, which does its work now", label, project)
