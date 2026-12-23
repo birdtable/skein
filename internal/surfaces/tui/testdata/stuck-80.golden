@@ -1,6 +1,6 @@
  :● skein  v0.5.0
-  Fleets  ╎ [acme]  shop   tidy   docs
-╭─ acme ──────────────────────────────────────────────── 6 running · 3 queued ─╮
+  Fleets  │ [acme] +3
+╭─ Overview ──────────────────────────────────────────── 6 running · 3 queued ─╮
 │   Queued agents won't start by themselves: skein stopped trying after acme's │
 │   loop failed 5 times. Its Engine log says why.                              │
 │▌› Start acme                                                                 │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ←→  fleet   ↑↓  move   ↵  start   /  find   q  quit   ?  help
+  esc  fleets   ←→  fleet   ↵  start   /  find   q  quit

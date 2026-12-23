@@ -40,7 +40,7 @@ func (m *Model) View() string {
 	}
 	title, edge, rows := fleetsTab, m.world.total(), m.fleetRows()
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
-		title, edge, rows = f.Name, m.world.edge(f), m.fleetOverview(f)
+		title, edge, rows = "Overview", m.world.edge(f), m.fleetOverview(f)
 	}
 	if m.screen == ScreenMac {
 		title, edge, rows = m.macPanel()

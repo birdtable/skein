@@ -43,9 +43,6 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 // fleetKeys is an overview's own keys.
 func (m *Model) fleetKeys() []widgets.Key {
 	out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, {Cap: "←→", Words: "fleet", Least: true}}
-	if m.acts() > 1 {
-		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
-	}
 	if m.canStartEngine() {
 		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
 	} else if _, ok := m.opens(); ok {

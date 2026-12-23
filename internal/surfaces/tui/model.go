@@ -199,36 +199,33 @@ func (m *Model) on() string {
 	return fleetsTab
 }
 
-// tabs is the tab bar's tabs, with as many of the quiet fleets as have room
-// beside the others, and how many are folded away.
+// tabs is the tab bar's tabs and how many fleets are left out of it. Where they
+// don't fit, those that are neither first nor lit go too, the last one first.
 func (m *Model) tabs() ([]widgets.Tab, int) {
-	for quiet := len(m.world.Fleets); quiet > 0; quiet-- {
-		tabs, more := m.world.tabs(m.on(), quiet)
-		if widgets.TabsWidth(m.look, tabs, more) <= m.width {
-			return tabs, more
+	tabs, more := m.world.tabs(m.on())
+	for i := len(tabs) - 1; i > 1 && widgets.TabsWidth(m.look, tabs, more) > m.width; i-- {
+		if !tabs[i].On {
+			tabs, more = slices.Delete(tabs, i, i+1), more+1
 		}
 	}
-	return m.world.tabs(m.on(), 0)
+	return tabs, more
 }
 
-// tab moves to the tab by steps from the one lit, held at either end: the
-// first is Fleets, and a fleet's tab opens its overview. Past the last, where
-// fleets are folded to "+N more", it is Fleets, which lists them.
+// tab moves by steps from the fleet on show, held at either end: Fleets is
+// first, then every fleet in the order it lists them, on the tab bar or not.
 func (m *Model) tab(by int) {
-	tabs, more := m.tabs()
 	at := 0
-	for i, t := range tabs {
-		if t.On {
-			at = i
+	for i, f := range m.world.Fleets {
+		if f.Name == m.on() {
+			at = i + 1
 		}
 	}
-	folded := at+by >= len(tabs) && more > 0
-	at = min(max(at+by, 0), len(tabs)-1)
-	if at == 0 || folded {
+	at = min(max(at+by, 0), len(m.world.Fleets))
+	if at == 0 {
 		m.back()
 		return
 	}
-	m.openFleet(tabs[at].Name)
+	m.openFleet(m.world.Fleets[at-1].Name)
 }
 
 // openFleet is name's overview, on its first row: the Engine's
@@ -326,9 +323,7 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.maker != nil {
 		out = append(out, keys.Makes)
 	}
-	if len(m.world.Fleets) > 0 {
-		out = append(out, keys.Finds)
-	}
+	out = append(out, keys.Finds)
 	if len(m.picks()) > 0 {
 		out = append(out, keys.Move, keys.Rows)
 	}

@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ This computer › Engine ────────────────────────────────── up since 12:11 ─╮
+│ Running since 12:11, started by fleet start, v0.5.                         │
+│                                                                            │
+│▌› Fleets …         acme · shop's queue stopped at 13:02                    │
+│   Start at login   off · stops by itself once nothing needs it             │
+│   Events waiting   none · last down 26 min, 11:45 to 12:11                 │
+│   Skein Web        http://127.0.0.1:7420                                   │
+│                                                                            │
+│   Its log …                                                                │
+│   Restart          comes back by itself, in a few seconds                  │
+│   Stop …           asks first                                              │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  open   q  quit                     $ skein engine

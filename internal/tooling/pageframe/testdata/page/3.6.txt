@@ -1,0 +1,3 @@
+skein-hook: refused (engine_down). skein's Engine isn't running, so this
+tool call is refused and nothing ran. Retrying won't help until it's
+started: tell your lead. A person starts it with: skein engine start

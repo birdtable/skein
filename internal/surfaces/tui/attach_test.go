@@ -108,7 +108,7 @@ func TestANeedOpensItsAgentsScreen(t *testing.T) {
 	m := fleetsModel(w).Reading(t.Context(), nil).Opening(&oneAgent{}).Acting(h)
 	s := uitest.ModelScreen(m)
 	uitest.Run(s, 100, 24, "down")
-	has(t, m.View(), "▌› shop/lead", "$ skein agent show lead --fleet shop")
+	has(t, m.View(), "▌› shop/lead", "$ skein fleet")
 	if cmd := pressed(m); m.Screen() != ScreenAgent || m.Fleet() != "shop" || m.one.name != "lead" || cmd == nil || len(h.entered) != 0 {
 		t.Fatalf("↵ on shop/lead's need opens %v on %q of %q", m.Screen(), m.one.name, m.Fleet())
 	}

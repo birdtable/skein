@@ -1,5 +1,5 @@
  :● skein  
-  Fleets  ╎  acme 
+  Fleets  │  +1
 ╭─ This computer › Data ───────────────────────────────────── nothing running ─╮
 │   Started the Engine to read this.                                           │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  back   q  quit   ?  help
+  esc  back   q  quit

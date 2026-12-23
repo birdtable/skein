@@ -1,6 +1,6 @@
  :● skein  v0.5.0
-  Fleets  ╎  acme   shop  [tidy] +1 more
-╭─ tidy ─────────────────────────────────── nothing running ─╮
+  Fleets  │  acme  2  [tidy] +2
+╭─ Overview ─────────────────────────────── nothing running ─╮
 │▌› Start tidy                                               │
 │   $ skein fleet start --fleet tidy                         │
 │                                                            │
@@ -21,4 +21,4 @@
 │                                                            │
 │                                                            │
 ╰────────────────────────────────────────────────────────────╯
-  esc  fleets   ↑↓  move   /  find   q  quit   ?  help
+  esc  fleets   ←→  fleet   /  find   q  quit

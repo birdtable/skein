@@ -89,7 +89,7 @@ const (
 func Table() []Binding {
 	return []Binding{
 		{Keys: []string{"q", ctrlC}, Scope: All, Action: Quit, Help: quit, Foot: true},
-		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help", Foot: true},
+		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help"},
 		{Keys: []string{enter}, Scope: Move, Action: Open, Help: "open"},
 		{Keys: []string{"j", "down"}, Scope: Rows, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Rows, Action: Up, Help: "move up"},

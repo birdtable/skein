@@ -29,7 +29,7 @@ func (m *Model) panelFoot(rows []widgets.PanelRow) string {
 // fleet's status, an agent's start, this computer's checks, or the fleets
 // skein knows.
 func (m *Model) typed() string {
-	switch f, ok := m.selected(); {
+	switch {
 	case m.help:
 		return "" // the help is no screen of its own
 	case m.finding:
@@ -42,9 +42,9 @@ func (m *Model) typed() string {
 		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
-	case m.onNew(), m.onAdd():
-		return initLine
-	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
+	case m.screen == ScreenFleets:
+		return "skein " + names.Fleet // it prints what the screen lists
+	case m.screen == ScreenMac:
 		return "skein doctor"
 	case m.screen == ScreenStarting:
 		if lines := m.runLines(); len(lines) > 0 {
@@ -67,12 +67,8 @@ func (m *Model) typed() string {
 		return m.needTyped()
 	case m.screen == ScreenAgent:
 		return m.agentTyped()
-	case m.screen == ScreenFleet, m.screen == ScreenStart:
-		return "skein fleet show --fleet " + m.fleet
-	case ok:
-		return "skein fleet show --fleet " + f.Name
 	}
-	return "skein fleet list"
+	return "skein fleet show --fleet " + m.fleet
 }
 
 // typedRows are lines as a person types them, on one row where they fit and a

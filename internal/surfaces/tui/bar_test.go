@@ -10,7 +10,7 @@ import (
 )
 
 // The key bar gives up the typed command before any key but the movement ones:
-// at 80 columns with fleets listed it names the new fleet and this computer, and
+// at 80 columns with fleets listed it names the new fleet, and
 // at 62 a fleet's overview keeps its way back.
 //
 // What it costs when this fails: a person at a common width is shown a command to
@@ -29,9 +29,9 @@ func TestTheKeyBarKeepsItsKeysOverTheCommand(t *testing.T) {
 		want  []string
 		typed bool
 	}{
-		{"Fleets at 80", 80, nil, []string{"↵  open", "/  find", "m  this computer", "n  new fleet", "q  quit", "?  help"}, false},
-		{"Fleets at 62", 62, nil, []string{"↵  open", "/  find", "q  quit", "?  help"}, false},
-		{"Fleets at 160", 160, nil, []string{"↑↓  move", "n  new fleet", "$ skein fleet show --fleet acme"}, true},
+		{"Fleets at 80", 80, nil, []string{"↵  open", "/  find", "n  new fleet", "q  quit", "$ skein fleet"}, true},
+		{"Fleets at 62", 62, nil, []string{"↵  open", "/  find", "q  quit"}, true},
+		{"Fleets at 160", 160, nil, []string{"↑↓  move", "n  new fleet", "$ skein fleet"}, true},
 		{"an overview at 62", 62, []string{"enter"}, []string{"esc  fleets", "↵  start …", "/  find", "q  quit"}, false},
 		{"the plan at 62", 62, []string{"n", "enter", "enter"}, []string{"↵  write it", "esc  back", "q  quit"}, false},
 	} {

@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ Overview ─────────────────────────────────────────────────────────────────╮
+│ ✓ Started hub (it resumed its conversation), steward and e2e.              │
+│   Crashes restart until you stop it.                                       │
+│                                                                            │
+│▌› Talk to hub                                Superset, tab hub             │
+│   Start one agent …                                                        │
+│   Stop acme                                  stands 3 down                 │
+│                                                                            │
+│ Running 3                                                                  │
+│   hub          working   since just now                                    │
+│   steward      idle      since just now                                    │
+│   e2e          idle      since just now                                    │
+│ Not running 25                                                             │
+│   10 queued …   start by themselves as their leads come up                 │
+│   14 off …      stopped or paused; they start only when asked              │
+│   ✗ 1 down …    api-fixer-2 exited 10:02, not restarted                    │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ←→  fleet   ↵  talk   /  find   q  quit    $ skein fleet show

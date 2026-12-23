@@ -1,6 +1,6 @@
  :● skein  v0.5.0
-  Fleets  ╎ [acme]  shop   tidy   docs
-╭─ acme ─────────────────────────────────────────────────────────── 6 running ─╮
+  Fleets  │ [acme] +3
+╭─ Overview ─────────────────────────────────────────────────────── 6 running ─╮
 │   settings warnings unread: no roster                                        │
 │                                                                              │
 │▌› Start one agent …                                                          │
@@ -20,5 +20,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
-  esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ↵  start …   /  find   q  quit  $ skein fleet show --fleet acme

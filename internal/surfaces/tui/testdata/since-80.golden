@@ -1,6 +1,6 @@
  :● skein  v0.5.0
-  Fleets  ╎ [acme]  shop   tidy   docs
-╭─ acme ─────────────────────────────────────────────────────────── 6 running ─╮
+  Fleets  │ [acme] +3
+╭─ Overview ─────────────────────────────────────────────────────── 6 running ─╮
 │   Since you last looked, 19:42: 1 failed · 1 refused · tester exited         │
 │   web-lead: its folder could not be made                                     │
 │   scribe: unsaved work                                                       │
@@ -20,5 +20,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
-  esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ↵  start …   /  find   q  quit  $ skein fleet show --fleet acme

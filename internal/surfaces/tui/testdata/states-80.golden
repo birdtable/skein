@@ -1,6 +1,6 @@
  :● skein  v0.5.0
-  Fleets  ╎ [acme] (2 need you)  shop (1 needs you)   tidy   docs
-╭─ acme ──────────────── 6 running (2 need you) · 10 queued · 11 off · 1 down ─╮
+  Fleets  │ [acme] 2   shop  1  +2
+╭─ Overview ──────────── 6 running (2 need you) · 10 queued · 11 off · 1 down ─╮
 │ Needs you                                                                    │
 │▌› hub         31 min   waiting on a permission prompt                        │
 │   builder-2            its tests job has stalled                             │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   /  find   q  quit   ?  help     $ skein fleet show --fleet acme
+  esc  fleets   ←→  fleet   /  find   q  quit   $ skein fleet show --fleet acme

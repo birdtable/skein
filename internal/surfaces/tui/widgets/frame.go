@@ -78,56 +78,46 @@ type Tab struct {
 	On    bool
 }
 
-// TabBar is the tabs on one line: the first, then a rule, then the rest,
-// each need a count in the attention tone, "(2 need you)" where every tab fits
-// so and "(2)" where not, and more as "+N more", muted. The lit tab is in
-// brackets, which a plain look keeps.
+// TabBar is the tabs on one line: the first, then a rule, then the rest, each
+// need a bare count in the attention tone, and more as "+N", muted. The lit tab
+// is told by its colour, and by brackets in a plain look, which has none.
 func TabBar(l Look, tabs []Tab, more, width int) string {
-	line := l.tabs(tabs, more, true)
-	if ansi.StringWidth(line) > width {
-		line = l.tabs(tabs, more, false)
-	}
-	return l.out(ansi.Truncate(line, width, "…"))
+	return l.out(ansi.Truncate(l.tabs(tabs, more), width, "…"))
 }
 
-// TabsWidth is how many cells the tab bar takes with every count in words.
-func TabsWidth(l Look, tabs []Tab, more int) int {
-	return ansi.StringWidth(l.tabs(tabs, more, true))
-}
+// TabsWidth is how many cells the tab bar takes.
+func TabsWidth(l Look, tabs []Tab, more int) int { return ansi.StringWidth(l.tabs(tabs, more)) }
 
-// needCount is how many things in a tab need a person, in words or bare.
-func needCount(n int, words bool) string {
-	switch {
-	case !words:
-		return "(" + strconv.Itoa(n) + ")"
-	case n == 1:
-		return "(1 needs you)"
-	}
-	return "(" + strconv.Itoa(n) + " need you)"
-}
-
-// tabs is the tab bar's line, uncut, its counts in words or bare.
-func (l Look) tabs(tabs []Tab, more int, words bool) string {
+// tabs is the tab bar's line, uncut.
+func (l Look) tabs(tabs []Tab, more int) string {
 	var b strings.Builder
 	for i, t := range tabs {
+		switch {
+		case i == 1:
+			b.WriteString(" " + l.style(ui.ToneMuted).Render("│"))
+		case i > 1 && tabs[i-1].Needs > 0:
+			b.WriteString(" ") // a count has no blank of its own after it, as a name has
+		}
 		b.WriteString(" ")
-		if t.On {
-			b.WriteString(l.style(ui.ToneAction).Bold(true).Render("[" + t.Name + "]"))
-		} else {
-			b.WriteString(l.style(ui.ToneMuted).Render(" " + t.Name))
+		switch {
+		case t.On && l.Plain:
+			b.WriteString("[" + t.Name + "]")
+		case t.On:
+			b.WriteString(l.style(ui.ToneAction).Bold(true).Render(" " + t.Name + " "))
+		default:
+			b.WriteString(l.style(ui.ToneMuted).Render(" " + t.Name + " "))
 		}
 		if t.Needs > 0 {
-			b.WriteString(l.style(ui.ToneAttn).Bold(true).Render(" " + needCount(t.Needs, words)))
-		}
-		if !t.On {
-			b.WriteString(" ")
-		}
-		if i == 0 && len(tabs) > 1 {
-			b.WriteString(" " + l.style(ui.ToneMuted).Render("╎"))
+			b.WriteString(" " + l.style(ui.ToneAttn).Bold(true).Render(strconv.Itoa(t.Needs)))
 		}
 	}
 	if more > 0 {
-		b.WriteString(" " + l.style(ui.ToneMuted).Render("+"+strconv.Itoa(more)+" more"))
+		if len(tabs) == 1 {
+			b.WriteString(" " + l.style(ui.ToneMuted).Render("│") + " ")
+		} else if tabs[len(tabs)-1].Needs > 0 {
+			b.WriteString(" ")
+		}
+		b.WriteString(" " + l.style(ui.ToneMuted).Render("+"+strconv.Itoa(more)))
 	}
 	return b.String()
 }
@@ -199,8 +189,8 @@ type Key struct {
 // KeyBar is the keys on one line, each cap in reverse with its words after,
 // and on the right the typed command that does the same, after "$", where every
 // key but the Least fits beside it. Keys that do not fit are left out whole,
-// never cut mid word: the Least first, then from the third last back. The last
-// two, quit and help, stay, and help lists every key.
+// never cut mid word: the Least first, then from the second last back. The
+// last, the way out, stays, and help lists every key.
 func KeyBar(l Look, keys []Key, typed string, width int) string {
 	right := ""
 	if typed != "" {
@@ -213,7 +203,7 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 	for len(keys) > 2 && barWidth(left, right) > width {
 		out := slices.IndexFunc(keys, func(k Key) bool { return k.Least })
 		if out < 0 {
-			out = len(keys) - 3
+			out = len(keys) - 2
 		}
 		keys = slices.Delete(slices.Clone(keys), out, out+1)
 		left = l.keys(keys)

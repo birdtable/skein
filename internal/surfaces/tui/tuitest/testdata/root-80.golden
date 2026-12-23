@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  m  this computer   q  quit   ?  help                       $ skein fleet list
+  /  find   q  quit                                               $ skein fleet

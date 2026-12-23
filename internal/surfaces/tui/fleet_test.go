@@ -24,10 +24,10 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 	frame := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
 	uitest.Golden(t, "overview-80", frame)
 	lines := strings.Split(frame, "\n")
-	if want := "  Fleets  ╎ [acme] (2 need you)  shop (1 needs you)   tidy   docs"; tabsLine(frame) != want {
+	if want := "  Fleets  │ [acme] 2   shop  1  +2"; tabsLine(frame) != want {
 		t.Errorf("the tabs are %q, not %q, acme's lit", tabsLine(frame), want)
 	}
-	if !strings.HasPrefix(lines[2], "╭─ acme ─") || !strings.Contains(lines[2], "6 running (2 need you)") {
+	if !strings.HasPrefix(lines[2], "╭─ Overview ─") || !strings.Contains(lines[2], "6 running (2 need you)") {
 		t.Errorf("the panel is not acme's, with what runs on its edge: %q", lines[2])
 	}
 	if got, want := rowsUnder(frame, "Needs you", 2), "hub 31 min waiting on a permission prompt\nbuilder-2 its tests job has stalled"; got != want || !strings.Contains(frame, "~/src/acme") {
@@ -43,7 +43,7 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 
 	// at 80 the movement keys give way to the rest, whole; with room they show
 	wide := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 110, 24).Frame
-	if !strings.Contains(wide, "esc  fleets   ←→  fleet   ↑↓  move   /  find   q  quit   ?  help") {
+	if !strings.Contains(wide, "esc  fleets   ←→  fleet   /  find   q  quit") {
 		t.Errorf("at 110 the key bar lacks a key of the overview:\n%s", wide)
 	}
 
@@ -56,8 +56,8 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 
 // ← and → move between the tabs, held at either end, and Fleets is the first;
 // esc on a fleet goes back to Fleets with that fleet selected, and ↵ on a row
-// opens its fleet, even one folded into +N, whose tab then shows. The quiet
-// fleets come after the busy ones, as many as fit.
+// opens its fleet, even one counted in +N, whose tab then shows. The arrows go
+// through every fleet, on the tab bar or not.
 //
 // What it costs when this fails: a person can't get from one fleet to the
 // next, or lands on Fleets with their place lost.
@@ -79,19 +79,16 @@ func TestTabsMoveBetweenFleets(t *testing.T) {
 	if f := uitest.Run(s, 80, 24).Frame; m.Screen() != ScreenFleets || !strings.Contains(f, "▌› shop") {
 		t.Errorf("esc on shop did not go back to Fleets with shop selected:\n%s", f)
 	}
-	narrow := fourFleets()
-	narrow.Fleets[3].Name = "a-fleet-whose-name-takes-the-room"
-	if f := uitest.Run(uitest.ModelScreen(fleetsModel(narrow)), 62, 24).Frame; tabsLine(f) != " [Fleets] ╎  acme   shop   tidy  +1 more" {
-		t.Errorf("at 62 the tabs are %q, not the fleets that fit and the rest counted", tabsLine(f))
-	}
+	narrow := threeNeeds() // acme and shop each need a person
+	narrow.Fleets[2].Name = "a-fleet-whose-name-takes-all-of-the-room-there-is"
 	fold := fleetsModel(narrow)
 	fs := uitest.ModelScreen(fold)
+	if f := uitest.Run(fs, 62, 24).Frame; tabsLine(f) != " [Fleets] │  acme  2  +3" {
+		t.Errorf("at 62 the tabs are %q, not those that fit and the rest counted", tabsLine(f))
+	}
 	uitest.Golden(t, "folded-62", uitest.Run(fs, 62, 24, "right", "right", "right").Frame)
 	if fold.Fleet() != "tidy" {
-		t.Errorf("the last tab before +1 more is %q, not tidy", fold.Fleet())
-	}
-	if f := uitest.Run(fs, 62, 24, "right").Frame; fold.Screen() != ScreenFleets || !strings.Contains(f, narrow.Fleets[3].Name) {
-		t.Errorf("right onto +1 more did not open Fleets, which lists the folded fleet:\n%s", f)
+		t.Errorf("right goes from the fleet with no room for its tab to %q, not tidy", fold.Fleet())
 	}
 	f := uitest.Run(s, 80, 24, "down", "down", "enter").Frame
 	if m.Fleet() != "docs" || !strings.Contains(tabsLine(f), "[docs]") || !strings.Contains(f, "Start docs") {

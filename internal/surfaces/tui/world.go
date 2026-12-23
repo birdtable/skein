@@ -188,27 +188,19 @@ func (w World) engineWord() string {
 // fleetsTab is the first tab's name, and the Fleets screen's title.
 const fleetsTab = "Fleets"
 
-// tabs is the tab bar for the tab on: Fleets, then each fleet that is this
-// folder's, the one on, or has something running or needing a person, with
-// its count of what needs one, then the first quiet of the others; the rest
-// fold to more.
-func (w World) tabs(on string, quiet int) ([]widgets.Tab, int) {
-	out := []widgets.Tab{{Name: fleetsTab, On: on == fleetsTab}}
-	more := 0
-	var rest []widgets.Tab
+// tabs is the tab bar for the tab on: Fleets, then this folder's fleet, the
+// one on and each that needs a person, with its count of what does, in the
+// order Fleets lists them, and how many fleets are left out.
+func (w World) tabs(on string) (tabs []widgets.Tab, more int) {
+	tabs = []widgets.Tab{{Name: fleetsTab, On: on == fleetsTab}}
 	for _, f := range w.Fleets {
-		t := widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on}
-		switch {
-		case f.Here || f.Running > 0 || f.NeedsYou > 0:
-			out = append(out, t)
-		case quiet > 0 || t.On:
-			rest = append(rest, t)
-			quiet--
-		default:
+		if f.Here || f.Name == on || f.NeedsYou > 0 {
+			tabs = append(tabs, widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on})
+		} else {
 			more++
 		}
 	}
-	return append(out, rest...), more
+	return tabs, more
 }
 
 // fleetLine is f as the Fleets screen's row: its name in a column of width

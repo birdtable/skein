@@ -260,8 +260,8 @@ func TestANeedOfNoFleetOpensThisComputer(t *testing.T) {
 	w.Needs = []Need{{Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled"}}
 	m := fleetsModel(w)
 	s := uitest.ModelScreen(m)
-	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "▌› this computer/pid 41") || !strings.HasSuffix(f, "$ skein doctor") {
-		t.Errorf("the need is not selected with skein doctor on the bar:\n%s", f)
+	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "▌› this computer/pid 41") || !strings.HasSuffix(f, "$ skein fleet") {
+		t.Errorf("the need is not selected with skein fleet on the bar:\n%s", f)
 	}
 	if uitest.Run(s, 80, 24, "enter"); m.Screen() != ScreenMac {
 		t.Errorf("enter opened screen %d, not This computer", m.Screen())

@@ -89,23 +89,22 @@ func (m *Model) needRows() []widgets.PanelRow {
 // needsHead heads the rows that need a person, on Fleets and an overview.
 const needsHead = "Needs you"
 
-// fleetsKeys is Fleets' own keys, with find where there is a fleet to find.
+// fleetsKeys is Fleets' own keys, as the agreed page has them.
 func (m *Model) fleetsKeys(find widgets.Key) []widgets.Key {
-	mac, open := widgets.Key{Cap: "m", Words: "this computer"}, widgets.Key{Cap: "↵", Words: wordOpen}
-	if m.canStartEngine() {
-		open.Words = names.Last(names.Start)
+	var out []widgets.Key
+	if len(m.picks()) > 0 {
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
+		if m.canStartEngine() {
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.Start)})
+		} else if !m.onEngine() { // a row this app can't act on names no key
+			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
+		}
 	}
-	var made []widgets.Key
-	if m.maker != nil {
-		made = []widgets.Key{{Cap: "n", Words: "new fleet"}}
+	out = append(out, find)
+	if m.maker != nil && !m.canStartEngine() {
+		out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
 	}
-	if len(m.world.Fleets) > 0 {
-		return append([]widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "←→", Words: "fleet", Least: true}, open, find, mac}, made...)
-	}
-	if m.canStartEngine() || m.onNew() || m.onAdd() {
-		made = append([]widgets.Key{open}, made...)
-	}
-	return append(made, mac)
+	return out
 }
 
 // newRows is the row that makes a new fleet, and the one that adds a fleet

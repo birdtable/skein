@@ -1,6 +1,6 @@
  :● skein  v0.5.0                                                 ○ Engine down
-  Fleets  ╎ [acme] (2 need you)  shop (1 needs you)   tidy   docs
-╭─ acme ───────────────────────────── 6 open, tool calls refused (2 need you) ─╮
+  Fleets  │ [acme] 2   shop  1  +2
+╭─ Overview ───────────────────────── 6 open, tool calls refused (2 need you) ─╮
 │▌› Start the Engine                                                           │
 │   $ skein engine start                                                       │
 │   The Engine is down. A command stopped it at 11:45. Until it's back, every  │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ←→  fleet   ↑↓  move   ↵  start   /  find   q  quit   ?  help
+  esc  fleets   ←→  fleet   ↵  start   /  find   q  quit

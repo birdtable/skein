@@ -23,7 +23,7 @@ func TestFleetsEndsOnTheNewFleetRow(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24, "down", "down", "down", "down").Frame
 	uitest.Golden(t, "fleets-new-80", f)
-	has(t, f, "▌› + New fleet …", "$ skein fleet init")
+	has(t, f, "▌› + New fleet …", "$ skein fleet")
 	if uitest.Run(s, 80, 24, "enter"); m.Screen() != ScreenNewFleet {
 		t.Errorf("↵ on it opens %v:\n%s", m.Screen(), m.View())
 	}
