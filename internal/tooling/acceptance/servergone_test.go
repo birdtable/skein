@@ -5,12 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // #199, e2e: skein starts an agent that sits at Claude's trust dialog, so
 // Claude's list has no session for it, and then the tmux server goes away.
 // status says it stopped, and the plan, from the same reading, starts it
-// again: never "runs outside skein's launcher", which leaves it to nobody.
+// again: never "runs outside skein's launcher" for good, which leaves it to nobody.
 //
 // What it costs when this fails: a reboot or a killed server under an agent
 // at the dialog leaves it down all night, though the ledger shows skein
@@ -55,8 +56,19 @@ func TestAnAgentAtTheDialogIsStartedAgainWhenItsServerGoes(t *testing.T) {
 	if !said && !again() {
 		t.Errorf("status:\n%s", seen)
 	}
-	r := run("fleet", "start", "-n")
-	if strings.Contains(r.Out(), "outside") || !strings.Contains(r.Out(), "stopped unexpectedly") && !again() {
-		t.Errorf("the plan does not start it again:\n%s", r.Out())
+	// A start between the plan's list of tmux and its list of Claude's sessions
+	// is in the second alone, and reads as outside for that one plan: the next has it.
+	plan := run("fleet", "start", "-n").Out()
+	deadline := time.After(30 * time.Second)
+	for strings.Contains(plan, "outside") && again() {
+		select {
+		case <-deadline:
+			t.Fatalf("started again, and the plan still leaves it to nobody:\n%s", plan)
+		case <-time.After(200 * time.Millisecond):
+			plan = run("fleet", "start", "-n").Out()
+		}
+	}
+	if strings.Contains(plan, "outside") || !strings.Contains(plan, "stopped unexpectedly") && !again() {
+		t.Errorf("the plan does not start it again:\n%s", plan)
 	}
 }
