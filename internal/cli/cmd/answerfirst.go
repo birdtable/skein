@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/statusread"
@@ -86,12 +87,59 @@ func countLine(ctx context.Context, d paths.Dirs, project string) string {
 	if err := json.Unmarshal(k.Reading.Report, &r); err != nil {
 		return countsUnread
 	}
-	loop.SeedIndex(d, project, k.World) // the guards that hold a start are read past the worker's index, as status reads them
-	line := contract.Tally(seenOf(d, project, r.Agents), false).Line()
+	keepCounted(d, project, k.Reading)
+	line := contract.Tally(countedOf(d, project, r.Agents, k.World), false).Line()
 	if k.Older {
 		line += " · read " + fleetNow().Sub(k.Reading.At).Round(time.Second).String() + " ago"
 	}
 	return line
+}
+
+// countedOf is seenOf with the guards that hold a start as world, the reading's
+// own, had them: the counts are that reading's, so the line asks for no ledger,
+// and this process's index stays where the command's one read of it starts
+// (ledgerOnce). A world that keeps no index has them read as status does.
+func countedOf(d paths.Dirs, project string, agents []AgentStatus, world json.RawMessage) []contract.Seen {
+	holding, ok := loop.HoldsIn(world)
+	if !ok {
+		return seenOf(d, project, agents)
+	}
+	seen, _ := seenHeld(d, project, agents, holding, nil)
+	return seen
+}
+
+// counted is the reading the count line took, for the send it is the first
+// line of, which would ask for the same one again.
+var counted struct { //nolint:gochecknoglobals // one run's, handed from its first line to its own read
+	sync.Mutex
+	state, project string
+	got            *spec.EngineReading
+	at             time.Time
+}
+
+// countedYoung is how long after the count line a send may still take its
+// reading: past it, a newer one is asked for. The world in it is judged by its
+// own age and the ledger past it all the same (loop.Crew.ReadKept).
+const countedYoung = 5 * time.Second
+
+// keepCounted keeps got, project's reading, for takeCounted.
+func keepCounted(d paths.Dirs, project string, got spec.EngineReading) {
+	counted.Lock()
+	defer counted.Unlock()
+	counted.state, counted.project, counted.got, counted.at = d.State, project, &got, fleetNow()
+}
+
+// takeCounted is the reading the count line took of project within
+// countedYoung, once: nil after that, for another fleet and where there is none.
+func takeCounted(d paths.Dirs, project string) *spec.EngineReading {
+	counted.Lock()
+	defer counted.Unlock()
+	got := counted.got
+	counted.got = nil
+	if counted.state != d.State || counted.project != project || fleetNow().Sub(counted.at) > countedYoung {
+		return nil
+	}
+	return got
 }
 
 // onceRead keeps the error of the read it hands on, which KeptOf reads as no
