@@ -380,7 +380,6 @@ one, since the Engine runs it again on its own.
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or with --apply what came of each agent")
 	return c
 }
 
@@ -487,7 +486,6 @@ launcher, with Remote Control on unless the roster says otherwise.
 	c.Flags().BoolVar(&o.Fresh, "fresh", false, "Start a new session though its conversation could be resumed")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or with --apply what came of each agent")
 	return c
 }
 

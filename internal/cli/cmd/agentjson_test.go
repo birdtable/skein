@@ -79,3 +79,61 @@ func TestEachAgentsResultIsTold(t *testing.T) { //nolint:paralleltest // ui.Outc
 		}
 	}
 }
+
+// A start's dry run tells each agent by what it would come to: planned
+// where it would start or park it, queued, held or refused with why where it
+// would not, and nothing of one it leaves alone. The plan is kept for the
+// answer.
+//
+// What it costs when this fails: a script reads that a dry run started an
+// agent, or finds no reason for one that would wait.
+func TestADryRunTellsWhatItWouldDo(t *testing.T) { //nolint:paralleltest // ui.Outcomes is the run's
+	var out []ui.Outcome
+	p := plan.Plan{Project: "acme", Actions: []plan.Action{
+		{Do: plan.Clone, Agent: "hub"}, {Do: plan.Start, Agent: "hub"}, {Do: plan.Resume, Agent: "lead"}, {Do: plan.Park, Agent: "steward"},
+		{Do: plan.Wait, Agent: "builder-2"}, {Do: plan.Blocked, Agent: "builder-3"}, {Do: plan.Refused, Agent: "box"}, {Do: plan.Leave, Agent: "e2e"},
+	}}
+	kept, _ := planned(t, func() int {
+		toldPlan(p)
+		out = ui.Outcomes()
+		return 0
+	})
+	want := []ui.Outcome{
+		{Name: "hub", Result: ui.ResultPlanned},
+		{Name: "lead", Result: ui.ResultPlanned},
+		{Name: "steward", Result: ui.ResultPlanned},
+		{Name: "builder-2", Result: ui.ResultQueued, Reason: reasons.CauseQueued},
+		{Name: "builder-3", Result: ui.ResultHeld, Reason: reasons.CauseNotReady},
+		{Name: "box", Result: ui.ResultRefused, Reason: reasons.CauseRefused},
+	}
+	if !slices.Equal(out, want) {
+		t.Errorf("told\n%+v\nwant\n%+v", out, want)
+	}
+	if kept.Project != "acme" || len(kept.Actions) != len(p.Actions) {
+		t.Errorf("kept the plan %+v", kept)
+	}
+}
+
+// A start of an agent its plan leaves alone is started where it runs
+// already, and held for any other reason, never planned: a start of it does
+// nothing.
+//
+// What it costs when this fails: a script waits for an agent to start that
+// skein was never going to start.
+func TestAStartThatLeavesItsAgentSaysHowItStands(t *testing.T) { //nolint:paralleltest // ui.Outcomes is the run's
+	for reason, want := range map[string]ui.Outcome{
+		"running, idle":        {Name: "hub", Result: ui.ResultStarted},
+		plan.LaunchInFlight:    {Name: "hub", Result: ui.ResultHeld, Reason: reasons.CauseNotReady},
+		"its state is unknown": {Name: "hub", Result: ui.ResultHeld, Reason: reasons.CauseNotReady},
+	} {
+		var out []ui.Outcome
+		detailed(t, func() int {
+			toldLeft("hub", reason)
+			out = ui.Outcomes()
+			return 0
+		})
+		if !slices.Equal(out, []ui.Outcome{want}) {
+			t.Errorf("%s: told %+v, want %+v", reason, out, want)
+		}
+	}
+}

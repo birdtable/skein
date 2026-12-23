@@ -143,6 +143,35 @@ func TestAnUnreadCheckIsNeverRoom(t *testing.T) {
 	}
 }
 
+// A start's dry run answers with the plan inside its --json object, which is
+// what the app reads. One that made no plan answers with none, and the check
+// is unread in the words it said on stderr, never the object's or the reason
+// line's.
+//
+// What it costs when this fails: every start the app checks reads as unread,
+// or a person is shown a brace for a reason.
+func TestTheCheckReadsThePlanInTheAnswer(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		out, errs string
+		code      int
+		want      string // the plan's project, or the error
+	}{
+		{out: `{"fleet":"acme","agents":[],"plan":{"project":"acme"}}`, want: "acme"},
+		{out: `{"fleet":"","agents":[]}`, errs: "\n  not ready  nothing was done: the Engine is down\n\nreason: engine_down · retry: safe\n", code: 4, want: "nothing was done: the Engine is down"},
+		{out: `{"fleet":"","agents":[]}`, errs: "error: no skein.toml in this folder\nreason: not_ready · retry: no\n", code: 4, want: "no skein.toml in this folder"},
+	} {
+		p, err := planIn(c.out, c.errs)
+		got := p.Project
+		if err != nil {
+			got = err.Error()
+		}
+		if got != c.want || (err != nil) != (c.code != 0) {
+			t.Errorf("%s with %q reads as %q, want %q", c.out, c.errs, got, c.want)
+		}
+	}
+}
+
 // What holds a start is the limit its guard names, full, then the other of
 // the fleet's cap and this computer's. Memory, which counts nothing, is its
 // own reason with no limit.

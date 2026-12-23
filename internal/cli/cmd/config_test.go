@@ -3,12 +3,14 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -107,6 +109,15 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != 0 || !strings.Contains(out, "as it started") {
 		t.Fatalf("as started: exit %d:\n%s", code, out)
 	}
+	if told := func() (told []ui.Outcome) {
+		detailed(t, func() int {
+			defer func() { told = ui.Outcomes() }()
+			return ConfigDiff(envDirs(t), o)
+		})
+		return told
+	}(); !slices.Equal(told, []ui.Outcome{{Name: "builder", Result: ui.ResultSame}}) {
+		t.Errorf("an unchanged config told %+v", told)
+	}
 	if err := os.MkdirAll(filepath.Join(dir, "kinds"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -118,6 +129,16 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 		t.Fatalf("changed: exit %d:\n%s", code, out)
 	}
 	golden(t, "config-diff.txt", strings.ReplaceAll(out, e.Hash, "<started>"))
+
+	// its --json answer says the agent differs, with each change
+	var told []ui.Outcome
+	d, _ := detailed(t, func() int {
+		defer func() { told = ui.Outcomes() }()
+		return ConfigDiff(envDirs(t), o)
+	})
+	if r, ok := d.Diff.(DiffReport); !ok || r.Started != e.Hash || len(r.Changes) == 0 || !slices.Equal(told, []ui.Outcome{{Name: "builder", Result: ui.ResultDiffers}}) {
+		t.Errorf("a changed config told %+v and kept %+v", told, d.Diff)
+	}
 }
 
 const soloRoster = `project  = "tidy"

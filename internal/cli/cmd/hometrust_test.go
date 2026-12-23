@@ -45,7 +45,10 @@ maker = { kind = "builder", repo = "me/acme" }
 		{"plan", "maker", func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }},
 		{"up", "maker", func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }},
 		{"start", "maker", func() int { return Start(StartOptions{File: p.file, Name: "maker"}) }},
-		{"start --json", "maker", func() int { return Start(StartOptions{File: p.file, Name: "maker", JSON: true}) }},
+		{"start's plan --json", "maker", func() int {
+			pl, code := planned(t, func() int { return Start(StartOptions{File: p.file, Name: "maker"}) })
+			return max(code, printJSON(pl))
+		}},
 		{"run", "builder-", func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) }},
 		{"release", "maker", func() int {
 			_ = inbox.Post(t.Context(), envDirs(t), "acme", "maker", inbox.Note{ID: "n-1", At: fleetNow(), From: "hub", Text: "B-1 is yours"})

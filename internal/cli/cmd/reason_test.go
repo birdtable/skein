@@ -106,11 +106,8 @@ func TestAPlanThatOnlyQueuesNamesTheQueue(t *testing.T) { //nolint:paralleltest 
 	p.worktree(t, "builder")
 	p.fake.Hold("acme", "builder")
 	p.session(t, map[string]string{"builder": "busy"})
-	for _, asJSON := range []bool{false, true} {
-		got, code, out := causeOf(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file, JSON: asJSON}) })
-		if got != reasons.CauseQueued || code != ending.Code(ending.Failed) {
-			t.Errorf("a full fleet's plan, json %t: the token %q, exit %d, want queued and 1\n%s", asJSON, got, code, out)
-		}
+	if got, code, out := causeOf(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); got != reasons.CauseQueued || code != ending.Code(ending.Failed) {
+		t.Errorf("a full fleet's plan: the token %q, exit %d, want queued and 1\n%s", got, code, out)
 	}
 }
 

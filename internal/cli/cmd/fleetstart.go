@@ -18,7 +18,6 @@ import (
 // StartOptions are start's argument and flags.
 type StartOptions struct {
 	File, Name, Branch string
-	JSON               bool
 	// Fresh starts a new session though one could be resumed.
 	Fresh bool
 	// PastLimit lifts the account limit's hold on this start.
@@ -45,9 +44,6 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		return code
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	if o.JSON && !con.DryRun() {
-		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
-	}
 	if _, ok := fl.Roster.Agent(o.Name); !ok {
 		msg := fmt.Sprintf("%s declares no agent called %s", fl.Roster.Project, o.Name)
 		if slices.Contains(fl.Tree.Kinds(), o.Name) {
@@ -70,7 +66,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		return code
 	}
 	room := ""
-	if !a.Starts() && a.Do != plan.Leave && !heldBack(a) && !o.JSON && !strings.HasPrefix(a.Reason, guard.LimitMark) {
+	if !a.Starts() && a.Do != plan.Leave && !heldBack(a) && !strings.HasPrefix(a.Reason, guard.LimitMark) {
 		// Parking frees no account, so a limit's hold has no room line.
 		var landed bool
 		if room, landed = makeRoom(ctx, fl, p, a.Agent); landed {
@@ -84,22 +80,12 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	}
 	keep := stepsFor(p, o.Name)
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
-	if o.JSON {
-		// The exit is the human form's: a queued or held start ends on its
-		// action's code in both, so a script reads one.
-		if c := printJSON(keep); c != 0 {
-			return c
-		}
-		if a.Do != plan.Leave && !a.Starts() {
-			if heldBack(a) {
-				return a.Code
-			}
-			return because(reasons.CauseQueued, a.Code)
-		}
-		return 0
+	if con.DryRun() {
+		toldPlan(keep)
 	}
 	switch {
 	case a.Do == plan.Leave:
+		toldLeft(o.Name, a.Reason)
 		return ui.End(ui.Done(leftLine(o.Name, a.Reason)))
 	case heldBack(a):
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))

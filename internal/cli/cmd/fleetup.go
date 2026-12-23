@@ -40,9 +40,6 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if o.Watch && con.DryRun() {
 		return dryWatch(d, o)
 	}
-	if o.JSON && !con.DryRun() {
-		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
-	}
 	end := runcost.Trace("step fleet open")
 	fl, code := upsFleet(ctx, o)
 	end()
@@ -66,11 +63,8 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if code != 0 {
 		return code
 	}
-	if con.DryRun() && o.JSON {
-		if code := printJSON(p); code != 0 || !p.Blind() {
-			return code
-		}
-		return ending.Code(ending.Failed)
+	if con.DryRun() {
+		toldPlan(p)
 	}
 	end = runcost.Trace("step up moves")
 	moves := fl.moves(ctx)

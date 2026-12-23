@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -111,17 +110,11 @@ builder = { kind = "builder", repo = "me/acme" }
 		}
 	}
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true, Fresh: fresh}) })
-	if code != 0 {
-		t.Fatalf("second start: exit %d\n%s", code, out)
+	pl, code := planned(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: fresh}) })
+	if code != 0 || len(pl.Actions) != 1 {
+		t.Fatalf("second start: exit %d\n%+v", code, pl)
 	}
-	var pl struct {
-		Actions []struct{ Do, Reason string }
-	}
-	if err := json.Unmarshal([]byte(out), &pl); err != nil || len(pl.Actions) != 1 {
-		t.Fatalf("plan: %v\n%s", err, out)
-	}
-	return pl.Actions[0]
+	return struct{ Do, Reason string }{pl.Actions[0].Do, pl.Actions[0].Reason}
 }
 
 // A crash looked at late: the process died with exit 1, a stop closes its
@@ -157,9 +150,9 @@ builder = { kind = "builder", repo = "me/acme" }
 			t.Fatalf("exit %d: stop of the dead pane: %d\n%s", c.exit, code, out)
 		}
 		dryRun(t, true)
-		out, _ := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true}) })
-		if !strings.Contains(out, c.want) {
-			t.Errorf("exit %d: want %q:\n%s", c.exit, c.want, out)
+		pl, _ := planned(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+		if len(pl.Actions) != 1 || !strings.Contains(pl.Actions[0].Reason, c.want) {
+			t.Errorf("exit %d: want %q:\n%+v", c.exit, c.want, pl)
 		}
 	}
 }

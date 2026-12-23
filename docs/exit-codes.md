@@ -67,10 +67,11 @@ A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. No com
 
 ## An agent's verb in `--json`
 
-`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release` with `--json`
+`fleet start`, `fleet stop`, and `agent start`, `run`, `stop`, `pause`, `send` and `diff` with `--json`
 answer once the run ends, with one object on stdout. The person's lines and the reason
 line go to stderr, and the exit code is the text form's. A dry run says `planned` for
-an agent it would act on, but for `up` and `start`, whose dry run's `--json` is the plan.
+an agent it would act on, and one of `fleet start` or `agent start` has the whole plan, each
+check among it, under `plan`. `agent diff` says `same` or `differs`, with each change under `diff`.
 
     {"fleet": "acme",
      "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
@@ -79,7 +80,7 @@ an agent it would act on, but for `up` and `start`, whose dry run's `--json` is 
 
 A line skein can't read, ending on usage, answers with no agents.
 
-An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused.
+An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs.
 Its reason and retry, and the run's, are the tokens above, or null.
 
 ## Any other command in `--json`

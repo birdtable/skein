@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
 
@@ -33,7 +32,10 @@ type ConfigOptions struct {
 
 // configOut is where show, diff and the split print: stdout as it is at
 // the time, which the tests swap for a pipe.
-func configOut() io.Writer { return os.Stdout }
+func configOut() io.Writer {
+	out, _ := con.Passthrough()
+	return out
+}
 
 // loadTree reads every config file of the project at file and of this
 // machine, under d, or says what is wrong with them, every line, and ends not ready.
@@ -224,7 +226,7 @@ func accountRow(row func(k, v, from string), e config.Effective, at account.Plac
 	}
 }
 
-// DiffReport is config diff --json.
+// DiffReport is what agent diff read, the diff of its --json answer.
 type DiffReport struct {
 	Schema  int             `json:"schema"`
 	Agent   string          `json:"agent"`
@@ -252,10 +254,10 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 	if now.Agent == "" {
 		return ending.As(ending.Usage, ui.Die("%s is a kind: diff an instance by the name run gave it", o.Agent))
 	}
+	ui.Fleet.Store(t.Formation.Project)
 	was, err := config.Started(rootCtx(), d, t.Formation.Project, o.Agent)
-	if err != nil && o.JSON {
-		printJSON(DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()})
-		return ending.Code(ending.Failed)
+	if err != nil {
+		ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()}})
 	}
 	if errors.Is(err, config.ErrNotStarted) {
 		return ending.As(ending.Failed, ui.Die("%s: config %s now, and %v", o.Agent, now.Hash, err))
@@ -272,16 +274,13 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 			}
 		}
 	}
-	if o.JSON {
-		if c := printJSON(DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]config.Change{}, changes...)}); c != 0 {
-			return c
-		}
-	} else {
-		_, _ = io.WriteString(configOut(), diffText(o.Agent, was.Hash, now.Hash, changes))
-	}
+	ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]config.Change{}, changes...)}})
+	_, _ = io.WriteString(configOut(), diffText(o.Agent, was.Hash, now.Hash, changes)) //nolint:errcheck // a stdout that fails has no one to tell
 	if len(changes) > 0 {
+		ui.AddOutcome(o.Agent, ui.ResultDiffers, "")
 		return ending.Code(ending.Failed)
 	}
+	ui.AddOutcome(o.Agent, ui.ResultSame, "")
 	return 0
 }
 

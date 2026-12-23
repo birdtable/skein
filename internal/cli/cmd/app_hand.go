@@ -219,9 +219,9 @@ func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 		out.Unread = err.Error()
 		return out
 	}
-	var p plan.Plan
-	if json.Unmarshal([]byte(stdout), &p) != nil {
-		out.Unread = closingLine(stdout, errs)
+	p, err := planIn(stdout, errs)
+	if err != nil {
+		out.Unread = err.Error()
 		return out
 	}
 	a, ok := actionFor(p, agent)
@@ -243,6 +243,24 @@ func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 		out.Idle = idleFor(a.Guard, agent, f, agents)
 	}
 	return out
+}
+
+// reasonMark opens a failed run's last line on stderr.
+const reasonMark = "reason: "
+
+// planIn is the plan a start's dry run answered with in --json, or an error
+// in the words of a run that made none: its failure, else its closing line,
+// which --json puts on stderr above the reason line.
+func planIn(stdout, errs string) (plan.Plan, error) {
+	var doc struct{ Plan *plan.Plan }
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		return plan.Plan{}, errors.New(closingLine(stdout, errs))
+	}
+	if doc.Plan != nil {
+		return *doc.Plan, nil
+	}
+	said, _, _ := strings.Cut(errs, "\n"+reasonMark)
+	return plan.Plan{}, errors.New(cmp.Or(failedWith(errs), closingLine(said, "")))
 }
 
 // fleet is fleet's roster and its agents as read now.

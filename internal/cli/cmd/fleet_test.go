@@ -73,10 +73,8 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 	if pd, _ := pluginDir(envDirs(t)); exists(pd) {
 		t.Fatal("a dry run wrote the plugin")
 	}
-	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) })
-	var pl plan.Plan
-	if code != 0 || json.Unmarshal([]byte(out), &pl) != nil || len(pl.Actions) != 2 || pl.Actions[1].Do != plan.Wait {
-		t.Errorf("--json: exit %d %s", code, out)
+	if pl, code := planned(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || len(pl.Actions) != 2 || pl.Actions[1].Do != plan.Wait {
+		t.Errorf("its plan: exit %d %+v", code, pl)
 	}
 
 	p.worktree(t, "hub")
@@ -967,9 +965,6 @@ builder = { kind = "builder", repo = "me/acme" }
 	if _, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout", Branch: "x"}) }); code != ending.Code(ending.Failed) {
 		t.Errorf("--branch: %d", code)
 	}
-	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true}) }); code != ending.Code(ending.Usage) || len(p.starts()) != 0 {
-		t.Errorf("--apply --json printed the plan and started nothing, with exit 0; it is refused: exit %d %v\n%s", code, p.starts(), out)
-	}
 	p.fake.Hold("acme", "builder")
 	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "no session id is known") {
 		t.Errorf("no session: exit %d\n%s", code, out)
@@ -1147,10 +1142,9 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 	}
 	up := func() map[string]plan.Action {
 		t.Helper()
-		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, JSON: true}) })
-		var pl plan.Plan
-		if code != 0 || json.Unmarshal([]byte(out), &pl) != nil {
-			t.Fatalf("up: exit %d\n%s", code, out)
+		pl, code := planned(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+		if code != 0 {
+			t.Fatalf("up: exit %d\n%+v", code, pl)
 		}
 		by := map[string]plan.Action{}
 		for _, a := range pl.Actions {
@@ -1171,9 +1165,8 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 	if a := up()["hub"]; a.Do != plan.Leave || !strings.Contains(a.Reason, "adopted") {
 		t.Errorf("the adopted hub's process ended: %+v", a)
 	}
-	out, _ := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) })
-	if !strings.Contains(out, `"reason": "adopted, not running; fresh: its session `) {
-		t.Errorf("skein agent start hub does not start it:\n%s", out)
+	if pl, _ := planned(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); len(pl.Actions) == 0 || !strings.HasPrefix(pl.Actions[0].Reason, "adopted, not running; fresh: its session ") {
+		t.Errorf("skein agent start hub does not start it:\n%+v", pl)
 	}
 }
 

@@ -1,8 +1,7 @@
 package root
 
 // An agent's verb run with --json: what it came to for each agent, as one
-// object once the run ends. A dry run of up or start, which print a plan,
-// answers with the plan.
+// object once the run ends, a dry run's too.
 
 import (
 	"cmp"
@@ -23,7 +22,7 @@ import (
 // agentVerbs are the commands that act on agents, by path, whose --json answers what
 // came of each.
 func agentVerbs() []string {
-	return []string{names.Up, names.Start, names.Run, names.Stop, names.Down, names.Park, names.Send}
+	return []string{names.Up, names.Start, names.Run, names.Stop, names.Down, names.Park, names.Send, names.Diff}
 }
 
 // An asking is a run that answers once it ends (on), an agent's verb with
@@ -50,24 +49,16 @@ func wireAgentJSON(root *cobra.Command) {
 
 // agentJSON wraps c's run: with --json the person's lines go to stderr, the
 // command runs as it does without --json, and the run's end prints agentDoc
-// on stdout (sayAnswer). A dry run of a command with a --json of its own
-// prints that, its plan.
+// on stdout (sayAnswer).
 func agentJSON(c *cobra.Command) {
-	plans := c.Flags().Lookup("json") != nil
-	if !plans {
-		c.Flags().Bool("json", false, "Emit what came of each agent in the machine-readable form, once the run ends")
-	}
+	c.Flags().Bool("json", false, "Emit what came of each agent in the machine-readable form, once the run ends")
 	answersJSON(c)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, args []string) error {
-		asJSON, _ := c.Flags().GetBool("json") //nolint:errcheck // the flag is defined above
-		dry := isDry(c)
-		if !asJSON || dry && plans {
+		if !is(c, "json") {
 			return run(c, args)
 		}
-		// the command's own --json is its plan's, a dry run's: off for the apply
-		_ = c.Flags().Set("json", "false") //nolint:errcheck // a bool flag takes "false"
-		answering = asking{on: true, dry: dry, verb: pathOf(c), named: namedBy(c, args)}
+		answering = asking{on: true, dry: isDry(c), verb: pathOf(c), named: namedBy(c, args)}
 		var err error
 		_, errOut := cmd.Console().Passthrough()
 		cmd.Console().Capture(errOut, func() { err = run(c, args) })
@@ -125,13 +116,15 @@ type agentLine struct {
 
 // agentDoc is an agent's verb's --json answer: the fleet, each
 // agent's line, the run's own reason and retry where it failed (the token
-// its last line on stderr names), and its ending, word and code.
+// its last line on stderr names), its ending, word and code, and the plan or
+// the diff behind it where the command has one.
 type agentDoc struct {
 	Fleet  string      `json:"fleet"`
 	Agents []agentLine `json:"agents"`
 	Reason *string     `json:"reason"`
 	Retry  *string     `json:"retry"`
 	Ending ending.Told `json:"ending"`
+	ui.Detail
 }
 
 // agentsOf is the answer of a run that exited code, with outcomes told of
@@ -142,6 +135,9 @@ func agentsOf(fleet string, outcomes []ui.Outcome, run reasons.Token, code int) 
 		l := agentLine{Name: o.Name, Result: o.Result}
 		l.Reason, l.Retry = said(o.Reason)
 		d.Agents = append(d.Agents, l)
+	}
+	if with := ui.Detailed.Load(); with != nil {
+		d.Detail = *with
 	}
 	d.Reason, d.Retry = said(run)
 	return d
