@@ -14,7 +14,7 @@ package hook
 // command, brace, cd or chain.
 const FocusSkill = `---
 name: focus
-description: Focus on the operator for a while: skein holds other agents' notes, parks and stops to you. Optional length, like 30m or 1h.
+description: Focus on the operator for a while: skein holds other agents' notes, pauses and stops to you. Optional length, like 30m or 1h.
 argument-hint: "[length, like 30m or 1h]"
 disable-model-invocation: true
 ---
