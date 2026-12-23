@@ -96,6 +96,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.seeRoster(msg.roster)
 	case macMsg:
 		return m.seeMac(msg)
+	case slowMsg:
+		m.macSlow[msg.page] = slowRead{lines: msg.lines}
 	case macTickMsg:
 		return m.readMac(msg.opening)
 	case stopReadMsg:
@@ -255,6 +257,7 @@ func (m *Model) openOnMac() tea.Cmd {
 	}
 	if on := m.macPageOn(); on != "" {
 		m.macPage, m.macTop, m.macPick = on, 0, ""
+		return m.readSlow()
 	} else if on := m.macStartsOn(); on != "" {
 		return m.startToRead(on)
 	}

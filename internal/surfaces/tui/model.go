@@ -62,13 +62,14 @@ type Model struct {
 	pickNext      string              // the agent the start screen opens on, once read
 	warned        map[string][]string // each fleet's warnings a person has seen
 	macSrc        MacSource
-	macRead       []MacRow // the This computer screen, as last read
-	macSel        string   // the row of This computer selected, by name
-	macPage       string   // the row whose page is open, "" for the rows
-	macTop        int      // how many lines of that page are scrolled past
-	macSub        string   // the page opened from that page, "" for none
-	macPick       string   // what is chosen on that page, "" for its first
-	macOpening    int      // counts the times This computer was opened
+	macRead       []MacRow            // the This computer screen, as last read
+	macSel        string              // the row of This computer selected, by name
+	macPage       string              // the row whose page is open, "" for the rows
+	macTop        int                 // how many lines of that page are scrolled past
+	macSub        string              // the page opened from that page, "" for none
+	macSlow       map[string]slowRead // what each page read for itself, by its name
+	macPick       string              // what is chosen on that page, "" for its first
+	macOpening    int                 // counts the times This computer was opened
 	rosterSrc     RosterSource
 	roster        Roster      // the Start screen's fleet, as read
 	filter        string      // what was typed on the Start screen
