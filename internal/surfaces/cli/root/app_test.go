@@ -10,25 +10,16 @@ import (
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	look "github.com/birdtable/go-console/ui"
-	"github.com/charmbracelet/x/ansi"
+	"github.com/birdtable/go-console/uitest"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/tui"
+	"github.com/birdtable/skein/internal/surfaces/tui/tuitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
-
-// readWorld runs the app's first reading, as its program does behind the
-// first frame, and hands m the world it gives.
-func readWorld(m *tui.Model) {
-	all, _ := m.Init()().(tea.BatchMsg) //nolint:errcheck // Init batches its commands
-	for _, c := range all[1:2] {        // the terminal's ground is asked first, then the world
-		m.Update(c())
-	}
-}
 
 // Bare skein at a terminal prints nothing before the app, which it opens on
 // its frame while the list of fleets is not answered yet: the frame says what
@@ -58,17 +49,20 @@ func TestTheAppOpensBeforeTheFleetsAreRead(t *testing.T) { // serial: it changes
 		if n := rows.asked.Load(); n != 0 {
 			t.Errorf("the app opened after the list of fleets was asked for %d times", n)
 		}
-		m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+		// the list is asked for and doesn't answer
+		first := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
 		for _, w := range []string{"skein", "Fleets", "reading your fleets…", "quit"} {
-			if !strings.Contains(m.View(), w) {
-				t.Errorf("no %q on the first frame:\n%s", w, m.View())
+			if !strings.Contains(first, w) {
+				t.Errorf("no %q on the first frame:\n%s", w, first)
 			}
 		}
 		close(rows.release)
-		readWorld(m)
-		// the panel wraps the words, so its rim and its colours are left out
-		if f := strings.Join(strings.Fields(strings.ReplaceAll(ansi.Strip(m.View()), "│", "")), " "); !strings.Contains(f, "Couldn't read your fleets") || !strings.Contains(f, "run skein doctor") {
-			t.Errorf("a list that fails is not said with what to do:\n%s", m.View())
+		words := func(frame string) string { // without the panel's rim, at which they wrap
+			return strings.Join(strings.Fields(strings.ReplaceAll(frame, "│", "")), " ")
+		}
+		failed := tuitest.Until(m, 80, 24, func(f string) bool { return strings.Contains(f, "Couldn't read your fleets") })
+		if f := words(failed); !strings.Contains(f, "Couldn't read your fleets") || !strings.Contains(f, "run skein doctor") {
+			t.Errorf("a list that fails is not said with what to do:\n%s", failed)
 		}
 		return 0
 	}
@@ -142,7 +136,7 @@ func TestBareSkeinInAFleetsFolderOpensItsOverview(t *testing.T) { // serial: it 
 	if opened == nil {
 		t.Fatalf("bare skein at a terminal opened no app:\n%s", out.String())
 	}
-	readWorld(opened)
+	tuitest.Until(opened, 80, 24, func(string) bool { return opened.Screen() == tui.ScreenFleet })
 	if opened.Screen() != tui.ScreenFleet || opened.Fleet() != "acme" {
 		t.Errorf("the app opened on screen %d, fleet %q, not acme's overview:\n%s", opened.Screen(), opened.Fleet(), opened.View())
 	}
