@@ -44,15 +44,21 @@ func hasJSON(c *cobra.Command) bool {
 	return c.Annotations[annotationOwnJSON] != "" || c.Annotations[annotationAnswers] != ""
 }
 
+// The commands cobra adds by itself.
+const (
+	nameCompletion = "completion"
+	nameHelp       = "help"
+)
+
 // noAnswer are the commands that refuse --json, by path under the root, and
 // why. A command under one of them refuses it too, on the same words.
 func noAnswer() map[string]string {
 	return map[string]string{
-		"":           "it opens the app or prints the help; " + names.Tool + " " + names.Agent + " --json is every agent's state",
-		names.Hook:   "its stdout is the runtime's",
-		names.Log:    "it only lists what is under it",
-		"completion": "it prints a shell's script",
-		"help":       "it prints a page for a person",
+		"":             "it opens the app or prints the help; " + names.Tool + " " + names.Agent + " --json is every agent's state",
+		names.Hook:     "its stdout is the runtime's",
+		names.Log:      "it only lists what is under it",
+		nameCompletion: "it prints a shell's script",
+		nameHelp:       "it prints a page for a person",
 	}
 }
 

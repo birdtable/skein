@@ -243,7 +243,7 @@ func keepInterrupt() { signal.Reset() }
 // one with nothing, and what a program reads (--json, the hook, job,
 // completion) and an error page with nothing either.
 func wantsBanner(tree *cobra.Command, args []string) bool {
-	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{nameCompletion, cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
 		return false
 	}
 	if len(args) == 0 {
@@ -271,7 +271,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 // wantsHelp is a run that prints help: --help or -h before any --, or the
 // help command.
 func wantsHelp(tree *cobra.Command, args []string) bool {
-	if len(args) > 0 && args[0] == "help" {
+	if len(args) > 0 && args[0] == nameHelp {
 		return true
 	}
 	c, rest, err := tree.Find(args)
@@ -425,9 +425,9 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 	root.InitDefaultHelpCmd()
 	for _, c := range root.Commands() {
 		switch c.Name() {
-		case "help":
+		case nameHelp:
 			c.Hidden = true
-		case "completion":
+		case nameCompletion:
 			c.GroupID = groupMac
 		}
 	}
@@ -667,7 +667,7 @@ func rosterless(c *cobra.Command) bool {
 	}
 	given := func(flag string) bool { f := c.Flags().Lookup(flag); return f != nil && f.Changed }
 	switch path := pathOf(c); path {
-	case names.Init, names.Forget, names.Fleet, names.Fleets, names.Forge, names.Confine, names.Backup, names.Data, names.Version, "help", "completion":
+	case names.Init, names.Forget, names.Fleet, names.Fleets, names.Forge, names.Confine, names.Backup, names.Data, names.Version, nameHelp, nameCompletion:
 		return true
 	case names.Restore:
 		return given("machine-db") || given(flagFleet)
@@ -678,7 +678,7 @@ func rosterless(c *cobra.Command) bool {
 	case names.Agent, names.Agent + " " + names.List:
 		return given(flagAllFleets)
 	}
-	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, "completion")
+	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, nameCompletion)
 }
 
 // file is the roster every command shares: --file, --fleet and the rest of
