@@ -190,7 +190,7 @@
 4 internal/cli/cmd/machinesteps_test.go
 2 internal/cli/cmd/main_test.go
 2 internal/cli/cmd/openline_test.go
-8 internal/cli/cmd/pick_test.go
+6 internal/cli/cmd/pick_test.go
 4 internal/cli/cmd/plugin_test.go
 7 internal/cli/cmd/report_test.go
 2 internal/cli/cmd/rosteredit_test.go
