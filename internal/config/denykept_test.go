@@ -3,10 +3,15 @@ package config
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/retired"
 )
+
+// asked counts the runs of the counting test in this process, so each run's
+// rules are ones nothing has worked out before (go test -count).
+var asked atomic.Int64
 
 // A hundred agents that are given one list of denies cost one list's work,
 // and a tree loaded again costs none: each rule's 0.6 names are worked out
@@ -20,8 +25,9 @@ func TestAHundredAgentsWithOneListCostOneListsWork(t *testing.T) { //nolint:para
 		fmt.Fprintf(&agents, "many-%d = { kind = \"builder\", reports_to = \"hub\", repo = \"acme/shop\" }\n", i)
 	}
 	const rules = 40
+	run := asked.Add(1)
 	for i := range rules / 2 {
-		fmt.Fprintf(&deny, "\"Bash(skein stop hundred-%d*)\", \"Bash(*; prune hundred-%d *)\",\n", i, i)
+		fmt.Fprintf(&deny, "\"Bash(skein stop hundred-%d-%d*)\", \"Bash(*; prune hundred-%d-%d *)\",\n", run, i, run, i)
 	}
 	files := map[string]string{
 		"skein.toml":            roster + agents.String(),
