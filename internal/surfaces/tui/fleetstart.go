@@ -1,7 +1,8 @@
 package tui
 
 // The whole fleet's start: the overview's first row, selected, where its
-// queued agents don't start by themselves or none of its agents runs.
+// queued agents don't start by themselves or none of its agents runs. Only a
+// queue skein stopped starting is said to need it.
 
 import (
 	"slices"
@@ -45,12 +46,10 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 		}
 		return fleetStart{
 			why:  "Queued agents won't start by themselves: this fleet's ended " + times + ".",
-			line: names.Argv(names.EngineRestart), // a stopped fleet starts again only with the Engine
-			also: "It restarts the Engine, which starts the queued agents of every fleet.",
+			line: up(),
 		}, true
 	case f.Queued > 0 && f.Keeps == KeepsNot:
 		return fleetStart{
-			why:  "Queued agents won't start by themselves: skein was never told to start this fleet's.",
 			line: up(),
 			also: "From then on skein starts them by itself.",
 		}, true

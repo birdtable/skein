@@ -63,6 +63,8 @@ type MacLine struct {
 	// and how it ended. Restart is the row that restarts it, and Stop the one
 	// that stops it: what each does now is said after its Text.
 	Start, Restart, Stop bool
+	// Login is the Engine's start at login, on where On: ↵ changes it.
+	Login, On bool
 	// Opens is the name of the page ↵ on this line opens, Page.
 	Opens string
 	Page  *MacPage
@@ -354,6 +356,12 @@ func (m *Model) pageLayout(p *MacPage) (rows []widgets.PanelRow, at []pageChoice
 		}
 		if name != "" {
 			at = append(at, pageChoice{name, len(rows)})
+		}
+		if l.Login {
+			wrapped := m.wrap(l.Text, false)
+			wrapped[0].Sel = sel
+			rows = append(rows, wrapped...)
+			continue
 		}
 		if l.Stop || l.Restart || l.Page != nil {
 			rows = append(rows, widgets.PanelRow{Text: l.Text + m.actWords(l), Sel: sel})

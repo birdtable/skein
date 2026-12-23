@@ -4,10 +4,10 @@
 │▌› Start tidy                                               │
 │   $ skein fleet start --fleet tidy                         │
 │                                                            │
-│   None of its 3 agents is running.                         │
-│                                                            │
 │   Start one agent …                                        │
 │   Agents …   3, by team                                    │
+│                                                            │
+│                                                            │
 │                                                            │
 │                                                            │
 │                                                            │
