@@ -170,3 +170,28 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		}
 	}
 }
+
+// A fleet's start that started its agents says the fleet is running, not the
+// command's count of what that run started, and takes it back once another
+// count of running agents is read.
+//
+// What it costs when this fails: "Started 0; the roster runs." after a start
+// that worked, still shown once the agent is gone.
+func TestAStartedFleetIsSaidToRunUntilTheCountMoves(t *testing.T) {
+	t.Parallel()
+	world := func(running int) World {
+		return World{Counted: true, Engine: EngineUp, Fleets: []Fleet{{Name: "acme", Here: true, Read: true, Agents: 1, Running: running}}}
+	}
+	m := New(widgets.Look{Plain: true}).Showing(world(0))
+	m.screen, m.fleet = ScreenFleet, "acme"
+	m.startedFleet(engineMsg{of: "acme", did: Did{OK: true, Says: "started 0; the roster runs"}})
+	for _, running := range []int{0, 1, 1} {
+		m.see(world(running))
+		if m.engine.told != "acme is running." {
+			t.Fatalf("with %d running it says %q", running, m.engine.told)
+		}
+	}
+	if m.see(world(0)); m.engine.told != "" {
+		t.Errorf("once the agent is gone it still says %q", m.engine.told)
+	}
+}

@@ -22,6 +22,8 @@ type engineStart struct {
 	doing, up bool
 	told      string
 	of        string  // the fleet it started, until the fleets are read again
+	said      string  // the fleet told says is running
+	running   int     // how many of its agents the first reading that had any did
 	again     bool    // it is a restart
 	reads     string  // the row of This computer it was started to read, "" for none
 	ran       elapsed // how long a fleet's start has run

@@ -6,7 +6,7 @@ run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: skein.toml:7: capp is not a key skein knows. Did you mean cap?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 2. misspelt key in a kind (kinds/builder.toml)
 exit 0
 --- stdout
@@ -15,7 +15,7 @@ run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: kinds/builder.toml:1: modell is not a key skein knows. Did you mean model?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 3. misspelt key in an agent (agents/web-builder.toml)
 exit 0
 --- stdout
@@ -24,7 +24,7 @@ run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: agents/web-builder.toml:1: contxt is not a key skein knows. Did you mean context?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 4. misspelt key in machine.toml (xdg/skein/machine.toml)
 exit 0
 --- stdout
@@ -33,7 +33,7 @@ run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: machine.toml:3: capp is not a key skein knows. Did you mean cap?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 5. wrong type for an integer (skein.toml)
 exit 1
 --- stdout
@@ -60,7 +60,7 @@ run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: skein.toml:50: widgets is not a key skein knows. Did you mean budgets?
-warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+warning: kinds/lead.toml:2: idle_timeout = never does not stop parking: a start short of room can park shop-lead once idle 30s. Set park_after = "never" to prevent it
 === 9. a repeated agent (skein.toml)
 exit 1
 --- stdout

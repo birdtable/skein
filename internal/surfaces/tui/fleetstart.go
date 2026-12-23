@@ -6,6 +6,7 @@ package tui
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -111,6 +112,11 @@ func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
 		return m.read(true)
 	}
 	m.engine = engineStart{up: true, told: sentence(msg.did.Says), of: msg.of}
+	// up's own closing counts what that run started, none where the Engine's
+	// worker started them
+	if strings.HasSuffix(msg.did.Says, "; the roster runs") {
+		m.engine.told, m.engine.said = msg.of+" is running.", msg.of
+	}
 	m.world.Fleets = slices.Clone(m.world.Fleets)
 	for i := range m.world.Fleets {
 		if m.world.Fleets[i].Name == msg.of {
@@ -118,4 +124,17 @@ func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
 		}
 	}
 	return m.read(true)
+}
+
+// dropRunning takes back that a started fleet is running once a reading has
+// another count of its running agents than the first that had any.
+func (m *Model) dropRunning() {
+	f, ok := m.world.find(m.engine.said)
+	switch {
+	case m.engine.said == "" || !ok || !f.Read:
+	case m.engine.running == 0:
+		m.engine.running = f.Running
+	case f.Running != m.engine.running:
+		m.engine.told, m.engine.said, m.engine.running = "", "", 0
+	}
 }

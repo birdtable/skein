@@ -128,6 +128,7 @@ func (m *Model) see(w World) {
 	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen, m.engine.of = w, true, ""
+	m.dropRunning()
 	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
 	case !m.placed:
 		m.sel, m.placed = 0, w.Counted
@@ -270,14 +271,7 @@ func (m *Model) screenScopes() []keys.Scope {
 		return m.newFleetScopes()
 	}
 	if m.screen == ScreenFleet {
-		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
-		if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" {
-			out = append(out, keys.Move)
-		}
-		if m.acts() > 1 {
-			out = append(out, keys.Rows)
-		}
-		return out
+		return m.fleetScopes()
 	}
 	if m.screen == ScreenAgents {
 		out := []keys.Scope{keys.Tree, keys.Rows, keys.Finds, keys.All}
@@ -299,7 +293,10 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.screen == ScreenMac {
 		return m.macScopes()
 	}
-	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
+	out := []keys.Scope{keys.Fleets, keys.All}
+	if len(m.world.Fleets) > 0 { // with none, Fleets is the one tab
+		out = append(out, keys.Tabs)
+	}
 	if m.maker != nil {
 		out = append(out, keys.Makes)
 	}
@@ -308,6 +305,18 @@ func (m *Model) screenScopes() []keys.Scope {
 	}
 	if len(m.picks()) > 0 {
 		out = append(out, keys.Move, keys.Rows)
+	}
+	return out
+}
+
+// fleetScopes is the keys a fleet's own screen takes.
+func (m *Model) fleetScopes() []keys.Scope {
+	out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
+	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" {
+		out = append(out, keys.Move)
+	}
+	if m.acts() > 1 {
+		out = append(out, keys.Rows)
 	}
 	return out
 }

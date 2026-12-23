@@ -38,3 +38,27 @@ func TestHelpListsTheKeysOfItsScreen(t *testing.T) {
 		}
 	}
 }
+
+// The help names keys as the key bar does, and offers no move between tabs
+// where Fleets is the only one.
+//
+// What it costs when this fails: a person presses a key the help lists and
+// nothing happens, or looks for an "enter" the bar calls ↵.
+func TestHelpNamesKeysAsTheBarDoesAndNoDeadTabs(t *testing.T) {
+	t.Parallel()
+	alone := uitest.Run(uitest.ModelScreen(fleetsModel(World{Engine: EngineUp, Counted: true})), 80, 24, "?").Frame
+	if strings.Contains(alone, "the tab") {
+		t.Errorf("with no fleets the help offers a move between tabs:\n%s", alone)
+	}
+	f := uitest.Run(uitest.ModelScreen(fleetsModel(findFleets())), 80, 24, "?").Frame
+	for _, want := range []string{"↵   ", "j ↓", "k ↑", "h ←", "l →"} {
+		if !strings.Contains(f, want) {
+			t.Errorf("the help has no %q:\n%s", want, f)
+		}
+	}
+	for _, not := range []string{"enter ", "k up", "j down"} {
+		if strings.Contains(f, not) {
+			t.Errorf("the help still says %q:\n%s", not, f)
+		}
+	}
+}

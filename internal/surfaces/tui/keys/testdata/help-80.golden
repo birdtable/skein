@@ -1,16 +1,16 @@
- :● skein
- [Fleets]
+ :● skein                                                       ○ Engine unread
+ [Fleets] ╎  acme
 ╭─ Keys ───────────────────────────────────────────────────────────────────────╮
 │   q ctrl+c   quit                                                            │
 │   ?          help                                                            │
-│   h left     the tab before                                                  │
-│   l right    the tab after                                                   │
+│   ↵          open                                                            │
+│   j ↓        move down                                                       │
+│   k ↑        move up                                                         │
+│   h ←        the tab before                                                  │
+│   l →        the tab after                                                   │
 │   m          this computer                                                   │
+│   /          find an agent                                                   │
 │   esc        close help                                                      │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
