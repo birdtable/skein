@@ -15,7 +15,7 @@ does nothing until you add `--apply`.
 | `skein fleet stop` | take the fleet off the Engine, so nothing starts it again and it does not come back at login, then stand every running agent down, leads last; each refusal says what is unsaved. The Engine runs on |
 | `skein fleet show` | each agent and its state, and the machine they run on |
 | `skein fleet check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on, and each line of a card, a skill or an allow or deny rule that types a name 0.6 retired, with today's: exit 1 for any |
-| `skein fleet report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
+| `skein fleet report` | the morning report, since you last looked at the fleet in the app (18:00 where you never did, and for `--check`): what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein fleet usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
 | `skein fleet history --check` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein fleet remove NAME` | take a fleet off the list of those skein knows; its files and state stay |
