@@ -123,7 +123,8 @@ var notYetRows = map[*regexp.Regexp]string{}
 // holds its runs), the machine's room lock (the turn's flock, which a start takes
 // across every fleet and which holds no row, as engine.lock holds none),
 // the Engine's prune's lock and note, when it last ran and the weights it
-// keeps, each of which it makes again where one is lost, an agent's wake file or stand-down request, which its
+// keeps, each of which it makes again where one is lost, when a fleet's last
+// round ran, which the next round writes again, an agent's wake file or stand-down request, which its
 // FileChanged hook watches, the settings and MCP servers its runtime is
 // handed, a log, or one of notYetRows.
 func stateFile(rel string) bool {
@@ -133,6 +134,7 @@ func stateFile(rel string) bool {
 	case strings.HasSuffix(base, ".duckdb"), strings.HasSuffix(base, ".duckdb.wal"),
 		rel == "engine/socket", rel == "engine/last-stop.json", rel == "engine.lock", rel == "engine.lock.note", rel == "_machine/room.lock",
 		rel == "pruning", rel == "pruning.note", rel == "pruned", rel == "prune-weights.json",
+		len(parts) == 2 && base == "last-round",
 		inAgent && (base == "wake" || base == "standdown" || base == "settings.json" || base == "mcp.json"),
 		strings.HasSuffix(base, ".log"):
 		return true
