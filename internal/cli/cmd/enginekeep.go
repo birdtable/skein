@@ -143,7 +143,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 			return ui.Die("could not run %s again: %v", label, err)
 		}
 	default:
-		con.Info("%s", con.Note(fmt.Sprintf("%s is loaded and runs, unchanged: it starts %s's worker at its next reading of its list", label, project)))
+		con.Info("%s", con.Note(fmt.Sprintf("%s is loaded and runs, unchanged: it starts %s's loop at its next reading of its list", label, project)))
 	}
 	return 0
 }

@@ -28,6 +28,6 @@ func printStrangers(r StatusReport, o StatusOptions) {
 		}
 	}
 	if r.Elsewhere > 0 {
-		con.Log("%s", con.Note(plural(r.Elsewhere, "other session", "other sessions")+" on this machine, outside the project's folders"))
+		con.Log("%s", con.Note(plural(r.Elsewhere, "other session", "other sessions")+" on this machine, outside the fleet's folders"))
 	}
 }

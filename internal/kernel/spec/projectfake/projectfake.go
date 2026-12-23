@@ -77,7 +77,7 @@ func (p *Projects) PutProject(_ context.Context, e spec.ProjectEntry) error {
 		return p.Down
 	}
 	if e.Name == "" || !filepath.IsAbs(e.File) {
-		return fmt.Errorf("%w: a project is kept by its name and its roster's full path, not %q and %q", spec.ErrRefusedRow, e.Name, e.File)
+		return fmt.Errorf("%w: a fleet is kept by its name and its roster's full path, not %q and %q", spec.ErrRefusedRow, e.Name, e.File)
 	}
 	if p.rows == nil {
 		p.rows = map[string]spec.ProjectEntry{}

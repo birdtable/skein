@@ -19,8 +19,8 @@ A start that doesn't fit is queued, never forced, and the plan says why; `skein 
 that holds it, `skein.toml`'s cap or the machine's. Each team's share is of `skein.toml`'s cap, so
 where that cap is below `machine.toml`'s, `skein fleet start -n` and `doctor` say so, with the room each team gets
 under both. An agent idle at its
-prompt can be parked to make room: closed with its worktree and conversation kept, and resumed
-by its next start. One whose own session record says busy is never parked, whatever its hook
+prompt can be paused to make room: closed with its worktree and conversation kept, and resumed
+by its next start. One whose own session record says busy is never paused, whatever its hook
 events say.
 
 An agent idle at its prompt waits for its next note on one read held open at skein-engine: it asks
@@ -234,7 +234,7 @@ a step run twice in a round counts once with both times), and its asks of the En
 handed back. The times and steps are the loop's own; the CPU, the allocations, the asks and the
 processes started are the whole Engine's over the round, other fleets' and the tool calls' among them. A CPU time this build does not read is null, with why in
 `unread`. `skein agent` reads its fleet's loop's rounds from here and says them in one line,
-`worker 14 rounds in 10m0s, 6% of a core; a round 210 ms (reading 120, feed 40, apply 30), 2.0 MB
+`loop 14 rounds in 10m0s, 6% of a core; a round 210 ms (reading 120, feed 40, apply 30), 2.0 MB
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
@@ -317,7 +317,7 @@ What needs it:
 What it can't read counts as needing it: a session that names no process, or a fleet whose last
 round failed. As it stops, a call that comes waits while it looks once more, so a start queued at
 that moment keeps it up; a call it no longer takes finds it down, and an Engine started then waits
-for the old one to close. An agent parked or stopped with nothing to come does not keep it up.
+for the old one to close. An agent paused or stopped with nothing to come does not keep it up.
 
 Each fleet's ledger gets a `rested` line, and the next command that needs the Engine starts it. A
 tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein

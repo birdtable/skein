@@ -62,7 +62,7 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 			t.Errorf("sent %+v, want %s's", c, command)
 		}
 	}
-	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it", "the roster runs")
+	says(t, "up", out, "builder, held down by a stop", "the Engine applied it", "the roster runs")
 }
 
 // start's release of a stop's hold is the worker's: with an Engine
@@ -156,7 +156,7 @@ func TestReleaseGoesThroughTheEngineAsItsCaller(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	says(t, "release", out, "nudged builder:", "handed to its hook", "the Engine's worker applied it")
+	says(t, "release", out, "nudged builder:", "handed to its hook", "the Engine applied it")
 }
 
 // An up the Engine took and never answered starts nothing of its own.

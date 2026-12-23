@@ -53,7 +53,7 @@ func ResolveFloor(machine, project Floor) (Floor, []Finding) {
 	if machine.Locked {
 		if project.Set && project.On != machine.On {
 			return machine, []Finding{{At: project.At, Key: KeyFloor,
-				Text: "floor: the machine file locks it at " + onOff(machine.On) + ", so this project's " + onOff(project.On) + " does not apply"}}
+				Text: "floor: the machine file locks it at " + onOff(machine.On) + ", so this fleet's " + onOff(project.On) + " does not apply"}}
 		}
 		return machine, nil
 	}

@@ -37,7 +37,7 @@ type Batch struct {
 // when they are batchMost, or batchAge after the first of them was held.
 func (b *Batch) Add(ctx context.Context, e Event) error {
 	if e.Project != "" {
-		return fmt.Errorf("an event of project %s is not the machine's", e.Project)
+		return fmt.Errorf("an event of fleet %s is not the machine's", e.Project)
 	}
 	if b.To == nil {
 		return nil

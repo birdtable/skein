@@ -109,7 +109,7 @@ func WiredProjectRows(state string) (ProjectRows, error) {
 		return rows, nil
 	}
 	if projectRowsAt == nil {
-		return nil, fmt.Errorf("the registry of projects: %w", ErrNotRegistered)
+		return nil, fmt.Errorf("the list of fleets: %w", ErrNotRegistered)
 	}
 	return projectRowsAt(state), nil
 }

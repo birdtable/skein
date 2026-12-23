@@ -24,7 +24,7 @@ var globalFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the t
 	{name: "--json and --plain are one or the other", args: []string{"fleet", "show", "--json", "--plain"}, flags: []string{"--json", "--plain"},
 		code: ending.Code(ending.Usage), stderr: []string{"give one of them"}},
 	{name: "--fleet names a registered fleet", args: []string{"fleet", "show", "--fleet", "ghost"}, flags: []string{"--fleet"},
-		code: ending.Code(ending.Usage), stdout: []string{"not a registered project"}},
+		code: ending.Code(ending.Usage), stdout: []string{"not a registered fleet"}},
 }
 
 // Each global flag holds through the binary, in parallel.

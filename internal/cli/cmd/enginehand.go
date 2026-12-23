@@ -24,7 +24,7 @@ func hand(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.EngineComm
 		if t == enginecmd.Taken {
 			return
 		}
-		con.Info("%s", con.Note(fmt.Sprintf("the Engine's worker is applying this; waiting up to %s in all", bound)))
+		con.Info("%s", con.Note(fmt.Sprintf("the Engine is applying this; waiting up to %s in all", bound)))
 	})
 }
 
@@ -55,9 +55,9 @@ func runtimeHome(ctx context.Context, home string) string {
 func declined(ctx context.Context, c spec.EngineCommand, d paths.Dirs) string {
 	switch home := runtimeHome(ctx, d.Home); {
 	case c.Args[argConfig] != d.Config:
-		return fmt.Sprintf("the command reads its config from %s, and the worker from %s", c.Args[argConfig], d.Config)
+		return fmt.Sprintf("the command reads its config from %s, and the Engine from %s", c.Args[argConfig], d.Config)
 	case c.Args[argRuntimeHome] != home:
-		return fmt.Sprintf("the command names the runtime's home %q, and the worker %q", c.Args[argRuntimeHome], home)
+		return fmt.Sprintf("the command names the runtime's home %q, and the Engine %q", c.Args[argRuntimeHome], home)
 	}
 	return ""
 }

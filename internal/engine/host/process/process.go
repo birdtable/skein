@@ -340,7 +340,7 @@ var errStopTaken = errors.New("a person's stop was taken")
 // runnable refuses c's fleets' workers where they can't run: a pause of zero.
 func runnable(c Config) error {
 	if p := c.Workers; p.Loop != nil && (p.Every <= 0 || p.Again <= 0) {
-		return fmt.Errorf("a fleet's worker can't run with its list read every %s and again after %s: each pause is more than zero", p.Every, p.Again)
+		return fmt.Errorf("a fleet's loop can't run with its list read every %s and again after %s: each pause is more than zero", p.Every, p.Again)
 	}
 	return nil
 }

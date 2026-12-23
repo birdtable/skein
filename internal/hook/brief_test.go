@@ -200,7 +200,7 @@ func TestAnAdoptedSessionKeepsItsBindingWhileItRuns(t *testing.T) {
 	if len(x.bindings) != 0 {
 		t.Errorf("a resume in another process took the adopted hub's binding: %+v", x.bindings)
 	}
-	if len(x.events) != 1 || !strings.Contains(x.events[0].Str("binding"), "adopted session 8e849c56 still runs") {
+	if len(x.events) != 1 || !strings.Contains(x.events[0].Str("binding"), "imported session 8e849c56 still runs") {
 		t.Errorf("the start does not say the binding was kept: %+v", x.events)
 	}
 	x.d.Env.PID = 4242

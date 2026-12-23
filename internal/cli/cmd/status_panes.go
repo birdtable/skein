@@ -79,7 +79,7 @@ func orcaDown(ctx context.Context, l spec.Launcher, project string) string {
 	if _, err := l.List(ctx, project); !errors.Is(err, spec.ErrOrcaDown) {
 		return ""
 	}
-	return "Orca isn't running: skein can't start, park or stop its agents until it is."
+	return "Orca isn't running: skein can't start, pause or stop its agents until it is."
 }
 
 // panesToRead are the agents in r whose state only their pane can say:

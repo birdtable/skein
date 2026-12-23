@@ -228,7 +228,7 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 	case listing && !maps.Equal(f.env[fl.Name], fl.Env):
 		if f.keep != nil {
 			if err := f.keep(fl); err != nil {
-				return nil, fmt.Errorf("%s's new environment can't be put on the list of fleets this engine owns, so its worker keeps the one it had: %w", fl.Name, err)
+				return nil, fmt.Errorf("%s's new environment can't be put on the list of fleets this engine owns, so its loop keeps the one it had: %w", fl.Name, err)
 			}
 		}
 		f.env[fl.Name] = maps.Clone(fl.Env)
@@ -246,7 +246,7 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 // to a file that is there; nil when it can be.
 func ownable(name, file string) error {
 	if !paths.IsName(name) {
-		return fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
+		return fmt.Errorf("%w: %q is not a name skein.toml allows a fleet", door.ErrInvalid, name)
 	}
 	if !filepath.IsAbs(file) || filepath.Clean(file) != file {
 		return fmt.Errorf("%w: the roster file %q is not an absolute, clean path", door.ErrInvalid, file)
@@ -447,7 +447,7 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 // database.
 func (f *Fleets) Rows(ctx context.Context, name string) (door.Rows, error) {
 	if !paths.IsName(name) {
-		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
+		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a fleet", door.ErrInvalid, name)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -474,7 +474,7 @@ func (f *Fleets) Rows(ctx context.Context, name string) (door.Rows, error) {
 // and makes none. A name skein.toml does not allow is refused.
 func (f *Fleets) Ledger(ctx context.Context, name string, write bool) (door.Rows, error) {
 	if !paths.IsName(name) {
-		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
+		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a fleet", door.ErrInvalid, name)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

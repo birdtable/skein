@@ -239,7 +239,7 @@ func TestAFleetNotOwnedIsGivenAWorkerForItsCommands(t *testing.T) {
 	}
 
 	k.fail = errors.New("the roster file can't be read")
-	if _, err := c.take(spec.EngineCommand{Fleet: "tidy", File: "/box/tidy/skein.toml"}, k); !errors.Is(err, spec.ErrEngineNoWorker) || !strings.Contains(err.Error(), "can't give it a worker: the roster file can't be read") {
+	if _, err := c.take(spec.EngineCommand{Fleet: "tidy", File: "/box/tidy/skein.toml"}, k); !errors.Is(err, spec.ErrEngineNoWorker) || !strings.Contains(err.Error(), "can't give it a loop: the roster file can't be read") {
 		t.Errorf("a fleet that can't be given a worker: %v, want no worker, saying why", err)
 	}
 }

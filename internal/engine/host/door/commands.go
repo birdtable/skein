@@ -208,7 +208,7 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 		m.Env = nil // its worker's own is what it runs in
 	case m.File != "":
 		if err := k.Reach(m.Fleet, m.File, m.Env); err != nil {
-			return "", fmt.Errorf("%w: it does not own %s, and can't give it a worker: %w", spec.ErrEngineNoWorker, m.Fleet, err)
+			return "", fmt.Errorf("%w: it does not own %s, and can't give it a loop: %w", spec.ErrEngineNoWorker, m.Fleet, err)
 		}
 		reached = true
 	}
@@ -221,7 +221,7 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	case !owned && !reached:
 		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
 	case owned && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone && !c.atWork(m.Fleet):
-		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
+		return "", fmt.Errorf("%w: no loop for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
 	m.ID = rand.Text()
 	h := &held{cmd: m, at: now, done: make(chan struct{})}
@@ -411,7 +411,7 @@ func (c *commands) ended(fleet, why string) {
 		}
 		h.applied = spec.EngineApplied{Contract: spec.DoorVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
 			Actions: []spec.EngineAction{{Action: h.cmd.Command, Outcome: spec.EngineActionNotAnswered,
-				Reason: fmt.Sprintf("its worker ended (%s) before it said it is done, so it may be partly applied", why)}}}
+				Reason: fmt.Sprintf("its loop ended (%s) before it said it is done, so it may be partly applied", why)}}}
 		c.did(h)
 		close(h.done)
 	}
@@ -430,7 +430,7 @@ func (c *commands) expire(now time.Time) {
 			}
 			h.applied = spec.EngineApplied{Contract: spec.DoorVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
 				Actions: []spec.EngineAction{{Action: h.cmd.Command, Outcome: spec.EngineActionNotTaken,
-					Reason: fmt.Sprintf("no worker took it within %s, so nothing of it was applied", spec.EngineCommandBound)}}}
+					Reason: fmt.Sprintf("no loop took it within %s, so nothing of it was applied", spec.EngineCommandBound)}}}
 			close(h.done)
 		}
 		c.queue[fleet] = live

@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -89,6 +90,9 @@ func accountFor(ctx context.Context, fl *crew, asked string) int {
 func authority(fl *crew, project, caller, verb string, targets []string) string {
 	if caller == "" {
 		return ""
+	}
+	if verb == names.VerbPark {
+		verb = pauseVerb
 	}
 	parent := parents(fl)
 	if project != "" && project != fl.Roster.Project {

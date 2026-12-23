@@ -53,12 +53,12 @@ func Park(ctx context.Context, o ParkOptions) int {
 		// session gone would start it again.
 		release, ok := turnWithin(ctx, fl.Roster.Project, parkLockFor(within))
 		if !ok {
-			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLockFor(within).String()+retryWith(o))))
+			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not paused, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLockFor(within).String()+retryWith(o))))
 		}
 		defer release()
 	}
 	if fl.read(ctx); ctx.Err() != nil {
-		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: reading what runs took past "+within.String()+retryWith(o))))
+		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not paused, and is left as it was: reading what runs took past "+within.String()+retryWith(o))))
 	}
 	if fl.World.Unread != "" {
 		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
@@ -70,7 +70,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := fl.talkRefuses(ctx, ledger.WithYouPark, a.Name); code != 0 {
 		return code
 	}
-	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
+	o.says("pause %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
 	if code, ended := parkHanded(parent, fl, a.Name, o.Quiet, o.Wait); ended {
 		if code == 0 && !con.DryRun() { // a dry run says it before its last line
 			fl.letGo(parent, []string{a.Name})

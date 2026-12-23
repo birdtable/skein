@@ -268,7 +268,7 @@ func (s *Store) Head(ctx context.Context, machine string) (spec.Head, error) {
 func (s *Store) Query(ctx context.Context, name string, filter map[string]string, page spec.Page) (out spec.Rows, err error) {
 	v, ok := viewOf(name)
 	if !ok {
-		return spec.Rows{}, fmt.Errorf("no view %q: the views are %q and %q", name, spec.ViewFacts, spec.ViewClaims)
+		return spec.Rows{}, fmt.Errorf("no view %q: the two are %q and %q", name, spec.ViewFacts, spec.ViewClaims)
 	}
 	after := int64(0)
 	if page.Cursor != "" {

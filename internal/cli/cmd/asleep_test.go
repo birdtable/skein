@@ -498,7 +498,7 @@ reports_to = "hub"
 	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Error("making room asked for a stand-down")
 	}
-	if got := idleSettled(strings.Join(lines(t), "\n")); !strings.Contains(got, "parked builder: parked: idle 1m0s at its prompt, the longest, and newbie waits on") {
+	if got := idleSettled(strings.Join(lines(t), "\n")); !strings.Contains(got, "parked builder: paused: idle 1m0s at its prompt, the longest, and newbie waits on") {
 		t.Errorf("the run log:\n%s", got)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "wip.txt")); string(b) != "x" {
@@ -555,7 +555,7 @@ reports_to = "hub"
 	}
 	dryRun(t, true)
 	out, code := start()
-	if code != 0 || !strings.Contains(out, "newbie   would be queued: cap 2 reached") || !strings.Contains(out, "room would be made by parking builder. It would start by itself when room frees.") || !strings.Contains(out, "make room now    skein agent pause builder") || strings.Contains(out, "skein agent pause hub") || p.closes() != 0 {
+	if code != 0 || !strings.Contains(out, "newbie   would be queued: cap 2 reached") || !strings.Contains(out, "room would be made by pausing builder. It would start by itself when room frees.") || !strings.Contains(out, "make room now    skein agent pause builder") || strings.Contains(out, "skein agent pause hub") || p.closes() != 0 {
 		t.Fatalf("dry run: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	golden(t, "screen-start-queued.txt", idleRow.ReplaceAllString(out, "idle for 1 min"))
@@ -567,12 +567,12 @@ reports_to = "hub"
 	dryRun(t, false)
 	p.fake.Fail["close"] = errors.New("pane is busy")
 	out, code = start()
-	if code != 0 || !strings.Contains(out, "not parked: builder") || !strings.Contains(out, "so it stays queued") || len(p.starts()) != 0 {
+	if code != 0 || !strings.Contains(out, "not paused: builder") || !strings.Contains(out, "so it stays queued") || len(p.starts()) != 0 {
 		t.Fatalf("a refused park: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 	// the fake spends a failure on its first call, the refused close above
 	out, code = start()
-	if code != 0 || !strings.Contains(out, "newbie   queued 1st: cap 2 reached") || !strings.Contains(out, "room is being made by parking builder. It starts by itself when room frees.") || p.closes() != 2 {
+	if code != 0 || !strings.Contains(out, "newbie   queued 1st: cap 2 reached") || !strings.Contains(out, "room is being made by pausing builder. It starts by itself when room frees.") || p.closes() != 2 {
 		t.Fatalf("apply: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 }

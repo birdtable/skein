@@ -46,7 +46,7 @@ func TestAdoptClosedFindsATranscriptAndRefusesALiveOne(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "claude --resume "+file) || !strings.Contains(out, "the transcript is 3 B") {
 		t.Fatalf("a closed session: exit %d:\n%s", code, out)
 	}
-	if strings.Contains(out, "dir =") || strings.Contains(out, "outside the project") {
+	if strings.Contains(out, "dir =") || strings.Contains(out, "outside the fleet") {
 		t.Errorf("a closed session was given the folder it ran in:\n%s", out)
 	}
 

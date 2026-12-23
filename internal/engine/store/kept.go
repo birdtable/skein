@@ -47,7 +47,7 @@ func (w *Writer) CountSend(ctx context.Context, c spec.SendCount) (n int, err er
 // PutWait is spec.WaitRecord's, on ci_waits.
 func (w *Writer) PutWait(ctx context.Context, project string, wait spec.Wait) error {
 	if project == "" {
-		return errors.New("a wait names its project")
+		return errors.New("a wait names its fleet")
 	}
 	if err := wait.Check(); err != nil {
 		return err

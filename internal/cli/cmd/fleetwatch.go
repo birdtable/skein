@@ -262,7 +262,7 @@ func reread(ctx context.Context, fl *crew) *crew {
 		fl.warn("%s does not read: the watch keeps the roster it last read\n%v", fl.Roster.Path(), err)
 		return fl
 	case nfl.Roster.Project != fl.Roster.Project:
-		fl.warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
+		fl.warn("%s now names fleet %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
 	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark, nfl.Lived = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark, fl.Lived

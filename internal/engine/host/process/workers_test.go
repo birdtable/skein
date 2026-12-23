@@ -172,12 +172,12 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	owns(t, addr, "broken", file)
 	owns(t, addr, "acme", file)
 
-	s.until(t, "the broken fleet's worker run three times", func() bool { return s.count("broken's worker ended: panicked") >= 3 })
-	if n := s.count("acme's worker starts"); n != 1 {
+	s.until(t, "the broken fleet's worker run three times", func() bool { return s.count("broken's loop ended: panicked") >= 3 })
+	if n := s.count("acme's loop starts"); n != 1 {
 		t.Errorf("acme's worker started %d times while the broken one failed, want once:\n%s", n, s)
 	}
-	if n := s.count("acme's worker ended"); n != 0 {
-		t.Errorf("acme's worker ended while the broken one failed:\n%s", s)
+	if n := s.count("acme's loop ended"); n != 0 {
+		t.Errorf("acme's loop ended while the broken one failed:\n%s", s)
 	}
 	var up spec.EngineUp
 	if code := ask(t, addr, door.UpPath, "", &up); code != http.StatusOK {
@@ -194,7 +194,7 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	if err := stop(); err != nil {
 		t.Fatalf("the stop: %v", err)
 	}
-	if s.count("acme's worker is ended") != 1 {
+	if s.count("acme's loop is ended") != 1 {
 		t.Errorf("the stop did not end acme's worker:\n%s", s)
 	}
 }
@@ -316,7 +316,7 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 		}
 		own(name)
 	}
-	starts := func(name string) int { return s.count(name + "'s worker starts") }
+	starts := func(name string) int { return s.count(name + "'s loop starts") }
 	s.until(t, "both workers", func() bool { return starts("acme") == 1 && starts("tidy") == 1 })
 
 	own("acme") // it runs: nothing to start again
@@ -329,7 +329,7 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 	}
 
 	own("acme")
-	s.until(t, "acme's worker again, and held again", func() bool { return starts("acme") == 4 && s.count("held since") == 2 })
+	s.until(t, "acme's loop again, and held again", func() bool { return starts("acme") == 4 && s.count("held since") == 2 })
 	readings()
 	if a, b := starts("acme"), starts("tidy"); a != 4 || b != 1 {
 		t.Errorf("acme's worker started %d times and tidy's %d, want 4 and 1:\n%s", a, b, s)
@@ -365,7 +365,7 @@ func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
 	})
 	one := func(when string) {
 		t.Helper()
-		if starts, ends := s.count("tidy's worker starts"), s.count("its worker ends")+s.count("tidy's worker ended"); starts > 1 || ends != 0 {
+		if starts, ends := s.count("tidy's loop starts"), s.count("its loop ends")+s.count("tidy's loop ended"); starts > 1 || ends != 0 {
 			t.Fatalf("%s: %d workers started and %d ended, want one started:\n%s", when, starts, ends, s)
 		}
 	}
@@ -383,7 +383,7 @@ func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
 			one("minute " + strconv.Itoa(minute))
 		}
 	}
-	s.until(t, "tidy's worker", func() bool { return s.count("tidy's worker starts") > 0 })
+	s.until(t, "tidy's worker", func() bool { return s.count("tidy's loop starts") > 0 })
 	one("after the last")
 }
 
@@ -417,13 +417,13 @@ func TestTheWorkersFollowTheFleetsAsTheyMove(t *testing.T) {
 		if _, err := fl.Own(spec.Fleet{Name: name, File: file}); err != nil {
 			t.Fatal(err)
 		}
-		s.until(t, name+"'s worker, owned", func() bool { return s.count(name+"'s worker starts") == 1 })
+		s.until(t, name+"'s worker, owned", func() bool { return s.count(name+"'s loop starts") == 1 })
 	}
 	if _, err := fl.LetGo("acme"); err != nil {
 		t.Fatal(err)
 	}
-	s.until(t, "acme's worker ended, let go", func() bool { return s.count("acme's worker is ended") == 1 })
-	if s.count("tidy's worker is ended") != 0 {
-		t.Errorf("tidy's worker ended with acme's:\n%s", s)
+	s.until(t, "acme's loop ended, let go", func() bool { return s.count("acme's loop is ended") == 1 })
+	if s.count("tidy's loop is ended") != 0 {
+		t.Errorf("tidy's loop ended with acme's:\n%s", s)
 	}
 }

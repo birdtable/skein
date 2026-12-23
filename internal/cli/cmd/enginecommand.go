@@ -241,12 +241,12 @@ func commandDo(fl *crew, file string) func(context.Context, spec.EngineCommand) 
 				ctx, err = environ.Over(ctx, engine.Exact(c.Env, e.List(), carriedVars()...))
 			}
 			if err != nil {
-				return spec.EngineApplied{Declined: "the worker could not take the command's environment: " + err.Error()}
+				return spec.EngineApplied{Declined: "the Engine could not take the command's environment: " + err.Error()}
 			}
 			if ReadDirsIn != nil {
 				e, _ = environ.From(ctx) //nolint:errcheck // the one Over carries
 				if d, err = ReadDirsIn(e.Get); err != nil {
-					return spec.EngineApplied{Declined: "the worker could not read skein's folders in the command's environment: " + err.Error()}
+					return spec.EngineApplied{Declined: "the Engine could not read skein's folders in the command's environment: " + err.Error()}
 				}
 			}
 		}
@@ -274,7 +274,7 @@ func measured(cost *engine.Rounds, do func(context.Context, spec.EngineCommand) 
 func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.EngineApplied {
 	run, ok := commandRuns[c.Command]
 	if !ok {
-		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine's worker applies no " + c.Command}}}
+		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine applies no " + c.Command}}}
 	}
 	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args, landed: enginecmd.Landed(ctx)}
 	if c.Caller != "" {

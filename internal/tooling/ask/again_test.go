@@ -52,7 +52,7 @@ func TestATypedQuestionAskedAgainTakesAnotherReply(t *testing.T) {
 	}}
 	b := make([]byte, 64)
 	for _, want := range []string{"Not A Name\n", "tidy\n"} {
-		if _, err := p.Write([]byte("The project's name ")); err != nil {
+		if _, err := p.Write([]byte("The fleet's name ")); err != nil {
 			t.Fatal(err)
 		}
 		if n, err := p.Read(b); err != nil || string(b[:n]) != want {

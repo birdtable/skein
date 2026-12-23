@@ -174,7 +174,7 @@ func TestAFullNameTakesARestartAPersonAllowed(t *testing.T) {
 		{"allowed", nil, nil, short, 0, Park, `on Remote Control as "hub", not "acme · hub"`},
 		{"allowed, not linked", nil, nil, unlinked, 0, Park, "not on Remote Control since its account moved to second (no link was seen)"},
 		{"not allowed", func(w *World) { w.MovesApproved = false }, nil, short, 0, Leave, "approve_moves = true"},
-		{"no round follows", func(w *World) { w.Rounds = false }, nil, short, 0, Leave, "a round of the Engine's worker"},
+		{"no round follows", func(w *World) { w.Rounds = false }, nil, short, 0, Leave, "a round of the Engine"},
 		{"adopted", nil, func(a *Agent) { a.Adopted = true }, short, 0, Leave, "only a new start gives it its full name"},
 		{"the operator is with it", nil, func(a *Agent) { a.WithYou = "with you since 10:52Z" }, short, 0, Leave, "with you since 10:52Z: its restart waits"},
 		{"idle a moment", nil, nil, short, time.Second, Leave, "restarted once it has been idle"},

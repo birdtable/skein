@@ -14,7 +14,7 @@ import (
 // PutProbe is spec.ProbeRecord's, on probe_runs.
 func (w *Writer) PutProbe(ctx context.Context, project string, st spec.ProbeState) error {
 	if project == "" {
-		return errors.New("a probe's state names its project")
+		return errors.New("a probe's state names its fleet")
 	}
 	if err := st.Check(); err != nil {
 		return err

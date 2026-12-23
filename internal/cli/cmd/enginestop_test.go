@@ -292,7 +292,7 @@ func TestAnEngineStopSaysWhichWorkerItWaitsFor(t *testing.T) { //nolint:parallel
 	dryRun(t, false)
 	// the lock is let go once the stop has said it waits, and not by the
 	// clock: a slow runner reaches the wait after any time set here
-	want := "waiting for acme's worker to end, which the Engine gives up to 30s"
+	want := "waiting for acme's loop to end, which the Engine gives up to 30s"
 	released := make(chan error, 1)
 	out, code := captureThen(t, want, func() { released <- held.Release() },
 		func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })

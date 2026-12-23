@@ -153,7 +153,7 @@ func addCmd() *cobra.Command {
 	c := acts(&cobra.Command{
 		Use:   names.Last(names.Add) + " <name> --kind <kind>",
 		Short: "Add an agent to skein.toml",
-		Long: names.Expand(`Adds a line under [agents] in skein.toml. A kind the project has no
+		Long: names.Expand(`Adds a line under [agents] in skein.toml. A kind the fleet has no
 kinds/<kind>.toml for gets one, from skein's starter of that name (builder,
 e2e, lead, reviewer) or a blank template. It starts nothing: skein {start} or
 skein {up} does.
@@ -184,7 +184,7 @@ func promoteCmd() *cobra.Command {
 	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
 		Use:   names.Last(names.Promote) + " <team>",
 		Short: "Make the agents on no team a team, under a new lead",
-		Long: names.Expand(`Promotes a small project: writes [teams.<team>] in skein.toml, adds a lead of
+		Long: names.Expand(`Promotes a small fleet: writes [teams.<team>] in skein.toml, adds a lead of
 skein's starter kind lead, and puts every agent on no team on the team, under
 the lead. Each keeps its name, its worktree and its session, and its config
 hash: team and reports_to are not in it, so the move restarts nothing. A new --cap changes
@@ -201,7 +201,7 @@ stand-down, on the session it had. skein {add} --team grows the team after.
 	})
 	c.Flags().StringVar(&o.Lead, "lead", "lead", "The new lead's name")
 	c.Flags().Float64Var(&o.Share, "share", 1.0, "The team's share of the cap, above 0 and at most 1")
-	c.Flags().IntVar(&o.Cap, "cap", 0, "The project's new cap (default: as it is)")
+	c.Flags().IntVar(&o.Cap, "cap", 0, "The fleet's new cap (default: as it is)")
 	return c
 }
 
@@ -216,7 +216,7 @@ that list no longer holds, is found in the config homes' session records and
 said to have exited. Adds the agent's line under [agents] and binds
 it to the session, so its next start resumes the conversation. An agent the
 roster has already keeps its line and is bound, unless a live session has it.
-A session that works outside the project's home is refused, or adopted where
+A session that works outside the fleet's home is refused, or imported where
 it is with --dir. The session goes on where it runs: skein
 starts and closes nothing it did not start. With --closed the session has
 ended: it is found by its full id in the transcripts of every config home
@@ -236,7 +236,7 @@ next start resumes that file by its path, from the agent's own folder.
 	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name it works in (default: the first agent's)")
 	c.Flags().StringVar(&o.Team, "team", "", "The team it joins (default: none)")
 	c.Flags().StringVar(&o.ReportsTo, "reports-to", "", "Its parent (default: its team's lead, or the operator)")
-	c.Flags().BoolVar(&o.Dir, "dir", false, "Adopt a session outside the project's home in its folder, as the agent's dir")
+	c.Flags().BoolVar(&o.Dir, "dir", false, "Import a session outside the fleet's home in its folder, as the agent's dir")
 	c.Flags().BoolVar(&o.Closed, "closed", false, "The session has ended: find it by its transcript in the config homes, and resume it by that path wherever the agent's folder is")
 	_ = c.MarkFlagRequired("as")
 	return c
@@ -270,7 +270,7 @@ func pruneCmd() *cobra.Command {
 	return asks(&cobra.Command{
 		Use:   names.Prune,
 		Short: "Free disk: old agent scratch and unused folders",
-		Long: names.Expand(`Lists what of the project's agents' folders in skein's state may go: an
+		Long: names.Expand(`Lists what of the fleet's agents' folders in skein's state may go: an
 agent's scratch and tmp untouched for [disk] scratch_days in machine.toml (7 unless
 set), and the whole folder of an agent the roster no longer names, with its
 size and when it was last touched. Nothing goes that holds a change not
@@ -315,17 +315,17 @@ func upCmd() *cobra.Command {
 		SuggestFor: []string{"apply"}, // the scaffold's name for it
 		Short:      "Start every agent; crashes restart until you stop it",
 		Long: names.Expand(`Starts what is declared and not running, and starts again what crashed. An
-agent idle at least its idle_timeout is asked to stand down and held asleep,
-and closed once it has settled clean and pushed (R3): never one adopted,
+agent idle at least its idle_timeout is asked to stand down and held off,
+and closed once it has settled clean and pushed (R3): never one imported,
 or with idle_timeout never or unset, and never one whose last stand-down was
 refused over unsaved work until it works again. While a start waits for room
 (the cap, the machine, memory, its team's share or its kind's max), the agent
-idle longest at its prompt in that scope is parked at once, once idle 30s, and
-any other there idle past its park_after (default 3m), one park a waiter until
+idle longest at its prompt in that scope is paused at once, once idle 30s, and
+any other there idle past its park_after (default 3m), one pause a waiter until
 it lands: closed with no stand-down, its worktree
 and conversation kept, until {start} or a note resumes it ({park}). A top agent,
-a lead with an agent running or queued under it, and an adopted agent are never
-parked nor stood down idle. {up} leaves it asleep; {start}, or a note sent to it, wakes it. {stop} stands an agent down by hand. Every
+a lead with an agent running or queued under it, and an imported agent are never
+paused nor stood down idle. {up} leaves an off agent off; {start}, or a note sent to it, wakes it. {stop} stands an agent down by hand. Every
 start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory and the account first (R4), in the queue's order: a crashed
 agent's restart, then priority, then who queued first, then the roster's.
@@ -463,7 +463,7 @@ func startCmd() *cobra.Command {
 	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
 		Use:   names.Last(names.Start) + " <name>",
 		Short: "Start an agent; a paused one resumes",
-		Long: names.Expand(`Starts the agent the roster declares under that name, through the project's
+		Long: names.Expand(`Starts the agent the roster declares under that name, through the fleet's
 launcher, with Remote Control on unless the roster says otherwise. The Engine
 looks after the fleet from then on. In a fleet it did not look after yet, the
 other agents that are down stay off until skein {up} starts them.
@@ -524,7 +524,7 @@ the agent is left running (R3). Only a clean, pushed,
 settled session is closed through its launcher, and its scratch and tmp
 untouched for [disk] scratch_days goes as {prune} takes it. Nothing is typed into it, and
 it is never killed. A session that runs where no launcher of skein's holds it
-(adopted, started by hand, in Superset or with claude --bg) is refused, exit
+(imported, started by hand, in Superset or with claude --bg) is refused, exit
 5: end it where it was started.
 
 Several names stand each one down on its own: one that is refused does not hold
@@ -576,16 +576,16 @@ its prompt is closed through its launcher with no stand-down: no NOW line, no
 commit, no push, so none of the repo's gates run. Its worktree is left exactly
 as it is, and its conversation is kept. Its place under the cap and its memory are free.
 
-A parked agent stays down: {up} leaves it. {start} NAME resumes
+A paused agent stays down: {up} leaves it. {start} NAME resumes
 its conversation, and so does a note sent to it ({send}). A session that is
 working, mid tool call, waiting on a person, or whose state could not be read
 is refused, exit 5, and left running. {stop} is still the way to put away an
 agent whose ticket is done.
 
-On a loaded machine a park can take longer than its 20s: --wait bounds the whole
+On a loaded machine a pause can take longer than its 20s: --wait bounds the whole
 command, as {stop}'s does, for the fleet's turn, for reading what runs and for the
-Engine's answer. Where the Engine took the park and has not answered by then, it
-says so, and its worker goes on and parks the agent once it is idle at its prompt.
+Engine's answer. Where the Engine took the pause and has not answered by then, it
+says so, and the fleet's loop goes on and pauses the agent once it is idle at its prompt.
 
   skein {park} builder-2 --dry-run
   skein {park} builder-2
@@ -605,7 +605,7 @@ func logCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   names.Log,
 		Short: "Write to your team's run log",
-		Long: names.Expand(`Writes to your team's run log, through the fleet's worker under the Engine.
+		Long: names.Expand(`Writes to your team's run log, through the fleet's loop in the Engine.
 
   skein {log} now "<what you are doing>"`),
 		Args: cobra.NoArgs,
@@ -616,13 +616,13 @@ func logCmd() *cobra.Command {
 		Short: "Write your NOW line in your team's run log",
 		Long: names.Expand(`Writes one line, NOW (<you>): <HH:MM>Z <text>, as the last line of today's
 log in your team's run log, on its repo's default branch. You run no git and
-need no push right: the fleet's worker under the Engine writes it as you,
+need no push right: the fleet's loop in the Engine writes it as you,
 through the forge, in the order the lines were asked for. A line that meets
 the log moved by another is read and written again, [runlog] push_retries
 times (2 unless skein.toml says); past that it says so and exits 1, and so
 does a forge or a branch rule that refuses the write, naming it. A line no
-worker takes is held on this machine: it says so and why, exits 0, and the
-fleet's next worker writes it, so don't send it again.
+loop takes is held on this machine: it says so and why, exits 0, and the
+fleet's loop writes it once it runs, so don't send it again.
 
 With --dry-run it says the line and the file and writes nothing.
 
@@ -681,17 +681,17 @@ func jobCmd() *cobra.Command {
 		Use:   names.Job + " [<name> -- <command>…]",
 		Short: "Run a heavy command in one of the machine's job slots",
 		Long: names.Expand(`machine.toml's [jobs.<name>] names how many of a heavy job run at once across
-every project, and the commands that need a slot. skein {job} <name> -- <command>
+every fleet, and the commands that need a slot. skein {job} <name> -- <command>
 waits for a slot, in turn, runs the command holding it, and exits with its
 status. While the disk is below [disk] available it waits first, saying
 "disk below floor", the Engine's next round prunes the agents' folders for it,
-and a watch tells the agent's lead once. The turn is the machine's, the same from every project: the job's
-first (first = ["e2e"] unless it names its own) from any project, then
-whoever asked first across every project; skein {job} prints each job's
+and a watch tells the agent's lead once. The turn is the machine's, the same from every fleet: the job's
+first (first = ["e2e"] unless it names its own) from any fleet, then
+whoever asked first across every fleet; skein {job} prints each job's
 rule and why each waiter is where it is. A crash frees the slot. With no
-name it lists each job's slots and who waits, each agent as project/agent
+name it lists each job's slots and who waits, each agent as fleet/agent
 with its lead and the roster that names it, read from the machine's
-registry, since a holder may be another project's. skein's plugin denies a bare
+registry, since a holder may be another fleet's. skein's plugin denies a bare
 command a job needs, in the session, and names this wrapper to run instead.
 
 The command runs in its own process group, and the slot is held until every
@@ -880,13 +880,13 @@ Engine's wakes an on-demand agent for a note too.
 send waits for the fleet's turn no longer than the roster's [send] wait (30s
 unless it says, at most 45s, short of the Engine's minute on a command). Past it,
 the note waits in the inbox and the fleet's next round delivers it: it nudges an
-agent idle at its prompt and starts a stopped or parked one, so no second
+agent idle at its prompt and starts a stopped or paused one, so no second
 command is needed. An agent whose hook does not take a note, idle at its
-prompt, is parked, and the next round resumes it with the note.
+prompt, is paused, and the next round resumes it with the note.
 
-An agent of another project on this machine, named <project>/<name> or by
-a name only another registered project declares, is refused, naming its
-lead there and the lead to ask instead: a note across projects is the
+An agent of another fleet on this machine, named <fleet>/<name> or by
+a name only another registered fleet declares, is refused, naming its
+lead there and the lead to ask instead: a note across fleets is the
 scope rule's, not send's.
 
 A note holds 1000 bytes: it is a pointer, not a report. A longer text
@@ -960,7 +960,7 @@ func assignCmd() *cobra.Command {
 		Use:    names.Assign + " <name> <ticket>",
 		Hidden: true,
 		Short:  "Record what an agent is assigned, in its team's run log",
-		Long: names.Expand(`Written by a lead or the hub, with who gave it and when. The view reads it.
+		Long: names.Expand(`Written by a lead or the hub, with who gave it and when.
 
   skein {assign} builder-2 41`),
 		Args: cobra.ExactArgs(2),

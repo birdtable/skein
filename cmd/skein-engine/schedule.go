@@ -78,7 +78,7 @@ func bounded(d paths.Dirs, w spec.Workers, say func(string, ...any)) spec.Worker
 		case err == nil:
 			e = c.Engine
 		case !errors.Is(err, machine.ErrNoConfig) && say != nil:
-			say("could not read the machine file for the worker bound: %v; the defaults hold", err)
+			say("could not read the machine file for the bound on a loop's ends: %v; the defaults hold", err)
 		}
 	}
 	var gap time.Duration

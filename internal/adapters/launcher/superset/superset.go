@@ -1055,7 +1055,7 @@ func (s *Launcher) recordDir(project string) (string, error) {
 		return "", errors.New("the superset launcher has no state folder to keep its workspaces in")
 	}
 	if !safeLabel.MatchString(project) {
-		return "", fmt.Errorf("%q is not a project name", project)
+		return "", fmt.Errorf("%q is not a fleet's name", project)
 	}
 	return filepath.Join(s.Records, project, "superset"), nil
 }

@@ -44,7 +44,7 @@ func TestAParkIsRefusedWhileATurnsStartHasNoRow(t *testing.T) { //nolint:paralle
 	}
 	const session = "11111111-1111-4111-8111-111111111110" // the fake list's one session
 	rows = []spec.LastHook{{Session: session, Agent: "builder", Kind: contract.HookTurnEnd, At: fleetNow()}}
-	if out, code := park(); code != 0 || !strings.Contains(out, "would park") {
+	if out, code := park(); code != 0 || !strings.Contains(out, "would pause") {
 		t.Fatalf("the control, the rows read: exit %d\n%s", code, out)
 	}
 	if _, err := unsent.Hold(envDirs(t).State, unsent.Filled(spec.SpoolEvent{Project: "acme", Session: session, Kind: contract.HookTurnStart, Src: "hook"})); err != nil {

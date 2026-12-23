@@ -23,7 +23,7 @@ type Exports interface {
 // export.
 func (f *Fleets) Export(ctx context.Context, fleet, name string) (spec.EngineExported, error) {
 	if !paths.IsName(fleet) {
-		return spec.EngineExported{}, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, fleet)
+		return spec.EngineExported{}, fmt.Errorf("%w: %q is not a name skein.toml allows a fleet", door.ErrInvalid, fleet)
 	}
 	defer f.caughtUp()
 	f.copying.RLock()

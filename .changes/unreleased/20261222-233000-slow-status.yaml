@@ -1,2 +1,2 @@
 body: '- On a loaded machine `skein agent` no longer waits for its own read of the fleet: where the Engine''s reading is past 15 s and a live read has not ended within 3 s, it answers from that reading, up to two minutes old, and says its age first. Its git checks beside a reading are cut off at 1.5 s and said unread; and one unread context no longer stops the Engine keeping a new reading.'
-time: 2026-12-22T23:30:00Z
+time: 2026-12-01T00:24:00Z

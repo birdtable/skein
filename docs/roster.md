@@ -41,7 +41,7 @@ Each line of `[agents]` is one agent, named by its key. The keys an agent's line
 | `repo` | the repository it works in, `owner/name`. |
 | `team` | the team the agent belongs to, for the cap's share and the run log. |
 | `worktree` | the name of its own folder and branch. Unset, the agent's name is used. |
-| `dir` | a folder that already exists to adopt, instead of one skein makes. |
+| `dir` | a folder that already exists to import, instead of one skein makes. |
 | `start` | `auto` (skein starts it with the roster) or `on-demand` (only `skein agent start`, or a note sent to it, starts it). |
 | `summary` | one line of what the agent is responsible for. The brief tells the agent it at every start. |
 

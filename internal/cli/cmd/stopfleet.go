@@ -393,7 +393,7 @@ func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 		lifted(ctx, "release "+strings.Join(stopped, ", ")+", held down by a stop")
 	}
 	if len(parked) > 0 {
-		lifted(ctx, "release "+strings.Join(parked, ", ")+", parked")
+		lifted(ctx, "release "+strings.Join(parked, ", ")+", paused")
 	}
 	return 0
 }

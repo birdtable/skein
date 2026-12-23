@@ -135,7 +135,7 @@ func Adopt(o AdoptOptions) int {
 		if code := writeAdoption(d, t, o, ad); code != 0 {
 			return code
 		}
-		return ui.End(ui.Done(fmt.Sprintf("adopted closed session %s as %s, %s %s", short(rd.Record.SessionID), o.As, article(ad.kind), ad.kind)))
+		return ui.End(ui.Done(fmt.Sprintf("imported closed session %s as %s, %s %s", short(rd.Record.SessionID), o.As, article(ad.kind), ad.kind)))
 	}
 	con.Change("%s %s to session %s  in the %s home, so its next start resumes the conversation", verb, o.As, rd.Record.SessionID, orDefault(rd.Home))
 	if ad.old != nil {
@@ -153,7 +153,7 @@ func Adopt(o AdoptOptions) int {
 	if code := writeAdoption(d, t, o, ad); code != 0 {
 		return code
 	}
-	return ui.End(ui.Done(fmt.Sprintf("adopted session %s as %s, %s %s", short(rd.Record.SessionID), o.As, article(ad.kind), ad.kind)))
+	return ui.End(ui.Done(fmt.Sprintf("imported session %s as %s, %s %s", short(rd.Record.SessionID), o.As, article(ad.kind), ad.kind)))
 }
 
 // planAdopt is what adopting o's session writes, or the code it refuses with.
@@ -186,7 +186,7 @@ func planAdopt(t *config.Tree, o AdoptOptions) (adoption, int) {
 	}
 	if old, err := bound.Read(rootCtx(), o.dirs, f.Project, o.As); err == nil && old.SessionID != rd.Record.SessionID {
 		if live, ok := lifecycle.BoundLive(old, o.As, reads); ok {
-			return ad, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is bound to session %s, which still runs in %s: adopt binds an agent no live session has",
+			return ad, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is bound to session %s, which still runs in %s: import binds an agent no live session has",
 				o.As, short(live.Record.SessionID), ui.Name(live.Record.Cwd)))))
 		}
 		ad.old = &old
@@ -267,7 +267,7 @@ func adoptAs(t *config.Tree, o *AdoptOptions, ad *adoption) int {
 			if has[i] == "" {
 				line = "no " + kv[0]
 			}
-			return ending.As(ending.Usage, ui.Die("%s is in %s already with %s, not %s: adopt binds it as its line has it, so drop %s or change the line",
+			return ending.As(ending.Usage, ui.Die("%s is in %s already with %s, not %s: import binds it as its line has it, so drop %s or change the line",
 				o.As, t.Formation.Name(), line, kv[1], kv[0]))
 		}
 	}
@@ -291,7 +291,7 @@ func adoptAccount(t *config.Tree, agent string, ad *adoption) int {
 	ad.account = home
 	ad.agentFile = filepath.Join(t.Dir(), config.AgentsDir, agent+".toml")
 	if _, err := os.Stat(ad.agentFile); err == nil {
-		return ending.As(ending.Usage, ui.Die("%s/%s.toml is there already, and adopt writes the session's account into a new one", config.AgentsDir, agent))
+		return ending.As(ending.Usage, ui.Die("%s/%s.toml is there already, and import writes the session's account into a new one", config.AgentsDir, agent))
 	}
 	return 0
 }
@@ -304,7 +304,7 @@ func declaredDir(d paths.Dirs, f *formation.Formation, a formation.Agent, cwd st
 	if same, serr := lifecycle.SameFolder(want, cwd); err != nil || (same && serr == nil) { // a folder that can't be told is refused
 		return ""
 	}
-	return fmt.Sprintf("%s's dir is %s and the session works in %s, so its next start would not find the conversation: change %s's dir, or adopt a session that works there",
+	return fmt.Sprintf("%s's dir is %s and the session works in %s, so its next start would not find the conversation: change %s's dir, or import a session that works there",
 		a.Name, ui.Name(want), ui.Name(cwd), a.Name)
 }
 
@@ -318,7 +318,7 @@ func writeAdoption(d paths.Dirs, t *config.Tree, o AdoptOptions, ad adoption) in
 		if err := os.MkdirAll(filepath.Dir(ad.agentFile), 0o750); err != nil {
 			return ui.Die("could not make %s: %v", config.AgentsDir, err)
 		}
-		if err := writeNew(ad.agentFile, fmt.Appendf(nil, "# %s's own: the config home its adopted session ran in.\naccount = %q\n", o.As, ad.account)); err != nil {
+		if err := writeNew(ad.agentFile, fmt.Appendf(nil, "# %s's own: the config home its imported session ran in.\naccount = %q\n", o.As, ad.account)); err != nil {
 			return ui.Die("could not write %s: %v", ui.Name(ad.agentFile), err)
 		}
 	}
@@ -346,7 +346,7 @@ func writeAdoption(d paths.Dirs, t *config.Tree, o AdoptOptions, ad adoption) in
 	}
 	// The ledger's line is what reads the agent as a session to resume, not
 	// one never started.
-	if err := ledger.Append(d, ledger.Line{At: now, Project: t.Formation.Project, Agent: o.As, Action: ledger.Adopted, Reason: "adopted session " + r.SessionID, By: caller()}); err != nil {
+	if err := ledger.Append(d, ledger.Line{At: now, Project: t.Formation.Project, Agent: o.As, Action: ledger.Adopted, Reason: "imported session " + r.SessionID, By: caller()}); err != nil {
 		return ui.Die("bound %s to its session, and could not log it in the ledger, so its next start is fresh: %v", o.As, err)
 	}
 	return 0
@@ -362,7 +362,7 @@ func findClosed(d paths.Dirs, ad *adoption, reads []spec.SessionRead, unread []s
 	}
 	for _, rd := range reads {
 		if rd.Record.SessionID == id {
-			return spec.SessionRead{}, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("session %s is in claude agents --json (%s home, %s): it is not closed. Adopt it without --closed, or end it first",
+			return spec.SessionRead{}, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("session %s is in claude agents --json (%s home, %s): it is not closed. Import it without --closed, or end it first",
 				short(id), orDefault(rd.Home), ui.Name(rd.Record.Cwd)))))
 		}
 	}
@@ -472,17 +472,17 @@ func adoptDir(f *formation.Formation, o AdoptOptions, cwd string) (string, strin
 	}
 	home, err := f.HomeDir(o.dirs)
 	if err != nil {
-		return "", "could not tell where the project's home is: " + err.Error()
+		return "", "could not tell where the fleet's home is: " + err.Error()
 	}
 	rel, inside, err := lifecycle.Inside(home, cwd)
 	if err != nil {
-		return "", fmt.Sprintf("where %s is against the project's home %s can't be told: %v", ui.Name(cwd), ui.Name(home), err)
+		return "", fmt.Sprintf("where %s is against the fleet's home %s can't be told: %v", ui.Name(cwd), ui.Name(home), err)
 	}
 	if !inside {
 		if o.Dir {
 			return filepath.Clean(cwd), ""
 		}
-		return "", fmt.Sprintf("the session works in %s, outside the project's home %s. %s adopts the folder where it is",
+		return "", fmt.Sprintf("the session works in %s, outside the fleet's home %s. %s imports the folder where it is",
 			ui.Name(cwd), ui.Name(home), adoptLine(o)+" --dir")
 	}
 	parts := strings.Split(rel, string(filepath.Separator))
@@ -494,7 +494,7 @@ func adoptDir(f *formation.Formation, o AdoptOptions, cwd string) (string, strin
 	case parts[0] == homeAgents && len(parts) > 2 && parts[1] == o.As:
 		return filepath.Clean(cwd), ""
 	case parts[0] == homeAgents && len(parts) >= 2:
-		return "", fmt.Sprintf("the session works in %s, the folder of an agent called %s, so it is adopted --as %s or not at all", ui.Name(cwd), parts[1], parts[1])
+		return "", fmt.Sprintf("the session works in %s, the folder of an agent called %s, so it is imported --as %s or not at all", ui.Name(cwd), parts[1], parts[1])
 	}
 	return filepath.Clean(cwd), ""
 }

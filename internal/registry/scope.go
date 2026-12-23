@@ -36,7 +36,7 @@ const (
 	ByFile    How = "--file"
 	ByEnv     How = "SKEIN_PROJECT"
 	ByWalk    How = "the folder"
-	ByAll     How = "every project"
+	ByAll     How = "every fleet"
 )
 
 // Scope is the project a command means, or none for every project.
@@ -47,7 +47,7 @@ type Scope struct {
 }
 
 // ErrUnknownProject is a --project the registry does not hold.
-var ErrUnknownProject = errors.New("not a registered project")
+var ErrUnknownProject = errors.New("not a registered fleet")
 
 // Resolve is a's scope. A --project the registry does not hold is an
 // error, under --all as well, since --all decides the scope but a typo is

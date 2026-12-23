@@ -3,7 +3,7 @@
 The ledger is one line for every action skein took or refused, with its reason.
 skein-engine keeps it in each fleet's database, whether or not it owns the fleet, and a
 command and a hook write and read it through the Engine's socket. It is the
-one store skein cannot rebuild: the index, the views and the morning report can all be
+one store skein cannot rebuild: the index, its views and the morning report can all be
 thrown away and read again from it. It cannot be read again from anything.
 
 With the Engine down no line is recorded, and the command says so in one line. A read
@@ -50,7 +50,7 @@ It stops at the first break. It reads past nothing.
 ## Anchors
 
 A chain shows an edit only to someone who knew what it said before. With `[record]
-anchor` set in the roster, skein-engine's worker for the fleet sends the head of this
+anchor` set in the roster, skein-engine sends the head of this
 machine's chain, as the Engine keeps it, to that time stamp service or folder, after a
 round of its watch, when `every` has passed since the last try. The head is a hash:
 no line of the ledger leaves the machine. Receipts are kept in `anchors/<project>` in

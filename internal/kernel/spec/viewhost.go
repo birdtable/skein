@@ -93,7 +93,7 @@ func RegisterProjectOpener[F any](o ProjectOpener[F]) (restore func()) { return 
 
 // WiredProjectOpener is the wired opener, or ErrNotRegistered.
 func WiredProjectOpener[F any]() (ProjectOpener[F], error) {
-	return seated[ProjectOpener[F]](&projectSeat, "the opener of the machine's projects")
+	return seated[ProjectOpener[F]](&projectSeat, "the opener of the machine's fleets")
 }
 
 // RegisterPhaseSeer wires p as the build's reader of a project's phase, and
@@ -102,5 +102,5 @@ func RegisterPhaseSeer[F any](p PhaseSeer[F]) (restore func()) { return phaseSea
 
 // WiredPhaseSeer is the wired reader of a phase, or ErrNotRegistered.
 func WiredPhaseSeer[F any]() (PhaseSeer[F], error) {
-	return seated[PhaseSeer[F]](&phaseSeat, "the reader of a project's phase")
+	return seated[PhaseSeer[F]](&phaseSeat, "the reader of a fleet's phase")
 }

@@ -1,3 +1,3 @@
 body: |-
-  - Fixed: an agent that compacts in the middle of a turn no longer reads idle until its next prompt, and a start that makes room never parks an agent whose own session record says busy.
-time: 2026-12-23T02:45:00.000000Z
+  - Fixed: an agent that compacts in the middle of a turn no longer reads idle until its next prompt, and a start that makes room never pauses an agent whose own session record says busy.
+time: 2026-12-01T00:22:00Z

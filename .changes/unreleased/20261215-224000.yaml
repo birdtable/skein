@@ -1,3 +1,3 @@
 body: |-
-  - The terminal app's Fleets screen takes `n`: a new fleet in four steps (where it lives, who is on it, what it writes, setting up). Nothing is written until the last, and it writes what `skein fleet init --apply` writes: the roster and the run log. The machine's setup stays `skein fleet init --apply`.
-time: 2026-12-15T22:40:00.000000+01:00
+    - **Make a new fleet in the app**, with `n` or the "+ New fleet …" row: where it lives, who is on it, what it writes, then setting up. Nothing is written until the last step, which writes the roster and the run log.
+time: 2026-12-01T00:12:00Z

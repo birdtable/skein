@@ -98,7 +98,7 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 		err       error
 		want      tui.Did
 	}{
-		{out: "  started web-lead\n\n  done       the Engine's worker applied it\n", want: tui.Did{OK: true, Says: "the Engine's worker applied it"}},
+		{out: "  started web-lead\n\n  done       the Engine applied it\n", want: tui.Did{OK: true, Says: "the Engine applied it"}},
 		{
 			out: "acme   6 running\n\n  web-lead   queued 1st: cap 6 reached (6 running). It starts by itself when room frees.\n\n  make room now    skein agent pause e2e   idle for 40 min\n", errs: "reason: queued · retry: no\n",
 			want: tui.Did{Queued: true, Says: "web-lead is queued 1st: cap 6 reached (6 running). It starts by itself when room frees."},
@@ -265,10 +265,10 @@ func TestWhatAStopWouldPauseIsItsDryRunsOwn(t *testing.T) {
 		err  error
 		want tui.Pausable
 	}{
-		{out: "  would park       web-1  acme's, idle at its prompt: its worktree is kept\n  would park       web-2  shop's, idle at its prompt\n  would stop       the Engine\n\n  needs you  dry run, nothing stopped\n", want: tui.Pausable{N: 2}},
+		{out: "  would pause      web-1  acme's, idle at its prompt: its worktree is kept\n  would pause      web-2  shop's, idle at its prompt\n  would stop       the Engine\n\n  needs you  dry run, nothing stopped\n", want: tui.Pausable{N: 2}},
 		{out: "  would stop       the Engine\n\n  needs you  dry run, nothing stopped\n"},
 		{
-			out: "\n  refused    the Engine was not stopped, and no agent was parked: web-1 is left running: it is working\n", code: ending.Code(ending.Refused),
+			out: "\n  refused    the Engine was not stopped, and no agent was paused: web-1 is left running: it is working\n", code: ending.Code(ending.Refused),
 			want: tui.Pausable{Why: "web-1 is left running: it is working"},
 		},
 		{code: -1, err: errors.New("no such program"), want: tui.Pausable{Why: "who can be paused couldn't be read: no such program"}},
@@ -307,7 +307,7 @@ func TestAStopNamesTheAgentsItCantPause(t *testing.T) {
 		asked := false
 		h := appHand{
 			run: func(context.Context, []string, time.Duration) (string, string, int, error) {
-				return "  would park       web-1  acme's, idle at its prompt\n", "", 0, nil
+				return "  would pause      web-1  acme's, idle at its prompt\n", "", 0, nil
 			},
 			open: func(context.Context) ([]tui.OpenAgent, error) { asked = true; return slices.Clone(all), c.unread },
 		}

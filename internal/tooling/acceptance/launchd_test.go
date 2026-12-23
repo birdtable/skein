@@ -335,7 +335,7 @@ func settle(t *testing.T, c *exec.Cmd, root string, said *strings.Builder, log s
 	_ = c.Process.Signal(os.Interrupt)
 	_ = c.Wait()
 	logged, _ := os.ReadFile(log)
-	if all := said.String() + string(logged); !strings.Contains(all, "worker is ended") {
+	if all := said.String() + string(logged); !strings.Contains(all, "loop is ended") {
 		t.Errorf("the Engine ended without ending its fleet's worker:\n%s", all)
 	}
 	deadline := time.After(30 * time.Second)

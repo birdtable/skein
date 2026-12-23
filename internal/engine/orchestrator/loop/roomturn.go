@@ -129,7 +129,7 @@ func (t RoomTurn) read(ctx context.Context, a plan.Agent) (contract.Start, strin
 	}
 	al, ok := spec.RoleOf[spec.AllLister](t.Launcher)
 	if !ok {
-		return s, fmt.Sprintf("the %s launcher cannot list other projects' sessions", t.Launcher.Name())
+		return s, fmt.Sprintf("the %s launcher cannot list other fleets' sessions", t.Launcher.Name())
 	}
 	all, err := al.ListAll(ctx)
 	if err != nil {

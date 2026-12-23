@@ -105,19 +105,19 @@ func TestARunningEngineFollowsItsList(t *testing.T) {
 		}
 	}
 	hand("acme")
-	said.until(t, "a fleet put on the list", "acme's worker starts")
+	said.until(t, "a fleet put on the list", "acme's loop starts")
 	if _, err := list.Take(ctx, "acme"); err != nil {
 		t.Fatal(err)
 	}
-	said.until(t, "a fleet taken off the list", "acme's worker is ended")
+	said.until(t, "a fleet taken off the list", "acme's loop is ended")
 	hand("tidy") // owned at a later reading of the list than acme's let-go
-	said.until(t, "a second fleet put on the list", "tidy's worker starts")
+	said.until(t, "a second fleet put on the list", "tidy's loop starts")
 	out := said.String()
-	if strings.Contains(out, "acme's worker ended") {
-		t.Errorf("a fleet put on the list is not owned, or its worker did not run until it was ended:\n%s", out)
+	if strings.Contains(out, "acme's loop ended") {
+		t.Errorf("a fleet put on the list is not owned, or its loop did not run until it was ended:\n%s", out)
 	}
-	if !strings.Contains(out, "acme is off the list, or listed anew: its worker ends") || strings.Count(out, "acme's worker starts") != 1 {
-		t.Errorf("a fleet taken off the list is not let go, or its worker runs again:\n%s", out)
+	if !strings.Contains(out, "acme is off the list, or listed anew: its loop ends") || strings.Count(out, "acme's loop starts") != 1 {
+		t.Errorf("a fleet taken off the list is not let go, or its loop runs again:\n%s", out)
 	}
 }
 
@@ -141,8 +141,8 @@ func TestAWorkerThatEndsIsRunAgain(t *testing.T) {
 	if _, err := list.Hand(ctx, spec.Fleet{Name: "acme", File: roster, Env: map[string]string{"HOME": home}}); err != nil {
 		t.Fatal(err)
 	}
-	said.until(t, "a worker that ended", "acme's worker ended: ")
-	said.untilCount(t, "a worker that ended, after its pause", "acme's worker starts", 2)
+	said.until(t, "a worker that ended", "acme's loop ended: ")
+	said.untilCount(t, "a worker that ended, after its pause", "acme's loop starts", 2)
 }
 
 // following is a running skein-engine, its stand-in skein beside it, that

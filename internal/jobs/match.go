@@ -47,9 +47,9 @@ func Priority(j machine.Job, agent, kind string) int {
 func Order(j machine.Job) string {
 	first := FirstOf(j)
 	if len(first) == 0 {
-		return "whoever asked first, across every project"
+		return "whoever asked first, across every fleet"
 	}
-	return strings.Join(first, ", ") + " first, from any project; then whoever asked first, across every project"
+	return strings.Join(first, ", ") + " first, from any fleet; then whoever asked first, across every fleet"
 }
 
 // Why is where h waits in j's queue, and why: ahead, for an agent or kind

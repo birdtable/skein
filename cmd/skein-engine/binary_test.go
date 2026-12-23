@@ -98,7 +98,7 @@ func TestTheListeningLineIsFoundAfterANotice(t *testing.T) {
 	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
 	go func() {
 		_, _ = io.WriteString(w, "skein-engine: acme's writer was held 310ms by store.(*Writer).Append\n"+ // the pipe is the test's own, closed at its end
-			listenSaid+"/srv/acme/s/engine.sock\nskein-engine: acme's worker starts\n")
+			listenSaid+"/srv/acme/s/engine.sock\nskein-engine: acme's loop starts\n")
 	}()
 	addr, before, ok := listenLine(bufio.NewScanner(r))
 	if !ok || addr != "/srv/acme/s/engine.sock" || len(before) != 1 || !strings.Contains(before[0], "writer was held") {

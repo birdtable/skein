@@ -1,4 +1,4 @@
 body: |-
   - Fix: what an agent makes is no longer writable by its group. An agent's session took the umask of the tmux server or shell that hosts it, and under 0002, common on Debian, any account in the group could change the agent's files. skein now takes that right away as each agent starts, on tmux, ssh and Superset; a stricter umask is kept. An agent that already runs gets it at its next start, and a clone or worktree that skein makes itself still takes the umask skein runs under.
   - `skein doctor` names each worktree, main clone and state folder that its group or others can write, with one `chmod` line that mends them all.
-time: 2026-12-23T00:15:00.000000+00:00
+time: 2026-12-01T00:44:00Z

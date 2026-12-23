@@ -141,7 +141,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 	}
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Account: "work"}) })
-	if !strings.Contains(out, "runs on default; park it, then start with --account to move it") {
+	if !strings.Contains(out, "runs on default; pause it, then start with --account to move it") {
 		t.Errorf("the running agent is not left with the words:\n%s", out)
 	}
 	if !strings.Contains(out, "builder") || !strings.Contains(out, "home work") {

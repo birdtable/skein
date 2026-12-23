@@ -16,7 +16,8 @@ var onCallName = regexp.MustCompile(`(^|[^A-Za-z])([oO]n[-_]?[cC]all|ON[-_]?CALL
 
 // A fleet has one kind of worker: no flag, type, function, field or
 // variable of skein's is named on-call. A flag is a string literal that is
-// a name and nothing else, so the words of a sentence are not read.
+// a name and nothing else, so the words of a sentence are not read. The list
+// of retired words holds the word, and is not read.
 //
 // What it costs when this fails: a second kind of worker is back, and with
 // it the hand-over of a fleet between the two, which nine drains of race
@@ -36,7 +37,7 @@ func TestNothingIsNamedOnCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, f := range tree {
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "/repo/oneworker_test.go") {
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "/repo/oneworker_test.go") || path == wordsFile {
 			continue
 		}
 		set := token.NewFileSet()

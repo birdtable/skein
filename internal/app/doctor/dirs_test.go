@@ -19,9 +19,9 @@ func TestDoctorSaysEachFoldersOwnerAndMarksOrphans(t *testing.T) {
 		{Path: "/s/acme", Where: "state", Project: "acme", Roster: "/r/skein.toml"},
 		{Path: "/s/acme/agents/builder", Where: "state", Project: "acme", Agent: "builder", Roster: "/r/skein.toml"},
 		{Path: "/s/acme/agents/old", Where: "state", Project: "acme", Agent: "old", Roster: "/r/skein.toml", Orphan: true, Why: "the roster at /r/skein.toml names no agent old"},
-		{Path: "/d/ghost", Where: "home", Project: "ghost", Orphan: true, Why: "no project skein knows is named ghost"},
-		{Path: "/d/ghost/agents/x", Where: "home", Project: "ghost", Agent: "x", Orphan: true, Why: "no project skein knows is named ghost"},
-		{Path: "/d/ghost/agents/y", Where: "home", Project: "ghost", Agent: "y", Orphan: true, Why: "no project skein knows is named ghost"},
+		{Path: "/d/ghost", Where: "home", Project: "ghost", Orphan: true, Why: "no fleet skein knows is named ghost"},
+		{Path: "/d/ghost/agents/x", Where: "home", Project: "ghost", Agent: "x", Orphan: true, Why: "no fleet skein knows is named ghost"},
+		{Path: "/d/ghost/agents/y", Where: "home", Project: "ghost", Agent: "y", Orphan: true, Why: "no fleet skein knows is named ghost"},
 	}
 	owned, orphans := DirLines(folders)
 	if want := "acme state /s/acme, 2 agents' folders, owned by /r/skein.toml"; strings.Join(owned, "\n") != want {
@@ -29,7 +29,7 @@ func TestDoctorSaysEachFoldersOwnerAndMarksOrphans(t *testing.T) {
 	}
 	want := []string{
 		"/s/acme/agents/old (acme's state): the roster at /r/skein.toml names no agent old",
-		"/d/ghost (ghost's home, with 2 agents' folders): no project skein knows is named ghost",
+		"/d/ghost (ghost's home, with 2 agents' folders): no fleet skein knows is named ghost",
 	}
 	if strings.Join(orphans, "\n") != strings.Join(want, "\n") {
 		t.Errorf("orphans:\n%s\nwant:\n%s", strings.Join(orphans, "\n"), strings.Join(want, "\n"))
