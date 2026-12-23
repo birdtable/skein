@@ -22,21 +22,22 @@ holds starts to what the machine can take, and stops an agent only once its work
 
 Download the archive for your system from the
 [releases page](https://github.com/birdtable/skein/releases): `darwin_arm64`, `darwin_amd64`,
-`linux_amd64` or `linux_arm64`. It holds three programs, `skein`, `skein-engine` and `skein-hook`, which must
+`linux_amd64` or `linux_arm64`. It holds two programs, `skein` and `skein-engine`, which must
 sit in the same folder on your `PATH`.
 
 ```bash
-curl -fLO https://github.com/birdtable/skein/releases/download/v0.4.0/skein_0.4.0_darwin_arm64.tar.gz
-curl -fLO https://github.com/birdtable/skein/releases/download/v0.4.0/checksums.txt
+curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.1/skein_0.6.1_darwin_arm64.tar.gz
+curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.1/checksums.txt
 shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux
-tar -xzf skein_0.4.0_darwin_arm64.tar.gz
-mv ./skein ./skein-engine ./skein-hook ~/.local/bin/
+tar -xzf skein_0.6.1_darwin_arm64.tar.gz
+mv ./skein ./skein-engine ~/.local/bin/
 skein version
 ```
 
-Upgrading from v0.3? Read the [v0.4.0 upgrade steps](CHANGELOG.md#v040-9-december-2026) before the first start.
+Upgrading from 0.5 or older? Read "Before you update" in [v0.6.0's notes](CHANGELOG.md#v060-23-december-2026) before the first start.
 
-On Linux the same page has a `.deb` and an `.rpm`, which put all three programs in `/usr/bin`. On
+On Linux the same page has a `.deb` and an `.rpm`, which put both programs and
+`skein-hook`, skein under its hook command's name, in `/usr/bin`. On
 a Mac, `skein-engine` needs macOS 15 or later. The binaries are not signed.
 
 From source, with Go 1.27 or later:
@@ -48,7 +49,7 @@ go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
 ```
 
 `go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without
-`skein-engine` or `skein-hook`: it plans and checks a roster but starts no agent, so install
+`skein-engine`: it plans and checks a roster but starts no agent, so install
 from the release archive first. On Windows, use WSL; Windows itself, with psmux as its tmux, is a
 build from source that no CI run tests: [docs/wsl.md](docs/wsl.md).
 
@@ -65,7 +66,7 @@ page](docs/roster.md) says what each key is.
 
 ```toml
 fleet    = "acme"
-skein    = "0.4.0"
+skein    = "0.6.1"
 launcher = "tmux"
 cap      = 2
 
