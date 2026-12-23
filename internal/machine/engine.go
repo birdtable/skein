@@ -27,7 +27,7 @@ import (
 // WorkerRestartMax, WorkerRestartWindow and WorkerRestartGap bound a
 // fleet's worker that keeps ending: it runs again after the gap, doubled for
 // each other end in the window, and one that ended WorkerRestartMax times in
-// the window is held, said once, until its fleet is listed anew or the
+// the window is held, said once, until its fleet is handed over again or the
 // Engine starts again. 0 and "" for the defaults. JobHistoryDays is how
 // many days of skein job's runs are kept, 90 unset.
 // LogKeep is how many day files of its log the Engine keeps, today's

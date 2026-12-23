@@ -3,6 +3,7 @@ package engineclient_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -106,11 +107,11 @@ func TestLastStopIsWhatTheEngineLeft(t *testing.T) {
 		t.Errorf("never ran: %+v %v %v", s, ran, err)
 	}
 	want := spec.EngineStop{At: time.Date(2026, 12, 22, 14, 37, 0, 0, time.UTC), Reason: spec.EngineStopRested, After: "5m0s"}
-	for _, s := range []spec.EngineStop{{At: want.At}, want} {
+	for _, s := range []spec.EngineStop{{At: want.At}, {At: want.At, Ending: []string{"acme", "tidy"}, Within: 30 * time.Second}, want} {
 		if err := door.RecordStop(state, s); err != nil {
 			t.Fatal(err)
 		}
-		if got, ran, err := tr.LastStop(); got != s || !ran || err != nil {
+		if got, ran, err := tr.LastStop(); !reflect.DeepEqual(got, s) || !ran || err != nil {
 			t.Errorf("%+v %v %v, want %+v", got, ran, err, s)
 		}
 	}

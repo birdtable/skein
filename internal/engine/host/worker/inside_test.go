@@ -239,3 +239,41 @@ func TestOnlyTheFirstWorkerSinceARestIsToldOfIt(t *testing.T) {
 		t.Errorf("the workers were told %q, want %q", got, want)
 	}
 }
+
+// As the Engine stops, it is told which fleets' workers have not ended, and
+// how long each has: both, then the one that goes on, then none.
+//
+// What it costs when this fails: skein engine stop can't say what it waits
+// for, or gives up on an Engine that is ending as it was told.
+func TestAStopTellsWhichWorkersHaveNotEnded(t *testing.T) {
+	t.Parallel()
+	dir, s := isolate.TempDir(t), newSaid()
+	both, one := make(chan struct{}), make(chan struct{})
+	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
+		<-ctx.Done()
+		<-both
+		if f.Name == "a" { // the first by name ends last
+			<-one
+		}
+		return nil
+	}, fleetIn(t, dir, "a"), fleetIn(t, dir, "b"))
+	var told []string
+	w.Ending = func(fleets []string, within time.Duration) {
+		told = append(told, strings.Join(fleets, " "))
+		if want := w.Grace + stuckWait(w.Grace); within != want && len(fleets) > 0 || within != 0 && len(fleets) == 0 {
+			t.Errorf("each has %s to end, want %s", within, want)
+		}
+		switch len(told) {
+		case 1:
+			close(both)
+		case 2:
+			close(one)
+		}
+	}
+	stop := inBackground(t, w)
+	until(t, s, nil, "both loops", func() bool { return s.has("a's worker starts") && s.has("b's worker starts") })
+	stop()
+	if got := strings.Join(told, ", "); got != "a b, a, " {
+		t.Errorf("told %q, want both, then a, then none", got)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -49,14 +50,16 @@ func configHomeLine(env map[string]string) string {
 }
 
 // handOver lists f with the Engine, said with the config home its watch
-// runs with, where it is not listed so already. 0 when it is listed.
-func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet, ready func() error) int {
+// runs with, where it is not listed so already; one listed whose worker the
+// Engine of the folder state holds is handed over again (handAgain). 0 when it
+// is listed.
+func handOver(ctx context.Context, state string, list spec.FleetList, f spec.Fleet, ready func() error) int {
 	listed, err := engine.ListedOnceReady(ctx, list, f, con.DryRun(), ready)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hand %s to the Engine: %v", f.Name, err))
 	}
 	if listed {
-		return 0
+		return handAgain(ctx, state, list, f)
 	}
 	con.Change("hand %s to the Engine  its worker runs %s's watch, and again if it dies", f.Name, f.Name)
 	con.Info("%s", con.Note(configHomeLine(f.Env)))
@@ -67,4 +70,50 @@ func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet, ready func
 		return ui.Die("could not hand %s to the Engine: %v", f.Name, err)
 	}
 	return 0
+}
+
+// handAgain hands f, listed already, to the Engine again where its worker is
+// held after too many ends, which starts it; 0 where it is not held. Only a
+// person's: an agent's is refused, so a fleet that keeps crashing stays
+// stopped until a person has looked.
+func handAgain(ctx context.Context, state string, list spec.FleetList, f spec.Fleet) int {
+	k, err := heldKeeping(ctx, state, f.Name)
+	switch {
+	case err != nil:
+		con.Info("%s", con.Attn("whether "+f.Name+"'s worker is held could not be read: "+err.Error()))
+		return 0
+	case k == nil:
+		return 0
+	case agentEnv() != "":
+		return ending.As(ending.Refused, ui.End(ui.Refused(f.Name+"'s worker was not started: "+statusread.HeldWords(*k)+", and only a person starts it again: "+upWatchLine())))
+	}
+	con.Change("start %s's worker again  %s; its ends are counted anew", f.Name, statusread.HeldWords(*k))
+	if con.DryRun() {
+		return 0
+	}
+	if _, err := list.Hand(ctx, f); err != nil {
+		return ui.Die("could not hand %s to the Engine again: %v", f.Name, err)
+	}
+	return 0
+}
+
+// heldKeeping is fleet's keeping state where the running Engine of the folder
+// state holds its worker, nil where it does not, or where no Engine runs.
+func heldKeeping(ctx context.Context, state, fleet string) (*spec.Keeping, error) {
+	if EngineLooks == nil || state == "" {
+		return nil, nil //nolint:nilnil // no Engine holds nothing
+	}
+	all, err := EngineLooks(state).Keeping(ctx)
+	if engine.IsDown(err) {
+		return nil, nil //nolint:nilnil // as above
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range all {
+		if k.Fleet == fleet && k.State == spec.KeepingHeld {
+			return &k, nil
+		}
+	}
+	return nil, nil //nolint:nilnil // it is not held
 }
