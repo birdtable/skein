@@ -27,11 +27,11 @@ func stuckAcme(ends int) World {
 // Where skein has stopped starting a fleet's queued agents, its overview says
 // so first, with how many times it ended, and the row that starts the fleet is
 // selected, with the exact command and that it touches every fleet. ↵ runs
-// that once, and the panel says how it ended.
+// that once, and the panel says how it ended. The row touches this fleet alone.
 //
 // What it costs when this fails: agents stay queued for good while the app
 // says they start by themselves, or ↵ restarts the Engine under every fleet
-// with nobody told.
+// where a fleet start would do.
 func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	t.Parallel()
 	h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up again"}, {Says: "no answer in 10 s"}}}
@@ -60,7 +60,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
 	uitest.Golden(t, "stuck-80", f)
-	for _, want := range []string{"Queued agents won't start by themselves: this fleet's ended 5 times.", "▌› Start acme", "$ skein engine restart", "of every fleet", "↵  start"} {
+	for _, want := range []string{"Queued agents won't start by themselves: this fleet's ended 5 times.", "▌› Start acme", "$ skein fleet start", "↵  start"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the overview lacks %q:\n%s", want, f)
 		}
@@ -76,7 +76,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 		t.Errorf("the start under way is not said:\n%s", f)
 	}
 	m.Update(answered(run))
-	if !slices.Equal(h.ran, []string{"engine restart"}) {
+	if !slices.Equal(h.ran, []string{"fleet start"}) {
 		t.Errorf("↵ ran %q", h.ran)
 	}
 	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "The Engine is up again.") || strings.Contains(f, "Start acme") {
@@ -93,8 +93,8 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 // and skein starts none. With no agent queued, a fleet it keeps, or one unread, the overview
 // has no such row, and an unread one is never said to start by itself (R5).
 //
-// What it costs when this fails: a healthy fleet offers a restart of the
-// Engine, or an unread state is told as a good one.
+// What it costs when this fails: a healthy fleet offers a start it does not
+// need, or an unread state is told as a good one.
 func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 	t.Parallel()
 	draw := func(change func(*Fleet), look func(*World)) string {
@@ -155,6 +155,9 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
 		m.openFleet("acme")
 		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
+		if strings.Contains(f, "won't start by themselves: skein was never") || strings.Contains(f, "is running.") {
+			t.Errorf("%s: the overview says more than its rows do:\n%s", c.name, f)
+		}
 		if !strings.Contains(f, c.want) || strings.Contains(f, "▌› Start acme") != (c.line != "") {
 			t.Errorf("%s: the overview lacks %q, or selects acme's start where it should not:\n%s", c.name, c.want, f)
 		}
@@ -168,5 +171,30 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		if !slices.Equal(h.ran, []string{c.line}) {
 			t.Errorf("%s: ↵ ran %q, want %q", c.name, h.ran, c.line)
 		}
+	}
+}
+
+// A fleet's start that started its agents says the fleet is running, not the
+// command's count of what that run started, and takes it back once another
+// count of running agents is read.
+//
+// What it costs when this fails: "Started 0; the roster runs." after a start
+// that worked, still shown once the agent is gone.
+func TestAStartedFleetIsSaidToRunUntilTheCountMoves(t *testing.T) {
+	t.Parallel()
+	world := func(running int) World {
+		return World{Counted: true, Engine: EngineUp, Fleets: []Fleet{{Name: "acme", Here: true, Read: true, Agents: 1, Running: running}}}
+	}
+	m := New(widgets.Look{Plain: true}).Showing(world(0))
+	m.screen, m.fleet = ScreenFleet, "acme"
+	m.startedFleet(engineMsg{of: "acme", did: Did{OK: true, Says: "started 0; the roster runs"}})
+	for _, running := range []int{0, 1, 1} {
+		m.see(world(running))
+		if m.engine.told != "acme is running." {
+			t.Fatalf("with %d running it says %q", running, m.engine.told)
+		}
+	}
+	if m.see(world(0)); m.engine.told != "" {
+		t.Errorf("once the agent is gone it still says %q", m.engine.told)
 	}
 }

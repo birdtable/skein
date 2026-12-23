@@ -58,7 +58,8 @@ usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch
 
 ## Quick start
 
-Write a `skein.toml` in a git repository of its own, or let `skein fleet init` write a starter. Replace
+Write a `skein.toml` in a git repository of its own, or let `skein fleet init` write a starter
+and set this machine up for it. Replace
 `acme` with your fleet's name and `acme/hq` and `acme/shop` with your repos. [The roster
 page](docs/roster.md) says what each key is.
 

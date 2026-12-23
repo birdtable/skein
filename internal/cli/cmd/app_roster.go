@@ -53,7 +53,7 @@ func (s *appSource) roster(ctx context.Context, fleet string) tui.Roster {
 	}
 	starts := s.starts(fleet)
 	for _, a := range snap.Agents {
-		if a.Kind == "declared" {
+		if a.Kind == declaredKind {
 			r.Members = append(r.Members, memberOf(a, statusread.LastStart(starts, a.Name)))
 		}
 	}

@@ -1,7 +1,7 @@
 package tui
 
 // What a person can choose on a page of This computer: the Engine's start, its
-// log, its restart and its stop, whichever the page has. The arrows move
+// log, its start at login, its restart and its stop, whichever the page has. The arrows move
 // between those in sight, and past them by a line where the page is longer
 // than the screen.
 
@@ -21,6 +21,7 @@ const (
 	pickStart   = "\x00start"
 	pickRestart = "\x00restart"
 	pickStop    = "\x00stop"
+	pickLogin   = "\x00login"
 )
 
 // restartLine is the command that restarts the Engine.
@@ -40,6 +41,8 @@ func (m *Model) pick(l MacLine) string {
 		return pickRestart
 	case l.Stop && acts && !down && !m.engine.doing:
 		return pickStop
+	case l.Login && acts && !m.engine.doing:
+		return pickLogin
 	}
 	return ""
 }
@@ -133,6 +136,8 @@ func (m *Model) pageEnter() string {
 		return names.Last(names.EngineStop)
 	case m.onPick(pickRestart):
 		return names.Last(names.EngineRestart)
+	case m.onPick(pickLogin):
+		return names.Last(m.loginVerb())
 	case m.macOpensOn() != "":
 		return wordOpen
 	}
@@ -144,6 +149,22 @@ func (m *Model) pageEnter() string {
 func (m *Model) restartEngine() tea.Cmd {
 	m.engine = engineStart{doing: true, again: true}
 	return m.runEngine(engineMsg{again: true}, restartLine())
+}
+
+// loginVerb is the command that changes the page's start at login.
+func (m *Model) loginVerb() string {
+	if slices.ContainsFunc(m.page().Lines, func(l MacLine) bool { return l.Login && l.On }) {
+		return names.EngineDisable
+	}
+	return names.EngineEnable
+}
+
+// changeLogin turns start at login the other way. It asks nothing: it starts
+// and stops nothing now, and the row turns it back.
+func (m *Model) changeLogin() tea.Cmd {
+	line := names.Argv(m.loginVerb())
+	m.engine = engineStart{doing: true, login: true}
+	return m.runEngine(engineMsg{login: true}, line)
 }
 
 // restartWords is what the Restart row says: the command, where the app acts
@@ -183,6 +204,9 @@ func (m *Model) actWords(l MacLine) string {
 
 // startingRow is the Engine's start or restart under way.
 func (m *Model) startingRow() widgets.PanelRow {
+	if m.engine.login {
+		return widgets.PanelRow{Text: "Changing start at login…"}
+	}
 	if m.engine.again {
 		return widgets.PanelRow{Text: "Restarting the Engine…"}
 	}

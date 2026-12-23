@@ -137,6 +137,7 @@ func TestAFleetIsNamedForItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
+	ownState(t)
 	t.Setenv("SKEIN_AGENT", "")
 	out, errOut, code := runStreams(t, []string{"fleet", "init"})
 	b, err := os.ReadFile("skein.toml")
@@ -480,6 +481,16 @@ func TestThreeCommandsAskYesOrNo(t *testing.T) {
 	}
 }
 
+// ownState is a state folder of t's own, so a fleet t registers is in no later
+// test's registry: the package's tests share one otherwise.
+func ownState(t *testing.T) string {
+	t.Helper()
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
+	return state
+}
+
 // pickerAsks runs argv as agent ("" for a person), in a folder with no
 // roster and two projects registered, answering no to every yes or no,
 // zeta to which project, and returns what it asked.
@@ -487,10 +498,13 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 	t.Helper()
 	t.Setenv("SKEIN_AGENT", agent)
 	t.Chdir(t.TempDir())
-	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
+	state := ownState(t)
+	d, unread := cmd.FoldersOrUnread()
+	if unread != "" {
+		t.Fatal(unread)
+	}
 	for _, n := range []string{"acme", "zeta"} {
-		if _, err := registry.Register(paths.Dirs{State: filepath.Join(state, "skein")}, n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
+		if _, err := registry.Register(d, n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
 			t.Fatal(err)
 		}
 	}

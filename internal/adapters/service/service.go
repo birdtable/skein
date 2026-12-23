@@ -3,8 +3,8 @@
 // skein, which runs the system's tool through Exec and writes the unit skein
 // renders: the plist launchd loads on macOS, the systemd user unit on Linux.
 // engine enable installs the Engine's one unit, engine disable removes it,
-// doctor reads its state, and each removes a project's own
-// watch unit from before the Engine. Under go test only the fakes that
+// doctor reads its state, and a fleet start removes the fleet's own watch
+// unit from before the Engine. Under go test only the fakes that
 // SKEIN_LAUNCHCTL and SKEIN_SYSTEMCTL name run.
 package service
 

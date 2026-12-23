@@ -217,25 +217,22 @@ func (m *Model) foldTeam(shut bool) {
 	}
 }
 
-// startsAgent is whether ↵ on the tree goes on to the selected agent's start:
-// one that runs has none.
-func (m *Model) startsAgent() bool {
-	b, ok := m.onAgent()
-	return ok && b.Status != StatusRunning
+// opensAgent is whether ↵ on the tree opens the selected agent's screen: any
+// agent's, where the app can read it.
+func (m *Model) opensAgent() bool {
+	_, ok := m.onAgent()
+	return ok && m.agentSrc != nil
 }
 
-// startFromTree is the Start screen on the tree's selected agent, which esc
-// leaves for the tree.
-func (m *Model) startFromTree() tea.Cmd {
-	b, ok := m.onAgent()
-	if !ok || b.Status == StatusRunning {
+// openFromTree is ↵ on the tree: the selected agent's screen, which esc leaves
+// for the tree.
+func (m *Model) openFromTree() tea.Cmd {
+	if !m.opensAgent() {
 		return nil
 	}
+	b, _ := m.onAgent()
 	m.agents.sel = b.Name
-	m.opened = &Hit{Fleet: m.fleet, Agent: b.Name} // its overview names it, where it runs by then
-	cmd := m.startOn(m.fleet)
-	m.pickNext, m.startedFromTree = b.Name, true
-	return cmd
+	return m.openAgent(b.Name)
 }
 
 // fact is b's state in a person's four words, or unread, and the one fact that
@@ -374,8 +371,17 @@ func (m *Model) treeKeys() []widgets.Key {
 			out = append(out, widgets.Key{Cap: "←", Words: "fold its team"})
 		}
 	}
-	if m.startsAgent() {
-		out = append(out, widgets.Key{Cap: "↵", Words: "start …"})
+	if m.opensAgent() {
+		out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
+	}
+	return out
+}
+
+// treeScopes is the keys the Agents screen takes.
+func (m *Model) treeScopes() []keys.Scope {
+	out := []keys.Scope{keys.Tree, keys.Rows, keys.Finds, keys.All}
+	if m.opensAgent() {
+		out = append(out, keys.Move)
 	}
 	return out
 }

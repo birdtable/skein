@@ -36,7 +36,7 @@ func TestInitRefusesARepoThatIsNotOwnerName(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
 			out, code := capture(t, func() int {
-				return Init(InitOptions{Dir: dir, Project: c.project, Repo: c.repo, Pin: "0.1"})
+				return Init(t.Context(), InitOptions{Dir: dir, Project: c.project, Repo: c.repo, Pin: "0.1"})
 			})
 			if code != c.code || !strings.Contains(out, c.says) {
 				t.Errorf("init --project %s --repo %s: exit %d, want %d saying %q:\n%s", c.project, c.repo, code, c.code, c.says, out)

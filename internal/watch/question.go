@@ -8,8 +8,11 @@ package watch
 // notice's line names (notice.DecideLine).
 
 import (
+	"slices"
 	"strings"
+	"time"
 
+	"github.com/birdtable/skein/internal/domain/notice"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -44,4 +47,34 @@ func questionFindings(a Agent, events []spec.SpoolEvent) []Finding {
 func questionKept(key string) bool {
 	_, rest, ok := strings.Cut(key, "|")
 	return ok && strings.HasPrefix(rest, Question+"|")
+}
+
+// An Asked is a question an agent's ask guard kept, told and not closed: who
+// asked, the key its answer names (skein's --decides), when and what.
+type Asked struct {
+	Agent, Key, Text string
+	At               time.Time
+}
+
+// AskedOf is the recorded questions among rows, a fleet's open notices, the
+// newest first and each once, however many were told of it. An answer closes
+// no row, so whether one was answered is the ledger's to say.
+func AskedOf(rows []spec.Notice) []Asked {
+	seen := map[string]bool{}
+	var out []Asked
+	for _, n := range rows {
+		_, since, ok := strings.Cut(n.Ask, "|"+Question+"|")
+		if !ok || seen[n.Ask] {
+			continue
+		}
+		seen[n.Ask] = true
+		at, err := time.Parse(time.RFC3339, since)
+		if err != nil {
+			at = n.Created
+		}
+		text := strings.TrimSuffix(n.Text, " "+notice.DecideLine(n.Agent, n.Ask))
+		out = append(out, Asked{Agent: n.Agent, Key: n.Ask, At: at, Text: strings.TrimPrefix(text, n.Agent+" "+Question+": ")})
+	}
+	slices.SortStableFunc(out, func(a, b Asked) int { return b.At.Compare(a.At) })
+	return out
 }

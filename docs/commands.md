@@ -23,7 +23,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | Command | What it does |
 |---|---|
 | `skein fleet` | what needs you in every fleet, the longest wait first, then each fleet skein knows: its agents counted and the roster it names; `skein fleet list` is the same |
-| `skein fleet init [FOLDER]` | in a folder with no `skein.toml`, write a starter and its run log: `--name` for the fleet, `--agents 3` for a lead, a builder and an e2e agent. In one with a `skein.toml`, install skein's Claude Code plugin and register the fleet |
+| `skein fleet init [FOLDER]` | in a folder with no `skein.toml`, write a starter and its run log: `--name` for the fleet, `--agents 3` for a lead, a builder and an e2e agent. One that is there is never written over. In both, install skein's Claude Code plugin and register the fleet; `skein fleet start` does either where it is still missing, as on a second machine |
 | `skein fleet start -n` | the roster against what runs, and each guard's verdict |
 | `skein fleet start` | start what the roster names and isn't running, a line for each agent as it lands; from then on the Engine starts what waits for room and what falls, until the last agent is stopped or paused. It says whether the Engine starts at login |
 | `skein fleet stop` | stand every running agent down, leads last, and nothing starts them again; one with unsaved work is refused with what the stop check answered, stays up, and the Engine goes on looking after its fleet (exit 5, `unsaved_work`). The Engine runs on while another fleet needs it |
@@ -211,7 +211,7 @@ place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `s
 | `skein park`, `open`, `adopt` | `skein agent pause`, `attach`, `import` |
 | `skein release` | `skein agent send --held` |
 | `skein config show`, `config diff`, `hook floor` | `skein agent show`, `diff`, `brief`, and `skein kind show` of a kind |
-| `skein init`, `setup`, `projects add` | `skein fleet init` |
+| `skein init`, `setup`, `projects add` | `skein fleet init`; what `setup` did for a machine, `skein fleet start` does too where it is still missing |
 | `skein projects`, `projects forget` | `skein fleet`, `skein fleet remove` |
 | `skein check`, `report`, `usage` | the same after `skein fleet` |
 | `skein verify` | `skein fleet history --check` |

@@ -246,14 +246,14 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	}
 
 	dryRun(t, true)
-	out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	if flat := strings.Join(strings.Fields(out), " "); !strings.Contains(flat, "would write "+plist+" runs "+program+", the Engine's program beside skein") {
 		t.Errorf("setup's dry run does not say the move:\n%s", out)
 	}
 	plistHas(t, plist, "<string>"+bin+"</string><string>engine</string><string>run</string>")
 
 	con.SetDryRun(false)
-	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, _ = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	plistHas(t, plist, "<string>"+program+"</string></array>")
 	if b, _ := os.ReadFile(plist); strings.Contains(string(b), "<string>run</string>") {
 		t.Errorf("setup left the Engine's unit running engine run:\n%s\n%s", b, out)
@@ -268,7 +268,7 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 		t.Fatal(err)
 	}
 	calls := len(launchctlCalls(t))
-	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "dev.skein.engine") && strings.Contains(out, "write") {
+	if out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) }); strings.Contains(out, "dev.skein.engine") && strings.Contains(out, "write") {
 		t.Errorf("setup moved a unit that runs skein-engine already:\n%s", out)
 	}
 	if got := launchctlCalls(t)[calls:]; slices.Contains(got, "bootstrap") {
@@ -279,7 +279,7 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 		t.Fatal(err)
 	}
 	moved, _ := os.ReadFile(plist)
-	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, _ = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	flat := strings.Join(strings.Fields(out), " ")
 	if !strings.Contains(flat, "skein-engine is not at "+program+", beside this skein") || !strings.Contains(flat, "go install gives skein alone") ||
 		!strings.Contains(flat, "dev.skein.engine is left as it is") {
@@ -322,7 +322,7 @@ func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paral
 		if err := os.WriteFile(file, []byte(toml), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+		out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 		return strings.Join(strings.Fields(out), " ")
 	}
 

@@ -28,6 +28,7 @@ func wizard(t *testing.T, dir string, replies map[string]string, argv ...string)
 func wizardSaying(t *testing.T, dir string, reply func(title string) (string, bool), argv ...string) []string {
 	t.Helper()
 	t.Chdir(dir)
+	ownState(t)
 	p := &ask.Person{Yes: func(string) bool { return true }, Reply: reply}
 	atTerminal(t, p)
 	tree := newRoot("", "")
@@ -107,7 +108,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 
 	// a name the roster refuses is asked again, and the next good one taken
 	dir = t.TempDir()
-	names := []string{"Not A Name", "tidy"}
+	names := []string{"Not A Name", "neat"}
 	qs = wizardSaying(t, dir, func(title string) (string, bool) {
 		if title == "The project's name" && len(names) > 0 {
 			got := names[0]
@@ -120,7 +121,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 	if want := []string{"The project's name", "The project's name", "The repo", "How many agents?"}; !slices.Equal(qs, want) {
 		t.Errorf("a name the roster refuses: asked %v, want %v", qs, want)
 	}
-	if body, err := os.ReadFile(filepath.Join(dir, "skein.toml")); err != nil || !strings.Contains(string(body), `"tidy"`) {
+	if body, err := os.ReadFile(filepath.Join(dir, "skein.toml")); err != nil || !strings.Contains(string(body), `"neat"`) {
 		t.Errorf("the good name after a refused one wrote %q (%v)", body, err)
 	}
 

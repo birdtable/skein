@@ -123,11 +123,14 @@ type step struct {
 
 // lineOf is the command that does verb to name in the fleet on show: what is
 // shown is what is run.
-func (m *Model) lineOf(command, name string) []string {
+func (m *Model) lineOf(command, name string) []string { return m.lineIn(m.fleet, command, name) }
+
+// lineIn is lineOf for an agent of fleet, on show or not.
+func (m *Model) lineIn(fleet, command, name string) []string {
 	line := names.Argv(command, name)
 	// in the fleet's own folder skein names that fleet already
-	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
-		line = append(line, "--fleet", m.fleet)
+	if f, ok := m.world.find(fleet); !ok || !f.Here {
+		line = append(line, "--fleet", fleet)
 	}
 	return line
 }
@@ -375,15 +378,19 @@ func (m *Model) lastRows() []widgets.PanelRow {
 // leftRows is how a start left before its end goes, for Fleets and an overview:
 // by its fleet's name where that is not the one on show.
 func (m *Model) leftRows() []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	if says := m.leftDeed(); says != "" {
+		rows = m.wrap(says, false)
+	}
 	words := m.toldWords()
 	if len(words) == 0 {
-		return nil
+		return rows
 	}
 	of := ""
 	if m.screen != ScreenFleet || m.run.fleet != m.fleet {
 		of = m.run.fleet + ": "
 	}
-	return m.wrap(of+strings.Join(words, " "), false)
+	return append(rows, m.wrap(of+strings.Join(words, " "), false)...)
 }
 
 // sawRun forgets a start that ended, once the person leaves a screen that said
@@ -394,7 +401,10 @@ func (m *Model) sawRun() {
 		if m.run.ended() {
 			m.run = starting{asked: m.run.asked}
 		}
-	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents: // none says how
+		if m.screen != ScreenStart {
+			m.sawDeed()
+		}
+	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop, ScreenAgents, ScreenAgent: // none says how
 	}
 }
 
