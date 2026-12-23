@@ -26,6 +26,9 @@ func printAgent(prefix string, a AgentStatus) {
 	if a.Note != "" {
 		line += con.Note(", " + a.Note)
 	}
+	if need := a.needText(); need != "" {
+		line += "  " + con.Attn(need)
+	}
 	con.Log("%s", line)
 	if c := a.Config; c != nil && c.Changed() {
 		what := strings.Join(c.Fields(), ", ")
