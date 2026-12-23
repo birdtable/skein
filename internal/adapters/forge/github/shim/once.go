@@ -18,6 +18,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// gh's verbs that make one thing with a text of its own.
+const (
+	verbCreate  = "create"
+	verbComment = "comment"
+	verbReview  = "review"
+)
+
 // tryMost is the most of a create's output that is kept: an answer is a page at most.
 const tryMost = 4 << 20
 
@@ -30,45 +37,65 @@ func fileFlags() []string { return []string{"-F", "--body-file"} }
 func onceFlags(verb string) (values, bare []string) {
 	values = append(fileFlags(), "-b", "--body", "-R", "--repo")
 	switch verb {
-	case "review":
+	case verbReview:
 		bare = []string{"-a", "--approve", "-r", "--request-changes", "-c", "--comment"}
-	case "create":
+	case verbCreate:
 		values = append(values, "-t", "--title", "-B", "--base", "-H", "--head")
 		bare = []string{"-d", "--draft", "-f", "--fill", "--fill-first", "--fill-verbose", "--no-maintainer-edit"}
 	}
 	return values, bare
 }
 
+// given is what a call's flags give of the thing it makes: its title, its text, a text gh
+// fills in or an approval that needs none, and whether the text is on stdin.
+type given struct{ title, text, filled, stdin bool }
+
+// value takes a flag that has one.
+func (g *given) value(flag, value string) {
+	file := slices.Contains(fileFlags(), flag)
+	g.title = g.title || flag == "-t" || flag == "--title"
+	g.text = g.text || file || flag == "-b" || flag == "--body"
+	g.stdin = g.stdin || file && value == "-"
+}
+
+// bare takes a flag that has none.
+func (g *given) bare(flag string) {
+	g.filled = g.filled || strings.HasPrefix(flag, "--fill") || flag == "-f" || flag == "-a" || flag == "--approve"
+}
+
+// givenBy is what args give, the words after gh's verb, and whether every flag in them is
+// one that leaves the call one request (onceFlags).
+func givenBy(verb string, args []string) (g given, known bool) {
+	values, bare := onceFlags(verb)
+	for i := 0; i < len(args); i++ {
+		flag, value, inline := strings.Cut(args[i], "=")
+		switch {
+		case slices.Contains(values, flag) && inline:
+			g.value(flag, value)
+		case slices.Contains(values, flag):
+			if i++; i == len(args) {
+				return given{}, false
+			}
+			g.value(flag, args[i])
+		case slices.Contains(bare, args[i]):
+			g.bare(flag)
+		case strings.HasPrefix(args[i], "-"):
+			return given{}, false
+		}
+	}
+	return g, true
+}
+
 // once is whether args, a pull request's or an issue's comment, review or create, is one
 // request with its text given, so gh asks nobody, and whether that text is on stdin.
 func once(args []string) (one, stdin bool) {
-	if args[0] != "pr" && args[0] != "issue" || !slices.Contains([]string{"comment", "review", "create"}, args[1]) {
+	verb := args[1]
+	if args[0] != "pr" && args[0] != "issue" || !slices.Contains([]string{verbComment, verbReview, verbCreate}, verb) {
 		return false, false
 	}
-	values, bare := onceFlags(args[1])
-	var title, text, filled bool
-	for i := 2; i < len(args); i++ {
-		flag, value, inline := strings.Cut(args[i], "=")
-		switch {
-		case slices.Contains(values, flag):
-			if !inline {
-				i++
-				if i == len(args) {
-					return false, false
-				}
-				value = args[i]
-			}
-			title = title || flag == "-t" || flag == "--title"
-			text = text || flag == "-b" || flag == "--body" || slices.Contains(fileFlags(), flag)
-			stdin = stdin || slices.Contains(fileFlags(), flag) && value == "-"
-		case slices.Contains(bare, args[i]):
-			filled = filled || strings.HasPrefix(flag, "--fill") || flag == "-f" || flag == "-a" || flag == "--approve"
-		case strings.HasPrefix(args[i], "-"):
-			return false, false
-		}
-	}
-	one = filled || text && (title || args[1] != "create")
-	return one, one && stdin
+	g, known := givenBy(verb, args[2:])
+	one = known && (g.filled || g.text && (g.title || verb != verbCreate))
+	return one, one && g.stdin
 }
 
 // refusedForLimit is whether stderr, a failed create's, is GitHub's refusal for a limit of

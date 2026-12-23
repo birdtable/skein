@@ -18,7 +18,7 @@ import (
 //
 // What it costs when this fails: a comment GitHub refused is lost, or one it refused for
 // good is sent again.
-func TestTryKeepsWhatGhSaidAndKnowsALimitsRefusal(t *testing.T) { //nolint:paralleltest // serial: it names the fake gh in the environment
+func TestTryKeepsWhatGhSaidAndKnowsALimitsRefusal(t *testing.T) {
 	dir := isolate.TempDir(t)
 	in, table := filepath.Join(dir, "in"), filepath.Join(dir, "routes.json")
 	type route struct {

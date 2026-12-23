@@ -55,14 +55,14 @@ func graphqlCommands() []string {
 
 // writeVerbs are the subcommands that change something on GitHub.
 func writeVerbs() []string {
-	return []string{"create", "edit", "close", "reopen", "merge", "comment", "delete", "review", "ready",
+	return []string{verbCreate, "edit", "close", "reopen", "merge", verbComment, "delete", verbReview, "ready",
 		"lock", "unlock", "transfer", "pin", "unpin", "develop", "rerun", "cancel", "run", "enable", "disable",
 		"set", "add", "remove", "upload", "sync", "fork", "archive", "unarchive", "rename"}
 }
 
 // createVerbs are the write verbs that make something people see, which
 // GitHub limits for a login apart from its hour's calls.
-func createVerbs() []string { return []string{"create", "comment", "review", "fork"} }
+func createVerbs() []string { return []string{verbCreate, verbComment, verbReview, "fork"} }
 
 // createsBeside are the flags that have another write verb comment too: a
 // pull request or an issue closed or reopened with a word.
