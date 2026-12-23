@@ -45,11 +45,14 @@ func TestAnAgentAtTheDialogIsStartedAgainWhenItsServerGoes(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions")); err != nil {
 		t.Fatal(err)
 	}
+	showUntil(run, func(out string) bool { return strings.Contains(out, "stopped unexpectedly") })
 	if r := run("fleet", "show"); !strings.Contains(r.Out(), "stopped unexpectedly") {
 		t.Errorf("status:\n%s", r.Out())
 	}
 	r := run("fleet", "start", "-n")
-	if strings.Contains(r.Out(), "outside") || !strings.Contains(r.Out(), "stopped unexpectedly") {
+	// the Engine owns the fleet, so its round may have started the builder again
+	again := strings.Count(calls(t, env), "new-session") > 1
+	if strings.Contains(r.Out(), "outside") || !again && !strings.Contains(r.Out(), "stopped unexpectedly") {
 		t.Errorf("the plan does not start it again:\n%s", r.Out())
 	}
 }
