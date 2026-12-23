@@ -29,6 +29,10 @@ func (l *loopingCLI) Cached(args []string, ttl time.Duration) []string {
 	l.ttls = append(l.ttls, ttl)
 	return args
 }
+func (l *loopingCLI) Try(ctx context.Context, args []string, _ []byte, _ time.Duration) (spec.ForgeTry, error) {
+	code, err := l.Run(ctx, args)
+	return spec.ForgeTry{Code: code}, err
+}
 func (l *loopingCLI) Run(context.Context, []string) (int, error) {
 	l.ran++
 	return 0, nil

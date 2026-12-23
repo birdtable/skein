@@ -41,7 +41,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | `skein agent` | the reporting tree, each agent with its state and the one fact that matters of it: what it needs of you (`needs` and `needsYou` in `--json`), what holds its start, since when it is down, or its context. A tree taller than the terminal folds a team into one row that counts it. `--team T` shows one team, `--all-fleets` every fleet skein knows, and `--plain` one line an agent, a tab between its name, kind, lead, state and fact; `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when |
 | `skein agent add NAME --kind KIND` | add an agent to the roster |
 | `skein agent import SESSION --as NAME` | bring a Claude session skein did not start into the roster |
-| `skein agent rename OLD NEW` | call an agent something else once it stands down, and no other session works in its folder or below it: its roster lines, files, state, session and worktree move; its branch stays |
+| `skein agent rename OLD NEW` | call an agent something else once it stands down, and no other session works in its folder or below it: its roster lines, files, state, session and worktree move; its branch stays. Its next brief gives the NOW line it left off at under the old name, until it writes one under the new |
 | `skein agent remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work and while another session works in its folder or below it, and archive what its launcher made for it; the files git ignores in a worktree it deletes are named first |
 | `skein agent show NAME` | an agent's effective config, each value with its file and line |
 | `skein agent diff NAME` | that config against the one the agent last started with: exit 1 when it changed |
@@ -55,6 +55,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | `skein agent send NAME TEXT` | a note to an agent, waking it if it sleeps. Once the note is in its inbox the last line says `the note is posted`, whatever came of the wake: where the agent could not be woken it reads `needs you`, says why and that the note waits, so don't send it again, and the exit code is the wake's. A send that posts nothing ends `refused` or `failed`. With no TEXT it is read from stdin, which has 10 s to end; `--body-file -` waits for as long as it takes |
 | `skein agent send A B C TEXT` | the note to each of several agents: one that is refused does not hold the others, and the exit is the first one's that got no note, else the first one's that was not woken |
 | `skein agent send --held NAME` | every note held for an agent (or several), oldest first, each with its id and the ones you can `--withdraw` marked, under `--dry-run`; without it, their delivery, waking it if it sleeps. An agent a stop holds down stays down, and its line says what starts it |
+| `skein agent send NAME --withdraw ID` | one held note taken back, or every one you may with `--withdraw all`, and nobody woken: a note's sender takes back its own, a lead any an agent sent to one under it, a person any. What a person sent stays held until a person takes it back. Each has its line in the ledger, saying who sent it and who took it back |
 | `skein agent attach NAME` | go into an agent's session, through the launcher that holds it: tmux at your own terminal, once it has said which keys bring you back, and Superset in its own window. With no terminal, with `--no-input` or `--dry-run`, in an agent's session, or for a session its launcher can't take you into, it prints the line to run and runs nothing |
 
 Inside an agent's session, `skein agent start`, `stop` and `pause` act only on that agent and the
@@ -125,6 +126,12 @@ lists the absolute paths of the folders that fill this machine's disk (a Go buil
 browser download folder), and doctor's disk lines size each one, "none at" where it is not
 there and "not read" where it could not be walked, and say skein never cleans it. The app's
 Disk row (`m`, then ↵) opens the same folders. `skein fleet check` refuses a path that is not absolute.
+
+**What the agents' own folders hold.** Doctor's disk lines size each agent's scratch and tmp, and it warns
+of one that holds more than `scratch_warn_bytes` or `scratch_warn_files` under `[guards]` in machine.toml
+(2 GiB, or 200,000 files and folders, when unset). `skein fleet check` warns of a limit below 1, which is
+read as unset, and of a lane under `[lanes]` in skein.toml that names an agent the roster lacks, names one
+twice, or joins fewer than two.
 
 **How fast the databases grow.** Every hour the Engine measures the machine's database and each
 owned fleet's, its file with its write-ahead log, into a row a day in the machine's database.

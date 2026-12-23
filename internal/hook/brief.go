@@ -10,7 +10,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Brief is app/hooks's brief for agent, with the edge's reads.
@@ -38,19 +37,19 @@ func briefReads(d hooks.Deps) hooks.Deps {
 		d.FetchFailed = fetchFailed
 	}
 	if d.RunLog == nil && d.Runs != nil {
-		runs := d.Runs
+		reads := d
 		d.RunLog = func(ctx context.Context, f *formation.Formation, r formation.Runs, team, agent string) hooks.RunLog {
-			return runLog(ctx, runs, f, r, team, agent)
+			return runLog(ctx, reads, f, r, team, agent)
 		}
 	}
 	return d
 }
 
 // runLog is what the brief says of agent's run log: the newest of team's
-// logs at r, read through runs from the default branch, and its NOW line.
-func runLog(ctx context.Context, runs func(*formation.Formation, formation.Runs) (spec.RunSource, error), f *formation.Formation, r formation.Runs, team, agent string) hooks.RunLog {
+// logs at r, read through d.Runs from the default branch, and its NOW line.
+func runLog(ctx context.Context, d hooks.Deps, f *formation.Formation, r formation.Runs, team, agent string) hooks.RunLog {
 	var l hooks.RunLog
-	src, err := runs(f, r)
+	src, err := d.Runs(f, r)
 	if err != nil {
 		l.Err = err.Error()
 		return l
@@ -69,7 +68,7 @@ func runLog(ctx context.Context, runs func(*formation.Formation, formation.Runs)
 		l.Err = "no run log under " + r.Folder() + " in " + src.Where()
 		return l
 	}
-	now, ok, err := runlog.Now(ctx, src, files, agent)
+	now, ok, err := hooks.LeftOff(ctx, d.Dirs, src, files, f.Project, agent)
 	switch {
 	case err != nil:
 		l.NowErr = err.Error()
