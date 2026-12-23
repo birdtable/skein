@@ -40,7 +40,7 @@ func tallyFleet(ctx context.Context, d paths.Dirs, name string) (contract.Count,
 		if code != 0 {
 			return contract.Count{}, errors.New("its agents could not be read")
 		}
-		st.settleEngineless(st.everRan(d))
+		st.settleEngineless(st.everRan(ctx, d))
 		count, _ := st.countNeeds(d) // a count line has no room for what was not read; status says it
 		return count, nil
 	}

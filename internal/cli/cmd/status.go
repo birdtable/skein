@@ -180,8 +180,8 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	if code != 0 {
 		return code
 	}
-	r.settleEngineless(r.everRan(d))
-	r.markNeeds(d) // before quietEngine takes out what says the Engine is down
+	r.settleEngineless(r.everRan(context.Background(), d)) //nolint:forbidigo // as ReadStatus above (status_down.go)
+	r.markNeeds(d)                                         // before quietEngine takes out what says the Engine is down
 	resting := r.quietEngine()
 	if o.JSON {
 		if code := printJSON(r); code != 0 || r.NoList == "" {
