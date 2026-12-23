@@ -1,5 +1,5 @@
  :● skein  v0.5.0
-  Fleets  ╎  acme   shop   tidy   docs
+  Fleets  │  acme  +3
 ╭─ New fleet ──────────────────────────────────────────────────── step 3 of 4 ─╮
 │ What it writes                                                               │
 │   In /work/acme:                                                             │
@@ -13,4 +13,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↵  write it   esc  back   q  quit   ?  help     $ skein fleet init --agents 2
+  ↵  write it   esc  back   q  quit               $ skein fleet init --agents 2

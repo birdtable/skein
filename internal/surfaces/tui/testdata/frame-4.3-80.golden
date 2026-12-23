@@ -1,16 +1,14 @@
- :● skein  v0.5.0
-  Fleets  ╎ [acme]  shop   tidy   docs
-╭─ acme ─────────────────────────────────────────────────────────── 6 running ─╮
-│   settings warnings unread: no roster                                        │
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ api-lead ──────────────────────────────────────────────────────── starting ─╮
 │                                                                              │
-│▌› Start one agent …                                                          │
-│   Agents …   28, by team                                                     │
+│ ✓ Paused e2e. Its work and conversation are kept.                            │
+│ ◐ Starting api-lead, with a new conversation. api-fixer-1, api-builder-1     │
+│   and api-fixer-3 start once it's at its prompt.                             │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│▌› Talk to api-lead            Superset, tab api-lead                         │
+│   Its team …                  4: 1 starting, 3 waiting                       │
+│   Stop                                                                       │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -20,5 +18,7 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
-  esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  talk   q  quit         $ skein agent start api-lead

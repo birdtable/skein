@@ -12,8 +12,11 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/guard"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	states "github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -118,7 +121,7 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 			return c.out, c.errs, c.code, c.err
 		}}
-		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); got != c.want {
+		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out+c.errs, got, c.want)
 		}
 	}
@@ -315,5 +318,117 @@ func TestAStopNamesTheAgentsItCantPause(t *testing.T) {
 		if got := h.Pausable(t.Context(), c.open); got.N != 1 || !slices.Equal(got.Left, c.want) || asked != c.asks {
 			t.Errorf("%d open, unread %v: %+v, asked %v, want %v left and asked %v", c.open, c.unread, got, asked, c.want, c.asks)
 		}
+	}
+}
+
+// A fleet's start run by the app comes to a result for each agent, from its own
+// --json answer, with why one failed from the ledger's lines since it began; its
+// closing words are the last line it said, not the program's reason line.
+//
+// What it costs when this fails: the app says that a fleet started and not
+// which of its agents didn't, or gives a reason from another day.
+func TestAFleetsStartSaysWhatCameOfEachAgent(t *testing.T) {
+	t.Parallel()
+	var ran []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		ran = args
+		return `{"fleet":"acme","agents":[{"name":"hub","result":"not_started","reason":"start_failed"},{"name":"steward","result":"started"},{"name":"web","result":"resumed"},{"name":"e2e","result":"queued"}]}`,
+			"  hub        failed\n  not all    1 of 2 started\nreason: start_failed \u00b7 retry: yes\n", 1, nil
+	}}
+	did := h.Run(t.Context(), []string{"fleet", "start"})
+	want := []tui.AgentDid{{Agent: "hub", Result: tui.AgentFailed}, {Agent: "steward", Result: tui.AgentStarted}, {Agent: "web", Result: tui.AgentResumed}, {Agent: "e2e"}}
+	if !slices.Equal(ran, []string{"fleet", "start", "--json"}) || !reflect.DeepEqual(did.Agents, want) || did.OK || strings.Contains(did.Says, "reason") {
+		t.Errorf("%q came to %+v, not %+v", ran, did, want)
+	}
+	began := time.Now()
+	whysOf(did.Agents, []ledger.Line{
+		{Agent: "hub", Action: ledger.FailedAction, Reason: "start: an old one", At: began.Add(-time.Hour)},
+		{Agent: "hub", Action: ledger.FailedAction, Reason: "start: no room on the disk\nat C", At: began.Add(time.Second)},
+		{Agent: "hub", Action: ledger.FailedAction, Reason: "letting its hold go: gone", At: began.Add(2 * time.Second)},
+		{Agent: "steward", Action: ledger.Refused, Reason: "not its", At: began.Add(time.Second)},
+	}, began)
+	if did.Agents[0].Why != "no room on the disk" || did.Agents[1].Why != "" {
+		t.Errorf("why they failed is %+v", did.Agents)
+	}
+}
+
+// A fleet's stop run by the app says who stood down, and why one stayed up, as
+// the stop check answered it since the stop began. Work is read of the agents
+// that run alone, and one whose folder was not read has none read.
+//
+// What it costs when this fails: an agent left up with unsaved work reads as
+// stopped, or an unread folder as saved.
+func TestAFleetsStopSaysWhoStayedUpAndWhy(t *testing.T) {
+	t.Parallel()
+	var ran []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		ran = args
+		return `{"fleet":"acme","agents":[{"name":"hub","result":"stopped"},{"name":"web","result":"not_stopped","reason":"unsaved_work"},{"name":"e2e","result":"not_stopped","reason":"refused"}]}`, "  refused    1 stood down clean, 2 refused\nreason: unsaved_work \u00b7 retry: no\n", 5, nil
+	}}
+	did := h.Run(t.Context(), []string{"fleet", "stop"})
+	began := time.Now()
+	lines := []ledger.Line{
+		{Agent: "web", Action: ledger.RefusedStop, Reason: "refused stop: an old one", At: began.Add(-time.Hour)},
+		{Agent: "web", Action: ledger.RefusedStop, Reason: "refused stop: 1 commit on main not pushed.\nmore", At: began.Add(time.Second)},
+	}
+	whysOf(did.Agents, lines, began)
+	want := []tui.AgentDid{{Agent: "hub", Result: tui.AgentDown}, {Agent: "web", Result: tui.AgentKept, Why: "has unsaved work: 1 commit on main not pushed"}, {Agent: "e2e", Result: tui.AgentKept}}
+	if !slices.Equal(ran, []string{"fleet", "stop", "--json"}) || !reflect.DeepEqual(did.Agents, want) {
+		t.Errorf("%q came to %+v, not %+v", ran, did.Agents, want)
+	}
+	two := 2
+	work := workOf([]api.Agent{
+		{Name: "hub", Kind: declaredKind, State: string(states.Idle), Git: &api.Worktree{Dirty: &two}},
+		{Name: "web", Kind: declaredKind, State: string(states.Idle)},
+		{Name: "e2e", Kind: declaredKind, State: string(states.NotStarted)},
+	})
+	if !reflect.DeepEqual(work, []tui.Work{{Agent: "hub", Dirty: &two}, {Agent: "web"}}) {
+		t.Errorf("the work read is %+v", work)
+	}
+}
+
+// A fleet's stop may take longer than the stop's own wait for its agents, and a
+// start as long as any other run.
+//
+// What it costs when this fails: a stop that waited for a busy agent is cut off
+// as it ends, and the app says it did not finish.
+func TestTheAppOutwaitsAFleetsStop(t *testing.T) {
+	t.Parallel()
+	took := map[string]time.Duration{}
+	h := appHand{run: func(_ context.Context, args []string, within time.Duration) (string, string, int, error) {
+		took[args[1]] = within
+		return "", "", 0, nil
+	}}
+	h.Run(t.Context(), names.Argv(names.Down, "acme"))
+	h.Run(t.Context(), names.Argv(names.Up, "acme"))
+	if took["stop"] <= DefaultStopWait || took["start"] != actWithin {
+		t.Errorf("the runs may take %v, and a stop waits %v by itself", took, DefaultStopWait)
+	}
+}
+
+// One agent's start answers with whether it began a conversation or went on
+// with its last, and one that was queued is still told from one that failed:
+// its line is on stderr beside the answer.
+//
+// What it costs when this fails: the app says a new conversation of an agent
+// that went on with its last, or that a queued start was made.
+func TestAStartSaysWhichConversationItIsIn(t *testing.T) {
+	t.Parallel()
+	h := func(out, errs string) appHand {
+		return appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+			if !slices.Contains(args, "--json") {
+				t.Errorf("the start ran %q, which answers for no agent", args)
+			}
+			return out, errs, 0, nil
+		}}
+	}
+	line := names.Argv(names.Start, "web-lead")
+	got := h(`{"fleet":"acme","agents":[{"name":"web-lead","result":"resumed"}]}`, "  resumed web-lead\n").Run(t.Context(), line)
+	if !got.OK || got.Queued || len(got.Agents) != 1 || got.Agents[0].Result != tui.AgentResumed {
+		t.Errorf("a resumed start reads as %+v", got)
+	}
+	got = h(`{"fleet":"acme","agents":[{"name":"web-lead","result":"queued","reason":"queued"}]}`, "  web-lead   queued 1st: cap 6 reached (6 running). It starts by itself when room frees.\nreason: queued\n").Run(t.Context(), line)
+	if got.OK || !got.Queued || got.Says != "web-lead is queued 1st: cap 6 reached (6 running). It starts by itself when room frees." {
+		t.Errorf("a queued start reads as %+v", got)
 	}
 }

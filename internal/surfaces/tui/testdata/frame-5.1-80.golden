@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
+│ Needs you, every fleet                                                       │
+│ Nothing needs you.                                                           │
+│                                                                              │
+│ Fleets                                                                       │
+│   acme         28 agents    6 running · 1 down   ← this folder               │
+│▌› shop         30 agents    nothing running                                  │
+│   tidy         43 agents    nothing running                                  │
+│   docs         49 agents    nothing running                                  │
+│   + New fleet …                                                              │
+│                                                                              │
+│ Something else                                                               │
+│   This computer …   Engine up · work at 10% · 664 GiB free                   │
+│   Every command …                                                            │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  open   /  find   n  new fleet   q  quit           $ skein fleet

@@ -35,7 +35,7 @@ func treeModel(roster Roster) *Model {
 func TestTheAgentsRowOpensTheTreeByLead(t *testing.T) {
 	t.Parallel()
 	m, asked := startModel(acmeRoster())
-	uitest.Run(uitest.ModelScreen(m), 80, 24, "down", "enter")
+	uitest.Run(uitest.ModelScreen(m), 80, 24, "down", "down", "enter")
 	if m.Screen() != ScreenAgents || len(*asked) != 1 || (*asked)[0] != "acme" {
 		t.Fatalf("↵ on the Agents row opens %v and asks for %v:\n%s", m.Screen(), *asked, m.View())
 	}
@@ -222,4 +222,32 @@ func TestTheTreeOpensOnTheFirstNeedOfAnAgent(t *testing.T) {
 	if b, _ := m.onAgent(); b.Name != "tester" {
 		t.Errorf("the tree opens on %q, not tester", b.Name)
 	}
+}
+
+// The tree and the counts over it are of one reading: it opens on the agents the
+// counts were read with, before its own reading ends, one that ends later moves no agent
+// away from them, and the next counts move both.
+//
+// What it costs when this fails: for eight seconds after a stop the title says
+// that three run and the tree shows four, and a person can't tell which is so.
+func TestTheTreeAndItsCountsAreOfOneReading(t *testing.T) {
+	t.Parallel()
+	world := func(hub, web Status, running int) World {
+		w := fourFleets()
+		for i := range w.Fleets {
+			if f := &w.Fleets[i]; f.Name == "acme" {
+				f.Read, f.Agents, f.Running, f.Off = true, 2, running, 2-running
+				f.Members = []Member{{Name: "hub", Status: hub}, {Name: "web", Lead: "hub", Status: web}}
+			}
+		}
+		return w
+	}
+	m := New(widgets.Look{Plain: true}).OpenHere().Showing(world(StatusRunning, StatusRunning, 2))
+	m.width, m.height = 80, 24
+	m.openAgents("acme")
+	has(t, inLine(m.View()), "2 running", "hub running └─ web running")
+	m.Update(rosterMsg{roster: Roster{Fleet: "acme", Read: true, Members: []Member{{Name: "hub", Status: StatusRunning}, {Name: "web", Lead: "hub", Status: StatusOff}}}})
+	has(t, inLine(m.View()), "2 running", "hub running └─ web running")
+	m.Showing(world(StatusRunning, StatusOff, 1))
+	has(t, inLine(m.View()), "1 running", "hub running └─ web off")
 }

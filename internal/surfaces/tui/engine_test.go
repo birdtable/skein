@@ -109,8 +109,8 @@ func TestAnEngineAtRestIsNoFault(t *testing.T) {
 	m := New(widgets.Look{Plain: true}).OpenHere().Showing(w)
 	f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
 	fleets := uitest.Run(uitest.ModelScreen(m), 80, 24, "esc").Frame
-	if strings.Contains(f+fleets, "Engine") {
-		t.Errorf("an Engine at rest is spoken of:\n%s\n%s", f, fleets)
+	if strings.Contains(f, "Engine") || strings.Count(fleets, "Engine") != 1 || !strings.Contains(fleets, "Engine at rest") {
+		t.Errorf("an Engine at rest is told as a fault:\n%s\n%s", f, fleets)
 	}
 	m.openFleet("acme")
 	w.Fleets[2].Unread = 1

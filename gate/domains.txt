@@ -45,6 +45,7 @@ tooling     internal/tooling/isolate
 tooling     internal/tooling/leftstep
 tooling     internal/tooling/livedown
 tooling     internal/tooling/otlpfake
+tooling     internal/tooling/pageframe
 tooling     internal/tooling/perf
 tooling     internal/tooling/r7names/...
 tooling     internal/tooling/readtest

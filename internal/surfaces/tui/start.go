@@ -9,7 +9,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -29,7 +28,6 @@ type rosterMsg struct{ roster Roster }
 
 // openStart is the Start screen on fleet, reading its roster.
 func (m *Model) openStart(fleet string) tea.Cmd {
-	m.leave(fleet) // its overview named its warnings
 	return m.startOn(fleet)
 }
 
@@ -61,6 +59,7 @@ func (m *Model) readRoster() tea.Cmd {
 func (m *Model) seeRoster(r Roster) {
 	if (m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent) && r.Fleet == m.fleet {
 		m.roster = r
+		m.oneReading()
 		return
 	}
 	if m.screen != ScreenStart || r.Fleet != m.fleet {
@@ -154,15 +153,24 @@ func (m *Model) startEdge() string {
 	return strconv.Itoa(len(r.candidates())) + " not running · " + r.room()
 }
 
-// startPanel is the Start screen in n lines: what the app does or did, the
-// agents, and the exact command ↵ runs.
+// startFoot is the lines kept free under a list that does not fit: how the last
+// start went is said there, and the list stays where it is. A window with fewer
+// than startList lines for the list keeps none.
+const startFoot, startList = 4, 15
+
+// startPanel is the Start screen in n lines: the agents, and how the last start
+// from here went under them.
 func (m *Model) startPanel(n int) []widgets.PanelRow {
-	said, runs := m.lastRows(), []widgets.PanelRow(nil)
-	if m.canAct() {
-		runs = m.runsRow(m.lineOf(names.Start, m.picked()))
+	said := m.lastRows()
+	rows := m.startRows(n - len(said))
+	if len(said) == 0 && len(rows) >= n {
+		rows = m.startRows(n - min(startFoot, max(n-startList, 0)))
 	}
-	return slices.Concat(said, m.startRows(n-len(said)-len(runs)), runs)
+	return append(rows, said...)
 }
+
+// stateWide is the column of an agent's state, before what is said beside it.
+const stateWide = 10
 
 // startRows is the Start screen in n lines: the opening line, then each group
 // with its heading, or the filter and what it matches; what does not fit is
@@ -181,7 +189,11 @@ func (m *Model) startRows(n int) []widgets.PanelRow {
 		width = max(width, ansi.StringWidth(c.Name))
 	}
 	line := func(c candidate) string {
-		return padTo(c.Name, width) + "   " + c.word()
+		state, says := c.words(m.world.At, m.filter != "")
+		if says != "" {
+			state = padTo(state, stateWide) + says
+		}
+		return padTo(c.Name, width) + "    " + state
 	}
 	var rows []widgets.PanelRow
 	at := make([]int, len(shown)) // each candidate's row
@@ -196,7 +208,7 @@ func (m *Model) startRows(n int) []widgets.PanelRow {
 		}
 		return fit(rows, shown, at, n)
 	}
-	rows = append(rows, widgets.PanelRow{Text: opening(r.running(), len(all)), Dim: true}, widgets.PanelRow{})
+	rows = append(rows, widgets.PanelRow{}, widgets.PanelRow{Text: opening(r.running(), len(all)), Dim: true}, widgets.PanelRow{})
 	g := group(-1)
 	for i, c := range shown {
 		if c.group != g {
@@ -223,8 +235,8 @@ func opening(running, candidates int) string {
 }
 
 // fit is rows in n lines: all of them where they fit; else the rows before
-// the first that does not, and one row counting the agents left out by what
-// they are, while the selected row shows; else the window that shows it,
+// the first that does not, a blank one, and one row counting the agents left out
+// by what they are, while the selected row shows; else the window that shows it,
 // with one row counting the agents above it and one those below.
 func fit(rows []widgets.PanelRow, cs []candidate, at []int, n int) []widgets.PanelRow {
 	if len(rows) <= n || n < 2 {
@@ -236,10 +248,14 @@ func fit(rows []widgets.PanelRow, cs []candidate, at []int, n int) []widgets.Pan
 			sel = i
 		}
 	}
-	if sel >= n-1 {
+	if n < 5 || sel >= n-2 {
 		return scrolled(rows, cs, at, sel, n)
 	}
-	return append(slices.Clone(rows[:n-1]), leftOut("↓", cs, at, n-1, len(rows)))
+	kept := slices.Clone(rows[:n-2])
+	if kept[len(kept)-1].Head { // over nobody
+		kept = kept[:len(kept)-1]
+	}
+	return append(kept, widgets.PanelRow{}, leftOut("↓", cs, at, n-2, len(rows)))
 }
 
 // scrolled is the n of rows that end on the selected one, sel, the first of
@@ -273,7 +289,7 @@ func leftOut(arrow string, cs []candidate, at []int, from, to int) widgets.Panel
 			continue
 		}
 		left++
-		w, _, _ := strings.Cut(c.word(), " · ")
+		w := c.state()
 		if counts[w] == 0 {
 			order = append(order, w)
 		}

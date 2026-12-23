@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: in the app, a fleet's tree of agents and the counts over it are of one reading. After a change they could disagree for up to 8 seconds. The tree also opens at once.
+time: 2026-12-23T23:55:00Z

@@ -1,0 +1,3 @@
+body: |-
+  - Changed: in the app, a fleet's start that ended says who started, who resumed a conversation and who still waits for a lead, with a row to talk to the first of them. An agent that didn't start is named with why, and has rows to try it again and to read its log.
+time: 2026-12-23T23:45:00Z

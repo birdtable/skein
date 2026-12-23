@@ -1,5 +1,5 @@
  :● skein
-  Fleets  ╎  acme   shop
+  Fleets  │  +2
 ╭─ This computer › Engine ─────────────────────────────── running since 09:02 ─╮
 │   Started          by a command                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  back   ↑↓  move   ↵  restart   q  quit   ?  help          $ skein engine
+  esc  back   ↑↓  move   ↵  restart   q  quit                    $ skein engine

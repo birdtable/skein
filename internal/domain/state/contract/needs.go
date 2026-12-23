@@ -41,9 +41,8 @@ const (
 	// time for its job's stall_after: the holder or its lead decides
 	// whether to end it (#396).
 	NeedStalled Need = "stalled"
-	// NeedGuard is a start a guard holds at its limit that only a person
-	// lifts: the cap, a team's share, a kind's max, the machine's cap,
-	// memory, the disk or a failed setup step.
+	// NeedGuard is a start a guard holds that only a person lifts: the disk
+	// below its floor, or a failed setup step.
 	NeedGuard Need = "guard at its limit"
 	// NeedEngine is the Engine down: every tool call of the fleet is
 	// refused until a person starts it. The fleet's, no agent's.
@@ -56,11 +55,12 @@ const (
 var PermissionWaits = []string{"permission prompt", "sandbox request", "worker request"} //nolint:gochecknoglobals // a table, read only
 
 // PersonGuards are the start guards whose hold only a person lifts, by the
-// guard's name (domain/guard's names). The phase is left out (a paused
-// fleet is the person's choice, not a need), and so are the account (its
-// window resets), the queue (behind another start or its lead) and the
-// holder (a session resumed by hand ends by itself).
-var PersonGuards = []string{"cap", "share", "kind", "machine", "memory", "disk", "setup"} //nolint:gochecknoglobals // a table, read only
+// guard's name (domain/guard's names). The rest pass by themselves: the cap, a
+// team's share, a kind's max, the machine's cap and memory as other agents
+// stop, the account as its window resets, the queue behind another start or its
+// lead, and the holder as a session resumed by hand ends. The phase is left out
+// too: a paused fleet is the person's choice, not a need.
+var PersonGuards = []string{"disk", "setup"} //nolint:gochecknoglobals // a table, read only
 
 // Seen is one agent as a surface read it, all NeedFor asks.
 type Seen struct {

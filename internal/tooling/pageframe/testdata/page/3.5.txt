@@ -1,0 +1,23 @@
+ :● skein  v0.5
+  Fleets  │  acme   shop  +2
+╭─ Fleets ───────────────────────────────────────────────────────────────────╮
+│                                                                            │
+│ ✓ Engine up in 0.8 s. It was down 11:45–12:11.                             │
+│                                                                            │
+│ Fleets                                                                     │
+│▌› acme         28 agents   6 running                       ← this folder   │
+│   shop         30 agents   4 running                                       │
+│   tidy         43 agents   nothing running                                 │
+│   docs         49 agents   nothing running                                 │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  open   /  find   n  new fleet   q  quit          $ skein fleet

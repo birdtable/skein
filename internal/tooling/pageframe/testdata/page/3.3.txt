@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  2   shop  1  +2
+╭─ hub ────────────────────────────────────────────────────────── needs you ─╮
+│                                                                            │
+│ hub · orchestrator · leads every team                                      │
+│ asks: “Merge drain 51 now? e2e proved it at 927b3916.”   31 min ago        │
+│                                                                            │
+│▌› Reply here …                      a note; hub reads it when it next stops│
+│   Answer in its session             Superset, tab hub                      │
+│   Its log …                         the last 20 lines                      │
+│   Pause                               closes it; work and conversation kept│
+│   Stop                               stands it down, clean, pushed         │
+│                                                                            │
+│ up since 09:12 · its context 76% full · on work                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  reply   /  find   q  quit  $ skein agent send hub

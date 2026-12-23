@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  1  +3
+╭─ Overview ─────────────────────────────────────────────────────────────────╮
+│ ✓ 5 stood down, clean and pushed.                                          │
+│ ✗ web-builder can't push: origin refused it (no write access to            │
+│   the repo). It keeps running, so nothing is lost.                         │
+│                                                                            │
+│▌› Leave it running                        its work is kept                 │
+│   Talk to web-builder                     Superset, tab web-builder        │
+│   Pause it              closes it; keeps its folder and conversation       │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ←→  fleet   ↵  leave   /  find   q  quit   $ skein fleet show

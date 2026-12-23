@@ -42,7 +42,7 @@ func rowsUnder(frame, head string, n int) string {
 }
 
 // Fleets opens with what needs you across every fleet, oldest first, each row
-// fleet/agent, its age and its reason, the oldest selected, and ↵ on one opens
+// fleet/agent, its reason and its age, the oldest selected, and ↵ on one opens
 // its fleet.
 //
 // What it costs when this fails: a question waits unseen behind the fleet it is
@@ -51,8 +51,8 @@ func TestFleetsListsWhatNeedsYouOldestFirst(t *testing.T) {
 	t.Parallel()
 	frame := uitest.Run(uitest.ModelScreen(fleetsModel(threeNeeds())), 80, 24).Frame
 	uitest.Golden(t, "needs-80", frame)
-	want := "acme/hub 31 min waiting on a permission prompt\n" +
-		"shop/lead 11 min waiting on an answer\n" +
+	want := "acme/hub waiting on a permission prompt 31 min\n" +
+		"shop/lead waiting on an answer 11 min\n" +
 		"acme/builder-2 its tests job has stalled"
 	if got := rowsUnder(frame, "Needs you", 3); got != want {
 		t.Errorf("the needs are\n%s\nnot, oldest first,\n%s", got, want)
@@ -126,7 +126,6 @@ func TestNothingNeedsYouIsSaidOnlyOfWhatWasRead(t *testing.T) {
 		want string
 	}{
 		{"every fleet read", fourFleets(), none},
-		{"no fleet known", World{Counted: true}, none},
 		{"one fleet unread", partly, some},
 		{"one of acme's agents read", oneAgent, agents},
 		{"every count unread", uncounted, cant},
@@ -151,7 +150,7 @@ func TestALongReasonKeepsEveryAge(t *testing.T) {
 	w.Needs[1].Reason = "No CPU time for 14 minutes. Nothing waits behind it. Nothing was ended: it or its lead decides."
 	f := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 60, 16).Frame
 	got := rowsUnder(f, "Needs you", 2)
-	if !strings.HasPrefix(got, "acme/hub 31 min ") || !strings.Contains(got, "\nshop/lead 11 min No CPU time") || !strings.HasSuffix(got, "…") {
+	if !strings.HasSuffix(strings.Split(got, "\n")[0], " 31 min") || !strings.Contains(got, "\nshop/lead No CPU time") || !strings.HasSuffix(got, "… 11 min") {
 		t.Errorf("an age is missing, or more than the reason is cut:\n%s", f)
 	}
 }
@@ -180,7 +179,7 @@ func TestFleetsUnreadSayTheCauseAndTheFix(t *testing.T) {
 		if n := strings.Count(f, "isn't running"); c.w.Engine == EngineDown && (n != 1 || strings.Contains(f, needsHead)) {
 			t.Errorf("the Engine is said to be down %d times, or what needs you is guessed at:\n%s", n, f)
 		}
-		if got := strings.TrimSpace(strings.ReplaceAll(rowsUnder(f, "All fleets", 5), "\n", " ")); got != c.want {
+		if got := strings.TrimSpace(strings.ReplaceAll(rowsUnder(f, fleetsTab, 5), "\n", " ")); got != c.want {
 			t.Errorf("the fleets unread say\n%q, not\n%q:\n%s", got, c.want, f)
 		}
 	}
@@ -193,7 +192,7 @@ func TestFleetsUnreadSayTheCauseAndTheFix(t *testing.T) {
 // or everyone else reads the line every time.
 func TestFleetsSaysOnceWhatAFleetIs(t *testing.T) {
 	t.Parallel()
-	const says = "A fleet is all the coding agents one skein.toml lists."
+	const says = "A fleet is the team of Claude Code agents one skein.toml names."
 	s := uitest.ModelScreen(New(widgets.Look{Plain: true}).Showing(fourFleets()))
 	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, says) {
 		t.Errorf("the first Fleets does not say what a fleet is:\n%s", f)
@@ -215,9 +214,9 @@ func TestTheEngineDownSaysToolCallsAreRefused(t *testing.T) {
 	frame := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame
 	for _, want := range []string{
 		"The Engine is down. Until it's back, every tool call any of the 10 open",
-		"acme   28 agents    6 open, tool calls refused",
-		"shop   12 agents    4 open, tool calls refused (1 needs you) · 1 down",
-		"tidy   3 agents     nothing running",
+		"acme         28 agents    6 open, tool calls refused",
+		"shop         12 agents    4 open, tool calls refused (1 needs you) · 1 down",
+		"tidy         3 agents     nothing running",
 	} {
 		if !strings.Contains(frame, want) {
 			t.Errorf("the frame does not say %q:\n%s", want, frame)
@@ -239,11 +238,11 @@ func TestAgentsNotReadAreCountedApart(t *testing.T) {
 		w := fourFleets()
 		w.Fleets[1].Running, w.Fleets[1].Unread = c.running, 28-c.running
 		f := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame
-		if !strings.Contains(f, "acme   28 agents    "+c.want) {
+		if !strings.Contains(f, "acme         28 agents    "+c.want) {
 			t.Errorf("acme's row does not say %q:\n%s", c.want, f)
 		}
 		f = uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
-		if !strings.Contains(strings.Split(f, "\n")[2], c.want) || !strings.Contains(f, "of its 28 agents do.") || strings.Contains(f, "None of its") {
+		if !strings.Contains(f, "│ "+c.want+" ") || !strings.Contains(f, "of its 28 agents do.") || strings.Contains(f, "None of its") {
 			t.Errorf("acme's overview does not say %q, or says that none runs:\n%s", c.want, f)
 		}
 	}
@@ -260,8 +259,8 @@ func TestANeedOfNoFleetOpensThisComputer(t *testing.T) {
 	w.Needs = []Need{{Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled"}}
 	m := fleetsModel(w)
 	s := uitest.ModelScreen(m)
-	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "▌› this computer/pid 41") || !strings.HasSuffix(f, "$ skein doctor") {
-		t.Errorf("the need is not selected with skein doctor on the bar:\n%s", f)
+	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "▌› this computer/pid 41") || !strings.HasSuffix(f, "$ skein fleet") {
+		t.Errorf("the need is not selected with skein fleet on the bar:\n%s", f)
 	}
 	if uitest.Run(s, 80, 24, "enter"); m.Screen() != ScreenMac {
 		t.Errorf("enter opened screen %d, not This computer", m.Screen())

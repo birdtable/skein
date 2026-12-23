@@ -40,3 +40,20 @@ func TestTheAppTellsFailuresRefusalsAndExitsApart(t *testing.T) {
 		t.Errorf("the exits are %q", s.Exited)
 	}
 }
+
+// A failure is a start's where apply says it was starting the agent, and any
+// other action's is not.
+//
+// What it costs when this fails: a note that didn't reach a lead is counted as a
+// start that failed.
+func TestOnlyAStartsFailureIsCountedAsAStart(t *testing.T) {
+	t.Parallel()
+	for reason, want := range map[string]bool{
+		"start: no room": true, "resume: its session is held": true, "restart: the pane did not close": true,
+		"worktree: the folder is there": false, "telling hub it start: no answer": false, "": false,
+	} {
+		if got := startFailed(reason); got != want {
+			t.Errorf("%q is a start's failure: %v, want %v", reason, got, want)
+		}
+	}
+}

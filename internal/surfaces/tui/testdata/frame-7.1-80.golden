@@ -1,16 +1,14 @@
- :● skein  v0.5.0
-  Fleets  ╎ [acme]  shop   tidy   docs
-╭─ acme ─────────────────────────────────────────────────────────── 6 running ─╮
-│   1 new warning                                                              │
-│   a                                                                          │
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ Settings ───────────────────────────────────────────────────────────────────╮
 │                                                                              │
-│▌› Start one agent …                                                          │
-│   Agents …   28, by team                                                     │
+│ skein.toml is sound: 28 agents, 5 teams, 10 kinds.                           │
 │                                                                              │
+│ 2 warnings, seen                                                             │
+│▌› skein.toml:85            3 deny rules read the whole command line          │
+│   kinds/orchestrator.md    13,214 characters; agents read the first 10,000   │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│   Open skein.toml …             in your editor                               │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -20,5 +18,7 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
-  esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  open   q  quit                  $ skein fleet check

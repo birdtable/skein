@@ -102,26 +102,21 @@ func TestFindFiltersEveryFleetsAgents(t *testing.T) {
 	}
 }
 
-// "/" is a key of the Fleets screen only where there are fleets to search, and
-// the Fleets key bar offers it.
+// "/" is offered on the Fleets screen with fleets and with none, as the agreed
+// page has it, and with none it says that no fleet names an agent.
 //
-// What it costs when this fails: the bar offers a key that does nothing, or a
-// machine with no fleet opens an empty filter.
+// What it costs when this fails: the bar offers a key that does nothing.
 func TestFindIsOfferedWhereItWorks(t *testing.T) {
 	t.Parallel()
-	foot := func(w World) string {
-		lines := strings.Split(uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame, "\n")
-		return lines[len(lines)-1]
-	}
-	if !strings.Contains(foot(findFleets()), "/  find") {
-		t.Errorf("the Fleets key bar does not offer /: %q", foot(findFleets()))
-	}
-	empty := World{Version: "v0.5.0", Engine: EngineUp, Counted: true}
-	if strings.Contains(foot(empty), "find") {
-		t.Errorf("the key bar offers find with no fleet: %q", foot(empty))
-	}
-	if r := uitest.Run(uitest.ModelScreen(fleetsModel(empty)), 80, 24, "/"); strings.Contains(r.Frame, "╭─ Find") {
-		t.Errorf("/ opened the filter with no fleet:\n%s", r.Frame)
+	for name, w := range map[string]World{"fleets": findFleets(), "no fleet": {Version: "v0.5.0", Engine: EngineUp, Counted: true}} {
+		s := uitest.ModelScreen(fleetsModel(w))
+		if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "/  find") {
+			t.Errorf("%s: the key bar does not offer /:\n%s", name, f)
+		}
+		f := uitest.Run(s, 80, 24, "/").Frame
+		if !strings.Contains(f, "╭─ "+findTitle) || strings.Contains(f, "no fleet names an agent yet") != (len(w.Fleets) == 0) {
+			t.Errorf("%s: / opened no filter, or one that does not say what it searches:\n%s", name, f)
+		}
 	}
 }
 

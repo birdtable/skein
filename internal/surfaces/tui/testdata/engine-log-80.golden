@@ -1,5 +1,5 @@
  :● skein
-  Fleets  ╎  acme   shop
+  Fleets  │  +2
 ╭─ This computer › Engine › Its log ─────────────────────── its last 40 lines ─╮
 │   line 22.                                                                   │
 │   line 23.                                                                   │
@@ -21,4 +21,4 @@
 │   line 39.                                                                   │
 │   line 40.                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  back   ↑↓  move   q  quit   ?  help                  $ skein engine logs
+  esc  back   ↑↓  move   q  quit                            $ skein engine logs

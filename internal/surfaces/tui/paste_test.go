@@ -83,8 +83,8 @@ func TestTheBarNamesEnterOnTheEnginesRow(t *testing.T) {
 		return lines[len(lines)-1]
 	}
 	acting := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(&recordingHand{})
-	if bar := read(acting); !strings.HasPrefix(strings.TrimSpace(bar), "↵  start") {
-		t.Errorf("the key bar does not open on ↵ start: %q", bar)
+	if bar := read(acting); !strings.Contains(bar, "↑↓  move   ↵  start") {
+		t.Errorf("the key bar does not name ↵ start: %q", bar)
 	}
 	if bar := read(New(widgets.Look{Plain: true}).Showing(w)); strings.Contains(bar, "↵") {
 		t.Errorf("an app that runs nothing offers ↵: %q", bar)

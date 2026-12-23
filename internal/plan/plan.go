@@ -640,7 +640,7 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 		if parent, ok := byName[a.Parent]; ok && !a.Restarting && !a.Relinking && !act.Dispatch && !atPrompt(w.Observed[parent.Name]) {
 			pos++
 			act.Do, act.Position, act.Code, act.Fresh = Wait, pos, ending.Code(ending.Refused), a.Fresh
-			act.Reason = fmt.Sprintf("waits for its parent %s to be at its prompt", parent.Name)
+			act.Reason = behindParent + parent.Name + atItsPrompt
 			p.Actions = append(p.Actions, act)
 			continue
 		}
@@ -912,7 +912,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case a.OnDemand && a.Parked:
 		act.Do, act.Reason = Leave, ParkedNote
 	case a.OnDemand:
-		act.Do, act.Reason = Leave, "on-demand: skein agent start starts it, or a note sent to it"
+		act.Do, act.Reason = Leave, onDemandNote
 	case a.Parked:
 		// Its conversation and its worktree were both kept for this: the
 		// rule resumes it unless a fresh reason holds.
@@ -1001,6 +1001,31 @@ func revivalAt(w World, a Agent, o Observed) (time.Time, bool) {
 		return time.Time{}, true
 	}
 	return o.RanAt.Add(w.Sweep.After), true
+}
+
+// The words of a start held back by the tree, around its parent's name.
+const (
+	behindParent = "waits for its parent "
+	atItsPrompt  = " to be at its prompt"
+)
+
+// Behind is the parent a waiting start is held back by, "" where it is held by
+// anything else.
+func (a Action) Behind() string {
+	name, ok := strings.CutPrefix(a.Reason, behindParent)
+	if a.Do != Wait || !ok {
+		return ""
+	}
+	return strings.TrimSuffix(name, atItsPrompt)
+}
+
+// onDemandNote is what the plan says of an agent on demand and down.
+const onDemandNote = "on-demand: skein agent start starts it, or a note sent to it"
+
+// OnANote is whether the plan leaves the agent down until a note, or a start of
+// its own, wakes it.
+func (a Action) OnANote() bool {
+	return a.Do == Leave && (a.Reason == onDemandNote || a.Reason == AsleepNote || a.Reason == ParkedNote)
 }
 
 // AsleepNote is what plan and status say of an agent asleep and down.

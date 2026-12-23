@@ -372,7 +372,7 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 		if rosterFile == rosterAsk.File || rosterFile == cmd.RosterHere(d, rosterAsk.File) || c.Flags().Changed(flagFleet) {
 			here = rosterFile
 		}
-		return exitErr(cmd.App(here))
+		return exitErr(cmd.App(here, commandList(c.Root())))
 	}
 	// Before any command reads or writes: the hook is the runtime's, and
 	// answers root itself (cmd.Hook).

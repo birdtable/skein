@@ -23,8 +23,10 @@ import (
 func TestStatusNeedsAreNeedFors(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams
 	d := envDirs(t)
 	d.State = isolate.TempDir(t)
-	if err := ledger.Append(d, ledger.Line{At: time.Now(), Project: "acme", Agent: "capped", Action: ledger.Queued, Reason: "cap 2 reached"}); err != nil {
-		t.Fatal(err)
+	for agent, why := range map[string]string{"capped": "cap 2 reached", "full": "disk below floor"} {
+		if err := ledger.Append(d, ledger.Line{At: time.Now(), Project: "acme", Agent: agent, Action: ledger.Queued, Reason: why}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	swap(t, &stalledRead, func(paths.Dirs, string, map[string]roster.Job, time.Time) ([]spec.StalledSlot, []spec.UnreadSlot, string) {
 		return []spec.StalledSlot{{Holder: spec.SlotHolder{Project: "acme", Agent: "stuck"}}}, nil, ""
@@ -35,7 +37,8 @@ func TestStatusNeedsAreNeedFors(t *testing.T) { //nolint:paralleltest // serial:
 	}{
 		{"asks", string(contract.WaitingOnYou), "permission prompt", contract.NeedPermission},
 		{"stuck", string(contract.Working), "", contract.NeedStalled},
-		{"capped", string(contract.Queued), "", contract.NeedGuard},
+		{"full", string(contract.Queued), "", contract.NeedGuard},
+		{"capped", string(contract.Queued), "", ""},
 		{"behind", string(contract.Queued), "", ""},
 		{"off", string(contract.Held), "", ""},
 	} {

@@ -19,7 +19,6 @@ func TestNeedForCountsOnlyWhatAPersonUnblocks(t *testing.T) {
 		{Seen{State: WaitingOnYou, WaitingFor: "trust this folder: /w"}, NeedLogin},
 		{Seen{State: WaitingOnYou}, NeedQuestion},
 		{Seen{State: Working, Stalled: true}, NeedStalled},
-		{Seen{State: Queued, HeldBy: "cap"}, NeedGuard},
 		{Seen{State: Queued, HeldBy: "disk"}, NeedGuard},
 		{Seen{State: Queued, HeldBy: "setup"}, NeedGuard},
 	}
@@ -29,12 +28,17 @@ func TestNeedForCountsOnlyWhatAPersonUnblocks(t *testing.T) {
 		}
 	}
 	for _, a := range []Seen{
+		{State: Queued, HeldBy: "cap"}, // these start as room frees
+		{State: Queued, HeldBy: "share"},
+		{State: Queued, HeldBy: "kind"},
+		{State: Queued, HeldBy: "machine"},
+		{State: Queued, HeldBy: "memory"},
 		{State: Queued, HeldBy: "queue"},   // behind its lead or another start
 		{State: Queued, HeldBy: "account"}, // resets by itself
 		{State: Queued, HeldBy: "phase"},   // paused
 		{State: Queued, HeldBy: "holder"},
 		{State: Queued},
-		{State: Held, HeldBy: "cap"},
+		{State: Held, HeldBy: "disk"},
 		{State: Exited}, {State: Done}, {State: NotStarted},
 		{State: StoppedUnexpectedly}, {State: Unknown}, {State: Idle}, {State: Working},
 	} {
@@ -69,7 +73,7 @@ func TestTallyIsTheCountLine(t *testing.T) {
 	t.Parallel()
 	agents := []Seen{
 		{State: Working}, {State: WaitingOnYou}, {State: Idle, Stalled: true},
-		{State: Queued, HeldBy: "queue"}, {State: Queued, HeldBy: "cap"},
+		{State: Queued, HeldBy: "cap"}, {State: Queued, HeldBy: "disk"},
 		{State: Held}, {State: Exited},
 		{State: StoppedUnexpectedly},
 		{State: Unknown},

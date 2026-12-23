@@ -7,9 +7,11 @@ import (
 	"github.com/birdtable/go-console/uitest"
 )
 
-// Every screen says how many agents run, need you, wait, are off and are down:
-// a fleet's own screens for that fleet, and Fleets, Find, This computer and the
-// Engine's stop for every fleet together. A fleet not read is counted apart,
+// Every screen says how many agents run, need you, wait, are off and are down,
+// but a fleet's start of one agent, whose edge counts what a start can act on:
+// a fleet's own screens for that fleet, and Find, This computer and the Engine's
+// stop for every fleet together. Fleets says of each fleet what runs, needs you
+// and is down, and leaves what waits and is off to its own screen. A fleet not read is counted apart,
 // and an Engine that is down is one thing that needs you, however many fleets
 // it is down for.
 //
@@ -29,13 +31,11 @@ func TestEveryScreenCountsItsAgents(t *testing.T) {
 		open func(*Model)
 		want string
 	}{
-		{"Fleets", func(*Model) {}, all},
+		{"Fleets", func(*Model) {}, "6 running (2 need you) · 1 down"},
 		{"Find", func(m *Model) { m.finding = true }, all},
 		{"This computer", func(m *Model) { m.screen = ScreenMac }, all},
 		{"the Engine's stop", func(m *Model) { m.screen = ScreenStop }, all},
 		{"the overview", func(m *Model) { m.openFleet("acme") }, acme},
-		{"Start one agent", func(m *Model) { m.fleet, m.screen = "acme", ScreenStart }, acme},
-		{"Start NAME", func(m *Model) { m.fleet, m.screen, m.run.agent = "acme", ScreenStarting, "hub" }, acme},
 		{"an agent's screen", func(m *Model) { m.openAgentIn("acme", "hub") }, acme},
 	} {
 		m := fleetsModel(w)

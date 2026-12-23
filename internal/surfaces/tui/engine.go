@@ -21,17 +21,18 @@ import (
 type engineStart struct {
 	doing, up bool
 	told      string
-	of        string  // the fleet it started, until the fleets are read again
-	said      string  // the fleet told says is running
-	running   int     // how many of its agents the first reading that had any did
-	again     bool    // it is a restart
-	login     bool    // it changes start at login
-	reads     string  // the row of This computer it was started to read, "" for none
-	ran       elapsed // how long a fleet's start has run
-	starts    string  // the fleet being started, "" for the Engine alone
-	ends      int     // how often that fleet's loop had failed, as last read
-	failing   bool    // and it failed again while the start runs
-	failed    string  // the fleet told says didn't start
+	of        string    // the fleet it started, until the fleets are read again
+	said      string    // the fleet told says is running
+	running   int       // how many of its agents the first reading that had any did
+	again     bool      // it is a restart
+	login     bool      // it changes start at login
+	reads     string    // the row of This computer it was started to read, "" for none
+	ran       elapsed   // how long a fleet's start has run
+	starts    string    // the fleet being started, "" for the Engine alone
+	ends      int       // how often that fleet's loop had failed, as last read
+	failing   bool      // and it failed again while the start runs
+	failed    string    // the fleet told says didn't start
+	end       *fleetEnd // how a fleet's start ended for each agent
 }
 
 // engineMsg is how the Engine's start ended, when, and how long it took.
@@ -206,7 +207,7 @@ func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 	}
 	label := "Start the Engine"
 	if len(rows) > 0 {
-		label = "Try again"
+		label = wordAgain
 	}
 	rows = append(rows, widgets.PanelRow{Text: label, Sel: sel})
 	rows = append(rows, m.typedRows(engineLine())...)

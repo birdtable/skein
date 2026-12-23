@@ -49,12 +49,13 @@ func TestTheViewsNeedsAreNeedFors(t *testing.T) {
 	t.Parallel()
 	agents := []api.Agent{
 		{Name: "hub", State: string(contract.WaitingOnYou), Annotate: []string{"permission prompt"}},
-		{Name: "builder-1", State: string(contract.Queued), Why: "queued: cap 4 reached (4 running)"},
+		{Name: "builder-1", State: string(contract.Queued), Why: "queued: disk below floor: 1G free"},
+		{Name: "builder-4", State: string(contract.Queued), Why: "queued: cap 4 reached (4 running)"},
 		{Name: "builder-2", State: string(contract.Queued), Why: "queued: behind builder-1"},
 		{Name: "builder-3", State: string(contract.Held)},
 		{Name: "e2e", State: string(contract.Working)},
 	}
-	held := map[string]string{"builder-1": "cap", "builder-2": "queue"}
+	held := map[string]string{"builder-1": "disk", "builder-2": "queue", "builder-4": "cap"}
 	got := needsYou("acme", agents, func(n string) string { return held[n] })
 	kinds := map[string]string{}
 	for _, n := range got {
@@ -67,7 +68,7 @@ func TestTheViewsNeedsAreNeedFors(t *testing.T) {
 		}
 	}
 	if len(got) != 2 {
-		t.Errorf("%d needs, want the prompt and the cap: %+v", len(got), got)
+		t.Errorf("%d needs, want the prompt and the disk: %+v", len(got), got)
 	}
 }
 
