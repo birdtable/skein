@@ -309,9 +309,20 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 	case m.nf.failed != "":
 		return append(head("Writing"), m.wrap("It did not finish: "+m.nf.failed, false)...)
 	}
-	return append(append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+", and this computer is set up for it.", false)...),
-		m.wrap("Put your repo's owner/name in its skein.toml, then run skein fleet start there to start its agents.", false)...)
+	rows := append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+", and this computer is set up for it.", false)...)
+	rows = append(rows, m.wrap("Put your repo's owner/name in its skein.toml, then run skein fleet start there to start its agents.", false)...)
+	// skein commits nothing: the person's repo is theirs to write
+	rows = append(rows, m.wrap("skein.toml and the run log in docs/runs aren't committed. To commit them, there:", false)...)
+	rows = append(rows, m.wrap(commitAdd, false)...)
+	return append(rows, m.wrap(commitSave, false)...)
 }
+
+// The lines that commit what a new fleet wrote, two since not every shell joins
+// them.
+const (
+	commitAdd  = "git add skein.toml docs/runs"
+	commitSave = `git commit -m "Add a skein fleet"`
+)
 
 // sentence is a reason as a line of its own: a capital first, a full stop last.
 func sentence(s string) string { return strings.ToUpper(s[:1]) + strings.TrimSuffix(s[1:], ".") + "." }

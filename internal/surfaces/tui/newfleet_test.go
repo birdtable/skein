@@ -72,6 +72,11 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 	if _, err := os.Stat(dir + "/skein.toml"); err != nil {
 		t.Errorf("the roster was not written: %v", err)
 	}
+	for _, line := range []string{commitAdd, commitSave} {
+		if !strings.Contains(r.Frame, line) {
+			t.Errorf("the end lacks the line %q to type:\n%s", line, r.Frame)
+		}
+	}
 	if strings.Contains(r.Frame, "Setting up") || !strings.Contains(r.Frame, "│ Written ") {
 		t.Errorf("the end promises more than was written:\n%s", r.Frame)
 	}
