@@ -16,9 +16,9 @@ var runJSONFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the 
 		stdout: []string{`"dry_run": true`, `"error": null`, "skein.toml", `"word": "done"`}},
 	{name: "init --json over a skein.toml that does not load is not ready", args: []string{"fleet", "init", "--json", "--dry-run"}, flags: []string{"--json"},
 		files: map[string]string{"skein.toml": "kept\n"}, code: ending.Code(ending.NotReady), stdout: []string{`"changes": []`, `"reason": "not_ready"`}},
-	{name: "assign --json says it is not built", args: []string{"assign", "builder", "41", "--json", "--dry-run"}, flags: []string{"--json"},
+	{name: "assign --json says it is not built", args: []string{"assign", "builder-1", "41", "--json", "--dry-run"}, flags: []string{"--json"},
 		code: ending.Code(ending.Failed), stdout: []string{`"changes": []`, "skein assign is not built", `"reason": "failed"`}},
-	runJSONRow("agent", "attach", "builder", "--json"),
+	runJSONRow("agent", "attach", "builder-1", "--json"),
 	runJSONRow("prune", "--json", "--dry-run"),
 	runJSONRow("warm", "--json", "--dry-run"),
 }

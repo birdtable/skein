@@ -87,7 +87,7 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
@@ -101,16 +101,16 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	machine := event.LocalMachine()
 	for {
-		err := client.SeeAgent(ctx, "tidy", machine, "builder", time.Now())
+		err := client.SeeAgent(ctx, "tidy", machine, "builder-1", time.Now())
 		if err == nil {
 			break
 		}
 		if !errors.Is(err, spec.ErrNoAgentState) {
-			t.Fatalf("builder's sign of life: %v\nthe Engine said:\n%s", err, enginetest.Output(env))
+			t.Fatalf("builder-1's sign of life: %v\nthe Engine said:\n%s", err, enginetest.Output(env))
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("no row for builder within 2 minutes of up: the Engine said:\n%s\nthe worker's log:\n%s", enginetest.Output(env), log())
+			t.Fatalf("no row for builder-1 within 2 minutes of up: the Engine said:\n%s\nthe worker's log:\n%s", enginetest.Output(env), log())
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -133,10 +133,10 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	defer func() { _ = db.Close() }()
 	rows, err := db.AgentStates(t.Context(), "tidy")
 	if err != nil || len(rows) != 1 {
-		t.Fatalf("tidy's agent states: %+v, %v; want builder's alone", rows, err)
+		t.Fatalf("tidy's agent states: %+v, %v; want builder-1's alone", rows, err)
 	}
-	if g := rows[0]; g.Agent != "builder" || g.Machine != machine || g.State != spec.AgentRunning || g.Session == "" || g.Launcher != "tmux" || g.Seen.IsZero() {
-		t.Errorf("builder's row: %+v, want it running on %s under tmux, in its session, seen", g, machine)
+	if g := rows[0]; g.Agent != "builder-1" || g.Machine != machine || g.State != spec.AgentRunning || g.Session == "" || g.Launcher != "tmux" || g.Seen.IsZero() {
+		t.Errorf("builder-1's row: %+v, want it running on %s under tmux, in its session, seen", g, machine)
 	}
 	orchestratedHere(t, db, machine)
 }

@@ -101,7 +101,7 @@ func TestSetupArchivesAnOrphanDoctorNames(t *testing.T) {
 	roster, _, run, ss, spare := twoInSuperset(t)
 	sparedOut(t, roster)
 	if r := run("doctor"); !strings.Contains(r.Out(), "orphan") || !strings.Contains(r.Out(), "tidy-spare") || !strings.Contains(r.Out(), "spare's superset workspace, not in the roster") ||
-		!strings.Contains(r.Out(), "superset clone: builder") || !strings.Contains(r.Out(), "about 2 to 3 git launches a minute idle") {
+		!strings.Contains(r.Out(), "superset clone: builder-1") || !strings.Contains(r.Out(), "about 2 to 3 git launches a minute idle") {
 		t.Fatalf("doctor: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "init", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {

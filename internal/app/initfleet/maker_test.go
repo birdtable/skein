@@ -36,7 +36,7 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 	}; err != nil || !slices.Equal(lines, want) {
 		t.Fatalf("the plan is %q, %v, not %q", lines, err, want)
 	}
-	if lines, err := m.Plan(t.Context(), Ask{Dir: "~/acme"}); err != nil || lines[0].What != "at the folder's top: one agent, builder" {
+	if lines, err := m.Plan(t.Context(), Ask{Dir: "~/acme"}); err != nil || lines[0].What != "at the folder's top: one agent, builder-1" {
 		t.Errorf("a fleet of one is planned as %q, %v", lines, err)
 	}
 	if name, shown, err := m.Check(Ask{Dir: "~/acme"}); err != nil || name != "acme" || shown != "~/acme" {

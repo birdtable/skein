@@ -36,11 +36,11 @@ func fullAutoQuiet(t *testing.T) {
 		t.Fatal(err)
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	// The started agent has no hook event, which the fleet's first round tells the operator.
@@ -53,7 +53,7 @@ func fullAutoQuiet(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, n := range rows {
-			if n.Agent == "builder" && n.To == "operator" {
+			if n.Agent == "builder-1" && n.To == "operator" {
 				held = append(held, n)
 			}
 		}
@@ -72,7 +72,7 @@ func fullAutoQuiet(t *testing.T) {
 		t.Fatalf("stop --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if len(held) == 0 {
-		t.Fatalf("no notice to the operator about builder in 30s, so this checked nothing")
+		t.Fatalf("no notice to the operator about builder-1 in 30s, so this checked nothing")
 	}
 	for _, n := range held {
 		if n.State != spec.NoticeHeld || !n.Due.After(now.Add(time.Hour)) {

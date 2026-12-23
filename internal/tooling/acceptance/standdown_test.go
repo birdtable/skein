@@ -27,21 +27,21 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
-	hadATurn(t, env, "tidy", "builder", filepath.Join(agents, "builder"))
-	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
+	hadATurn(t, env, "tidy", "builder-1", filepath.Join(agents, "builder-1"))
+	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder-1")}
 
 	// a stop asked it, and the run ended before it stood down
-	if _, err := marks.Ask(t.Context(), paths.Dirs{State: stateOf(env)}, "tidy", "builder", marks.Request{Session: l.Session, By: "stop", Asked: time.Now()}); err != nil {
+	if _, err := marks.Ask(t.Context(), paths.Dirs{State: stateOf(env)}, "tidy", "builder-1", marks.Request{Session: l.Session, By: "stop", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder", "dead"), []byte("137\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder-1", "dead"), []byte("137\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// Claude's record of a process that ended is gone with it.
@@ -63,7 +63,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 		t.Fatalf("up did not resume the crashed run: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
 
-	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
+	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
 	for k, v := range env {
 		hook[k] = v
 	}
@@ -71,7 +71,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 	if r.Code != 0 || strings.Contains(r.Out(), "stand down") {
 		t.Errorf("the resumed run was told to stand down: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := marks.Read(paths.Dirs{State: stateOf(env)}, "tidy", "builder"); !errors.Is(err, marks.ErrNone) {
+	if _, err := marks.Read(paths.Dirs{State: stateOf(env)}, "tidy", "builder-1"); !errors.Is(err, marks.ErrNone) {
 		t.Errorf("the request outlived the run it asked: %v", err)
 	}
 }

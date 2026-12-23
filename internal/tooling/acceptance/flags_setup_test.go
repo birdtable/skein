@@ -41,7 +41,7 @@ var setupFlagRows = []flagRow{
 		stdout: []string{"the plugin is written; 1 step is yours"}},
 	{name: "setup --apply with two add_dirs missing says 3 steps are yours", args: []string{"fleet", "init", "--apply"}, flags: []string{"--apply"}, engine: true,
 		files: map[string]string{"skein.toml": setupRoster, "kinds/builder.toml": setupKind}, code: 0,
-		stdout: []string{"the plugin is written; 3 steps are yours", "make ", "(add_dirs of builder)"}},
+		stdout: []string{"the plugin is written; 3 steps are yours", "make ", "(add_dirs of builder-1)"}},
 }
 
 // Each of setup's flags holds through the binary, in parallel.

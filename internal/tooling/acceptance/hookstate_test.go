@@ -52,11 +52,11 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 			t.Fatalf("%s: status --json: exit %d: %v\n%s", step, r.Code, err, r.Out())
 		}
 		for _, a := range s.Agents {
-			if a.Name == "builder" {
+			if a.Name == "builder-1" {
 				return a.State, a.Source
 			}
 		}
-		t.Fatalf("%s: no builder in %s", step, r.Stdout)
+		t.Fatalf("%s: no builder-1 in %s", step, r.Stdout)
 		return "", ""
 	}
 	if st, src := builder("before the hook"); st != "idle" || src != "list" {
@@ -70,7 +70,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 
-	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
+	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
 	for k, v := range env {
 		hook[k] = v
 	}

@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets
+╭─ New fleet › acme ────────────────────────────────────────────────── 3 of 4 ─╮
+│ What setting up acme will write                                              │
+│                                                                              │
+│   skein.toml        at the folder's top: one agent, builder-1                │
+│   .claude plugin    skein's plugin for Claude, on this computer              │
+│   Claude's trust    each agent's folder, as it starts                        │
+│                                                                              │
+│▌› Set it up                                                                  │
+│   Back                                                                       │
+│                                                                              │
+│   Nothing is written until you set it up.                                    │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  set up   esc  back                 $ skein fleet init --dry-run

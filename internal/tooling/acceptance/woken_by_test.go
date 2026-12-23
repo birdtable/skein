@@ -46,7 +46,7 @@ func wokenMachine(t *testing.T, roster string) (map[string]string, func(as strin
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, a := range []string{"lead", "builder", "reviewer"} {
+	for _, a := range []string{"lead", "builder-1", "reviewer"} {
 		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
 	}
 	as := func(who string, args ...string) clitest.Result {
@@ -101,9 +101,9 @@ func refusedWake(t *testing.T) {
 		t.Fatalf("check of a roster with woken_by: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, args := range [][]string{{"agent", "send", "reviewer", "review PR 41", "--dry-run"}, {"agent", "send", "reviewer", "review PR 41", "--apply"}} {
-		r := as("builder", args...)
+		r := as("builder-1", args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "lead") || !strings.Contains(r.Out(), "woken_by") {
-			t.Errorf("builder %v: exit %d, want refused naming lead and woken_by:\n%s", args, r.Code, r.Out())
+			t.Errorf("builder-1 %v: exit %d, want refused naming lead and woken_by:\n%s", args, r.Code, r.Out())
 		}
 	}
 	if c := calls(t, env); strings.Contains(c, "new-session") {

@@ -325,9 +325,7 @@ func TestTheNewFleetStepsAreThePages(t *testing.T) {
 		m := New(pageLook()).Making(newFleetOf()).Showing(World{Version: "v0.5", Engine: EngineUp, Counted: true})
 		got := pageDraws(m, press...)
 		pageframe.Same(t, id, got)
-		if id < "2.4" { // the later goldens wait for the starter's builder-1: the fake says it, init not yet
-			uitest.Golden(t, "frame-"+id+"-80", got)
-		}
+		uitest.Golden(t, "frame-"+id+"-80", got)
 	}
 }
 

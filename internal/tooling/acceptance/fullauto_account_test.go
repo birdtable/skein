@@ -55,7 +55,7 @@ func switchedMachine(t *testing.T) (dir string, env map[string]string, run func(
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "lead"))
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -70,19 +70,19 @@ func boundOnWork(t *testing.T, env map[string]string, folder string) {
 	// the session's own SessionStart, in the environment its start gave it, binds it on account work
 	hook := map[string]string{"CLAUDE_PID": ""}
 	maps.Copy(hook, env)
-	for line := range strings.Lines(sessionEnv(t, env, "tidy_builder")) {
+	for line := range strings.Lines(sessionEnv(t, env, "tidy_builder-1")) {
 		if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok && strings.HasPrefix(k, "SKEIN_") {
 			hook[k] = v
 		}
 	}
 	if hook["SKEIN_ACCOUNT"] != "work" {
-		t.Fatalf("builder started on account %q, want work, the switcher's active one", hook["SKEIN_ACCOUNT"])
+		t.Fatalf("builder-1 started on account %q, want work, the switcher's active one", hook["SKEIN_ACCOUNT"])
 	}
-	launched := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
+	launched := struct{ Session string }{launchedSession(t, env, "tidy", "builder-1")}
 	if r := clitest.RunStdin(t, folder, hook, `{"session_id":"`+launched.Session+`","source":"startup"}`, "hook", "claude", "SessionStart"); r.Code != 0 {
 		t.Fatalf("hook claude SessionStart: exit %d:\n%s", r.Code, r.Out())
 	}
-	hadATurn(t, env, "tidy", "builder", folder)
+	hadATurn(t, env, "tidy", "builder-1", folder)
 }
 
 // accountDialogTo is fullAutoAccountDialog on a machine of its own, for
@@ -92,14 +92,14 @@ func accountDialogTo(t *testing.T, dialog string) {
 	t.Helper()
 	dir, env, run, cswap := switchedMachine(t)
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
-	boundOnWork(t, env, filepath.Join(agents, "builder"))
+	boundOnWork(t, env, filepath.Join(agents, "builder-1"))
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
-		t.Fatalf("stop builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 {
+		t.Fatalf("stop builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the switcher moves the default home's login to account 1
 	seq := filepath.Join(cswap, "sequence.json")
@@ -110,7 +110,7 @@ func accountDialogTo(t *testing.T, dialog string) {
 	if err := os.WriteFile(seq, []byte(strings.Replace(string(body), `"activeAccountNumber": 2`, `"activeAccountNumber": 1`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "fresh: its session ran on account work and this start runs on ") {
+	if r := run("agent", "start", "builder-1", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "fresh: its session ran on account work and this start runs on ") {
 		t.Fatalf("the default on another account: exit %d, want a fresh start that says why:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -121,16 +121,16 @@ func accountDialogTo(t *testing.T, dialog string) {
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(plain), "[agents]", "[defaults]\naccount_dialog = \""+dialog+"\"\n\n[agents]", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("agent", "start", "builder", "--apply")
+	r := run("agent", "start", "builder-1", "--apply")
 	if r.Code != 0 || !strings.Contains(r.Out(), "(account_dialog = "+dialog+")") || !strings.Contains(calls(t, env), "--resume") {
 		t.Fatalf("account_dialog = %s: exit %d, want a resume that says why:\n%s\n%s", dialog, r.Code, r.Out(), calls(t, env))
 	}
-	past := strings.Contains(sessionEnv(t, env, "tidy_builder"), "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1")
+	past := strings.Contains(sessionEnv(t, env, "tidy_builder-1"), "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1")
 	told := enginetest.Inbox(t, env, "tidy", "lead")
 	switch {
 	case dialog == "resume" && (!past || told != ""):
 		t.Errorf("a resume past the dialog: Claude's switch %v, the lead told %q", past, told)
-	case dialog == "report" && (past || !strings.Contains(told, "builder (kind builder) was resumed into the runtime's dialog asking whether to resume account work's session")):
+	case dialog == "report" && (past || !strings.Contains(told, "builder-1 (kind builder) was resumed into the runtime's dialog asking whether to resume account work's session")):
 		t.Errorf("a resume into the dialog: Claude's switch %v, the lead told %q", past, told)
 	}
 }

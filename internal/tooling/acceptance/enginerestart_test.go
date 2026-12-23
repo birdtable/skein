@@ -30,12 +30,12 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
+	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
 	pushed(t, folder)
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "SKEIN_ROSTER": rosterOf(t, env, "tidy"), "SKEIN_SEND_WAIT": "0", "CLAUDE_PID": ""}
+	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "SKEIN_ROSTER": rosterOf(t, env, "tidy"), "SKEIN_SEND_WAIT": "0", "CLAUDE_PID": ""}
 	maps.Copy(agent, env)
 	const ls = `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`
 	calls := func() (bash, send clitest.Result) {
@@ -44,7 +44,7 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 			defer close(done)
 			bash = clitest.RunStdin(t, folder, agent, ls, "hook", "claude", "PreToolUse", "gate")
 		}()
-		send = clitest.RunIn(t, folder, agent, "agent", "send", "builder", "the review is yours", "--apply")
+		send = clitest.RunIn(t, folder, agent, "agent", "send", "builder-1", "the review is yours", "--apply")
 		<-done
 		return bash, send
 	}

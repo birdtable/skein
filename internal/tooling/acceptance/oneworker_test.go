@@ -37,14 +37,14 @@ func TestSendsToASleepingFleetAreDeliveredWithNoChangeOfWorker(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(both), 0o600); err != nil || asleep == string(b) || both == asleep {
 		t.Fatalf("the roster init wrote, %v:\n%s", err, b)
 	}
-	for _, a := range []string{"builder", "builder-2"} {
+	for _, a := range []string{"builder-1", "builder-2"} {
 		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
 	}
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	if r := run("agent", "send", "builder", "ticket 41 is yours", "--apply"); r.Code != 0 {
+	if r := run("agent", "send", "builder-1", "ticket 41 is yours", "--apply"); r.Code != 0 {
 		t.Fatalf("the first send: exit %d:\n%s\nthe Engine:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
 	other := maps.Clone(env)
@@ -53,7 +53,7 @@ func TestSendsToASleepingFleetAreDeliveredWithNoChangeOfWorker(t *testing.T) {
 		t.Errorf("a send from another shell: exit %d:\n%s\nthe Engine:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
 	c := calls(t, env)
-	for agent, note := range map[string]string{"builder": "ticket 41 is yours", "builder-2": "ticket 42 is yours"} {
+	for agent, note := range map[string]string{"builder-1": "ticket 41 is yours", "builder-2": "ticket 42 is yours"} {
 		if strings.Count(c, "new-session -d -s tidy_"+agent+" ") != 1 || !strings.Contains(c, note) {
 			t.Errorf("%s was not started once with %q:\n%s", agent, note, c)
 		}

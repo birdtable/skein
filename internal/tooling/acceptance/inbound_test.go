@@ -30,7 +30,7 @@ func TestAHubInBypassIsToldItsTeamHoldsItsMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := strings.Replace(string(b), `builder = { kind = "builder", repo = "me/tidy" }`,
+	src := strings.Replace(string(b), `builder-1 = { kind = "builder", repo = "me/tidy" }`,
 		"hub = { kind = \"lead\", repo = \"me/tidy\" }\nbuilder = { kind = \"builder\", reports_to = \"hub\", repo = \"me/tidy\" }", 1)
 	src = regexp.MustCompile(`(?m)^cap\s*=.*$`).ReplaceAllString(src, "cap = 2")
 	if err := os.WriteFile(roster, []byte(src), 0o600); err != nil {
@@ -45,7 +45,7 @@ func TestAHubInBypassIsToldItsTeamHoldsItsMessages(t *testing.T) {
 	if r := run("agent", "import", "ops", "--as", "hub", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "warning: builder: hub's mode unread (no transcript of session "+sid+")") {
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "warning: builder-1: hub's mode unread (no transcript of session "+sid+")") {
 		t.Errorf("plan, no transcript: exit %d:\n%s", r.Code, r.Out())
 	}
 	tx := transcript.Path(env["CLAUDE_CONFIG_DIR"], ops, sid)
@@ -56,7 +56,7 @@ func TestAHubInBypassIsToldItsTeamHoldsItsMessages(t *testing.T) {
 	if err := os.WriteFile(tx, []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	held := "warning: builder: messages from hub will be held until a person approves (Claude holds messages across permission-mode classes: hub runs in bypassPermissions, builder in acceptEdits); set cross_session_inbound = \"accept\" on builder"
+	held := "warning: builder-1: messages from hub will be held until a person approves (Claude holds messages across permission-mode classes: hub runs in bypassPermissions, builder-1 in acceptEdits); set cross_session_inbound = \"accept\" on builder-1"
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), held) {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -71,19 +71,19 @@ func TestAHubInBypassIsToldItsTeamHoldsItsMessages(t *testing.T) {
 	if err := os.MkdirAll(agents, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(agents, "builder.toml"), []byte("[runtime.claude]\ncross_session_inbound = \"accept\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(agents, "builder-1.toml"), []byte("[runtime.claude]\ncross_session_inbound = \"accept\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "show", "builder"); r.Code != 0 || !regexp.MustCompile(`cross_session_inbound\s+accept\s+agents/builder\.toml:2`).MatchString(r.Out()) {
+	if r := run("agent", "show", "builder-1"); r.Code != 0 || !regexp.MustCompile(`cross_session_inbound\s+accept\s+agents/builder-1\.toml:2`).MatchString(r.Out()) {
 		t.Errorf("config show: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "start", "-n"); strings.Contains(r.Out(), "will be held") || strings.Contains(r.Out(), "mode unread") {
-		t.Errorf("plan, the builder accepting: exit %d:\n%s", r.Code, r.Out())
+		t.Errorf("plan, the builder-1 accepting: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("doctor"); strings.Contains(r.Out(), "will be held") {
-		t.Errorf("doctor, the builder accepting: exit %d:\n%s", r.Code, r.Out())
+		t.Errorf("doctor, the builder-1 accepting: exit %d:\n%s", r.Code, r.Out())
 	}
-	if err := os.WriteFile(filepath.Join(agents, "builder.toml"), []byte("inbound = \"accept\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(agents, "builder-1.toml"), []byte("inbound = \"accept\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("fleet", "check"); r.Code == 0 || !strings.Contains(r.Out(), "inbound is now cross_session_inbound") {

@@ -31,7 +31,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	for _, a := range []string{"lead", "builder", "e2e"} {
+	for _, a := range []string{"lead", "builder-1", "e2e"} {
 		pushed(t, filepath.Join(agents, a))
 	}
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
@@ -63,7 +63,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("fleet", "stop", "--apply", "--wait", "20s")
 	done()
-	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down: a running watch leaves them down until skein fleet start") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder-1, e2e, lead down: a running watch leaves them down until skein fleet start") {
 		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if owned := engineFleets(t, env); len(owned) != 0 {
@@ -97,7 +97,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	// a person releases the holds while the rounds go on: the fleet's one
 	// worker takes the Commands and its rounds in turn, so none is started twice
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder, e2e, held down by a stop") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder-1, e2e, held down by a stop") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	until("the two others' starts", func() bool { return starts() >= 6 })
@@ -118,7 +118,7 @@ func oneBuilder(t *testing.T) (string, map[string]string, func(args ...string) c
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}

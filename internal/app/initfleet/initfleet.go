@@ -130,7 +130,7 @@ func Make(o Options) (Plan, error) {
 	} else if there {
 		return Plan{}, &Failure{Kind: FailExists, Path: toml}
 	}
-	body, lead := formation.Starter(project, o.Pin, repo), "1 agent (builder)"
+	body, lead := formation.Starter(project, o.Pin, repo), "1 agent (builder-1)"
 	switch {
 	case o.Team == 0 || o.Team == 1:
 	case o.Team < 0 || o.Team > formation.MaxTeam:

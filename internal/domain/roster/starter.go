@@ -18,7 +18,7 @@ launcher = "tmux"
 cap      = 1
 
 [agents]
-builder = { kind = "builder", repo = %q }
+builder-1 = { kind = "builder", repo = %q }
 `, project, version, repo)
 }
 
@@ -86,11 +86,7 @@ lead  = "lead"
 		builders = n - 2
 	}
 	for i := range builders {
-		name := "builder"
-		if i > 0 {
-			name = fmt.Sprintf("builder-%d", i+1)
-		}
-		line(name, "builder", false)
+		line(fmt.Sprintf("builder-%d", i+1), "builder", false)
 	}
 	if n >= 3 {
 		line("e2e", "e2e", false)

@@ -233,7 +233,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	for i := 2; i <= silentAgents; i++ {
 		name := fmt.Sprintf("builder-%d", i)
 		pushed(t, filepath.Join(agents, name))

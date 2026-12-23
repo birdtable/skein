@@ -83,7 +83,7 @@ func TestTheMakerTakesTheFoldersOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(b)
-	for _, want := range []string{`fleet    = "tidy"`, `builder = { kind = "builder", repo = "acme/shop" }`} {
+	for _, want := range []string{`fleet    = "tidy"`, `builder-1 = { kind = "builder", repo = "acme/shop" }`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the roster lacks %s:\n%s", want, body)
 		}

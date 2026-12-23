@@ -67,11 +67,11 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 	if r := run("fleet", "check"); r.Code != 0 || strings.Contains(r.Out(), "warning") {
 		t.Errorf("check on one agent: exit %d:\n%s", r.Code, r.Out())
 	}
-	hash := hashOf(t, run("agent", "show", "builder", "--json").Stdout)
+	hash := hashOf(t, run("agent", "show", "builder-1", "--json").Stdout)
 	same := func(step string) {
 		t.Helper()
-		if h := hashOf(t, run("agent", "show", "builder", "--json").Stdout); h != hash {
-			t.Errorf("%s changed builder's config: %s to %s", step, hash, h)
+		if h := hashOf(t, run("agent", "show", "builder-1", "--json").Stdout); h != hash {
+			t.Errorf("%s changed builder-1's config: %s to %s", step, hash, h)
 		}
 	}
 	unchanged := func(args ...string) {
@@ -120,7 +120,7 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 	if r := run("fleet", "check"); r.Code != 0 || !strings.Contains(r.Stdout, "ok  1 agent, 0 teams") {
 		t.Errorf("solo again: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "diff", "builder"); r.Code != ending.Code(ending.Failed) {
+	if r := run("agent", "diff", "builder-1"); r.Code != ending.Code(ending.Failed) {
 		t.Errorf("config diff with no start recorded: exit %d", r.Code)
 	}
 }
@@ -260,7 +260,7 @@ func TestASessionOutsideTheLauncherIsLeftAndRefused(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(regexp.MustCompile(`(?m)^cap\s*=.*$`).ReplaceAllString(string(b), "cap = 1")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "queued 1st   builder             cap 1 reached (1 running)") {
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "queued 1st   builder-1           cap 1 reached (1 running)") {
 		t.Errorf("plan under cap 1: exit %d:\n%s", r.Code, r.Out())
 	}
 	r := run("agent", "stop", "poc", "--apply")
@@ -290,7 +290,7 @@ func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := strings.Replace(string(b), `builder = { kind = "builder", repo = "me/tidy" }`,
+	src := strings.Replace(string(b), `builder-1 = { kind = "builder", repo = "me/tidy" }`,
 		"hub = { kind = \"lead\", repo = \"me/tidy\" }\nbuilder = { kind = \"builder\", reports_to = \"hub\", repo = \"me/tidy\" }", 1)
 	src = regexp.MustCompile(`(?m)^cap\s*=.*$`).ReplaceAllString(src, "cap = 2")
 	if err := os.WriteFile(roster, []byte(src), 0o600); err != nil {
@@ -305,15 +305,15 @@ func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 	if r := run("fleet", "check"); r.Code != 0 {
 		t.Fatalf("check, the hub declared and bound to nothing: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "builder             waits for its parent hub to be at its prompt") {
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "builder-1           waits for its parent hub to be at its prompt") {
 		t.Errorf("plan before adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "import", "ops", "--as", "hub", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	// builder's folder is there, so its start needs no worktree
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "would start      builder") ||
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "would start      builder-1") ||
 		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (imported, runs outside skein); restart through skein to turn them on") {
 		t.Errorf("plan after adopt: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -345,7 +345,7 @@ func TestABoundHubBesideAnotherSessionInItsFolderIsTheHub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := strings.Replace(string(b), `builder = { kind = "builder", repo = "me/tidy" }`,
+	src := strings.Replace(string(b), `builder-1 = { kind = "builder", repo = "me/tidy" }`,
 		"hub = { kind = \"lead\", repo = \"me/tidy\" }\nbuilder = { kind = \"builder\", reports_to = \"hub\", repo = \"me/tidy\" }", 1)
 	src = regexp.MustCompile(`(?m)^cap\s*=.*$`).ReplaceAllString(src, "cap = 1")
 	if err := os.WriteFile(roster, []byte(src), 0o600); err != nil {
@@ -383,7 +383,7 @@ func TestABoundHubBesideAnotherSessionInItsFolderIsTheHub(t *testing.T) {
 	r = run("fleet", "start", "-n")
 	if strings.Contains(r.Out(), "start      hub") ||
 		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (imported, runs outside skein); restart through skein to turn them on") ||
-		!strings.Contains(r.Out(), "queued 1st   builder             cap 1 reached (1 running)") {
+		!strings.Contains(r.Out(), "queued 1st   builder-1           cap 1 reached (1 running)") {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 }

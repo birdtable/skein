@@ -27,7 +27,7 @@ func TestASendUnderAHeldTurnWaitsAndDelivers(t *testing.T) {
 	var wg sync.WaitGroup
 	got := make([]clitest.Result, 2)
 	for i, text := range []string{"the first", "the second"} {
-		wg.Go(func() { got[i] = run("agent", "send", "builder", text, "--apply") }) // whichever reads first holds the turn
+		wg.Go(func() { got[i] = run("agent", "send", "builder-1", text, "--apply") }) // whichever reads first holds the turn
 	}
 	wg.Wait()
 	for i, r := range got {

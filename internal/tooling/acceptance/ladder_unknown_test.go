@@ -49,7 +49,7 @@ func TestStatusIsUnknownWhenNoRungCanBeRead(t *testing.T) {
 		t.Errorf("up --apply: exit %d, want the hub refused on the list:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
-		t.Errorf("%d sessions started, and the builder's was the only one:\n%s", n, calls(t, env))
+		t.Errorf("%d sessions started, and the builder-1's was the only one:\n%s", n, calls(t, env))
 	}
 }
 
