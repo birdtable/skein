@@ -9,7 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // kindsDir is the folder a fleet's kinds are in, beside its skein.toml.
@@ -27,15 +26,7 @@ func (m Maker) copied(p Plan, name, from string) (_ Plan, left []string, err err
 	if err != nil {
 		return p, nil, cant(err)
 	}
-	f, err := rostertree.LoadRoster(paths.Dirs{Home: m.Home}, at)
-	if err != nil {
-		return p, nil, cant(err)
-	}
-	files, err := spec.WiredConfigFiles()
-	if err != nil {
-		return p, nil, cant(err)
-	}
-	src, err := files.Read(at, rostertree.MaxFile)
+	f, src, err := rostertree.LoadRosterSource(paths.Dirs{Home: m.Home}, at)
 	if err != nil {
 		return p, nil, cant(err)
 	}

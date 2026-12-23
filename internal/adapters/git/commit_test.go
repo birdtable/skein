@@ -185,12 +185,10 @@ func TestACommitThatWaitsIsEndedAndLeavesTheIndex(t *testing.T) {
 			c, held := fleetFiles(t, top), index(t, top)
 			head := gitIn(t, top, "rev-parse", "HEAD")
 			c.Limit = 5 * time.Second
-			began := time.Now()
-			if err := (Writer{}).Commit(t.Context(), c); !errors.Is(err, ErrCommitSlow) {
-				t.Errorf("it says %v", err)
-			}
-			if took := time.Since(began); took > 40*time.Second {
-				t.Errorf("it took %s", took)
+			ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+			defer cancel()
+			if err := (Writer{}).Commit(ctx, c); !errors.Is(err, ErrCommitSlow) || ctx.Err() != nil {
+				t.Errorf("it says %v, and the wait for it %v", err, ctx.Err())
 			}
 			if got := index(t, top); got != held {
 				t.Errorf("the index went from %q to %q", held, got)
