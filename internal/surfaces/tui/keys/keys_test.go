@@ -12,10 +12,12 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// helpAt draws the root screen at w by h with the help overlay open.
-// glyphs are the keys the help draws as the key bar does.
-var glyphs = strings.NewReplacer("enter", "↵", "left", "←", "right", "→", "up", "↑", "down", "↓")
+// glyphs writes key names as the help and the key bar draw them.
+func glyphs() *strings.Replacer {
+	return strings.NewReplacer("enter", "↵", "left", "←", "right", "→", "up", "↑", "down", "↓")
+}
 
+// helpAt draws the root screen at w by h with the help overlay open.
 func helpAt(w, h int) string {
 	fleets := tui.World{Fleets: []tui.Fleet{{Name: "acme"}}} // a second tab, so the keys between them show
 	return uitest.Run(uitest.ModelScreen(tui.New(widgets.Look{Plain: true}).Showing(fleets)), w, h, "?").Frame
@@ -36,7 +38,7 @@ func TestKeymap(t *testing.T) {
 	}
 	frame := helpAt(80, 24)
 	for _, b := range keys.For(keys.Help, keys.All, keys.Tabs, keys.Move, keys.Rows) {
-		if want := glyphs.Replace(strings.Join(b.Keys, " ")) + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
+		if want := glyphs().Replace(strings.Join(b.Keys, " ")) + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
 			t.Errorf("the help lacks %q %q:\n%s", want, b.Help, frame)
 		}
 	}
