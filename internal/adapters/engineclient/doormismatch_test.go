@@ -4,14 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -27,8 +29,8 @@ import (
 func TestADoorMismatchIsRefusedEitherWay(t *testing.T) {
 	t.Parallel()
 	n := spec.DoorVersion
-	door, _ := served(t)
-	newer := door.(Client)
+	running, _ := served(t)
+	newer := running.(Client)
 	ask := spec.HookAsk{Contract: n + 1, ID: "q1", Runtime: "claude", Event: "PreToolUse", Payload: []byte(`{}`)}
 	_, err := newer.AskHook(t.Context(), ask)
 	mismatch(t, "a skein of N+1 asking the door of N", err, reasons.DoorMismatch(strconv.Itoa(n), strconv.Itoa(n+1)))
@@ -51,12 +53,29 @@ func mismatch(t *testing.T, what string, err error, want string) {
 	}
 }
 
+// engineSocket listens at an address of its own as the Engine's door does, on
+// this system's kind of local socket, and gives that address.
+func engineSocket(t *testing.T) (net.Listener, string) {
+	t.Helper()
+	addr, err := listen.Local(testkit.ShortDir(t), door.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	l, err := listen.Listen(ctx, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	return l, addr
+}
+
 // ofDoor is the socket of an Engine whose door is number n: it refuses a
 // message of another number as the door does, and answers "up" in its own.
 func ofDoor(t *testing.T, n int) string {
 	t.Helper()
-	addr := filepath.Join(testkit.ShortDir(t), "engine.sock")
-	l := listening(t, addr)
+	l, addr := engineSocket(t)
 	srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.Method == http.MethodGet {

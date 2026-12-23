@@ -54,6 +54,7 @@ type Model struct {
 	placed          bool   // the selection is the person's, or was put on a world with its counts
 	act             int    // the selected row of the overview: its needs, then its actions
 	seen            bool   // a world was read: until then the Engine is not named
+	slow            bool   // the first reading has taken longer than it should
 	fleet           string // the fleet on show on ScreenFleet, ScreenStart and ScreenStarting
 	openHere        bool   // the first world opens on this folder's fleet
 	told            bool   // Fleets said what a fleet is, and the person has moved on
@@ -64,6 +65,9 @@ type Model struct {
 	openedRuns      bool                // the start screen read it as running, so its fleet says so
 	pickNext        string              // the agent the start screen opens on, once read
 	warned          map[string][]string // each fleet's warnings a person has seen
+	warnSrc         WarnSource
+	warns           map[string]warnRead // each fleet's warnings, as last read
+	warning         bool                // a reading of the warnings is out
 	macSrc          MacSource
 	macRead         []MacRow            // the This computer screen, as last read
 	macSel          string              // the row of This computer selected, by name
@@ -116,6 +120,13 @@ func (m *Model) Reading(ctx context.Context, src Source) *Model {
 	return m
 }
 
+// Naming is m naming version, this skein's, on its brand line from its first
+// frame on, before it read anything.
+func (m *Model) Naming(version string) *Model {
+	m.world.Version = version
+	return m
+}
+
 // Picking is m reading a fleet's agents through src when its Start screen
 // opens, under the context Reading gave.
 func (m *Model) Picking(src RosterSource) *Model {
@@ -123,8 +134,7 @@ func (m *Model) Picking(src RosterSource) *Model {
 	return m
 }
 
-// Showing is m showing w, as read: for a test, and for a world read before
-// the app opens.
+// Showing is m showing w, as read: for a test.
 func (m *Model) Showing(w World) *Model {
 	m.see(w)
 	return m
@@ -136,7 +146,8 @@ func (m *Model) Showing(w World) *Model {
 func (m *Model) see(w World) {
 	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
 	w.Fleets = inOrder(w.Fleets)
-	m.world, m.seen, m.engine.of = w, true, ""
+	m.world, m.seen, m.slow, m.engine.of = w, true, false, ""
+	m.keepWarnings()
 	m.dropRunning()
 	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
 	case !m.placed:
@@ -157,7 +168,7 @@ func (m *Model) see(w World) {
 	if m.openHere {
 		m.openHere = false
 		for _, f := range w.Fleets {
-			if f.Here {
+			if f.Here && m.screen == ScreenFleets { // a person who went elsewhere meanwhile stays there
 				m.screen, m.fleet = ScreenFleet, f.Name
 			}
 		}

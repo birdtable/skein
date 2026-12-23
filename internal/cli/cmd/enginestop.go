@@ -51,7 +51,8 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 // the program beside skein again (startEngine). A stop is refused while
 // an agent runs (standFirst), and one that parks first where an agent
 // can't be parked (parkFirst), or one runs after the parks (openAfterParks).
-// A restart touches no agent.
+// A restart touches no agent. An Engine of another door is ended all the
+// same, spoken to in its own number (runningEngine).
 func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o EngineStopOptions) int {
 	verb, past := "stop", "stopped"
 	if again {
@@ -63,8 +64,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	if EngineDoor == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("this skein can't ask the Engine: it has no client of its socket, or no state folder"))
 	}
-	door := EngineDoor(d.State)
-	owned, err := door.Fleets(ctx)
+	door, owned, other, err := runningEngine(ctx, d.State)
 	switch {
 	case errors.Is(err, spec.ErrEngineDown) && again:
 		return engineStart(ctx, d, who)
@@ -77,9 +77,12 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	var label, stay string
 	var down bool
 	var code int
-	if again {
+	switch {
+	case again:
 		label, _, code = engineInstalled(ctx)
-	} else {
+	case other:
+		code = putAwayOther(ctx, d, o, fleets)
+	default:
 		fleets, down, code = putAway(ctx, d, door, o, fleets)
 		stay = stayPaused(ctx, d, o, owned.Fleets)
 	}
@@ -110,9 +113,10 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return code
 	}
 	if !again {
-		return saysStopped(ctx, stay)
+		return saysStopped(ctx, stay+wasOther(d.State, other))
 	}
-	code = startEngine(ctx, d, door, label, false)
+	ended := lastBuild(d.State)
+	code = startEngine(ctx, d, EngineDoor(d.State), label, false, func() string { return releases(d.State, ended, other) })
 	if code != 0 {
 		notBack()
 	}

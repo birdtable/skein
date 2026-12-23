@@ -118,9 +118,9 @@ script it names must exist, and every asset it lists must be one the release bui
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
      and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);
-   - **os:** go test of every package on macOS on arm, on the tag's tree, the system a drain's
-     Linux proof leaves out; one leg of up to 60 minutes, and a red one holds publish. Intel is built and
-     shipped but not tested here; `long-runs.yml` tests it every night;
+   - **os:** skipped: the call names no system for it. go test on macOS, the system a drain's
+     Linux proof leaves out, took 23 minutes of a release's 26. `long-runs.yml` runs it every night,
+     on arm and on Intel, and holds no release: read the last night's before a tag;
    - **check:** only when the two builds' `checksums.txt` are the same, it hands back build's
      archives and packages, `checksums.txt` and the version's notes, `.changes/<version>.md`
      without its heading, as one artifact, with the commit it proved;
@@ -131,9 +131,9 @@ script it names must exist, and every asset it lists must be one the release bui
      release it made: named for the tag, a draft only for a test tag, and nine assets (the four
      archives, the four packages and `checksums.txt`).
 
-   So before `gh release create` publishes, the tree must have its drain's proof, go test must
-   pass on macOS, the two builds must be the same, the Linux archive's `skein version` must print
-   the tag, and each system's archive must run in a home of its own.
+   So before `gh release create` publishes, the tree must have its drain's proof, the two builds
+   must be the same, the Linux archive's `skein version` must print the tag, and each system's
+   archive must run in a home of its own.
 6. **One more workflow, `module-live.yml`, a caller of birdtable/ci's `go-module-live.yml`**, runs on a
    pushed tag and by hand naming the published tag, once the repository is public (a tag the
    workflow made starts no workflow, so name it by hand):
@@ -143,11 +143,11 @@ script it names must exist, and every asset it lists must be one the release bui
      pkg.go.dev, which is what makes pkg.go.dev list it. The proxy and the checksum database keep
      what they first see of a version for good, so name only a tag meant to be public.
 
-A **test tag**, `vX.Y.Z-ci-test`, goes through all nine jobs and is published only as a
+A **test tag**, `vX.Y.Z-ci-test`, goes through every job but `os` and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow, and the
 gate after a switch: after a change to `release.yml`, to `tag.yml`, or to the sha of the call
 `release.yml` takes, make `vX.Y.Z-ci-test` with `tag.yml` on the commit of a green drain, start
-`release.yml` for it, and expect nine jobs green and a draft, before the real tag is made.
+`release.yml` for it, and expect eight jobs green, `os` skipped and a draft, before the real tag is made.
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.
 

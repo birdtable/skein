@@ -23,7 +23,7 @@ var _ spec.EngineCommands = Client{}
 // id it was given: spec.ErrEngineNoWorker where the engine has none to
 // hand it to, or does not serve the call.
 func (c Client) Apply(ctx context.Context, m spec.EngineCommand) (spec.EngineQueued, error) {
-	m.Contract = spec.DoorVersion
+	m.Contract = c.door()
 	body, err := json.Marshal(m)
 	if err != nil {
 		return spec.EngineQueued{}, err
@@ -35,7 +35,7 @@ func (c Client) Apply(ctx context.Context, m spec.EngineCommand) (spec.EngineQue
 	}); err != nil {
 		return spec.EngineQueued{}, err
 	}
-	return q, contract(q.Contract)
+	return q, c.contract(q.Contract)
 }
 
 // Applied waits up to wait for what was done with the Command id: false
@@ -51,7 +51,7 @@ func (c Client) Applied(ctx context.Context, id string, wait time.Duration) (spe
 	if err != nil || status != http.StatusOK {
 		return spec.EngineApplied{Actions: q.Landed}, false, err
 	}
-	return a, true, contract(a.Contract)
+	return a, true, c.contract(a.Contract)
 }
 
 // Pending waits up to wait for the next Command for fleet, or the engine's

@@ -1,0 +1,75 @@
+Bash(skein stop*)	denied 2 b32fe6522abc5b	words 2 1e2216c423d5d8	missing 0 e3b0c44298fc1c	replaces true
+Bash(skein stop *)	denied 2 96e9cc26b2dba3	words 2 606899eafd028f	missing 0 e3b0c44298fc1c	replaces true
+Bash(skein stop)	denied 2 f28d82131f3b71	words 2 1e2216c423d5d8	missing 0 e3b0c44298fc1c	replaces true
+Bash(skein stop:*)	denied 2 b32fe6522abc5b	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces true
+Bash(skein *stop*)	denied 0 e3b0c44298fc1c	words 2 1e2216c423d5d8	missing 0 e3b0c44298fc1c	replaces false
+Bash(skein start web*)	denied 2 34362507a70e81	words 1 60321418abc03f	missing 2 34362507a70e81	replaces true
+Bash(skein start --all*)	denied 2 0a8be7ed4fac05	words 3 5f575bdaffd53c	missing 2 0a8be7ed4fac05	replaces true
+Bash(skein status*)	denied 6 f82e31c0b67cc4	words 3 6b45fe06030b7f	missing 6 f82e31c0b67cc4	replaces false
+Bash(skein status --others*)	denied 5 40cb6b5089494e	words 3 8c97659d8db0a4	missing 5 40cb6b5089494e	replaces false
+Bash(skein ps)	denied 2 22ff92a1c4285c	words 2 d3712f8a6cc986	missing 2 22ff92a1c4285c	replaces false
+Bash(skein plan*)	denied 8 a440edcdec2dce	words 2 7ffeb7768f60ab	missing 8 a440edcdec2dce	replaces true
+Bash(skein up --watch*)	denied 1 ae78d03105ada5	words 2 cc1a92ce4250ac	missing 1 ae78d03105ada5	replaces true
+Bash(skein up*)	denied 1 ae78d03105ada5	words 1 bd77e2ccc1d302	missing 1 ae78d03105ada5	replaces true
+Bash(skein down*)	denied 1 aaf41094a0081d	words 1 4c284a8fb0d5af	missing 1 aaf41094a0081d	replaces true
+Bash(skein send *)	denied 1 df9b3852af59bf	words 1 47cf9b3687dae0	missing 1 df9b3852af59bf	replaces true
+Bash(skein release *)	denied 2 847401c207ca05	words 1 fc7610ea74126a	missing 2 847401c207ca05	replaces true
+Bash(skein config*)	denied 5 6db9faf90628c1	words 2 b8158d2e94145b	missing 5 6db9faf90628c1	replaces true
+Bash(skein config --diff*)	denied 3 79a9a8b6e4a800	words 3 66063d9f157a92	missing 3 79a9a8b6e4a800	replaces true
+Bash(skein lead * --team*)	denied 1 2b1354ad6a93bf	words 1 8cb201478cc3e1	missing 1 2b1354ad6a93bf	replaces true
+Bash(skein team ops*)	denied 1 3d2e7f88b1f47a	words 2 d7c6ec0e1adb46	missing 1 3d2e7f88b1f47a	replaces true
+Bash(skein projects*)	denied 8 810e6c377104b1	words 2 19eff0edc7cf49	missing 8 810e6c377104b1	replaces false
+Bash(skein projects add*)	denied 2 44ad99cc262864	words 2 20f4161ab0aa36	missing 2 44ad99cc262864	replaces false
+Bash(skein init --project acme*)	denied 3 463d0a270cd0f6	words 3 772041a9dbb6e2	missing 3 463d0a270cd0f6	replaces true
+Bash(skein engine stop --park-first*)	denied 1 bbd70fb2c617a0	words 1 a1ddaaf4cd6796	missing 0 e3b0c44298fc1c	replaces false
+Bash(skein engine stop*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(skein * --project acme*)	denied 5 c4512e6e8df29c	words 15 69da62f1911af	missing 5 c4512e6e8df29c	replaces false
+Bash(skein --project acme stop*)	denied 11 6a2cdad27ca1d	words 5 75470637489d6a	missing 11 6a2cdad27ca1d	replaces false
+Bash(skein job*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(skein log now*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(skein agent stop*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(skein fleet stop*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(skein export --name*)	denied 1 a8b8723beb5f98	words 1 25da0e1b8eb900	missing 1 a8b8723beb5f98	replaces true
+Bash(skein restore*)	denied 1 c9874ebec69541	words 1 74ef034d379bbe	missing 1 c9874ebec69541	replaces true
+Bash(skein tui)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces true
+Bash(SKEIN_PROJECT=acme skein stop*)	denied 3 9ac883e298d26e	words 1 2b6128634358a9	missing 3 9ac883e298d26e	replaces true
+Bash(/usr/local/bin/skein stop*)	denied 2 55bfb9c7f438c2	words 2 ff9ca1a7ebcc4c	missing 2 55bfb9c7f438c2	replaces true
+Bash(skein.exe park*)	denied 1 4accabcfb65936	words 1 3fbc14675444c8	missing 1 4accabcfb65936	replaces true
+Bash("skein" remove *)	denied 1 8e574c1fa0abb9	words 1 30c7add0335652	missing 1 8e574c1fa0abb9	replaces true
+Bash(Skein rename*)	denied 1 d4486d7cdcd9fa	words 1 4c1fb343c101f2	missing 1 d4486d7cdcd9fa	replaces true
+Bash(sk*in stop*)	denied 6 bf15f17c43c627	words 2 6021b515441d4f	missing 6 bf15f17c43c627	replaces false
+Bash(* skein stop*)	denied 2 d82d0ca77d69d0	words 2 9224b030cfd5fe	missing 0 e3b0c44298fc1c	replaces false
+Bash(*skein stop*)	denied 2 6cffc9d88249c7	words 2 0301a7a5b89939	missing 0 e3b0c44298fc1c	replaces false
+Bash(*skein *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*; skein down*)	denied 1 833430a38c14a0	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(* && skein up *)	denied 1 88ac533876707b	words 2 6bdde160112555	missing 0 e3b0c44298fc1c	replaces false
+Bash(*stop*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(* stop)	denied 22 3a061896b1a25	words 12 e3764ee9a0982	missing 0 e3b0c44298fc1c	replaces false
+Bash(* --project prod*)	denied 5 7e7fdf04ce17ac	words 15 f54f37a7ccb7b	missing 5 7e7fdf04ce17ac	replaces false
+Bash(*; prune *)	denied 12 4370bcd6ad1f7	words 0 e3b0c44298fc1c	missing 4 ac733efd1b68d8	replaces false
+Bash(*; prune*)	denied 2 81382e8fe10ed8	words 0 e3b0c44298fc1c	missing 2 81382e8fe10ed8	replaces false
+Bash(* | sh*)	denied 0 e3b0c44298fc1c	words 12 15fd3e7c8c77c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*rm -rf *)	denied 8 26bd633443a36e	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(* --force*)	denied 0 e3b0c44298fc1c	words 12 9a640f5db56cd	missing 0 e3b0c44298fc1c	replaces false
+Bash(*>*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(**)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(* *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*;* start *)	denied 17 e780c05753cb8	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*$(*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*a*b*c*)	denied 34 aeafe2f0140ff	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(git push *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(git push --force*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(npm publish *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(make deploy *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(gh pr merge *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(kubectl * delete *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(curl * | sh)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash()	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(  skein   stop  * )	denied 3 a272c0fb7618b6	words 2 606899eafd028f	missing 3 a272c0fb7618b6	replaces true
+PowerShell(skein stop*)	denied 2 f62c137a3429b1	words 0 e3b0c44298fc1c	missing 2 f62c137a3429b1	replaces true
+PowerShell(*stop*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Read(/etc/*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+WebFetch(domain:example.com)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+mcp__acme__deploy	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+not a rule	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false

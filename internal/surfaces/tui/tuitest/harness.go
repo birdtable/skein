@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/birdtable/go-console/uitest"
 	"github.com/charmbracelet/x/ansi"
 
@@ -29,6 +31,47 @@ type New func(read.Config) Screen
 // never parallel.
 func Draw(cfg read.Config, build New, w, h int, keys ...string) uitest.Result {
 	return uitest.Run(uitest.ModelScreen(build(cfg)), w, h, keys...)
+}
+
+// untilFor is how long Until waits: a hang's limit, never a screen's.
+const untilFor = 30 * time.Second
+
+// Until sizes s w by h and runs its first commands, and those they lead to, as
+// its program does, however long each takes, until done says so of its frame.
+// It returns the last frame, stripped of its styling.
+func Until(s Screen, w, h int, done func(frame string) bool) string {
+	msgs := make(chan tea.Msg)
+	over := make(chan struct{})
+	defer close(over)
+	run := func(c tea.Cmd) {
+		if c == nil {
+			return
+		}
+		go func() {
+			select {
+			case msgs <- c():
+			case <-over:
+			}
+		}()
+	}
+	run(s.Init())
+	run(s.Update(tea.WindowSizeMsg{Width: w, Height: h}))
+	late := time.After(untilFor)
+	for !done(ansi.Strip(s.View())) {
+		select {
+		case msg := <-msgs:
+			if all, ok := msg.(tea.BatchMsg); ok {
+				for _, c := range all {
+					run(c)
+				}
+				continue
+			}
+			run(s.Update(msg))
+		case <-late:
+			return ansi.Strip(s.View())
+		}
+	}
+	return ansi.Strip(s.View())
 }
 
 // Check holds the screen name: at 80 by 24 against testdata/<name>-80.golden, and

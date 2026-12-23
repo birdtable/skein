@@ -10,8 +10,8 @@
 # that pass's four engines, and make the four archives, four Linux packages and checksums.txt;
 # build holds them to it, runs the Linux archive's binary and holds every archive and package to
 # carrying skein-engine; install unpacks the archive for its runner, on Linux and on macOS, into a
-# home of its own and runs it; os runs go test on macOS on arm, the system a drain's Linux proof
-# leaves out (Intel is built but tested only by the nightly); and check holds the two builds to the
+# home of its own and runs it; os is skipped, since this call names no system for it: go test on
+# macOS, arm and Intel, is the nightly's, which holds no release; and check holds the two builds to the
 # same bytes and hands back the assets and the version's notes as one artifact; publish, the call's
 # one job whose token writes, holds that artifact to the commit verdict proved, creates the release
 # with those notes (a draft for a test tag, a pre-release for a candidate) and reads it back. What
@@ -115,12 +115,3 @@ jobs:
           echo "::error::the install smoke did not pass by name on $ARCHIVE: it skipped or did not run"
           exit 1
         }
-      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
-      # graph: a tidy run with the network fills the cache it reads. It tests the platform
-      # packages' promises end to end, not skein's own OS code, which a rule keeps out.
-      os: '["macos-latest"]'
-      os-command: |
-        export GOFLAGS=-mod=mod GOPROXY=https://proxy.golang.org
-        export SKEIN_TEST=all SKEIN_TEST_TIMEOUT=12m SKEIN_ACCEPT_TIMEOUT=12m
-        go mod tidy -diff
-        go test -count=1 -timeout 45m ./...

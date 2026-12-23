@@ -219,7 +219,7 @@ and everything when a file or package can't be placed.
 A drain's proof is the whole tree with race, on Linux: `ci:full` carries `ci:race-all` (race on every reached package, a job a domain) with it, through the call's
 `label-implies`; `ci:os` (go test of every package on macOS, in one job) is a label of its own, and either label alone gives its part to a pull request. macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on macOS on arm at the tag, and publish waits for it; Intel is built and shipped, tested only by `long-runs.yml`. `flake-hunt.yml` runs
+secrets and the release dry run, which reports and never holds. The release workflow runs no go test: macOS, arm and Intel, is tested by `long-runs.yml` alone, and the release holds the macOS archive to its install check. `flake-hunt.yml` runs
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
 go-flake-hunt and go-nightly. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
@@ -237,7 +237,7 @@ nothing, and a repo test holds every workflow to a concurrency block that never 
 the one before it, so any label added to a running drain, or a push to one labelled `ci:full`, starts it again; every other
 pull request labelled `ci:full` has a group of its own too, so a push or a label cancels its older run, and two of them run side by side. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
 sha (its page, `docs/go-release.md` there, says what each of its jobs does), with no steps of its own;
-the call's `publish` is its one job whose token writes; it tests again only macOS (`os`). The call's guard refuses,
+the call's `publish` is its one job whose token writes; it runs no go test (`os` is skipped). The call's guard refuses,
 naming the reason, a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag, and a version with no
 `.changes/<version>.md` or that is not the latest `.changes` holds. verdict holds the tag's commit to main
 and refuses a tag whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine

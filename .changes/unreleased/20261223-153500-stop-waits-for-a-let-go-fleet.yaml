@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: `skein engine stop --pause-first` could exit 1 after 10 seconds, saying a process still held the Engine's lock, though the Engine was ending: it did not wait for a fleet it had just let go whose loop was slow to end. It now says whose loop it waits for, and waits.
-time: 2026-12-23T15:35:00.000000Z

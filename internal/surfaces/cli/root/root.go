@@ -6,6 +6,7 @@
 package root
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -230,8 +231,10 @@ func Execute(stamped, commit string) int {
 // then, and naming SIGTERM would take syscall, which no folder imports.
 func keepInterrupt() { signal.Reset() }
 
-// wantsBanner is the hello: a run with no command, help and fleet init draw
-// the banner (version draws its own). Every other command's answer comes
+// wantsBanner is the hello: help, a run with no command where that prints it,
+// and fleet init draw the banner (version draws its own). Bare skein at a
+// terminal draws none: it opens the app, and nothing stands before its frame.
+// Every other command's answer comes
 // first: one that keeps running (view, run --wait, tui, wait)
 // opens with its own line (runningLine, in internal/cli/cmd), an everyday
 // one with nothing, and what a program reads (--json, the hook, job,
@@ -240,7 +243,10 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
 		return false
 	}
-	if len(args) == 0 || wantsHelp(tree, args) {
+	if len(args) == 0 {
+		return !cmd.CanAsk()
+	}
+	if wantsHelp(tree, args) {
 		return true
 	}
 	c, rest, err := tree.Find(args)
@@ -388,6 +394,11 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 			// could take for an answer. A --fleet named is
 			// still looked up, so one skein doesn't know is refused.
 			return nil
+		}
+		if c == root && !c.Flags().Changed(flagFleet) {
+			// the app, whose frame waits for no read: the list of fleets,
+			// which finding a roster reads, comes in behind it
+			return hereAlone(c)
 		}
 		return resolveRoster(c)
 	}
@@ -578,6 +589,21 @@ func resolveRoster(c *cobra.Command) error {
 	}
 	rosterFile = f
 	answerFirst(c, d)
+	return nil
+}
+
+// hereAlone sets rosterFile to the roster --file or this folder names, with
+// nothing read: none where a variable names another.
+func hereAlone(c *cobra.Command) error {
+	file, err := c.Flags().GetString("file")
+	if err != nil {
+		return err
+	}
+	rosterAsk = cmd.RosterAsk{File: cmp.Or(file, rosterName), FileSet: c.Flags().Changed("file"), Spare: true}
+	rosterFile, picked, countRows = "", false, 0
+	if rosterAsk.FileSet || !cmd.RosterFromVariable() {
+		rosterFile = rosterAsk.File
+	}
 	return nil
 }
 

@@ -37,9 +37,9 @@ func App(roster string) int {
 	src := appSource{d: d, unread: unread, here: samePath(roster)}
 	defer src.close()
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
-	// the fleets are read before the screen opens, so it opens on this
-	// folder's fleet and never on Fleets for a moment first
-	return ShowApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).Opening(appAgents{&src}).Looking(src.looks(agentEnv())).
+	// nothing is read here: the frame is drawn first, whatever a read takes,
+	// and turns to this folder's fleet once the fleets are read
+	return ShowApp(tui.New(appLook()).Naming(thisBuild.Version).OpenHere().Reading(ctx, src.read).Warning(src.warnings).ReadingMac(src.mac).Picking(src.roster).Opening(appAgents{&src}).Looking(src.looks(agentEnv())).
 		Making(makerFor(d, runSelf)).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 
@@ -71,7 +71,7 @@ var ShowApp = runApp //nolint:gochecknoglobals // the one seam on the terminal, 
 
 // runApp runs m, an ending for each way it stops.
 func runApp(m *tui.Model) int {
-	err := tui.Run(opening(m))
+	err := tui.Run(m)
 	switch {
 	case errors.Is(err, tui.ErrNoTerminal):
 		return ending.As(ending.Usage, ui.End(ui.Refused(err.Error())))
@@ -126,7 +126,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		if p.Err != nil {
 			f.Why, f.Detail = rosterWhy(p.File, p.Err.Error()), p.Err.Error()
 		} else {
-			f.Warnings, f.WarnWhy = s.warnings(p.File)
+			f.File = p.File
 		}
 		w.Fleets = append(w.Fleets, f)
 	}

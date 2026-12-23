@@ -164,16 +164,20 @@ func TestTheTakeInSleepsUntilAnEventIsKept(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		done := make(chan struct{})
 		go func() { defer close(done); f.takeIn(ctx, c) }()
-		synctest.Wait()
-		during := func(d time.Duration) []time.Duration {
-			mu.Lock()
-			looks = nil
-			mu.Unlock()
-			time.Sleep(d) //nolint:forbidigo // the synctest bubble's clock: no real time passes
-			synctest.Wait()
+		// taken is the looks since the last call: a look made before during's sleep counts in it.
+		taken := func() []time.Duration {
 			mu.Lock()
 			defer mu.Unlock()
-			return slices.Clone(looks)
+			got := looks
+			looks = nil
+			return got
+		}
+		synctest.Wait()
+		taken() // the look at the start
+		during := func(d time.Duration) []time.Duration {
+			time.Sleep(d) //nolint:forbidigo // the synctest bubble's clock: no real time passes
+			synctest.Wait()
+			return taken()
 		}
 		if n := len(during(time.Hour)); n > 60 {
 			t.Errorf("with none kept it looked %d times in an hour, want at most once a minute", n)

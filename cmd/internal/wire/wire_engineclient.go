@@ -56,6 +56,9 @@ func wireEngineclient() {
 	cmd.EngineDoor = func(state string) spec.EngineDoor {
 		return linked(edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.OtherEngineDoor = func(state string, door int) spec.EngineDoor {
+		return linked(edges.WrapEngineDoor(engineclient.AtDoor(state, door), recorder, edges.EngineDoorLink()))
+	}
 	cmd.EngineCommands = func(state string) spec.EngineCommands {
 		return linked(edges.WrapEngineCommands(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}

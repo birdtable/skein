@@ -17,10 +17,14 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/write"
+	"github.com/birdtable/go-shell/shell"
 )
 
 // scriptName is the script a start runs an agent through.
 const scriptName = "agent.sh"
+
+// folderSuffix ends the name of the folder an agent starts through.
+const folderSuffix = ".terminal"
 
 // agentText runs a program in a Superset terminal. The rest of Superset's
 // folder is linked, for what else reads it there: Superset 2.0.21 writes its
@@ -92,7 +96,9 @@ printf '%s' "$out}" | "$real"
 `
 
 // callText is superset, and paradev, on the agent's PATH: the program itself,
-// with Superset's real folder, which holds its login.
+// with Superset's real folder, which holds its login. superset is the program
+// the start found, by its full path; where that is gone, or for paradev, it is
+// the one on PATH, then the one in Superset's own folder.
 const callText = `#!/bin/sh
 # Written by skein: the program of this name, with Superset's own folder.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -107,21 +113,36 @@ set +f
 PATH=$rest
 SUPERSET_HOME_DIR=$SKEIN_SUPERSET_HOME
 export PATH SUPERSET_HOME_DIR
-exec "${0##*/}" "$@"
+name=${0##*/}
+program=
+[ "$name" != superset ] || program=FOUND
+[ -x "$program" ] || program=$(command -v "$name")
+[ -x "$program" ] || program=$SKEIN_SUPERSET_HOME/bin/$name
+if [ ! -x "$program" ]; then
+  echo "$name is not installed, or not on PATH" >&2
+  exit 127
+fi
+exec "$program" "$@"
 `
 
 // agentScript writes the folder agent starts through, and is its script.
-func (s *Launcher) agentScript(project, agent string) (string, error) {
+// program is the superset the start found, "" for none.
+func (s *Launcher) agentScript(project, agent, program string) (string, error) {
 	dir, err := s.agentFolder(project, agent)
 	if err != nil {
 		return "", err
 	}
+	found, err := shell.Quote(shell.POSIX, []string{filepath.ToSlash(program)})
+	if err != nil {
+		return "", err
+	}
+	call := strings.Replace(callText, "FOUND", found, 1)
 	script := filepath.Join(dir, scriptName)
 	for p, text := range map[string]string{
 		script: strings.Replace(agentText, "HOOKNAMES", strings.Join(hookNames(), " "), 1),
 		filepath.Join(dir, "home", "hooks", "notify.sh"): hookText,
-		filepath.Join(dir, "bin", supersetProgram):       callText,
-		filepath.Join(dir, "bin", "paradev"):             callText,
+		filepath.Join(dir, "bin", supersetProgram):       call,
+		filepath.Join(dir, "bin", "paradev"):             call,
 	} {
 		if err := writeScript(p, text); err != nil {
 			return "", err
@@ -136,7 +157,7 @@ func (s *Launcher) agentFolder(project, agent string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSuffix(p, ".json") + ".terminal", nil
+	return strings.TrimSuffix(p, ".json") + folderSuffix, nil
 }
 
 func writeScript(p, text string) error {

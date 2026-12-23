@@ -84,7 +84,6 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 		"proof-sources":  "batch,merge_group",
 		"batch-branch":   "drain-*",
 		"engine-command": `go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"`,
-		"os":             `'["macos-latest"]'`,
 	} {
 		if got := callInput(wf, key); got != want {
 			t.Errorf("release.yml's call has %s: %q, want %q", key, got, want)
@@ -115,8 +114,9 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 			t.Errorf("release.yml's install lacks %q", want)
 		}
 	}
-	if osCmd := callInput(wf, "os-command"); !strings.Contains(osCmd, "go test -count=1 -timeout 45m ./...") {
-		t.Errorf("release.yml's os-command lacks go test: the systems a drain's proof leaves out are tested at the tag:\n%s", osCmd)
+	// go test on macOS takes 23 minutes, twice what the rest of a release does: the nightly runs it
+	if strings.Contains(wf, "\n      os:") || strings.Contains(wf, "\n      os-command:") {
+		t.Error("release.yml runs go test on a system of its own: that is long-runs.yml's, every night")
 	}
 	g := readRepoFile(t, ".goreleaser.yaml")
 	for _, want := range []string{"      - -trimpath\n", "    mod_timestamp: '{{ .CommitTimestamp }}'\n", "    builds_info:\n      mtime: '{{ .CommitDate }}'\n", "    rpm:\n      buildhost: localhost\n"} {

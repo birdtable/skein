@@ -417,7 +417,7 @@ func TestSupersetsLineCarriesSkeinsEnvironment(t *testing.T) {
 	s := &Launcher{Env: func(k string) string {
 		return map[string]string{"PATH": "/a b/bin", "XDG_DATA_HOME": "/d", "HOME": "/h"}[k]
 	}}
-	got, err := s.line(spec.Command{Argv: []string{"claude", "--name", "hub"}, Env: map[string]string{"SKEIN_AGENT": "hub"}}, "")
+	got, err := s.line(t.Context(), spec.Command{Argv: []string{"claude", "--name", "hub"}, Env: map[string]string{"SKEIN_AGENT": "hub"}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +425,7 @@ func TestSupersetsLineCarriesSkeinsEnvironment(t *testing.T) {
 	if got != want {
 		t.Errorf("line:\n%s\nwant:\n%s", got, want)
 	}
-	home, _ := s.line(spec.Command{Argv: []string{"claude"}, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/c"}}, "/s/agent.sh")
+	home, _ := s.line(t.Context(), spec.Command{Argv: []string{"claude"}, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/c"}}, "/s/agent.sh")
 	if strings.Contains(home, "-u CLAUDE_CONFIG_DIR") || !strings.Contains(home, "CLAUDE_CONFIG_DIR=/c") {
 		t.Errorf("a pinned home: %s", home)
 	}

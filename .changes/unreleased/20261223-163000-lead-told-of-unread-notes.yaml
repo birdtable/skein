@@ -1,3 +1,0 @@
-body: |-
-  - Added: when an agent works and none of the notes sent to it get through, its lead is told within about a minute, once, with what to do. `skein agent` says it too.
-time: 2026-12-23T16:30:00.000000Z

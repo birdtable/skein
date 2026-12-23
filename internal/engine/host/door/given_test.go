@@ -58,8 +58,9 @@ func TestTheDoorKeepsWhatAHostWasGiven(t *testing.T) {
 	}
 }
 
-// A given put carries every agent's whole effective config, 4 to 6 KB each,
-// so /given takes a body up to givenMax: a fleet of 50 agents at 6 KB is
+// A given put carries every agent's whole effective config, 4 to 6 KB each and
+// 70 KB and more where a deny list is long, so /given takes a body up to
+// givenMax: a fleet of 50 agents at 80 KB is
 // kept whole, and a body past givenMax is refused. Every other write keeps
 // maxBody: a 65 KiB own is still refused.
 //
@@ -78,7 +79,7 @@ func TestAGivenPutOfAWholeFleetIsTakenAndOtherWritesKeepTheirCap(t *testing.T) {
 		}
 		return `{"contract":` + strconv.Itoa(spec.DoorVersion) + `,"project":"acme","machine":"box","config":[` + strings.Join(rows, ",") + `]}`
 	}
-	fleet := put(50, 6000)
+	fleet := put(50, 80_000)
 	if code, body := call(t, h, http.MethodPost, GivenPath, fleet); code != http.StatusOK {
 		t.Fatalf("a put of 50 agents' configs, %d bytes: %d %s", len(fleet), code, body)
 	}

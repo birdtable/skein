@@ -51,6 +51,11 @@ func supersetPath(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrSupersetInTest
 	}
+	return onPath(e)
+}
+
+// onPath is superset on e's PATH.
+func onPath(e environ.Env) (string, error) {
 	p, err := e.LookPath(supersetProgram, func() (string, error) { return exec.LookPath(supersetProgram) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoSuperset, err)
@@ -59,10 +64,15 @@ func supersetPath(e environ.Env) (string, error) {
 }
 
 // Exec is the Runner that runs superset, the way tmux.Exec runs tmux,
-// under SupersetTimeout.
+// under SupersetTimeout. An agent's call goes past skein's own superset on its
+// PATH (outsideWrapper).
 func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != supersetProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotSuperset)
+	}
+	ctx, err := outsideWrapper(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
 	}
 	e, err := environ.From(ctx)
 	if err != nil {

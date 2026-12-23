@@ -19,9 +19,9 @@ import (
 const GivenPath = spec.EngineGivenPath
 
 // givenMax is the most bytes a given put's body may hold: every agent's
-// whole effective config, 4 to 6 KB each, in one put, where maxBody holds
-// about a dozen. 1 MiB holds about 170 agents at 6 KB, past a machine's 50.
-const givenMax = 1 << 20
+// whole effective config in one put, 4 to 6 KB each and 70 KB and more where a
+// deny list is long. 8 MiB holds 100 agents at 80 KB, past a machine's 50.
+const givenMax = 8 << 20
 
 // givenRoutes adds the given copies' put and read to mux, the fleets k owns.
 func givenRoutes(mux *http.ServeMux, k Keeper) {

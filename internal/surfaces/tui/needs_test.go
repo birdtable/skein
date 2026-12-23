@@ -173,7 +173,7 @@ func TestFleetsUnreadSayTheCauseAndTheFix(t *testing.T) {
 		{World{Engine: EngineDown, EngineWhy: "skein engine start", Unread: "no Engine"},
 			"Shown once the Engine is up."},
 		{World{Engine: EngineUp, Unread: "the answer was cut short before its last row, so none of it was taken as read"},
-			"Couldn't read your fleets: the answer was cut short before its last row, so none of it was taken as read"},
+			"Couldn't read your fleets: the answer was cut short before its last row, so none of it was taken as read This screen tries again by itself. If it stays like this, run skein doctor."},
 	} {
 		c.w.Counted = true
 		f := uitest.Run(uitest.ModelScreen(fleetsModel(c.w)), 60, 24).Frame

@@ -15,6 +15,13 @@ const readEvery = 10 * time.Second
 // readFor is how long one reading of the world may take before it is given up.
 const readFor = 30 * time.Second
 
+// slowAfter is how long the first reading may take before the screen says that
+// it is slow and what to do: under the 10 s the list of fleets is waited for.
+const slowAfter = 5 * time.Second
+
+// slowStartMsg is slowAfter gone by since the app opened.
+type slowStartMsg struct{}
+
 // worldMsg is a world read, and whether it holds the counts.
 type worldMsg struct {
 	world  World
@@ -40,9 +47,10 @@ func (m *Model) read(counts bool) tea.Cmd {
 
 // Init asks the terminal for its ground, so the look draws each role's half for
 // it, and reads the fleets and the Engine at once, and what happened in the fleet
-// it opens on.
+// it opens on. The frame is drawn meanwhile.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(tea.RequestBackgroundColor, m.read(false), m.readSince())
+	slow := tea.Tick(slowAfter, func(time.Time) tea.Msg { return slowStartMsg{} })
+	return tea.Batch(tea.RequestBackgroundColor, m.read(false), m.readSince(), slow)
 }
 
 // Update takes the terminal's size and ground, the world as read, an error for
@@ -68,6 +76,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
+// sawWorld takes a world read, then reads the counts where it came without
+// them, or the next world in a while, and the fleets' warnings beside it.
+func (m *Model) sawWorld(msg worldMsg) tea.Cmd {
+	m.see(msg.world)
+	if !msg.counts {
+		return tea.Batch(m.read(true), m.readWarnings())
+	}
+	return tea.Batch(tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} }), m.readWarnings())
+}
+
 // update is Update on the screen on show.
 func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
@@ -76,11 +94,11 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.BackgroundColorMsg:
 		m.look.Dark = msg.IsDark()
 	case worldMsg:
-		m.see(msg.world)
-		if !msg.counts {
-			return m.read(true)
-		}
-		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
+		return m.sawWorld(msg)
+	case slowStartMsg:
+		m.slow = !m.seen
+	case warnedMsg:
+		return m.sawWarnings(msg)
 	case readMsg:
 		if m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
 			return tea.Batch(m.read(true), m.readRoster())

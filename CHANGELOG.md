@@ -9,13 +9,33 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.6.2 (23 December 2026)
+
+Mends for v0.6.1. With long lists of deny rules v0.6.1 is slow, and an agent whose settings are very long does not start with it. If that is your fleet, this is the version to have.
+
+Install `skein` and `skein-engine` together, then run `skein engine restart`. From this version on that also works while the Engine of another release still runs.
+
+Coming from 0.5 or older, read "Before you update" in [v0.6.0's notes](https://github.com/birdtable/skein/blob/v0.6.2/.changes/v0.6.0.md) first: commands have new names, a command acts when you type it, and you need a backup made with the version you have.
+
+- Fixed: on Windows, each agent's session held three idle shells that nothing used. New sessions start with psmux's spare shells off.
+- In the app, ↵ on an agent that `/` finds opens that agent's own screen, whatever it is doing, and the bottom line names the command that shows it. ↵ on a row under Needs you on Fleets opens the agent's screen too. Where the app does not find the agent in its fleet's roster, ↵ opens the fleet with that same row selected.
+- Fixed: `skein engine stop --pause-first` could exit 1 after 10 seconds, saying a process still held the Engine's lock, though the Engine was ending: it did not wait for a fleet it had just let go whose loop was slow to end. It now says whose loop it waits for, and waits.
+- Fixed: on a loaded computer an agent could start with no brief and get none of its notes until its turn ended. The hook that gives both was cut off at 10 seconds, of which one git read could take 8. It now has 20.
+- Added: when an agent works and none of the notes sent to it get through, its lead is told within about a minute, once, with what to do. `skein agent` says it too.
+- Fixed: after an upgrade, `skein engine restart` and `skein engine stop` work on an Engine of another release that still runs. They were refused with `door mismatch`, in the words that named `skein engine restart` as the way out, so the only way on was to end the process by hand. A restart ends the old Engine, starts the new one, touches no agent and says both releases. `skein engine stop` over another release's Engine is refused while an agent runs, and with `--pause-first` or `--with-agents`, and says to restart first.
+- Fixed: an agent the Engine started could not find Superset, so its note to a sleeping agent was posted and the wake failed. Such an agent now starts with its fleet's PATH. Agents that already run can wake others with this version, with no restart.
+- Fixed: `skein` on its own draws its screen at once and prints nothing before it. It used to print a banner and wait until every fleet and its settings warnings were read, so a slow Engine left an old-looking, empty terminal.
+- Fixed: the app says that it's reading your fleets, and after 5 seconds that it's slow and what to do. A list that can't be read now says to run `skein doctor`.
+- Fixed: a fleet with many deny rules made skein slow and kept the Engine at several cores. skein worked out what each rule denies under the 0.6 names for every agent, and again at every tool call it guards. It now does so once for each rule, and what each rule denies is the same.
+- Fixed: `skein fleet check` no longer says that a deny rule without `skein` in it, such as `Bash(*; prune *)`, "names what 0.6 renamed".
+- Fixed: an agent with a long deny list, more than about 64 KB of settings, could not be started: `skein agent start` failed with `recording its config: ... http: request body too large`. A config may now be 8 MB, and one past that is refused with its size, the limit and what to shorten. A fleet's configs together could pass 1 MB, which stopped the Engine from keeping any of them; they may be 8 MB too.
 ## v0.6.1 (23 December 2026)
 
 This is the first 0.6 to download, and it holds all of v0.6.0. v0.6.0 has a tag and was never published, since its release run was red on macOS. What it changed is new here too: [its own notes](https://github.com/birdtable/skein/blob/v0.6.0/.changes/v0.6.0.md) say it line by line, and the list below is what came after it.
 
 Coming from 0.5 or older, read "Before you update" in v0.6.0's notes first: commands have new names, a command acts when you type it, and you need a backup made with the version you have.
 
-skein and skein-engine speak door 50, as v0.6.0 does: install both together, then restart the Engine.
+skein and skein-engine speak door 50, as v0.6.0 does: install both together. While a 0.5 Engine runs, stop it with the skein you have, before you replace anything: `skein engine stop --apply`, then put `skein` and `skein-engine` in place, both, then `skein engine start`. Your agents stay open, and their tool calls are refused in between. Corrected on 23 December 2026: this said to restart the Engine after the swap, which fails here on an older Engine. v0.6.2 mends it.
 
 - Changed: in a session skein started, a Bash or Monitor command that skein can't read is refused before it runs, and the refusal says how to write it: every quote and bracket closed, each here-document with a command and a line of its own and no quote after it, lines ended with LF alone, and no control escape in `$'...'`.
 - `skein agent start` says what came of the agent when the Engine got to it first: that it is already running, or that it is queued and why. Before, it could end with "the Engine applied it" alone.
@@ -35,7 +55,7 @@ Windows is still a preview, and WSL is the tested way there. Tested with Claude 
 - **Before you update.** 0.6 renames skein's commands and a command now acts when you type it. Read this part first.
 
   - **Make a backup, with the version you have:** `skein backup --to <folder> --apply` (from 0.6 on, `skein data backup`). 0.6 raises the version of each fleet's database, and an older skein-engine does not start on it. Without the backup you can't go back.
-  - **Install skein and skein-engine together, then restart the Engine** (`skein engine restart`). They speak door 50, and two different releases refuse each other.
+  - **Install skein and skein-engine together. While a 0.5 Engine runs, stop it with the skein you have, before you replace anything: `skein engine stop --apply`, then put `skein` and `skein-engine` in place, both, then `skein engine start`. Your agents stay open, and their tool calls are refused in between.** They speak door 50, and two different releases refuse each other. Corrected on 23 December 2026: this said to run `skein engine restart` after the swap, which 0.6.0 and 0.6.1 can't do to an older Engine. From v0.6.2 on they can.
   - **Old command names are refused.** `skein up` is now `skein fleet start`, `skein status` is `skein agent`, `skein send` is `skein agent send` and `skein park` is `skein agent pause`. The app opens with bare `skein`. `--project` is `--fleet`. An old name runs nothing, exit 2, and names the new one. Change your cards, skills, scripts and cron lines: `skein fleet check` lists what a fleet's own files still type.
   - **`skein down` became `skein fleet stop`, which stands every agent down.** `down` stopped none. Look for it in scripts before one runs.
   - **A command acts without `--apply`.** To see what it would do, type `--dry-run` (`-n`). A line you kept as a preview because it lacked `--apply` now acts. In an agent's session a command still needs one of the two, until v0.7.

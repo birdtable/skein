@@ -41,6 +41,12 @@ func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 	return door
 }
 
+// unitHere has the login service's unit be the fake's, whatever system this is.
+func unitHere(t *testing.T) {
+	t.Helper()
+	swap(t, &launchdHere, true)
+}
+
 // What each line typed does to the Engine's program: engine stop sends it
 // one stop; engine restart one stop, then starts its unit; start, stop of
 // an agent and stop --all neither stop it nor touch the unit of one that
@@ -52,7 +58,7 @@ func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 // takes the Engine from every fleet on the machine.
 func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
 	p := newProject(t, asleepRoster)
-	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+	unitHere(t)
 	d := envDirs(t)
 	if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
 		t.Fatal(err)
@@ -122,7 +128,7 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 	p.fake.Hold("acme", "builder")
 	p.session(t, map[string]string{"builder": "idle"})
 	noGates(t)
-	swap(t, &launchdHere, true)  // the unit is the fake's, whatever system this is
+	unitHere(t)
 	for _, c := range []struct { //nolint:paralleltest // serial, as the test
 		name  string
 		again bool
