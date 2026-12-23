@@ -65,22 +65,35 @@ func (w World) waited(n Need) string {
 	return age(w.At.Sub(*n.Since))
 }
 
-// needLines is needs as rows: who, how long each has waited, and why, last,
-// so only the reason is cut where a row does not fit.
-func (w World) needLines(needs []Need, inFleet bool) []string {
-	who, waited := 0, 0
+// needLines is needs as rows of width cells: who, why, and how long each has
+// waited, last, unless its reason says that. Only the reason is cut where a row
+// does not fit.
+func (w World) needLines(needs []Need, inFleet bool, width int) []string {
+	const gap = "   "
+	who, why, waited := 0, 0, 0
 	for _, n := range needs {
-		who, waited = max(who, ansi.StringWidth(n.who(inFleet))), max(waited, ansi.StringWidth(w.waited(n)))
+		who, why = max(who, ansi.StringWidth(n.who(inFleet))), max(why, ansi.StringWidth(n.Reason))
+		waited = max(waited, ansi.StringWidth(w.waitedApart(n)))
 	}
+	room := width - who - len(gap)
+	if waited > 0 {
+		room -= waited + len(gap)
+	}
+	why = max(min(why, room), 1)
 	out := make([]string, 0, len(needs))
 	for _, n := range needs {
-		line := padTo(n.who(inFleet), who) + "   "
-		if waited > 0 {
-			line += padTo(w.waited(n), waited) + "   "
-		}
-		out = append(out, line+n.Reason)
+		line := padTo(n.who(inFleet), who) + gap + padTo(ansi.Truncate(n.Reason, why, "…"), why) + gap + w.waitedApart(n)
+		out = append(out, strings.TrimRight(line, " "))
 	}
 	return out
+}
+
+// waitedApart is how long n has waited, "" where its reason says so itself.
+func (w World) waitedApart(n Need) string {
+	if s := w.waited(n); !strings.Contains(n.Reason, s) {
+		return s
+	}
+	return ""
 }
 
 // padTo is s with blanks after it to width cells.

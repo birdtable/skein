@@ -28,7 +28,7 @@ func TestFleetsEndsOnTheNewFleetRow(t *testing.T) {
 		t.Errorf("↵ on it opens %v:\n%s", m.Screen(), m.View())
 	}
 	none := uitest.Run(uitest.ModelScreen(model(World{Counted: true}).Making(&fakeMaker{dir: "/src/shop"})), 80, 24).Frame
-	has(t, none, "skein knows no fleet yet.", "▌› + New fleet …", "+ Add a fleet …   one that already has a skein.toml", "↵  open")
+	has(t, none, "No fleets on this computer yet.", "▌› New fleet …", "Add a fleet …               one that already has a skein.toml", "↵  open")
 	for name, m := range map[string]*Model{
 		"an app that makes none": model(fourFleets()),
 		"fleets unread":          model(World{Counted: true, Unread: "the disk said no"}).Making(&fakeMaker{dir: "/src/shop"}),

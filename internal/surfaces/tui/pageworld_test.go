@@ -16,7 +16,7 @@ import (
 // four fleets, acme this folder's. Each frame's test changes only what is its
 // own.
 func pageWorld() World {
-	return World{Version: "v0.5", Engine: EngineUp, Counted: true, At: time.Date(2026, 12, 10, 12, 30, 0, 0, time.Local), Fleets: []Fleet{
+	return World{Version: "v0.5", Engine: EngineUp, Counted: true, Computer: Computer{Account: "work at 10%", Disk: "664 GiB free"}, At: time.Date(2026, 12, 10, 12, 30, 0, 0, time.Local), Fleets: []Fleet{
 		{Name: "acme", Dir: "~/src/acme", Here: true, Agents: 28, Off: 28, Read: true},
 		{Name: "shop", Dir: "~/src/shop", Agents: 30, Off: 30, Read: true},
 		{Name: "tidy", Dir: "~/src/tidy", Agents: 43, Off: 43, Read: true},

@@ -42,6 +42,8 @@ func (m *Model) typed() string {
 		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
+	case m.screen == ScreenCommands:
+		return "skein help"
 	case m.screen == ScreenFleets:
 		return "skein " + names.Fleet // it prints what the screen lists
 	case m.screen == ScreenMac:
@@ -122,6 +124,8 @@ func (m *Model) barKeys() []widgets.Key {
 		}
 	case m.screen == ScreenMac:
 		out = append(out, m.macKeys()...)
+	case m.screen == ScreenCommands:
+		out = append(out, widgets.Key{Cap: capEsc, Words: wordFleets}, widgets.Key{Cap: "↑↓", Words: wordMove})
 	case m.screen == ScreenStop:
 		out = append(out, m.stopKeys()...)
 		if m.stop.typing {

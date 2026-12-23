@@ -36,6 +36,7 @@ const (
 	ScreenStop
 	ScreenAgents
 	ScreenAgent
+	ScreenCommands
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -77,6 +78,8 @@ type Model struct {
 	macSlow         map[string]slowRead // what each page read for itself, by its name
 	macPick         string              // what is chosen on that page, "" for its first
 	macOpening      int                 // counts the times This computer was opened
+	commands        []Command           // what skein does when typed, as Every command lists it
+	commandsTop     int                 // how many of its rows are scrolled past
 	rosterSrc       RosterSource
 	roster          Roster      // the fleet of the Start and Agents screens, as read
 	agents          treeView    // what is selected and folded on the Agents screen
@@ -192,7 +195,7 @@ func (m *Model) on() string {
 	switch m.screen {
 	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents, ScreenAgent:
 		return m.fleet
-	case ScreenMac, ScreenNewFleet, ScreenStop:
+	case ScreenMac, ScreenNewFleet, ScreenStop, ScreenCommands:
 		return ""
 	case ScreenFleets:
 	}
@@ -315,6 +318,9 @@ func (m *Model) screenScopes() []keys.Scope {
 	}
 	if m.screen == ScreenMac {
 		return m.macScopes()
+	}
+	if m.screen == ScreenCommands {
+		return []keys.Scope{keys.Fleet, keys.Rows, keys.All}
 	}
 	out := []keys.Scope{keys.Fleets, keys.All}
 	if len(m.world.Fleets) > 0 { // with none, Fleets is the one tab

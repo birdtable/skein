@@ -11,7 +11,7 @@ import (
 // The Engine's start, the needs and the actions are its rows that select.
 func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	var needs, about []widgets.PanelRow
-	lines := m.world.needLines(m.world.needsOf(f.Name), true)
+	lines := m.world.needLines(m.world.needsOf(f.Name), true, m.width-6)
 	if len(lines) > 0 {
 		needs = append(needs, widgets.PanelRow{Text: needsHead, Head: true})
 	}

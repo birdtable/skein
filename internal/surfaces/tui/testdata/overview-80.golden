@@ -2,8 +2,8 @@
   Fleets  │ [acme] 2   shop  1  +2
 ╭─ Overview ────────────────────────────────────────── 6 running (2 need you) ─╮
 │ Needs you                                                                    │
-│▌› hub         31 min   waiting on a permission prompt                        │
-│   builder-2            its tests job has stalled                             │
+│▌› hub         waiting on a permission prompt   31 min                        │
+│   builder-2   its tests job has stalled                                      │
 │                                                                              │
 │   ~/src/acme                                                                 │
 │                                                                              │

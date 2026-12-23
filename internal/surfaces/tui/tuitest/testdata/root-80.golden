@@ -1,15 +1,15 @@
  :● skein
  [Fleets]
 ╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
-│   A fleet is all the coding agents one skein.toml lists.                     │
+│ No fleets on this computer yet.                                              │
 │                                                                              │
-│ All fleets                                                                   │
-│   skein knows no fleet yet. skein fleet init makes one.                      │
+│ A fleet is a team of Claude Code agents written down in one skein.toml:      │
+│ who they are, what they work on, who leads whom.                             │
 │                                                                              │
+│ skein fleet init makes one.                                                  │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│ Something else                                                               │
+│▌› This computer …                                                            │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  /  find   q  quit                                               $ skein fleet
+  ↑↓  move   ↵  open   /  find   q  quit                          $ skein fleet

@@ -101,7 +101,7 @@ func TestEveryFrameIsHeld(t *testing.T) {
 			}
 			continue
 		}
-		got, err := os.ReadFile(at) //nolint:gosec // a golden of this repo, found above
+		got, err := os.ReadFile(at)
 		if err != nil {
 			t.Fatal(err)
 		}

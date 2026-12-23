@@ -132,7 +132,7 @@ func TestTheEngineAndUnreadCounts(t *testing.T) {
 	for _, counted := range []bool{false, true} {
 		w.Counted = counted
 		s := uitest.ModelScreen(fleetsModel(w))
-		if f := uitest.Run(s, 62, 24).Frame; !strings.Contains(f, "broken   unread: skein.toml line 3 doesn't read ") || strings.Contains(f, "0 agents") {
+		if f := uitest.Run(s, 62, 24).Frame; !strings.Contains(f, "broken       unread: skein.toml line 3 doesn't read ") || strings.Contains(f, "0 agents") {
 			t.Errorf("counts %v: a fleet whose roster was not read counts its agents, or its reason is cut:\n%s", counted, f)
 		}
 		if f := uitest.Run(s, 120, 24, "enter").Frame; !strings.Contains(f, "/home/me/src/broken/skein.toml:3: cap: a string given for an integer") {

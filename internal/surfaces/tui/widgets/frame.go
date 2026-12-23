@@ -130,6 +130,7 @@ type PanelRow struct {
 	Head bool
 	Dim  bool
 	Attn bool // drawn in the attention colour: something is new
+	Says bool // a sentence of the screen's own, not a row: it starts where a head does
 }
 
 // A Rim is what a panel's edges say: its title and, muted on the right, Edge
@@ -168,6 +169,10 @@ func Panel(l Look, rim Rim, rows []PanelRow, width, height int) []string {
 // panelRow is r drawn inside a panel of inner cells.
 func panelRow(l Look, r PanelRow, inner int) string {
 	switch {
+	case r.Says && r.Dim:
+		return l.style(ui.ToneMuted).Render(ansi.Truncate(" "+r.Text, inner, "…"))
+	case r.Says:
+		return ansi.Truncate(" "+r.Text, inner, "…")
 	case r.Sel:
 		return l.style(ui.ToneAction).Bold(true).Render(ansi.Truncate("▌› "+r.Text, inner, "…"))
 	case r.Head:

@@ -1,19 +1,19 @@
  :● skein  v0.5.0
  [Fleets] │  acme  2   shop  1  +2
-╭─ Fleets ─────────────────────────────────────────── 10 running (3 need you) ─╮
-│   A fleet is all the coding agents one skein.toml lists.                     │
+╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
+│ Needs you, every fleet                                                       │
+│▌› acme/hub         waiting on a permission prompt   31 min                   │
+│   shop/lead        waiting on an answer             11 min                   │
+│   acme/builder-2   its tests job has stalled                                 │
 │                                                                              │
-│ Needs you                                                                    │
-│▌› acme/hub         31 min   waiting on a permission prompt                   │
-│   shop/lead        11 min   waiting on an answer                             │
-│   acme/builder-2            its tests job has stalled                        │
+│ Fleets                                                                       │
+│   acme         28 agents    6 running (2 need you)   ← this folder           │
+│   shop         12 agents    4 running (1 needs you)                          │
+│   tidy         3 agents     nothing running                                  │
+│   docs         1 agent      nothing running                                  │
 │                                                                              │
-│ All fleets                                                                   │
-│   acme   28 agents    6 running (2 need you)   ← this folder                 │
-│   shop   12 agents    4 running (1 needs you)                                │
-│   tidy   3 agents     nothing running                                        │
-│   docs   1 agent      nothing running                                        │
-│                                                                              │
+│ Something else                                                               │
+│   This computer …   Engine up                                                │
 │                                                                              │
 │                                                                              │
 │                                                                              │

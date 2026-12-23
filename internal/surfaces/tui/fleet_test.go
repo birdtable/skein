@@ -30,7 +30,7 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 	if !strings.HasPrefix(lines[2], "╭─ Overview ─") || !strings.Contains(lines[2], "6 running (2 need you)") {
 		t.Errorf("the panel is not acme's, with what runs on its edge: %q", lines[2])
 	}
-	if got, want := rowsUnder(frame, "Needs you", 2), "hub 31 min waiting on a permission prompt\nbuilder-2 its tests job has stalled"; got != want || !strings.Contains(frame, "~/src/acme") {
+	if got, want := rowsUnder(frame, "Needs you", 2), "hub waiting on a permission prompt 31 min\nbuilder-2 its tests job has stalled"; got != want || !strings.Contains(frame, "~/src/acme") {
 		t.Errorf("the overview does not say who in acme needs you, oldest first, and where it is:\n%s", frame)
 	}
 	if f := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24, "down").Frame; !strings.Contains(frame, "▌› hub") || !strings.Contains(f, "▌› builder-2") {

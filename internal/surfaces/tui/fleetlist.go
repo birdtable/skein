@@ -7,12 +7,32 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// fleetRows is the Fleets screen: a row each fleet skein knows, the selected
-// one marked, or why there are none.
+// fleetRows is the Fleets screen: what needs you, a row each fleet skein knows,
+// or why there are none, and what else there is.
 func (m *Model) fleetRows() []widgets.PanelRow {
+	rows := m.listRows()
+	if more := m.elsePanel(); len(more) > 0 {
+		rows = append(append(rows, widgets.PanelRow{}), more...)
+	}
+	return rows
+}
+
+// noneYet is whether skein knows no fleet and none is about to be listed.
+func (m *Model) noneYet() bool {
+	return len(m.world.Fleets) == 0 && m.world.Unread == "" && (m.world.Counted || m.src == nil) && len(m.madeRows()) == 0
+}
+
+// fresh is whether Fleets says what a fleet is: until the person has moved on,
+// and never over what needs them, the Engine among it.
+func (m *Model) fresh() bool {
+	return !m.told && len(m.world.Needs) == 0 && m.engineRow() == 0 && !m.noneYet()
+}
+
+// listRows is Fleets without what else there is.
+func (m *Model) listRows() []widgets.PanelRow {
 	var rows []widgets.PanelRow
-	if !m.told {
-		rows = append(append(rows, m.wrap("A fleet is all the coding agents one skein.toml lists.", true)...), widgets.PanelRow{})
+	if m.fresh() {
+		rows = append(append(rows, m.says("A fleet is the team of Claude Code agents one skein.toml names.", true)...), widgets.PanelRow{})
 	}
 	if l := m.leftRows(); len(l) > 0 {
 		rows = append(append(rows, l...), widgets.PanelRow{})
@@ -20,35 +40,33 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	if e := m.engineRows(m.sel == 0); len(e) > 0 {
 		rows = append(append(rows, e...), widgets.PanelRow{})
 	}
+	if m.noneYet() {
+		return append(rows, m.noneRows()...)
+	}
 	rows = append(rows, m.needRows()...)
-	rows = append(rows, widgets.PanelRow{Text: "All fleets", Head: true})
+	rows = append(rows, widgets.PanelRow{Text: fleetsTab, Head: true})
 	switch {
 	case m.unreadForEngine():
-		return append(rows, widgets.PanelRow{Text: "Shown once the Engine is up.", Dim: true})
+		return append(rows, widgets.PanelRow{Text: "Shown once the Engine is up.", Dim: true, Says: true})
 	case m.world.Unread != "":
 		for _, l := range m.world.unreadWords() {
-			rows = append(rows, m.wrap(l, false)...)
+			rows = append(rows, m.says(l, false)...)
 		}
 		return rows
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
-		rows = append(rows, widgets.PanelRow{Text: "reading your fleets…", Dim: true})
+		rows = append(rows, widgets.PanelRow{Text: "reading your fleets…", Dim: true, Says: true})
 		if m.slow {
-			rows = append(rows, m.wrap("This takes longer than it should: the Engine may be busy. If it stays like this, press q and run skein doctor.", false)...)
+			rows = append(rows, m.says("This takes longer than it should: the Engine may be busy. If it stays like this, press q and run skein doctor.", false)...)
 		}
 		return rows
 	case len(m.world.Fleets) == 0 && len(m.madeRows()) > 0:
-		rows = append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true})
+		rows = append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true, Says: true})
 		if m.offersNew() {
 			rows = append(rows, m.newRows()...)
 		}
 		return rows
-	case len(m.world.Fleets) == 0:
-		if m.offersNew() {
-			return append(append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}), m.newRows()...)
-		}
-		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein fleet init makes one.", Dim: true})
 	}
-	width := 0
+	width := 10 // a short name's column, so the next stands clear of it
 	for _, f := range m.world.Fleets {
 		width = max(width, ansi.StringWidth(f.Name))
 	}
@@ -70,7 +88,7 @@ func (m *Model) unreadForEngine() bool { return m.world.Unread != "" && m.engine
 // does, or that nobody could tell. Until the counts come, and while the
 // Engine's row says why nothing was read, it is the fleets to set up alone.
 func (m *Model) needRows() []widgets.PanelRow {
-	rows, made := []widgets.PanelRow{{Text: needsHead, Head: true}}, m.madeRows()
+	rows, made := []widgets.PanelRow{{Text: needsHead + ", every fleet", Head: true}}, m.madeRows()
 	if !m.world.Counted && m.world.Unread == "" || m.unreadForEngine() {
 		if len(made) == 0 {
 			return nil
@@ -78,9 +96,9 @@ func (m *Model) needRows() []widgets.PanelRow {
 		return append(append(rows, made...), widgets.PanelRow{})
 	}
 	if says := m.world.noNeeds(); len(m.world.Needs) == 0 && (len(made) == 0 || says != noNeed) {
-		rows = append(rows, m.wrap(says, true)...)
+		rows = append(rows, m.says(says, true)...)
 	}
-	for i, l := range m.world.needLines(m.world.Needs, false) {
+	for i, l := range m.world.needLines(m.world.Needs, false, m.width-6) {
 		rows = append(rows, widgets.PanelRow{Text: l, Sel: m.engineRow()+i == m.sel})
 	}
 	return append(append(rows, made...), widgets.PanelRow{})
@@ -107,11 +125,35 @@ func (m *Model) fleetsKeys(find widgets.Key) []widgets.Key {
 	return out
 }
 
-// newRows is the row that makes a new fleet, and the one that adds a fleet
-// whose skein.toml is there already.
+// newRows is the row that makes a new fleet, and with no fleet listed the one
+// that adds a fleet whose skein.toml is there already.
 func (m *Model) newRows() []widgets.PanelRow {
-	return []widgets.PanelRow{
-		{Text: "+ New fleet …", Sel: m.onNew()},
-		{Text: "+ Add a fleet …   one that already has a skein.toml", Sel: m.onAdd()},
+	rows := []widgets.PanelRow{{Text: "+ New fleet …", Sel: m.onNew()}}
+	if m.offersAdd() {
+		rows = append(rows, widgets.PanelRow{Text: "+ Add a fleet …   one that already has a skein.toml", Sel: m.onAdd()})
 	}
+	return rows
+}
+
+// noneRows is Fleets where skein knows no fleet: what one is, and how to get
+// the first.
+func (m *Model) noneRows() []widgets.PanelRow {
+	rows := append(m.says("No fleets on this computer yet.", false), widgets.PanelRow{})
+	rows = append(rows, m.says("A fleet is a team of Claude Code agents written down in one skein.toml: who they are, what they work on, who leads whom.", false)...)
+	rows = append(rows, widgets.PanelRow{})
+	if !m.offersNew() {
+		return append(rows, m.says("skein fleet init makes one.", true)...)
+	}
+	return append(rows,
+		widgets.PanelRow{Text: "New fleet …                 start one in a folder of yours", Sel: m.onNew()},
+		widgets.PanelRow{Text: "Add a fleet …               one that already has a skein.toml", Sel: m.onAdd()})
+}
+
+// says is text as the screen's own words, over as many rows as it takes.
+func (m *Model) says(text string, dim bool) []widgets.PanelRow {
+	rows := m.wrap(text, dim)
+	for i := range rows {
+		rows[i].Says = true
+	}
+	return rows
 }

@@ -38,12 +38,15 @@ func (m *Model) View() string {
 		widgets.Brand(m.look, m.world.Version, engine, fix, !m.world.atRest(), m.width),
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
-	title, edge, rows := fleetsTab, m.world.total(), m.fleetRows()
+	title, edge, rows := fleetsTab, "", m.fleetRows()
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
 		title, edge, rows = "Overview", m.world.edge(f), m.fleetOverview(f)
 	}
 	if m.screen == ScreenMac {
 		title, edge, rows = m.macPanel()
+	}
+	if m.screen == ScreenCommands {
+		title, rows = commandsTitle, m.commandRows()
 	}
 	if m.screen == ScreenStop {
 		title, edge = m.stopTitle()

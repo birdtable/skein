@@ -7,10 +7,12 @@ package tui
 type pick struct {
 	need, fleet int
 	makes, adds bool
+	at          string // the row of Something else it is, "" for any other
 }
 
 // picks is Fleets' rows that select, in order: the Engine's start while it is
-// down, what needs you, the fleets, then the new fleet and the one to add.
+// down, what needs you, the fleets, the new fleet, the one to add, and what else
+// there is.
 func (m *Model) picks() []pick {
 	out := make([]pick, 0, 1+len(m.world.Needs)+len(m.world.Fleets))
 	if m.engineRow() == 1 {
@@ -23,7 +25,13 @@ func (m *Model) picks() []pick {
 		out = append(out, pick{need: -1, fleet: i})
 	}
 	if m.offersNew() {
-		out = append(out, pick{need: -1, fleet: -1, makes: true}, pick{need: -1, fleet: -1, adds: true})
+		out = append(out, pick{need: -1, fleet: -1, makes: true})
+	}
+	if m.offersAdd() {
+		out = append(out, pick{need: -1, fleet: -1, adds: true})
+	}
+	for _, r := range m.elseRows() {
+		out = append(out, pick{need: -1, fleet: -1, at: r.name})
 	}
 	return out
 }
@@ -33,6 +41,10 @@ func (m *Model) picks() []pick {
 func (m *Model) offersNew() bool {
 	return m.maker != nil && m.world.Unread == "" && (len(m.world.Fleets) > 0 || m.world.Counted || m.src == nil)
 }
+
+// offersAdd is whether Fleets has the row that adds a fleet whose skein.toml is
+// there already: where it lists none.
+func (m *Model) offersAdd() bool { return m.offersNew() && len(m.world.Fleets) == 0 }
 
 // onNew is whether that row is selected.
 func (m *Model) onNew() bool {
@@ -57,6 +69,8 @@ func (m *Model) keyOf(p pick) string {
 		return "new"
 	case p.adds:
 		return "add"
+	case p.at != "":
+		return "else " + p.at
 	}
 	return "engine"
 }

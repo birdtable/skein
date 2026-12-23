@@ -49,6 +49,8 @@ type World struct {
 	// when it was read, which each need's age is counted to.
 	Needs []Need
 	At    time.Time
+	// Computer is what Fleets says of the machine in one row.
+	Computer Computer
 }
 
 // unreadWords is why the fleets could not be read and what to do about it: the
@@ -215,11 +217,18 @@ func (w World) fleetLine(f Fleet, width int) string {
 	if f.Agents > 0 || f.Why == "" {
 		line += padTo(agents, 10) + "   "
 	}
-	line += w.running(f)
+	line += w.glance(f)
 	if f.Here {
 		line += "   ← this folder"
 	}
 	return line
+}
+
+// glance is what runs in f for a list of fleets, which leaves out what waits and
+// what is off: its own screen says those.
+func (w World) glance(f Fleet) string {
+	f.Queued, f.Off = 0, 0
+	return w.running(f)
 }
 
 // find is the fleet named name.

@@ -239,6 +239,8 @@ func (m *Model) move(a keys.Action) {
 		}
 	case ScreenStop:
 		m.stop.sel = keys.Selection{Row: m.stop.sel}.Move(a, m.stopRows(), 1).Row
+	case ScreenCommands:
+		m.moveCommands(a)
 	case ScreenNewFleet:
 	}
 }
@@ -277,7 +279,7 @@ func (m *Model) open() tea.Cmd {
 		return m.chooseStop()
 	case ScreenMac:
 		return m.openOnMac()
-	case ScreenNewFleet:
+	case ScreenNewFleet, ScreenCommands:
 	}
 	return nil
 }
@@ -293,6 +295,10 @@ func (m *Model) openOnFleets() tea.Cmd {
 	}
 	if m.onAdd() {
 		m.openAddFleet()
+		return nil
+	}
+	if m.onCommands() {
+		m.screen, m.commandsTop = ScreenCommands, 0
 		return nil
 	}
 	if n, ok := m.needPicked(); ok && m.hasScreen(n) {
