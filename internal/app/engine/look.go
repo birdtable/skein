@@ -9,25 +9,69 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // DownLine is what skein engine prints, alone, where the Engine does not run.
 const DownLine = "The Engine isn't running. Start it: skein engine start"
 
-// FleetLook is one fleet in `skein engine --json`: LastRoundS is how many
-// seconds ago its last round finished, nil where none is read.
+// FleetLook is one fleet in `skein engine --json`: its agents as
+// contract.Tally counts them, nil where they were not read, with why in
+// Unread. LastRoundS is how many seconds ago its last round finished, nil
+// where none is read. QueueStoppedAt is when its worker was no longer started,
+// after it ended Ends times, so nothing queued there starts.
 type FleetLook struct {
-	Name       string `json:"name"`
-	Kept       bool   `json:"kept"`
-	LastRoundS *int   `json:"last_round_s"`
-	BusyS      *int   `json:"busy_s"`
-	BusyWith   string `json:"busy_with,omitempty"`
-	Since      string `json:"since,omitempty"`
-	Ends       int    `json:"ends,omitempty"`
-	LastUseS   *int   `json:"last_use_s"`
-	UsedBy     string `json:"used_by,omitempty"`
+	Name           string `json:"name"`
+	Running        *int   `json:"running"`
+	Queued         *int   `json:"queued"`
+	Off            *int   `json:"off"`
+	Down           *int   `json:"down"`
+	UnreadAgents   *int   `json:"unread_agents"`
+	NeedsYou       *int   `json:"needs_you"`
+	Unread         string `json:"unread,omitempty"`
+	QueueStoppedAt string `json:"queue_stopped_at,omitempty"`
+	Ends           int    `json:"ends,omitempty"`
+	LastRoundS     *int   `json:"last_round_s"`
+	BusyS          *int   `json:"busy_s"`
+	BusyWith       string `json:"busy_with,omitempty"`
+	LastUseS       *int   `json:"last_use_s"`
+	UsedBy         string `json:"used_by,omitempty"`
+
+	line string
+}
+
+// Says is f's count line, and what stopped its queue where it did.
+func (f FleetLook) Says() string {
+	s := f.line
+	switch {
+	case f.Unread != "":
+		s = "unread: " + f.Unread
+	case s == "":
+		s = keyUnread
+	}
+	if f.QueueStoppedAt != "" {
+		at, err := time.Parse(time.RFC3339, f.QueueStoppedAt)
+		if err == nil {
+			s += fmt.Sprintf(" · its queue stopped at %s, after its worker ended %d times (see engine.log)", at.Local().Format("15:04"), f.Ends)
+		}
+	}
+	return s
+}
+
+// Count fills each fleet's counts with read's, the fleet whose agents it
+// could not read saying why, never 0 (R5).
+func (o *Looked) Count(read func(fleet string) (contract.Count, error)) {
+	for i := range o.Fleets {
+		f := &o.Fleets[i]
+		c, err := read(f.Name)
+		if err != nil {
+			f.Unread = err.Error()
+			continue
+		}
+		f.Running, f.Queued, f.Off, f.Down, f.UnreadAgents, f.NeedsYou = &c.Running, &c.Queued, &c.Off, &c.Down, &c.Unread, &c.NeedsYou
+		f.line = c.Line()
+	}
 }
 
 // JobLook is one background job in `skein engine --json`: seconds and
@@ -111,7 +155,7 @@ type Looked struct {
 // Run is the Engine's own run, as it answered.
 func (l Looked) Run() spec.EngineOwnRun { return l.run }
 
-// Look reads the Engine's own run and its fleets' keeping state. A socket
+// Look reads the Engine's own run and its fleets, uncounted (Count). A socket
 // that does not answer is spec.ErrEngineDown; a fleets' read that fails is
 // said in Unread and leaves the rest.
 func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looked, error) {
@@ -148,7 +192,10 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 		out.Waiting = append(out.Waiting, WaitLook{What: w.What, Count: w.Count, Since: w.Since.UTC().Format(time.RFC3339)})
 	}
 	for _, k := range out.keep {
-		f := FleetLook{Name: k.Fleet, Kept: k.State == spec.KeepingKept, Since: k.Since.UTC().Format(time.RFC3339), Ends: k.Ends}
+		f := FleetLook{Name: k.Fleet}
+		if k.State == spec.KeepingHeld {
+			f.QueueStoppedAt, f.Ends = k.Since.UTC().Format(time.RFC3339), k.Ends
+		}
 		if k.LastRound != nil {
 			s := int(out.now.Sub(*k.LastRound).Seconds())
 			f.LastRoundS = &s
@@ -167,15 +214,15 @@ func IsDown(err error) bool { return errors.Is(err, spec.ErrEngineDown) }
 
 // Lines is the plain-words block.
 func (o Looked) Lines() []string {
-	ls := []string{fmt.Sprintf("The Engine is running, since %s · answered in %d ms", o.run.StartedAt.Local().Format("15:04"), o.AnswerMS), "  " + Stays(o.run), "Fleets it keeps"}
+	ls := []string{fmt.Sprintf("The Engine is running, since %s · answered in %d ms", o.run.StartedAt.Local().Format("15:04"), o.AnswerMS), "  " + Stays(o.run), "Fleets"}
 	switch {
 	case o.kerr != nil:
 		ls = append(ls, fmt.Sprintf("  unread: %v", o.kerr))
 	case len(o.keep) == 0:
-		ls = append(ls, "  none handed to it")
+		ls = append(ls, "  none")
 	}
-	for _, k := range o.keep {
-		ls = append(ls, fmt.Sprintf("  %-8s %s", k.Fleet, o.fleetWords(k)))
+	for _, f := range o.Fleets {
+		ls = append(ls, fmt.Sprintf("  %-8s %s", f.Name, f.Says()))
 	}
 	if o.SafetyRound != "" {
 		ls = append(ls, "Safety round", "  "+o.SafetyRound)
@@ -290,26 +337,6 @@ func (o Looked) jobWords(j spec.JobState) string {
 		w += fmt.Sprintf(" · last took %d ms", j.LastUnit.Milliseconds())
 	}
 	return w
-}
-
-// fleetWords says k in the block's words.
-func (o Looked) fleetWords(k spec.Keeping) string {
-	switch {
-	case k.State == spec.KeepingHeld:
-		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log); %s starts it again", k.Since.Local().Format("15:04"), k.Ends, names.Expand(names.Tool+" {up} --apply --watch"))
-	case k.LastRound == nil:
-		return "last round unread" + o.useWords(k)
-	}
-	return "last round " + age(o.now.Sub(*k.LastRound)) + " ago" + o.useWords(k)
-}
-
-// useWords is where k's fleet was last used and by whom, or that no caller
-// has since the Engine started.
-func (o Looked) useWords(k spec.Keeping) string {
-	if k.LastUse == nil {
-		return ", not used since the Engine started"
-	}
-	return ", last used " + age(o.now.Sub(*k.LastUse)) + " ago by " + k.UsedBy
 }
 
 // age is d in whole seconds under two minutes, else in whole minutes.

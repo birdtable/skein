@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -169,15 +170,16 @@ func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
 		want []string
 	}{
 		{spec.EngineOwnRun{StartedAt: at(12, 11), StartedBy: spec.EngineStartedByHand, NeededBy: "acme's hub runs", Gap: &spec.EngineGap{From: at(11, 45), To: at(12, 11)}},
-			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Start at login   off · you start it", "Stop             ", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
+			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Start at login   off · you start it", "Stop             ", "Fleets           acme  2 running · 1 off", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
 		{spec.EngineOwnRun{StartedAt: at(9, 2), StartedBy: spec.EngineStartedByService, AtLogin: true, RestsAt: &rests},
 			[]string{"Started          at login", "Stops by itself  at 14:20, nothing needs it", "Start at login   on · it starts when you log in"}},
 	} {
-		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction"}}}}, func() time.Time { return now })
+		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, keep: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction"}}}}, func() time.Time { return now })
 		if err != nil {
 			t.Fatal(err)
 		}
 		got.AtLogin = &c.run.AtLogin
+		got.Count(func(string) (contract.Count, error) { return contract.Count{Running: 2, Off: 1}, nil })
 		text := pageText(enginePage(got, now))
 		for _, w := range c.want {
 			if !strings.Contains(text, w) {

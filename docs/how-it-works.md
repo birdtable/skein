@@ -289,10 +289,11 @@ with `last_at`, when the world its watch last kept was read, or `unread` where n
 no queue, so no waiting count. `hook_p99_ms` is left out: the Engine holds no
 hook timings yet, so the answer does not say 0.
 
-**What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
-state and its background jobs from its socket and prints the Engine's state in plain words: since when
-it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own worker, or that none has since the Engine started) or,
-for a held fleet, when it stopped keeping it, after how many ends and the line that starts it again), one line a background job (busy
+**What `skein engine` prints.** With no command it reads the Engine's own run, its fleets
+and its background jobs from its socket and prints the Engine's state in plain words: since when
+it runs (hh:mm local), how long it took to answer, one line a fleet (its count line, `6 running
+(2 need you) · 10 queued · 11 off · 1 down`, a part at zero left out, and where the Engine stopped
+starting its worker, when its queue stopped and after how many ends), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
 took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four

@@ -1,7 +1,7 @@
 package cmd
 
 // skein engine, with no subcommand: the Engine's state in plain words (app/engine's
-// Look). It only reads and starts nothing, and with the Engine down it
+// Look), each fleet by its count line. It only reads and starts nothing, and with the Engine down it
 // prints one line and ends not ready.
 
 import (
@@ -48,6 +48,7 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 	got.Worker = workerWords(d)
 	got.HTTPHook = httpHookWords(ctx, d)
 	readAtLogin(ctx, &got)
+	countFleets(ctx, d, &got)
 	if asJSON {
 		return printJSON(got)
 	}
