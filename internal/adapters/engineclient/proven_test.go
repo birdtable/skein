@@ -126,7 +126,7 @@ func TestOnlyTheEnginesSocketIsKept(t *testing.T) {
 				t.Fatal(err)
 			}
 			conn, err := p.Local(t.Context(), addr)
-			if inNoFolder := tc.mode != 0o700 && listen.IsPipe(addr); !tc.kept && !inNoFolder {
+			if inNoFolder := name == "an open folder" && listen.IsPipe(addr); !tc.kept && !inNoFolder {
 				refused(t, dialErr(addr, err))
 				return
 			}

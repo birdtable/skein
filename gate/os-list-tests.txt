@@ -43,7 +43,7 @@
 2 internal/adapters/engineclient/asker_test.go
 1 internal/adapters/engineclient/contexts_test.go
 1 internal/adapters/engineclient/facts_test.go
-7 internal/adapters/engineclient/proven_test.go
+6 internal/adapters/engineclient/proven_test.go
 1 internal/adapters/export/otlp/metrics_test.go
 1 internal/adapters/export/otlp/post_test.go
 2 internal/adapters/forge/github/github_test.go
