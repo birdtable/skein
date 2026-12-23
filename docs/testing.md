@@ -212,7 +212,7 @@ A test makes its folders with `isolate.TempDir(t)` (`internal/tooling/isolate`),
 `t.TempDir()` with its links followed. On a Mac, TMPDIR can sit under a link (`/tmp` is
 `/private/tmp`, `/var` is `/private/var`), and code that follows links, such as
 `registry.Register` or `confine.Resolve`, then prints a path the test never wrote. Three drain
-proofs went red on that. A seat whose TMPDIR is under no link never
+proofs went red on that. An agent whose TMPDIR is under no link never
 sees it. With the helper, the test's path and the code's are the same string on any TMPDIR.
 
 The branch push holds this without running a test. `gate tempdirs` counts each changed test
