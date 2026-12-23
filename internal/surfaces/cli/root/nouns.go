@@ -213,7 +213,7 @@ brings it back. It asks first; with no terminal and no --yes it exits 2.
 		RunE: func(_ *cobra.Command, a []string) error {
 			return withDirs(func(d paths.Dirs) int { return cmd.ProjectsForget(d, a[0]) })
 		},
-	}, "Drop it without asking", func(a []string) cmd.Question {
+	}, func(a []string) cmd.Question {
 		return cmd.Question{Ask: "drop " + a[0] + " from the list", Noun: "dropping a fleet"}
 	})
 }

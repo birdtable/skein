@@ -27,7 +27,7 @@ const (
 	flagPlain   = "plain"
 	flagNoColor = "no-color"
 	flagNoInput = "no-input"
-	flagYes     = "yes" // of the commands that ask
+	flagYes     = "yes"
 	flagDebug   = "debug"
 	flagVersion = "version"
 	dashJSON    = "--json" // as typed: a command's own flag, or the one runJSON gives it
@@ -43,6 +43,7 @@ func globalFlags(root *cobra.Command) {
 	f.Bool(flagPlain, false, "Print as into a pipe: no color, no lines fitted to the terminal")
 	f.Bool(flagNoColor, false, "Print no color (env: NO_COLOR)")
 	f.Bool(flagNoInput, false, "Ask nothing")
+	f.BoolP(flagYes, "y", false, "Answer yes in advance, where the command asks before it acts")
 	f.Bool(flagDebug, false, "Say on stderr how long each read and call took")
 	f.Bool(flagVersion, false, "Print this build, and run nothing")
 	f.String(flagProject, "", "Now --"+flagFleet)
@@ -123,6 +124,8 @@ func checkGlobals(c *cobra.Command, args []string) error {
 		return errors.New("--json is a program's form and --plain a person's: give one of them")
 	case is(c, flagDryRun) && is(c, flagApply):
 		return errors.New("--dry-run changes nothing and --apply does it: give one of them")
+	case is(c, flagDryRun) && is(c, flagYes):
+		return errors.New("--dry-run changes nothing and --yes does it: give one of them")
 	case c.Flags().Changed(flagApply) && !is(c, flagApply):
 		return errors.New("--apply=false is no dry run: --dry-run says what the command would do, and changes nothing")
 	case unsaid(c):

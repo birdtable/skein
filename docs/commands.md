@@ -169,6 +169,7 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a 
 | `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
 | `--no-input` | asks nothing, as with no terminal |
+| `-y`, `--yes` | answers yes in advance, where a command asks before it acts. It changes nothing on one that does not ask, and the questions `skein fleet init` asks for its answers are still asked. With `--dry-run` it is a usage error |
 | `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). `hook` takes none, and neither does `skein` on its own |
 | `--debug` | says on stderr how long each read and call took; stdout is the same |
 | `--version` | prints the build and runs nothing |

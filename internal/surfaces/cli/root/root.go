@@ -438,7 +438,7 @@ func acts(c *cobra.Command) *cobra.Command {
 
 // asks is acts for a command that asks before it acts, question made of its
 // arguments: --yes answers in advance, and a --dry-run asks nothing.
-func asks(c *cobra.Command, yesUsage string, question func(a []string) cmd.Question) *cobra.Command {
+func asks(c *cobra.Command, question func(a []string) cmd.Question) *cobra.Command {
 	marked(c, annotationAsks)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
@@ -447,7 +447,6 @@ func asks(c *cobra.Command, yesUsage string, question func(a []string) cmd.Quest
 		}
 		return exitErr(cmd.AskFirst(question(a), is(c, flagYes), func() int { return exitFor(run(c, a)) }))
 	}
-	answers(c, new(bool), new(bool), yesUsage)
 	return acts(c)
 }
 

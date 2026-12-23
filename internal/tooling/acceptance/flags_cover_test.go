@@ -117,7 +117,7 @@ func allFlagRows() []flagRow {
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are
 // held once, for the root, not owed again by each command.
-var rootFlags = []string{"--file", "--fleet", "--dry-run", "--quiet", "--plain", "--no-color", "--no-input", "--debug", "--version"} //nolint:gochecknoglobals // a fixed list the tests read
+var rootFlags = []string{"--file", "--fleet", "--dry-run", "--quiet", "--plain", "--no-color", "--no-input", "--yes", "--debug", "--version"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // heldBy names, for a first-half command's flag no flagRow names, the test that holds it: an
 // ordinary test whose body runs the command with the flag, or a helper of its rows that a Test
@@ -138,7 +138,7 @@ var heldBy = map[string]map[string]string{
 	"agent pause": {"--apply": "TestASupersetFleetStartsAndStops"},
 	"fleet stop":  {"--apply": "stopAllLeavesFirst", "--wait": "stopAllLeavesFirst"},
 	"agent stop":  {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
-	"prune":       {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply", "--yes": "TestPruneDeletesAnOrphanOnlyOnApply"},
+	"prune":       {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply"},
 	"data":        {"--json": "TestABackupIsRestoredByTheCommands"},
 	"warm":        {"--apply": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply", "--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
 	"agent send":  {"--held": "TestANoteSentToASleepingAgentWakesIt", "--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},

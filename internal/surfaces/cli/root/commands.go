@@ -255,7 +255,7 @@ It shows all that, then asks; with no terminal and no --yes it exits 2.
 		RunE: func(c *cobra.Command, a []string) error {
 			return exitErr(cmd.Remove(cmd.RemoveOptions{File: file(c), Name: a[0]}))
 		},
-	}, "Take it out without asking", func(a []string) cmd.Question {
+	}, func(a []string) cmd.Question {
 		return cmd.Question{Ask: "take " + a[0] + " out of the roster", Noun: "a removal"}
 	})
 }
@@ -281,7 +281,7 @@ with no terminal and no --yes it exits 2. An agent's is refused.
 			o.File = file(c)
 			return exitErr(cmd.Prune(o))
 		},
-	}, "Delete it without asking", func([]string) cmd.Question { return cmd.Question{Ask: "delete what is listed", Noun: "a prune"} })
+	}, func([]string) cmd.Question { return cmd.Question{Ask: "delete what is listed", Noun: "a prune"} })
 }
 
 func renameCmd() *cobra.Command {
@@ -1069,6 +1069,9 @@ func engineVerb(path, short string, run func(context.Context, paths.Dirs) int) *
 	})
 }
 
+// stopEngine is engine stop as the binary runs it.
+var stopEngine = cmd.EngineStop //nolint:gochecknoglobals // a seam the tests set
+
 // engineCmd is the Engine, one per user on the machine; a person needs it
 // where the Engine is down, to start or restart it, and to read its log.
 func engineCmd() *cobra.Command {
@@ -1097,10 +1100,10 @@ func engineCmd() *cobra.Command {
 	c.AddCommand(disable)
 	c.AddCommand(engineVerb(names.EngineStart, "Start the Engine through the service manager, and list the fleets it resumes", cmd.EngineStart))
 	var o cmd.EngineStopOptions
-	stop := engineVerb(names.EngineStop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, o) })
+	stop := engineVerb(names.EngineStop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", func(ctx context.Context, d paths.Dirs) int { return stopEngine(ctx, d, o) })
 	stop.Flags().BoolVar(&o.Park, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
 	stop.Flags().BoolVar(&o.WithAgents, "with-agents", false, "Stand every running agent down first, after the word stop is typed")
-	stop.Flags().BoolVar(&o.Yes, "yes", false, "With --with-agents, answer that question in advance")
+	stop.PreRunE = func(c *cobra.Command, _ []string) error { o.Yes = is(c, flagYes); return nil }
 	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.EngineRestart, "Stop the Engine and start it again", cmd.EngineRestart))
 	var follow bool
