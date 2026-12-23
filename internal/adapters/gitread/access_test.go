@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // gitConfig sets git's config for this test alone, as the global config
@@ -19,7 +20,7 @@ import (
 func gitConfig(t *testing.T, kv ...string) {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	isolate.Home(t, home)
 	file := filepath.Join(home, ".gitconfig")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)

@@ -86,10 +86,8 @@ func TestGoldenConfigShow(t *testing.T) {
 //
 // What it costs when this fails: config diff says nothing changed when the files moved, or says changed before any start.
 func TestConfigDiffReadsTheStartsHash(t *testing.T) {
+	isolatedDirs(t)
 	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := filepath.Join(dir, "skein.toml")
 	if err := os.WriteFile(roster, []byte(soloRoster), 0o600); err != nil {
 		t.Fatal(err)
@@ -189,9 +187,8 @@ func TestGoldenInit(t *testing.T) {
 // What it costs when this fails: adding a second agent changes the first,
 // or a dry run writes.
 func TestGoldenAddGrowsASoloProjectWithoutChangingIt(t *testing.T) {
+	isolatedDirs(t)
 	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := filepath.Join(dir, "skein.toml")
 	if err := os.WriteFile(roster, []byte(soloRoster), 0o600); err != nil {
 		t.Fatal(err)
@@ -247,8 +244,7 @@ func TestGoldenAddGrowsASoloProjectWithoutChangingIt(t *testing.T) {
 //
 // What it costs when this fails: add rewrites a kind's file that an old roster's role already takes.
 func TestAddLeavesAnOldRostersRolesAlone(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolatedDirs(t)
 	dir := t.TempDir()
 	b, _ := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	roster := filepath.Join(dir, "skein.toml")
