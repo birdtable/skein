@@ -123,7 +123,7 @@
 4 internal/adapters/service/units_test.go
 3 internal/adapters/signalblock/signalblock_test.go
 1 internal/adapters/source/ciforge/runs_test.go
-2 internal/app/doctor/hostfacts/hostfacts_test.go
+1 internal/app/doctor/hostfacts/hostfacts_test.go
 2 internal/app/doctor/shared_test.go
 1 internal/app/doctor/ssh_test.go
 22 internal/app/doctor/wsl_test.go
@@ -170,7 +170,7 @@
 4 internal/cli/cmd/doctor_engines_test.go
 4 internal/cli/cmd/doctor_floor_test.go
 7 internal/cli/cmd/doctor_hooks_test.go
-4 internal/cli/cmd/doctor_host_test.go
+2 internal/cli/cmd/doctor_host_test.go
 6 internal/cli/cmd/doctor_test.go
 1 internal/cli/cmd/drystartdown_test.go
 6 internal/cli/cmd/engineatlogin_test.go

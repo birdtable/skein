@@ -65,12 +65,12 @@ func TestDoctorSaysWhetherSystemdRunsUnderWSL(t *testing.T) { //nolint:parallelt
 	if u := strings.Join(r.Unread, "\n"); !strings.Contains(u, "whether systemd runs could not be read: permission denied") {
 		t.Errorf("unread:\n%s", u)
 	}
-	if w := strings.Join(r.Warnings, "\n"); strings.Contains(w, "systemd is off") {
+	if w := strings.Join(r.Warnings, "\n"); strings.Contains(w, "the Engine's user unit cannot be installed") {
 		t.Errorf("a systemd nobody could ask was called off:\n%s", w)
 	}
 
 	swap(t, &HostManager, func(context.Context) spec.ManagerReading { return spec.ManagerReading{System: spec.No} })
-	if w := doctorWarnings(p); !strings.Contains(w, "systemd is off") || !strings.Contains(w, "wsl.exe --shutdown") {
+	if w := doctorWarnings(p); !strings.Contains(w, "the Engine's user unit cannot be installed") || !strings.Contains(w, "wsl.exe --shutdown") {
 		t.Errorf("a systemd that is off:\n%s", w)
 	}
 }

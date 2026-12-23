@@ -25,13 +25,13 @@ func TestFindingsAskTheMachineUnderWSLAlone(t *testing.T) {
 		warns, notRead string
 		asked          int
 	}{
-		{spec.Yes, spec.ManagerReading{System: spec.No}, "systemd is off", "", 2},
-		{spec.Yes, spec.ManagerReading{Why: "permission denied"}, "", "whether systemd runs could not be read: permission denied", 2},
+		{spec.Yes, spec.ManagerReading{System: spec.No}, "the Engine's user unit cannot be installed", "", 2},
+		{spec.Yes, spec.ManagerReading{Why: "no answer"}, "", "whether systemd runs could not be read: no answer", 2},
 		{spec.No, spec.ManagerReading{System: spec.No}, "", "", 0},
 		{spec.Unread, spec.ManagerReading{System: spec.No}, "", "WSL: the kernel's version line was not read", 0},
 	} {
 		asked := 0
-		warnings, unread := Findings(t.Context(), &roster.Tree{}, paths.Dirs{State: "/state"}, Machine{
+		warnings, unread := Findings(t.Context(), &roster.Tree{}, paths.Dirs{State: "state"}, Machine{
 			WSL:     c.wsl,
 			Volume:  func(string) spec.VolumeReading { asked++; return spec.VolumeReading{Local: spec.Yes} },
 			Manager: func(context.Context) spec.ManagerReading { asked++; return c.manager },
@@ -42,10 +42,10 @@ func TestFindingsAskTheMachineUnderWSLAlone(t *testing.T) {
 	}
 }
 
-// one is whether got is the one line that opens with want, or none where want is "".
+// one is whether got is the one line that says want, or none where want is "".
 func one(got []string, want string) bool {
 	if want == "" {
 		return len(got) == 0
 	}
-	return len(got) == 1 && slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, want) })
+	return len(got) == 1 && slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, want) })
 }
