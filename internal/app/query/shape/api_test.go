@@ -109,7 +109,7 @@ func samples(t *testing.T) map[string]any {
 
 	detail := AgentDetail{Schema: Schema, Project: "acme", From: at.Add(-time.Hour), To: at, Agent: *hub,
 		Steps:     []Step{{At: at.Add(-20 * time.Second), Tool: "SendMessage", Target: "shop-lead", OK: ptr(true), Millis: ptr(int64(140))}},
-		Lifecycle: []Event{{At: at.Add(-3 * time.Hour), Agent: "hub", Kind: "start", What: "started by skein up", Source: FromRunLog}},
+		Lifecycle: []Event{{At: at.Add(-3 * time.Hour), Agent: "hub", Kind: "start", What: "started by skein fleet start", Source: FromRunLog}},
 		Tokens: Tokens{Window: &TokenCount{Input: 12_000, Output: 3_400, CacheRead: 410_000, CacheWrite: 9_000}, Today: nil,
 			Buckets: []TokenBucket{{Start: at.Add(-time.Hour), Tokens: TokenCount{Input: 12_000, Output: 3_400}}}, Source: FromTranscript},
 		LeftOff: &NowLine{Text: "NOW (hub): acme#12, the leads have their queues", At: at.Add(-2 * time.Hour), Source: FromGit},

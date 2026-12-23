@@ -38,7 +38,7 @@ script it names must exist, and every asset it lists must be one the release bui
    it) is the newest in the runtime's tested list (`Tested`, in
    `internal/adapters/runtime/claude/compat.go`), with its `claude agents --json` keys and
    types read into `testdata/compat`. The batch's opening then says it, as "Proven with
-   Claude Code 2.1.340." A machine that runs another version is told so by `skein status`
+   Claude Code 2.1.340." A machine that runs another version is told so by `skein agent`
    in one line, and by `skein doctor`.
 
    **A release candidate**, `vX.Y.Z-rc.N`, is made the same way, with one difference: its
@@ -215,7 +215,7 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   holds the `skein` binary, `skein-engine`, `README.md`,
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
   every module the two binaries link, and DuckDB's own licence files, for DuckDB's library and
-  what it holds of other projects (`tools/notices-duckdb.txt`).
+  what it holds of other fleets (`tools/notices-duckdb.txt`).
 - `skein-engine` is built with cgo. On macOS it needs macOS 15.0 or later. On Linux it is
   statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
@@ -223,7 +223,7 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-hook` (the
   same binary under the hook command's name), `/usr/bin/skein-engine` and the licence, and
   depends on no other package; no unit file or config:
-  `skein setup` writes the user's unit, not root. The release check holds each to its line in
+  `skein fleet init` writes the user's unit, not root. The release check holds each to its line in
   `checksums.txt`; it does not unpack them.
 - `checksums.txt`, the sha256 of each archive and package.
 - The release notes: the version's change files, in plain words.

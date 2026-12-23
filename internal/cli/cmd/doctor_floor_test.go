@@ -109,5 +109,5 @@ func TestSetupWritesTheFloorOnlyWhereMachineTomlSaysSo(t *testing.T) { //nolint:
 		t.Errorf("a floor with no admin location here was written: %v %v", got, r.wrote)
 	}
 	out, _ = capture(t, func() int { printFloor(f); return 0 })
-	says(t, "doctor", out, "setup --apply writes the file below at "+path)
+	says(t, "doctor", out, "skein fleet init --apply writes the file below at "+path)
 }

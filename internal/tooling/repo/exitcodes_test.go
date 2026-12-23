@@ -82,7 +82,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 	for _, t := range slices.Sorted(maps.Keys(said)) {
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, said[t].Retry, said[t].Meaning)
 	}
-	b.WriteString("\nNo command ends on `renamed` or `needs_yes` yet: they are for the refusals of a\nretired name, and of a question with nobody to answer it.\n")
+	b.WriteString("\nA name 0.6 retired ends on `renamed`, exit 2, and its line names today's. No command ends on\n`needs_yes` yet: it is for a question with nobody to answer it.\n")
 	b.WriteString(`
 ## An agent's verb in ` + "`--json`" + `
 
@@ -114,7 +114,7 @@ them reads these instead:
 | 64, usage | 2, usage |
 | 69, a reading not taken | 1, failed |
 | 75, refused | 5, refused, or 3, busy, where another run holds what this one needs |
-| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from ` + "`skein check`" + ` |
+| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from ` + "`skein fleet check`" + ` |
 `)
 	return b.String()
 }

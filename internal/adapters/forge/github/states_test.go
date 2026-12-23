@@ -15,7 +15,7 @@ import (
 // and a second read within sharedFor, by another process (this one's cache
 // cleared), reads the file the first wrote and calls gh not at all.
 //
-// What it costs when this fails: every skein send spends a call a held
+// What it costs when this fails: every skein agent send spends a call a held
 // note, and two fleets sending run the account's API budget to 0.
 func TestManyTicketsAreOneCallAndTheNextProcessNone(t *testing.T) {
 	fake := standin.Place(t, t.TempDir(), "gh")
@@ -40,7 +40,7 @@ func TestManyTicketsAreOneCallAndTheNextProcessNone(t *testing.T) {
 	if err != nil || len(got) != 20 || got["acme/site#3"] != "open|v0.3.0" || count() != 1 {
 		t.Fatalf("20 tickets in two repos: %d read, %v, %d calls", len(got), err, count())
 	}
-	clear(cache) // the next skein send is a new process
+	clear(cache) // the next skein agent send is a new process
 	got, err = Reader{StateDir: filepath.Join(dir, "state")}.States(context.Background(), list[:5])
 	if err != nil || len(got) != 5 || count() != 1 {
 		t.Errorf("within 5 minutes, another process: %d read, %v, %d calls in all, want 1", len(got), err, count())

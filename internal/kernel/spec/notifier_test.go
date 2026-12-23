@@ -33,7 +33,7 @@ func TestNotifierSendSignature(t *testing.T) {
 		t.Fatalf("empty channel: err = %v, want ErrNoRoute", err)
 	}
 	n = fakeNotifier{routes: []Route{{Kind: "topic", Addr: "acme"}}}
-	rc, err := n.Send(ctx, Route{}, Note{Title: "builder-2"}, []Button{{Label: "park", Command: "skein park builder-2"}})
+	rc, err := n.Send(ctx, Route{}, Note{Title: "builder-2"}, []Button{{Label: "park", Command: "skein agent pause builder-2"}})
 	if err != nil || rc.Route.Addr != "acme" {
 		t.Fatalf("Send = %+v, %v", rc, err)
 	}

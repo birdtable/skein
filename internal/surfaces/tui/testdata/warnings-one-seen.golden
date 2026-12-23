@@ -1,7 +1,7 @@
  :● skein  v0.5.0
   Fleets  ╎ [acme]  shop   tidy   docs
 ╭─ acme ─────────────────────────────────────────────────────────── 6 running ─╮
-│   1 warning, seen: skein check lists them                                    │
+│   1 warning, seen: skein fleet check lists them                              │
 │                                                                              │
 │▌› Start one agent …                                                          │
 │   Agents …   28, by team                                                     │
@@ -20,5 +20,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰──────────────────────────────────────────────── $ skein status --fleet acme ─╯
+╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
   esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help

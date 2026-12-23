@@ -16,7 +16,7 @@ import (
 func TestStatusNamesTheKindsContext(t *testing.T) {
 	t.Parallel()
 	root, _, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	_ = os.MkdirAll(filepath.Join(root, "kinds"), 0o700)
@@ -25,10 +25,10 @@ func TestStatusNamesTheKindsContext(t *testing.T) {
 	if err := os.WriteFile(p, append(b, []byte("\ncontext = 120_000\n")...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("check"); r.Code != 0 {
+	if r := run("fleet", "check"); r.Code != 0 {
 		t.Fatalf("check: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("status"); !strings.Contains(r.Out(), "context unread of 120") {
+	if r := run("fleet", "show"); !strings.Contains(r.Out(), "context unread of 120") {
 		t.Errorf("status: exit %d:\n%s", r.Code, r.Out())
 	}
 }

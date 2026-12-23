@@ -20,7 +20,7 @@ func TestTuiNamesBareSkein(t *testing.T) {
 	if r.Code != ending.Code(ending.Usage) {
 		t.Errorf("tui: exit %d, want %d:\n%s", r.Code, ending.Code(ending.Usage), r.Out())
 	}
-	if out := r.Out(); !strings.Contains(out, "skein tui: now skein") || strings.Count(strings.TrimSpace(r.Stdout), "\n") != 0 {
+	if out := r.Out(); !strings.Contains(out, "skein tui: gone in 0.6, skein alone opens the app") || strings.Count(strings.TrimSpace(r.Stdout), "\n") != 0 {
 		t.Errorf("tui does not refuse in one line naming bare skein:\n%q", out)
 	}
 	if strings.Contains(r.Stdout, "\x1b[?1049h") {

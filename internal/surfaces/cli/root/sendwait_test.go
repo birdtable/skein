@@ -58,8 +58,8 @@ func TestASendWaitsForARestartBeforeItLooksForItsFleet(t *testing.T) {
 		back          bool
 		code          int
 	}{
-		{name: "SKEIN_PROJECT", project: "tidy", back: true},
-		{name: "--project", args: []string{"--project", "tidy"}, back: true},
+		{name: "SKEIN_FLEET", project: "tidy", back: true},
+		{name: "--fleet", args: []string{"--fleet", "tidy"}, back: true},
 		{name: "the Engine stays away", project: "tidy", code: ending.Code(ending.NotReady)},
 	} {
 		d := paths.Dirs{State: isolate.TempDir(t)}
@@ -73,16 +73,16 @@ func TestASendWaitsForARestartBeforeItLooksForItsFleet(t *testing.T) {
 		cmd.ReadDirs = func() (paths.Dirs, error) { return d, nil }
 		cmd.EngineDoor = func(string) spec.EngineDoor { return away }
 		cmd.EngineTraces = func(string) spec.EngineTraces { return away }
-		t.Setenv("SKEIN_PROJECT", c.project)
+		t.Setenv("SKEIN_FLEET", c.project)
 
 		r := newRoot("", "")
-		send, _, err := r.Find([]string{names.Send})
+		send, _, err := r.Find(names.Argv(names.Send))
 		if err != nil {
 			t.Fatal(err)
 		}
 		got := "" // the roster the send is handed
 		send.RunE = func(c *cobra.Command, _ []string) error { got = file(c); return nil }
-		r.SetArgs(append([]string{names.Send, "builder", "the review is yours"}, c.args...))
+		r.SetArgs(append(append(names.Argv(names.Send), "builder", "the review is yours"), c.args...))
 		if code := exitFor(r.Execute()); code != c.code {
 			t.Errorf("%s: exit %d, want %d", c.name, code, c.code)
 		}

@@ -178,8 +178,8 @@ func TestEveryAdapterIsWrapped(t *testing.T) {
 // the binary wires the two ports the view and the report read through,
 // so neither is left to read as unread for want of a line here.
 //
-// What it costs when this fails: skein status reads every agent's transcript
-// as unread, and skein report counts each verdict in a message as lost.
+// What it costs when this fails: skein agent reads every agent's transcript
+// as unread, and skein fleet report counts each verdict in a message as lost.
 func TestTheBinaryWiresTheTranscriptPorts(t *testing.T) {
 	t.Parallel()
 	if _, err := spec.WiredTranscripts(); err != nil {
@@ -324,11 +324,11 @@ func TestOnlyAnAppliedRunOrTheHookRecords(t *testing.T) { //nolint:paralleltest 
 		dry    bool
 		writes bool
 	}{
-		{[]string{"plan"}, true, false},
-		{[]string{"stop", "builder-2"}, true, false},
-		{[]string{"status", "--json"}, true, false},
+		{[]string{"fleet", "start", "-n"}, true, false},
+		{[]string{"agent", "stop", "builder-2"}, true, false},
+		{[]string{"fleet", "show", "--json"}, true, false},
 		{nil, true, false},
-		{[]string{"up", "--apply"}, false, true},
+		{[]string{"fleet", "start", "--apply"}, false, true},
 		{[]string{"hook", "claude", "PreToolUse"}, true, true},
 		{[]string{"--json", "hook", "claude", "Stop"}, true, true},
 	} {

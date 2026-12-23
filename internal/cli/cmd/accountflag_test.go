@@ -86,7 +86,7 @@ func TestAQueuedAccountStartKeepsItsAccount(t *testing.T) {
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; starts on work: asked for with --account") {
 		t.Fatalf("start --account under the floor: exit %d\n%s", code, out)
 	}
-	if q, ok := heldLine(t); !ok || q.Account != "work" {
+	if q, ok := standingLine(t); !ok || q.Account != "work" {
 		t.Fatalf("the queue line: %+v %v", q, ok)
 	}
 	if out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "starts on work: asked for with --account") {
@@ -99,7 +99,7 @@ func TestAQueuedAccountStartKeepsItsAccount(t *testing.T) {
 	if env := p.fake.Started["builder"].Env; env["CLAUDE_CONFIG_DIR"] != work || env["SKEIN_ACCOUNT_BY"] != bound.AccountByCommand {
 		t.Errorf("the start that ran the queue line: %v", env)
 	}
-	if _, ok := heldLine(t); ok {
+	if _, ok := standingLine(t); ok {
 		t.Error("the hold stands after the start")
 	}
 	if ls, _, _ := ledger.Read(envDirs(t), "acme"); ledger.AccountAsked(ls, "builder") != "" {

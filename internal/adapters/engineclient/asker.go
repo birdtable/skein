@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -61,28 +62,35 @@ func self() string {
 
 // askerName is how a command line is named to the Engine: its program and
 // its command's words, never a flag or an argument's value, since a command
-// line is where text a person typed travels. "skein status", "skein hook
+// line is where text a person typed travels. "skein agent send", "skein hook
 // claude pretooluse", "skein engine start".
 func askerName(args []string) string {
 	if len(args) == 0 {
 		return ""
 	}
-	words := []string{strings.TrimSuffix(filepath.Base(args[0]), ".exe")}
-	limit := 1 // a command's words after the program: one, three for those with subcommands
+	program := strings.TrimSuffix(filepath.Base(args[0]), ".exe")
+	var words []string
 	for _, a := range args[1:] {
 		if !word(a) {
 			break
 		}
-		words = append(words, strings.ToLower(a))
-		if len(words) == 2 && (a == "hook" || a == "engine" || a == "job") {
-			limit = 3
-		}
-		if len(words)-1 >= limit {
+		if words = append(words, strings.ToLower(a)); len(words) == mostWords {
 			break
 		}
 	}
-	return strings.Join(words, " ")
+	switch command := names.Typed(words); {
+	case len(words) == 0:
+		return program
+	case words[0] == names.Hook, words[0] == names.Engine, words[0] == names.Job:
+		return program + " " + strings.Join(words, " ") // an event, a verb, a job's name: skein's own words
+	case command != "":
+		return program + " " + command // an agent's name comes after it
+	}
+	return program + " " + words[0]
 }
+
+// mostWords is how many of a command line's words name its caller.
+const mostWords = 3
 
 // word is whether a is a command's word: lower-case letters, digits, hyphens.
 func word(a string) bool {

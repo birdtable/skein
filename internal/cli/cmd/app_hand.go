@@ -88,13 +88,14 @@ func asAsked(args []string) []string {
 // failed with no word of why, may have done what it was asked first: unsure,
 // never a plain no.
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
+	command := args[:min(2, len(args))] // a noun and its verb, the agent after them
 	out, errs, code, err := h.run(ctx, asAsked(args), actWithin)
 	if code < 0 || err != nil && code == 0 {
 		why := "it was ended"
 		if err != nil {
 			why = err.Error()
 		}
-		return tui.Did{Unsure: true, Says: "skein " + args[0] + " did not finish: " + why}
+		return tui.Did{Unsure: true, Says: "skein " + strings.Join(command, " ") + " did not finish: " + why}
 	}
 	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
 	unsure := code == ending.Code(ending.NotReady) || code != 0 && silent
@@ -106,7 +107,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	}
 	return tui.Did{
 		OK: code == 0, Says: says, Unsure: unsure,
-		Queued: code == ending.Code(ending.Refused) && strings.HasPrefix(says, args[1]+" is queued"),
+		Queued: code == ending.Code(ending.Refused) && len(args) > len(command) && strings.HasPrefix(says, args[len(command)]+" is queued"),
 	}
 }
 
@@ -115,7 +116,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 // than the open agents, those it lists no park of are read by name: a fleet
 // never handed to the Engine is none of the stop's.
 func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
-	out, errs, code, err := h.run(ctx, []string{names.Engine, names.Stop, "--park-first"}, time.Minute)
+	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--park-first"), time.Minute)
 	if err != nil && code <= 0 {
 		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
 	}
@@ -128,7 +129,7 @@ func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
 	}
 	parks := map[tui.OpenAgent]bool{}
 	for l := range strings.Lines(out) {
-		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == names.Park {
+		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == names.VerbPark {
 			fleet, _, _ := strings.Cut(f[3], "'s")
 			parks[tui.OpenAgent{Name: f[2], Fleet: fleet}] = true
 		}
@@ -213,7 +214,7 @@ func closingLine(out, errs string) string {
 // dry run, with the agents whose pause would make room for it.
 func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 	out := tui.Hold{Agent: agent, At: time.Now()}
-	stdout, errs, code, err := h.run(ctx, []string{names.Start, agent, "--fleet", fleet, "--json"}, time.Minute)
+	stdout, errs, code, err := h.run(ctx, names.Argv(names.Start, agent, "--fleet", fleet, "--json"), time.Minute)
 	if err != nil && code <= 0 {
 		out.Unread = err.Error()
 		return out

@@ -37,23 +37,23 @@ func TestKeptAnswersWithinTheirP50(t *testing.T) {
 		return
 	}
 	run, _, _ := keptFleet(t)
-	for _, args := range [][]string{{"send", "agent07", "the tests are green"}, {"status"}} {
+	for _, args := range [][]string{{"agent", "send", "agent07", "the tests are green"}, {"fleet", "show"}} {
 		took := make([]time.Duration, 0, p50Runs)
 		for range p50Runs {
 			began := time.Now()
 			r := run(args...)
 			took = append(took, time.Since(began))
-			if args[0] == "send" && !strings.Contains(r.Out(), "as the Engine's worker read it") {
+			if args[1] == "send" && !strings.Contains(r.Out(), "as the Engine's worker read it") {
 				t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
 			}
 		}
 		slices.Sort(took)
 		p50 := took[len(took)/2]
 		if p50 > p50Max {
-			t.Errorf("%s p50 %s over %d runs, over the %s budget", args[0], p50.Round(time.Millisecond), p50Runs, p50Max)
+			t.Errorf("%s p50 %s over %d runs, over the %s budget", strings.Join(args[:2], " "), p50.Round(time.Millisecond), p50Runs, p50Max)
 			continue
 		}
-		t.Logf("%s p50 %s over %d runs, within the %s budget", args[0], p50.Round(time.Millisecond), p50Runs, p50Max)
+		t.Logf("%s p50 %s over %d runs, within the %s budget", strings.Join(args[:2], " "), p50.Round(time.Millisecond), p50Runs, p50Max)
 	}
 }
 

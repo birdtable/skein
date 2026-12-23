@@ -40,7 +40,7 @@ func wokenRoster(t *testing.T, withKey bool) string {
 func wokenMachine(t *testing.T, roster string) (map[string]string, func(as string, args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
@@ -100,7 +100,7 @@ func refusedWake(t *testing.T) {
 	if r := as("", "check"); r.Code != 0 {
 		t.Fatalf("check of a roster with woken_by: exit %d:\n%s", r.Code, r.Out())
 	}
-	for _, args := range [][]string{{"send", "reviewer", "review PR 41"}, {"send", "reviewer", "review PR 41", "--apply"}} {
+	for _, args := range [][]string{{"agent", "send", "reviewer", "review PR 41"}, {"agent", "send", "reviewer", "review PR 41", "--apply"}} {
 		r := as("builder", args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "lead") || !strings.Contains(r.Out(), "woken_by") {
 			t.Errorf("builder %v: exit %d, want refused naming lead and woken_by:\n%s", args, r.Code, r.Out())

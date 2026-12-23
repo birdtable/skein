@@ -27,11 +27,11 @@ func acmeRoster() string {
 func planFlagRows() []flagRow {
 	file := acmeRoster()
 	return []flagRow{
-		{name: "plan on acme ends failed and counts what it would do", engine: true, args: []string{"plan", "--file", file}, flags: []string{"--file"},
+		{name: "plan on acme ends failed and counts what it would do", engine: true, args: []string{"fleet", "start", "-n", "--file", file}, flags: []string{"--file"},
 			code: ending.Code(ending.Failed), stdout: []string{"plan acme: 0 to start, 3 queued"}},
-		{name: "plan --json is schema 1 and ends failed", engine: true, args: []string{"plan", "--json", "--file", file}, flags: []string{"--json"},
+		{name: "plan --json is schema 1 and ends failed", engine: true, args: []string{"fleet", "start", "-n", "--json", "--file", file}, flags: []string{"--json"},
 			code: ending.Code(ending.Failed), stdout: []string{`"schema": 1`, `"project": "acme"`}},
-		{name: "plan --capacity with no machine.toml ends not ready", args: []string{"plan", "--capacity", "mini", "--file", file}, flags: []string{"--capacity"},
+		{name: "plan --capacity with no machine.toml ends not ready", args: []string{"doctor", "--capacity", "mini", "--file", file}, flags: []string{"--capacity"},
 			code: ending.Code(ending.NotReady), stderr: []string{"no machine.toml, so no profile to plan for"}},
 	}
 }
@@ -55,11 +55,11 @@ func TestPlansFlagsAreRowsThatExitAsTheySay(t *testing.T) {
 func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	for _, args := range [][]string{{"setup", "--apply"}, {"up", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "init", "--apply"}, {"fleet", "start", "--apply"}} {
 		if r := run(args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
@@ -70,7 +70,7 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	for i, w := range watched {
 		before[i] = tree(t, w)
 	}
-	for _, args := range [][]string{{"plan"}, {"plan", "--json"}} {
+	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start", "-n", "--json"}} {
 		r := run(args...)
 		if r.Code != 0 || !strings.Contains(r.Out(), "0 to start") && !strings.Contains(r.Out(), `"schema": 1`) {
 			t.Errorf("%v: exit %d, want 0 for a roster that matches what runs:\n%s", args, r.Code, r.Out())
@@ -108,7 +108,7 @@ func TestPlanCapacityNeedsASampleOfEveryRole(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), enginetest.Machine(profile), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"plan", "--capacity", "mini", "--file", acmeRoster()}, {"plan", "--capacity", "mini", "--json", "--file", acmeRoster()}} {
+	for _, args := range [][]string{{"doctor", "--capacity", "mini", "--file", acmeRoster()}, {"doctor", "--capacity", "mini", "--json", "--file", acmeRoster()}} {
 		r := clitest.RunIn(t, t.TempDir(), env, args...)
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "mini") || !strings.Contains(r.Out(), "unread") {
 			t.Errorf("%v: exit %d, want failed naming the profile and the unread cost:\n%s", args, r.Code, r.Out())

@@ -6,21 +6,23 @@ import "testing"
 // or what a person typed after them, where a secret would travel.
 //
 // What it costs when this fails: the Engine's count of its callers either
-// can't tell `skein status` from `skein hook`, or keeps a person's text.
+// can't tell `skein agent` from `skein hook`, or keeps a person's text.
 func TestAnAskerIsNamedByItsCommandsWordsAlone(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"/usr/local/bin/skein", "status", "--json"}, "skein status"},
-		{[]string{"skein", "send", "hub", "a note"}, "skein send"},
+		{[]string{"/usr/local/bin/skein", "agent", "--json"}, "skein agent"},
+		{[]string{"skein", "agent", "send", "hub", "a note"}, "skein agent send"},
 		{[]string{"skein", "hook", "claude", "PreToolUse"}, "skein hook claude pretooluse"},
 		{[]string{"skein", "engine", "start", "--apply"}, "skein engine start"},
 		{[]string{"skein", "--version"}, "skein"},
-		{[]string{"skein", "start", "builder-2", "--apply"}, "skein start"},
+		{[]string{"skein", "agent", "start", "builder-2", "--apply"}, "skein agent start"},
 		{[]string{"skein", "job", "heavy-test", "--", "go", "test"}, "skein job heavy-test"},
-		{[]string{"skein.exe", "plan"}, "skein plan"},
+		{[]string{"skein.exe", "fleet", "start", "-n"}, "skein fleet start"},
+		{[]string{"skein", "agent", "builder-2"}, "skein agent"},
+		{[]string{"skein", "park", "builder-2"}, "skein park"},
 		{nil, ""},
 	} {
 		if got := askerName(c.args); got != c.want {

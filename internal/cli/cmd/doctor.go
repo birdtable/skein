@@ -374,7 +374,7 @@ func deadProjects(d paths.Dirs, r *DoctorReport) {
 	}
 	for _, p := range ps {
 		if p.Status == registry.Missing || p.Status == registry.Unreadable || p.Status == registry.Renamed {
-			r.Warnings = append(r.Warnings, fmt.Sprintf("project %s is %s: %v; skein projects forget %s --apply drops it", p.Name, p.Status, p.Err, p.Name))
+			r.Warnings = append(r.Warnings, fmt.Sprintf("project %s is %s: %v; skein fleet remove %s --apply drops it", p.Name, p.Status, p.Err, p.Name))
 		}
 	}
 }

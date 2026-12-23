@@ -246,7 +246,7 @@ func TestAChannelCarriesWhatItsContentAllows(t *testing.T) {
 		"hash": func(s string) bool {
 			return strings.HasPrefix(s, "builder-2 ask ") && len(s) == len("builder-2 ask ")+12
 		},
-		"pointer": func(s string) bool { return s == "a notice about builder-2: skein status says more" },
+		"pointer": func(s string) bool { return s == "a notice about builder-2: skein agent says more" },
 	} {
 		f := newFleet()
 		n := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}, Channels: map[string]formation.NotifyChannel{formation.ChannelPush: {Content: class}}}

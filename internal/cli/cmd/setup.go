@@ -303,7 +303,7 @@ func Setup(o SetupOptions) int {
 		con.Info("%s %s", con.Attn("you:"), s)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {setup} --apply"))))
+		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {init} --apply"))))
 	}
 	failed := append(applyMoves(ctx, ml, f.Project, moves), archiveOrphans(ctx, l, f.Project, orphans)...)
 	for _, why := range failed {

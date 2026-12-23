@@ -294,7 +294,7 @@ func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if !strings.Contains(out, ": 2 to start, 0 queued, 0 left as they are") || strings.Count(out, "skein up --apply starts it again") != 2 {
+	if !strings.Contains(out, ": 2 to start, 0 queued, 0 left as they are") || strings.Count(out, "skein fleet start --apply starts it again") != 2 {
 		t.Fatalf("the dry run's count and its hints disagree:\n%s", out)
 	}
 	if len(p.starts()) != 0 {

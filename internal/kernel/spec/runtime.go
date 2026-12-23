@@ -350,9 +350,10 @@ const EnvCarried = "SKEIN_INBOX_CARRIED"
 const EnvCache = "SKEIN_CACHE_DIR"
 
 // Env is the environment every session skein starts carries, so its hooks
-// and its binding name it.
+// and its binding name it. SKEIN_PROJECT is SKEIN_FLEET's old name, which a
+// hook or a script of 0.5 still reads.
 func Env(s StartSpec) map[string]string {
-	env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
+	env := map[string]string{"SKEIN_FLEET": s.Project, "SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
 	if s.StartID != "" {
 		env["SKEIN_START_ID"] = s.StartID
 	}

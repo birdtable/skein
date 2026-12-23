@@ -1,5 +1,5 @@
 action apply
-run    skein up --apply
+run    skein fleet start --apply
 exit   0
 --- stdout
 plan tidy: 0 to start, 1 queued, 0 left as they are
@@ -10,7 +10,7 @@ plan tidy: 0 to start, 1 queued, 0 left as they are
   the Engine's worker applied it
 
   stopped at started 0, 1 queued
-    skein up --apply --watch starts them as room frees
+    skein fleet start --apply --watch starts them as room frees
 --- stderr
 reason: queued · retry: no
 --- ledger

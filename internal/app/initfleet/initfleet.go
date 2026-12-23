@@ -90,7 +90,7 @@ func (e *Failure) Error() string {
 	case FailRead:
 		return fmt.Sprintf("could not read %s: %v", e.Path, e.Cause)
 	case FailTeam:
-		return fmt.Sprintf("--team %d: a team here is 1 to %d agents, a lead and the rest under it", e.Team, formation.MaxTeam)
+		return fmt.Sprintf("--agents %d: a team here is 1 to %d agents, a lead and the rest under it", e.Team, formation.MaxTeam)
 	case FailCheck:
 	}
 	return fmt.Sprintf("init writes no skein.toml that fails its own check: %v", e.Cause)

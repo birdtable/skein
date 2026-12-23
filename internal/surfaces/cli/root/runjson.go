@@ -28,7 +28,6 @@ const annotationAnswers = "skein.json.answers"
 // why.
 func noAnswer() map[string]string {
 	return map[string]string{
-		names.Config:           "it prints its help",
 		names.Hook:             "its stdout is the runtime's",
 		names.Hook + " claude": "its stdout is the runtime's",
 	}
@@ -61,7 +60,7 @@ func runJSON(c *cobra.Command) {
 		if !is(c, "json") {
 			return run(c, args)
 		}
-		answering = asking{on: true, dry: isDry(c), verb: c.Name(), lines: true}
+		answering = asking{on: true, dry: isDry(c), verb: pathOf(c), lines: true}
 		var said bytes.Buffer
 		var err error
 		_, errOut := cmd.Console().Passthrough()
@@ -81,7 +80,7 @@ func answersJSON(c *cobra.Command) {
 	if c.Annotations == nil {
 		c.Annotations = map[string]string{}
 	}
-	c.Annotations[annotationAnswers] = "true"
+	c.Annotations[annotationAnswers] = given
 }
 
 // linesOf is text's lines as a program reads them: no escape, no indent and

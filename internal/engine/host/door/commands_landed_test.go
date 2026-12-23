@@ -13,7 +13,7 @@ import (
 // answered again for what it was told, and a word that says no more, one of
 // a Command answered already and one of none are told apart.
 //
-// What it costs when this fails: skein start says nothing for minutes, or
+// What it costs when this fails: skein agent start says nothing for minutes, or
 // asks the Engine in a loop for what it knows.
 func TestACallerIsAnsweredAsItsCommandsActionsLand(t *testing.T) {
 	t.Parallel()

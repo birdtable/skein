@@ -41,12 +41,12 @@ by method, and runs its suite.
    tmux `tmux.Exec`, which runs tmux only and under `go test` only the fake `SKEIN_TMUX` names,
    and every launcher registered without one `spec.Refuse`, so a test sees the argv and
    nothing starts.
-   A launcher that can list every project's sessions implements `spec.AllLister`, which
+   A launcher that can list every fleet's sessions implements `spec.AllLister`, which
    the machine cap counts. One that leaves something behind for an agent, as
    Superset's workspace is, implements `spec.Orphaner`: `Orphans` names what it made for
    agents the roster no longer declares, by its own record and never by a label alone, and
    `ArchiveOrphan` clears one after reading it again, refusing with `spec.ErrKept` what
-   is in use or not skein's. `setup`, `remove` and `doctor` call it. One whose
+   is in use or not skein's. `skein fleet init`, `skein agent remove` and `skein doctor` call it. One whose
    workspaces have layouts implements `spec.Mover`, whose `Moves` names each agent that
    stands in another layout than its config's and whose `Move` takes an idle one out of the
    old, and `spec.LayoutReporter`, which `doctor` prints with each layout's cost.
@@ -59,7 +59,7 @@ by method, and runs its suite.
    (`TestEveryAdapterIsWrapped`). The wrapper carries only `spec.Launcher`'s methods: a
    caller asks for a role (`spec.Mover` and the others) with `spec.RoleOf`, which looks
    through `Unwrap`, never with `l.(spec.Mover)`, which a wrapper answers no.
-3. Add its name to `formation.Launchers`, so `check` accepts it.
+3. Add its name to `formation.Launchers`, so `skein fleet check` accepts it.
 4. Copy the tests: `internal/adapters/launcher/tmux`'s (golden argv for a start, a close and
    a list; a handle another launcher wrote is refused; a list keeps only labelled sessions),
    a row in `internal/adapters/launcher/launchertest/launchers_test.go` (each launcher does
@@ -102,8 +102,13 @@ It never runs the switcher, never writes its files and never opens a credential.
 ## An opener
 
 An opener says how a person opens a session where they can talk to it. It returns a
-`spec.Command` (`internal/kernel/spec`), built as argv, and runs nothing: `skein open`
-prints it.
+`spec.Command` (`internal/kernel/spec`), built as argv, and runs nothing: `skein agent attach`
+prints it where it can't take the person there.
+
+A launcher that can take a person into a session is a `spec.Attacher` too: `Back` says how they
+come back, before they go, and `Attach` runs the launcher's own program at their terminal, or shows
+the session in the launcher's window. tmux and Superset are; one that is not is reached by the line
+its `Open` names.
 
 1. Implement `spec.Opener` (`Name()`, `Open(Target) (spec.Command, bool)`). Return false for a
    session it does not hold. A Claude opener runs in the session's own config home
@@ -136,7 +141,7 @@ A guard is one of the checks on a start. It reads and never acts, and says how i
 ## The hook
 
 `skein hook claude <event> [guard]` is `internal/hook.Run`, with everything it reads beyond
-its payload in `hook.Deps`, so a test hands in a fake for each: the project's config tree
+its payload in `hook.Deps`, so a test hands in a fake for each: the fleet's config tree
 (`Load`), the phase and the run logs, what a push carries, the clock, the event send and the
 binding writers, and the watchers. `hook.Machine()` is the binary's.
 
@@ -168,8 +173,8 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
 
 What a launch gives the hook: the per-agent settings file carries
 `crossSessionInbound` from `config.Effective.Inbound`, and `SKEIN_CONFIG` from
-`Effective.Hash` in its `env`, with `SKEIN_PROJECT`, `SKEIN_AGENT`, `SKEIN_START_ID`,
-`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the project, which
+`Effective.Hash` in its `env`, with `SKEIN_FLEET` (and `SKEIN_PROJECT`, its old name), `SKEIN_AGENT`, `SKEIN_START_ID`,
+`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the fleet, which
 the hook loads it through.
 
 ## The phase, the run logs and the watch
@@ -203,7 +208,7 @@ goldens`) in a commit of its own.
 
 ## Standing an agent down and starting it: `cmd.Lifecycle`
 
-Not a registry: `team` and `remove` ask `cmd.Life` whether an agent's session runs and what
+Not a registry: `skein team update` and `skein agent remove` ask `cmd.Life` whether an agent's session runs and what
 it has not saved (`Settled`: the match over every home's list, then the worktree's git
 status), to stand it down (`StandDown`: `stop`'s whole stand-down path, `lifecycle_run.go`) and to
 start it, on its session or fresh (`Start`: `start`'s, inside the start's guards). The tests in
@@ -242,9 +247,9 @@ Claude's own default holds, and skein passes nothing.
 | `Instructions` | the `.md` of each level, general first, each with `File` and `Digest` | the `SessionStart` brief, inside Claude's 10,000-character hook cap |
 | `Limits` | `Cap`, `KindMax`, `TTL`, `Worktree` | the start's guards; `run` |
 | `Hash` | 12 hex of everything above | `config.Record` at each start, `SKEIN_CONFIG` in `env` |
-| `Sources`, `Notes`, `Unread` | each value's file and line; what a merge did; files not read | `skein config show` |
+| `Sources`, `Notes`, `Unread` | each value's file and line; what a merge did; files not read | `skein agent show` |
 
-A start calls `config.Record(e)` before it launches, so `skein config diff` can say what
+A start calls `config.Record(e)` before it launches, so `skein agent diff` can say what
 changed since. A new key is one row in `internal/config/keys.go` (its class, type and the
 levels that may set it), one field here, and its row in `Fields`, which `config show` and
 `Diff` both read, so a field shown is a field compared. Copy the tests: a row in

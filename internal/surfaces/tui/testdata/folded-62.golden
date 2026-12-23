@@ -2,7 +2,7 @@
   Fleets  ╎  acme   shop  [tidy] +1 more
 ╭─ tidy ─────────────────────────────────── nothing running ─╮
 │▌› Start tidy                                               │
-│   $ skein up --fleet tidy --apply                          │
+│   $ skein fleet start --fleet tidy --apply                 │
 │                                                            │
 │   None of its 3 agents is running.                         │
 │                                                            │

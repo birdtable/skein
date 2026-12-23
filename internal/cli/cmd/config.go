@@ -1,6 +1,6 @@
 package cmd
 
-// config show and config diff: an agent's effective config, every value
+// agent show, kind show and agent diff: an agent's effective config, every value
 // with the file and line it came from, and what changed since the agent
 // started. Both only read.
 
@@ -23,10 +23,11 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// ConfigOptions are config show's and config diff's flags.
+// ConfigOptions are agent show's, kind show's and agent diff's flags.
 type ConfigOptions struct {
 	File  string
-	Agent string
+	Agent string // the agent, or the kind where Kind is set
+	Kind  bool   // kind show: Agent is a kind
 	JSON  bool
 }
 
@@ -78,6 +79,9 @@ const accountKey = "account"
 func ConfigShow(d paths.Dirs, o ConfigOptions) int {
 	t, code := loadTree(d, o.File)
 	if t == nil {
+		return code
+	}
+	if code := refuseNoun(t, o.Agent, o.Kind); code != 0 {
 		return code
 	}
 	e, err := t.Resolve(o.Agent)

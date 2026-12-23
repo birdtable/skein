@@ -1,7 +1,7 @@
 package cmd
 
-// A sender's held notes: send --held lists them, and send --withdraw takes
-// one back while it is held.
+// A sender's held notes: send --held without --apply lists them, and send
+// --withdraw takes one back while it is held.
 
 import (
 	"context"
@@ -47,7 +47,11 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 			first, _, _ := strings.Cut(n.Text, "\n")
 			con.Info("%s  %s  from %s  %s", n.ID, n.At.UTC().Format("Jan 2 15:04Z"), n.From, first)
 		}
-		return ui.End(ui.Done(fmt.Sprintf("%d note(s) held for %s that %s may withdraw", len(mine), o.Name, from)))
+		listed := fmt.Sprintf("%s held for %s, %d of which %s may withdraw", plural(len(all), "note", "notes"), o.Name, len(mine), from)
+		if len(all) == 0 {
+			return ui.End(ui.Done(listed))
+		}
+		return ui.End(ui.NeedsYou(listed, applyLine(heldLine(o.Name))))
 	}
 	i := slices.IndexFunc(mine, func(n inbox.Note) bool { return n.ID == o.Withdraw })
 	if i < 0 {
@@ -72,4 +76,9 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 		return ending.As(ending.Failed, ui.Die("could not withdraw the note %s: %v", n.ID, err))
 	}
 	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
+}
+
+// heldLine is the line that delivers the notes held for name.
+func heldLine(name string) string {
+	return names.Expand(names.Tool + " {send} " + name + " --held --apply")
 }

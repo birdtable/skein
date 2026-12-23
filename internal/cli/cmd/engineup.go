@@ -1,14 +1,12 @@
 package cmd
 
-// up --apply --watch and down where no login service runs the Engine, as
-// on Windows and FreeBSD: the fleet is handed to the Engine's list and
-// taken back, and the Engine runs where a person starts it, skein-engine,
+// fleet start --apply --watch where no login service runs the Engine, as
+// on Windows and FreeBSD: the fleet is handed to the Engine's list, and the Engine runs where a person starts it, skein-engine,
 // beside skein, in a terminal. Nothing starts it unasked (R1).
 
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -43,29 +41,4 @@ func handHere(ctx context.Context, fl *crew) int {
 	}
 	return ui.End(ui.Done(fmt.Sprintf("%s is handed to the Engine, and no login service runs the Engine on this system: %s in a terminal runs every fleet handed to it; %s takes %s back",
 		project, engineLine(), names.Expand(names.Tool+" {down} --apply"), project)))
-}
-
-// downHere takes project off the Engine's list where no login service runs
-// the Engine: the Engine ends its worker at its next read of the list.
-func downHere(d paths.Dirs, project string) int {
-	ctx := context.Background() //nolint:forbidigo // down is handed no context, as Down's own read below it is not
-	list, err := fleets(d)
-	var have []spec.Fleet
-	if err == nil {
-		have, err = list.Read(ctx)
-	}
-	if code, refused := downRefused(ctx, project, err, true); refused {
-		return code
-	}
-	if !slices.ContainsFunc(have, func(f spec.Fleet) bool { return f.Name == project }) {
-		return ui.End(ui.Done(project + " is not handed to the Engine"))
-	}
-	con.Change("take %s off the Engine  its worker ends at the Engine's next read; the agents run on", project)
-	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing taken off", applyLine(names.Expand(names.Tool+" {down} --apply"))))
-	}
-	if _, err := list.Take(ctx, project); err != nil {
-		return ui.Die("could not take %s off the Engine: %v", project, err)
-	}
-	return ui.End(ui.Done(project + " is off the Engine"))
 }

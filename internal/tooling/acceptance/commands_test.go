@@ -47,25 +47,25 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 	}{
 		{nil, 0, "A project writes its agents down once"},
 		{[]string{"--help"}, 0, "start <name>"},
-		{[]string{"status", "--help"}, 0, "skein status --tree"},
-		{[]string{"check", "--file", acme(t)}, 0, "ok  3 agents, 2 teams, 2 kinds, depth 3"},
-		{[]string{"check"}, ending.Code(ending.Failed), "skein.toml"},
-		{[]string{"start", "builder"}, ending.Code(ending.NotReady), "skein.toml"},
-		{[]string{"up", "--apply"}, ending.Code(ending.NotReady), "skein.toml"},
-		{[]string{"start", "builder", "--file", acme(t)}, ending.Code(ending.Usage), "acme declares no agent called builder"},
-		{[]string{"up", "--watch", "--file", acme(t)}, ending.Code(ending.Usage), "--watch applies each round"},
+		{[]string{"fleet", "show", "--help"}, 0, "skein agent"},
+		{[]string{"fleet", "check", "--file", acme(t)}, 0, "ok  3 agents, 2 teams, 2 kinds, depth 3"},
+		{[]string{"fleet", "check"}, ending.Code(ending.Failed), "skein.toml"},
+		{[]string{"agent", "start", "builder"}, ending.Code(ending.NotReady), "skein.toml"},
+		{[]string{"fleet", "start", "--apply"}, ending.Code(ending.NotReady), "skein.toml"},
+		{[]string{"agent", "start", "builder", "--file", acme(t)}, ending.Code(ending.Usage), "acme declares no agent called builder"},
+		{[]string{"fleet", "start", "--watch", "--file", acme(t)}, ending.Code(ending.Usage), "--watch applies each round"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
 		{[]string{"hook", "list"}, 1, "skein hook list is not built"},
-		{[]string{"usage"}, ending.Code(ending.NotReady), "skein.toml"},
-		{[]string{"usage", "--resources"}, 1, "skein usage --resources is not built"},
-		{[]string{"plan", "--capacity", "mini", "--file", acme(t)}, ending.Code(ending.NotReady), "no machine.toml, so no profile to plan for"},
-		{[]string{"ps", "--json", "--file", acme(t)}, 0, `"schema": 1`},
+		{[]string{"fleet", "usage"}, ending.Code(ending.NotReady), "skein.toml"},
+		{[]string{"fleet", "usage", "--resources"}, 1, "skein fleet usage --resources is not built"},
+		{[]string{"doctor", "--capacity", "mini", "--file", acme(t)}, ending.Code(ending.NotReady), "no machine.toml, so no profile to plan for"},
+		{[]string{"fleet", "show", "--json", "--file", acme(t)}, 0, `"schema": 1`},
 		{[]string{"sapwn"}, ending.Code(ending.Usage), `unknown command "sapwn"`},
 		{[]string{"sta"}, ending.Code(ending.Usage), "Did you mean start or status or stop?"},
 		{[]string{"stauts"}, ending.Code(ending.Usage), " status?"},
 		{[]string{"roster"}, ending.Code(ending.Usage), "Did you mean check?"},
-		{[]string{"start"}, ending.Code(ending.Usage), "accepts 1 arg"},
-		{[]string{"status", "--nope"}, ending.Code(ending.Usage), "unknown flag: --nope"},
+		{[]string{"agent", "start"}, ending.Code(ending.Usage), "accepts 1 arg"},
+		{[]string{"fleet", "show", "--nope"}, ending.Code(ending.Usage), "unknown flag: --nope"},
 		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release
 	}
 	check := func(env map[string]string, args []string, code int, says string) {
@@ -80,7 +80,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 	env := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), env)
 	// superset holds nothing it never started
-	check(env, []string{"plan", "--file", acme(t)}, ending.Code(ending.Failed), "plan acme: 0 to start, 3 queued")
+	check(env, []string{"fleet", "start", "-n", "--file", acme(t)}, ending.Code(ending.Failed), "plan acme: 0 to start, 3 queued")
 }
 
 // Off a terminal nothing is painted, and what a program reads is only what it
@@ -91,7 +91,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 // as the brief.
 func TestWhatAProgramReadsIsOnlyWhatItAskedFor(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{{"version", "--json"}, {"status", "--json", "--file", acme(t)}} {
+	for _, args := range [][]string{{"version", "--json"}, {"fleet", "show", "--json", "--file", acme(t)}} {
 		r := clitest.Run(t, nil, args...)
 		var v map[string]any
 		if r.Code != 0 || json.Unmarshal([]byte(r.Stdout), &v) != nil || v["schema"] != float64(1) {
@@ -102,7 +102,7 @@ func TestWhatAProgramReadsIsOnlyWhatItAskedFor(t *testing.T) {
 	if r.Code != 0 || r.Out() != "" {
 		t.Errorf("the hook: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = clitest.Run(t, map[string]string{"NO_COLOR": "", "CI": "1"}, "status", "--file", acme(t))
+	r = clitest.Run(t, map[string]string{"NO_COLOR": "", "CI": "1"}, "fleet", "show", "--file", acme(t))
 	if strings.Contains(r.Out(), "\x1b[") || r.Code != 0 {
 		t.Errorf("status in CI: exit %d, painted:\n%q", r.Code, r.Out())
 	}
@@ -119,18 +119,18 @@ func TestInitWritesOnlyWithApply(t *testing.T) {
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	r := clitest.RunIn(t, dir, nil, "init")
-	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); r.Code != 0 || err == nil || !strings.Contains(r.Out(), "skein init --apply") {
+	r := clitest.RunIn(t, dir, nil, "fleet", "init")
+	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); r.Code != 0 || err == nil || !strings.Contains(r.Out(), "skein fleet init --apply") {
 		t.Fatalf("the dry run: exit %d, wrote %v:\n%s", r.Code, err == nil, r.Out())
 	}
-	if r = clitest.RunIn(t, dir, nil, "init", "--apply"); r.Code != 0 {
+	if r = clitest.RunIn(t, dir, nil, "fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("init --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r = clitest.RunIn(t, dir, nil, "check"); r.Code != 0 || !strings.Contains(r.Out(), "ok  1 agent") {
+	if r = clitest.RunIn(t, dir, nil, "fleet", "check"); r.Code != 0 || !strings.Contains(r.Out(), "ok  1 agent") {
 		t.Errorf("check over what init wrote: exit %d:\n%s", r.Code, r.Out())
 	}
 	before, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	r = clitest.RunIn(t, dir, nil, "init", "--apply", "--project", "other")
+	r = clitest.RunIn(t, dir, nil, "fleet", "init", "--apply", "--name", "other")
 	after, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
 	if r.Code != 1 || string(before) != string(after) || !strings.Contains(r.Out(), "is there already") {
 		t.Errorf("a second init: exit %d, changed %v:\n%s", r.Code, string(before) != string(after), r.Out())
@@ -217,7 +217,7 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Stdout, "unattended run: send your question up the ladder") {
 		t.Errorf("ask: exit %d %q %q", r.Code, r.Stdout, r.Stderr)
 	}
-	r = clitest.RunIn(t, fleet, env, "report", "--since", "2h")
+	r = clitest.RunIn(t, fleet, env, "fleet", "report", "--since", "2h")
 	if r.Code != 0 || !strings.Contains(r.Out(), "## Needs you") || !strings.Contains(r.Out(), "guard refusals") && !strings.Contains(r.Out(), "## Guard refusals") {
 		t.Errorf("report: exit %d\n%s", r.Code, r.Out())
 	}

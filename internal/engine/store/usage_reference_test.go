@@ -15,13 +15,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// skein usage's streamed read answers as the record's views do: the kinds
+// skein fleet usage's streamed read answers as the record's views do: the kinds
 // as kind_tokens_v, the cache use as cache_efficiency_v and the open items
 // as call_ticket_v and ticket_outcome_v, over the views' own data set and
 // over a made-up fleet with subagents, merged items and a call whose
 // tokens were not read, at several windows.
 //
-// What it costs when this fails: skein usage's budgets and the night's
+// What it costs when this fails: skein fleet usage's budgets and the night's
 // numbers say something the record's views do not, or a change to a view
 // is never followed by the read.
 func TestUsageStreamAnswersAsTheViews(t *testing.T) {
@@ -91,7 +91,7 @@ func sameUsage(a, b spec.FleetUsage) bool {
 	return true
 }
 
-// usageByViews is skein usage's answer read through the record's views,
+// usageByViews is skein fleet usage's answer read through the record's views,
 // as the store read it before the streamed read: the reference the
 // stream is held to.
 func usageByViews(ctx context.Context, db rowsDB, q spec.UsageAsk) (spec.FleetUsage, error) {

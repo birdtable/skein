@@ -13,12 +13,12 @@ import (
 // run was of one, and exits as its text form does, not ready. up with
 // --apply is upFlagRows'.
 var agentJSONFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the tests read
-	agentJSONRow(`"agents": []`, "run", "reviewer", "read the diff", "--json"),
-	agentJSONRow(`"result": "not_stopped"`, "stop", "builder", "--json"),
-	agentJSONRow(`"agents": []`, "down", "--json"),
-	agentJSONRow(`"result": "refused"`, "park", "builder", "--json"),
-	agentJSONRow(`"result": "refused"`, "send", "builder", "ticket 41 is yours", "--json"),
-	agentJSONRow(`"result": "refused"`, "release", "builder", "--json"),
+	agentJSONRow(`"agents": []`, "agent", "run", "reviewer", "read the diff", "--json"),
+	agentJSONRow(`"result": "not_stopped"`, "agent", "stop", "builder", "--json"),
+	agentJSONRow(`"agents": []`, "fleet", "stop", "--json"),
+	agentJSONRow(`"result": "refused"`, "agent", "pause", "builder", "--json"),
+	agentJSONRow(`"result": "refused"`, "agent", "send", "builder", "ticket 41 is yours", "--json"),
+	agentJSONRow(`"result": "refused"`, "agent", "send", "--held", "builder", "--json"),
 }
 
 // agentJSONRow is the row of args, whose answer says agents.
@@ -47,7 +47,7 @@ func TestTheAgentsVerbsAnswerInJSON(t *testing.T) {
 func TestAnAppliedStartAsJSONSaysTheAgentStarted(t *testing.T) {
 	t.Parallel()
 	env, run, _ := startMachine(t)
-	r := run("start", "builder", "--apply", "--json")
+	r := run("agent", "start", "builder", "--apply", "--json")
 	var got struct {
 		Fleet  string `json:"fleet"`
 		Agents []struct {

@@ -36,22 +36,20 @@ var machineFlagRows = []flagRow{
 		files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: ending.Code(ending.NotReady), stdout: []string{`"builder"`}},
 	// doctor reads the machine, so a project it is not given is no refusal:
 	// with no roster it reads the homes and exits 0.
-	{name: "doctor ignores SKEIN_PROJECT of no project", args: []string{"doctor", "--json"}, flags: []string{"--json"},
-		env: map[string]string{"SKEIN_PROJECT": "ghost"}, stdout: []string{`"schema": 1`, `"homes"`}},
+	{name: "doctor ignores SKEIN_FLEET of no project", args: []string{"doctor", "--json"}, flags: []string{"--json"},
+		env: map[string]string{"SKEIN_FLEET": "ghost"}, stdout: []string{`"schema": 1`, `"homes"`}},
 
-	{name: "projects lists none on a new machine", args: []string{"projects"}, flags: []string{"projects"},
+	{name: "fleet lists none on a new machine", args: []string{"fleet", "list"}, flags: []string{"list"},
 		stdout: []string{"skein knows no project yet"}},
-	{name: "projects add says what it would register and writes nothing", args: []string{"projects", "add", "tidy", "skein.toml"}, flags: []string{"add"}, files: roster(),
-		stdout: []string{"would register", "dry run, nothing written", "skein projects add tidy skein.toml --apply"}},
-	{name: "projects add --apply registers the roster outside its folder", args: []string{"projects", "add", "tidy", "skein.toml", "--apply"}, flags: []string{"--apply"}, files: roster(), engine: true,
-		stdout: []string{"registered tidy"}},
-	{name: "projects add under a name the roster does not hold ends usage", args: []string{"projects", "add", "acme", "skein.toml", "--apply"}, flags: []string{"--apply"}, files: roster(),
-		code: ending.Code(ending.Usage), stdout: []string{"names the project tidy, not acme"}},
-	{name: "projects add of no roster is not ready", args: []string{"projects", "add", "tidy", "nope.toml"}, flags: []string{"add"},
-		code: ending.Code(ending.NotReady), stderr: []string{"nope.toml does not exist"}},
-	{name: "projects forget of no project ends usage", args: []string{"projects", "forget", "ghost"}, flags: []string{"forget"},
+	{name: "init says what it would register and writes nothing", args: []string{"fleet", "init", "."}, flags: []string{"init"}, files: roster(),
+		stdout: []string{"would register", "dry run, nothing written", "skein fleet init . --apply"}},
+	{name: "init --apply registers the roster outside its folder", args: []string{"fleet", "init", ".", "--apply"}, flags: []string{"--apply"}, files: roster(), engine: true,
+		stdout: []string{"register", "tidy"}},
+	{name: "init takes one folder", args: []string{"fleet", "init", "tidy", "skein.toml"}, flags: []string{"init"},
+		code: ending.Code(ending.Usage), stderr: []string{"accepts at most 1 arg(s), received 2"}},
+	{name: "fleet remove of no project ends usage", args: []string{"fleet", "remove", "ghost"}, flags: []string{"remove"},
 		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
-	{name: "projects forget --apply of no project ends usage", args: []string{"projects", "forget", "ghost", "--apply"}, flags: []string{"--apply"},
+	{name: "fleet remove --apply of no project ends usage", args: []string{"fleet", "remove", "ghost", "--apply"}, flags: []string{"--apply"},
 		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
 
 	{name: "job lists the slots, none without [jobs]", args: []string{"job"}, flags: []string{"job"},
@@ -79,7 +77,7 @@ var machineFlagRows = []flagRow{
 		stdout: []string{"USAGE", "COMMANDS"}},
 	{name: "bare skein under SKEIN_AGENT prints the help and asks nothing", args: []string{"--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		env: map[string]string{"SKEIN_AGENT": "builder"}, stdout: []string{"USAGE", "COMMANDS"}},
-	{name: "bare skein --project of no project is usage", args: []string{"--project", "ghost"}, flags: []string{"--project"},
+	{name: "bare skein --fleet of no fleet is usage", args: []string{"--fleet", "ghost"}, flags: []string{"--fleet"},
 		code: ending.Code(ending.Usage), stdout: []string{"ghost: not a registered project"}},
 }
 

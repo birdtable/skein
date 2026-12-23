@@ -34,14 +34,14 @@ func TestStatusIsUnknownWhenNoRungCanBeRead(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sessions, "4242.json"), []byte(strings.Repeat("x", 128<<10)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("status")
+	r := run("fleet", "show")
 	if r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, "idle") || !strings.Contains(r.Stdout, "unknown") {
 		t.Errorf("status: exit %d, want unknown and no idle:\n%s", r.Code, r.Out())
 	}
-	if r := run("status", "--json"); r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, `"idle"`) || !strings.Contains(r.Stdout, `"noList": "claude's session list is unread`) {
+	if r := run("fleet", "show", "--json"); r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, `"idle"`) || !strings.Contains(r.Stdout, `"noList": "claude's session list is unread`) {
 		t.Errorf("status --json: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("up", "--apply")
+	r = run("fleet", "start", "--apply")
 	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "refused      hub                 claude's session list is unread") {
 		t.Errorf("up --apply: exit %d, want the hub refused on the list:\n%s", r.Code, r.Out())
 	}

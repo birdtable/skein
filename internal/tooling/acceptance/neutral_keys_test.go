@@ -95,7 +95,7 @@ func TestNeutralKeySet(t *testing.T) {
 		t.Fatalf("copy acme's config home: %v", err)
 	}
 	env := map[string]string{"XDG_CONFIG_HOME": home, "XDG_STATE_HOME": t.TempDir()}
-	r := clitest.Run(t, env, "config", "show", "web-builder", "--json", "--file", acmeset.Roster("acme"))
+	r := clitest.Run(t, env, "agent", "show", "web-builder", "--json", "--file", acmeset.Roster("acme"))
 	if r.Code != 0 {
 		t.Fatalf("config show web-builder --json: exit %d\n%s", r.Code, r.Stderr)
 	}
@@ -136,7 +136,7 @@ func TestNeutralKeySet(t *testing.T) {
 // toml name, and whether config show --json prints it at the top level.
 func neutralTable(top map[string]json.RawMessage) string {
 	var b strings.Builder
-	b.WriteString("# skein config show web-builder --json (acme, kind builder).\n")
+	b.WriteString("# skein agent show web-builder --json (acme, kind builder).\n")
 	b.WriteString("# class     json key         toml key                 top level\n")
 	for _, class := range []string{neutral, claude, frame, unplaced} {
 		for _, k := range neutralKeys {

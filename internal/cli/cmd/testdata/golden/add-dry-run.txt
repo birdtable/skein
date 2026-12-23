@@ -3,4 +3,4 @@
 warning: 2 agents and cap 1 in skein.toml: the rest wait their turn, or raise the cap
 
   needs you  dry run, nothing written
-    skein add e2e --kind e2e --apply
+    skein agent add e2e --kind e2e --apply

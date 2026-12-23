@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// skein usage's read over the ticket data set: each agent's tokens are its
+// skein fleet usage's read over the ticket data set: each agent's tokens are its
 // sessions' and subagents' tokens_in, tokens_out and cache_write, over the
 // day and over the week; the hub's call whose tokens_in was not read is
 // counted unread and adds nothing; a session no agent claims is no row. The
@@ -19,7 +19,7 @@ import (
 // agent's tokens on an open item are every call call_ticket_v gives it, and
 // a merged item is not open.
 //
-// What it costs when this fails: skein usage shows a day's tokens with a
+// What it costs when this fails: skein fleet usage shows a day's tokens with a
 // call left unread as 0, or the cache's share over calls outside the week.
 func TestUsageReadsTheDayAndTheWeek(t *testing.T) {
 	t.Parallel()

@@ -21,18 +21,18 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 	env["SKEIN_SEND_WAIT"] = "0"   // no hook here takes a note, and the worker reads this from its Engine
 	env["FAKE_CLAUDE_SLEEP"] = "2" // a late list's wait, where a case writes late in fake-mode; the worker reads it too
 	enginetest.Start(t, dir, env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -41,7 +41,7 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 		t.Fatal(err)
 	}
 	pushed(t, filepath.Join(agents, "hub"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup for hub: exit %d:\n%s", r.Code, r.Out())
 	}
 	return dir, env, run
@@ -59,7 +59,7 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 	t.Parallel()
 	_, env, run := heldAndDeclared(t)
 	home := env["CLAUDE_CONFIG_DIR"]
-	if r := run("plan"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "would start      hub") {
+	if r := run("fleet", "start", "-n"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "would start      hub") {
 		t.Fatalf("with the list read, the hub's start is planned: exit %d:\n%s", r.Code, r.Out())
 	}
 	fails := func() { _ = os.WriteFile(filepath.Join(home, "fake-mode"), []byte("fail"), 0o600) }
@@ -121,23 +121,23 @@ func TestTheWatchWaitsOutAnUnreadList(t *testing.T) {
 // the builder is left, the hub refused, and only the builder's session ran.
 func nothingStarts(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
-	for _, args := range [][]string{{"plan"}, {"up"}, {"up", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start"}, {"fleet", "start", "--apply"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "builder             held by the launcher; its state is unread: ") ||
 			!strings.Contains(r.Out(), "refused      hub                 claude's session list is unread: default: claude agents --json") {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
-	for _, args := range [][]string{{"plan", "--json"}, {"up", "--json"}} {
+	for _, args := range [][]string{{"fleet", "start", "-n", "--json"}, {"fleet", "start", "--json"}} {
 		if r := run(args...); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Stdout, `"do": "refused"`) {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
-	r := run("status")
+	r := run("fleet", "show")
 	if r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, "idle") || strings.Count(r.Stdout, "unknown") != 2 || !strings.Contains(r.Out(), "claude's session list is unread: default:") {
 		t.Errorf("status: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("status", "--json"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Stdout, `"noList": "claude's session list is unread`) {
+	if r := run("fleet", "show", "--json"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Stdout, `"noList": "claude's session list is unread`) {
 		t.Errorf("status --json: exit %d:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {

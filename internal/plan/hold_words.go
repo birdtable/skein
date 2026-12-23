@@ -32,7 +32,7 @@ func HoldNote(h Stop, name string) string {
 // a note included, until a start.
 func StoppedWords(h Stop, name string) string {
 	return fmt.Sprintf("held down by %s at %s: nothing wakes it, and its notes wait until %s",
-		names.Expand(names.Tool+" "+h.By), clock.HM(h.At), names.Expand(names.Tool+" {start} "+name+" --apply"))
+		names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), names.Expand(names.Tool+" {start} "+name+" --apply"))
 }
 
 // ParkedSaid is what park says of name once it closed it: next is the rule's
@@ -42,11 +42,11 @@ func ParkedSaid(name, next string, stop Stop, stopped bool) string {
 	start := names.Expand(names.Tool + " {start} " + name + " --apply")
 	switch {
 	case stopped:
-		return name + " is parked, and still " + StoppedWords(stop, name)
+		return name + " is paused, and still " + StoppedWords(stop, name)
 	case !strings.HasPrefix(next, "resume"):
-		return fmt.Sprintf("%s is parked: %s, or a note sent to it, starts it again; %s", name, start, next)
+		return fmt.Sprintf("%s is paused: %s, or a note sent to it, starts it again; %s", name, start, next)
 	}
-	return fmt.Sprintf("%s is parked: %s resumes it, or a note sent to it", name, start)
+	return fmt.Sprintf("%s is paused: %s resumes it, or a note sent to it", name, start)
 }
 
 // PersonsStop is the person's stop that holds agent: false for none, for an

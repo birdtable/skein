@@ -29,7 +29,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
 	leadFleet(t, dir, env, run, "", "every = \"1h\"\n")
-	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the stand-in's session runs in a process of its own; its hook would

@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
-// statusEngine is what `skein status --json` says of each agent's row in
+// statusEngine is what `skein agent --json` says of each agent's row in
 // skein-engine, and what it could not read.
 type statusEngine struct {
 	Agents []struct {
@@ -36,7 +36,7 @@ type statusEngine struct {
 // A person's status reads the row the running skein-engine holds, through
 // the built programs: once the running Engine owns the fleet and its
 // worker has sent builder's row,
-// `skein status --json` shows it beside builder's state, sourced from the
+// `skein agent --json` shows it beside builder's state, sourced from the
 // Engine; with the Engine stopped, status still answers, the Engine's rows
 // one line of what it could not read, and no row shown.
 //
@@ -46,16 +46,16 @@ type statusEngine struct {
 func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
@@ -78,7 +78,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 
 	status := func(what string) statusEngine {
 		t.Helper()
-		r := run("status", "--json")
+		r := run("fleet", "show", "--json")
 		var s statusEngine
 		if err := json.Unmarshal([]byte(r.Stdout), &s); r.Code != 0 || err != nil {
 			t.Fatalf("%s: status --json: exit %d, %v:\n%s", what, r.Code, err, r.Out())

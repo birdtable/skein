@@ -125,7 +125,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		if m.offersNew() {
 			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}, m.newRow())
 		}
-		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
+		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein fleet init makes one.", Dim: true})
 	}
 	width := 0
 	for _, f := range m.world.Fleets {
@@ -187,6 +187,22 @@ func (m *Model) wrap(text string, dim bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	for l := range strings.SplitSeq(ansi.Wrap(text, max(m.width-6, 1), " "), "\n") {
 		rows = append(rows, widgets.PanelRow{Text: l, Dim: dim})
+	}
+	return rows
+}
+
+// typedRows are lines as a person types them, on one row where they fit and a
+// row each where they don't. A long one goes on at a space, never at a
+// hyphen, which would part a flag from its dashes.
+func (m *Model) typedRows(lines ...[]string) []widgets.PanelRow {
+	const joined = "\u2011" // a hyphen no wrap breaks at, and as wide as one
+	text := "$ " + asTyped(lines...)
+	if ansi.StringWidth(text) > m.width-6 {
+		text = strings.ReplaceAll(text, " && ", " &&\n")
+	}
+	rows := m.wrap(strings.ReplaceAll(text, "-", joined), true)
+	for i := range rows {
+		rows[i].Text = strings.ReplaceAll(rows[i].Text, joined, "-")
 	}
 	return rows
 }
@@ -261,7 +277,7 @@ func (m *Model) typed() string {
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
 	case m.onNew():
-		return "skein init"
+		return "skein fleet init"
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
 	case m.screen == ScreenStarting:
@@ -276,17 +292,17 @@ func (m *Model) typed() string {
 	case m.screen == ScreenStart && m.picked() != "":
 		// in the fleet's own folder skein start names that fleet already
 		if f, ok := m.world.find(m.fleet); ok && f.Here {
-			return "skein start " + m.picked()
+			return "skein agent start " + m.picked()
 		}
-		return "skein start " + m.picked() + " --fleet " + m.fleet
+		return "skein agent start " + m.picked() + " --fleet " + m.fleet
 	case m.screen == ScreenAgents:
-		return "skein status --tree --fleet " + m.fleet
+		return "skein agent --fleet " + m.fleet
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
-		return "skein status --fleet " + m.fleet
+		return "skein fleet show --fleet " + m.fleet
 	case ok:
-		return "skein status --fleet " + f.Name
+		return "skein fleet show --fleet " + f.Name
 	}
-	return "skein projects"
+	return "skein fleet list"
 }
 
 // startKeys is the Start screen's keys: any letter filters, so no other key
@@ -351,7 +367,7 @@ func (m *Model) barKeys() []widgets.Key {
 	case len(m.world.Fleets) > 0:
 		open := widgets.Key{Cap: "↵", Words: wordOpen}
 		if m.canStartEngine() {
-			open.Words = names.Start
+			open.Words = names.Last(names.Start)
 		}
 		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, open, find, mac)
 		if m.maker != nil {
@@ -359,7 +375,7 @@ func (m *Model) barKeys() []widgets.Key {
 		}
 	default:
 		if m.canStartEngine() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Start})
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.Start)})
 		} else if m.onNew() {
 			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 		}

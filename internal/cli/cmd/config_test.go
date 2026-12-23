@@ -62,9 +62,11 @@ func TestGoldenConfigShow(t *testing.T) {
 	file := acmeTree(t)
 	for _, c := range []struct {
 		name, agent string
-		json        bool
-	}{{"config-show-web-builder.txt", "web-builder", false}, {"config-show-reviewer.txt", "reviewer", false}, {"config-show-hub.json", "hub", true}} {
-		out, code := capture(t, func() int { return ConfigShow(envDirs(t), ConfigOptions{File: file, Agent: c.agent, JSON: c.json}) })
+		json, kind  bool
+	}{{"config-show-web-builder.txt", "web-builder", false, false}, {"config-show-reviewer.txt", "reviewer", false, true}, {"config-show-hub.json", "hub", true, false}} {
+		out, code := capture(t, func() int {
+			return ConfigShow(envDirs(t), ConfigOptions{File: file, Agent: c.agent, JSON: c.json, Kind: c.kind})
+		})
 		if code != 0 {
 			t.Fatalf("%s: exit %d:\n%s", c.agent, code, out)
 		}
@@ -155,8 +157,8 @@ func TestGoldenInit(t *testing.T) {
 	if n := strings.Count(soloRoster, "\n"); n > 8 {
 		t.Errorf("the smallest roster is %d lines", n)
 	}
-	if out, code := capture(t, func() int { return Init(InitOptions{Dir: t.TempDir(), Pin: "0.1", Team: 9}) }); code != ending.Code(ending.Usage) {
-		t.Errorf("--team 9: exit %d:\n%s", code, out)
+	if out, code := capture(t, func() int { return Init(InitOptions{Dir: t.TempDir(), Pin: "0.1", Team: 9}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--agents 9: a team") {
+		t.Errorf("--agents 9: exit %d:\n%s", code, out)
 	}
 }
 

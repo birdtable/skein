@@ -16,7 +16,7 @@ import (
 // failing test run ends on a line skein made up for it.
 func TestTheReasonLineNamesTheCauseFirst(t *testing.T) {
 	t.Parallel()
-	queued := ui.StoppedAt("started 0, 1 queued", "skein up --apply --watch").Because(reasons.CauseQueued)
+	queued := ui.StoppedAt("started 0, 1 queued", "skein fleet start --apply --watch").Because(reasons.CauseQueued)
 	unsaved := ui.Refused("hub is left running").Because(reasons.CauseUnsavedWork)
 	plain := ui.Refused("not this run's to do")
 	for _, c := range []struct {

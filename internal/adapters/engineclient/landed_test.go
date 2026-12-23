@@ -16,7 +16,7 @@ import (
 // A Command not done yet is read with the actions its worker has done so
 // far, in order, and one whose worker has done none yet as none.
 //
-// What it costs when this fails: skein start prints nothing until its last
+// What it costs when this fails: skein agent start prints nothing until its last
 // agent lands.
 func TestACommandNotDoneYetCarriesWhatLanded(t *testing.T) {
 	t.Parallel()

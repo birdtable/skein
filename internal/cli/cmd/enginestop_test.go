@@ -36,8 +36,9 @@ func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 // What each line typed does to the Engine's program: engine stop sends it
 // one stop; engine restart one stop, then starts its unit; start, stop of
 // an agent and stop --all neither stop it nor touch the unit of one that
-// runs; a dry run and an agent's engine stop send it nothing (down is
-// TestDownAppliedLeavesTheEngineAndStopsNoAgent, in the acceptance suite).
+// runs; a dry run and an agent's engine stop send it nothing (fleet stop is
+// TestAFleetStopLeavesTheEngineAndASessionItCannotSettle, in the acceptance
+// suite).
 //
 // What it costs when this fails: a line meant for one agent or one fleet
 // takes the Engine from every fleet on the machine.
@@ -246,7 +247,7 @@ func TestEngineStopCountsWhatItCannotRead(t *testing.T) { //nolint:paralleltest 
 	door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
 	engineHere(t, door, &fakeEngineUnit{})
 	out, code := capture(t, func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
-	if code != ending.Code(ending.Refused) || len(door.sent) != 0 || !strings.Contains(out, "skein projects forget gone --apply") {
+	if code != ending.Code(ending.Refused) || len(door.sent) != 0 || !strings.Contains(out, "skein fleet remove gone --apply") {
 		t.Errorf("exit %d, %d stops:\n%s", code, len(door.sent), out)
 	}
 }

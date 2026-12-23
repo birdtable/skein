@@ -58,7 +58,7 @@ func fullAutoBudget(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(body+fmt.Sprintf("\n[budgets]\nper_item = { tokens = %d }\n", item)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
 	// 40%, then 50% more of the item's budget: 90% in all, past the warning
@@ -73,7 +73,7 @@ func fullAutoBudget(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Minute)
 	for !strings.Contains(enginetest.Inbox(t, env, "tidy", "lead"), words) {
 		if time.Now().After(deadline) {
-			t.Fatalf("builder spent 90%% of an item's budget and its lead was never told; lead's inbox: %s\nledger: %s\nstatus:\n%s", enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Ledger(t, env, "tidy"), run("status").Out())
+			t.Fatalf("builder spent 90%% of an item's budget and its lead was never told; lead's inbox: %s\nledger: %s\nstatus:\n%s", enginetest.Inbox(t, env, "tidy", "lead"), enginetest.Ledger(t, env, "tidy"), run("fleet", "show").Out())
 		}
 		pauseFor(t, 3*time.Second)
 	}

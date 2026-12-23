@@ -25,8 +25,8 @@ func hint(t *testing.T, r clitest.Result) []string {
 // Every dry run ends on the line that does what it showed, with every
 // flag it was given, --file too, and that line, run as it is, does it.
 //
-// What it costs when this fails: `skein init --project tidy --repo me/tidy`
-// ends on `skein init --apply`, and the person who copies it gets a project
+// What it costs when this fails: `skein fleet init --fleet tidy --repo me/tidy`
+// ends on `skein fleet init --apply`, and the person who copies it gets a project
 // named after the folder.
 func TestADryRunEndsOnTheLineThatAppliesIt(t *testing.T) {
 	t.Parallel()
@@ -50,9 +50,9 @@ func TestADryRunEndsOnTheLineThatAppliesIt(t *testing.T) {
 		}
 	}
 
-	r := run("init", "--project", "tidy", "--repo", "me/tidy")
+	r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	line := hint(t, r)
-	if got := strings.Join(line, " "); got != "skein init --project tidy --repo me/tidy --apply" {
+	if got := strings.Join(line, " "); got != "skein fleet init --fleet tidy --repo me/tidy --apply" {
 		t.Errorf("init's hint: %s", got)
 	}
 	if r := run(line[1:]...); r.Code != 0 {
@@ -63,7 +63,7 @@ func TestADryRunEndsOnTheLineThatAppliesIt(t *testing.T) {
 		t.Fatalf("init's hint wrote another project:\n%s", b)
 	}
 
-	again(from("add", "web", "--kind", "builder", "--repo", "me/web", "--reports-to", "builder", "--file", roster),
+	again(from("agent", "add", "web", "--kind", "builder", "--repo", "me/web", "--reports-to", "builder", "--file", roster),
 		"--repo me/web", "--reports-to builder", "--file "+roster)
 	if b, _ := os.ReadFile(roster); !strings.Contains(string(b), "me/web") || !strings.Contains(string(b), "reports_to") {
 		t.Errorf("add's hint dropped its flags:\n%s", b)
@@ -72,16 +72,16 @@ func TestADryRunEndsOnTheLineThatAppliesIt(t *testing.T) {
 	for _, a := range []string{"builder", "web"} {
 		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
 	}
-	again(from("setup", "--file", roster), "--file "+roster)
+	again(from("fleet", "init", "--file", roster), "--file "+roster)
 
-	again(from("start", "builder", "--project", "tidy"), "--project tidy")
+	again(from("agent", "start", "builder", "--fleet", "tidy"), "--project tidy")
 	if !strings.Contains(calls(t, env), "new-session") {
 		t.Errorf("start's hint started nothing:\n%s", calls(t, env))
 	}
-	if l := strings.Join(hint(t, from("stop", "--all", "--file", roster)), " "); l != "skein stop --all --file "+roster+" --apply" {
+	if l := strings.Join(hint(t, from("fleet", "stop", "--file", roster)), " "); l != "skein fleet stop --file "+roster+" --apply" {
 		t.Errorf("stop's hint: %s", l)
 	}
-	if l := strings.Join(hint(t, from("up", "--file", roster)), " "); l != "skein up --file "+roster+" --apply" {
+	if l := strings.Join(hint(t, from("fleet", "start", "--file", roster)), " "); l != "skein fleet start --file "+roster+" --apply" {
 		t.Errorf("up's hint: %s", l)
 	}
 }

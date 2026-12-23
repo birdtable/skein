@@ -12,7 +12,7 @@ import (
 // The seeds run in every `go test`; `go test -fuzz FuzzParse` looks further,
 // as the owner's other tools fuzz their parsers.
 //
-// What it costs when this fails: skein check panics on a typo, or status
+// What it costs when this fails: skein fleet check panics on a typo, or status
 // walks a loop the check let through and never returns.
 func FuzzParse(f *testing.F) {
 	seeds, err := filepath.Glob(filepath.Join("testdata", "*.toml"))

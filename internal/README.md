@@ -18,7 +18,7 @@ If you're looking for something, start here.
                  plan's world and the TUI each read through; its Drift names, by
                  ticket, where status and the TUI still decide apart; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
-                 initfleet/, what skein init writes for a new project, planned and checked
+                 initfleet/, what skein fleet init writes for a new project, planned and checked
                  before it is written, and the one writer the command and the app's new
                  fleet share;
                  logins/, what a roster needs of the machine's logins, each as one finding

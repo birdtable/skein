@@ -1,4 +1,4 @@
 body: |-
-  - `skein.toml` names its fleet with `fleet = "acme"`. `project = "acme"`, its name until now, still works in this release: `skein check` warns of it, and v0.7 refuses it. A file that sets both is refused.
-  - `skein config show` says the fleet's name, and `--fleet` always names a fleet.
+  - `skein.toml` names its fleet with `fleet = "acme"`. `project = "acme"`, its name until now, still works in this release: `skein fleet check` warns of it, and v0.7 refuses it. A file that sets both is refused.
+  - `skein agent show` says the fleet's name, and `--fleet` always names a fleet.
 time: 2026-12-23T01:00:00Z

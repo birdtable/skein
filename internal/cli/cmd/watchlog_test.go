@@ -17,7 +17,7 @@ import (
 // What it costs when this fails: the log the operator reads for what
 // happened overnight is buried under the same two lines per agent per round.
 func TestAWatchPrintsWhatStaysOnceAndWhatChangesWhenItChanges(t *testing.T) {
-	down := plan.Action{Agent: "scout", Do: plan.Sleep, Reason: "on-demand, and " + plan.LeavesDown + "; skein start starts it"}
+	down := plan.Action{Agent: "scout", Do: plan.Sleep, Reason: "on-demand, and " + plan.LeavesDown + "; skein agent start starts it"}
 	stay := plan.Action{Agent: "hub", Do: plan.Leave, Reason: "running, busy"}
 	steady := plan.Plan{Project: "acme", Actions: []plan.Action{stay, down}, Warnings: []string{"scout runs in bypassPermissions: no permission prompts"}}
 

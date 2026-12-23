@@ -122,8 +122,8 @@ type step struct {
 
 // lineOf is the command that does verb to name in the fleet on show: what is
 // shown is what is run.
-func (m *Model) lineOf(verb, name string) []string {
-	line := []string{verb, name}
+func (m *Model) lineOf(command, name string) []string {
+	line := names.Argv(command, name)
 	// in the fleet's own folder skein names that fleet already
 	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
 		line = append(line, "--fleet", m.fleet)
@@ -398,7 +398,7 @@ func (m *Model) runsRow(lines ...[]string) []widgets.PanelRow {
 	if len(lines) == 0 {
 		return nil
 	}
-	return append([]widgets.PanelRow{{}}, m.wrap("$ "+asTyped(lines...), true)...)
+	return append([]widgets.PanelRow{{}}, m.typedRows(lines...)...)
 }
 
 // words is l as the full limit, whose fleet is on show.

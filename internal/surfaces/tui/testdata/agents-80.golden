@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  back   /  find   q  quit   ?  help    $ skein status --tree --fleet acme
+  esc  back   /  find   q  quit   ?  help            $ skein agent --fleet acme

@@ -43,7 +43,7 @@ func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
 		t.Fatal("no command is registered under engine")
 	}
 	for _, line := range lines {
-		if len(line) == 1 || line[1] == names.Status {
+		if len(line) == 1 || strings.Join(line, " ") == names.EngineStatus {
 			continue // the Engine's reading, open to an agent: TestAnAgentReadsTheEnginesStateAndCannotRestartIt holds it
 		}
 		tree := newRoot("", "")

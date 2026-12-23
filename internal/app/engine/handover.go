@@ -9,20 +9,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// DownRefusal is why down takes nothing off where the Engine's list could
-// not be read err: with the Engine down nothing is taken off, so down fails
-// closed, saying how to go on.
-func DownRefusal(err error) string {
-	if errors.Is(err, spec.ErrEngineDown) {
-		return "the Engine is down: nothing taken off; run " + reasons.StartEngine() + ", then " + names.Expand(names.Tool+" {down}") + " again"
-	}
-	return fmt.Sprintf("could not read the Engine's list: %v", err)
-}
 
 // Answers is nil once the Engine of the state folder answers on its door,
 // within spec.EngineStartWait, and why not where it does not: only an

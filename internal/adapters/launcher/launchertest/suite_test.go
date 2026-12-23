@@ -203,7 +203,7 @@ func TestTheSuiteFailsALauncherThatNamesAnotherPid(t *testing.T) {
 // A launcher that closes a session only with a stand-down's proof
 // fails the suite's close row at its park, while its stop passes.
 //
-// What it costs when this fails: a launcher that refuses skein park
+// What it costs when this fails: a launcher that refuses skein agent pause
 // passes the contract, and park stops working on it unseen.
 func TestTheSuiteFailsALauncherThatRefusesAPark(t *testing.T) {
 	t.Parallel()

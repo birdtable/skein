@@ -47,14 +47,14 @@ func (m *Model) warnRows(f Fleet) []widgets.PanelRow {
 		return nil
 	}
 	if len(fresh) == 0 {
-		return []widgets.PanelRow{{Text: count(len(f.Warnings), "warning") + ", seen: skein check lists them", Dim: true}}
+		return []widgets.PanelRow{{Text: count(len(f.Warnings), "warning") + ", seen: skein fleet check lists them", Dim: true}}
 	}
 	rows := []widgets.PanelRow{{Text: count(len(fresh), "new warning"), Attn: true}}
 	for _, w := range fresh[:min(len(fresh), warnShown)] {
 		rows = append(rows, m.wrap(w, true)...)
 	}
 	if n := len(fresh) - warnShown; n > 0 {
-		rows = append(rows, widgets.PanelRow{Text: strconv.Itoa(n) + " more: skein check lists them", Dim: true})
+		rows = append(rows, widgets.PanelRow{Text: strconv.Itoa(n) + " more: skein fleet check lists them", Dim: true})
 	}
 	return rows
 }

@@ -20,12 +20,12 @@ import (
 func TestAddWritesAnAgentsSettingsAndCheckAndPlanStayGreen(t *testing.T) {
 	t.Parallel()
 	dir, _, run := grown(t)
-	if r := run("init", "--project", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster, agentFile := filepath.Join(dir, "skein.toml"), filepath.Join(dir, "agents", "builder-2.toml")
 	was, _ := os.ReadFile(roster)
-	add := []string{"add", "builder-2", "--kind", "builder", "--model", "sonnet", "--effort", "high", "--context", "200000",
+	add := []string{"agent", "add", "builder-2", "--kind", "builder", "--model", "sonnet", "--effort", "high", "--context", "200000",
 		"--summary", "Fixes the small tickets", "--start", "on-demand"}
 
 	r := run(add...)
@@ -51,25 +51,25 @@ func TestAddWritesAnAgentsSettingsAndCheckAndPlanStayGreen(t *testing.T) {
 	if !strings.Contains(string(now), `start = "on-demand"`) || !strings.Contains(string(now), `summary = "Fixes the small tickets"`) {
 		t.Errorf("the roster line:\n%s", now)
 	}
-	if r := run("check"); r.Code != 0 {
+	if r := run("fleet", "check"); r.Code != 0 {
 		t.Errorf("check after add: exit %d:\n%s", r.Code, r.Out())
 	}
 	// 2 is plan's drift: the roster's builder is not running, which no add changed
-	if r := run("plan"); (r.Code != 0 && r.Code != 2) || !strings.Contains(r.Out(), "builder-2") || !strings.Contains(r.Out(), "on-demand") {
+	if r := run("fleet", "start", "-n"); (r.Code != 0 && r.Code != 2) || !strings.Contains(r.Out(), "builder-2") || !strings.Contains(r.Out(), "on-demand") {
 		t.Errorf("plan after add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("config", "show", "builder-2"); r.Code != 0 || !strings.Contains(r.Out(), "sonnet") || !strings.Contains(r.Out(), "200,000") {
+	if r := run("agent", "show", "builder-2"); r.Code != 0 || !strings.Contains(r.Out(), "sonnet") || !strings.Contains(r.Out(), "200,000") {
 		t.Errorf("config show: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	// a value the keys table refuses is refused before anything is written
-	if r := run("add", "builder-3", "--kind", "builder", "--effort", "loud", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), `--effort: "loud" is not one of`) || strings.Count(r.Out(), "loud") != 1 {
+	if r := run("agent", "add", "builder-3", "--kind", "builder", "--effort", "loud", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), `--effort: "loud" is not one of`) || strings.Count(r.Out(), "loud") != 1 {
 		t.Errorf("a bad effort: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("add", "builder-3", "--kind", "builder", "--context", "5", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "--context: 5 ") || strings.Count(r.Out()[max(strings.Index(r.Out(), "error:"), 0):], "5") != 1 {
+	if r := run("agent", "add", "builder-3", "--kind", "builder", "--context", "5", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "--context: 5 ") || strings.Count(r.Out()[max(strings.Index(r.Out(), "error:"), 0):], "5") != 1 {
 		t.Errorf("a bad context: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("add", "builder-3", "--kind", "builder", "--start", "never", "--apply"); r.Code == 0 {
+	if r := run("agent", "add", "builder-3", "--kind", "builder", "--start", "never", "--apply"); r.Code == 0 {
 		t.Errorf("a bad start was added:\n%s", r.Out())
 	}
 	if after, _ := os.ReadFile(roster); string(after) != string(now) {
@@ -88,11 +88,11 @@ func TestAddWritesAnAgentsSettingsAndCheckAndPlanStayGreen(t *testing.T) {
 func TestAddLeavesNoAgentFileWhenTheRosterWontWrite(t *testing.T) {
 	t.Parallel()
 	dir, _, run := grown(t)
-	if r := run("init", "--project", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the first add makes kinds/ and agents/, so the failing one writes only the roster
-	if r := run("add", "builder-3", "--kind", "builder", "--model", "sonnet", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "builder-3", "--kind", "builder", "--model", "sonnet", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	// a folder the roster can't be replaced in, while agents/ still takes a file
@@ -100,7 +100,7 @@ func TestAddLeavesNoAgentFileWhenTheRosterWontWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:errcheck,gosec // the temp folder is removed after
-	r := run("add", "builder-4", "--kind", "builder", "--model", "sonnet", "--apply")
+	r := run("agent", "add", "builder-4", "--kind", "builder", "--model", "sonnet", "--apply")
 	if r.Code == 0 || !strings.Contains(r.Out(), "could not write") {
 		t.Fatalf("add with a roster that won't write: exit %d:\n%s", r.Code, r.Out())
 	}

@@ -30,7 +30,7 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 		return fleetStart{}, false
 	}
 	up := func(flags ...string) []string {
-		line := append([]string{names.Up}, flags...)
+		line := names.Argv(names.Up, flags...)
 		if !f.Here { // in the fleet's own folder skein names that fleet already
 			line = append(line, "--fleet", f.Name)
 		}
@@ -44,7 +44,7 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 		}
 		return fleetStart{
 			why:  "Queued agents won't start by themselves: this fleet's ended " + times + ".",
-			line: []string{names.Engine, names.Restart, flagApply}, // a stopped fleet starts again only with the Engine
+			line: names.Argv(names.EngineRestart, flagApply), // a stopped fleet starts again only with the Engine
 			also: "It restarts the Engine, which starts the queued agents of every fleet.",
 		}, true
 	case f.Queued > 0 && f.Keeps == KeepsNot:
@@ -91,7 +91,7 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 		return append(rows, widgets.PanelRow{Text: "Starting " + f.Name + "…"})
 	}
 	rows = append(rows, widgets.PanelRow{Text: "Start " + f.Name, Sel: sel})
-	rows = append(rows, m.wrap("$ "+asTyped(s.line), true)...)
+	rows = append(rows, m.typedRows(s.line)...)
 	if s.also != "" {
 		rows = append(rows, m.wrap(s.also, false)...)
 	}

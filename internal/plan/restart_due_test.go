@@ -60,6 +60,6 @@ func TestARestartHeldForATimeComesDueAtIt(t *testing.T) {
 	if p := Make(ctx, gapped, guards(9), t0); !p.Actions[0].Bounded {
 		t.Errorf("five starts in the window are not held: %q", p.Actions[0].Reason)
 	} else if next, _ := firstDue(p); next != nil {
-		t.Errorf("held by the bound until skein start, and the plan comes due at %s", next)
+		t.Errorf("held by the bound until skein agent start, and the plan comes due at %s", next)
 	}
 }

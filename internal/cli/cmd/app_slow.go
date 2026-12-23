@@ -54,7 +54,7 @@ func watchedLines(ctx context.Context, folders []string, size, shown func(string
 	return out
 }
 
-// histories is each fleet's history as skein verify checks it, a line each:
+// histories is each fleet's history as skein fleet history --check checks it, a line each:
 // whole, or where it breaks, or why it was not read.
 func (s *appSource) histories(ctx context.Context) []tui.MacLine {
 	out := []tui.MacLine{{}, {Text: "History, checked line by line", Dim: true}}
@@ -114,7 +114,7 @@ func historyWords(rep ledgercheck.Report) (says string, bad bool) {
 	}
 	switch {
 	case len(broken) > 0:
-		return strings.Join(broken, ", ") + " · " + names.Tool + " " + names.Verify + " --fleet " + rep.Project + " says more", true
+		return strings.Join(broken, ", ") + " · " + names.Tool + " " + names.History + " --check --fleet " + rep.Project + " says more", true
 	case lines == 0:
 		return "no lines yet", false
 	}

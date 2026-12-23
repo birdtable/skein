@@ -19,7 +19,7 @@ import (
 func fullAutoPruneOnTheFloor(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -27,7 +27,7 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 		t.Fatal(err)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
@@ -49,7 +49,7 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 	if err := os.Chtimes(old, at, at); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("plan"); !strings.Contains(r.Out(), "disk below floor") {
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "disk below floor") {
 		t.Fatalf("plan on a disk under a floor of 999T: exit %d, want builder queued on the floor:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)

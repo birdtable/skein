@@ -148,7 +148,7 @@ func TestApplyHandsASleepToItsDep(t *testing.T) {
 
 // A dead pane of an on-demand agent, or one asleep, is closed and the
 // agent left down, however its process ended: /exit, or a kill with a
-// conversation to resume. Only skein start starts it.
+// conversation to resume. Only skein agent start starts it.
 //
 // What it costs when this fails: every round restarts an agent nobody asked
 // for, and sleep wakes it a round after it was put down.
@@ -165,9 +165,9 @@ func TestADeadPaneOfAnOnDemandAgentIsClosedNotRestarted(t *testing.T) {
 			if got := actions(p); got != "sleep builder-1" || !strings.Contains(p.Actions[0].Reason, "leaves it down") {
 				t.Errorf("exit %d, asleep %v: %s %q", *o.Exit, asleep, got, p.Actions[0].Reason)
 			}
-			a.OnDemand, a.Asleep = false, false // skein start
+			a.OnDemand, a.Asleep = false, false // skein agent start
 			if got := actions(Make(ctx, World{Project: "acme", Agents: []Agent{a}, Observed: map[string]Observed{a.Name: o}}, guards(9), t0)); got != "restart builder-1" {
-				t.Errorf("exit %d, skein start: %s", *o.Exit, got)
+				t.Errorf("exit %d, skein agent start: %s", *o.Exit, got)
 			}
 		}
 	}
@@ -196,7 +196,7 @@ func TestAStopHeldAgentThatSettledIsClosedEvenWhenKept(t *testing.T) {
 		for i, a := range c.agents {
 			obs[a.Name] = Observed{Held: true, State: contract.Working, Session: "w"}
 			if a.Name == c.stop {
-				c.agents[i].Stopped = "skein stop"
+				c.agents[i].Stopped = "skein agent stop"
 				obs[a.Name] = held
 			}
 		}

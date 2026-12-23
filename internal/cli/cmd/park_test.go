@@ -96,7 +96,7 @@ func TestAParkedAgentResumesWithItsConversationAndItsWork(t *testing.T) {
 	// A park keeps the command's choice of home, for the resume
 	defer defaultHomeBinding(t, id)()
 	out, code = capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || !strings.Contains(out, "builder is parked: skein start builder --apply resumes it") || p.closes() != 1 {
+	if code != 0 || !strings.Contains(out, "builder is paused: skein agent start builder --apply resumes it") || p.closes() != 1 {
 		t.Fatalf("park: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {

@@ -64,7 +64,7 @@ func printFloor(f *DoctorFloor) {
 	if f == nil {
 		return
 	}
-	con.Log("%s %s", con.Column("floor", 14), con.Note(f.Where(names.Expand(names.Tool+" {setup} --apply"))))
+	con.Log("%s %s", con.Column("floor", 14), con.Note(f.Where(names.Expand(names.Tool+" {init} --apply"))))
 	if len(f.Bypass) > 0 {
 		con.Info("%s", con.Note("bypassPermissions stays allowed: "+strings.Join(f.Bypass, ", ")+" runs in it"))
 	}

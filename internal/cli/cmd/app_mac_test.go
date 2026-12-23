@@ -108,7 +108,7 @@ func TestThePolicyFloorSaysWhoPlacesIt(t *testing.T) {
 		lacks     string
 	}{
 		{&DoctorFloor{Path: path}, 4, "optional, a person places it · ↵ says how", "A person with admin rights saves it at " + path, "is turned off"},
-		{&DoctorFloor{Path: path, Writes: true}, 0, "skein setup --apply writes it", "skein setup --apply writes it at " + path, "To let skein write it"},
+		{&DoctorFloor{Path: path, Writes: true}, 0, "skein fleet init --apply writes it", "skein fleet init --apply writes it at " + path, "To let skein write it"},
 		{&DoctorFloor{}, 0, "none: skein knows no place for it on this system", "so it writes none", "To put it in place"},
 		{nil, 0, "none: no fleet's agents take one", "", "To put it in place"},
 	} {

@@ -25,19 +25,19 @@ func TestFirstRun(t *testing.T) {
 		clitest.Pushed(t, agent(name))
 	}
 	j.Part("init",
-		Cmd("init", "--project", "tidy", "--repo", "me/tidy").Exits(0).Says("would write      skein.toml  1 agent (builder)"),
+		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy").Exits(0).Says("would write      skein.toml  1 agent (builder)"),
 		Do("the dry run wrote nothing", func(j *Journey) error { return absent(filepath.Join(j.Dir, "skein.toml")) }),
-		Cmd("init", "--project", "tidy", "--repo", "me/tidy", "--apply").Exits(0).Says("wrote skein.toml"),
+		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply").Exits(0).Says("wrote skein.toml"),
 	)
 	j.Part("start",
-		Cmd("setup", "--apply").Exits(0),
-		Cmd("up").Exits(0).Says("would start      builder", "dry run, nothing started"),
-		Cmd("up", "--apply").Exits(0).Says("started 1").Ledgers(`"action":"started"`),
-		Cmd("status").Exits(0).Says("idle"),
+		Cmd("fleet", "init", "--apply").Exits(0),
+		Cmd("fleet", "start").Exits(0).Says("would start      builder", "dry run, nothing started"),
+		Cmd("fleet", "start", "--apply").Exits(0).Says("started 1").Ledgers(`"action":"started"`),
+		Cmd("fleet", "show").Exits(0).Says("idle"),
 	)
 	j.Part("working",
 		reports("idle", "busy"),
-		Cmd("status").Exits(0).Says("working"),
+		Cmd("fleet", "show").Exits(0).Says("working"),
 	)
 	j.Part("stand-down",
 		reports("busy", "idle"),
@@ -45,7 +45,7 @@ func TestFirstRun(t *testing.T) {
 			j.T().Cleanup(clitest.ClaudeHooks(j.T(), j.Env, "tidy"))
 			return nil
 		}),
-		Cmd("stop", "builder", "--apply", "--wait", "20s").Exits(0).Says("stood down clean").Ledgers("closed: stood down clean"),
+		Cmd("agent", "stop", "builder", "--apply", "--wait", "20s").Exits(0).Says("stood down clean").Ledgers("closed: stood down clean"),
 	)
 	j.Part("add-agents",
 		Do("the roster's cap makes room", func(j *Journey) error {
@@ -56,10 +56,10 @@ func TestFirstRun(t *testing.T) {
 			}
 			return os.WriteFile(roster, []byte(strings.Replace(string(b), "cap      = 1", "cap      = 4", 1)), 0o600)
 		}),
-		Cmd("add", "scout", "--kind", "builder", "--apply").Exits(0),
-		Cmd("add", "second", "--kind", "builder", "--apply").Exits(0),
-		Cmd("add", "reviewer", "--kind", "reviewer", "--apply").Exits(0),
-		Cmd("up", "--apply").Exits(0).Says("started 4"),
+		Cmd("agent", "add", "scout", "--kind", "builder", "--apply").Exits(0),
+		Cmd("agent", "add", "second", "--kind", "builder", "--apply").Exits(0),
+		Cmd("agent", "add", "reviewer", "--kind", "reviewer", "--apply").Exits(0),
+		Cmd("fleet", "start", "--apply").Exits(0).Says("started 4"),
 	)
 }
 

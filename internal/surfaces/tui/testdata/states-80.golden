@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   /  find   q  quit   ?  help         $ skein status --fleet acme
+  esc  fleets   /  find   q  quit   ?  help     $ skein fleet show --fleet acme

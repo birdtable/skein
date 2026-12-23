@@ -21,7 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// PlanOptions are plan's and up's flags.
+// PlanOptions are fleet start's flags.
 type PlanOptions struct {
 	File  string
 	JSON  bool
@@ -29,9 +29,6 @@ type PlanOptions struct {
 	// WatchBinary "this" has a binary that is not the installed skein load
 	// the watch under launchd all the same.
 	WatchBinary string
-	// Capacity is plan --capacity's profile: the plan for a machine
-	// instead of the roster against what runs.
-	Capacity string
 	// PastLimit lifts the account limit's hold on up's first round.
 	PastLimit bool
 	// Account puts the agents up's rounds start on this account, a label or
@@ -186,6 +183,7 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("beside", func() { p.Warnings = append(p.Warnings, fl.beside(ctx, p)...) })
 	planStep("bare notes", func() { p.Warnings = append(p.Warnings, fl.bareNotes(ctx)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
+	p.Warnings = append(p.Warnings, fl.renamedDenies()...)
 	planStep("notes", func() { p.Notes = append(append(fl.runtimeNotes(), fl.hooksNote()...), fl.probeNotes()...) })
 	planStep("changes", func() {
 		p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
@@ -230,9 +228,6 @@ var doctorLine = names.Expand(names.Tool+" {doctor}") + " checks claude"
 // Plan prints the plan and changes nothing: failed when something differs,
 // and when a start was refused unread.
 func Plan(d paths.Dirs, o PlanOptions) int {
-	if o.Capacity != "" {
-		return CapacityPlan(d, o)
-	}
 	fl, code := openFleet(d, o.File)
 	if fl == nil {
 		return code

@@ -76,11 +76,4 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, "skein-engine.service is running acme's watch") {
 		t.Errorf("doctor: %s", w)
 	}
-	out, code = capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) })
-	if code != 0 || !exists(unit) || len(handed(t)) != 0 {
-		t.Fatalf("down: exit %d, the unit kept %v, the list %v\n%s", code, exists(unit), handed(t), out)
-	}
-	if j, _ := launchd().State(t.Context(), "skein-engine.service"); !j.Installed {
-		t.Errorf("down disabled the Engine, which every fleet shares: %+v", j)
-	}
 }

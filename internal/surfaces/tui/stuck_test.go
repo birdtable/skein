@@ -142,9 +142,9 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		change     func(*Fleet)
 		want       string
 	}{
-		{"never handed over", "up --watch --apply", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
-		{"nothing runs", "up --apply", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
-		{"nothing runs, from elsewhere", "up --fleet acme --apply", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
+		{"never handed over", "fleet start --watch --apply", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
+		{"nothing runs", "fleet start --apply", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
+		{"nothing runs, from elsewhere", "fleet start --fleet acme --apply", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
 		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "3 queued   start by themselves"},
 		{"one unread", "", func(f *Fleet) { f.Running, f.Unread = 0, 1 }, "Start one agent …"},
 	} {

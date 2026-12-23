@@ -115,17 +115,17 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 // --apply; or an agent's skein waits on a question nobody will answer.
 func TestADryRunAsksToApplyOnlyAPerson(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "")
-	if qs, wrote := asked(t, true, "", "init", "--project", "acme", "--repo", "me/acme", "--team", "1"); !slices.Equal(qs, []string{"apply"}) || !wrote {
+	if qs, wrote := asked(t, true, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1"); !slices.Equal(qs, []string{"apply"}) || !wrote {
 		t.Errorf("a yes: asked %v, wrote %v", qs, wrote)
 	}
-	if qs, wrote := asked(t, false, "", "init", "--project", "acme", "--repo", "me/acme", "--team", "1"); len(qs) != 1 || wrote {
+	if qs, wrote := asked(t, false, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1"); len(qs) != 1 || wrote {
 		t.Errorf("a no: asked %v, wrote %v", qs, wrote)
 	}
-	if qs, wrote := asked(t, true, "", "init", "--project", "acme", "--repo", "me/acme", "--team", "1", "--apply"); len(qs) != 0 || !wrote {
+	if qs, wrote := asked(t, true, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1", "--apply"); len(qs) != 0 || !wrote {
 		t.Errorf("--apply: asked %v, wrote %v", qs, wrote)
 	}
 	t.Setenv("SKEIN_AGENT", "builder")
-	if qs, wrote := asked(t, true, "", "init", "--project", "acme", "--repo", "me/acme", "--team", "1"); len(qs) != 0 || wrote {
+	if qs, wrote := asked(t, true, "", "fleet", "init", "--name", "acme", "--repo", "me/acme", "--agents", "1"); len(qs) != 0 || wrote {
 		t.Errorf("in an agent's session: asked %v, wrote %v", qs, wrote)
 	}
 }
@@ -136,37 +136,33 @@ func TestADryRunAsksToApplyOnlyAPerson(t *testing.T) {
 // first with --apply. A command whose dry run can't be reached there says
 // why instead.
 var reach = map[string]reachLine{
-	"add":             {args: []string{"builder-9", "--kind", "builder"}},
-	"team":            {args: []string{"core"}},
-	"remove":          {args: []string{"builder"}},
-	"rename":          {args: []string{"builder", "fixer-1"}},
-	"setup":           {},
-	"up":              {},
-	"start":           {args: []string{"hub"}, pushed: true},
-	"send":            {args: []string{"hub", "rebase on main"}, pushed: true},
-	"stop":            {before: [][]string{{"up", "--apply"}}, args: []string{"hub"}, pushed: true},
-	"park":            {before: [][]string{{"up", "--apply"}}, args: []string{"hub"}, pushed: true},
-	"release":         {before: [][]string{{"up", "--apply"}, {"send", "hub", "rebase on main", "--apply"}}, args: []string{"hub"}, pushed: true},
-	"run":             {args: []string{"lead", "a task"}},
-	"backup":          {args: []string{"--to", "backups"}},
-	"export":          {args: []string{"acme", "--name", "before-move"}},
-	"data export":     {before: [][]string{{"projects", "add", "acme", "skein.toml", "--apply"}}, args: []string{"--fleet", "acme", "--to", "exports"}},
-	"down":            {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true},
-	"projects add":    {args: []string{"acme", "skein.toml"}},
-	"projects forget": {before: [][]string{{"projects", "add", "acme", "skein.toml", "--apply"}}, args: []string{"acme"}},
-	"restore":         {args: []string{"--from", "backups"}},
-	"init":            {why: "refuses a folder with a roster: TestADryRunAsksToApplyOnlyAPerson, TestInitAsksWhatNoFlagGave"},
-	"adopt":           {why: "needs a Claude session skein did not start"},
-	"assign":          {why: "not built"},
-	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
-	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
-	"engine enable":   {why: "its plan turns on the machine's login service: TestEngineEnableAndDisableNeverStartOrStopTheEngine"},
-	"engine disable":  {why: "as engine enable"},
-	"engine stop":     {door: fakeEngine{}},
-	"engine restart":  {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
-	"log now":         {why: "only an agent writes a NOW line: with no agent it is refused and asks nothing: TestANowLineIsNeverWrittenByTheCommandItself"},
-	"warm":            {why: "only an agent's worktree has a setup step: with no agent it refuses and asks nothing: TestWarmMakesAWorktreesSetupOutputsOnlyOnApply holds the plan and the apply"},
-	"job stop":        {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
+	"agent add":      {args: []string{"builder-9", "--kind", "builder"}},
+	"team update":    {args: []string{"core"}},
+	"agent remove":   {args: []string{"builder"}},
+	"agent rename":   {args: []string{"builder", "fixer-1"}},
+	"fleet init":     {},
+	"fleet start":    {},
+	"agent start":    {args: []string{"hub"}, pushed: true},
+	"agent send":     {args: []string{"hub", "rebase on main"}, pushed: true},
+	"agent stop":     {before: [][]string{{"fleet", "start", "--apply"}}, args: []string{"hub"}, pushed: true},
+	"agent pause":    {before: [][]string{{"fleet", "start", "--apply"}}, args: []string{"hub"}, pushed: true},
+	"agent run":      {args: []string{"lead", "a task"}},
+	"data backup":    {args: []string{"--to", "backups"}},
+	"data export":    {before: [][]string{{"fleet", "init", "--apply"}}, args: []string{"--fleet", "acme", "--to", "exports"}},
+	"fleet stop":     {before: [][]string{{"fleet", "start", "--apply", "--watch"}}, pushed: true},
+	"fleet remove":   {before: [][]string{{"fleet", "init", "--apply"}}, args: []string{"acme"}},
+	"agent import":   {why: "needs a Claude session skein did not start"},
+	"data restore":   {why: "it asks for the backup's name, not Apply?: TestDataRestoreAsksForTheBackupsName"},
+	"assign":         {why: "not built"},
+	"prune":          {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
+	"engine start":   {before: [][]string{{"fleet", "start", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
+	"engine enable":  {why: "its plan turns on the machine's login service: TestEngineEnableAndDisableNeverStartOrStopTheEngine"},
+	"engine disable": {why: "as engine enable"},
+	"engine stop":    {door: fakeEngine{}},
+	"engine restart": {before: [][]string{{"fleet", "start", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
+	"log now":        {why: "only an agent writes a NOW line: with no agent it is refused and asks nothing: TestANowLineIsNeverWrittenByTheCommandItself"},
+	"warm":           {why: "only an agent's worktree has a setup step: with no agent it refuses and asks nothing: TestWarmMakesAWorktreesSetupOutputsOnlyOnApply holds the plan and the apply"},
+	"job stop":       {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
 }
 
 // reachLine is one command's line in reach.
@@ -295,7 +291,7 @@ var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --apply -
 // offMacOS for those three where launchd runs no watch.
 func reachFor(c *cobra.Command) (reachLine, bool) {
 	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
-	if (path == "down" || path == "engine start" || path == "engine restart") && goruntime.GOOS != "darwin" { //nolint:forbidigo // which lines a test can reach is the system's: launchd is macOS's
+	if (path == "fleet stop" || path == "engine start" || path == "engine restart") && goruntime.GOOS != "darwin" { //nolint:forbidigo // which lines a test can reach is the system's: launchd is macOS's
 		return offMacOS, true
 	}
 	r, ok := reach[path]
@@ -372,7 +368,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	// skein, whose app shows every fleet, asks nothing; in an agent's
 	// session neither asks.
 	for _, agent := range []string{"", "builder"} {
-		for _, argv := range [][]string{{"status"}, {}} {
+		for _, argv := range [][]string{{"fleet", "show"}, {}} {
 			want := []string{"Which project?"}
 			if agent != "" || len(argv) == 0 {
 				want = nil
@@ -383,9 +379,9 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 		}
 	}
 
-	c, _, _ := newRoot("", "").Find([]string{"stop"})
+	c, _, _ := newRoot("", "").Find([]string{"agent", "stop"})
 	_ = c.Flags().Parse([]string{"--wait", "1m"}) //nolint:errcheck // the test's own flags
-	if got := strings.Join(applyArgs(c, []string{"builder"}), " "); got != "stop builder --wait 1m0s --apply" {
+	if got := strings.Join(applyArgs(c, []string{"builder"}), " "); got != "agent stop builder --wait 1m0s --apply" {
 		t.Errorf("the line a yes runs: %q", got)
 	}
 }

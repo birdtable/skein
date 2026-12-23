@@ -10,7 +10,7 @@ package guard
 import "fmt"
 
 // PermitWords open the refusal: what the agent does instead of waiting.
-const PermitWords = "no one is here to approve this in an unattended run: take another route the roster allows, or tell your lead with skein send what you need and why"
+const PermitWords = "no one is here to approve this in an unattended run: take another route the roster allows, or tell your lead with skein agent send what you need and why"
 
 // A PermitInput is what the permission guard decides on.
 type PermitInput struct {

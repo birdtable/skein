@@ -98,7 +98,7 @@ func TestStartOneAgentListsWhatAStartCanActOn(t *testing.T) {
 			t.Errorf("a running agent, %s, is listed:\n%s", gone, f)
 		}
 	}
-	if foot := lines[len(lines)-1]; !strings.Contains(foot, "type  to filter") || !strings.Contains(foot, "esc  back") || !strings.HasSuffix(foot, "$ skein start api-fixer-2") {
+	if foot := lines[len(lines)-1]; !strings.Contains(foot, "type  to filter") || !strings.Contains(foot, "esc  back") || !strings.HasSuffix(foot, "$ skein agent start api-fixer-2") {
 		t.Errorf("the key bar is %q", foot)
 	}
 	if m.Picked() != "api-fixer-2" {
@@ -135,7 +135,7 @@ func TestTypingFilters(t *testing.T) {
 	if strings.Contains(f, "Went down") || strings.Contains(f, "web-lead") {
 		t.Errorf("a heading or an agent the filter does not match shows:\n%s", f)
 	}
-	if foot := lines[len(lines)-1]; !strings.Contains(foot, "esc  clear") || !strings.HasSuffix(foot, "$ skein start api-lead") {
+	if foot := lines[len(lines)-1]; !strings.Contains(foot, "esc  clear") || !strings.HasSuffix(foot, "$ skein agent start api-lead") {
 		t.Errorf("the key bar is %q", foot)
 	}
 
@@ -205,7 +205,7 @@ func TestTheRoomAndAnUnreadRoster(t *testing.T) {
 	if !strings.Contains(f, "Couldn't read acme's agents: the Engine did not answer") || strings.Contains(f, "Type to filter") {
 		t.Errorf("an unread roster does not say why, or reads as a list:\n%s", f)
 	}
-	if foot := strings.Split(f, "\n")[23]; !strings.HasSuffix(foot, "$ skein status --fleet acme") {
+	if foot := strings.Split(f, "\n")[23]; !strings.HasSuffix(foot, "$ skein fleet show --fleet acme") {
 		t.Errorf("with no agent to pick the key bar is %q", foot)
 	}
 }

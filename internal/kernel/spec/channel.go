@@ -46,20 +46,13 @@ func (c ReadCommand) IsZero() bool { return len(c.argv) == 0 }
 // that writes, an --apply, something that is not skein's, or nothing.
 var ErrNotReadOnly = errors.New("not a read-only skein command")
 
-// readOnly is the read-only list: each command a RemoteChannel may run, by its
-// name, with the subcommands it may run under it, or none for any.
-func readOnly() map[string][]string {
-	return map[string][]string{
-		names.Status:   nil,
-		names.PS:       nil,
-		names.Plan:     nil,
-		names.Check:    nil,
-		names.Doctor:   nil,
-		names.Usage:    nil,
-		names.Version:  nil,
-		names.Proven:   nil,
-		names.Config:   {names.Show, names.Diff},
-		names.Projects: {names.List},
+// readOnly is the read-only list: each command a RemoteChannel may run, by
+// what is typed after skein, the longest first where one starts another. A
+// noun alone lists, so it is matched whole.
+func readOnly() []string {
+	return []string{
+		names.Status, names.Fleet, names.Fleets, names.Overview, names.Check, names.Usage,
+		names.Show, names.Diff, names.KindShow, names.Doctor, names.Version, names.Proven,
 	}
 }
 
@@ -72,12 +65,18 @@ func Allowed(argv []string) (ReadCommand, error) {
 	if len(argv) == 0 {
 		return ReadCommand{}, fmt.Errorf("%w: no command", ErrNotReadOnly)
 	}
-	subs, ok := readOnly()[argv[0]]
-	if !ok {
-		return ReadCommand{}, fmt.Errorf("%w: %q is not on the read-only list", ErrNotReadOnly, argv[0])
+	words := argv
+	if i := slices.IndexFunc(argv, func(a string) bool { return strings.HasPrefix(a, "-") }); i >= 0 {
+		words = argv[:i]
 	}
-	if subs != nil && (len(argv) < 2 || !slices.Contains(subs, argv[1])) {
-		return ReadCommand{}, fmt.Errorf("%w: %s runs only %s", ErrNotReadOnly, argv[0], strings.Join(subs, " or "))
+	if !slices.ContainsFunc(readOnly(), func(c string) bool {
+		path := names.Argv(c)
+		if c == names.Status || c == names.Fleet {
+			return slices.Equal(words, path) // a word after a noun is a verb, which may write
+		}
+		return len(words) >= len(path) && slices.Equal(words[:len(path)], path)
+	}) {
+		return ReadCommand{}, fmt.Errorf("%w: %q is not on the read-only list", ErrNotReadOnly, strings.Join(words, " "))
 	}
 	for _, a := range argv[1:] {
 		if a == "--apply" || strings.HasPrefix(a, "--apply=") {

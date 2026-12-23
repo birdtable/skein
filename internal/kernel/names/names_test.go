@@ -28,7 +28,8 @@ func TestExpandFillsInEveryCommandAndNothingElse(t *testing.T) {
 	}
 }
 
-// Every name is unique, lower case, and no prefix of another (D15, T-29):
+// Every name is unique, lower case, and no prefix of another but a noun of
+// its verbs:
 // two commands typed the same is one command lost, and a name inside
 // another is a typo that runs the wrong one the day prefix matching is on.
 func TestEveryNameIsItsOwn(t *testing.T) {
@@ -48,7 +49,7 @@ func TestEveryNameIsItsOwn(t *testing.T) {
 			t.Errorf("%q is not lower case", a)
 		}
 		for _, b := range all {
-			if a != b && strings.HasPrefix(b, a) {
+			if a != b && strings.HasPrefix(b, a) && !strings.HasPrefix(b, a+" ") {
 				t.Errorf("%q is a prefix of %q", a, b)
 			}
 		}

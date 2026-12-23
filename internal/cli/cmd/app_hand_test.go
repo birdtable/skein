@@ -109,14 +109,14 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 		{out: "  not ready  the Engine took this\n", code: ending.Code(ending.NotReady), want: tui.Did{Unsure: true, Says: "the Engine took this"}},
 		{errs: "what runs could not be read\n", code: 1, want: tui.Did{Says: "what runs could not be read"}},
 		{code: 1, want: tui.Did{Unsure: true, Says: "it said nothing of why"}},
-		{code: -1, err: errors.New("it reached its time limit"), want: tui.Did{Unsure: true, Says: "skein start did not finish: it reached its time limit"}},
-		{code: 0, err: errors.New("its output was held"), want: tui.Did{Unsure: true, Says: "skein start did not finish: its output was held"}},
-		{out: "  started\n", code: -1, want: tui.Did{Unsure: true, Says: "skein start did not finish: it was ended"}},
+		{code: -1, err: errors.New("it reached its time limit"), want: tui.Did{Unsure: true, Says: "skein agent start did not finish: it reached its time limit"}},
+		{code: 0, err: errors.New("its output was held"), want: tui.Did{Unsure: true, Says: "skein agent start did not finish: its output was held"}},
+		{out: "  started\n", code: -1, want: tui.Did{Unsure: true, Says: "skein agent start did not finish: it was ended"}},
 	} {
 		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 			return c.out, c.errs, c.code, c.err
 		}}
-		if got := h.Run(t.Context(), []string{"start", "web-lead", "--apply"}); got != c.want {
+		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); got != c.want {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out+c.errs, got, c.want)
 		}
 	}
@@ -138,7 +138,7 @@ func TestAnUnreadCheckIsNeverRoom(t *testing.T) {
 	if got.Starts || got.Queues || got.Unread != "nothing can be planned: claude's list is unread" {
 		t.Errorf("an unread check reads as %+v", got)
 	}
-	if want := []string{"start", "web-lead", "--fleet", "acme", "--json"}; !slices.Equal(asked, want) {
+	if want := []string{"agent", "start", "web-lead", "--fleet", "acme", "--json"}; !slices.Equal(asked, want) {
 		t.Errorf("the check ran %q, not %q", asked, want)
 	}
 }

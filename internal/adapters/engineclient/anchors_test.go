@@ -16,7 +16,7 @@ import (
 // head beside it, and a row the record refuses is ErrRefusedRow.
 //
 // What it costs when this fails: a worker's anchor is lost on the way, or
-// skein verify lists none.
+// skein fleet history --check lists none.
 func TestTheClientReadsAndWritesAnchors(t *testing.T) {
 	t.Parallel()
 	state := testkit.ShortDir(t)

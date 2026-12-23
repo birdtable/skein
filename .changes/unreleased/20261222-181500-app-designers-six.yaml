@@ -1,3 +1,3 @@
 body: |-
-  - The app keeps its keys on a narrow terminal and drops the typed command first. A fleet whose roster was not read says why on its row, as "skein.toml line 3 doesn't read", and no longer "0 agents". A new fleet refuses a file, or a folder that is not there, on the first step. Its last step says "Written", and Fleets then names the `skein setup --apply` still to run. This computer gives each job queue a row.
+  - The app keeps its keys on a narrow terminal and drops the typed command first. A fleet whose roster was not read says why on its row, as "skein.toml line 3 doesn't read", and no longer "0 agents". A new fleet refuses a file, or a folder that is not there, on the first step. Its last step says "Written", and Fleets then names the `skein fleet init --apply` still to run. This computer gives each job queue a row.
 time: 2026-12-22T18:15:00.000000+01:00

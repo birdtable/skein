@@ -12,7 +12,7 @@ import (
 
 const title = "Park builder-2?"
 
-// applyLine is the line `skein park builder-2` prints as its apply line.
+// applyLine is the line `skein agent pause builder-2` prints as its apply line.
 func applyLine() string { return names.Expand(names.Tool + " {park} builder-2 --apply") }
 
 // run drives c with keys at 80 columns and counts the calls the action behind it gets:

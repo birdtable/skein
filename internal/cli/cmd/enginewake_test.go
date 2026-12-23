@@ -85,7 +85,7 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 		}},
 		{"export", func(u *fakeEngineUnit) int {
 			swap(t, &EngineExports, func(string) spec.EngineExports { return wakeExports{&fakeExports{}, u} })
-			return Export(t.Context(), d, ExportOptions{Fleet: "acme", Name: "first"})
+			return Export(t.Context(), d, ExportOptions{Fleet: "acme"})
 		}},
 		{"verify", func(u *fakeEngineUnit) int {
 			swap(t, &EngineLedger, func(string) spec.EngineLedger { return wakeLedger{u} })

@@ -21,7 +21,7 @@ func withParkWorker(t *testing.T, door *fakeDoor, file string) {
 	t.Helper()
 	other := door.applied
 	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
-		if c.Command == names.Park {
+		if c.Command == names.VerbPark {
 			var a spec.EngineApplied
 			capture(t, func() int { a = doCommand(t.Context(), file, c); return 0 })
 			return a, true
@@ -75,7 +75,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, EngineStopOptions{Park: c.park}) })
 			parks := 0
 			for _, m := range door.sent {
-				if m.Command == names.Park {
+				if m.Command == names.VerbPark {
 					parks++
 				}
 			}

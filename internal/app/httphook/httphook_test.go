@@ -95,8 +95,8 @@ func TestASessionAsksOverHTTPOnlyWithEverythingInPlace(t *testing.T) {
 		"a former Engine's port":   {func(s *Start) { s.Engine = other }, "doesn't answer at port 48417"},
 		"a version not read":       {func(s *Start) { s.Version = func() (string, error) { return "", errors.New("no claude") } }, "no claude"},
 		"a sandbox":                {func(s *Start) { s.Writer = writer{errors.New("the sandbox is on")} }, "sandbox"},
-		"a plugin of another port": {func(s *Start) { plugin(t, *s, 48418) }, "skein setup --apply"},
-		"no plugin":                {func(s *Start) { s.Plugin += "x" }, "skein setup --apply"},
+		"a plugin of another port": {func(s *Start) { plugin(t, *s, 48418) }, "skein fleet init --apply"},
+		"no plugin":                {func(s *Start) { s.Plugin += "x" }, "skein fleet init --apply"},
 		"no key":                   {func(s *Start) { s.State = without(t, s.Port) }, "hook's key"},
 		"no start":                 {func(s *Start) { s.Caller.StartID = "" }, "token"},
 	} {

@@ -25,7 +25,7 @@ func TestATerminalsQueryReplyIsNotThePromptsAnswer(t *testing.T) {
 	t.Parallel()
 	dir, env, _ := ungrown(t)
 	env["ACCESSIBLE"] = "1"
-	p := clitest.Pty(t, dir, env, 100, 30, "init", "--team", "1", "--repo", "me/acme")
+	p := clitest.Pty(t, dir, env, 100, 30, "fleet", "init", "--agents", "1", "--repo", "me/acme")
 	waitQuiet := func(want string) {
 		t.Helper()
 		if s, ok := p.WaitFor(20*time.Second, func(s string, idle time.Duration) bool {

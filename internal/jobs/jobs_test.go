@@ -300,12 +300,12 @@ func slotPath(dir string, n int) string { return filepath.Join(dir, "slot-"+strc
 // words inside one hold nothing for the slot, and the same words as a real
 // command still do.
 //
-// What it costs when this fails: skein send "... go test -race ..." or an
+// What it costs when this fails: skein agent send "... go test -race ..." or an
 // echo of a note waits behind another agent's heavy run, and runs nothing.
 func TestAHeavyCommandsWordsInsideQuotesHoldNothing(t *testing.T) {
 	jobs := map[string]machine.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*-race*)", "Bash(*task* full*)", "Bash(*go test*./...*)"}}}
 	for _, c := range []struct{ cmd, want string }{
-		{`skein send hub "run go test -race ./... then task full" --apply`, ""},
+		{`skein agent send hub "run go test -race ./... then task full" --apply`, ""},
 		{`echo "go test -race ./..." > note.txt`, ""},
 		{`printf 'task full\n' > note.txt`, ""},
 		{`gh issue create --body "it ran go test -race ./..."`, ""},
@@ -316,7 +316,7 @@ func TestAHeavyCommandsWordsInsideQuotesHoldNothing(t *testing.T) {
 		{`FOO=1 go test -run "A B" -race ./...`, "heavy-test"},
 		{`sh -c 'go test -race ./...'`, "heavy-test"},
 		{`eval "go test -race ./..."`, "heavy-test"},
-		{`skein send hub "x" && go test -race ./...`, "heavy-test"},
+		{`skein agent send hub "x" && go test -race ./...`, "heavy-test"},
 	} {
 		if got, _ := Match(jobs, c.cmd); got != c.want {
 			t.Errorf("%q: %q, want %q", c.cmd, got, c.want)

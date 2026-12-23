@@ -2,7 +2,6 @@ package root
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -11,8 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// dataCmd is the record: its health, and the verbs over it. backup, restore
-// and export are the same commands under their names of before.
+// dataCmd is the record: its health, and the verbs over it.
 func dataCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
@@ -24,24 +22,23 @@ so a person's command starts a stopped Engine and says so; an agent's says the
 data is unread and exits 4.
 
   skein {data}
-  skein {data} {backup} --to ~/backups
-  skein {data} {restore}
-  skein {data} {export} --to ~/exports`),
+  skein {backup} --to ~/backups
+  skein {restore}
+  skein {export} --to ~/exports`),
 		Args: cobra.NoArgs,
 		RunE: runWithDirs(func(*cobra.Command) {}, func(run *cobra.Command, d paths.Dirs) int { return cmd.Data(run.Context(), d, asJSON) }),
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the machine-readable form")
 	backup, planned := newBackup()
-	backup.Long = strings.ReplaceAll(backup.Long, names.Tool+" "+names.Backup, names.Tool+" "+names.Data+" "+names.Backup)
 	planJSON(backup, planned, "--apply")
 	c.AddCommand(backup, dataRestoreCmd(), dataExportCmd())
 	return c
 }
 
 func dataRestoreCmd() *cobra.Command {
-	o := cmd.RestoreOptions{Asks: true}
+	var o cmd.RestoreOptions
 	c := &cobra.Command{
-		Use:   names.Restore,
+		Use:   names.Last(names.Restore),
 		Short: "Put a backup in a database's place, once you type its name",
 		Long: names.Expand(`Names the newest backup of the fleet's database, its age and how many ledger
 lines were written after it, then asks for the backup's name. The replaced
@@ -50,8 +47,8 @@ database is kept beside the restored one, and the ledger's chain is checked.
 a backup older than what is in the database only with --backup. With no
 terminal and no --yes it exits 2. An agent's is refused.
 
-  skein {data} {restore} --dry-run
-  skein {data} {restore} --backup fleet-acme-20261222T030000Z.duckdb --yes`),
+  skein {restore} --dry-run
+  skein {restore} --backup fleet-acme-20261222T030000Z.duckdb --yes`),
 		Args: cobra.NoArgs,
 		// it acts, so it waits for an Engine being restarted, as one with --apply does
 		Annotations: map[string]string{annotationApplyUsage: ""},
@@ -71,24 +68,20 @@ terminal and no --yes it exits 2. An agent's is refused.
 }
 
 func dataExportCmd() *cobra.Command {
-	o := cmd.ExportOptions{Data: true}
+	var o cmd.ExportOptions
 	c := withApply(&cobra.Command{
-		Use:   names.Export,
+		Use:   names.Last(names.Export),
 		Short: "Write a fleet's database to Parquet",
 		Long: names.Expand(`The Engine writes every table of the fleet's database to a Parquet file of its
 own, in a new folder named for the fleet and the time, with a manifest of the
 rows and a sum of the files, and checks it before it answers. The folder is in
 --to, or else beside the database.
 
-  skein {data} {export} --to ~/exports
-  skein {data} {export} --fleet acme --to ~/exports --apply`),
+  skein {export} --to ~/exports
+  skein {export} --fleet acme --to ~/exports --apply`),
 		Args: cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
-			fleet, err := fleetNamed(run)
-			if err != nil {
-				return err
-			}
-			if o.Fleet = fleet; fleet == "" {
+			if o.Fleet = fleetNamed(run); o.Fleet == "" {
 				o.File = file(run)
 			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Export(run.Context(), d, o) })
@@ -118,7 +111,7 @@ func answers(c *cobra.Command, yes, preview *bool, yesUsage string) {
 		case *preview:
 			return errors.New("--dry-run changes nothing and --yes does it: give one of them")
 		case c.Flags().Lookup("apply") != nil:
-			return c.Flags().Set("apply", "true")
+			return c.Flags().Set("apply", given)
 		}
 		return nil
 	}

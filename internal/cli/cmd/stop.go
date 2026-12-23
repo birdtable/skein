@@ -64,15 +64,13 @@ var gitRead = gitread.Read
 func Stop(o StopOptions) int {
 	switch {
 	case len(o.Names) > 0 && (o.Name != "" || o.All || o.Team != ""):
-		return ending.As(ending.Usage, ui.Die("stop takes agent names, or --all, or --team, and not more than one of them"))
+		return ending.As(ending.Usage, ui.Die("stop takes agents' names or --team, not both"))
 	case len(o.Names) > 0:
 		return StopFleet(o)
 	case o.Name != "" && (o.All || o.Team != ""):
-		return ending.As(ending.Usage, ui.Die("stop takes an agent's name, or --all, or --team, and not both"))
-	case o.All && o.Team != "":
-		return ending.As(ending.Usage, ui.Die("stop takes --all or --team, not both"))
+		return ending.As(ending.Usage, ui.Die("stop takes agents' names or --team, not both"))
 	case o.Name == "" && !o.All && o.Team == "":
-		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("stop needs an agent's name, --all or --team <team>")))
+		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("stop needs an agent's name, or --team <team>")))
 	case o.All || o.Team != "":
 		return StopFleet(o)
 	}
@@ -95,7 +93,7 @@ func Stop(o StopOptions) int {
 	if a == nil {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, o.Name))
 	}
-	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbStop, a.Name); code != 0 {
 		return code
 	}
 	if code := fl.talkRefuses(ctx, ledger.WithYouStop, a.Name); code != 0 {

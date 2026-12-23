@@ -54,7 +54,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := plan.UnreadWords(f, "builder", now.Add(-ago), time.Now())
-		if !strings.Contains(want, ago.String()) || !strings.Contains(want, "standdown_unread_after") || !strings.Contains(want, "park builder --apply") {
+		if !strings.Contains(want, ago.String()) || !strings.Contains(want, "standdown_unread_after") || !strings.Contains(want, "skein agent pause builder --apply") {
 			t.Fatalf("%s: the words name no age, key or park: %s", ago, want)
 		}
 

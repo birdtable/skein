@@ -6,6 +6,5 @@
 --no-color                                      Print no color (env: NO_COLOR)
 --no-input                                      Ask nothing
 --plain                                         Print as into a pipe: no color, no lines fitted to the terminal
---project                                       A registered project, wherever this runs (env: SKEIN_PROJECT)
 -q --quiet                                      Leave out the lines on the way: an --apply that did it all says how it ended
 --version                                       Print this build, and run nothing

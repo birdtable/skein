@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/birdtable/skein/internal/kernel/names"
 )
 
 // Every command a person can run takes --json, but for noAnswer's.
@@ -26,7 +28,14 @@ func TestEveryCommandTakesJSON(t *testing.T) { //nolint:paralleltest // builds t
 			walk(sub)
 		}
 	}
-	walk(newRoot("dev", ""))
+	tree := newRoot("dev", "")
+	walk(tree)
+	for _, c := range tree.Commands() {
+		if c.Name() == names.Hook { // hidden, since a runtime types it, and listed for what its stdout is
+			lack = append(lack, names.Hook)
+			walk(c)
+		}
+	}
 	listed := noAnswer()
 	for _, name := range lack {
 		if listed[name] == "" {

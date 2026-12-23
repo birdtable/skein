@@ -77,7 +77,7 @@ func TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine(t *testing.T) {
 	}
 }
 
-// #555: machine.toml's account_reserve reaches the guard of skein start and
+// #555: machine.toml's account_reserve reaches the guard of skein agent start and
 // of doctor. Three accounts at 96% are held under the default of 95, and
 // start under a reserve of 99.
 //

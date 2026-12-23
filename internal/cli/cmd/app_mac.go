@@ -454,7 +454,7 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 	if f == nil {
 		return tui.MacRow{Name: name, Text: "none: no fleet's agents take one"}
 	}
-	checks, setup := names.Tool+" "+names.Doctor, names.Tool+" "+names.Setup+" --apply"
+	checks, setup := names.Tool+" "+names.Doctor, names.Tool+" "+names.Init+" --apply"
 	lines := []tui.MacLine{
 		{Text: "A settings file Claude reads before any other. It holds for every Claude session on this computer, skein's or not:"},
 		{Text: "· only the hooks in managed settings run"},

@@ -4,7 +4,7 @@
 │   A fleet is all the coding agents one skein.toml lists.                     │
 │                                                                              │
 │ All fleets                                                                   │
-│   skein knows no fleet yet. skein init makes one.                            │
+│   skein knows no fleet yet. skein fleet init makes one.                      │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  m  this computer   q  quit   ?  help                         $ skein projects
+  m  this computer   q  quit   ?  help                       $ skein fleet list

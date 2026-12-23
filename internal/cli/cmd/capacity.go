@@ -1,11 +1,10 @@
 package cmd
 
-// plan --capacity, how many agents of each role fit on a machine.
+// doctor --capacity, how many agents of each role fit on a machine.
 // It is the view's /api/v1/capacity printed for a person:
 // one model, read.Reader.Capacity, and two ways to show it.
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -33,8 +32,8 @@ func machineReaderConfig(d paths.Dirs) (read.Config, error) {
 // CapacityPlan prints the plan for one machine.toml profile over the
 // project's roster. Done with a cap, failed when a role's cost could not be
 // read, so there is none (R5), usage for a profile machine.toml lacks.
-func CapacityPlan(d paths.Dirs, o PlanOptions) int {
-	f, code := load(d, o.File)
+func CapacityPlan(d paths.Dirs, file, profile string, asJSON bool) int {
+	f, code := load(d, file)
 	if f == nil {
 		return code
 	}
@@ -45,10 +44,10 @@ func CapacityPlan(d paths.Dirs, o PlanOptions) int {
 	cfg.Observe, cfg.Projects = observe.Port{}, func() ([]registry.Project, error) {
 		return []registry.Project{{Name: f.Project, File: f.Path(), Status: registry.OK, Formation: f}}, nil
 	}
-	c, err := read.New(cfg).Capacity(context.Background(), o.Capacity)
+	c, err := read.New(cfg).Capacity(rootCtx(), profile)
 	switch {
 	case errors.Is(err, machine.ErrNoConfig):
-		return ending.As(ending.NotReady, ui.Die("%s: there is no machine.toml, so no profile to plan for: write [profiles.%s] there (ram, cores, reserve, headroom, swap)", cfg.MachineFile, o.Capacity))
+		return ending.As(ending.NotReady, ui.Die("%s: there is no machine.toml, so no profile to plan for: write [profiles.%s] there (ram, cores, reserve, headroom, swap)", cfg.MachineFile, profile))
 	case errors.Is(err, read.ErrNoProfile):
 		return ending.As(ending.Usage, ui.End(ui.Refused(err.Error())))
 	case err != nil:
@@ -58,7 +57,7 @@ func CapacityPlan(d paths.Dirs, o PlanOptions) int {
 	if c.Cap == nil {
 		code = ending.Code(ending.Failed)
 	}
-	if o.JSON {
+	if asJSON {
 		if c := printJSON(c); c != 0 {
 			return c
 		}

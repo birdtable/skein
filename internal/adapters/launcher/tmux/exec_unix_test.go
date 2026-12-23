@@ -108,7 +108,7 @@ func TestAHeldJobEndsWhenItsWholeGroupHas(t *testing.T) { //nolint:paralleltest 
 // skein, whose Left says whether the run's group still held a process
 // when the fake exited.
 //
-// What it costs when this fails: on a loaded box skein up --apply exits
+// What it costs when this fails: on a loaded box skein fleet start --apply exits
 // before the fake session's process has left its group, go-proc ends that
 // process as one left running, and the acceptance rows that stop the agent
 // find it dead (TestStopsBehavioursAreRows).

@@ -89,7 +89,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {up} --apply"))))
 	}
-	return handOrApply(ctx, fl, names.Up, upArgs(o), withMoves(p, moves), func() int {
+	return handOrApply(ctx, fl, names.VerbUp, upArgs(o), withMoves(p, moves), func() int {
 		// The idle agents' old workspaces go first, so a start makes the new one.
 		for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
 			con.Info("%s", con.Attn(why))

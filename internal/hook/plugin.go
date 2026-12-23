@@ -127,28 +127,28 @@ skein has asked this session to stand down. Do this, in order, and nothing else:
 // Every command is one skein line, with no brace, cd or chain.
 const TeamSkill = `---
 name: team
-description: See your own agents, and park, stop or wake them: an idle one is parked, a finished one stopped, a needed one sent its ticket.
+description: See your own agents, and pause, stop or wake them: an idle one is paused, a finished one stopped, a needed one sent its ticket.
 ---
 
 You lead agents: the ones whose reports_to is you, and theirs below them. A top agent (no
 reports_to) leads the whole roster. Act only on your own: skein refuses the rest, and says
 who may.
 
-1. See them: run ` + "`skein status --tree`" + `, and read the branch under your name. Each
+1. See them: run ` + "`skein agent`" + `, and read the branch under your name. Each
    agent is working, idle, waiting on you, parked, asleep, queued or stopped.
-2. Park any idle agent with nothing to do, or whose ticket is done and pushed:
-   ` + "`skein park <name> --apply`" + `. It closes the agent at its prompt with no stand-down and
-   keeps its worktree and its conversation. skein refuses a park mid turn or waiting on a
+2. Pause any idle agent with nothing to do, or whose ticket is done and pushed:
+   ` + "`skein agent pause <name> --apply`" + `. It closes the agent at its prompt with no stand-down and
+   keeps its worktree and its conversation. skein refuses a pause mid turn or waiting on a
    person: leave that one be.
 3. Stop an agent that finished and will not be needed again today:
-   ` + "`skein stop <name> --apply`" + `. It asks for a stand-down, and closes the agent once its
+   ` + "`skein agent stop <name> --apply`" + `. It asks for a stand-down, and closes the agent once its
    tree is clean and pushed (R3). A refused stop says what is unsaved: tell the agent.
-4. Wake an agent you need with its ticket: ` + "`skein send <name> \"<the ticket, and what to do>\" --apply`" + `.
+4. Wake an agent you need with its ticket: ` + "`skein agent send <name> \"<the ticket, and what to do>\" --apply`" + `.
    A parked or asleep agent is resumed with the note as its first prompt, inside the
-   guards. A stopped one waits for ` + "`skein start <name> --apply`" + `.
+   guards. A stopped one waits for ` + "`skein agent start <name> --apply`" + `.
 5. Without ` + "`--apply`" + `, each command says what it would do and changes nothing. Run that
    first when you are unsure.
 
 Do this whenever an agent of yours finishes a ticket, and before you ask for a new agent:
-a seat held by an idle agent is a seat another start waits for.
+an idle agent holds room that another start waits for.
 `

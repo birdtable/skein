@@ -51,11 +51,11 @@ func subcommands(help string) [][]string {
 // stand is the value a required argument or flag value gets in the sweep.
 func stand(command, placeholder string) string {
 	switch p := strings.Trim(placeholder, "[]<>"); {
-	case command == "add" && p == "name":
+	case command == "agent add" && p == "name":
 		return "newbie"
-	case command == "remove":
+	case command == "agent remove":
 		return "e2e"
-	case command == "team":
+	case command == "team update":
 		return "crew"
 	case p == "text":
 		return "hello"
@@ -82,28 +82,28 @@ func withApply(t *testing.T, env map[string]string, dir string, path, tokens []s
 	var out [][]string
 	if applyFlag.MatchString(r.Out()) {
 		args := slices.Clone(path)
-		for i := 1; i < len(tokens); i++ {
+		for i := len(path); i < len(tokens); i++ {
 			tok := tokens[i]
 			switch {
 			case tok == "--":
 				i = len(tokens)
 			case strings.HasPrefix(tok, "[<") && !strings.Contains(tok, "..."):
-				args = append(args, stand(tokens[0], tok))
+				args = append(args, stand(strings.Join(path, " "), tok))
 			case strings.HasPrefix(tok, "[") || strings.HasSuffix(tok, "]"):
 			case strings.HasPrefix(tok, "--") && i+1 < len(tokens) && strings.HasPrefix(tokens[i+1], "<"):
-				args = append(args, tok, stand(tokens[0], tokens[i+1]))
+				args = append(args, tok, stand(strings.Join(path, " "), tokens[i+1]))
 				i++
 			case strings.HasPrefix(tok, "<"):
-				args = append(args, stand(tokens[0], tok))
+				args = append(args, stand(strings.Join(path, " "), tok))
 			}
 		}
-		if tokens[0] == "stop" {
-			args = append(args, "--all")
+		if strings.Join(path, " ") == "agent stop" {
+			args = append(args, "builder-2")
 		}
 		out = append(out, args)
 	}
 	for _, sub := range subcommands(r.Out()) {
-		if sub[0] == "claude" || len(path) > 2 { // the hook's events take a payload, not a flag
+		if sub[0] == "claude" || len(path) > 1 { // the hook's events take a payload, not a flag
 			continue
 		}
 		out = append(out, withApply(t, env, dir, append(slices.Clone(path), sub[0]), append(slices.Clone(path), sub...))...)
@@ -166,12 +166,12 @@ func TestEveryCommandWithApplyWritesNothingWithoutIt(t *testing.T) {
 		"CLAUDE_CONFIG_DIR": claude,
 	}
 	run := func(args ...string) clitest.Result { return clitest.RunIn(t, dir, env, args...) }
-	if r := run("init", "--project", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, args := range [][]string{
-		{"add", "builder-2", "--kind", "builder", "--apply"},
-		{"add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},
+		{"agent", "add", "builder-2", "--kind", "builder", "--apply"},
+		{"agent", "add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},
 	} {
 		if r := run(args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
@@ -195,7 +195,7 @@ func TestEveryCommandWithApplyWritesNothingWithoutIt(t *testing.T) {
 	for _, args := range cmds {
 		t.Logf("skein %s", strings.Join(args, " "))
 		before := snapshot(t, skip, roots...)
-		r := clitest.RunIn(t, map[bool]string{true: blank, false: dir}[args[0] == "init"], env, args...)
+		r := clitest.RunIn(t, map[bool]string{true: blank, false: dir}[slices.Equal(args[:min(2, len(args))], []string{"fleet", "init"})], env, args...)
 		after := snapshot(t, skip, roots...)
 		t.Logf("  exit %d", r.Code)
 		for p, was := range before {

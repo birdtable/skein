@@ -50,7 +50,7 @@ func Digest(bin fs.FS) (string, error) {
 	}
 	d := string(bytes.TrimSuffix(b, []byte("\n")))
 	if !sha256Hex.MatchString(d) {
-		return "", errors.New("the hook binary's digest file holds no sha256: run skein setup again")
+		return "", errors.New("the hook binary's digest file holds no sha256: run skein fleet init again")
 	}
 	return d, nil
 }

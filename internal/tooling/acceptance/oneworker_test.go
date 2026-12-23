@@ -26,7 +26,7 @@ import (
 func TestSendsToASleepingFleetAreDeliveredWithNoChangeOfWorker(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -40,16 +40,16 @@ func TestSendsToASleepingFleetAreDeliveredWithNoChangeOfWorker(t *testing.T) {
 	for _, a := range []string{"builder", "builder-2"} {
 		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	if r := run("send", "builder", "ticket 41 is yours", "--apply"); r.Code != 0 {
+	if r := run("agent", "send", "builder", "ticket 41 is yours", "--apply"); r.Code != 0 {
 		t.Fatalf("the first send: exit %d:\n%s\nthe Engine:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
 	other := maps.Clone(env)
 	other["PATH"] = isolate.TempDir(t) + string(os.PathListSeparator) + pathOf(env)
-	if r := clitest.RunIn(t, dir, other, "send", "builder-2", "ticket 42 is yours", "--apply"); r.Code != 0 {
+	if r := clitest.RunIn(t, dir, other, "agent", "send", "builder-2", "ticket 42 is yours", "--apply"); r.Code != 0 {
 		t.Errorf("a send from another shell: exit %d:\n%s\nthe Engine:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
 	c := calls(t, env)
