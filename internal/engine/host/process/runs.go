@@ -14,8 +14,9 @@ import (
 // writes its stop, told the error Run ends on. The two are never called at
 // once. Between them fl.leavesEnding leaves, for the command that waits on
 // the stop, which workers it still waits for. A write that fails is said and stops nothing, and an engine with no
-// machine's name or database writes none.
-func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time) (seen func(), stopped func(ended error)) {
+// machine's name or database writes none. leaves keeps only the stop a client
+// reads, for an end given up on, and touches no database (endwhole.go).
+func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time) (seen func(), stopped func(ended error), leaves func(ended error)) {
 	at := func() time.Time { return now().UTC().Truncate(time.Microsecond) }
 	run := spec.EngineRun{Machine: c.Machine, StartedAt: at(), StartedBy: cmp.Or(c.StartedBy, spec.EngineStartedByHand)}
 	run.LastSeenAt = run.StartedAt
@@ -51,28 +52,40 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 		put(run)
 	}
 	return seen, func(ended error) {
-		run.StoppedAt = at()
-		run.LastSeenAt = run.StoppedAt
-		switch {
-		case errors.Is(context.Cause(ctx), spec.ErrEngineReplaced):
-			run.StopReason = spec.EngineStopReplaced
-		case errors.Is(context.Cause(ctx), spec.ErrEngineRested):
-			run.StopReason = spec.EngineStopRested
-		case errors.Is(context.Cause(ctx), errStopTaken):
-			run.StopReason = spec.EngineStopCommand
-		case ctx.Err() != nil:
-			run.StopReason = spec.EngineStopSignal
-		case ended != nil:
-			run.StopReason = spec.EngineStopFailed
-		default: // ctx is whole and nothing failed: the door was told to stop
-			run.StopReason = spec.EngineStopCommand
+			run.StoppedAt = at()
+			run.LastSeenAt = run.StoppedAt
+			run.StopReason = stopReason(ctx, ended)
+			put(run)
+			left(lastStop(c, run))
+		}, func(ended error) {
+			left(lastStop(c, spec.EngineRun{StoppedAt: at(), StopReason: stopReason(ctx, ended)}))
 		}
-		put(run)
-		last := spec.EngineStop{At: run.StoppedAt, Reason: run.StopReason}
-		if last.Reason == spec.EngineStopRested && c.RestAfter != nil {
-			last.After = c.RestAfter().String()
-		}
-		left(last)
+}
+
+// lastStop is how run ended, as a client reads it with the engine down.
+func lastStop(c Config, run spec.EngineRun) spec.EngineStop {
+	last := spec.EngineStop{At: run.StoppedAt, Reason: run.StopReason}
+	if last.Reason == spec.EngineStopRested && c.RestAfter != nil {
+		last.After = c.RestAfter().String()
+	}
+	return last
+}
+
+// stopReason is why a run in ctx that ended on the error ended stopped.
+func stopReason(ctx context.Context, ended error) string {
+	switch {
+	case errors.Is(context.Cause(ctx), spec.ErrEngineReplaced):
+		return spec.EngineStopReplaced
+	case errors.Is(context.Cause(ctx), spec.ErrEngineRested):
+		return spec.EngineStopRested
+	case errors.Is(context.Cause(ctx), errStopTaken):
+		return spec.EngineStopCommand
+	case ctx.Err() != nil:
+		return spec.EngineStopSignal
+	case ended != nil:
+		return spec.EngineStopFailed
+	default: // ctx is whole and nothing failed: the door was told to stop
+		return spec.EngineStopCommand
 	}
 }
 

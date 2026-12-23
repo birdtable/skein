@@ -22,7 +22,7 @@ func TestMeasureSizesScratchAndTmpByAgentBiggestFirst(t *testing.T) {
 	write(t, filepath.Join(agents, "hub", "scratch", "note"), "n", now)
 	write(t, filepath.Join(agents, "hub", "session.json"), strings.Repeat("x", 4<<20), now)
 
-	got, err := Measure(agents, 1000)
+	got, err := Measure(t.Context(), agents, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestMeasureSizesScratchAndTmpByAgentBiggestFirst(t *testing.T) {
 		t.Errorf("largest = %v, want %v", names, want)
 	}
 
-	capped, err := Measure(agents, 1)
+	capped, err := Measure(t.Context(), agents, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

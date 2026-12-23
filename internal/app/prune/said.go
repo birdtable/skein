@@ -1,6 +1,7 @@
 package prune
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -70,7 +71,7 @@ func (p Past) warnings(held []Held) []string {
 func SaidPast(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, a Agents, past Past) (lines, warnings []string) {
 	out := freeLine(r, limits, limitsErr)
 	if !a.Kept {
-		held, err := Measure(filepath.Join(a.Dirs.State, a.Project, "agents"), past.entries())
+		held, err := Measure(context.Background(), filepath.Join(a.Dirs.State, a.Project, "agents"), past.entries()) //nolint:forbidigo // doctor's read, which has no context of its own
 		if err != nil {
 			return append(out, "scratch and tmp: not read: "+err.Error()), nil
 		}
