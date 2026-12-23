@@ -42,7 +42,7 @@ func pageRoster() Roster {
 	}
 	add(StatusOff, "data-lead", "data-fixer-1", "data-fixer-2")
 	add(StatusQueued, "data-lead", "data-builder")
-	for _, n := range strings.Fields("scribe-1 scribe-2 scribe-3 scribe-4 scribe-5 scribe-6 scribe-7 scribe-8 scribe-9") {
+	for n := range strings.FieldsSeq("scribe-1 scribe-2 scribe-3 scribe-4 scribe-5 scribe-6 scribe-7 scribe-8 scribe-9") {
 		r.Members = append(r.Members, Member{Name: n, Lead: "hub", Status: StatusOff, OnDemand: true})
 	}
 	return r

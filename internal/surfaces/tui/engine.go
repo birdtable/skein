@@ -207,7 +207,7 @@ func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 	}
 	label := "Start the Engine"
 	if len(rows) > 0 {
-		label = "Try again"
+		label = wordAgain
 	}
 	rows = append(rows, widgets.PanelRow{Text: label, Sel: sel})
 	rows = append(rows, m.typedRows(engineLine())...)

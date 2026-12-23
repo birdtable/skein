@@ -113,6 +113,7 @@ const (
 	wordStart  = "start"
 	wordBack   = "back"
 	wordLeave  = "leave"
+	wordAgain  = "Try again"
 	wordFleets = "fleets"
 )
 
