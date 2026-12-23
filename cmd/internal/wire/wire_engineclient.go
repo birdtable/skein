@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/facts/selfprofile"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -75,6 +76,7 @@ func wireEngineclient() {
 		}
 		return w
 	}
+	cmd.EngineProfiler = cmd.EngineProfiles{Ask: selfprofile.Ask, Wait: selfprofile.Wait, Busy: selfprofile.ErrBusy, CPU: selfprofile.CPU, Before: selfprofile.Before, After: selfprofile.After}
 	cmd.EngineReads = func(state string) spec.EngineReads {
 		return linked(edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}

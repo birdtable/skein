@@ -54,6 +54,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/selfprofile"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -172,6 +173,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		}
 	}
 	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
+	go selfprofile.Serve(ctx, d.State, selfprofile.Every, say)
 	machine := event.LocalMachine()
 	useInbox(machine)
 	wireHolds()

@@ -481,7 +481,8 @@ funny. The CLI can't.
                            branch, NOW lines and E2E verdicts, read through a spec.Git,
                            and a NOW line appended through the forge's one write;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
-                           removed
+                           removed; selfprofile/, the Engine's profile of itself, asked for and
+                           answered by files in its folder
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
                            [notify] routes it, once each as the fleet's notice rows remember; it
                            reads no CI run (B-722)
