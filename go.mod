@@ -26,7 +26,7 @@ require (
 	github.com/birdtable/go-console v0.25.4
 	github.com/birdtable/go-files v0.33.0
 	github.com/birdtable/go-gitrun v0.10.0
-	github.com/birdtable/go-proc v0.51.0
+	github.com/birdtable/go-proc v0.52.0
 	github.com/birdtable/go-run v0.12.2
 	github.com/birdtable/go-shell v0.5.0
 	github.com/birdtable/go-socket v0.10.0
