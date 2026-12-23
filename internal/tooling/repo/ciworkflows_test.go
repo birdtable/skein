@@ -513,7 +513,7 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 
 // A drain links skein-engine for Linux on arm64 as the release does: on that system's own runner, by
 // the script go-release runs an engine-command with, in the image release.yml names, and counts what
-// its table of addresses holds.
+// its table of addresses holds. It runs for a change to anything that program links, or that builds it.
 //
 // What it costs when this fails: an engine that links nowhere but on amd64 reaches the tag, and the
 // release can't be published, as v0.5.1 could not.
@@ -522,7 +522,7 @@ func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
 	call := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["ci"], "\n")
 	_, entry, _ := strings.Cut(call, `{"task": "ci-engine-link"`)
 	entry, _, _ = strings.Cut(entry, "}")
-	for _, want := range []string{`"ubuntu-24.04-arm"`, `"go.mod"`, `"go.sum"`, `"Taskfile.yml"`, `"cmd/skein-engine/**"`, `"internal/engine/**"`, `".github/**"`} {
+	for _, want := range []string{`"ubuntu-24.04-arm"`, `"go.mod"`, `"go.sum"`, `"Taskfile.yml"`, `"tools/**"`, `"cmd/**"`, `"internal/**"`, `".github/**"`} {
 		if !strings.Contains(entry, want) {
 			t.Errorf("test.yml's ci-engine-link lacks %s", want)
 		}
