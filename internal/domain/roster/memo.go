@@ -21,6 +21,16 @@ func (t *Tree) Once() *Tree {
 	return t
 }
 
+// Peek is Resolve for a caller that only reads: on a kept tree it is the one
+// kept, not a copy, so the caller changes none of its lists and tables, nor
+// appends to one. An agent with a thousand denies is 200 KB to copy.
+func (t *Tree) Peek(name string) (Effective, error) {
+	if e, ok := t.resolved(name); ok {
+		return e, nil
+	}
+	return t.Resolve(name)
+}
+
 // resolved is name's Effective as t resolved it before, and true, on a kept
 // tree that has.
 func (t *Tree) resolved(name string) (Effective, bool) {

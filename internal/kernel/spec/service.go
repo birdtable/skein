@@ -12,6 +12,15 @@ import (
 // which only a person runs.
 var ErrServiceSwitchedOff = errors.New("the system holds the unit switched off")
 
+// State's two failures that say something of the login service itself.
+// ErrNoLoginService is a plain no: none runs for this account, so no unit
+// does. ErrLoginServiceUnread is one that may run and could not be asked: it
+// is never taken for a no, as it may have the Engine already.
+var (
+	ErrNoLoginService     = errors.New("no login service runs for this account")
+	ErrLoginServiceUnread = errors.New("whether a login service runs for this account could not be read")
+)
+
 // A Service is the host that brings the Engine back after a reboot and
 // keeps it running: launchd's user domain on macOS, systemd's user manager
 // on Linux, through go-proc/service. cmd/skein wires one in; the
@@ -48,7 +57,8 @@ type Service interface {
 	// Start runs label when nothing runs, ending nothing.
 	Start(ctx context.Context, label string) error
 	// State is label's unit as the host reads it; not Installed when the
-	// host holds none.
+	// host holds none. A host that does not run is ErrNoLoginService, and one
+	// that could not be asked ErrLoginServiceUnread.
 	State(ctx context.Context, label string) (ServiceJob, error)
 
 	// Unit is u's unit file, as the host reads it; nil for a unit the host

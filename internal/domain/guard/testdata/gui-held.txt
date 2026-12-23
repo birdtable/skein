@@ -1,0 +1,12 @@
+osascript -e 'tell application "System Events" to keystroke "a"'
+osascript -e 'tell application "System Events" to key code 36'
+osascript -e 'tell application "System Events" to click at {10, 20}'
+osascript -e 'tell application "Notes" to keystroke "a"'
+cliclick c:200,300
+cliclick dc:200,300
+cliclick rc:200,300
+cliclick kp:return
+cliclick t:hello
+/opt/homebrew/bin/cliclick c:1,1
+source .venv/bin/activate && cliclick c:1,1
+. venv/Scripts/activate; cliclick c:1,1

@@ -27,7 +27,7 @@ type guardWorld struct {
 	events []event.Event
 }
 
-func newGuardWorld(t *testing.T, agent, body string) *guardWorld {
+func newGuardWorld(t testing.TB, agent, body string) *guardWorld {
 	t.Helper()
 	tr, err := rostertree.Load(rostertree.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
 	if err != nil {

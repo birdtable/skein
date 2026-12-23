@@ -16,13 +16,8 @@ internal/adapters/forge/github/github.go env-APPDATA 1 - go-files' appdirs gives
 internal/adapters/forge/github/github.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/forge/github/shim/shim.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/git/git.go code-mode 1 - stays: a copy keeps the file's own permission
-internal/adapters/gitread/hooks.go code-mode 1 - go-proc's proc.OnPath answers whether a program is on a PATH
-internal/adapters/gitread/hooks.go code-octal 1 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/gitread/hooks.go code-separator 0 - interpreterFound compares the separator: handed on twice, the check can't see it; go-proc's proc.OnPath takes its place
 internal/adapters/gitread/hooks.go code-separator 0 - program compares the separator: handed on twice, the check can't see it; go-proc's proc.OnPath takes its place
-internal/adapters/gitread/hooks.go end-bat 1 - go-proc's proc.OnPath answers whether a program is on a PATH
-internal/adapters/gitread/hooks.go end-cmd 1 - go-proc's proc.OnPath answers whether a program is on a PATH
-internal/adapters/gitread/hooks.go end-exe 1 - go-proc's proc.OnPath answers whether a program is on a PATH
 internal/adapters/launcher/orca/startfile.go end-cmd 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go end-exe 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go path-bin 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
@@ -34,9 +29,7 @@ internal/adapters/launcher/superset/status.go path-bin 3 - stays: words for a pe
 internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - go-proc says whether a child's umask can be narrowed here
 internal/adapters/machine/screen.go prog-ioreg 1 - go-proc says whether a person is at the screen
-internal/adapters/machine/screen.go prog-lsappinfo 1 - go-proc says whether a person is at the screen
 internal/adapters/proc/args.go end-exe 1 - go-proc's proc says which program a file name means
-internal/adapters/runtime/claude/envfile.go code-separator 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/adapters/runtime/claude/floor.go code-drive 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go name-darwin 1 - stays: Claude Code's documented managed settings folders, one for each system
 internal/adapters/runtime/claude/floor.go name-linux 1 - stays: Claude Code's documented managed settings folders, one for each system
@@ -59,11 +52,7 @@ internal/app/doctor/wsl.go path-etc 1 - stays: words for a person about one syst
 internal/app/doctor/wsl.go path-home 1 - stays: words for a person about one system, or another program's own script
 internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about one system, or another program's own script
 internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script
-internal/app/engine/engine.go end-exe 1 - go-proc's proc says which program a file name means
 internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one system, or another program's own script
-internal/app/hooks/gatefolder.go code-separator 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
-internal/app/hooks/gatefolder.go value-SystemUnix 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
-internal/app/hooks/gatefolder.go value-SystemWindows 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer handed in is given
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
@@ -71,7 +60,6 @@ internal/cli/cmd/doctor_floor.go name-darwin 1 - go-proc's service says what the
 internal/cli/cmd/doctor_floor.go name-linux 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/doctor_floor.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/engineatlogin.go value-ManagerLaunchd 3 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/enginelog.go import-signal 1 - proc.StopContext takes its place, or go-console leaves an interrupt alone
 internal/cli/cmd/engineprogram.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/launchd.go value-ManagerSystemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/launchd.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
@@ -79,8 +67,7 @@ internal/cli/cmd/launchd_down.go value-systemdHere 1 - go-proc's service says wh
 internal/cli/cmd/machinesteps.go end-exe 1 - go-proc's proc says which program a file name means
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
 internal/cli/cmd/watchhost.go value-systemdHere 4 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/domain/gate/dir/cd.go value-SystemWindows 1 - go-shell answers whether a path is from a root in its System
-internal/domain/gate/dir/dir.go value-SystemWindows 2 - go-shell gives this machine's System and Dialect, and what runs a line in it
+internal/domain/gate/dir/dir.go value-SystemWindows 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/domain/gate/program.go end-exe 1 - go-proc's proc says which program a file name means
 internal/domain/gate/shell.go end-exe 1 - go-proc's proc says which program a file name means
 internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here

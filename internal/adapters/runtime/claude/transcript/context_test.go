@@ -153,3 +153,50 @@ func TestTheContextAnswerCarriesTheModeAndTheLastText(t *testing.T) {
 		t.Fatalf("got %+v with no binding, want the last text unread", none)
 	}
 }
+
+// A context read through the memo is not read again from a transcript that
+// stands still, and is from one that grew, was written again or is new. A
+// file changed just before the read is read the next time too.
+//
+// What it costs when this fails: each round reads the end of every agent's
+// transcript again, of the ones that are off too, or a context stands still
+// while its session goes on.
+func TestATranscriptThatStandsStillIsReadOnce(t *testing.T) {
+	t.Parallel()
+	dir := "/acme/agents/hub"
+	home := homeWith(t, dir, "s1", 120403, 0)
+	path := filepath.Join(Dir(home, dir), "s1.jsonl")
+	old := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	m := &Rises{}
+	write := func(from, to string, at time.Time) {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(b), from, to, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(what string, n int) {
+		t.Helper()
+		got := Reader{Rises: m}.ContextOf([]string{home}, spec.ContextAsk{Agent: "hub", Dir: dir, Session: "s1"}, time.Now())
+		if got.Context == nil || *got.Context != n {
+			t.Fatalf("%s: %+v, want %d", what, got, n)
+		}
+	}
+	write("", "", old)
+	want("the first read", 120403)
+	write("120403", "120404", old) // no size nor time tells: only a read would find it
+	want("a file that stands still", 120403)
+	write("120404", "120405", old.Add(time.Minute))
+	want("a file changed since", 120405)
+	now := time.Now()
+	write("120405", "120406", now)
+	want("a file changed just now", 120406)
+	write("120406", "120407", now)
+	want("the same file, its time the same, once more", 120407)
+}

@@ -51,10 +51,7 @@ func unquoted(line string, cmds []bash.Command) string {
 
 // whole is whether to is a path from a root, which CDPATH does not reach.
 func whole(sys shell.System, to string) bool {
-	if strings.HasPrefix(to, "/") {
-		return true
-	}
-	return sys == shell.SystemWindows && (strings.HasPrefix(to, `\`) || len(to) > 1 && to[1] == ':')
+	return to != "" && !shell.Relative(sys, to)
 }
 
 // turnsPhysical is whether words, a command's, turn the shell's physical mode on.

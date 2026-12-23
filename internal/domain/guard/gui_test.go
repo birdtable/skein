@@ -2,10 +2,13 @@ package guard
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -13,7 +16,7 @@ import (
 // rule that names it and wants a minute away from the keyboard.
 func plant(locked bool, idle time.Duration, measure bool) GUIInput {
 	return GUIInput{
-		Tool: BashTool, Command: "cliclick c:200,300",
+		Tool: BashTool, Command: "notes activate && cliclick c:200,300",
 		Rule:   GUIRule{On: true, Measure: measure, Commands: []string{`\bcliclick\b`}, Idle: time.Minute},
 		Screen: spec.Screen{Locked: &locked, Idle: &idle},
 	}
@@ -37,7 +40,7 @@ func TestTheGUIGuardHoldsAScreenThatIsNotFree(t *testing.T) {
 		says       string
 	}{
 		{"locked", plant(true, time.Hour, false), true, true, "the screen is locked"},
-		{"a person typed 5s ago", plant(false, 5*time.Second, false), true, true, "a person used the keyboard or pointer 5s ago, under the 1m0s"},
+		{"a person typed 5s ago", plant(false, 5*time.Second, false), true, true, "a person used the keyboard or pointer within the last 1m0s"},
 		{"idle and unlocked", plant(false, 90*time.Second, false), false, true, "the screen is free: unlocked, idle 1m30s"},
 		{"measure, locked", plant(true, time.Hour, true), false, true, MeasureWords + "the screen is locked"},
 		{"measure, free", plant(false, time.Hour, true), false, true, "the screen is free"},
@@ -55,7 +58,7 @@ func TestTheGUIGuardHoldsAScreenThatIsNotFree(t *testing.T) {
 // name, or no rule, passes unrecorded.
 //
 // What it costs when this fails: a Linux box, which has no ioreg, holds
-// every click forever, or a locked Mac reads as a free one.
+// every screen tool forever, or a locked Mac reads as a free one.
 func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 	t.Parallel()
 	unread := plant(false, 0, false)
@@ -82,37 +85,67 @@ func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 	}
 }
 
-// The rule names the calls: MCP tools by name or prefix, shell lines by
-// pattern; keystrokes a line sends to an app it names wait for that app to
-// be in front, unless the line brings it there itself.
+// Every line the default commands read is held on a free screen while it
+// activates no app, and passes once it does; a Python environment's activate
+// script is not an app's activate.
 //
 // What it costs when this fails: keystrokes meant for one app land in the
 // one a person has in front (1 Dec).
-func TestTheGUIGuardKnowsTheCallsAndTheirApp(t *testing.T) {
+func TestTheGUIGuardHoldsEveryKeyOrClickLineThatActivatesNoApp(t *testing.T) {
 	t.Parallel()
-	r := GUIRule{On: true, Tools: []string{"mcp__computer-use__*", "mcp__shot__take"}, Commands: []string{`\bosascript\b.*\bkeystroke\b`}, Idle: time.Minute}
-	for _, tc := range []struct {
-		tool, line, target string
-		drives             bool
-	}{
-		{"mcp__computer-use__left_click", "", "", true},
-		{"mcp__shot__take", "", "", true},
-		{"mcp__shot__list", "", "", false},
-		{BashTool, `osascript -e 'tell application "Notes" to keystroke "a"'`, "Notes", true},
-		{BashTool, `osascript -e 'tell application "Notes" to activate' -e 'tell application "System Events" to keystroke "a"'`, "", true},
-		{BashTool, "osascript -e 'display notification \"x\"'", "", false},
-	} {
-		if drives, target := r.Drives(tc.tool, tc.line); drives != tc.drives || target != tc.target {
-			t.Errorf("%s %q: drives %v target %q", tc.tool, tc.line, drives, target)
+	idle, unlocked := time.Hour, false
+	r := GUIRule{On: true, Commands: roster.GUICommands(), Idle: time.Minute}
+	gui := func(line string) Decision {
+		return GUI(GUIInput{Tool: BashTool, Command: line, Rule: r, Screen: spec.Screen{Locked: &unlocked, Idle: &idle}})
+	}
+	for _, line := range guiLines(t, "gui-held.txt") {
+		if d := gui(line); !d.Deny || !strings.Contains(d.Reason, "activates no app") || !strings.Contains(d.Reason, "to activate") {
+			t.Errorf("%q: %+v, want held for activating no app", line, d)
 		}
 	}
-	idle, unlocked := time.Hour, false
-	in := GUIInput{Tool: BashTool, Command: `osascript -e 'tell application "Notes" to keystroke "a"'`, Rule: r, Screen: spec.Screen{Locked: &unlocked, Idle: &idle, Front: "Mail"}}
-	if d := GUI(in); !d.Deny || !strings.Contains(d.Reason, "Mail is in front, not Notes") {
-		t.Errorf("another app in front: %+v", d)
+	for _, line := range guiLines(t, "gui-activated.txt") {
+		if d := gui(line); d.Deny || !d.Held {
+			t.Errorf("%q: %+v, want let through on a free screen", line, d)
+		}
 	}
-	in.Screen.Front = "Notes"
-	if d := GUI(in); d.Deny || !strings.Contains(d.Reason, "Notes in front") {
-		t.Errorf("its app in front: %+v", d)
+}
+
+// guiLines are a testdata file's shell lines, one each: lines the guard only
+// reads.
+func guiLines(t *testing.T, name string) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(string(b), "\r", "")), "\n")
+	if len(lines) < 3 {
+		t.Fatalf("%s holds %d lines", name, len(lines))
+	}
+	return lines
+}
+
+// The rule names the calls: MCP tools by name or prefix, shell lines by
+// pattern. An MCP tool is never held for activating no app.
+//
+// What it costs when this fails: every screen tool is held for good, or a
+// line the rule names goes unseen.
+func TestTheGUIGuardKnowsTheCalls(t *testing.T) {
+	t.Parallel()
+	r := GUIRule{On: true, Tools: []string{"mcp__computer-use__*", "mcp__shot__take"}, Commands: []string{`\bcliclick\b`}, Idle: time.Minute}
+	for _, tc := range []struct {
+		tool, line   string
+		drives, bare bool
+	}{
+		{"mcp__computer-use__left_click", "", true, false},
+		{"mcp__shot__take", "", true, false},
+		{"mcp__shot__list", "", false, false},
+		{BashTool, "cliclick c:1,1", true, true},
+		{BashTool, "notes activate && cliclick c:1,1", true, false},
+		{BashTool, "go test ./...", false, false},
+	} {
+		if drives, bare := r.Drives(tc.tool, tc.line); drives != tc.drives || bare != tc.bare {
+			t.Errorf("%s %q: drives %v bare %v", tc.tool, tc.line, drives, bare)
+		}
 	}
 }

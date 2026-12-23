@@ -27,7 +27,7 @@ func startsAtLogin(ctx context.Context) (bool, error) {
 	if !loginServiceHere || l == nil {
 		return false, nil
 	}
-	job, err := l.State(ctx, l.EngineLabel())
+	job, _, err := unitJob(ctx, l)
 	return job.Enabled, err
 }
 
@@ -111,7 +111,7 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	label := l.EngineLabel()
 	job, err := l.State(ctx, label)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read whether %s starts at login: %v%s", label, err, noSession()))
+		return ending.As(ending.Failed, ui.Die("could not read whether %s starts at login: %v%s", label, err, noSession(err)))
 	}
 	// a disable with no unit is still kept, so up and setup install none at login
 	unkept := l.Manager() == spec.ManagerLaunchd && heldOff(d) == on

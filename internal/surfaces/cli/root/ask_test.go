@@ -63,7 +63,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	}
 	// Windows' home is USERPROFILE. git reaches no github.com: a start's access check asks an empty folder.
 	home := os.Getenv("HOME")
-	t.Setenv("USERPROFILE", home)
+	isolate.Home(t, home)
 	gittest.Rewrite(t, home, filepath.Join(home, "no-remote")+"/", "https://github.com/")
 	if roster != "" {
 		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {

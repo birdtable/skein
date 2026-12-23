@@ -59,7 +59,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 }
 
 // engineInstalled is the Engine's unit and its job: no label where no
-// login service runs it or none is installed, which starts the program
+// login service runs or none is installed, which starts the program
 // beside skein itself (startIt), and the end of a command that could not
 // read it.
 func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
@@ -68,10 +68,10 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 		return "", spec.ServiceJob{}, 0
 	}
 	label := l.EngineLabel()
-	job, err := l.State(ctx, label)
+	job, _, err := unitJob(ctx, l) // startIt says why there is none
 	switch {
 	case err != nil:
-		return "", job, ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
+		return "", job, ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession(err)))
 	case !job.Installed:
 		return "", job, 0
 	}
