@@ -178,11 +178,11 @@ func editsEnvRows() []flagRow {
 			flagRow{name: c.name + " SKEIN_FILE names the roster", args: c.args, flags: []string{c.flag},
 				files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, stdout: []string{c.word}},
 			flagRow{name: c.name + " SKEIN_FLEET of no project, and no roster, is not ready", args: c.args, flags: []string{c.flag},
-				env: map[string]string{"SKEIN_FLEET": "ghost"}, code: ending.Code(ending.NotReady), stderr: []string{"SKEIN_FLEET=ghost is not a registered project"}})
+				env: map[string]string{"SKEIN_FLEET": "ghost"}, code: ending.Code(ending.NotReady), stderr: []string{"SKEIN_FLEET=ghost is not a registered fleet"}})
 	}
 	rows = append(rows,
 		flagRow{name: "adopt SKEIN_FLEET of no project, and no roster, is not ready", args: []string{"agent", "import", "spike", "--as", "spike", "--dry-run"}, flags: []string{"--as"},
-			env: map[string]string{"SKEIN_FLEET": "ghost"}, code: ending.Code(ending.NotReady), stderr: []string{"SKEIN_FLEET=ghost is not a registered project"}})
+			env: map[string]string{"SKEIN_FLEET": "ghost"}, code: ending.Code(ending.NotReady), stderr: []string{"SKEIN_FLEET=ghost is not a registered fleet"}})
 	return rows
 }
 

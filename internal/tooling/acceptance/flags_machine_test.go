@@ -40,7 +40,7 @@ var machineFlagRows = []flagRow{
 		env: map[string]string{"SKEIN_FLEET": "ghost"}, stdout: []string{`"schema": 1`, `"homes"`}},
 
 	{name: "fleet lists none on a new machine", args: []string{"fleet", "list"}, flags: []string{"list"},
-		stdout: []string{"skein knows no project yet"}},
+		stdout: []string{"skein knows no fleet yet"}},
 	{name: "init says what it would register and writes nothing", args: []string{"fleet", "init", ".", "--dry-run"}, flags: []string{"init"}, files: roster(),
 		stdout: []string{"would register", "dry run, nothing written"}},
 	{name: "init --apply registers the roster outside its folder", args: []string{"fleet", "init", ".", "--apply"}, flags: []string{"--apply"}, files: roster(), engine: true,
@@ -48,9 +48,9 @@ var machineFlagRows = []flagRow{
 	{name: "init takes one folder", args: []string{"fleet", "init", "tidy", "skein.toml", "--dry-run"}, flags: []string{"init"},
 		code: ending.Code(ending.Usage), stderr: []string{"accepts at most 1 arg(s), received 2"}},
 	{name: "fleet remove of no project ends usage", args: []string{"fleet", "remove", "ghost", "--dry-run"}, flags: []string{"remove"},
-		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
+		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered fleet"}},
 	{name: "fleet remove --yes of no project ends usage", args: []string{"fleet", "remove", "ghost", "--yes"}, flags: []string{"--yes"},
-		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
+		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered fleet"}},
 
 	{name: "job lists the slots, none without [jobs]", args: []string{"job"}, flags: []string{"job"},
 		stdout: []string{"machine.toml has no [jobs]: nothing waits for a slot"}},
