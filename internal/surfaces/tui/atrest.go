@@ -84,6 +84,9 @@ func (m *Model) readSoon() tea.Cmd {
 // who a start brings up where that is known, and its folder where it is not
 // this one.
 func (m *Model) restingRows(f Fleet) []widgets.PanelRow {
+	if ready := m.readyRows(f); ready != nil {
+		return ready
+	}
 	none := "None of " + f.Name + "'s " + strconv.Itoa(f.Agents) + " agents is running."
 	if f.Agents == 1 {
 		none = f.Name + "'s one agent isn't running."

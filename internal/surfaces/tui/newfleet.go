@@ -104,9 +104,10 @@ type newFleet struct {
 	done   bool   // the writing ended
 	failed string // why it did not finish, or ""
 
-	made       initfleet.Made // what the writing left
-	committing bool           // its commit is under way
-	refused    string         // why it was not committed, or ""
+	made             initfleet.Made // what the writing left
+	ready, committed bool           // its overview says it is ready, and that its files are committed
+	committing       bool           // its commit is under way
+	refused          string         // why it was not committed, or ""
 }
 
 // A madeFleet is a fleet the app wrote: its name, and its folder as a person
@@ -476,16 +477,18 @@ func (m *Model) stepOn() tea.Cmd {
 	return nil
 }
 
-// applied takes the end of the writing.
-func (m *Model) applied(msg appliedMsg) {
+// applied takes the end of the writing, and has the fleets read again, so the
+// one written is listed when the person goes to it.
+func (m *Model) applied(msg appliedMsg) tea.Cmd {
 	m.nf.done, m.nf.made = true, msg.made
 	if msg.err != nil {
 		m.nf.failed = msg.err.Error()
-		return
+		return nil
 	}
 	// one found in this folder is set up now, and no longer said to wait for it
 	m.made = slices.DeleteFunc(m.made, func(f madeFleet) bool { return f.dir == "" && f.name == m.nf.at.name })
 	m.made = append(m.made, m.nf.at)
+	return m.readOnce()
 }
 
 // newFleetEdge is which step is on show, for the panel's top edge.

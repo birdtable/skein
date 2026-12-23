@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -43,7 +44,7 @@ func (n *newFleet) offers() bool {
 // commitOrLeave does the row chosen under what setup did.
 func (m *Model) commitOrLeave() tea.Cmd {
 	if m.nf.choice != choiceCommit {
-		m.back()
+		m.toReady(false)
 		return nil
 	}
 	m.nf.committing, m.nf.refused = true, ""
@@ -62,7 +63,46 @@ func (m *Model) committed(err error) {
 		m.nf.refused = err.Error()
 		return
 	}
-	m.back()
+	m.toReady(true)
+}
+
+// toReady goes to the new fleet's overview, which says it is ready, and whether
+// its files are committed. One no reading lists yet is said on Fleets.
+func (m *Model) toReady(committed bool) {
+	if _, ok := m.world.find(m.nf.at.name); !ok {
+		m.back()
+		return
+	}
+	m.openFleet(m.nf.at.name)
+	m.nf.ready, m.nf.committed = true, committed
+}
+
+// sawReady forgets that a new fleet is ready once one of its agents runs, or
+// the person is on Fleets again: from then on its overview says how it is.
+func (m *Model) sawReady() {
+	if f, ok := m.world.find(m.nf.at.name); m.nf.ready && (!ok || !m.world.resting(f) || m.screen == ScreenFleets) {
+		m.nf.ready = false
+	}
+}
+
+// readyRows is what the overview of the fleet just set up says, none of any
+// other's.
+func (m *Model) readyRows(f Fleet) []widgets.PanelRow {
+	n := &m.nf
+	if !n.ready || n.at.name != f.Name {
+		return nil
+	}
+	line := "✓ " + f.Name + " is ready"
+	if len(n.made.Agents) > 0 {
+		line += ": " + some(n.made.Agents)
+	}
+	line += "."
+	if what := n.made.What(); n.committed && what == formation.FileName {
+		line += " " + what + " is committed."
+	} else if n.committed {
+		line += " " + what + " are committed."
+	}
+	return m.says(line, false)
 }
 
 // setupRows is what setting the fleet up did, and what is left to a person.
