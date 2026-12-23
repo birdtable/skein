@@ -128,6 +128,7 @@ func (m *Model) see(w World) {
 	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen, m.engine.of = w, true, ""
+	m.dropRunning()
 	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
 	case !m.placed:
 		m.sel, m.placed = 0, w.Counted
