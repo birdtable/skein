@@ -1,0 +1,134 @@
+# What a system alone knows, as gate oswords looks for it in every Go file outside testdata, tests
+# included (arch.ports.24). A row is "id | kind | word | match | home | why | instead":
+#   kind   path, program, environment, system (a system's name), value (a value of skein's own that
+#          stands for a system) or code
+#   match  rooted     the start of a rooted path that starts a word: a URL's /etc is none
+#          first      the whole string, or a command's first word, as spelled, with .exe or not
+#          first-any  the same in any case
+#          env        a variable's name: whole, before an =, as $NAME, ${NAME} or %NAME%
+#          envs       the same for every variable the word starts
+#          suffix     the end of a string, in any case
+#          text       the word is a pattern of its own
+#          file, build   the file's name, and its //go:build line's tags, by a pattern
+#          name, selector, import, mode, octal   the code itself, never a string
+#          compared   a path separator held against a fixed one: the system's name under another. One
+#                     that splits, joins or trims a path is no hit
+#          home, slash   a test's own faults: HOME set alone, a path compared with one written with /
+#   home   the packages a value belongs to, where naming it is no hit; - for none
+#   instead  the call that answers it, printed when a file is refused
+# A hit is a row of gate/os-list.txt or it is red. This table grows; that list only falls.
+path-etc | path | /etc | rooted | - | Unix's settings, macOS's in part, none on Windows | go-files appdirs.System for a machine-wide folder; go-proc service for the login service's state
+path-proc | path | /proc | rooted | - | Linux's process files | go-proc proc, kernel, load and memory
+path-sys | path | /sys | rooted | - | Linux's device files | go-proc load and memory
+path-library | path | /Library | rooted | - | macOS's folders | go-files appdirs.System; go-proc service.Folders for a unit
+path-users | path | /Users | rooted | - | macOS's homes | go-files appdirs (Here, Temp, Sources) for a folder of this program's or the person's
+path-volumes | path | /Volumes | rooted | - | macOS's disks | go-files appdirs.Volume
+path-applications | path | /Applications | rooted | - | macOS's programs | go-files appdirs.HereApplications
+path-system | path | /System | rooted | - | macOS's own files | go-files appdirs.HereApplications
+path-private | path | /private | rooted | - | where macOS's /tmp, /var and /etc lead | filepath.EvalSymlinks of the folder in hand; go-files appdirs.Temp
+path-home | path | /home | rooted | - | Linux's homes | go-files appdirs (Here, Temp, Sources) for a folder of this program's or the person's
+path-root | path | /root | rooted | - | root's home on Linux | go-files appdirs (Here, Temp, Sources) for a folder of this program's or the person's
+path-tmp | path | /tmp | rooted | - | Unix's temp folder | os.TempDir, isolate.TempDir(t) in a test; go-files appdirs.Temp for one of this account's
+path-var | path | /var | rooted | - | Unix's logs, state and macOS's temp folders | os.TempDir; go-files appdirs
+path-run | path | /run | rooted | - | Linux's runtime folder | go-files appdirs.Here(...).Run
+path-dev | path | /dev | rooted | - | Unix's device files | os.DevNull
+path-mnt | path | /mnt | rooted | - | where WSL puts Windows's drives | go-files appdirs.Volume
+path-c | path | /c | rooted | - | a drive as MSYS writes it | go-shell shell.ShellPath
+path-srv | path | /srv | rooted | - | Linux's served data | a folder of the test's own; a file under testdata
+path-opt | path | /opt | rooted | - | Unix's added programs | go-proc proc.OnPath
+path-usr | path | /usr | rooted | - | Unix's programs | go-proc proc.OnPath
+path-bin | path | /bin | rooted | - | Unix's programs | go-proc proc.OnPath
+path-sbin | path | /sbin | rooted | - | Unix's programs | go-proc proc.OnPath
+path-lib | path | /lib | rooted | - | Unix's libraries | go-proc proc.OnPath
+path-nix | path | /nix | rooted | - | Nix's store | go-proc proc.OnPath
+path-snap | path | /snap | rooted | - | snap's programs | go-proc proc.OnPath
+prog-launchctl | program | launchctl | first | - | macOS's login service | go-proc service
+prog-systemctl | program | systemctl | first | - | Linux's login service | go-proc service
+prog-loginctl | program | loginctl | first | - | Linux's sessions | go-proc service
+prog-journalctl | program | journalctl | first | - | Linux's log | go-proc service.Detail
+prog-schtasks | program | schtasks | first | - | Windows's login service | go-proc service
+prog-crontab | program | crontab | first | - | Unix's timed jobs | go-proc service
+prog-sysctl | program | sysctl | first | - | the kernel's values on macOS and Linux | go-proc kernel, load and memory
+prog-uname | program | uname | first | - | Unix's kernel version | go-proc kernel
+prog-sw_vers | program | sw_vers | first | - | macOS's version | go-proc kernel
+prog-vm_stat | program | vm_stat | first | - | macOS's memory | go-proc memory
+prog-pmset | program | pmset | first | - | macOS's power | go-proc awake
+prog-tasklist | program | tasklist | first | - | Windows's processes | go-proc proc
+prog-taskkill | program | taskkill | first | - | ends a process on Windows | go-proc proc.EndTree
+prog-powershell | program | powershell | first | - | Windows's shell | go-shell
+prog-pwsh | program | pwsh | first | - | Windows's shell | go-shell
+prog-cmd | program | cmd | first | - | Windows's shell | go-shell
+prog-osascript | program | osascript | first | - | macOS's scripting | a call of go-proc's
+prog-ioreg | program | ioreg | first | - | macOS's devices | a call of go-proc's
+prog-lsappinfo | program | lsappinfo | first | - | macOS's apps | a call of go-proc's
+prog-plutil | program | plutil | first | - | macOS's property lists | go-proc service
+prog-codesign | program | codesign | first | - | macOS's signatures | a call of go-proc's
+prog-dscl | program | dscl | first | - | macOS's accounts | go-files trust
+prog-icacls | program | icacls | first | - | Windows's access lists | go-files trust.Fix's Commands
+prog-cygpath | program | cygpath | first | - | MSYS's paths on Windows | go-shell shell.ShellPath
+prog-xdg-open | program | xdg-open | first | - | opens a page on Linux | a call of go-proc's
+prog-pbcopy | program | pbcopy | first | - | macOS's clipboard | a call of go-console's
+prog-ldd | program | ldd | first | - | Linux's linked libraries | debug/elf
+prog-otool | program | otool | first | - | macOS's linked libraries | debug/macho
+prog-brew | program | brew | first | - | macOS's packages | no call: words for a person, with a row
+prog-apt | program | apt | first | - | Debian's packages | no call: words for a person, with a row
+prog-apt-get | program | apt-get | first | - | Debian's packages | no call: words for a person, with a row
+env-HOME | environment | HOME | env | - | the person's home on Unix; Windows reads USERPROFILE | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-USERPROFILE | environment | USERPROFILE | env | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-HOMEDRIVE | environment | HOMEDRIVE | env | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-HOMEPATH | environment | HOMEPATH | env | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-APPDATA | environment | APPDATA | env | - | Windows's folders | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-LOCALAPPDATA | environment | LOCALAPPDATA | env | - | Windows's folders | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-PROGRAMDATA | environment | PROGRAMDATA | env | - | Windows's machine-wide folder | go-files appdirs.System; go-proc proc.SystemEnv for a child
+env-TMPDIR | environment | TMPDIR | env | - | Unix's temp folder | go-proc proc.TempEnv for a child, os.TempDir for this process
+env-TEMP | environment | TEMP | env | - | Windows's temp folder | go-proc proc.TempEnv for a child, os.TempDir for this process
+env-TMP | environment | TMP | env | - | Windows's temp folder | go-proc proc.TempEnv for a child, os.TempDir for this process
+env-PATHEXT | environment | PATHEXT | env | - | Windows's program endings | go-proc proc.OnPath
+env-SHELL | environment | SHELL | env | - | the person's shell on Unix | go-shell
+env-SystemRoot | environment | SystemRoot | env | - | Windows's own folder | go-proc proc.SystemEnv
+env-SYSTEMROOT | environment | SYSTEMROOT | env | - | Windows's own folder | go-proc proc.SystemEnv
+env-ComSpec | environment | ComSpec | env | - | Windows's shell | go-shell
+env-COMSPEC | environment | COMSPEC | env | - | Windows's shell | go-shell
+env-DBUS_SESSION_BUS_ADDRESS | environment | DBUS_SESSION_BUS_ADDRESS | env | - | Linux's session bus | go-proc service
+env-DISPLAY | environment | DISPLAY | env | - | X's screen | a call of go-proc's
+env-WAYLAND_DISPLAY | environment | WAYLAND_DISPLAY | env | - | Wayland's screen | a call of go-proc's
+env-XDG | environment | XDG_ | envs | - | the folders of XDG's layout, which Windows and macOS's own layout do not read | go-files appdirs.Sources for the names, go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-WSL | environment | WSL_ | envs | - | WSL's own variables | go-proc kernel.WSL
+name-linux | system | linux | first-any | - | a system's name | the capability asked for, from the library that has it, never the system's name
+name-darwin | system | darwin | first-any | - | a system's name | the capability asked for, from the library that has it, never the system's name
+name-windows | system | windows | first-any | - | a system's name | the capability asked for, from the library that has it, never the system's name
+name-freebsd | system | freebsd | first-any | - | a system's name | the capability asked for, from the library that has it, never the system's name
+name-macos | system | macos | first-any | - | a system's name | the capability asked for, from the library that has it, never the system's name
+name-wsl | system | wsl | first-any | - | a system's name, and Windows's program for it | go-proc kernel.WSL
+name-launchd | system | launchd | first-any | - | macOS's login service, by name | go-proc service.HostManager's String
+name-systemd | system | systemd | first-any | - | Linux's login service, by name | go-proc service.HostManager's String
+name-target | system | ^(linux|darwin|windows|freebsd)[/_-](amd64|arm64) | text | - | a system and its processor | a release's file names only
+value-ManagerLaunchd | value | ManagerLaunchd | name | internal/adapters/service,internal/kernel/spec | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
+value-ManagerSystemd | value | ManagerSystemd | name | internal/adapters/service,internal/kernel/spec | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
+value-launchdHere | value | launchdHere | name | - | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
+value-systemdHere | value | systemdHere | name | - | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
+value-SystemWindows | value | SystemWindows | name | - | whose paths a line holds, which is the system under another name | a call of go-shell's for this system
+value-SystemUnix | value | SystemUnix | name | - | whose paths a line holds, which is the system under another name | a call of go-shell's for this system
+import-syscall | code | syscall | import | - | one system's calls | go-proc, go-files, go-socket
+import-signal | code | os/signal | import | - | a system's signals | go-proc proc.StopContext
+import-sys | code | golang.org/x/sys | import | - | one system's calls | go-proc, go-files, go-socket
+code-runtime.GOOS | code | runtime.GOOS | selector | - | the system's name | the capability asked for, from the library that has it, never the system's name
+code-runtime.GOARCH | code | runtime.GOARCH | selector | - | the processor's name | the capability asked for, from the library that has it, never the system's name
+code-filepath.VolumeName | code | path/filepath.VolumeName | selector | - | Windows's drives | filepath.IsAbs and filepath.Rel
+code-os.ModePerm | code | os.ModePerm | selector | - | a mode's bits, which Windows does not keep | go-files write.Mode, trust
+code-fs.ModePerm | code | io/fs.ModePerm | selector | - | a mode's bits, which Windows does not keep | go-files write.Mode, trust
+code-separator | code | separator | compared | - | which system this is, asked by its path separator | go-shell's System for whose paths these are; the capability asked for, from the library that has it
+test-home | code | HOME | home | - | the person's home on Unix alone, so on Windows the test reads the home of whoever runs it | isolate.Home(t, dir), which sets every system's
+test-slash | code | / | slash | - | a path as Unix writes it, which is never the same on Windows | filepath.FromSlash of the one written, or filepath.ToSlash of the other
+file-system | code | .*_(aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix|other)(_[a-z0-9]+)?(_test)?\.go | file | - | a file for one system | the platform library that holds what differs
+build-system | code | aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix | build | - | a file built on some systems | the platform library that holds what differs
+code-mode | code | Mode | mode | - | a mode's bits, which Windows does not keep | go-files confine.IsRunnable for a program, trust for who may write, write.KeepMode for a copy
+code-octal | code | 0 | octal | - | a mode outside a call that takes one, which Windows does not keep | go-files write.Mode, trust and trusttest
+code-drive | code | (^|[^A-Za-z0-9%])[A-Za-z]:[\\/]|%[A-Za-z]:(\\|/([^/]|$)) | text | - | Windows's drives | a folder of the test's own; go-files confine.FileURL for a URL
+code-share | code | ^\\\\[^\\] | text | - | Windows's shares and pipes | go-socket listen.Local
+code-backslashes | code | ^[A-Za-z0-9_.-]+(\\[A-Za-z0-9_.-]+)+$ | text | - | Windows's separator | filepath.Join
+end-exe | code | .exe | suffix | - | the ending of a Windows program | go-proc proc.LocalFileName and proc.OnPath
+end-bat | code | .bat | suffix | - | the ending of a Windows program | go-proc proc.LocalFileName and proc.OnPath
+end-cmd | code | .cmd | suffix | - | the ending of a Windows program | go-proc proc.LocalFileName and proc.OnPath
+end-plist | code | .plist | suffix | - | a launchd unit's file | go-proc service
+end-service | code | .service | suffix | - | a systemd unit's file | go-proc service

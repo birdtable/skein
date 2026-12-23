@@ -42,6 +42,9 @@
 //	                                     the packages among them that hold a Go file for GOOS and cgo as set,
 //	                                     with -unlike only those whose files differ from <goos>'s
 //	osreach                              "yes" when the git diff -U0 on stdin can move a Go file between systems' builds
+//	oswords <folder>                     a Go file (the paths on stdin) that names what a system alone knows (gate/os-words.txt) beyond its row, held to the lists in <folder>, the merge base's
+//	oswords -show                        every place a Go file does
+//	oswords -write                       the two lists' counts written again from the tree
 //	osfiles <exemptions> <goos>...       a Go file built on some of the systems and left out on others, with no row in <exemptions>
 //
 // -out is the results folder (default .tools/gate), -members the members file
@@ -88,7 +91,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|engine-image|engine-table|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|new-tests|windows-tests ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|engine-image|engine-table|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|oswords|new-tests|windows-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -157,6 +160,12 @@ func commands() map[string]command {
 				return tempdirsWrite(".", r[1], r[2:], o, e)
 			}
 			return tempdirs(".", r[0], r[1:], o, e)
+		}},
+		"oswords": {n(1), func(_ cfg, r []string, o, e *lines) int {
+			if r[0] == "-show" || r[0] == "-write" {
+				return oswords(".", "", r[0], os.Stdin, o, e)
+			}
+			return oswords(".", r[0], "", os.Stdin, o, e)
 		}},
 		"repotests": {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return repotests(r[0], r[1:], o, e) }},
 		"r7list":    {n(1), func(_ cfg, r []string, o, e *lines) int { return r7list(r[0], o, e) }},
