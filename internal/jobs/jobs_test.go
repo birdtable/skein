@@ -25,7 +25,7 @@ func spec(dir string, slots int, agent string, prio int) Spec {
 // files outside the jobs folder.
 func TestDirNamesOnlyAJob(t *testing.T) {
 	dirs := paths.Dirs{State: "/s/skein"}
-	if d, err := Dir(dirs, "heavy-test"); err != nil || d != "/s/skein/jobs/heavy-test" {
+	if d, err := Dir(dirs, "heavy-test"); err != nil || d != filepath.Join(dirs.State, "jobs", "heavy-test") {
 		t.Errorf("%s %v", d, err)
 	}
 	for _, bad := range []string{"", "../x", "Heavy", "9x", strings.Repeat("a", 41)} {
