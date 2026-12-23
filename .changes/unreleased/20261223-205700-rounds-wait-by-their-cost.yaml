@@ -1,0 +1,5 @@
+body: |-
+  - A big fleet's rounds no longer run back to back. After a round that took long the Engine waits
+    twice as long as it took, thirty seconds at the most, and the turns that ended meanwhile are read
+    in one round. A round that is quick is followed after five seconds, as before.
+time: 2026-12-23T20:57:00Z
