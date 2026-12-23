@@ -1,6 +1,7 @@
 package initfleet
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -25,7 +26,7 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := Maker{Home: home}
-	if lines, err := m.Plan("~/acme", 2); err != nil || len(lines) != 3 || !strings.HasSuffix(lines[0], "run in tmux, at most 2 at once") || !strings.Contains(lines[2], `"me/acme", which stands in for yours`) {
+	if lines, err := m.Plan("~/acme", 2); err != nil || len(lines) != 4 || !strings.HasSuffix(lines[0], "run in tmux, at most 2 at once") || !strings.Contains(lines[2], `"me/acme", which stands in for yours`) {
 		t.Fatalf("the plan is %q, %v", lines, err)
 	}
 	if name, shown, err := m.Check("~/acme"); err != nil || name != "acme" || shown != "~/acme" {
@@ -51,6 +52,34 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 		if _, err := m.Plan(typed, 1); !errors.Is(err, want) {
 			t.Errorf("%s is planned in, or refused with %v, not %v", typed, err, want)
 		}
+	}
+}
+
+// The fleet is written before the machine is made ready for it, at its own
+// roster, and a machine that could not be is said with the line that goes on.
+//
+// What it costs when this fails: a fleet made in the app is on no list, and
+// the app says it is set up.
+func TestTheMakerReadiesTheMachineOnceTheFleetIsWritten(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	asked := ""
+	m := Maker{Ready: func(_ context.Context, roster string) error {
+		if _, err := os.Stat(roster); err != nil {
+			t.Errorf("asked for before the roster is there: %v", err)
+		}
+		asked = roster
+		return errors.New("the Engine is down")
+	}}
+	err := m.Apply(t.Context(), dir, 1)
+	if asked != filepath.Join(dir, formation.FileName) {
+		t.Errorf("the machine is readied for %q", asked)
+	}
+	if err == nil || !strings.Contains(err.Error(), "the Engine is down") || !strings.Contains(err.Error(), "skein fleet init in "+dir) {
+		t.Errorf("a machine not ready is said as %v", err)
 	}
 }
 

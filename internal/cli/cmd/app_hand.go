@@ -64,12 +64,19 @@ func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
 }
 
 // makerFor is what the app makes a new fleet with, for a person whose home is
-// home: none under --dry-run, since a new fleet is files written.
-func makerFor(home string) tui.FleetMaker {
+// home, its machine steps run by skein's own fleet init: none under --dry-run,
+// since a new fleet is files written.
+func makerFor(home string, run ranSelf) tui.FleetMaker {
 	if ui.Run.DryRun {
 		return nil
 	}
-	return initfleet.Maker{Home: home}
+	return initfleet.Maker{Home: home, Ready: func(ctx context.Context, roster string) error {
+		did := appHand{run: run}.Run(ctx, names.Argv(names.Init, roster))
+		if !did.OK {
+			return errors.New(did.Says)
+		}
+		return nil
+	}}
 }
 
 // asAsked is args with the --quiet the app itself was given, before any --.

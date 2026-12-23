@@ -66,7 +66,7 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 		t.Fatalf("written before it was set up: %v, applied %d", es, mk.applied)
 	}
 	r = uitest.Run(s, 80, 20, "enter")
-	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein fleet init") {
+	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein fleet start") {
 		t.Fatalf("set up wrote %d times:\n%s", mk.applied, r.Frame)
 	}
 	if _, err := os.Stat(dir + "/skein.toml"); err != nil {
@@ -75,13 +75,13 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 	if strings.Contains(r.Frame, "Setting up") || !strings.Contains(r.Frame, "│ Written ") {
 		t.Errorf("the end promises more than was written:\n%s", r.Frame)
 	}
-	const waits = "shop is written, not set up yet: run skein fleet init in "
+	const waits = "shop is set up in "
 	if f := uitest.Run(s, 80, 20, "enter").Frame; m.Screen() != ScreenFleets || !strings.Contains(f, waits) || strings.Contains(f, "knows no fleet") {
-		t.Errorf("Fleets does not say the fleet is written and what is still to run:\n%s", f)
+		t.Errorf("Fleets does not say the fleet is set up and soon listed:\n%s", f)
 	}
 	m.Showing(fourFleets())
 	if f := uitest.Run(s, 80, 20).Frame; strings.Contains(f, waits) {
-		t.Errorf("Fleets lists shop and still says it is not set up:\n%s", f)
+		t.Errorf("Fleets lists shop and still says it will:\n%s", f)
 	}
 }
 

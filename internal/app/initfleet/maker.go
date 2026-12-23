@@ -25,6 +25,9 @@ var (
 type Maker struct {
 	// Home is what a leading ~ in a typed folder stands for.
 	Home string
+	// Ready makes this machine ready for the fleet whose roster is at the
+	// path given, as skein fleet init does in its folder.
+	Ready func(ctx context.Context, roster string) error
 }
 
 // Dir is the folder a new fleet starts in: the current one.
@@ -83,7 +86,8 @@ func (m Maker) Plan(dir string, team int) ([]string, error) {
 	return []string{
 		fmt.Sprintf("%s  %s, run in %s, at most %d at once", formation.FileName, plainTeam(p.Agents), p.Launcher, p.Cap),
 		p.Runlog + "  the run log",
-		fmt.Sprintf("Its agents work in the repo %q, which stands in for yours: put your repo's owner/name in %s before you set it up.", p.Repo, formation.FileName),
+		fmt.Sprintf("Its agents work in the repo %q, which stands in for yours: put your repo's owner/name in %s before you start it.", p.Repo, formation.FileName),
+		"And on this computer: skein's plugin where it is missing, and the fleet in skein's own list.",
 	}, nil
 }
 
@@ -139,11 +143,18 @@ func (m Maker) folder(dir string) (string, error) {
 	return dir, nil
 }
 
-// Apply writes the plan, and nothing before it.
-func (m Maker) Apply(_ context.Context, dir string, team int) error {
+// Apply writes the plan, and nothing before it, then makes this machine ready
+// for the fleet. A failure of the second leaves the fleet written, and says so.
+func (m Maker) Apply(ctx context.Context, dir string, team int) error {
 	p, err := m.plan(dir, team)
 	if err != nil {
 		return err
 	}
-	return p.Apply()
+	if err := p.Apply(); err != nil || m.Ready == nil {
+		return err
+	}
+	if err := m.Ready(ctx, p.Toml); err != nil {
+		return fmt.Errorf("the fleet is written, but this computer isn't set up for it (%w). Run skein fleet init in %s", err, dir)
+	}
+	return nil
 }

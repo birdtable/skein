@@ -513,14 +513,14 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	pd, _ := pluginDir(envDirs(t))
 	if code != 0 || exists(pd) || !strings.Contains(out, "would write") || strings.Contains(out, "gh repo clone") ||
 		strings.Contains(out, "worktree add") || strings.Contains(out, "trust it once") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	con.SetDryRun(false)
-	if _, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); code != 0 {
+	if _, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) }); code != 0 {
 		t.Fatal(code)
 	}
 	b, err := os.ReadFile(filepath.Join(pd, "hooks", "hooks.json"))
@@ -536,7 +536,7 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
 	_ = os.MkdirAll(filepath.Join(p.home, "repos", "me", "acme", ".git"), 0o700)
-	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, _ = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	if strings.Contains(out, "write      "+pd) || strings.Contains(out, "gh repo clone") || strings.Contains(out, "worktree add") {
 		t.Errorf("a second setup:\n%s", out)
 	}
@@ -559,7 +559,7 @@ func TestSetupNamesTheTrustStepOnlyWithTrustFoldersOff(t *testing.T) { //nolint:
 		swap(t, &skeinPath, func() string { return bin })
 		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 		dryRun(t, true)
-		out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+		out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 		clone := filepath.Join(p.home, "repos", "me", "acme")
 		want := "trust it once: claude in " + clone + ", accept the dialog, then /exit"
 		if got := strings.Count(out, "trust it once"); code != 0 || (off && (got != 1 || !strings.Contains(out, want))) || (!off && got != 0) {
@@ -587,7 +587,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	docs := filepath.Join(p.home, "repos", "me", "docs")
 	if want := "make " + notes + " (add_dirs of builder)"; code != 0 || strings.Count(out, want) != 1 {
 		t.Errorf("setup lacks %q once: exit %d\n%s", want, code, out)
@@ -604,7 +604,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	for _, d := range []string{filepath.Join(docs, ".git"), filepath.Join(p.home, "repos", "me", "acme", ".git"), notes} {
 		_ = os.MkdirAll(d, 0o700)
 	}
-	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "add_dirs") {
+	if out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) }); strings.Contains(out, "add_dirs") {
 		t.Errorf("setup, every folder there:\n%s", out)
 	}
 	if out, _ := capture(t, func() int { return Check(p.file) }); strings.Contains(out, "add_dirs") {
@@ -1372,7 +1372,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	beside := filepath.Join(filepath.Dir(fleet), "acme")
 	git(t, "", "init", "-q", beside)
 	git(t, beside, "remote", "add", "origin", "git@github.com:me/acme.git")
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	flat := strings.Join(strings.Fields(out), " ")
 	want := fmt.Sprintf("suggested: your clone %s is me/acme; to hang its worktrees off it and clone nothing, add to machine.toml's [clones]: %q = %q", beside, "me/acme", beside)
 	if code != 0 || !strings.Contains(flat, want) || strings.Contains(out, "gh repo clone") {
@@ -1388,7 +1388,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(fmt.Sprintf("[clones]\n%q = %q\n", "me/acme", beside)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, code = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	out, code = capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 	if code != 0 || strings.Contains(out, "gh repo clone") || strings.Contains(out, "trust it once") || strings.Contains(out, "suggested") ||
 		strings.Contains(out, "worktree add") {
 		t.Errorf("with [clones]: exit %d, want no clone and no worktree line:\n%s", code, out)

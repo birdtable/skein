@@ -1,0 +1,127 @@
+package cmd
+
+// What the machine needs before a fleet can run on it: skein's plugin, the
+// fleet in the machine's registry and the policy floor. fleet init takes
+// these steps when it is run, and fleet start takes any still missing, since
+// a clone on a second machine never runs init. The app's new fleet runs
+// fleet init, so all three are this code.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// readyMachine takes each step the machine still needs for t's fleet, a line
+// each, and only says them in a dry run. It returns what is left for a person.
+func readyMachine(d paths.Dirs, t *config.Tree) ([]string, error) {
+	if err := ensurePlugin(d); err != nil {
+		return nil, fmt.Errorf("could not write skein's plugin: %w", err)
+	}
+	if err := registerFor(d, t.Formation); err != nil {
+		return nil, fmt.Errorf("could not register %s: %w", t.Formation.Project, err)
+	}
+	return floorSteps(plan.RosterFloor(t, floorSystem(), writesFloor(d))), nil
+}
+
+// readyForStart is readyMachine for a person's fleet start, which also takes
+// away the fleet's own watch unit from before the Engine. What a person has
+// left to do stops no start, so it is said and the start goes on.
+func readyForStart(ctx context.Context, fl *crew) error {
+	dropOldUnit(ctx, fl.Roster.Project)
+	if err := ensurePlugin(fl.Dirs); err != nil {
+		return fmt.Errorf("could not write skein's plugin: %w", err)
+	}
+	if err := registerFor(fl.Dirs, fl.Roster); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
+		return fmt.Errorf("could not register %s: %w", fl.Roster.Project, err)
+	}
+	f := plan.RosterFloor(fl.Tree, floorSystem(), writesFloor(fl.Dirs))
+	if f == nil || !f.Writes { // unasked for, it is init's and doctor's to say
+		return nil
+	}
+	sayYours(floorSteps(f))
+	return nil
+}
+
+// registerFor puts f's project in the machine's registry, which the
+// hook reads it through, so a session skein starts is briefed: a Change, so
+// a dry run says it would, and says a refusal the real run would make.
+func registerFor(d paths.Dirs, f *formation.Formation) error {
+	abs, unread := rosterPath(f), ""
+	switch e, ok, err := registry.Lookup(d, f.Project); {
+	case err != nil && con.DryRun() && errors.Is(err, spec.ErrEngineDown):
+		unread = ", unless it is there already: the Engine is down, so the registry was not read"
+	case err != nil && con.DryRun():
+		return err // a write reads the rows after it starts the Engine (registry.Up)
+	case err == nil && ok && e.File == abs:
+		return nil
+	case err == nil && ok && nameTaken(e, abs) != nil:
+		return nameTaken(e, abs)
+	}
+	con.Change("register %s  %s, in the machine's database%s", f.Project, ui.Name(abs), unread)
+	if con.DryRun() {
+		return nil
+	}
+	_, err := registry.Register(d, f.Project, abs, time.Now())
+	return err
+}
+
+// nameTaken is why the fleet at file can't take e's name, nil where it can:
+// two fleets of one name would share a state folder. A row whose file is gone
+// holds no name.
+func nameTaken(e registry.Entry, file string) error {
+	if e.File == file {
+		return nil
+	}
+	if _, err := os.Stat(e.File); errors.Is(err, fs.ErrNotExist) {
+		return nil // one that can't be read is still there
+	}
+	return fmt.Errorf("a fleet called %s is registered already, at %s: give this one another name, or %s %s first",
+		e.Name, e.File, names.Expand(names.Tool+" {forget}"), e.Name)
+}
+
+// dropOldUnit removes project's own watch unit from before the Engine, whose
+// rounds the Engine's worker makes now: the unit runs a command skein no
+// longer has at every login. Only a unit that runs skein is one, and a
+// failure is said and stops no start.
+func dropOldUnit(ctx context.Context, project string) {
+	if !launchdHere {
+		return
+	}
+	l := launchd()
+	label := l.Label(project)
+	units, err := l.Units()
+	if err != nil || label == l.EngineLabel() || !slices.Contains(units, label) {
+		return // no unit is found there, and doctor says what it can't read
+	}
+	path, err := l.UnitFile(label)
+	if err != nil {
+		return
+	}
+	program, err := l.UnitProgram(path)
+	if name := strings.TrimSuffix(filepath.Base(program), ".exe"); err != nil || name != names.Tool {
+		return
+	}
+	con.Change("remove %s  %s's own unit from before the Engine, which does its work now", label, project)
+	if con.DryRun() {
+		return
+	}
+	if err := l.Remove(ctx, label); err != nil {
+		con.Info("%s", con.Attn("could not remove "+label+": "+err.Error()))
+	}
+}

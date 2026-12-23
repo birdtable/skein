@@ -7,11 +7,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"time"
 
 	"github.com/birdtable/go-proc/proc"
 
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -19,7 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -86,8 +83,8 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	if !again {
 		fl.sayAfter(ctx)
 	}
-	if err := pluginFor(fl, p); err != nil {
-		return ui.Die("could not write skein's plugin: %v", err), false
+	if err := readyFor(ctx, fl, p); err != nil {
+		return ui.Die("%v", err), false
 	}
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
@@ -159,22 +156,18 @@ func eachInARound(project string, try func(context.Context) (bool, string, error
 	}
 }
 
-// registerFor puts f's project in the machine's registry, which the
-// hook reads it through, so a session skein starts is briefed: a Change, so
-// a dry run says it would.
-func registerFor(d paths.Dirs, f *formation.Formation) error {
-	abs := rosterPath(f)
-	if e, ok, err := registry.Lookup(d, f.Project); err != nil && con.DryRun() {
-		return err // a write reads the rows after it starts the Engine (registry.Up)
-	} else if err == nil && ok && e.File == abs {
-		return nil
+// readyFor is the machine made ready for p: every step still missing for a
+// person's start, and the plugin alone for a worker's round, an agent's start,
+// whose fleet is registered and whose session may not start the Engine, or a
+// plan that read too little to start anything.
+func readyFor(ctx context.Context, fl *crew, p plan.Plan) error {
+	if commandOf(ctx) == nil && agentEnv() == "" && !p.Blind() {
+		return readyForStart(ctx, fl)
 	}
-	con.Change("register %s  %s, in the machine's database", f.Project, ui.Name(abs))
-	if con.DryRun() {
-		return nil
+	if err := pluginFor(fl, p); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
+		return fmt.Errorf("could not write skein's plugin: %w", err)
 	}
-	_, err := registry.Register(d, f.Project, abs, time.Now())
-	return err
+	return nil
 }
 
 // pluginFor writes skein's plugin where it is missing or stale, when p

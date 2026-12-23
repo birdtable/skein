@@ -40,7 +40,7 @@ func App(roster string) int {
 	// the fleets are read before the screen opens, so it opens on this
 	// folder's fleet and never on Fleets for a moment first
 	return ShowApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).Looking(src.looks(agentEnv())).
-		Making(makerFor(d.Home)).Acting(handFor(&src, agentEnv(), runSelf)))
+		Making(makerFor(d.Home, runSelf)).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,

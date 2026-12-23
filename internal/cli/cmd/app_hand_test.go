@@ -45,11 +45,11 @@ func TestTheAppUnderADryRunChangesNothing(t *testing.T) { //nolint:paralleltest 
 	if h := handFor(&appSource{}, "", nil); h != nil {
 		t.Errorf("a dry run's app acts through %T", h)
 	}
-	if mk := makerFor("/home/me"); mk != nil {
+	if mk := makerFor("/home/me", nil); mk != nil {
 		t.Errorf("a dry run's app makes a fleet through %T", mk)
 	}
 	ui.Run.DryRun = false
-	if handFor(&appSource{}, "", nil) == nil || makerFor("/home/me") == nil {
+	if handFor(&appSource{}, "", nil) == nil || makerFor("/home/me", nil) == nil {
 		t.Error("the app has no hand, or no maker, with no --dry-run")
 	}
 }

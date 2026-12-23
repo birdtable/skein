@@ -64,13 +64,15 @@ func initCmd() *cobra.Command {
 	c := acts(&cobra.Command{
 		Use:        names.Last(names.Init) + " [<folder>]",
 		SuggestFor: []string{"install"}, // the scaffold's name for it
-		Short:      "Write a new fleet's skein.toml, or set this machine up for the one that is there",
+		Short:      "Write a new fleet's skein.toml where there is none, and set this machine up for the fleet",
 		Long: names.Expand(`In a folder with no skein.toml it writes one with one builder, launcher tmux
 and cap 1, and the first run log, docs/runs/<date>.md. At a terminal it asks
-for the fleet's name, the repo and the agents that no flag gave.
+for the fleet's name, the repo and the agents that no flag gave. In a folder
+with one it never writes over it.
 
-In a folder with one it never writes over it: it writes skein's plugin and
-registers the fleet in the machine's registry. It starts nothing: {up} does.
+In both it makes this machine ready for the fleet: it writes skein's plugin and
+registers the fleet in the machine's registry, each a line of its dry run. {up}
+takes any of these steps still missing. It starts nothing: {up} does.
 skein signs nobody in (R6) and never writes ~/.claude.json, and it prints every
 other step as the line for a person to type: the clones, the worktrees and
 trust. Each folder an agent's add_dirs names that is not there is one step: the
@@ -94,7 +96,7 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 						return errors.New(roster + " is there already, and --" + f + " is for a new one: leave it out")
 					}
 				}
-				return exitErr(cmd.Setup(cmd.SetupOptions{File: roster}))
+				return exitErr(cmd.Setup(c.Context(), cmd.SetupOptions{File: roster}))
 			}
 			o.Dir = filepath.Dir(roster)
 			if cmd.CanAsk() {
@@ -106,7 +108,7 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 					return exitErr(ending.Code(ending.Usage))
 				}
 			}
-			return exitErr(cmd.Init(o))
+			return exitErr(cmd.Init(c.Context(), o))
 		},
 	})
 	c.Flags().StringVar(&o.Project, "name", "", "The new fleet's name (default: its folder's)")
