@@ -107,7 +107,9 @@ func TestTheWatchWaitsOutAnUnreadList(t *testing.T) {
 	// One refused round: the second, a 5 s gap each, is held in-process by
 	// cli/cmd's TestTheWatchStartsNothingWhileTheListStaysUnread (#975).
 	until("a refused round", func() bool { return strings.Contains(log(), "refused      hub") })
-	if strings.Contains(log(), "the watch stopped") || strings.Contains(calls(t, env), "tidy_hub") {
+	// the log holds the stop of the worker the handover replaced
+	now := log()[max(strings.LastIndex(log(), "the watch started"), 0):]
+	if strings.Contains(now, "the watch stopped") || strings.Contains(calls(t, env), "tidy_hub") {
 		t.Fatalf("an unread round ended the watch or started the hub:\n%s", log())
 	}
 	_ = os.Remove(mode)
