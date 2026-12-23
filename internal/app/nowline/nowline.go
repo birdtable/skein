@@ -51,6 +51,9 @@ type Runs struct {
 	// why; an error has it told again after the next write.
 	Stuck     func(ctx context.Context, who []string, since time.Time, why string) error
 	LeadAfter time.Duration
+	// Say, where set, is told what a line written at once (Write) met that
+	// does not undo it: calls of the forge that could not be counted.
+	Say func(format string, a ...any)
 }
 
 // Every is how often a worker's writer writes the lines its Commands held,
@@ -108,6 +111,11 @@ func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, 
 	ctx, cancel := context.WithTimeout(ctx, r.Budget)
 	defer cancel()
 	ctx, t := r.turn(ctx)
+	defer func() {
+		if t.err != nil && r.Say != nil {
+			r.Say("%v", t.err)
+		}
+	}()
 	r.catchUp(ctx, forge, t)
 	if full := t.room(lineCalls(a.Team)); full != nil {
 		l, err := Hold(r, a, full.Error())

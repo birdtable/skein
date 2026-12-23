@@ -113,6 +113,7 @@ func writeNow(ctx context.Context, w *acting, r nowline.Runs, team, who, text st
 	if forge == nil {
 		return ending.As(ending.Failed, closedTo(w, ui.Refused("no forge is wired in the Engine's worker, so "+r.Repo+"'s run log can't be written")))
 	}
+	r.Say = warned
 	l, commit, err := nowline.Send(ctx, forge, r, nowline.Ask{Team: team, Who: who, Text: text, At: logNowClock()})
 	return nowWritten(w, r, l, commit, err)
 }

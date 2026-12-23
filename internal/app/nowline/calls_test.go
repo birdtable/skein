@@ -3,6 +3,9 @@ package nowline_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -152,6 +155,31 @@ func TestAWriteBesideATurnCountsWithIt(t *testing.T) {
 	wrote.Wait()
 	if got := 60 + forge.asked + other.asked; got > nowline.CallsMost || total(r) != got {
 		t.Errorf("%d calls started in the hour and %d are counted, of %d", got, total(r), nowline.CallsMost)
+	}
+}
+
+// A line whose calls can't be counted is written all the same, once, and is
+// not held to be written again; what could not be counted is said, once.
+//
+// What it costs when this fails: the fleet's count of its calls is short,
+// and nobody can tell why the login's limit went.
+func TestAWriteWhoseCallsAreNotCountedIsWrittenAndSaysSo(t *testing.T) {
+	t.Parallel()
+	r := heldRuns(t, time.Hour)
+	if err := os.Mkdir(filepath.Join(r.Kept.Dir, "calls.lock"), 0o700); err != nil { // no lock is had there
+		t.Fatal(err)
+	}
+	var said []string
+	r.Say = func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
+	forge := &counted{FakeForge: &runlog.FakeForge{}}
+	if _, commit, err := nowline.Write(t.Context(), forge, r, nowline.Ask{Who: "hub", Text: "x", At: time.Now()}); err != nil || commit == "" {
+		t.Fatalf("the line is not written: %q, %v", commit, err)
+	}
+	if held, err := r.Kept.Waiting(); err != nil || len(held) != 0 || forge.Puts != 1 {
+		t.Errorf("%d lines held, %v, and %d writes; want none held and one", len(held), err, forge.Puts)
+	}
+	if len(said) != 1 || !strings.Contains(said[0], "are not counted") {
+		t.Errorf("it said %q, want once that its calls are not counted", said)
 	}
 }
 
