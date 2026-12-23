@@ -69,7 +69,7 @@ func initCmd() *cobra.Command {
 	c := acts(&cobra.Command{
 		Use:        names.Last(names.Init) + " [<folder>]",
 		SuggestFor: []string{"install"}, // the scaffold's name for it
-		Short:      "Set up the fleet here; writes skein.toml only where none",
+		Short:      "Set up a fleet here; writes skein.toml only if there is none",
 		Long: names.Expand(`In a folder with no skein.toml it writes one with one builder, launcher tmux
 and cap 1, and the first run log, docs/runs/<date>.md. At a terminal it asks
 for the fleet's name, the repo and the agents that no flag gave.
