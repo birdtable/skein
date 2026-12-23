@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-shell/shell"
+
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
@@ -303,7 +305,7 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 	if d.PushedRoster == nil || d.Default == nil || !strings.Contains(in.Command, "push") {
 		return "", false
 	}
-	cmds, err := dir.Of(system(), in.Cwd, in.Command)
+	cmds, err := dir.Of(shell.LocalSystem(), in.Cwd, in.Command)
 	if err != nil {
 		return "", false
 	}

@@ -58,9 +58,6 @@ internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about
 internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script
 internal/app/engine/engine.go end-exe 1 - go-proc's proc says which program a file name means
 internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one system, or another program's own script
-internal/app/hooks/gatefolder.go code-separator 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
-internal/app/hooks/gatefolder.go value-SystemUnix 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
-internal/app/hooks/gatefolder.go value-SystemWindows 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer handed in is given
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
