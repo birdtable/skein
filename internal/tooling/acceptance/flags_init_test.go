@@ -20,8 +20,8 @@ var initFlagRows = []flagRow{
 		code: 0, stdout: []string{"would write      skein.toml", "dry run, nothing written"}},
 	{name: "init --agents 3 dry run says the team and writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--agents", "3", "--dry-run"}, flags: []string{"--name", "--agents"},
 		code: 0, stdout: []string{"3 agents (a lead, a builder and e2e)", "dry run, nothing written"}},
-	{name: "init --apply refuses over a skein.toml", args: []string{"fleet", "init", "--name", "tidy", "--apply"}, flags: []string{"--apply"},
-		files: map[string]string{"skein.toml": "kept\n"}, code: 1, stdout: []string{"is there already, and init writes only a new one"}},
+	{name: "init --name is refused over a skein.toml", args: []string{"fleet", "init", "--name", "tidy", "--apply"}, flags: []string{"--name", "--apply"},
+		files: map[string]string{"skein.toml": "kept\n"}, code: ending.Code(ending.Usage), stderr: []string{"skein.toml is there already, and --name is for a new one: leave it out"}},
 	{name: "init --name with capitals is refused by the check", args: []string{"fleet", "init", "--name", "Tidy", "--apply"}, flags: []string{"--name"},
 		code: ending.Code(ending.Usage), stderr: []string{`fleet "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
 	{name: "init --agents 99 is a usage error", args: []string{"fleet", "init", "--agents", "99", "--apply"}, flags: []string{"--agents"},

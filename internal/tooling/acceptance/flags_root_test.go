@@ -29,8 +29,8 @@ func newRootFleet(t *testing.T) rootFleet {
 		if r := clitest.RunIn(t, dir, env, "fleet", "init", "--name", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
 			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
-		if r := clitest.RunIn(t, dir, env, "fleet", "init", name, filepath.Join(dir, "skein.toml"), "--apply"); r.Code != 0 {
-			t.Fatalf("add %s: exit %d:\n%s", name, r.Code, r.Out())
+		if r := clitest.RunIn(t, dir, env, "fleet", "init", "--apply"); r.Code != 0 { // over the roster it wrote, it registers it
+			t.Fatalf("register %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 	}
 	return f

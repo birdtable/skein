@@ -106,7 +106,10 @@ func TestAGitLoginThatReachesNoRosterRepoIsOneFindingDoctorAndUpShare(t *testing
 	if out := flat(doctor.Out()); strings.Contains(out, "me/acme: no access") || !strings.Contains(out, "1 of 1 roster repos reached") {
 		t.Errorf("doctor with the repo there:\n%s", doctor.Out())
 	}
-	if plan := flat(run("fleet", "start", "--dry-run").Out()); strings.Contains(plan, "blocked") || !strings.Contains(plan, "would clone me/acme") {
+	// Asked on a machine where nothing was started: the Engine looks after acme
+	// from its start on, and may have cloned the repo before the plan is read.
+	_, fresh := gitless(t, remote, 3)
+	if plan := flat(fresh("fleet", "start", "--dry-run").Out()); strings.Contains(plan, "blocked") || !strings.Contains(plan, "would clone me/acme") {
 		t.Errorf("the plan with the repo there:\n%s", plan)
 	}
 }

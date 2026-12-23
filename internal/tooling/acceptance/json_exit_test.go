@@ -13,13 +13,15 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// jsonForm is what a dry run's --json says, of what its text prints: each action's agent, verb
-// and reason, and the warnings.
+// jsonForm is what a dry run's --json says, of what its text prints: under plan, each action's
+// agent, verb and reason, and the warnings.
 type jsonForm struct {
-	Actions []struct {
-		Do, Agent, Reason, Finding string
+	Plan *struct {
+		Actions []struct {
+			Do, Agent, Reason, Finding string
+		}
+		Warnings []string
 	}
-	Warnings []string
 }
 
 // actionVerbs are the words a plan's text opens an action's line with.
@@ -67,10 +69,14 @@ func differences(t *testing.T, text, js clitest.Result, agents []string) []strin
 	if text.Code != js.Code {
 		out = append(out, fmt.Sprintf("exit %d as text, %d as --json", text.Code, js.Code))
 	}
-	var j jsonForm
-	if err := json.Unmarshal([]byte(js.Stdout), &j); err != nil {
+	var form jsonForm
+	if err := json.Unmarshal([]byte(js.Stdout), &form); err != nil {
 		return append(out, fmt.Sprintf("--json is no JSON: %v: %s", err, js.Out()))
 	}
+	if form.Plan == nil {
+		return append(out, "--json holds no plan: "+js.Out())
+	}
+	j := form.Plan
 	lines := strings.Split(text.Out(), "\n")
 	inJSON := map[string]bool{}
 	for _, a := range j.Actions {
@@ -102,8 +108,9 @@ func differences(t *testing.T, text, js clitest.Result, agents []string) []strin
 // reason; or, for a start an access finding holds back, the finding's own line with the reason,
 // printed once, and a line with the agent and verb that points to it, "see <finding>" (a hundred starts held by one login are one finding and a hundred short lines).
 func onText(lines []string, do, agent, reason, finding string) bool {
-	names := func(l string) bool {
-		return slices.Contains(strings.Fields(l), agent) && slices.Contains(strings.Fields(l), do)
+	names := func(l string) bool { // start's one sentence ends its verb on a colon, "hub would be queued: …"
+		f := strings.Fields(strings.ReplaceAll(l, ": ", " "))
+		return slices.Contains(f, agent) && slices.Contains(f, do)
 	}
 	if finding == "" {
 		return slices.ContainsFunc(lines, func(l string) bool { return names(l) && strings.Contains(l, reason) })
@@ -170,18 +177,17 @@ func rewrite(t *testing.T, file string, f func(string) string) {
 }
 
 // knownJSONGaps are the rows whose forms differ on main, each with what differs, until the
-// json_moves ticket flips them: plan's and up's text print the moves (fl.moves) and their
-// --json prints plan.Plan alone; and start's text says a held-back start "was not started"
+// json_moves ticket flips them: fleet start's text prints the moves (fl.moves) and its
+// --json holds plan.Plan alone; and agent start's text says a held-back start "would be refused"
 // where its JSON says blocked. A known row that comes to agree is a failure too, so the list
 // only shrinks.
 var knownJSONGaps = map[string]string{
-	"moves/plan":    "the moves are in the text alone",
-	"moves/up":      "the moves are in the text alone",
-	"refused/start": "the text says refused, was not started; the JSON says blocked",
+	"moves/fleet start":   "the moves are in the text alone",
+	"refused/agent start": "the text says it would be refused; the JSON says blocked",
 }
 
-// A moved command's --json names what its text prints, and its code is the same: plan,
-// up and start, each as a dry run's text and as --json, over five fleets (the acme one, one
+// A moved command's --json names what its text prints, and its code is the same: fleet start
+// and agent start, each as a dry run's text and as --json, over five fleets (the acme one, one
 // whose start is queued, one whose start is held back, one blind to Claude's list, and one whose
 // roster moves its layout). Each action the JSON holds is on a line of the text with its agent,
 // verb and reason, each action line of the text is an action of the JSON, a warning is in both
@@ -221,7 +227,7 @@ func TestAMovedCommandsJSONNamesWhatItsTextPrints(t *testing.T) {
 			t.Parallel()
 			f := c.fleet(t)
 			for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"agent", "start", f.start, "-n"}} {
-				row := c.name + "/" + cmd[0]
+				row := c.name + "/" + cmd[0] + " " + cmd[1]
 				diffs := differences(t, f.run(cmd...), f.run(append(slices.Clone(cmd), "--json")...), f.agents)
 				known, isKnown := knownJSONGaps[row]
 				switch {

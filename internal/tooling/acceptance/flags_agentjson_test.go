@@ -10,7 +10,7 @@ import (
 
 // agentJSONFlagRows are the agents' verbs run with --json in a folder with
 // no roster: each answers one object on stdout, naming the agent where the
-// run was of one, and exits as its text form does, not ready. up with
+// run was of one (a list of held notes is of none), and exits as its text form does, not ready. up with
 // --apply is upFlagRows'.
 var agentJSONFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the tests read
 	agentJSONRow(`"agents": []`, "agent", "run", "reviewer", "read the diff", "--json", "--dry-run"),
@@ -18,13 +18,13 @@ var agentJSONFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table th
 	agentJSONRow(`"agents": []`, "fleet", "stop", "--json", "--dry-run"),
 	agentJSONRow(`"result": "refused"`, "agent", "pause", "builder", "--json", "--dry-run"),
 	agentJSONRow(`"result": "refused"`, "agent", "send", "builder", "ticket 41 is yours", "--json", "--dry-run"),
-	agentJSONRow(`"result": "refused"`, "agent", "send", "--held", "builder", "--json", "--dry-run"),
+	agentJSONRow(`"agents": []`, "agent", "send", "--held", "builder", "--json", "--dry-run"),
 }
 
 // agentJSONRow is the row of args, whose answer says agents.
 func agentJSONRow(agents string, args ...string) flagRow {
 	return flagRow{
-		name: args[0] + " --json with no roster answers one object", args: args, flags: []string{"--json"},
+		name: strings.Join(args, " ") + " with no roster answers one object", args: args, flags: []string{"--json"},
 		code: ending.Code(ending.NotReady), stdout: []string{agents, `"reason": "not_ready"`, `"word": "not ready"`}, stderr: []string{"no skein.toml in", "reason: not_ready"},
 	}
 }

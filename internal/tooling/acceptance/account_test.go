@@ -67,7 +67,7 @@ func TestAPinnedAgentStartsInItsHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := run("fleet", "start", "-n")
-	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "would start      builder  declared, not running; fresh: it has no session yet  · home office (account-1)") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "would start      builder  declared, not running; fresh: it has no session yet  · home office (account-1)") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "show", "builder"); r.Code != 0 || !strings.Contains(r.Stdout, "office → office (account-1)") || !strings.Contains(r.Stdout, "agents/builder.toml:1") {
@@ -103,7 +103,7 @@ func TestAnAutoAgentStartsInTheDefaultHome(t *testing.T) {
 	env["CLAUDE_CONFIG_DIR"] = ""
 	env["HOME"] = clitest.SignedIn(t, t.TempDir())
 	r := run("fleet", "start", "-n")
-	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "would start      builder  declared, not running; fresh: it has no session yet  · home default (work)") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "would start      builder  declared, not running; fresh: it has no session yet  · home default (work)") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "show", "builder"); r.Code != 0 || !strings.Contains(r.Stdout, "auto → default (work)") || !strings.Contains(r.Stdout, "cswap active") {
