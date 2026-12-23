@@ -46,8 +46,8 @@ func TestAFolderNoHomeTrustsIsUntrusted(t *testing.T) {
 		}
 		return Home{Label: filepath.Base(d), Dir: d}
 	}
-	trusts := `{"projects":{"` + root + `":{"hasTrustDialogAccepted":true}}}`
-	other := `{"projects":{"/elsewhere":{"hasTrustDialogAccepted":true},"` + root + `":{"hasTrustDialogAccepted":false}}}`
+	trusts := `{"projects":{"` + ProjectKey(root) + `":{"hasTrustDialogAccepted":true}}}`
+	other := `{"projects":{"/elsewhere":{"hasTrustDialogAccepted":true},"` + ProjectKey(root) + `":{"hasTrustDialogAccepted":false}}}`
 	ctx := context.Background()
 	if got := Untrusted(ctx, gitread.DefaultBranch{}, []Home{home(other), home(`{}`)}, sub); got != root {
 		t.Errorf("no home trusts it: %q, want %q", got, root)
@@ -122,7 +122,7 @@ func TestARepositoryTakesNoTrustFromAbove(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	trusts := `{"projects":{"` + outer + `":{"hasTrustDialogAccepted":true},"` + filepath.Join(box, "agents") + `":{"hasTrustDialogAccepted":true}}}`
+	trusts := `{"projects":{"` + ProjectKey(outer) + `":{"hasTrustDialogAccepted":true},"` + ProjectKey(filepath.Join(box, "agents")) + `":{"hasTrustDialogAccepted":true}}}`
 	home := Home{Dir: t.TempDir()}
 	if err := os.WriteFile(filepath.Join(home.Dir, ".claude.json"), []byte(trusts), 0o600); err != nil {
 		t.Fatal(err)
@@ -164,10 +164,10 @@ func TestTrustedExactReadsTheFoldersOwnKeyAlone(t *testing.T) {
 			t.Errorf("%s: %v %v, want %v", dir, v, err, want)
 		}
 	}
-	write(`{"projects":{"` + parent + `":{"hasTrustDialogAccepted":true}}}`)
+	write(`{"projects":{"` + ProjectKey(parent) + `":{"hasTrustDialogAccepted":true}}}`)
 	check(child, spec.No)
 	check(parent, spec.Yes)
-	write(`{"projects":{"` + child + `":{"hasTrustDialogAccepted":true}}}`)
+	write(`{"projects":{"` + ProjectKey(child) + `":{"hasTrustDialogAccepted":true}}}`)
 	check(child, spec.Yes)
 	write("not json")
 	if v, err := TrustedExact(home, child); v != spec.Unread || err == nil {
