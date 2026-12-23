@@ -52,6 +52,10 @@ func TestTheReportStartsWhereYouLastLooked(t *testing.T) { //nolint:paralleltest
 	}
 	report("", looked, false)
 	report("12h", now.Add(-12*time.Hour), false)
+	if err := kept.PutAppLook(t.Context(), "acme", now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	report("", evening, true)
 	kept.Down = spec.ErrEngineDown
 	report("", evening, true)
 }

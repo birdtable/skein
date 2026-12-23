@@ -88,7 +88,9 @@ func sinceLooked(ctx context.Context, d paths.Dirs, project string, night, now t
 	case errors.Is(err, spec.ErrEngineNeverRan):
 	case err != nil:
 		return night, "when you last looked in the app, so this starts at 18:00: " + err.Error()
-	case !at.IsZero() && at.Before(now):
+	case at.After(now):
+		return night, "when you last looked in the app is read as " + at.In(now.Location()).Format(time.DateTime) + ", which is still to come, so this starts at 18:00"
+	case !at.IsZero():
 		return at.In(now.Location()), ""
 	}
 	return night, ""
