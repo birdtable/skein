@@ -101,24 +101,38 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 // handAs is handOrApply for c, its command, args and caller: the agent
 // that runs the command, "" for a person.
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
+	code, moved := handPlan(ctx, fl, c, keep, apply)
+	if moved != nil {
+		return endedAs(*moved)
+	}
+	return code
+}
+
+// handPlan is handAs, but for a plan the worker found the fleet moved from:
+// moved is then the worker's answer, nothing of the plan applied and nothing
+// said, for the caller to end on (endedAs) or to plan again.
+func handPlan(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) (code int, moved *spec.EngineApplied) {
 	if a := commandOf(ctx); a != nil {
 		if keep.Digest() == a.digest {
-			return apply()
+			return apply(), nil
 		}
 		a.moved = true
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved)))
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved))), nil
 	}
 	door := sayingLanded(commandDoor(ctx, fl))
 	if door == nil {
-		return apply()
+		return apply(), nil
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(ctx, fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
 	if handed != enginecmd.Done {
-		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
+		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs"), nil
 	}
-	return endedAs(done) // door told its actions as they landed
+	if len(done.Replan) > 0 {
+		return 0, &done
+	}
+	return endedAs(done), nil // door told its actions as they landed
 }
 
 // tookNone is a command's end where an Engine answered and took nothing of

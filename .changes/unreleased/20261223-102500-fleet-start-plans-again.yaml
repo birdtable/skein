@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: `skein fleet start` typed again while the Engine was starting the fleet's waiting agents ended on `the fleet moved since this plan, so nothing was applied: run it again`, exit 4. It now says the fleet moved, plans once more from what runs then, prints that plan and applies it. An agent stopped in between stays stopped. A fleet that moves a second time is refused as before.
+time: 2026-12-23T10:25:00.000000+01:00

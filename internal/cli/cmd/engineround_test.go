@@ -17,7 +17,13 @@ import (
 // apply.
 func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 	t.Helper()
-	p := newProject(t, parkRoster)
+	return enginedOver(t, parkRoster, before)
+}
+
+// enginedOver is engined, over roster.
+func enginedOver(t *testing.T, roster string, before func()) (*project, *fakeDoor) {
+	t.Helper()
+	p := newProject(t, roster)
 	p.worktree(t, "builder")
 	dryRun(t, false)
 	door := &fakeDoor{upAt: 1}
@@ -102,7 +108,8 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 }
 
 // A stop made after up handed its plan on stands: the worker lifts no
-// hold, and applies nothing of a plan the fleet has moved from.
+// hold, and applies nothing of a plan the fleet has moved from. The plan up
+// makes once more leaves the stopped agent down.
 //
 // What it costs when this fails: an agent a person just stopped is started
 // again by an up that was typed before the stop.
@@ -118,7 +125,7 @@ func TestTheWorkersUpLiftsNoLaterStop(t *testing.T) { //nolint:paralleltest // s
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := holds["builder"]; !ok || code == 0 || len(p.starts()) != 0 {
+	if _, ok := holds["builder"]; !ok || code != 0 || len(p.starts()) != 0 || !strings.Contains(out, "planned once more") {
 		t.Errorf("exit %d, holds %v, starts %v: want the stop standing and nothing started\n%s", code, holds, p.starts(), out)
 	}
 }
