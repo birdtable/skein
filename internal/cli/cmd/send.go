@@ -46,10 +46,13 @@ type ReleaseOptions struct {
 // for stdin, in place of Text. Ticket is the ticket the note is about
 // (default: the first one its text names), Withdraw the id of a held note
 // to take back and Held delivers every note held for the agent, posting none:
-// under --dry-run it lists them.
+// under --dry-run it lists them. Words, in place of Name and Text, are the
+// agents and the text as typed (sendWords).
 type SendOptions struct {
 	File, Name, Text, BodyFile, Ticket, Withdraw, Decides, Opinion string
+	Words                                                          []string
 	Held                                                           bool
+	read                                                           *string // BodyFile's text, read already for several agents
 }
 
 // Release delivers the notes held for one agent: through its hook when it
@@ -70,7 +73,12 @@ func releaseIn(ctx context.Context, o ReleaseOptions) int {
 
 // Send posts a note to one agent's inbox, from whoever runs it, and wakes
 // the agent for it as release does.
-func Send(o SendOptions) int { return sendIn(rootCtx(), o) }
+func Send(o SendOptions) int {
+	if len(o.Words) > 0 {
+		return sendWords(rootCtx(), o)
+	}
+	return sendIn(rootCtx(), o)
+}
 
 // sendIn is Send for the caller, and in the environment, ctx carries.
 func sendIn(ctx context.Context, o SendOptions) int {
@@ -145,10 +153,13 @@ func sendIn(ctx context.Context, o SendOptions) int {
 // ofHeld is a send that posts nothing: --withdraw takes a held note back, and
 // --held delivers those that wait, or lists them in a dry run.
 func ofHeld(ctx context.Context, d paths.Dirs, o SendOptions) int {
-	if o.Held && !con.DryRun() {
-		return releaseIn(ctx, ReleaseOptions{File: o.File, Name: o.Name})
+	switch {
+	case !o.Held:
+		return withdraw(ctx, d, o)
+	case con.DryRun():
+		return listHeld(ctx, d, o)
 	}
-	return withdraw(ctx, d, o)
+	return releaseIn(ctx, ReleaseOptions{File: o.File, Name: o.Name})
 }
 
 // sendFleet is the fleet at file as a send opens it, for the caller ctx
@@ -184,7 +195,9 @@ func wouldSend(ctx context.Context, fl *crew, name string, n inbox.Note, with ta
 // agent could be sent has been refused, and code is the exit it takes.
 func noteText(o SendOptions) (text string, long bool, code int) {
 	text = strings.TrimSpace(o.Text)
-	if o.BodyFile != "" {
+	if o.read != nil {
+		text = *o.read
+	} else if o.BodyFile != "" {
 		body, err := loop.NoteBody(o.BodyFile, os.Stdin, os.Open, inbox.MaxBody)
 		if err != nil {
 			return "", false, ending.As(ending.Usage, ui.Die("%v", err))
@@ -325,7 +338,7 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	}
 	held += more
 	if held == 0 {
-		return ui.End(ui.Done("nothing is held for " + name))
+		return ui.End(ui.Done(nothingHeld + name))
 	}
 	fl.readKept(ctx)
 	only(fl, name)
@@ -386,6 +399,9 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	}
 	return through(keep, func() int { return applyPlan(ctx, fl, keep, nil) })
 }
+
+// nothingHeld opens the ending of a wake with no note to deliver.
+const nothingHeld = "nothing is held for "
 
 // stays ends a wake that wakes nobody: as e, or a dry run on e's words.
 func stays(kind string, e ui.Ending) int {

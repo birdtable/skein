@@ -86,9 +86,14 @@ func misread(root *cobra.Command, args []string) asking {
 }
 
 // namedBy is the one agent c's run with args is of, and "" for none: run
-// names a kind, and a send that takes back notes sends nothing.
+// names a kind, and a send that takes back notes sends nothing. A send's last
+// word is its text where no flag gives one.
 func namedBy(c *cobra.Command, args []string) string {
-	if len(args) == 0 || len(args) > 1 && pathOf(c) != names.Send || pathOf(c) == names.Run {
+	most := 1
+	if pathOf(c) == names.Send && !c.Flags().Changed("body-file") && !c.Flags().Changed("held") {
+		most = 2
+	}
+	if len(args) == 0 || len(args) > most || pathOf(c) == names.Run {
 		return ""
 	}
 	if c.Flags().Changed("withdraw") || c.Flags().Changed("held") && is(c, flagDryRun) {

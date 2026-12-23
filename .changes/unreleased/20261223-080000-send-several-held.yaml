@@ -1,0 +1,4 @@
+body: |-
+  - `skein agent send A B C "text"` sends the note to each of several agents: one that is refused does not hold the others, each has its line, and the exit is the first one's that got no note, else the first one's that was not woken. With names alone the text is read from stdin. `--decides` and `--withdraw` take one agent.
+  - `skein agent send NAME --held --dry-run` lists every note held for the agent, where it listed only yours, marks the ones you can `--withdraw`, and says what delivering them would do. It takes several names too.
+time: 2026-12-23T08:00:00.000000+01:00
