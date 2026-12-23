@@ -118,21 +118,25 @@ func TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69(t *testing.T) {
 	}
 }
 
-// On main today, skein agent run from a subfolder of a fleet finds no
-// skein.toml and ends not ready, naming the fleets skein knows. When a fix
-// finds the project from the subfolder, this row flips to that project's plan.
+// From a subfolder of a fleet the plan is that fleet's, and says which
+// skein.toml it took. In a folder with no fleet above it, and two that skein
+// knows, it ends not ready, naming both.
 //
-// What it costs when this fails: the fix lands with nothing to show it did,
-// or the lines that name a fleet stop reaching a person who is lost.
-func TestFromASubfolderMainFindsNoProjectAndNamesTheFleets(t *testing.T) {
+// What it costs when this fails: a person in a fleet's own subfolder is told
+// skein knows no fleet there, or the lines that name a fleet stop reaching a
+// person who is lost.
+func TestFromASubfolderTheFleetAboveIsTheRoster(t *testing.T) {
 	t.Parallel()
 	f := newRootFleet(t)
 	sub := filepath.Join(f.alpha, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r := f.plan(t, sub, nil)
+	if r := f.plan(t, sub, nil); r.Code != 0 || !strings.Contains(r.Out(), "plan alpha:") || !strings.Contains(r.Out(), "no skein.toml in this folder: using ") {
+		t.Errorf("a subfolder run: exit %d, want 0 and alpha's plan, saying which file it took:\n%s", r.Code, r.Out())
+	}
+	r := f.plan(t, f.nowhere, nil)
 	if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "no skein.toml in") || !strings.Contains(r.Out(), "name one of the fleets skein knows:") || !strings.Contains(r.Out(), "skein fleet start -n --fleet alpha") || !strings.Contains(r.Out(), "skein fleet start -n --fleet beta") {
-		t.Errorf("a subfolder run: exit %d, want not ready naming both fleets (a fix that finds the project flips this):\n%s", r.Code, r.Out())
+		t.Errorf("a run with no fleet above: exit %d, want not ready naming both fleets:\n%s", r.Code, r.Out())
 	}
 }
