@@ -353,7 +353,8 @@ func TestARefusedPauseSaysTheWorkersReason(t *testing.T) { //nolint:paralleltest
 	if out, code := pause(); code != ending.Code(ending.Refused) || !strings.Contains(out, "not idle at its prompt") || strings.Contains(out, "it ended") || strings.Contains(out, "applied it") {
 		t.Errorf("mid turn: exit %d\n%s", code, out)
 	}
-	p.fake.Fail = map[string]error{"list": errors.New("the socket is gone")}
+	gone := errors.New("the socket is gone")
+	p.fake.Fail = map[string]error{"listall": gone, "list": gone}
 	if out, code := pause(); code != ending.Code(ending.Failed) || !strings.Contains(out, "the socket is gone") || strings.Contains(out, "it ended") {
 		t.Errorf("what runs unread: exit %d\n%s", code, out)
 	}
