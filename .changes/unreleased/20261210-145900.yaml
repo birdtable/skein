@@ -1,3 +1,0 @@
-body: |-
-  - Every skein command that fails now ends on one more line, last, on stderr: `reason: <token> · retry: safe|no|after N s`, in the form a refused tool call already has. A script can branch on the token, such as `start_failed`, `unsaved_work`, `not_idle` or `engine_down`, and learn whether running the same command again can help. A start that queued says `reason: queued · retry: no`, on exit 0 too. The exit codes are unchanged, and docs/exit-codes.md lists every token.
-time: 2026-12-01T00:06:00Z

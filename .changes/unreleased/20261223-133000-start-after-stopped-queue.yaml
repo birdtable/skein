@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: starting a fleet whose loop had stopped could start it and still say that nothing was done.
-time: 2026-12-23T13:30:00.000000Z

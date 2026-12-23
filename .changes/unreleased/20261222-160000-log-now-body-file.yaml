@@ -1,2 +1,0 @@
-body: '- `skein log now --body-file <file>` takes the line from a file (`-` for stdin), so a line that names a command isn''t refused by a harness''s deny rule. A NOW line now holds at most 8 KiB, and one that looks like it holds a secret is refused.'
-time: 2026-12-01T00:42:00Z

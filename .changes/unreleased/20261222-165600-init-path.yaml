@@ -1,3 +1,0 @@
-body: |-
-  - `skein fleet init` on Windows names the run log `docs/runs/<date>.md`, as on every other system. It printed it with backslashes.
-time: 2026-12-01T00:45:00Z

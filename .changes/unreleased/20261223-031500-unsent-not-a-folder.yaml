@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: on Windows, a file in place of the folder of unsent hook events is reported, and no longer read as no events waiting.
-time: 2026-12-01T00:47:00Z

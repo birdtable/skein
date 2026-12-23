@@ -1,3 +1,0 @@
-body: |-
-    - **A This computer screen in the app** (`m` from Fleets): the Engine, the accounts and what the active one has used, the free disk and the folders you list as `watch` under `[disk]`, the data and the age of its backup, who holds each job slot and who waits, and which agents run without permission prompts. The Engine's page starts, restarts and stops it and shows its log. A stop while agents run keeps the Engine up unless you type their count, and then pauses them first.
-time: 2026-12-01T00:13:00Z

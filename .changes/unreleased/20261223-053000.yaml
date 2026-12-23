@@ -1,3 +1,0 @@
-body: |-
-  - skein no longer says that the Engine "keeps" a fleet: one the Engine doesn't look after is said as that, in `skein agent`, `skein doctor` and the notes to its lead, with the line that has it do so.
-time: 2026-12-23T05:30:00.000000+01:00

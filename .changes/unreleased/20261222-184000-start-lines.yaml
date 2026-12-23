@@ -1,3 +1,0 @@
-body: |-
-    - `skein fleet start` and the other commands that start and stop agents print each agent's line as it happens, not all at the end. What was refused or queued still comes last.
-time: 2026-12-01T00:16:00Z

@@ -1,4 +1,0 @@
-body: |-
-  - `skein agent add`, `import`, `remove` and `rename` with `--json` also answer `agents`, the changed agent with its result, reason and retry, as the verbs that start and stop one do, and they name the fleet. A rename's agent is by its old name. Everything they answered before is still there.
-  - Fixed: the app counted a fleet's failing notices, and an agent's second need, among those that need you, so its count could be higher than `skein agent`'s. Both are still listed.
-time: 2026-12-23T12:00:00.000000Z

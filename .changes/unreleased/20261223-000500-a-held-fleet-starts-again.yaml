@@ -1,3 +1,0 @@
-body: |-
-    - `skein fleet start` starts a fleet again when the Engine has stopped running it after 5 failures in 30 minutes. Before, handing the fleet over again did nothing, and only a restart of the Engine brought it back. An agent's hand-over of such a fleet is refused, so a crash loop stays stopped until a person has looked. `skein agent` and `skein engine` say since when, and name the command.
-time: 2026-12-01T00:15:00Z

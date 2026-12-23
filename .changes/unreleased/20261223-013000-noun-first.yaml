@@ -1,3 +1,0 @@
-body: |-
-    - **Commands go noun first.** `skein fleet`, `skein team`, `skein agent`, `skein kind`, `skein engine` and `skein data` each hold their own verbs, and docs/commands.md has the whole list. An old name ends 2 with `reason: renamed` and the name to type. `skein fleet check` finds old names in what a fleet's agents read (its config, cards, skills, and allow and deny rules), one finding a line with today's name, and ends 1 for any. `skein fleet stop` takes the fleet off the Engine and stands every agent down. A session skein starts carries `SKEIN_FLEET` and, for this release, `SKEIN_PROJECT`. `skein fleet init --name` and `--agents` were `skein init --project` and `--team`.
-time: 2026-12-01T00:01:00Z
