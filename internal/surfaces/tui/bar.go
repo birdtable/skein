@@ -36,8 +36,12 @@ func (m *Model) typed() string {
 		return m.findTyped()
 	case m.screen == ScreenNewFleet:
 		return m.newFleetTyped()
+	case m.onEngine() && m.screen == ScreenFleet && m.topRow() == 1 && m.engineRow() == 0:
+		return m.fleetTyped(names.Up)
 	case m.onEngine():
 		return "" // the row says it, where a narrow bar would drop it
+	case m.reads():
+		return m.readTyped()
 	case m.screen == ScreenStop:
 		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:
@@ -70,7 +74,17 @@ func (m *Model) typed() string {
 	case m.screen == ScreenAgent:
 		return m.agentTyped()
 	}
-	return "skein fleet show --fleet " + m.fleet
+	return m.fleetTyped(names.Overview)
+}
+
+// fleetTyped is command on the fleet on show, as a person types it: by its name,
+// but in its own folder, where skein takes that fleet by itself.
+func (m *Model) fleetTyped(command string) string {
+	line := names.Tool + " " + command
+	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
+		line += " " + m.fleet
+	}
+	return line
 }
 
 // typedRows are lines as a person types them, on one row where they fit and a
@@ -137,6 +151,8 @@ func (m *Model) barKeys() []widgets.Key {
 		return m.agentKeys() // q and ? are letters of the note
 	case m.screen == ScreenAgent:
 		out = append(out, m.agentKeys()...)
+	case m.reads():
+		out = append(out, widgets.Key{Cap: capEsc, Words: wordBack}, widgets.Key{Cap: "↑↓", Words: wordMove})
 	case m.screen == ScreenFleet:
 		out = append(append(out, m.fleetKeys()...), find)
 	default:
@@ -144,7 +160,7 @@ func (m *Model) barKeys() []widgets.Key {
 	}
 	for _, b := range keys.For(keys.All) {
 		if b.Foot && (!m.help || b.Action != keys.ToggleHelp) { // esc closes the help
-			out = append(out, widgets.Key{Cap: b.Keys[0], Words: b.Help})
+			out = append(out, widgets.Key{Cap: b.Keys[0], Words: b.Help, Least: m.screen == ScreenFleet}) // the tabs' keys are worth more there
 		}
 	}
 	return out

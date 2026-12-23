@@ -127,6 +127,7 @@ type Fleet struct {
 	Unread      int       // whose state was not read, never folded into off (R5)
 	Read        bool
 	Why, Detail string
+	Log         bool // it keeps a run log
 	// Runs is each of the Running agents, in the roster's order.
 	Runs []AtWork
 	// Warnings is the settings warnings the fleet's files carry, each named

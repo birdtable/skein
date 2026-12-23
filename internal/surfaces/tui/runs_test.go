@@ -43,7 +43,7 @@ func TestTheOverviewListsEachAgentThatRuns(t *testing.T) {
 	if f := draw(80, 16); !strings.Contains(f, "↓ ") || !strings.Contains(f, " more ") || strings.Contains(f, "Agents …") {
 		t.Errorf("the cut end has no mark:\n%s", f)
 	}
-	if f := draw(80, 16, "down", "down", "down", "down", "down", "down"); !strings.Contains(f, "↑ ") || !strings.Contains(f, "▌› Agents …") {
+	if f := draw(80, 16, "down", "down", "down", "down", "down", "down"); !strings.Contains(f, "↑ ") || !strings.Contains(f, "▌› Settings …") {
 		t.Errorf("on the last action the rows above are not counted:\n%s", f)
 	}
 }

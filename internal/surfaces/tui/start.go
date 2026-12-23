@@ -29,7 +29,6 @@ type rosterMsg struct{ roster Roster }
 
 // openStart is the Start screen on fleet, reading its roster.
 func (m *Model) openStart(fleet string) tea.Cmd {
-	m.leave(fleet) // its overview named its warnings
 	return m.startOn(fleet)
 }
 

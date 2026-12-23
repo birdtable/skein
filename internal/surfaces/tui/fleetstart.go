@@ -91,8 +91,7 @@ func (m *Model) topLine() []string {
 }
 
 // fleetStartRows is why f doesn't start by itself, and the row that starts it
-// by s, sel where it is the selected one, with its command and what else that
-// does.
+// by s, sel where it is the selected one, with what else that does.
 func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	// a start that went through said what starts by itself; why says none does now
@@ -117,7 +116,6 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 		}
 	}
 	rows = append(rows, widgets.PanelRow{Text: text, Sel: sel})
-	rows = append(rows, m.typedRows(s.line)...)
 	if s.also != "" {
 		rows = append(rows, m.wrap(s.also, false)...)
 	}

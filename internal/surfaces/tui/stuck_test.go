@@ -142,8 +142,8 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		want       string
 	}{
 		{"never handed over", "fleet start", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
-		{"nothing runs", "fleet start", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
-		{"nothing runs, from elsewhere", "fleet start --fleet acme", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
+		{"nothing runs", "fleet start", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "None of acme's 28 agents is running."},
+		{"nothing runs, from elsewhere", "fleet start --fleet acme", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "None of acme's 28 agents is running."},
 		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "3 queued   start by themselves"},
 		{"one unread", "", func(f *Fleet) { f.Running, f.Unread = 0, 1 }, "Start one agent …"},
 	} {
@@ -154,7 +154,7 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
 		m.openFleet("acme")
 		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
-		if strings.Contains(f, "won't start by themselves: skein was never") || strings.Contains(f, "is running.") {
+		if strings.Contains(f, "won't start by themselves: skein was never") || strings.Contains(f, "acme is running.") {
 			t.Errorf("%s: the overview says more than its rows do:\n%s", c.name, f)
 		}
 		if !strings.Contains(f, c.want) || strings.Contains(f, "▌› Start acme") != (c.line != "") {
@@ -163,8 +163,8 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		if c.line == "" {
 			continue
 		}
-		if !strings.Contains(f, "$ skein "+c.line) {
-			t.Errorf("%s: the row does not show %q:\n%s", c.name, c.line, f)
+		if typed := "$ skein " + strings.Replace(c.line, "--fleet ", "", 1); !strings.Contains(f, typed) {
+			t.Errorf("%s: the key bar does not show %q:\n%s", c.name, typed, f)
 		}
 		m.Update(answered(pressed(m)))
 		if !slices.Equal(h.ran, []string{c.line}) {

@@ -17,70 +17,66 @@ func warnedAcme(why string, warnings ...string) World {
 	return w
 }
 
-// A fleet's overview counts its settings warnings, and only there: new ones in
-// the attention colour, seen ones dim, none where there are none, and the
-// reason where they could not be read.
+// A fleet's Settings row counts its warnings: those new since its settings were
+// open told apart, none where there are none, and that they are unread where
+// they could not be read. Settings says each in full.
 //
 // What it costs when this fails: a person never learns their settings carry a
 // warning, or takes one nobody could read for none.
-func TestWarningsAreCountedOnTheOverviewOnly(t *testing.T) {
+func TestTheSettingsRowCountsTheWarnings(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name   string
-		before []string // the warnings a person saw on an earlier visit
+		before []string // the warnings a person saw with the settings open
 		now    World
-		want   string
+		row    string
+		opened []string
 	}{
-		{"new", nil, warnedAcme("", "a"), "1 new warning"},
-		{"several new", []string{"a"}, warnedAcme("", "a", "b", "c"), "2 new warnings"},
-		{"seen", []string{"a", "b"}, warnedAcme("", "a", "b"), "2 warnings, seen"},
-		{"one seen", []string{"a", "b"}, warnedAcme("", "a"), "1 warning, seen: skein fleet check lists them"},
-		{"unread", nil, warnedAcme("no roster"), "settings warnings unread: no roster"},
-		{"none", nil, warnedAcme(""), ""},
+		{"never opened", nil, warnedAcme("", "a", "b"), "skein.toml · 2 warnings", []string{"2 warnings", "a", "b"}},
+		{"several new", []string{"a"}, warnedAcme("", "a", "b", "c"), "skein.toml · 2 new warnings", []string{"3 warnings", "c"}},
+		{"one new", []string{"a"}, warnedAcme("", "a", "b"), "skein.toml · 1 new warning", nil},
+		{"seen", []string{"a", "b"}, warnedAcme("", "a", "b"), "skein.toml · 2 warnings, seen", nil},
+		{"one seen", []string{"a", "b"}, warnedAcme("", "a"), "skein.toml · 1 warning, seen", nil},
+		{"unread", nil, warnedAcme("no roster"), "skein.toml · warnings unread", []string{"settings warnings unread: no roster"}},
+		{"none", nil, warnedAcme(""), "skein.toml", []string{"skein.toml has no warnings."}},
 	} {
 		m := New(widgets.Look{Plain: true}).OpenHere().Showing(warnedAcme("", c.before...))
-		s := uitest.ModelScreen(m)
-		uitest.Run(s, 80, 24, "left", "right")
+		if c.before != nil {
+			m.openSettings()
+			m.back()
+		}
 		m.Showing(c.now)
-		frame := uitest.Run(s, 80, 24).Frame
-		if c.want == "" {
-			if strings.Contains(frame, "warning") {
-				t.Errorf("%s: a fleet with no warnings names them:\n%s", c.name, frame)
+		s := uitest.ModelScreen(m)
+		row := ""
+		for l := range strings.SplitSeq(uitest.Run(s, 80, 24).Frame, "\n") {
+			if strings.Contains(l, "Settings …") {
+				row = strings.TrimSpace(strings.Trim(strings.SplitN(l, "…", 2)[1], "│"))
 			}
-			continue
 		}
-		uitest.Golden(t, "warnings-"+strings.ReplaceAll(c.name, " ", "-"), frame)
-		if !strings.Contains(frame, c.want) {
-			t.Errorf("%s: the overview does not say %q:\n%s", c.name, c.want, frame)
+		if row != c.row {
+			t.Errorf("%s: the Settings row says %q, not %q", c.name, row, c.row)
 		}
-	}
-	m := New(widgets.Look{Plain: true}).OpenHere().Showing(warnedAcme("", "agents/hub.toml sets no model", "b", "c", "d", "e"))
-	if f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "agents/hub.toml sets no model") || !strings.Contains(f, "2 more: skein fleet check lists them") {
-		t.Errorf("new warnings are counted and never said:\n%s", f)
+		m.openSettings()
+		has(t, uitest.Run(s, 80, 24).Frame, c.opened...)
 	}
 	if frame := uitest.Run(uitest.ModelScreen(fleetsModel(warnedAcme("", "a", "b"))), 80, 24).Frame; strings.Contains(frame, "warning") {
 		t.Errorf("the Fleets screen counts warnings:\n%s", frame)
 	}
 }
 
-// A new warning stays new for as long as its overview is on show, whatever is
-// read again meanwhile, and is seen once a person leaves that overview.
+// Leaving a fleet's overview sees none of its warnings, since the row only
+// counts them: opening its settings does.
 //
-// What it costs when this fails: the first reading after the app opens turns a
-// new warning dim before anyone has looked at it.
-func TestAWarningIsNewUntilItsOverviewIsLeft(t *testing.T) {
+// What it costs when this fails: a warning nobody read is told as seen.
+func TestAWarningIsSeenOnceTheSettingsAreOpen(t *testing.T) {
 	t.Parallel()
-	w := warnedAcme("", "a")
-	m := New(widgets.Look{Plain: true}).OpenHere().Showing(w)
+	m := New(widgets.Look{Plain: true}).OpenHere().Showing(warnedAcme("", "a"))
 	s := uitest.ModelScreen(m)
-	m.Update(worldMsg{world: w, counts: true})
-	if f := uitest.Run(s, 80, 24, "?", "esc").Frame; !strings.Contains(f, "1 new warning") {
-		t.Errorf("read again on show, acme's warning is no longer new:\n%s", f)
+	if f := uitest.Run(s, 80, 24, "left", "right").Frame; !strings.Contains(f, "· 1 warning") || strings.Contains(f, "seen") {
+		t.Errorf("a warning nobody read is seen:\n%s", f)
 	}
-	if f := uitest.Run(s, 80, 24, "enter", "esc").Frame; !strings.Contains(f, "1 warning, seen") {
-		t.Errorf("acme's warning is still new after Start one agent and back:\n%s", f)
-	}
-	if f := uitest.Run(s, 80, 24, "esc", "enter").Frame; !strings.Contains(f, "1 warning, seen") {
-		t.Errorf("left and opened again, acme's warning is still new:\n%s", f)
+	m.openSettings()
+	if f := uitest.Run(s, 80, 24, "esc").Frame; !strings.Contains(f, "· 1 warning, seen") {
+		t.Errorf("after its settings were open the warning is not seen:\n%s", f)
 	}
 }

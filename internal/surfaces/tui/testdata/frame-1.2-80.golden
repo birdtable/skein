@@ -1,17 +1,17 @@
- :● skein  v0.5.0
-  Fleets  │ [acme] +3
-╭─ Overview ─────────────────────────────────────────────────────── 6 running ─╮
-│   2 new warnings                                                             │
-│   b                                                                          │
-│   c                                                                          │
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ Overview ───────────────────────────────────────────────────────────────────╮
 │                                                                              │
-│▌› Start one agent …                                                          │
-│   Agents …   28, by team                                                     │
+│ None of acme's 28 agents is running.                                         │
+│ Start brings up hub and steward now, and e2e once hub is ready.              │
+│ The other 25 start when their lead gives them work.                          │
 │                                                                              │
+│▌› Start acme                                                                 │
+│   Start one agent …                                                          │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│   Agents …          28, by team                                              │
+│   Settings …        skein.toml · 2 warnings                                  │
+│   Run log …         today's                                                  │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ↵  start …   /  find   q  quit  $ skein fleet show --fleet acme
+  esc  fleets   ←→  fleet   ↵  start   /  find   q  quit    $ skein fleet start

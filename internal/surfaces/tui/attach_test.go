@@ -43,8 +43,8 @@ func TestANeedRowNamesItsVerbAndDoesIt(t *testing.T) {
 	}{
 		{VerbAnswer, "↵  answer", "skein agent attach hub --fleet shop", []string{"shop/hub"}},
 		{VerbTalk, "↵  talk", "skein agent attach hub --fleet shop", []string{"shop/hub"}},
-		{VerbStart, "↵  start …", "skein fleet show --fleet shop", nil},
-		{"", "", "skein fleet show --fleet shop", nil},
+		{VerbStart, "↵  start …", "skein fleet show shop", nil},
+		{"", "", "skein fleet show shop", nil},
 	} {
 		w := threeNeeds()
 		w.Needs = []Need{{Fleet: "shop", Agent: "hub", Reason: "waiting", Verb: c.verb}}

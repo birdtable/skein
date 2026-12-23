@@ -25,7 +25,8 @@ type Screen int
 // computer: the Engine, the accounts, the disk and the job slots, the Start
 // screen, which picks one of a fleet's agents to start, the new-fleet steps,
 // one start from ↵ to its end, with what holds it, the Engine's stop, one
-// fleet's agents as a tree, and one agent.
+// fleet's agents as a tree, one agent, every command, a fleet's settings and
+// its run log.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
@@ -37,6 +38,8 @@ const (
 	ScreenAgents
 	ScreenAgent
 	ScreenCommands
+	ScreenSettings
+	ScreenRunLog
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -80,6 +83,11 @@ type Model struct {
 	macOpening      int                 // counts the times This computer was opened
 	commands        []Command           // what skein does when typed, as Every command lists it
 	commandsTop     int                 // how many of its rows are scrolled past
+	soonSrc         SoonSource
+	soon            soonRead // who a start of the fleet on show brings up
+	logSrc          LogSource
+	runLog          runLogRead // the run log on show
+	readTop         int        // how many rows of it, or of the settings, are scrolled past
 	rosterSrc       RosterSource
 	roster          Roster      // the fleet of the Start and Agents screens, as read
 	agents          treeView    // what is selected and folded on the Agents screen
@@ -183,7 +191,7 @@ func (m *Model) see(w World) {
 
 // Fleet is the fleet on show, "" on every other screen.
 func (m *Model) Fleet() string {
-	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent {
+	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent || m.reads() {
 		return m.fleet
 	}
 	return ""
@@ -193,7 +201,7 @@ func (m *Model) Fleet() string {
 // This computer and the new-fleet steps.
 func (m *Model) on() string {
 	switch m.screen {
-	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents, ScreenAgent:
+	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents, ScreenAgent, ScreenSettings, ScreenRunLog:
 		return m.fleet
 	case ScreenMac, ScreenNewFleet, ScreenStop, ScreenCommands:
 		return ""
@@ -261,7 +269,7 @@ func (m *Model) back() {
 		}
 		return
 	}
-	if m.screen == ScreenAgents {
+	if m.screen == ScreenAgents || m.reads() {
 		m.screen = ScreenFleet
 		return
 	}
@@ -319,7 +327,7 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.screen == ScreenMac {
 		return m.macScopes()
 	}
-	if m.screen == ScreenCommands {
+	if m.screen == ScreenCommands || m.reads() {
 		return []keys.Scope{keys.Fleet, keys.Rows, keys.All}
 	}
 	out := []keys.Scope{keys.Fleets, keys.All}

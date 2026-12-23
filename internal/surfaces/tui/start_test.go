@@ -205,7 +205,7 @@ func TestTheRoomAndAnUnreadRoster(t *testing.T) {
 	if !strings.Contains(f, "Couldn't read acme's agents: the Engine did not answer") || strings.Contains(f, "Type to filter") {
 		t.Errorf("an unread roster does not say why, or reads as a list:\n%s", f)
 	}
-	if foot := strings.Split(f, "\n")[23]; !strings.HasSuffix(foot, "$ skein fleet show --fleet acme") {
+	if foot := strings.Split(f, "\n")[23]; !strings.HasSuffix(foot, "$ skein fleet show") {
 		t.Errorf("with no agent to pick the key bar is %q", foot)
 	}
 }

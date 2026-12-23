@@ -17,8 +17,8 @@ import (
 // own.
 func pageWorld() World {
 	return World{Version: "v0.5", Engine: EngineUp, Counted: true, Computer: Computer{Account: "work at 10%", Disk: "664 GiB free"}, At: time.Date(2026, 12, 10, 12, 30, 0, 0, time.Local), Fleets: []Fleet{
-		{Name: "acme", Dir: "~/src/acme", Here: true, Agents: 28, Off: 28, Read: true},
-		{Name: "shop", Dir: "~/src/shop", Agents: 30, Off: 30, Read: true},
+		{Name: "acme", Dir: "~/src/acme", Here: true, Agents: 28, Off: 28, Read: true, Log: true, Warnings: []string{"skein.toml: 3 deny rules read the whole command line", "kinds/orchestrator.md: 13,214 characters; agents read the first 10,000"}},
+		{Name: "shop", Dir: "~/src/shop", Agents: 30, Off: 30, Read: true, Log: true, Warnings: []string{"a", "b", "c", "d", "e"}},
 		{Name: "tidy", Dir: "~/src/tidy", Agents: 43, Off: 43, Read: true},
 		{Name: "docs", Dir: "~/src/docs", Agents: 49, Off: 49, Read: true},
 	}}

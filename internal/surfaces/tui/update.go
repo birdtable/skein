@@ -57,13 +57,11 @@ func (m *Model) Init() tea.Cmd {
 // the error line, and does what the keymap says of a key: quits, moves the
 // selection, or opens and closes the help overlay. A world without its counts
 // asks for them, and one with them asks again after readEvery. A fleet's
-// overview left, or the app quit on it, has its warnings seen and its last
-// look moved; one opened reads what happened since.
+// overview left, or the app quit on it, has its last look moved; one opened reads what happened since.
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	was, on := m.Fleet(), m.screen
 	cmd := m.update(msg)
 	if was != "" && (m.Fleet() != was || m.quitting) {
-		m.leave(was)
 		if mark := m.mark(was); m.quitting && mark != nil {
 			return tea.Sequence(mark, cmd)
 		} else if mark != nil {
@@ -71,7 +69,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		}
 	}
 	if m.screen == ScreenFleet && !m.quitting && (on != ScreenFleet || was != m.Fleet()) {
-		return tea.Batch(cmd, m.readSince())
+		cmd = tea.Batch(cmd, m.readSince())
+	}
+	if soon := m.readSoon(); soon != nil && !m.quitting {
+		return tea.Batch(cmd, soon)
 	}
 	return cmd
 }
@@ -113,6 +114,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if msg.since.Fleet == m.Fleet() {
 			m.since = msg.since
 		}
+	case soonMsg:
+		if msg.fleet == m.soon.fleet {
+			m.soon = soonRead(msg)
+		}
+	case runLogMsg:
+		m.seeRunLog(msg)
 	case engineMsg:
 		return m.startedEngine(msg)
 	case tickMsg:
@@ -241,6 +248,8 @@ func (m *Model) move(a keys.Action) {
 		m.stop.sel = keys.Selection{Row: m.stop.sel}.Move(a, m.stopRows(), 1).Row
 	case ScreenCommands:
 		m.moveCommands(a)
+	case ScreenSettings, ScreenRunLog:
+		m.moveRead(a)
 	case ScreenNewFleet:
 	}
 }
@@ -264,6 +273,10 @@ func (m *Model) open() tea.Cmd {
 			return m.openStart(m.fleet)
 		} else if ok && to == ScreenAgents {
 			return m.openAgents(m.fleet)
+		} else if ok && to == ScreenSettings {
+			m.openSettings()
+		} else if ok && to == ScreenRunLog {
+			return m.openRunLog()
 		}
 	case ScreenAgents:
 		return m.openFromTree()
@@ -279,7 +292,7 @@ func (m *Model) open() tea.Cmd {
 		return m.chooseStop()
 	case ScreenMac:
 		return m.openOnMac()
-	case ScreenNewFleet, ScreenCommands:
+	case ScreenNewFleet, ScreenCommands, ScreenSettings, ScreenRunLog:
 	}
 	return nil
 }

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
@@ -10,14 +11,16 @@ import (
 // An action is one row of a fleet's overview that a person can choose: its
 // words, what it does in a few words after them, whether the overview shows
 // it for the fleet, the screen ↵ opens, and the verb the key bar gives ↵ on it,
-// ending in … where that screen asks more first. A row is added by one entry in
-// overviewActions.
+// ending in … where that screen asks more first. One that reads and changes
+// nothing is apart from those that start and stop. A row is added by one entry
+// in overviewActions.
 type action struct {
 	label func(f Fleet) string
-	says  func(f Fleet) string
+	says  func(m *Model, f Fleet) string
 	show  func(f Fleet) bool
 	opens Screen
 	verb  string
+	reads bool
 }
 
 // overviewActions is the overview's actions, in the order they are drawn.
@@ -34,10 +37,27 @@ func overviewActions() []action {
 		},
 		{
 			label: func(Fleet) string { return "Agents …" },
-			says:  agentsSays,
+			says:  func(_ *Model, f Fleet) string { return agentsSays(f) },
 			show:  func(f Fleet) bool { return f.Read && f.Agents > 0 },
 			opens: ScreenAgents,
 			verb:  wordOpen,
+			reads: true,
+		},
+		{
+			label: func(Fleet) string { return "Settings …" },
+			says:  (*Model).settingsSays,
+			show:  func(f Fleet) bool { return f.Read || f.File != "" },
+			opens: ScreenSettings,
+			verb:  wordOpen,
+			reads: true,
+		},
+		{
+			label: func(Fleet) string { return "Run log …" },
+			says:  func(*Model, Fleet) string { return "today's" },
+			show:  func(f Fleet) bool { return f.Read && f.Log },
+			opens: ScreenRunLog,
+			verb:  wordOpen,
+			reads: true,
 		},
 		{label: func(f Fleet) string { return "Stop " + f.Name }}, // stub: the stand-down's
 	}
@@ -62,13 +82,23 @@ func shownActions(f Fleet) []action {
 	return out
 }
 
-// actionRows is f's overview actions as rows, the one at sel selected.
-func actionRows(f Fleet, sel int) []widgets.PanelRow {
+// saysAt is where what is said of an action starts, counted from its label.
+const saysAt = 18
+
+// actionRows is f's overview actions as rows, the one at sel selected, a blank
+// row before those that only read.
+func (m *Model) actionRows(f Fleet, sel int) []widgets.PanelRow {
 	var rows []widgets.PanelRow
+	apart := false
 	for i, a := range shownActions(f) {
+		if a.reads && !apart {
+			if apart = true; i > 0 {
+				rows = append(rows, widgets.PanelRow{})
+			}
+		}
 		text := a.label(f)
 		if a.says != nil {
-			text += "   " + a.says(f)
+			text = strings.TrimRight(padTo(text, saysAt)+a.says(m, f), " ")
 		}
 		rows = append(rows, widgets.PanelRow{Text: text, Sel: i == sel})
 	}

@@ -1,13 +1,6 @@
 package tui
 
-import (
-	"slices"
-	"strconv"
-
-	tea "charm.land/bubbletea/v2"
-
-	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
-)
+import tea "charm.land/bubbletea/v2"
 
 // A WarnSource reads the settings warnings of the roster at file, or why they
 // could not be read. It may take long, so the fleets never wait for it.
@@ -90,9 +83,9 @@ func (m *Model) warnsToCome(f Fleet) bool {
 	return m.warnSrc != nil && f.File != "" && !ok
 }
 
-// leave holds fleet's warnings as seen: its overview named them, and the
-// person has moved on. They are seen for as long as the app is open.
-func (m *Model) leave(fleet string) {
+// sawSettings holds fleet's warnings as seen, once its settings are open, which
+// say each in full. They are seen for as long as the app is open.
+func (m *Model) sawSettings(fleet string) {
 	f, ok := m.world.find(fleet)
 	if !ok || f.WarnWhy != "" || m.warnsToCome(f) {
 		return
@@ -101,46 +94,4 @@ func (m *Model) leave(fleet string) {
 		m.warned = map[string][]string{}
 	}
 	m.warned[fleet] = f.Warnings
-}
-
-// warnShown is how many new warnings the overview says in full.
-const warnShown = 3
-
-// warnRows is the overview's rows on f's settings warnings: how many are new,
-// in the attention colour, and what the first of them say, or how many there
-// are, seen, and the command that lists them; no row where there are none, and
-// the reason where they could not be read, or that they are being read.
-func (m *Model) warnRows(f Fleet) []widgets.PanelRow {
-	if m.warnsToCome(f) {
-		return []widgets.PanelRow{{Text: "reading its settings warnings…", Dim: true}}
-	}
-	if f.WarnWhy != "" {
-		return m.wrap("settings warnings unread: "+f.WarnWhy, true)
-	}
-	var fresh []string
-	for _, w := range f.Warnings {
-		if !slices.Contains(m.warned[f.Name], w) {
-			fresh = append(fresh, w)
-		}
-	}
-	count := func(n int, word string) string {
-		if n == 1 {
-			return "1 " + word
-		}
-		return strconv.Itoa(n) + " " + word + "s"
-	}
-	if len(f.Warnings) == 0 {
-		return nil
-	}
-	if len(fresh) == 0 {
-		return []widgets.PanelRow{{Text: count(len(f.Warnings), "warning") + ", seen: skein fleet check lists them", Dim: true}}
-	}
-	rows := []widgets.PanelRow{{Text: count(len(fresh), "new warning"), Attn: true}}
-	for _, w := range fresh[:min(len(fresh), warnShown)] {
-		rows = append(rows, m.wrap(w, true)...)
-	}
-	if n := len(fresh) - warnShown; n > 0 {
-		rows = append(rows, widgets.PanelRow{Text: strconv.Itoa(n) + " more: skein fleet check lists them", Dim: true})
-	}
-	return rows
 }

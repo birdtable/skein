@@ -124,7 +124,6 @@ func (m *Model) openAgentIn(fleet, name string) tea.Cmd {
 		m.screen = m.one.from
 	}
 	if m.screen == ScreenFleet {
-		m.leave(m.fleet) // its overview named its warnings
 	}
 	m.sawRun()
 	if m.screen != ScreenFleets && m.fleet != fleet {

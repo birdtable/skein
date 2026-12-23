@@ -6,9 +6,9 @@
 │   scribe: unsaved work                                                       │
 │                                                                              │
 │▌› Start one agent …                                                          │
-│   Agents …   28, by team                                                     │
 │                                                                              │
-│                                                                              │
+│   Agents …          28, by team                                              │
+│   Settings …        skein.toml                                               │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ↵  start …   /  find   q  quit  $ skein fleet show --fleet acme
+  esc  fleets   ←→  fleet   ↵  start …   /  find   q  quit   $ skein fleet show

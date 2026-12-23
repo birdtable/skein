@@ -190,7 +190,6 @@ func (m *Model) onAgent() (branch, bool) {
 
 // openAgents is the Agents screen on fleet, reading its agents.
 func (m *Model) openAgents(fleet string) tea.Cmd {
-	m.leave(fleet) // its overview named its warnings
 	m.screen, m.fleet, m.agents = ScreenAgents, fleet, treeView{folds: map[string]bool{}}
 	m.roster = Roster{Fleet: fleet}
 	return m.readRoster()

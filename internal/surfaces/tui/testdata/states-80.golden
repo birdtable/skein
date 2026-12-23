@@ -11,9 +11,9 @@
 │   11 off     start only when you ask                                         │
 │                                                                              │
 │   Start one agent …                                                          │
-│   Agents …   28, by team                                                     │
 │                                                                              │
-│                                                                              │
+│   Agents …          28, by team                                              │
+│   Settings …        skein.toml                                               │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ←→  fleet   /  find   q  quit   $ skein fleet show --fleet acme
+  esc  fleets   ←→  fleet   /  find   q  quit                $ skein fleet show

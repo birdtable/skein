@@ -37,7 +37,7 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 		t.Errorf("the oldest need is not selected, or down does not move to the next:\n%s", f)
 	}
 	foot := lines[len(lines)-1]
-	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "/  find") || strings.Contains(foot, "↵") || !strings.HasSuffix(foot, "$ skein fleet show --fleet acme") {
+	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "/  find") || strings.Contains(foot, "↵") || !strings.HasSuffix(foot, "$ skein fleet show") {
 		t.Errorf("the key bar is %q, not esc, / and acme's command, with no ↵ while no row acts", foot)
 	}
 
