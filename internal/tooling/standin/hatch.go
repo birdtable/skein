@@ -71,7 +71,7 @@ func hatchEnds(s sys, variable, when, words string) (int, bool) {
 // hatchWaitsOnAChild is a hatch that no stop signal ends, with a child
 // of its own: what a stop must end whole.
 func hatchWaitsOnAChild(s sys, pidFile string) (int, bool) {
-	_, stop := proc.StopContext(context.Background()) // a stop signal ends the context, which nobody reads, and not this process
+	_, stop := proc.StopContext(context.Background()) //nolint:forbidigo // go.concurrency.1: the stand-in is the whole program, with no caller; a stop signal ends this context, which nobody reads, and not the process
 	defer stop()
 	self, err := os.Executable()
 	if err != nil {
