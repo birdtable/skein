@@ -95,3 +95,8 @@ Doc sentence:
 
 Read it aloud. If it sounds like somebody who did the work explaining it to a colleague,
 it's right. If it sounds like it's trying to impress you, cut it and say the plain thing.
+
+## Retired words
+
+skein's words and their status are one list, `internal/kernel/names/words.go`. A repo test
+refuses a retired one in the docs and in what the program says.
