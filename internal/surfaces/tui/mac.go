@@ -26,7 +26,11 @@ type MacRow struct {
 	Name, Text string
 	More       []string
 	Unread     string
-	Attn       bool // drawn in the attention colour, More where there is any: it is near its end
+	// Says is a sentence over the rows, in place of a row.
+	Says string
+	// Opens is a row whose name says that it opens more: "Engine …".
+	Opens bool
+	Attn  bool // drawn in the attention colour, More where there is any: it is near its end
 	// Page is what ↵ on the row opens, nil for a row that opens nothing,
 	// though the selection stops on it.
 	Page *MacPage
@@ -36,6 +40,14 @@ type MacRow struct {
 	// Starts is a row unread only because the Engine isn't running, which ↵
 	// starts to read it.
 	Starts bool
+}
+
+// label is r's name as it is drawn.
+func (r MacRow) label() string {
+	if r.Opens {
+		return r.Name + " …"
+	}
+	return r.Name
 }
 
 // A MacPage is what a row of This computer opens: what the top edge says, its
@@ -215,7 +227,9 @@ func (m *Model) macNames() []string {
 	rows := m.macShown()
 	out := make([]string, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, r.Name)
+		if r.Name != "" {
+			out = append(out, r.Name)
+		}
 	}
 	return out
 }
@@ -274,7 +288,7 @@ func (m *Model) page() *MacPage {
 // open on it. A page whose row can no longer be read says so.
 func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 	if m.macPage == "" {
-		return macTitle, m.world.total(), m.macRows()
+		return macTitle, "", m.macRows()
 	}
 	title = macTitle + pageSep + m.macPage
 	if m.macSub != "" {
@@ -337,7 +351,7 @@ func (m *Model) macKeys() []widgets.Key {
 		}
 		return out
 	case m.macOn() != "":
-		out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, move}
+		out := []widgets.Key{{Cap: capEsc, Words: wordBack}, move}
 		if m.macPageOn() != "" {
 			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 		} else if m.macStartsOn() != "" {
@@ -345,7 +359,7 @@ func (m *Model) macKeys() []widgets.Key {
 		}
 		return out
 	}
-	return []widgets.Key{{Cap: capEsc, Words: wordFleets}}
+	return []widgets.Key{{Cap: capEsc, Words: wordBack}}
 }
 
 // pageRows is p's lines as the panel draws them.
@@ -404,17 +418,21 @@ func (m *Model) macRows() []widgets.PanelRow {
 	if len(m.macRead) == 0 {
 		return []widgets.PanelRow{{}, {Text: wordReading, Dim: true}}
 	}
-	name := 0
+	name := 13 // the page's column
 	for _, r := range m.macShown() {
-		name = max(name, ansi.StringWidth(r.Name))
+		name = max(name, ansi.StringWidth(r.label()))
 	}
 	on, rows := m.macOn(), []widgets.PanelRow{{}}
 	for _, r := range m.macShown() {
+		if r.Says != "" {
+			rows = append(append(rows, m.says(r.Says, false)...), widgets.PanelRow{})
+			continue
+		}
 		text := r.Text
 		if r.Unread != "" {
 			text = "unread: " + r.Unread
 		}
-		rows = append(rows, widgets.PanelRow{Text: r.Name + strings.Repeat(" ", name-ansi.StringWidth(r.Name)) + "   " + text, Dim: r.Unread != "", Attn: r.Attn && len(r.More) == 0, Sel: r.Name == on})
+		rows = append(rows, widgets.PanelRow{Text: padTo(r.label(), name) + "   " + text, Dim: r.Unread != "", Attn: r.Attn && len(r.More) == 0, Sel: r.Name == on})
 		for _, t := range r.More {
 			rows = append(rows, widgets.PanelRow{Text: strings.Repeat(" ", name) + "   " + t, Attn: r.Attn})
 		}

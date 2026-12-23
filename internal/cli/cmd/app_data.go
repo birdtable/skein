@@ -33,7 +33,7 @@ func (s *appSource) dataRow(ctx context.Context, now time.Time) tui.MacRow {
 	rows, err := readSizes(s.d, now) //nolint:contextcheck // readSizes bounds its own wait
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return tui.MacRow{Name: name, Unread: engineOff, Starts: true}
+		return tui.MacRow{Name: name, Opens: true, Unread: engineOff, Starts: true}
 	case err != nil:
 		return tui.MacRow{Name: name, Unread: account.Pathless(err)}
 	}
@@ -124,7 +124,7 @@ func (b backupsRead) all(sizes []spec.DatabaseGrowth, now time.Time) string {
 	}
 	var says []string
 	if !oldest.IsZero() {
-		says = append(says, "backed up "+doctor.Age(now.Sub(oldest))+" ago")
+		says = append(says, "backed up "+shortAge(now.Sub(oldest))+" ago")
 	}
 	if never > 0 {
 		says = append(says, fmt.Sprintf("%d never backed up", never))
@@ -135,10 +135,21 @@ func (b backupsRead) all(sizes []spec.DatabaseGrowth, now time.Time) string {
 	return strings.Join(says, " · ")
 }
 
+// shortAge is d in minutes under an hour, in hours under two days, else in days.
+func shortAge(d time.Duration) string {
+	switch {
+	case d >= 48*time.Hour:
+		return strconv.Itoa(int(d/(24*time.Hour))) + " days"
+	case d >= time.Hour:
+		return strconv.Itoa(int(d/time.Hour)) + " h"
+	}
+	return strconv.Itoa(int(max(d, 0)/time.Minute)) + " min"
+}
+
 // dataRowOf is the row and its page from what was read. A size nobody read is
 // counted apart, never as 0 (R5).
 func dataRowOf(sizes []spec.DatabaseGrowth, b backupsRead, now time.Time) tui.MacRow {
-	r := tui.MacRow{Name: "Data"}
+	r := tui.MacRow{Name: "Data", Opens: true}
 	if len(sizes) == 0 {
 		r.Text = "not measured yet"
 		return r
@@ -157,7 +168,7 @@ func dataRowOf(sizes []spec.DatabaseGrowth, b backupsRead, now time.Time) tui.Ma
 			measured = g.At
 		}
 	}
-	size := humanize.IBytes(uint64(max(total, 0)))
+	size := humanize.Bytes(uint64(max(total, 0)))
 	if unread == len(sizes) {
 		size = "size unread"
 	} else if unread > 0 {
@@ -167,7 +178,7 @@ func dataRowOf(sizes []spec.DatabaseGrowth, b backupsRead, now time.Time) tui.Ma
 	page := &tui.MacPage{Edge: size, Typed: names.Tool + " " + names.Doctor}
 	for _, g := range sizes {
 		says, _ := b.of(g.Database, now)
-		line := fmt.Sprintf("%-*s   %-9s   %s", width, databaseName(g.Database), humanize.IBytes(uint64(max(g.Bytes, 0))), says)
+		line := fmt.Sprintf("%-*s   %-9s   %s", width, databaseName(g.Database), humanize.Bytes(uint64(max(g.Bytes, 0))), says)
 		if g.At.IsZero() {
 			line = fmt.Sprintf("%-*s   size unread: %s   %s", width, databaseName(g.Database), account.Pathless(errors.New(g.Unread)), says)
 		}

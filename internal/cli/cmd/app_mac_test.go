@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -52,10 +54,10 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 		Waiting: []jobs.Holder{{Slot: -1, Project: "acme", Agent: "builder-2", Command: "task check", Since: ago(2)}, {Slot: -1, PID: 4120, Command: "make", Since: ago(1)}},
 	}}
 	build := jobs.Queue{Name: "build", Rule: roster.Job{Slots: 2}, Status: jobs.Status{Free: 2}}
-	if got, want := slotsWords([]jobs.Queue{tests, build}), "tests is full, 2 waiting · the others have room"; got != want {
+	if got, want := slotsWords([]jobs.Queue{tests, build}, now), "tests: 2 waiting · build free"; got != want {
 		t.Errorf("the row says %q, want %q", got, want)
 	}
-	if got, want := slotsWords([]jobs.Queue{build}), "all 2 free"; got != want {
+	if got, want := slotsWords([]jobs.Queue{build}, now), "all free"; got != want {
 		t.Errorf("the row says %q, want %q", got, want)
 	}
 	p := slotsPage([]jobs.Queue{tests, build}, now)
@@ -84,14 +86,14 @@ func TestPermissionsSaysWhoIsNeverAsked(t *testing.T) {
 		{name: "acme", agents: map[string][]string{"bypassPermissions": {"hub", "builder-1"}, "acceptEdits": {"web-lead"}}},
 		{name: "shop", unread: "skein.toml line 3 doesn't read"},
 	})
-	if want := "2 agents run without permission prompts · shop is unread"; r.Text != want {
+	if want := "acme's 2 agents skip Claude's prompts (bypass) · shop is unread"; r.Text != want {
 		t.Errorf("the row says %q, want %q", r.Text, want)
 	}
 	text := pageText(r.Page)
 	if never, edits := strings.Index(text, "acme   hub, builder-1"), strings.Index(text, "acme   web-lead"); never < 0 || edits < never || strings.Contains(text, "Asks first") || !strings.Contains(text, "shop   unread: skein.toml line 3") {
 		t.Errorf("the page is\n%s", text)
 	}
-	if r = permissionsRow(nil); r.Text != "no agent runs without permission prompts" {
+	if r = permissionsRow(nil); r.Text != "no agent skips Claude's prompts" {
 		t.Errorf("with none the row says %q", r.Text)
 	}
 }
@@ -110,41 +112,63 @@ func TestThePolicyFloorSaysWhoPlacesIt(t *testing.T) {
 		row, page string
 		lacks     string
 	}{
-		{&DoctorFloor{Path: path}, 4, "optional, a person places it · ↵ says how", "A person with admin rights saves it at " + path, "is turned off"},
-		{&DoctorFloor{Path: path, Writes: true}, 0, "skein fleet init writes it", "skein fleet init writes it at " + path, "To let skein write it"},
+		{&DoctorFloor{Path: path}, 4, "not installed · optional, needs an admin", "A person with admin rights saves it at " + path, "is turned off"},
+		{&DoctorFloor{Path: path, Writes: true}, 0, "not installed · skein fleet init writes it", "skein fleet init writes it at " + path, "To let skein write it"},
 		{&DoctorFloor{}, 0, "none: skein knows no place for it on this system", "so it writes none", "To put it in place"},
 		{nil, 0, "none: no fleet's agents take one", "", "To put it in place"},
 	} {
-		r := floorRow(c.f, c.bypass)
+		r := floorRow(c.f, c.bypass, fs.ErrNotExist)
 		if text := pageText(r.Page); r.Text != c.row || !strings.Contains(text, c.page) || strings.Contains(text, c.lacks) {
 			t.Errorf("the row says %q, want %q, and its page\n%s", r.Text, c.row, text)
 		}
 	}
 }
 
-// An account's use says what each percent is of, one not read is unread and
-// never 0 (R5), and only a window nearly used takes the attention colour.
+// The accounts' row is the one in use and how much of its week is used, unread
+// and never 0 where nobody read it (R5), then how many others are nearly out;
+// only one in use that is nearly used takes the attention colour.
 //
-// What it costs when this fails: "93%" reads as what is left, and starts are
-// queued on a full account nobody saw coming.
-func TestAnAccountsUseSaysWhatItIsAShareOf(t *testing.T) {
+// What it costs when this fails: starts are queued on a full account nobody saw
+// coming, or a person switches to one that is as full.
+func TestTheAccountsRowSaysWhatIsUsedAndWhatIsLeft(t *testing.T) {
 	t.Parallel()
 	pct := func(f float64) *float64 { return &f }
+	work := func(session, week *float64) account.Account {
+		return account.Account{Name: "work", Active: true, SessionPct: session, WeekPct: week}
+	}
 	for _, c := range []struct {
-		session, week *float64
-		want          string
-		nearly        bool
+		all  []account.Account
+		want string
+		attn bool
 	}{
-		{pct(93), pct(71), "93% of its session used, 71% of its week", true},
-		{pct(10), pct(90), "10% of its session used, 90% of its week", true},
-		{pct(89), nil, "89% of its session used, week unread", false},
-		{nil, pct(5), "session unread, 5% of its week", false},
+		{[]account.Account{work(pct(4), pct(10)), {WeekPct: pct(97)}, {SessionPct: pct(92)}, {WeekPct: pct(90)}}, "work in use, 10% of its week; 3 others nearly out", false},
+		{[]account.Account{work(pct(93), pct(71)), {WeekPct: pct(5)}}, "work in use, 71% of its week and 93% of its session; 1 other", true},
+		{[]account.Account{work(nil, nil), {}, {}}, "work in use, its week unread; 2 others unread", false},
+		{[]account.Account{work(nil, pct(90))}, "work in use, 90% of its week", true},
 	} {
-		if got := usedWords(c.session, c.week); got != c.want {
-			t.Errorf("the use says %q, not %q", got, c.want)
+		if r := accountsUsed(c.all); r.Text != c.want || r.Attn != c.attn {
+			t.Errorf("the row says %q in the attention colour %v, not %q, %v", r.Text, r.Attn, c.want, c.attn)
 		}
-		if got := nearlyUsed(c.session) || nearlyUsed(c.week); got != c.nearly {
-			t.Errorf("%q is nearly used: %v, not %v", c.want, got, c.nearly)
+	}
+}
+
+// The sentence over the rows says skein has what it needs only where Claude
+// Code's version was read, and never counts fleets nobody read as none (R5).
+//
+// What it costs when this fails: a computer with no Claude Code reads as ready.
+func TestReadyIsSaidOnlyOfWhatWasRead(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		claude string
+		fleets int
+		want   string
+	}{
+		{"2.1.340", 4, "Ready for skein: claude 2.1.340, 4 fleets."},
+		{"2.1.340", -1, "Ready for skein: claude 2.1.340, fleets unread."},
+		{"", 1, "Claude Code's version is unread, so skein can't tell whether it is ready: 1 fleet."},
+	} {
+		if got := readyWords(c.claude, c.fleets); got != c.want {
+			t.Errorf("it says %q, not %q", got, c.want)
 		}
 	}
 }
@@ -217,13 +241,13 @@ func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
 		row   string
 		page  []string
 	}{
-		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.5 GiB · backed up 9 hours ago", []string{"acme            1.0 GiB     backed up 3 hours ago", "this computer   512 MiB     backed up 9 hours ago", "Measured today."}},
-		"one never":   {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{}), "1.5 GiB · backed up 3 hours ago · 1 never backed up", []string{"512 MiB     never backed up"}},
-		"never":       {sizes, taken(spec.DatabaseBackup{}, spec.DatabaseBackup{}), "1.5 GiB · never backed up", nil},
-		"one unread":  {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Error: "no such folder"}), "1.5 GiB · backed up 3 hours ago · 1 backup unread", []string{"its backup is unread: no such folder"}},
-		"none set":    {sizes, backupsRead{none: true}, "1.5 GiB · no backup is set", []string{"under [backup] in machine.toml"}},
-		"all unread":  {sizes, backupsRead{unread: "no answer"}, "1.5 GiB · backups unread: no answer", []string{"The backups are unread: no answer"}},
-		"size unread": {unreadSize, backupsRead{none: true}, "1.0 GiB and 1 database unread · no backup is set", []string{"this computer   size unread: it is locked"}},
+		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.6 GB · backed up 9 h ago", []string{"acme            1.1 GB      backed up 3 hours ago", "this computer   537 MB      backed up 9 hours ago", "Measured today."}},
+		"one never":   {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{}), "1.6 GB · backed up 3 h ago · 1 never backed up", []string{"537 MB      never backed up"}},
+		"never":       {sizes, taken(spec.DatabaseBackup{}, spec.DatabaseBackup{}), "1.6 GB · never backed up", nil},
+		"one unread":  {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Error: "no such folder"}), "1.6 GB · backed up 3 h ago · 1 backup unread", []string{"its backup is unread: no such folder"}},
+		"none set":    {sizes, backupsRead{none: true}, "1.6 GB · no backup is set", []string{"under [backup] in machine.toml"}},
+		"all unread":  {sizes, backupsRead{unread: "no answer"}, "1.6 GB · backups unread: no answer", []string{"The backups are unread: no answer"}},
+		"size unread": {unreadSize, backupsRead{none: true}, "1.1 GB and 1 database unread · no backup is set", []string{"this computer   size unread: it is locked"}},
 		"no size":     {nil, backupsRead{none: true}, "not measured yet", nil},
 	} {
 		r := dataRowOf(c.sizes, c.b, now)

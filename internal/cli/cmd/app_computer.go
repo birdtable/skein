@@ -5,6 +5,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/statusread"
@@ -19,22 +20,30 @@ func (s *appSource) computer(ctx context.Context, noFleet bool) tui.Computer {
 	const unread = " " + string(reasons.Unread)
 	c := tui.Computer{Disk: "disk" + unread}
 	if disk := s.diskRow(); disk.Unread == "" {
-		c.Disk = disk.Text
+		c.Disk, _, _ = strings.Cut(disk.Text, " · ") // the free space alone
 	}
 	c.Accounts, c.Account = s.accountWords(ctx)
 	if !noFleet {
 		return c
 	}
+	c.Claude = "claude" + unread
+	if v := s.claudeVersion(ctx); v != "" {
+		c.Claude = "claude " + v
+	}
+	return c
+}
+
+// claudeVersion is Claude Code's version, asked for until it answers once, ""
+// where it did not.
+func (s *appSource) claudeVersion(ctx context.Context) string {
+	s.claudeMu.Lock()
+	defer s.claudeMu.Unlock()
 	if s.claude == "" {
 		if v, err := statusread.RuntimeVersion(ctx); err == nil {
 			s.claude = v
 		}
 	}
-	c.Claude = "claude" + unread
-	if s.claude != "" {
-		c.Claude = "claude " + s.claude
-	}
-	return c
+	return s.claude
 }
 
 // accountWords is how many accounts the switcher holds, and the one in use with

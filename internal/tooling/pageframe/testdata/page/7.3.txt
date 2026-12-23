@@ -6,9 +6,9 @@
 │                                                                            │
 │▌› Engine …        up · shop's queue stopped at 13:02                       │
 │   Accounts        work in use, 10% of its week; 3 others nearly out        │
-│   Disk            664 GiB free · 4.9 GiB of old scratch                    │
+│   Disk            664 GiB free · 4.9 GiB of scratch                        │
 │   Job slots …     tests: e2e, 12 min · lint free · build free · 2 spare    │
-│   Data …          1.2 GB · backed up 2 h ago · ledger checked              │
+│   Data …          1.2 GB · backed up 2 h ago                               │
 │   Permissions     acme's 28 agents skip Claude's prompts (bypass)          │
 │   Floor           not installed · optional, needs an admin                 │
 │                                                                            │
