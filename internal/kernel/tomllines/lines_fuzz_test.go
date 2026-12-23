@@ -16,10 +16,10 @@ import (
 // check panics on a file a person wrote by hand.
 func FuzzKeyLines(f *testing.F) {
 	seeds, _ := filepath.Glob("testdata/*.toml")
-	roster, _ := filepath.Glob("../../formation/testdata/*.toml")
-	more, _ := filepath.Glob("../../config/testdata/acme/*.toml")
-	kinds, _ := filepath.Glob("../../config/testdata/acme/*/*.toml")
-	for _, p := range append(append(append(seeds, roster...), more...), append(kinds, "../../config/testdata/xdg/skein/machine.toml")...) {
+	roster, _ := filepath.Glob("../../app/rostertree/testdata/*.toml")
+	more, _ := filepath.Glob("../../tooling/fixtures/acme/*.toml")
+	kinds, _ := filepath.Glob("../../tooling/fixtures/acme/*/*.toml")
+	for _, p := range append(append(append(seeds, roster...), more...), append(kinds, "../../tooling/fixtures/acme/xdg/skein/machine.toml")...) {
 		b, err := os.ReadFile(p)
 		if err != nil {
 			f.Fatal(err)

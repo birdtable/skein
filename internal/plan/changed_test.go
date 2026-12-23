@@ -4,16 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/startconfig"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // started records e as the config name was started with, under d.
-func started(t *testing.T, d paths.Dirs, name, model, hash string) config.Effective {
+func started(t *testing.T, d paths.Dirs, name, model, hash string) roster.Effective {
 	t.Helper()
-	e := config.Effective{Schema: config.Schema, Project: "acme", Agent: name, Model: model, Hash: hash}
-	if err := config.Record(t.Context(), d, e); err != nil {
+	e := roster.Effective{Schema: roster.EffectiveSchema, Project: "acme", Agent: name, Model: model, Hash: hash}
+	if err := startconfig.Record(t.Context(), d, e); err != nil {
 		t.Fatal(err)
 	}
 	return e
@@ -42,7 +43,7 @@ func TestPlanShowsARunningAgentsChangedKey(t *testing.T) {
 			{Name: "builder-2", Effective: moved},
 			{Name: "builder-3", Effective: same},
 			{Name: "builder-4", Effective: stopped},
-			{Name: "builder-5", Effective: config.Effective{Model: "vendor-b"}},
+			{Name: "builder-5", Effective: roster.Effective{Model: "vendor-b"}},
 		},
 		Observed: map[string]Observed{"builder-2": running, "builder-3": running, "builder-5": running}}
 	changes, unread := ConfigChanges(t.Context(), w, d)

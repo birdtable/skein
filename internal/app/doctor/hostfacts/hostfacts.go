@@ -11,7 +11,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/doctor"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -22,7 +22,7 @@ const WSLConfPath = "/etc/wsl.conf"
 // WSLInput is what doctor.WSL reads for the roster t under d: the state
 // folder, each agent's clone, and conf's text, read by read, or why not.
 // A file that is not there is "": WSL's systemd is off by default.
-func WSLInput(t *config.Tree, d paths.Dirs, read func(string) ([]byte, error)) doctor.WSLInput {
+func WSLInput(t *roster.Tree, d paths.Dirs, read func(string) ([]byte, error)) doctor.WSLInput {
 	in := doctor.WSLInput{State: d.State}
 	t.Formation.AgentClones(d, func(_, _, main, _ string) bool {
 		if !slices.Contains(in.Clones, main) {
@@ -58,7 +58,7 @@ type Machine struct {
 // Findings is a warning for each thing WSL makes wrong where m.WSL is Yes;
 // what could not be read is unread, in the words of the finding, never a
 // finding (R9). Nothing here is refused.
-func Findings(t *config.Tree, d paths.Dirs, m Machine) (warnings, unread []string) {
+func Findings(t *roster.Tree, d paths.Dirs, m Machine) (warnings, unread []string) {
 	switch m.WSL {
 	case spec.Yes:
 		found, not := doctor.WSL(WSLInput(t, d, m.ReadConf))

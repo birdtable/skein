@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -26,7 +26,7 @@ import (
 // that runs as gone, and archives the workspace it runs in.
 func TestSessionAliveIsStatussOwnReading(t *testing.T) {
 	d := ownDirs(t)
-	f, err := formation.Parse("skein.toml", []byte(soloRoster))
+	f, err := rostertree.ParseRoster("skein.toml", []byte(soloRoster))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/logins"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/access"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -39,7 +39,7 @@ func rosterAccess(ctx context.Context, d paths.Dirs, file string, homes []logins
 	if err != nil {
 		return 0, []DoctorFinding{}
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil || t.Formation == nil {
 		return 0, []DoctorFinding{}
 	}

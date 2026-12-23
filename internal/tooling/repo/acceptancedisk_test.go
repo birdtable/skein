@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 // diskFixture is the acceptance fixture that holds the floor's line.
@@ -48,7 +48,7 @@ func TestAcceptanceMachineFilesTurnTheDiskFloorOff(t *testing.T) {
 		t.Fatalf("%s is not in the tree", diskFixture)
 	}
 	off := diskOff(t, diskFixture, fixture.Data)
-	c, err := machine.ParseConfig("machine.toml", []byte(off+"\ncap = 1\n"))
+	c, err := rostertree.ParseMachine("machine.toml", []byte(off+"\ncap = 1\n"))
 	if err != nil || c.DiskLimits() != nil {
 		t.Fatalf("enginetest.DiskOff, %q, does not turn the floor off: %v, %+v", off, err, c.DiskLimits())
 	}

@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/domain/gate"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/clock"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // DefaultFirst are the kinds whose runs go ahead of every other waiting
@@ -23,7 +23,7 @@ var DefaultFirst = []string{"e2e"}
 
 // FirstOf is the agents and kinds whose runs go ahead in j's queue: its
 // own first, or DefaultFirst when it names none. An empty first is none.
-func FirstOf(j machine.Job) []string {
+func FirstOf(j roster.Job) []string {
 	if j.First == nil {
 		return DefaultFirst
 	}
@@ -33,7 +33,7 @@ func FirstOf(j machine.Job) []string {
 // Priority is a waiter's place: 1 for an agent or kind the job names in
 // first (DefaultFirst when it names none), 0 for everyone else. The queue
 // is the machine's, so it is the same from every project.
-func Priority(j machine.Job, agent, kind string) int {
+func Priority(j roster.Job, agent, kind string) int {
 	first := FirstOf(j)
 	if (agent != "" && slices.Contains(first, agent)) || (kind != "" && slices.Contains(first, kind)) {
 		return 1
@@ -44,7 +44,7 @@ func Priority(j machine.Job, agent, kind string) int {
 // Order is the rule j's queue keeps, as skein job prints it: its
 // first, from any project, then whoever asked first, across every project,
 // since a slot is the machine's.
-func Order(j machine.Job) string {
+func Order(j roster.Job) string {
 	first := FirstOf(j)
 	if len(first) == 0 {
 		return "whoever asked first, across every fleet"
@@ -56,7 +56,7 @@ func Order(j machine.Job) string {
 // in its first; in arrival order otherwise, naming what it is not, or that
 // skein does not know what it is (a person's shell, a run skein did not
 // start, whose SKEIN_AGENT and SKEIN_KIND are not set).
-func Why(j machine.Job, h Holder) string {
+func Why(j roster.Job, h Holder) string {
 	first := FirstOf(j)
 	switch {
 	case h.Priority > 0:
@@ -80,7 +80,7 @@ func Why(j machine.Job, h Holder) string {
 // Match is the job a Bash command needs, the most constrained one where
 // its parts need more than one (Matched), and false for none. A command
 // that is already a skein job wrapper needs nothing more.
-func Match(jobs map[string]machine.Job, command string) (string, bool) {
+func Match(jobs map[string]roster.Job, command string) (string, bool) {
 	name, _, ok := Matched(jobs, command)
 	return name, ok
 }
@@ -89,7 +89,7 @@ func Match(jobs map[string]machine.Job, command string) (string, bool) {
 // every job the chain needs (Needs), the one with the fewest slots, then
 // the first part's, not the first part's alone nor the first
 // name's.
-func Matched(jobs map[string]machine.Job, command string) (name, part string, ok bool) {
+func Matched(jobs map[string]roster.Job, command string) (name, part string, ok bool) {
 	needs := Needs(jobs, command)
 	if len(needs) == 0 {
 		return "", "", false
@@ -124,7 +124,7 @@ type Need struct {
 // (anyJob). A
 // command that can't be read is matched as one string, without the bodies
 // of its heredocs (withoutHeredocs).
-func Needs(jobs map[string]machine.Job, command string) []Need {
+func Needs(jobs map[string]roster.Job, command string) []Need {
 	cmd := strings.TrimSpace(command)
 	names := make([]string, 0, len(jobs))
 	for n := range jobs {
@@ -171,7 +171,7 @@ func Needs(jobs map[string]machine.Job, command string) []Need {
 // fewest is the job of jobs, read in the order of names, whose rule holds
 // words and which has the fewest slots, the first by name on a tie; false
 // where no job's rule holds them.
-func fewest(jobs map[string]machine.Job, names, words []string) (string, bool) {
+func fewest(jobs map[string]roster.Job, names, words []string) (string, bool) {
 	got := ""
 	for _, n := range names {
 		if excepted(jobs[n], words) || (got != "" && jobs[n].Slots >= jobs[got].Slots) {
@@ -193,7 +193,7 @@ func fewest(jobs map[string]machine.Job, names, words []string) (string, bool) {
 // run did in a check slot. A shell whose script can't be seen is let
 // through: it already holds a slot. argv is read as the shell would run it: sh -c's
 // script, or its words.
-func Outside(jobs map[string]machine.Job, name string, argv []string) (Need, bool) {
+func Outside(jobs map[string]roster.Job, name string, argv []string) (Need, bool) {
 	j, ok := jobs[name]
 	if !ok {
 		return Need{}, false
@@ -223,7 +223,7 @@ func script(argv []string) string {
 // carried is the first part of command that is a skein job wrapper whose
 // command needs another job's slots (Outside): the wrapper's name, and the
 // part and job it carries.
-func carried(jobs map[string]machine.Job, command string) (string, Need, bool) {
+func carried(jobs map[string]roster.Job, command string) (string, Need, bool) {
 	parts, err := gate.Commands(strings.TrimSpace(command))
 	if err != nil {
 		return "", Need{}, false
@@ -247,12 +247,12 @@ func carried(jobs map[string]machine.Job, command string) (string, Need, bool) {
 
 // excepted is whether one of j's except patterns matches the command
 // words: j takes no slot for it, whatever its commands match.
-func excepted(j machine.Job, words []string) bool { return anyRule(j.Except, words) }
+func excepted(j roster.Job, words []string) bool { return anyRule(j.Except, words) }
 
 // wrapsOwn is the first part of command that takes its slot itself (ownsSlot)
 // and runs inside skein job, "" for none: the wrapper's slot is the one its
 // gates then wait behind.
-func wrapsOwn(jobs map[string]machine.Job, command string) string {
+func wrapsOwn(jobs map[string]roster.Job, command string) string {
 	parts, err := gate.Commands(strings.TrimSpace(command))
 	if err != nil {
 		return ""
@@ -294,7 +294,7 @@ const jobWord = "job"
 // carries it: the runtime asks a person about sh -c even in bypass mode
 // . A line that can't be read, that does not hold a part's start
 // once, or whose answer jobs would hold again, is said in words.
-func Wrapper(jobs map[string]machine.Job, skein, command string, needs []Need) string {
+func Wrapper(jobs map[string]roster.Job, skein, command string, needs []Need) string {
 	line, ok := wrapLine(jobs, skein, command, needs)
 	if !ok {
 		return inWords(skein, needs[0])
@@ -305,7 +305,7 @@ func Wrapper(jobs map[string]machine.Job, skein, command string, needs []Need) s
 // wrapLine is Wrapper's line, and false where it says the answer in words.
 // A line feed is shown as written, so a heredoc before the part is kept;
 // each line is held to shell.Shown, which refuses any line feed.
-func wrapLine(jobs map[string]machine.Job, skein, command string, needs []Need) (string, bool) {
+func wrapLine(jobs map[string]roster.Job, skein, command string, needs []Need) (string, bool) {
 	cmd := strings.TrimSpace(command)
 	type at struct {
 		i    int
@@ -364,7 +364,7 @@ func form(skein string, n Need) string {
 // or, where cmd runs over several lines (a heredoc written before a test,
 // say), each part's own form alone, so the caller changes only that part
 // and sends every other line as it wrote it, its heredoc too.
-func runAs(jobs map[string]machine.Job, skein, cmd string, needs []Need) string {
+func runAs(jobs map[string]roster.Job, skein, cmd string, needs []Need) string {
 	if _, ok := wrapLine(jobs, skein, cmd, needs); !ok || !strings.Contains(strings.TrimSpace(cmd), "\n") {
 		return "Run it as: " + Wrapper(jobs, skein, cmd, needs)
 	}
@@ -422,7 +422,7 @@ type ToolUse struct {
 // updatedInput is honoured with "allow", which would approve a command
 // the agent's own rules may not, and "ask" waits for a person. The
 // rewrite waits for a decision of the operator's.
-func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(name string) []Holder) ([]byte, bool) {
+func Decide(jobs map[string]roster.Job, in ToolUse, skein string, held func(name string) []Holder) ([]byte, bool) {
 	if in.ToolName != "Bash" {
 		return nil, false
 	}
@@ -472,7 +472,7 @@ const outlasts = "A run that may outlast this call takes --detach after the job'
 
 // slotOf names the slot job name takes as the hook and skein job say it:
 // its own, or its pool's.
-func slotOf(jobs map[string]machine.Job, name string) string {
+func slotOf(jobs map[string]roster.Job, name string) string {
 	if p := jobs[name].Pool; p != "" {
 		return fmt.Sprintf("a slot of the machine's %s pool (machine.toml [pools.%s], job %s)", p, p, name)
 	}
@@ -480,7 +480,7 @@ func slotOf(jobs map[string]machine.Job, name string) string {
 }
 
 // queues are the slots' names the needs wait in, each once.
-func queues(jobs map[string]machine.Job, needs []Need) []string {
+func queues(jobs map[string]roster.Job, needs []Need) []string {
 	var qs []string
 	for _, n := range needs {
 		if q := jobs[n.Job].Queue(n.Job); !slices.Contains(qs, q) {

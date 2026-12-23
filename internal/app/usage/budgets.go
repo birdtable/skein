@@ -9,8 +9,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/budget"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 )
 
@@ -19,7 +19,7 @@ import (
 // sets is absent: none, never 0. unread is why a file's budgets could not be
 // read, its first finding, "" when every file read: an unread budget is
 // unread, never none (R5).
-func Budgets(t *config.Tree, kind string) (b read.BudgetsTable, unread string) {
+func Budgets(t *domainroster.Tree, kind string) (b read.BudgetsTable, unread string) {
 	var files []read.BudgetsTable
 	take := func(level, show string, raw []byte) {
 		got, finds, err := read.Budgets(level, show, raw)
@@ -57,7 +57,7 @@ func Windows(b read.BudgetsTable) (day, week time.Duration) {
 // BudgetFindings is each finding in t's [budgets] and its kind files'
 // budgets, at its file and line: a mode, a key or a limit of the wrong
 // shape. check refuses each.
-func BudgetFindings(t *config.Tree) []string {
+func BudgetFindings(t *domainroster.Tree) []string {
 	var out []string
 	add := func(level, show string, raw []byte) {
 		_, finds, err := read.Budgets(level, show, raw)

@@ -1,7 +1,8 @@
 // Package starterfile is where a new project's first files are read and
 // written: whether a skein.toml is there, the folder it would go in, and a
-// file made only where none is. The plan in app/initfleet is the one caller,
-// so the plan itself touches no file.
+// file made only where none is. The plan in app/initfleet calls it, so the
+// plan itself touches no file, and a roster file is written through
+// facts/roster/edit.
 package starterfile
 
 import (

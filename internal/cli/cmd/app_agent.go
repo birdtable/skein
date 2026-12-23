@@ -15,8 +15,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -196,7 +197,7 @@ var errNoWay = errors.New("its launcher only names the command that opens it")
 // wayIn is the launcher that takes a person into name's session, that session
 // and the launcher's name, or why none does.
 func (s *appSource) wayIn(ctx context.Context, fleet, name string) (spec.Attacher, spec.Handle, string, error) {
-	tree, err := s.treeOf(fleet) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	tree, err := s.treeOf(fleet)
 	if err != nil {
 		return nil, spec.Handle{}, "", err
 	}
@@ -216,7 +217,7 @@ func (s *appSource) wayIn(ctx context.Context, fleet, name string) (spec.Attache
 }
 
 // treeOf is fleet's roster with its files, as a start reads them.
-func (s *appSource) treeOf(fleet string) (*config.Tree, error) {
+func (s *appSource) treeOf(fleet string) (*roster.Tree, error) {
 	projects, err := s.projects()
 	if err != nil {
 		return nil, err
@@ -227,7 +228,7 @@ func (s *appSource) treeOf(fleet string) (*config.Tree, error) {
 	}
 	for _, p := range projects {
 		if p.Name == fleet {
-			return config.LoadKept(config.Paths{Roster: p.File, Machine: mp, Dirs: s.d})
+			return rostertree.LoadKept(rostertree.Paths{Roster: p.File, Machine: mp, Dirs: s.d})
 		}
 	}
 	return nil, errors.New("skein knows no fleet called " + fleet)

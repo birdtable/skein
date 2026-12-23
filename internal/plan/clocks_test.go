@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 

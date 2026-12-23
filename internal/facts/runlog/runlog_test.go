@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -343,27 +341,13 @@ func TestAGitWithNoRemoteSaysSo(t *testing.T) {
 	}
 }
 
-// A roster with no [runs] is named by its own file, not skein.toml.
+// Logs with no place name the roster's file they came from.
 //
 // What it costs when this fails: skein proven --file other.toml says
 // skein.toml has no [runs], and a person adds [runs] to the wrong roster.
 func TestNoRunsNamesTheRostersFile(t *testing.T) {
-	f, err := formation.Parse("other.toml", acme(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, errs := ReadAll(context.Background(), f, time.Now(), nil)
+	_, errs := ReadAll(context.Background(), Logs{Roster: "other.toml"}, time.Now(), nil)
 	if len(errs) != 1 || !strings.HasPrefix(errs[0], "other.toml has no [runs]") {
-		t.Errorf("a roster with no [runs] read from other.toml: %q", errs)
+		t.Errorf("no place to read, from other.toml: %q", errs)
 	}
-}
-
-// acme is the made-up roster acme.toml holds, which has no [runs].
-func acme(t *testing.T) []byte {
-	t.Helper()
-	b, err := os.ReadFile("../../formation/testdata/acme.toml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
 }

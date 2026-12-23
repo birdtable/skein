@@ -7,7 +7,7 @@ import (
 )
 
 // AgentsHolding is how many of the machine's job slots, slots by job or pool
-// name as machine.toml declares them (machine.Config.JobSlots), each of
+// name as machine.toml declares them (roster.Machine.JobSlots), each of
 // project's agents holds or waits for, in d's state folder, as skein job lists them, and a line
 // for each job whose slots could not be read: an agent with a heavy run in hand is not idle for its lead, whatever
 // its prompt shows. The second result is the agents with a run waiting

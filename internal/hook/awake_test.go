@@ -3,8 +3,8 @@ package hook
 import (
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // machine.toml's hold_awake: "while-working" asks the session start to hold
@@ -24,12 +24,12 @@ func TestSessionStartHoldsTheMachineAwakeWhenAsked(t *testing.T) { //nolint:para
 		says               string
 	}{
 		{"unset", "", "startup", 4242, nil, ""},
-		{"off", machine.AwakeOff, "startup", 4242, nil, ""},
-		{"while working", machine.AwakeWorking, "startup", 4242, []int{4242}, spec.AwakeHeld},
-		{"a resume", machine.AwakeWorking, "resume", 4242, []int{4242}, spec.AwakeHeld},
-		{"a clear", machine.AwakeWorking, "clear", 4242, nil, spec.AwakeKept},
-		{"a compaction", machine.AwakeWorking, "compact", 4242, nil, spec.AwakeKept},
-		{"no pid", machine.AwakeWorking, "startup", 0, nil, ""},
+		{"off", roster.AwakeOff, "startup", 4242, nil, ""},
+		{"while working", roster.AwakeWorking, "startup", 4242, []int{4242}, spec.AwakeHeld},
+		{"a resume", roster.AwakeWorking, "resume", 4242, []int{4242}, spec.AwakeHeld},
+		{"a clear", roster.AwakeWorking, "clear", 4242, nil, spec.AwakeKept},
+		{"a compaction", roster.AwakeWorking, "compact", 4242, nil, spec.AwakeKept},
+		{"no pid", roster.AwakeWorking, "startup", 0, nil, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			x := newFixture(t, "builder-2", "building")
@@ -37,9 +37,9 @@ func TestSessionStartHoldsTheMachineAwakeWhenAsked(t *testing.T) { //nolint:para
 			x.d.Load = func(name string) (*Project, error) {
 				p, err := load(name)
 				if err == nil {
-					m := machine.Of(p.Tree.Machine)
+					m := roster.MachineOf(p.Tree.Machine)
 					m.HoldAwake = tc.hold
-					p.Tree.Machine = m
+					p.Tree.Machine = &m
 				}
 				return p, err
 			}

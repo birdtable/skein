@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/budget"
 	"github.com/birdtable/skein/internal/domain/budget/contract"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -114,7 +114,7 @@ const None contract.Verdict = "none"
 // An Ask is what Usage reads: the roster, the engine's read (nil where none
 // is wired) and the time it reads up to.
 type Ask struct {
-	Tree   *config.Tree
+	Tree   *domainroster.Tree
 	Engine spec.EngineUsage
 	Now    time.Time
 }

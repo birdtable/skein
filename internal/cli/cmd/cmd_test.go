@@ -17,9 +17,9 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/unsent"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
@@ -132,7 +132,7 @@ func TestInitWritesNothingInADryRunAndNeverOverAnother(t *testing.T) { //nolint:
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
-	f, err := formation.Load(envDirs(t), filepath.Join(dir, "skein.toml"))
+	f, err := rostertree.LoadRoster(envDirs(t), filepath.Join(dir, "skein.toml"))
 	if err != nil {
 		t.Fatalf("what init wrote does not load: %v", err)
 	}
@@ -169,7 +169,7 @@ func TestInitWritesNothingInADryRunAndNeverOverAnother(t *testing.T) { //nolint:
 
 // What it costs when this fails: check says ok for a roster with a problem, or names only the first problem.
 func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
-	out, code := capture(t, func() int { return Check("../../formation/testdata/acme.toml") })
+	out, code := capture(t, func() int { return Check("../../app/rostertree/testdata/acme.toml") })
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
@@ -234,7 +234,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 	})
 
 	out, code := capture(t, func() int {
-		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+		return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml", JSON: true})
 	})
 	if code != ending.Code(ending.Failed) {
 		t.Fatalf("exit %d, and the list was not read (want 69):\n%s", code, out)
@@ -271,14 +271,14 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 	}
 
 	out, _ = capture(t, func() int {
-		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", Tree: true})
+		return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml", Tree: true})
 	})
 	says(t, "status --tree", out, "operator", "`- hub", "`- builder-2", "may be this agent's", "1 session here that skein did not start",
 		"2 other sessions on this machine, outside the fleet's folders")
 
 	bindings.Of(envDirs(t).State).Break(errors.New("the binding's row could not be read"))
 	out, _ = capture(t, func() int {
-		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+		return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml", JSON: true})
 	})
 	says(t, "a broken binding", out, `"why": "its binding could not be read`)
 }

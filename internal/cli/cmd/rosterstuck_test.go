@@ -10,7 +10,7 @@ import (
 	"time"
 
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -51,7 +51,7 @@ func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *test
 	d := envDirs(t)
 
 	roster, clone := staleRoster(t)
-	f, err := formation.Parse(roster, []byte(stuckRosterBody))
+	f, err := rostertree.ParseRoster(roster, []byte(stuckRosterBody))
 	if err != nil {
 		t.Fatal(err)
 	}

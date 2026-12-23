@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -46,7 +47,7 @@ func (Maker) Dir() string {
 // Here is the fleet whose skein.toml is in Dir, and false where there is none
 // or it can't be read: skein check says why, and no fleet is guessed.
 func (m Maker) Here() (string, bool) {
-	f, err := formation.Load(paths.Dirs{Home: m.Home}, filepath.Join(m.Dir(), formation.FileName))
+	f, err := rostertree.LoadRoster(paths.Dirs{Home: m.Home}, filepath.Join(m.Dir(), formation.FileName))
 	if err != nil {
 		return "", false
 	}

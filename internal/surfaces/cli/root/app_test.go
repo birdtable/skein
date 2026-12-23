@@ -8,14 +8,13 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	look "github.com/birdtable/go-console/ui"
 	"github.com/birdtable/go-console/uitest"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 	"github.com/birdtable/skein/internal/surfaces/tui/tuitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -116,9 +115,7 @@ func TestBareSkeinInAFleetsFolderOpensItsOverview(t *testing.T) { // serial: it 
 		if err := os.WriteFile(at, []byte("project = \""+name+"\"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := registry.Register(d, name, at, time.Unix(1, 0)); err != nil {
-			t.Fatal(err)
-		}
+		projectfake.Add(t, d.State, name, at)
 	}
 	var out strings.Builder
 	useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: true}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))

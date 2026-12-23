@@ -49,5 +49,5 @@ merges.
 ## Keeping the figure true
 
 The figure is drawn by hand. When a class is added or renamed in `classes.go`, or a level is
-added in [`internal/config/keys.go`](../../internal/config/keys.go), change the figure and
+added in [`keys.go`](../../internal/domain/roster/keys.go), change the figure and
 this page in the same commit.

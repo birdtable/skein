@@ -58,7 +58,7 @@ func watchedLines(ctx context.Context, folders []string, size, shown func(string
 // whole, or where it breaks, or why it was not read.
 func (s *appSource) histories(ctx context.Context) []tui.MacLine {
 	out := []tui.MacLine{{}, {Text: "History, checked line by line", Dim: true}}
-	projects, err := s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	projects, err := s.projects()
 	if err != nil {
 		return append(out, tui.MacLine{Text: "unread: " + cause(err)})
 	}

@@ -24,7 +24,7 @@ import (
 )
 
 // The [guards] keys: the two this reader takes, and the account guard's,
-// which internal/machine takes.
+// which domain/roster takes.
 const (
 	KeyScratchWarnBytes = "scratch_warn_bytes"
 	KeyScratchWarnFiles = "scratch_warn_files"
@@ -89,7 +89,7 @@ func MachineGuardsOf(show string, src []byte) (MachineGuards, []Finding, error) 
 				g.ScratchWarnFiles, g.FilesAt = n, at(path)
 			}
 		case keyAccount, keyAccountReserve:
-			// the machine reader's (internal/machine)
+			// the machine file's own (domain/roster's MachineGuards)
 		default:
 			why := fmt.Sprintf("guards holds no key %s; its keys are %s", k, strings.Join(GuardKeys(), ", "))
 			if near := nearest.Name(k, GuardKeys()); near != "" {

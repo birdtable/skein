@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -44,9 +45,9 @@ func TestEachGuardRefusesWithItsReason(t *testing.T) {
 			return machine.Info{Available: i64(avail), Swap: i64(swap), Pressure: pressure}.Reading()
 		}
 	}
-	floor := (&machine.Memory{Available: "6G", SwapUsed: "4G", Pressure: "critical"}).Limits()
+	floor := (&roster.Memory{Available: "6G", SwapUsed: "4G", Pressure: "critical"}).Limits()
 	unread := func() spec.MemoryReading { return machine.Info{}.Reading() }
-	disk20 := (machine.Config{}).DiskLimits()
+	disk20 := (roster.Machine{}).DiskLimits()
 	disk := func(free int64) func() spec.DiskReading {
 		return func() spec.DiskReading { return spec.DiskReading{Path: "/state", Free: i64(free)} }
 	}
@@ -87,11 +88,11 @@ func TestEachGuardRefusesWithItsReason(t *testing.T) {
 		{"memory swap", Memory{Limits: floor, Read: mem(9<<30, 5<<30, "normal")}, contract.Start{Fleet: fleet(0)}, ending.Code(ending.Refused), "swap in use is 5.0 GiB, above swap_used 4G"},
 		{"memory pressure", Memory{Limits: floor, Read: mem(9<<30, 0, "high")}, contract.Start{Fleet: fleet(0)}, ending.Code(ending.Refused), "pressure is high"},
 		{"memory pressure unread", Memory{Limits: floor, Read: unread}, contract.Start{}, ending.Code(ending.Failed), "pressure: "},
-		{"memory swap unread", Memory{Limits: (&machine.Memory{SwapUsed: "4G"}).Limits(), Read: unread}, contract.Start{}, ending.Code(ending.Failed), "swap_used: "},
-		{"memory available unread", Memory{Limits: (&machine.Memory{Available: "6G"}).Limits(), Read: unread}, contract.Start{}, ending.Code(ending.Failed), "available: "},
+		{"memory swap unread", Memory{Limits: (&roster.Memory{SwapUsed: "4G"}).Limits(), Read: unread}, contract.Start{}, ending.Code(ending.Failed), "swap_used: "},
+		{"memory available unread", Memory{Limits: (&roster.Memory{Available: "6G"}).Limits(), Read: unread}, contract.Start{}, ending.Code(ending.Failed), "available: "},
 		{"memory no reader", Memory{Limits: floor}, contract.Start{}, ending.Code(ending.Failed), "reader is missing"},
 		{"disk", Disk{Limits: disk20, Read: disk(19 << 30)}, contract.Start{}, ending.Code(ending.Refused), "disk below floor: 19 GiB free on /state, under skein's default floor of 20G"},
-		{"disk set", Disk{Limits: (machine.Config{Disk: &machine.Disk{Available: "100G"}}).DiskLimits(), Read: disk(60 << 30)}, contract.Start{}, ending.Code(ending.Refused), "under machine.toml's floor of 100G"},
+		{"disk set", Disk{Limits: (roster.Machine{Disk: &roster.Disk{Available: "100G"}}).DiskLimits(), Read: disk(60 << 30)}, contract.Start{}, ending.Code(ending.Refused), "under machine.toml's floor of 100G"},
 		{"disk room", Disk{Limits: disk20, Read: disk(21 << 30)}, contract.Start{}, 0, "disk: 21 GiB free on /state, above skein's default floor of 20G"},
 		{"disk off", Disk{}, contract.Start{}, 0, "no disk guard"},
 		{"disk unread", Disk{Limits: disk20, Read: func() spec.DiskReading { return spec.DiskReading{Path: "/state", Unread: "statfs: input/output error"} }}, contract.Start{}, ending.Code(ending.Failed), "free space of /state could not be read: statfs: input/output error"},
@@ -112,7 +113,7 @@ func TestEachGuardRefusesWithItsReason(t *testing.T) {
 // What it costs when this fails: the thirtieth agent starts into swap.
 func TestAdmissionSubtractsEachStartOfTheRound(t *testing.T) {
 	ctx := context.Background()
-	g := Memory{Limits: (&machine.Memory{Available: "6G"}).Limits(),
+	g := Memory{Limits: (&roster.Memory{Available: "6G"}).Limits(),
 		Read: func() spec.MemoryReading { return machine.Info{Available: i64(7 << 30)}.Reading() },
 		Footprint: func(kind string) (int64, int, bool) {
 			if kind == "builder" {
@@ -138,7 +139,7 @@ func TestAdmissionSubtractsEachStartOfTheRound(t *testing.T) {
 	if v.Bytes != DefaultPerStart || !strings.Contains(v.Reason, "thin") {
 		t.Errorf("thin: %+v", v)
 	}
-	g.Limits = (&machine.Memory{Available: "6G", PerStart: "400M"}).Limits()
+	g.Limits = (&roster.Memory{Available: "6G", PerStart: "400M"}).Limits()
 	if v := g.Check(ctx, contract.Start{Kind: "scout", Fleet: &contract.Fleet{}}); v.Bytes != 400<<20 || !strings.Contains(v.Reason, "per_start 400M") {
 		t.Errorf("per_start: %+v", v)
 	}

@@ -10,8 +10,9 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/engine"
+
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/engine/host/worker"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,7 +29,7 @@ func probes(d paths.Dirs) func(fleet string) ([]spec.Probe, error) {
 		if err != nil {
 			return nil, err
 		}
-		c, err := machine.ReadConfig(path)
+		c, err := rostertree.ReadMachine(path)
 		if errors.Is(err, machine.ErrNoConfig) || err == nil && len(c.Probes) == 0 {
 			return nil, nil
 		}
@@ -39,7 +40,7 @@ func probes(d paths.Dirs) func(fleet string) ([]spec.Probe, error) {
 		if err != nil || !ok {
 			return nil, err
 		}
-		f, err := formation.Load(d, e.File)
+		f, err := rostertree.LoadRoster(d, e.File)
 		if err != nil {
 			return nil, fmt.Errorf("%s's skein.toml: %w", fleet, err)
 		}

@@ -26,7 +26,7 @@ import (
 // folder of its own.
 func acme(t *testing.T) string {
 	t.Helper()
-	p, err := filepath.Abs(filepath.Join("..", "..", "formation", "testdata", "acme.toml"))
+	p, err := filepath.Abs(filepath.Join("..", "..", "app", "rostertree", "testdata", "acme.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

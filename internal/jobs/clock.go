@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/birdtable/skein/internal/machine"
+	kspec "github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // budgetClock is the variable that names hatch's control file.
@@ -34,11 +34,11 @@ func AcquireClocked(ctx context.Context, s Spec, getenv func(string) string, bel
 			return
 		}
 		paused = true
-		_ = machine.AppendLine(path, "wait "+who) //nolint:errcheck // fails open: hatch's clock, the job runs either way
+		_ = clockLine(path, "wait "+who) //nolint:errcheck // fails open: hatch's clock, the job runs either way
 	}
 	defer func() {
 		if paused {
-			_ = machine.AppendLine(path, "go") //nolint:errcheck // fails open: hatch's clock, the job runs either way
+			_ = clockLine(path, "go") //nolint:errcheck // fails open: hatch's clock, the job runs either way
 		}
 	}()
 	told := s.Waiting
@@ -74,6 +74,16 @@ func AcquireClocked(ctx context.Context, s Spec, getenv func(string) string, bel
 			return nil, err
 		}
 	}
+}
+
+// clockLine adds line to hatch's clock at path, through the machine the build
+// wired.
+func clockLine(path, line string) error {
+	m, err := kspec.WiredJobMachine()
+	if err != nil {
+		return err
+	}
+	return m.AppendLine(path, line)
 }
 
 // DiskQueue is the queue a run holds a place in while it waits on the disk

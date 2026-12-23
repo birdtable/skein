@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -17,10 +17,10 @@ import (
 func ContextText(used *int, limit int, r *spec.ContextRise) string {
 	ctx := "context unread"
 	if used != nil {
-		ctx = "context " + config.Thousands(*used)
+		ctx = "context " + roster.Thousands(*used)
 	}
 	if limit > 0 {
-		ctx += " of " + config.Thousands(limit)
+		ctx += " of " + roster.Thousands(limit)
 	}
 	return ctx + riseText(r, used, limit)
 }
@@ -41,7 +41,7 @@ func riseText(r *spec.ContextRise, used *int, limit int) string {
 	if r == nil || !r.Read || r.PerMinute <= 0 {
 		return ""
 	}
-	s := ", rising " + config.Thousands(r.PerMinute) + " a minute"
+	s := ", rising " + roster.Thousands(r.PerMinute) + " a minute"
 	if left, ok := ContextLeft(used, limit, r); ok {
 		m := int(left / time.Minute)
 		left := fmt.Sprintf("%dm", m)

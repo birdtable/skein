@@ -84,7 +84,7 @@ const Never = "never"
 
 // A Formation is one parsed skein.toml.
 type Formation struct {
-	// Clones is machine.toml's [clones], filled by Load and config.Load:
+	// Clones is machine.toml's [clones], filled by Load and rostertree.Load:
 	// the machine's, never the roster's, so a roster moves unchanged.
 	Clones map[string]string `toml:"-"`
 
@@ -178,7 +178,7 @@ type Formation struct {
 	// each to Agents, in the file's order, so every reader sees one list.
 	Entries map[string]Entry `toml:"agents"`
 	// Defaults is [defaults], every agent's settings in this project.
-	// internal/config reads and checks it, with each key's line.
+	// app/rostertree reads and checks it, with each key's line.
 	Defaults map[string]any `toml:"defaults"`
 
 	// path and source are kept so an error can name the file and the line,
@@ -742,7 +742,7 @@ func (f *Formation) checkAgents() (map[string]*Agent, []error) {
 			bad(at, "agent %d has no name", i+1)
 			continue
 		case !names.MatchString(a.Name) || a.Name == Operator:
-			bad(at, "agent name %q is not a name skein can give a session", a.Name)
+			bad(at, "agent name %q is not a name skein can give a session: lower case letters, digits and -", a.Name)
 		case byName[a.Name] != nil:
 			bad(at, "agent %s is declared twice", a.Name)
 		}

@@ -11,9 +11,9 @@ import (
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
 	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
@@ -212,7 +212,7 @@ func TestPruneKeepsTheFilesOfASessionInAnAgentsFolder(t *testing.T) { //nolint:p
 func TestALaunchersHoldKeepsASessionInAnAgentsFolder(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, oneBuilder)
 	sameFolder(t, spec.Yes)
-	f, err := formation.Load(envDirs(t), p.file)
+	f, err := rostertree.LoadRoster(envDirs(t), p.file)
 	if err != nil {
 		t.Fatal(err)
 	}

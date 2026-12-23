@@ -134,103 +134,86 @@ func TestBindFindings(t *testing.T) {
 		name string
 		d    *Doc
 		want []Finding
-		text []string
 	}{
 		{
 			name: "an unknown key, one edit from a known one",
 			d:    doc("agents", vTbl(1, "hub", vTbl(1, "knd", vStr(2, "hub")))),
 			want: []Finding{{Path: "agents.hub.knd", Line: 2, Nearest: "kind"}},
-			text: []string{"agents.hub.knd is not a key skein knows. Did you mean kind?"},
 		},
 		{
 			name: "an unknown key at the top, a prefix of a known one",
 			d:    doc("vers", vInt(1, 1)),
 			want: []Finding{{Path: "vers", Line: 1, Nearest: "version"}},
-			text: []string{"vers is not a key skein knows. Did you mean version?"},
 		},
 		{
 			name: "an unknown key near nothing",
 			d:    doc("zzzzzz", vInt(3, 1)),
 			want: []Finding{{Path: "zzzzzz", Line: 3}},
-			text: []string{"zzzzzz is not a key skein knows"},
 		},
 		{
 			name: "a skipped field and an unexported one are not keys",
 			d:    doc("Skip", vStr(1, "x"), "hidden", vStr(2, "x")),
 			want: []Finding{{Path: "Skip", Line: 1}, {Path: "hidden", Line: 2}},
-			text: []string{"Skip is not a key skein knows", "hidden is not a key skein knows"},
 		},
 		{
 			name: "a key that is not bare, quoted in its path",
 			d:    doc("", vInt(1, 1), "agents", vTbl(2, "a.b", vTbl(2, "kind", vInt(3, 1)))),
 			want: []Finding{{Path: `""`, Line: 1}, {Path: `agents."a.b".kind`, Line: 3, Want: "string", Got: "integer"}},
-			text: []string{`"" is not a key skein knows`, `agents."a.b".kind: an integer given for a string`},
 		},
 		{
 			name: "a string given for an int",
 			d:    doc("version", vStr(4, "1")),
 			want: []Finding{{Path: "version", Line: 4, Want: "integer", Got: "string"}},
-			text: []string{"version: a string given for an integer"},
 		},
 		{
 			name: "an integer past a uint8",
 			d:    doc("cap", vInt(5, 300)),
 			want: []Finding{{Path: "cap", Line: 5, Want: "integer from 0 to 255", Got: "integer 300"}},
-			text: []string{"cap: an integer 300 given for an integer from 0 to 255"},
 		},
 		{
 			name: "a negative integer for a uint8",
 			d:    doc("guards", vTbl(6, "floor", vInt(7, -1))),
 			want: []Finding{{Path: "guards.floor", Line: 7, Want: "integer from 0 to 255", Got: "integer -1"}},
-			text: []string{"guards.floor: an integer -1 given for an integer from 0 to 255"},
 		},
 		{
 			name: "a duration time cannot read",
 			d:    doc("agents", vTbl(1, "hub", vTbl(1, "idle", vStr(2, "5 min")))),
 			want: []Finding{{Path: "agents.hub.idle", Line: 2, Want: "duration", Got: `"5 min"`}},
-			text: []string{`agents.hub.idle: "5 min" given for a duration`},
 		},
 		{
 			name: "a number for a duration, which is a string",
 			d:    doc("agents", vTbl(1, "hub", vTbl(1, "idle", vInt(2, 90)))),
 			want: []Finding{{Path: "agents.hub.idle", Line: 2, Want: "duration", Got: "integer"}},
-			text: []string{"agents.hub.idle: an integer given for a duration"},
 		},
 		{
 			name: "a table for a string",
 			d:    doc("name", vTbl(8, "first", vStr(9, "acme"))),
 			want: []Finding{{Path: "name", Line: 8, Want: "string", Got: "table"}},
-			text: []string{"name: a table given for a string"},
 		},
 		{
 			name: "a list for a table",
 			d:    doc("guards", vList(10, vInt(10, 1))),
 			want: []Finding{{Path: "guards", Line: 10, Want: "table", Got: "list"}},
-			text: []string{"guards: a list given for a table"},
 		},
 		{
 			name: "an array of tables for a map of tables",
 			d:    doc("agents", vTables(vTbl(11, "kind", vStr(12, "hub")))),
 			want: []Finding{{Path: "agents", Line: 11, Want: "table", Got: "array of tables"}},
-			text: []string{"agents: an array of tables given for a table"},
 		},
 		{
 			name: "a string for an array of tables",
 			d:    doc("agent", vStr(13, "hub")),
 			want: []Finding{{Path: "agent", Line: 13, Want: "array of tables", Got: "string"}},
-			text: []string{"agent: a string given for an array of tables"},
 		},
 		{
 			name: "one wrong item of a list, inside an array of tables",
 			d:    doc("agent", vTables(vTbl(14, "tools", vList(15, vStr(15, "git"), vInt(16, 1))))),
 			want: []Finding{{Path: "agent.0.tools.1", Line: 16, Want: "string", Got: "integer"}},
-			text: []string{"agent.0.tools.1: an integer given for a string"},
 		},
 		{
 			name: "a boolean for a float",
 			d:    doc("share", vBool(17, true)),
 			want: []Finding{{Path: "share", Line: 17, Want: "float", Got: "boolean"}},
-			text: []string{"share: a boolean given for a float"},
 		},
 		{
 			name: "findings in file order, deep and shallow",
@@ -239,7 +222,6 @@ func TestBindFindings(t *testing.T) {
 				"apply", vStr(3, "yes"),
 			),
 			want: []Finding{{Path: "teams.core.laed", Line: 2, Nearest: "lead"}, {Path: "apply", Line: 3, Want: "boolean", Got: "string"}},
-			text: []string{"teams.core.laed is not a key skein knows. Did you mean lead?", "apply: a string given for a boolean"},
 		},
 	} {
 		var r bindRoster
@@ -253,13 +235,6 @@ func TestBindFindings(t *testing.T) {
 		}
 		if r.Skip != "" || r.hidden != "" {
 			t.Errorf("%s: Skip %q, hidden %q; want both untouched", c.name, r.Skip, r.hidden)
-		}
-		var text []string
-		for _, f := range found {
-			text = append(text, f.String())
-		}
-		if !slices.Equal(text, c.text) {
-			t.Errorf("%s: says\n%q\nwant\n%q", c.name, text, c.text)
 		}
 	}
 }

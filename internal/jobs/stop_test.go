@@ -452,10 +452,10 @@ func TestStopEndsTheRunsTreeAcrossSessions(t *testing.T) { //nolint:paralleltest
 	_ = run.Wait()
 }
 
-// readsInTurn is a Slots whose Read says each status in turn, the last one
+// readsInTurn is a JobMachine whose Read says each status in turn, the last one
 // again once they run out, and counts the reads.
 type readsInTurn struct {
-	kspec.Slots
+	kspec.JobMachine
 	says  []Status
 	reads int
 }
@@ -476,7 +476,7 @@ func (r *readsInTurn) Read(string, int) (Status, error) {
 // What it costs when this fails: skein job stop returns, the next heavy
 // run reads the slot taken and queues behind a run that has ended, and a
 // test that reads the slot right after the stop fails under load.
-func TestStopReturnsOnlyOnceTheSlotIsFree(t *testing.T) { //nolint:paralleltest // serial: it swaps the slots and endTree seams and StopWait
+func TestStopReturnsOnlyOnceTheSlotIsFree(t *testing.T) { //nolint:paralleltest // serial: it swaps the wired machine, the endTree seam and StopWait
 	since := time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)
 	h := Holder{Slot: 0, Project: "acme", Agent: "builder-2", Command: "go test ./...", Tree: "tree-1", Since: since}
 	unread := Holder{Slot: 0, Command: unreadCommand, Since: since}
@@ -484,8 +484,8 @@ func TestStopReturnsOnlyOnceTheSlotIsFree(t *testing.T) { //nolint:paralleltest 
 	held := func(x Holder) Status { return Status{Holders: []Holder{x}, Waiting: []Holder{}} }
 	free := Status{Holders: []Holder{}, Waiting: []Holder{}, Free: 1}
 
-	wasSlots, wasEnd, wasWait, wasPoll := slots, endTree, StopWait, stopPoll
-	t.Cleanup(func() { slots, endTree, StopWait, stopPoll = wasSlots, wasEnd, wasWait, wasPoll })
+	wasEnd, wasWait, wasPoll := endTree, StopWait, stopPoll
+	t.Cleanup(func() { endTree, StopWait, stopPoll = wasEnd, wasWait, wasPoll })
 	endTree = func(proc.TreeID, time.Duration) (proc.TreeEnd, error) { return proc.TreeEnd{}, nil }
 	StopWait, stopPoll = 300*time.Millisecond, time.Millisecond
 
@@ -500,8 +500,9 @@ func TestStopReturnsOnlyOnceTheSlotIsFree(t *testing.T) { //nolint:paralleltest 
 		{"a holder that never names itself", []Status{held(h), held(h), held(unread)}, 0, true},
 	} {
 		r := &readsInTurn{says: c.says}
-		slots = r
+		unwire := kspec.RegisterJobMachine(r)
 		_, err := Stop(t.Context(), "slots", 1, Owner{Project: "acme", Agent: "builder-2"})
+		unwire()
 		switch {
 		case c.fails && err == nil:
 			t.Errorf("%s: Stop returned with no error after %d reads, want the wait to run out", c.name, r.reads)

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 // A roster that sets cross_session_inbound in [runtime.claude], at the
@@ -48,7 +48,7 @@ cross_session_inbound = "accept"
 			t.Fatal(err)
 		}
 	}
-	tree, err := config.Load(config.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: filepath.Join(dir, "machine.toml")})
+	tree, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: filepath.Join(dir, "machine.toml")})
 	if err != nil {
 		t.Fatal(err)
 	}

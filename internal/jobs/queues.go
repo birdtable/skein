@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // ErrSlotsUnread is a queue whose slots could not be read, as skein job
@@ -18,15 +18,15 @@ var ErrSlotsUnread = errors.New("slots could not be read")
 // pool's, which its jobs share.
 type Queue struct {
 	Name   string
-	Jobs   []string    // the pool's jobs, nil for a job's own queue
-	Rule   machine.Job // whose slots and first the queue prints
+	Jobs   []string   // the pool's jobs, nil for a job's own queue
+	Rule   roster.Job // whose slots and first the queue prints
 	Status Status
-	all    map[string]machine.Job
+	all    map[string]roster.Job
 }
 
 // Queues reads every queue of all, machine.toml's [jobs], once each, in
 // the order of their first job's name, their slots in d's state folder.
-func Queues(d paths.Dirs, all map[string]machine.Job) ([]Queue, error) {
+func Queues(d paths.Dirs, all map[string]roster.Job) ([]Queue, error) {
 	names := make([]string, 0, len(all))
 	for n := range all {
 		names = append(names, n)

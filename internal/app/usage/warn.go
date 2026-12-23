@@ -9,7 +9,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -19,7 +20,7 @@ import (
 // now: an error where the roster's config could not be loaded. The budgets
 // are skein.toml's and the kind files', so machine.toml is not read.
 func Of(ctx context.Context, file string, d paths.Dirs, engine func(state string) spec.EngineUsage, now time.Time) (Report, error) {
-	t, err := config.Load(config.Paths{Roster: file, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Dirs: d})
 	if err != nil {
 		return Report{}, err
 	}
@@ -36,7 +37,7 @@ func Of(ctx context.Context, file string, d paths.Dirs, engine func(state string
 // month is not owed for them. A budget that could not be read is one set: it
 // is asked, and says why it is unread (R5).
 func WhereBudgeted(ctx context.Context, file string, d paths.Dirs, engine func(state string) spec.EngineUsage, now time.Time) (r Report, asked bool, err error) {
-	t, err := config.Load(config.Paths{Roster: file, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Dirs: d})
 	if err != nil {
 		return Report{}, false, err
 	}
@@ -52,7 +53,7 @@ func WhereBudgeted(ctx context.Context, file string, d paths.Dirs, engine func(s
 
 // Budgeted is whether the project or any kind sets a per_run or a per_item,
 // or sets budgets that could not be read.
-func Budgeted(t *config.Tree) bool {
+func Budgeted(t *domainroster.Tree) bool {
 	for _, kind := range append([]string{""}, t.Kinds()...) {
 		b, unread := Budgets(t, kind)
 		if unread != "" {

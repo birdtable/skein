@@ -30,12 +30,12 @@ import (
 
 	"github.com/birdtable/skein/internal/app/jobtake"
 	"github.com/birdtable/skein/internal/app/owners"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -130,7 +130,7 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 
 // jobAsked is the job o names, or the exit of a run refused before it asks
 // for a slot, said.
-func jobAsked(all map[string]machine.Job, o JobOptions) (machine.Job, int) {
+func jobAsked(all map[string]roster.Job, o JobOptions) (roster.Job, int) {
 	j, err := jobs.Named(all, o.Name, o.Argv)
 	if err != nil {
 		return j, ending.As(ending.Usage, ui.Die("%v", err))
@@ -166,7 +166,7 @@ func JobStop(d paths.Dirs, name string, apply bool) int {
 // as one queue, naming its jobs, and each agent with its lead and roster.
 // --json keeps a key per job, each its pool's slots where it is in one,
 // the pools where there are any, and each agent's owner under "owners".
-func jobList(d paths.Dirs, all map[string]machine.Job, asJSON bool) int {
+func jobList(d paths.Dirs, all map[string]roster.Job, asJSON bool) int {
 	qs, err := jobs.Queues(d, all)
 	masked := jobs.MaskQueues(qs) // a slot file an older skein wrote holds its command raw until released
 	book := owners.New(d)         // each agent's lead and roster: a holder may be another project's

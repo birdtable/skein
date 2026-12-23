@@ -11,10 +11,10 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // A shell or monitor launched before a resume went with the process it ran
@@ -165,7 +165,7 @@ func TestASessionsRefNamesTheAgentItIsNamedFor(t *testing.T) {
 	}
 	shop := &formation.Formation{Project: "shop", Agents: []formation.Agent{{Name: "e2e"}, {Name: "scout"}}}
 	mill := &formation.Formation{Project: "mill", Agents: []formation.Agent{{Name: "scout"}}}
-	p.w.projects = []registry.Project{{Name: "shop", Status: registry.OK, Formation: shop}, {Name: "mill", Status: registry.OK, Formation: mill}}
+	p.w.projects = []projectscope.Project{{Name: "shop", Status: projectscope.OK, Formation: shop}, {Name: "mill", Status: projectscope.OK, Formation: mill}}
 	if got := p.roster("e2e [8f61ba]"); got != "e2e" {
 		t.Errorf("with shop declaring e2e too, acme's own reads %q", got)
 	}
@@ -191,7 +191,7 @@ func TestAnOutsideSessionShowsWhatTheListSaysOfIt(t *testing.T) {
 	p := &project{f: acme, w: &world{
 		r:        &Reader{cfg: Config{ClaudeHome: filepath.FromSlash("/srv/you/.claude"), Observe: observe.Port{}}},
 		table:    proc.Table{7: {PID: 7, PPID: 1, Name: "claude"}, 8: {PID: 8, PPID: 1, Name: "claude"}},
-		projects: []registry.Project{{Name: "tidy", Status: registry.OK, Formation: tidy}},
+		projects: []projectscope.Project{{Name: "tidy", Status: projectscope.OK, Formation: tidy}},
 		records: []spec.SessionRead{
 			rec(7, "reviewer", spec.StatusIdle, filepath.FromSlash("/srv/you/repos/tidy")), // as the system writes a folder
 			rec(8, "scratch", spec.StatusBusy, "/srv/other"),
@@ -226,8 +226,8 @@ func TestEverySessionOutsideTheFleetIsOneEntry(t *testing.T) {
 	from := func(name string, minute int) message {
 		return message{at: at.Add(time.Duration(minute) * time.Minute), from: name, fromOut: true, to: "hub"}
 	}
-	p := &project{f: acme, w: &world{projects: []registry.Project{
-		{Name: "tidy", Status: registry.OK, Formation: tidy}, {Name: "kit", Status: registry.OK, Formation: kit},
+	p := &project{f: acme, w: &world{projects: []projectscope.Project{
+		{Name: "tidy", Status: projectscope.OK, Formation: tidy}, {Name: "kit", Status: projectscope.OK, Formation: kit},
 	}}, msgs: []message{
 		from("scratch", 1), from("scratch", 2), from("reviewer", 3), from("scout [8f61ba]", 4), from("scout [9a72cb]", 5),
 		{at: at.Add(6 * time.Minute), from: "hub", to: "gone", toOut: true},

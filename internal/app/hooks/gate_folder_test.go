@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -130,7 +130,7 @@ func TestAPushInASkeinJobIsHeld(t *testing.T) {
 	if err := os.WriteFile(kind, append([]byte("deny = [\"Bash(git push --force*)\"]\n"), b...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tr, err := config.Load(config.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -474,7 +474,7 @@ func TestASecondGuardedCallWorksOutNoRuleAgain(t *testing.T) { //nolint:parallel
 		t.Fatal(err)
 	}
 	w.d.Load = func(string) (*Project, error) { // read anew at each call, as the Engine does once a file moved
-		tr, err := config.Load(config.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
+		tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
 		return &Project{Tree: tr}, err
 	}
 	call := func() int64 {

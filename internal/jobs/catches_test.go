@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // The 26 Oct incident: Bash(npm run gates*) on heavy-test also caught
@@ -20,7 +20,7 @@ import (
 // meant goes unseen until a light run waits behind a heavy one.
 func TestCatchesListsEachJobsScriptsAndWarns(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{
+	jobs := map[string]roster.Job{
 		"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run gates*)", "Bash(make race*)"},
 			Examples: []string{"npm run build", "npm run gates", "npm run gates:docs", "npm run gates:fast", "npm run test:e2e"}},
 		"check": {Slots: 2, Commands: []string{"Bash(npm run gates:fast*)", "Bash(make check*)"},
@@ -63,7 +63,7 @@ func TestCatchesListsEachJobsScriptsAndWarns(t *testing.T) {
 // catches nothing says so.
 func TestAPooledOverlapIsNoWarning(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{
+	jobs := map[string]roster.Job{
 		"a":    {Slots: 2, Pool: "heavy", Commands: []string{"Bash(make race*)"}, Examples: []string{"make race"}},
 		"b":    {Slots: 2, Pool: "heavy", Commands: []string{"Bash(make race)"}},
 		"none": {Slots: 1, Commands: []string{"Bash(npm run nope*)"}},
@@ -84,13 +84,13 @@ func TestAPooledOverlapIsNoWarning(t *testing.T) {
 // same line twice.
 func TestCatchingListsOnlyConfiguredExamples(t *testing.T) {
 	t.Parallel()
-	if said, warn := Catching(map[string]machine.Job{"check": {Slots: 1, Examples: []string{"make check"}}}); said != nil || warn != nil {
+	if said, warn := Catching(map[string]roster.Job{"check": {Slots: 1, Examples: []string{"make check"}}}); said != nil || warn != nil {
 		t.Errorf("no job with commands: %q %q", said, warn)
 	}
-	if said, warn := Catching(map[string]machine.Job{"check": {Slots: 1, Commands: []string{"Bash(make check)"}}}); said != nil || warn != nil {
+	if said, warn := Catching(map[string]roster.Job{"check": {Slots: 1, Commands: []string{"Bash(make check)"}}}); said != nil || warn != nil {
 		t.Errorf("no examples: %q %q", said, warn)
 	}
-	got := Examples(map[string]machine.Job{
+	got := Examples(map[string]roster.Job{
 		"b": {Examples: []string{"make check", " ", "make race"}},
 		"a": {Examples: []string{"make race"}},
 	})

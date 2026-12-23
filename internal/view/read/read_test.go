@@ -16,10 +16,10 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -400,7 +400,7 @@ func TestHomeIsEveryProjectAndTheMachine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h.Projects) != 3 || h.Projects[2].Status != registry.Missing || h.Projects[0].Running != 2 || h.Projects[0].Total != 4 {
+	if len(h.Projects) != 3 || h.Projects[2].Status != projectscope.Missing || h.Projects[0].Running != 2 || h.Projects[0].Total != 4 {
 		t.Errorf("%+v", h.Projects)
 	}
 	if h.Machine.Running != 2 || h.Machine.Cap == nil || *h.Machine.Cap != 12 || h.Machine.UsedBytes != nil || h.Machine.Pressure != "normal" {
@@ -447,7 +447,7 @@ func TestTheMachineFileIsServedFromHome(t *testing.T) {
 func TestTheCapacityPlanSaysWhatItCouldNotRead(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets the state folder with t.Setenv
 	cfg := readtest.Config(t)
 	refused := errors.New("skein.toml is not read: owned by uid 65534")
-	cfg.Projects = func() ([]registry.Project, error) { return nil, refused }
+	cfg.Projects = func() ([]projectscope.Project, error) { return nil, refused }
 	c, err := read.New(cfg).Capacity(bg, "mini")
 	if err != nil {
 		t.Fatal(err)
@@ -460,7 +460,7 @@ func TestTheCapacityPlanSaysWhatItCouldNotRead(t *testing.T) { //nolint:parallel
 
 	cfg = readtest.Config(t)
 	cfg.Footprint = func(int) (int64, error) { return 100 << 20, nil }
-	cfg.Projects = func() ([]registry.Project, error) {
+	cfg.Projects = func() ([]projectscope.Project, error) {
 		ps, err := readtest.Projects()
 		if err != nil {
 			return nil, err

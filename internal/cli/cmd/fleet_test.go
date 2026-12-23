@@ -20,7 +20,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -89,7 +90,7 @@ func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // seria
 	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "started hub: declared, not running") || !strings.Contains(got, "queued builder: waits for its parent hub") {
 		t.Errorf("log:\n%s", got)
 	}
-	e, err := config.Started(t.Context(), envDirs(t), "acme", "hub")
+	e, err := startconfig.Started(t.Context(), envDirs(t), "acme", "hub")
 	if err != nil || e.Kind != "lead" {
 		t.Errorf("no config recorded: %v", err)
 	}
@@ -722,7 +723,7 @@ builder = { kind = "builder", repo = "me/acme" }
 			_ = os.MkdirAll(filepath.Dir(tx), 0o700)
 			_ = os.WriteFile(tx, []byte("{}\n"), 0o600)
 		}
-		tr, err := config.Load(config.Paths{Roster: p.file})
+		tr, err := rostertree.Load(rostertree.Paths{Roster: p.file})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -772,7 +773,7 @@ builder = { kind = "builder", repo = "me/acme" }
 `)
 	p.worktree(t, "builder")
 	dryRun(t, false)
-	tr, err := config.Load(config.Paths{Roster: p.file})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: p.file})
 	if err != nil {
 		t.Fatal(err)
 	}

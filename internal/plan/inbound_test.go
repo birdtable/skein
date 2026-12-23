@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 func member(name, parent, mode, inbound string) Agent {
-	return Agent{Name: name, Parent: parent, Effective: config.Effective{Mode: mode, Inbound: inbound}}
+	return Agent{Name: name, Parent: parent, Effective: roster.Effective{Mode: mode, Inbound: inbound}}
 }
 
 // A child in acceptEdits under a hub adopted in bypassPermissions

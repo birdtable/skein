@@ -9,7 +9,7 @@ import (
 	"slices"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -197,7 +197,7 @@ func (s *appSource) warnings(file string) (names []string, unread string) {
 	if err != nil {
 		return nil, err.Error()
 	}
-	t, err := config.LoadKept(config.Paths{Roster: file, Machine: mp, Dirs: s.d})
+	t, err := rostertree.LoadKept(rostertree.Paths{Roster: file, Machine: mp, Dirs: s.d})
 	if err != nil {
 		return nil, err.Error()
 	}

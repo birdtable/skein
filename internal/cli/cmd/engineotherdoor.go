@@ -8,7 +8,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
@@ -65,7 +65,7 @@ func putAwayOther(ctx context.Context, d paths.Dirs, o EngineStopOptions, owned 
 
 // heldByLaunchers is each agent of f that a launcher its roster names holds.
 func heldByLaunchers(ctx context.Context, d paths.Dirs, f spec.EngineFleet) ([]string, error) {
-	t, _, err := treeOr(d, f.File, config.LoadKept) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	t, _, err := treeOr(d, f.File, rostertree.LoadKept) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if err != nil {
 		return nil, err
 	}

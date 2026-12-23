@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Quick is whether argv is a quick run of j: one simple command (oneCommand)
@@ -15,7 +15,7 @@ import (
 // seat minutes. With no quick rule, quick_packages still counts (quickByCount).
 // A run that proves a tier (Proves) is never quick: it is kept as its tree's
 // proof, and a proven tree's is not made.
-func Quick(j machine.Job, argv []string) bool {
+func Quick(j roster.Job, argv []string) bool {
 	if Proves(j, argv) != "" {
 		return false
 	}
@@ -30,7 +30,7 @@ func Quick(j machine.Job, argv []string) bool {
 // its lines go and the host that runs the command.
 type QuickRun struct {
 	Name string
-	Job  machine.Job
+	Job  roster.Job
 	Argv []string
 	Out  io.Writer
 	Host kspec.JobHost

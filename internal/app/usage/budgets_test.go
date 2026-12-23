@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/budget"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -25,7 +26,7 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 `
 
 // tree is the roster files given, loaded as config loads them.
-func tree(t *testing.T, files map[string]string) (*config.Tree, error) {
+func tree(t *testing.T, files map[string]string) (*domainroster.Tree, error) {
 	t.Helper()
 	root := isolate.TempDir(t)
 	for name, body := range files {
@@ -37,10 +38,10 @@ func tree(t *testing.T, files map[string]string) (*config.Tree, error) {
 			t.Fatal(err)
 		}
 	}
-	return config.Load(config.Paths{Roster: filepath.Join(root, "roster", "skein.toml"), Machine: filepath.Join(root, "machine.toml")})
+	return rostertree.Load(rostertree.Paths{Roster: filepath.Join(root, "roster", "skein.toml"), Machine: filepath.Join(root, "machine.toml")})
 }
 
-func mustTree(t *testing.T, files map[string]string) *config.Tree {
+func mustTree(t *testing.T, files map[string]string) *domainroster.Tree {
 	t.Helper()
 	tr, err := tree(t, files)
 	if err != nil {

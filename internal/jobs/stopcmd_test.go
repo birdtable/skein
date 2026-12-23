@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // skein job stop below the surface. An agent's stop of a
@@ -29,7 +29,7 @@ func TestStopRunsAnAgentsOwnAndAPersonsAnyAfterThePlan(t *testing.T) {
 	}
 	dirs := paths.Dirs{State: t.TempDir()}
 	ctx := context.Background()
-	all := map[string]machine.Job{"heavy-test": {Slots: 1}}
+	all := map[string]roster.Job{"heavy-test": {Slots: 1}}
 	dir, err := Dir(dirs, "heavy-test")
 	if err != nil {
 		t.Fatal(err)

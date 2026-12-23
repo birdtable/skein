@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -54,7 +55,7 @@ func machineOf(t *testing.T) (paths.Dirs, map[string]string, *formation.Formatio
 		}
 		files[name] = file
 	}
-	f, err := formation.Load(d, files["acme"])
+	f, err := rostertree.LoadRoster(d, files["acme"])
 	if err != nil {
 		t.Fatal(err)
 	}

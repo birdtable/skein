@@ -49,7 +49,7 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
 
 	out, code := capture(t, func() int {
-		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+		return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml", JSON: true})
 	})
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
@@ -81,7 +81,7 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 	}
 	write(filepath.Join(def, "sessions"), "a file")
 	if _, code := capture(t, func() int {
-		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+		return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml", JSON: true})
 	}); code != ending.Code(ending.Failed) {
 		t.Errorf("no home read: exit %d", code)
 	}
@@ -120,7 +120,7 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 	write(filepath.Join(envDirs(t).Config, "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = '"+work+"' }]\n")
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
 	posixShell(t)
-	file := "../../formation/testdata/acme.toml"
+	file := "../../app/rostertree/testdata/acme.toml"
 	for agent, want := range map[string]string{"builder-2": "env CLAUDE_CONFIG_DIR=" + work + " claude attach a1b2"} {
 		out, code := capture(t, func() int { return Open(t.Context(), OpenOptions{File: file, Agent: agent}) })
 		// read without its quotes: the shell's quoting of a folder has its own test

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -135,7 +135,7 @@ func TestTheRuleForAStartOnAnotherAccount(t *testing.T) {
 // The account rule inside one home: where the switcher moved the home's
 // login, so the account a start runs on is not the one that wrote the
 // session, the start is fresh with its brief by default (account_dialog's
-// one default, config.DefaultAccountDialog), resumes past Claude's dialog
+// one default, roster.DefaultAccountDialog), resumes past Claude's dialog
 // with account_dialog = resume, and into it only with account_dialog = report. An unread side is no change:
 // it resumes, and on a home the switcher rewrites says which side was unread.
 //
@@ -156,11 +156,11 @@ func TestTheRuleForAStartWhoseAccountTheSwitcherChanged(t *testing.T) {
 	}{
 		{"switched, the default", base, spec.Account{Home: "main", Label: "play", Switched: true}, "", Start,
 			"fresh: its session ran on account work and this start runs on play, where the runtime would ask whether to resume another account's session"},
-		{"switched, fresh set", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogFresh, Start,
+		{"switched, fresh set", base, spec.Account{Home: "main", Label: "play", Switched: true}, roster.AccountDialogFresh, Start,
 			"fresh: its session ran on account work and this start runs on play"},
-		{"switched, resume", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogResume, Resume,
+		{"switched, resume", base, spec.Account{Home: "main", Label: "play", Switched: true}, roster.AccountDialogResume, Resume,
 			"resume: its session ran on account work and this start runs on play, past the runtime's dialog on another account's session, which its own switch keeps shut (account_dialog = resume)"},
-		{"switched, report", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogReport, Resume,
+		{"switched, report", base, spec.Account{Home: "main", Label: "play", Switched: true}, roster.AccountDialogReport, Resume,
 			"resume: its session ran on account work and this start runs on play, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)"},
 		{"a binding with no home read", with(base, func(o *Observed) { o.Home = "" }), spec.Account{Home: "main", Label: "play", Switched: true}, "", Start,
 			"fresh: its session ran on account work and this start runs on play"},
@@ -185,7 +185,7 @@ func TestTheRuleForAStartWhoseAccountTheSwitcherChanged(t *testing.T) {
 			t.Errorf("%s: %q says unread", c.name, got.Reason)
 		}
 	}
-	if config.DefaultAccountDialog != config.AccountDialogFresh {
-		t.Errorf("account_dialog's default is %q, want %q: the row's default avoids the dialog", config.DefaultAccountDialog, config.AccountDialogFresh)
+	if roster.DefaultAccountDialog != roster.AccountDialogFresh {
+		t.Errorf("account_dialog's default is %q, want %q: the row's default avoids the dialog", roster.DefaultAccountDialog, roster.AccountDialogFresh)
 	}
 }

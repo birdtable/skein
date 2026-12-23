@@ -6,10 +6,10 @@ package cmd
 import (
 	"context"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -26,7 +26,7 @@ type FleetsReport struct {
 // fleet that can't be read is said in its place and the rest still are, and
 // the run ends failed.
 func allFleets(d paths.Dirs, o StatusOptions) int {
-	ps, err := registry.Registered(d)
+	ps, err := projectscope.Registered(d)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
@@ -59,9 +59,9 @@ func allFleets(d paths.Dirs, o StatusOptions) int {
 
 // oneOfAll is p's report, said where o asks for no --json, and the exit code
 // its own run would end on.
-func oneOfAll(d paths.Dirs, p registry.Project, o StatusOptions) (StatusReport, int) {
+func oneOfAll(d paths.Dirs, p projectscope.Project, o StatusOptions) (StatusReport, int) {
 	unread := StatusReport{Schema: 1, Project: p.Name, Agents: []AgentStatus{}, Others: []OtherSession{}}
-	if p.Status != registry.OK {
+	if p.Status != projectscope.OK {
 		why := p.Status
 		if p.Err != nil {
 			why += ": " + p.Err.Error()

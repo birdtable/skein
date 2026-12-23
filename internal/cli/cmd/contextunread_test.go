@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -18,7 +18,7 @@ import (
 func TestAnUnreadContextReachesTheWatch(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	r := newFleetRound(d, &formation.Formation{Project: "acme"}, machine.Config{}, window{}, time.Now())
+	r := newFleetRound(d, &formation.Formation{Project: "acme"}, roster.Machine{}, window{}, time.Now())
 	low := 1000
 	var g fleet
 	for name, s := range map[string]AgentStatus{

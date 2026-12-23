@@ -10,11 +10,12 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -26,7 +27,7 @@ var capacityConfig = machineReaderConfig //nolint:gochecknoglobals // the seam t
 // machineReaderConfig is the reader over this machine, under d: the reader's
 // defaults, with machine.toml's readers, the machine file's, handed in.
 func machineReaderConfig(d paths.Dirs) (read.Config, error) {
-	return read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: machine.ReadView})
+	return read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: rostertree.ReadMachineView})
 }
 
 // CapacityPlan prints the plan for one machine.toml profile over the
@@ -41,8 +42,8 @@ func CapacityPlan(d paths.Dirs, file, profile string, asJSON bool) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the plan reads: %v", err))
 	}
-	cfg.Observe, cfg.Projects = observe.Port{}, func() ([]registry.Project, error) {
-		return []registry.Project{{Name: f.Project, File: f.Path(), Status: registry.OK, Formation: f}}, nil
+	cfg.Observe, cfg.Projects = observe.Port{}, func() ([]projectscope.Project, error) {
+		return []projectscope.Project{{Name: f.Project, File: f.Path(), Status: projectscope.OK, Formation: f}}, nil
 	}
 	c, err := read.New(cfg).Capacity(rootCtx(), profile)
 	switch {

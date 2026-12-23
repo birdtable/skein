@@ -3,8 +3,8 @@ package plan
 import (
 	"time"
 
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 

@@ -11,8 +11,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/facts/configrecord"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -31,7 +32,7 @@ func (r *Recorder) WithRoster(g spec.Git, roster string) *Recorder {
 // RosterPaths are the roster's files, by their paths under the roster
 // file's folder: the roster file itself, skein.md, kinds/ and agents/.
 func RosterPaths(roster string) []string {
-	return []string{filepath.Base(roster), config.ProjectMD, config.KindsDir, config.AgentsDir}
+	return []string{filepath.Base(roster), rostertree.ProjectMD, formation.KindsDir, formation.AgentsDir}
 }
 
 // rosterCommit is the roster's commit, read at its first ask and kept for

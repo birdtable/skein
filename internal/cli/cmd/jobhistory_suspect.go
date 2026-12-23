@@ -8,17 +8,17 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/watch"
 )
 
 // jobRunFindings are the findings of the slots stalled and the runs the history
 // marked load-suspect, told to their agent and its lead.
-func jobRunFindings(ctx context.Context, d paths.Dirs, f *formation.Formation, c map[string]machine.Job, now time.Time) []watch.Finding {
+func jobRunFindings(ctx context.Context, d paths.Dirs, f *formation.Formation, c map[string]roster.Job, now time.Time) []watch.Finding {
 	return append(watch.SlotStallFindings(jobs.StalledRuns(d, f.Project, c, now), f.Agent), loadSuspectRuns(ctx, d, f, now)...)
 }
 

@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/domain/gate"
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // unseenShell is whether words, one simple command, is a shell that reads
@@ -79,7 +79,7 @@ func lookups(line string) map[string]int {
 // anyJob is the job a command that may run anything needs: of those that
 // name commands and do not except words, the one with the fewest slots,
 // the first by name on a tie.
-func anyJob(jobs map[string]machine.Job, names, words []string) (string, bool) {
+func anyJob(jobs map[string]roster.Job, names, words []string) (string, bool) {
 	got := ""
 	for _, n := range names {
 		if len(jobs[n].Commands) == 0 || excepted(jobs[n], words) || (got != "" && jobs[n].Slots >= jobs[got].Slots) {

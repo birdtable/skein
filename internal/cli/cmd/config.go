@@ -14,7 +14,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/app/startconfig"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -39,19 +41,19 @@ func configOut() io.Writer {
 
 // loadTree reads every config file of the project at file and of this
 // machine, under d, or says what is wrong with them, every line, and ends not ready.
-func loadTree(d paths.Dirs, file string) (*config.Tree, int) {
-	return treeBy(d, file, config.Load)
+func loadTree(d paths.Dirs, file string) (*roster.Tree, int) {
+	return treeBy(d, file, rostertree.Load)
 }
 
-// keptTree is loadTree's tree kept while its files stand (config.LoadKept),
+// keptTree is loadTree's tree kept while its files stand (rostertree.LoadKept),
 // shared with every command that opens the fleet after it: a command that
 // changes its tree takes loadTree's.
-func keptTree(d paths.Dirs, file string) (*config.Tree, int) {
-	return treeBy(d, file, config.LoadKept)
+func keptTree(d paths.Dirs, file string) (*roster.Tree, int) {
+	return treeBy(d, file, rostertree.LoadKept)
 }
 
 // treeBy is loadTree read through load.
-func treeBy(d paths.Dirs, file string, load func(config.Paths) (*config.Tree, error)) (*config.Tree, int) {
+func treeBy(d paths.Dirs, file string, load func(rostertree.Paths) (*roster.Tree, error)) (*roster.Tree, int) {
 	t, kind, err := treeOr(d, file, load)
 	if err != nil {
 		return nil, ending.As(kind, ui.Die("%s", err))
@@ -61,12 +63,12 @@ func treeBy(d paths.Dirs, file string, load func(config.Paths) (*config.Tree, er
 
 // treeOr is treeBy saying nothing: a failure is its words, as an error, and
 // the ending it takes.
-func treeOr(d paths.Dirs, file string, load func(config.Paths) (*config.Tree, error)) (*config.Tree, string, error) {
+func treeOr(d paths.Dirs, file string, load func(rostertree.Paths) (*roster.Tree, error)) (*roster.Tree, string, error) {
 	mp, err := machine.ConfigPath(d)
 	if err != nil {
 		return nil, ending.Failed, fmt.Errorf("could not tell where machine.toml is: %w", err)
 	}
-	t, err := load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	t, err := load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil {
 		return nil, ending.NotReady, errors.New(loadMessage(d, err))
 	}
@@ -101,7 +103,7 @@ func ConfigShow(d paths.Dirs, o ConfigOptions) int {
 	if by != "" {
 		// a command chose its home: show that, not the roster's pin
 		e.Account = by
-		e.Sources[accountKey] = []config.Source{{File: "the command"}}
+		e.Sources[accountKey] = []roster.Source{{File: "the command"}}
 	}
 	var at *account.Place
 	if found, _, _, err := machineHomes(d); err == nil {
@@ -138,7 +140,7 @@ func runsRow(f *formation.Formation, team string) [2]string {
 // where the agent's run logs are when runs is set, then the keys no level
 // set, in one line. at is where a start runs, shown as the account row
 // whether or not a level set it; nil leaves it out.
-func Show(e config.Effective, runs [2]string, at *account.Place) string {
+func Show(e roster.Effective, runs [2]string, at *account.Place) string {
 	var b strings.Builder
 	who := e.Agent
 	if who == "" {
@@ -149,7 +151,7 @@ func Show(e config.Effective, runs [2]string, at *account.Place) string {
 		b.WriteString(strings.TrimRight(fmt.Sprintf("  %-16s %-34s %s", k, v, from), " ") + "\n")
 	}
 	row("fleet", e.Project, formation.FileName)
-	for _, f := range config.Fields(e) {
+	for _, f := range roster.Fields(e) {
 		if f.Name == accountKey && at != nil {
 			accountRow(row, e, *at)
 			continue
@@ -177,7 +179,7 @@ func Show(e config.Effective, runs [2]string, at *account.Place) string {
 	if runs[0] != "" {
 		row("run logs", runs[0], runs[1])
 	}
-	u := config.Unset(e)
+	u := roster.Unset(e)
 	if at != nil {
 		u = slices.DeleteFunc(u, func(k string) bool { return k == accountKey })
 	}
@@ -196,7 +198,7 @@ func Show(e config.Effective, runs [2]string, at *account.Place) string {
 // accountRow is the account row: the pin, or auto, then the home it picks
 // and that home's account, "auto → default (account-3)", from the file
 // that set it, or cswap when the account is its active one.
-func accountRow(row func(k, v, from string), e config.Effective, at account.Place) {
+func accountRow(row func(k, v, from string), e roster.Effective, at account.Place) {
 	pin := e.Account
 	if pin == "" {
 		pin = account.Auto
@@ -232,7 +234,7 @@ type DiffReport struct {
 	Agent   string          `json:"agent"`
 	Started string          `json:"started"`
 	Now     string          `json:"now"`
-	Changes []config.Change `json:"changes"`
+	Changes []roster.Change `json:"changes"`
 	// Unread is why there is nothing to compare against, ending failed:
 	// started is then "" and changes empty, never a diff against nothing.
 	Unread string `json:"unread,omitempty"`
@@ -255,17 +257,17 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 		return ending.As(ending.Usage, ui.Die("%s is a kind: diff an instance by the name run gave it", o.Agent))
 	}
 	ui.Fleet.Store(t.Formation.Project)
-	was, err := config.Started(rootCtx(), d, t.Formation.Project, o.Agent)
+	was, err := startconfig.Started(rootCtx(), d, t.Formation.Project, o.Agent)
 	if err != nil {
-		ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()}})
+		ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []roster.Change{}, Unread: err.Error()}})
 	}
-	if errors.Is(err, config.ErrNotStarted) {
+	if errors.Is(err, startconfig.ErrNotStarted) {
 		return ending.As(ending.Failed, ui.Die("%s: config %s now, and %v", o.Agent, now.Hash, err))
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the config %s started with: %v", o.Agent, err))
 	}
-	changes := config.Diff(was, now)
+	changes := roster.Diff(was, now)
 	if by := commandAccount(d, t.Formation.Project, o.Agent); by != "" {
 		for i, c := range changes {
 			if c.Field == accountKey {
@@ -274,7 +276,7 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 			}
 		}
 	}
-	ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]config.Change{}, changes...)}})
+	ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]roster.Change{}, changes...)}})
 	_, _ = io.WriteString(configOut(), diffText(o.Agent, was.Hash, now.Hash, changes)) //nolint:errcheck // a stdout that fails has no one to tell
 	if len(changes) > 0 {
 		ui.AddOutcome(o.Agent, ui.ResultDiffers, "")
@@ -284,7 +286,7 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 	return 0
 }
 
-func diffText(agent, was, now string, changes []config.Change) string {
+func diffText(agent, was, now string, changes []roster.Change) string {
 	if len(changes) == 0 {
 		return fmt.Sprintf("%s  config %s, as it started\n", agent, now)
 	}

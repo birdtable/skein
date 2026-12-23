@@ -147,6 +147,12 @@
 1 internal/app/observe/filetime_test.go
 4 internal/app/outchain/outchain_test.go
 1 internal/app/prune/weights_test.go
+1 internal/app/rostertree/anchor_test.go
+3 internal/app/rostertree/config_test.go
+2 internal/app/rostertree/phases_test.go
+2 internal/app/rostertree/repos_test.go
+2 internal/app/rostertree/setup_test.go
+1 internal/app/runlogs/runlogs_test.go
 1 internal/app/usage/usage_test.go
 2 internal/app/warm/warm_test.go
 6 internal/cli/cmd/adopt_test.go
@@ -214,7 +220,6 @@
 13 internal/cli/cmd/watchhost_test.go
 2 internal/cli/cmd/withyou_test.go
 8 internal/cli/cmd/workspace_test.go
-3 internal/config/config_test.go
 3 internal/domain/attribution/internal/cause/cli_test.go
 1 internal/domain/brief/contract_test.go
 6 internal/domain/brief/dropped_test.go
@@ -231,6 +236,10 @@
 1 internal/domain/roster/internal/check/denyglob/denyglob_test.go
 1 internal/domain/roster/internal/check/location/location_test.go
 1 internal/domain/roster/internal/resolve/grant/grant_test.go
+1 internal/domain/roster/machine_backup_test.go
+2 internal/domain/roster/machine_build_test.go
+1 internal/domain/roster/machine_jobenv_test.go
+3 internal/domain/roster/machine_test.go
 4 internal/domain/roster/roster_test.go
 2 internal/domain/roster/skills_test.go
 1 internal/domain/state/match_test.go
@@ -252,14 +261,10 @@
 2 internal/facts/ledger/withyou_test.go
 1 internal/facts/roster/read/companions_test.go
 1 internal/facts/roster/read/fuzz/block_fuzz_test.go
-10 internal/facts/roster/read/machine_test.go
+6 internal/facts/roster/read/machine_test.go
 1 internal/facts/roster/read/project_fuzz_test.go
 1 internal/facts/runlog/append_test.go
 3 internal/facts/warmed/warmed_test.go
-1 internal/formation/anchor_test.go
-2 internal/formation/phases_test.go
-2 internal/formation/repos_test.go
-2 internal/formation/setup_test.go
 7 internal/hook/bashdir_test.go
 1 internal/hook/brief_test.go
 1 internal/hook/events_test.go
@@ -307,10 +312,7 @@
 3 internal/kernel/spec/slots_sat_test.go
 2 internal/kernel/spec/umask_test.go
 5 internal/kernel/workspace/names_test.go
-1 internal/machine/backup_test.go
 5 internal/machine/install_test.go
-1 internal/machine/jobenv_test.go
-5 internal/machine/machine_test.go
 1 internal/plan/hooknotice_test.go
 1 internal/plan/watch_print_test.go
 1 internal/plan/worktree_test.go
@@ -465,6 +467,7 @@
 5 internal/tooling/repo/listener_test.go
 2 internal/tooling/repo/oneworker_test.go
 2 internal/tooling/repo/oscode_test.go
+2 internal/tooling/repo/readonce_test.go
 4 internal/tooling/repo/release_stage_test.go
 1 internal/tooling/repo/release_test.go
 6 internal/tooling/repo/releasearchive_test.go

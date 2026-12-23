@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -24,7 +24,7 @@ func fullAutoSend(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f, err := formation.Parse(roster, []byte(body))
+	f, err := rostertree.ParseRoster(roster, []byte(body))
 	if err != nil {
 		t.Fatal(err)
 	}

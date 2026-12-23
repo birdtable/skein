@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/prune"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -74,7 +74,7 @@ func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runne
 // through weigh.
 func rosterPrune(dirs paths.Dirs, weigh prune.Weigher) func(context.Context, string) ([]prune.Item, error) {
 	return func(ctx context.Context, roster string) ([]prune.Item, error) {
-		t, _, err := treeOr(dirs, roster, config.Load) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		t, _, err := treeOr(dirs, roster, rostertree.Load) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		if err != nil {
 			return nil, fmt.Errorf("its config did not load: %w", err)
 		}

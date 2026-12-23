@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
@@ -29,7 +29,7 @@ type guardWorld struct {
 
 func newGuardWorld(t *testing.T, agent, body string) *guardWorld {
 	t.Helper()
-	tr, err := config.Load(config.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
 	if err != nil {
 		t.Fatal(err)
 	}

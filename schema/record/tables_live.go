@@ -245,7 +245,7 @@ func init() {
 			{Name: "agent", Type: Text},
 			{Name: "kind", Type: Text, Check: "kind IN ('effective', 'version')", Note: "the effective config, or its configuration version"},
 			{Name: "key", Type: Text, Note: "the effective config's 12-hex hash, which SKEIN_CONFIG carries, or the version's 16-hex id"},
-			{Name: "body", Type: JSON, Note: "the config as internal/config or the version's record writes it"},
+			{Name: "body", Type: JSON, Note: "the config as domain/roster encodes it or the version's record writes it"},
 			{Name: "at", Type: Time, Note: "when a start last kept it"},
 		},
 	})

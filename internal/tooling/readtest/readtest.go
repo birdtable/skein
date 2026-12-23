@@ -24,12 +24,13 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/formation"
+
+	"github.com/birdtable/skein/internal/app/projectscope"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
-	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -106,9 +107,9 @@ func Git(_ context.Context, dir string) (gitread.State, error) {
 }
 
 // Machine is a 64 GB machine of 10 cores with no swap in use.
-func Machine() machine.Info {
+func Machine() spec.MachineInfo {
 	var swap int64
-	return machine.Info{RAM: 64 << 30, Cores: 10, Swap: &swap, Pressure: "normal",
+	return spec.MachineInfo{RAM: 64 << 30, Cores: 10, Swap: &swap, Pressure: "normal",
 		Unread: []string{"memory in use: macOS gives it only through the Mach host calls"}}
 }
 
@@ -123,17 +124,17 @@ func Phase(_ context.Context, f *formation.Formation) spec.PhaseSight {
 
 // Projects are acme and tidy, both read, and a registered project whose
 // file is gone.
-func Projects() ([]registry.Project, error) {
-	var out []registry.Project
+func Projects() ([]projectscope.Project, error) {
+	var out []projectscope.Project
 	for _, name := range []string{"acme", "tidy"} {
 		file := filepath.Join(Root(), name, "skein.toml")
 		f, err := load(file)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, registry.Project{Name: name, File: file, Status: registry.OK, Formation: f})
+		out = append(out, projectscope.Project{Name: name, File: file, Status: projectscope.OK, Formation: f})
 	}
-	out = append(out, registry.Project{Name: "gone", File: "/nowhere/skein.toml", Status: registry.Missing,
+	out = append(out, projectscope.Project{Name: "gone", File: "/nowhere/skein.toml", Status: projectscope.Missing,
 		Err: errors.New("/nowhere/skein.toml is not there any more")})
 	return out, nil
 }
@@ -143,14 +144,14 @@ func Projects() ([]registry.Project, error) {
 func load(file string) (*formation.Formation, error) {
 	home := Home()
 	if home == writtenHome {
-		return formation.Load(paths.Dirs{}, file)
+		return rostertree.LoadRoster(paths.Dirs{}, file)
 	}
 	b, err := os.ReadFile(file) //nolint:gosec // a fixture
 	if err != nil {
 		return nil, err
 	}
 	// A literal string: a backslash in it is the path's own.
-	return formation.Parse(file, []byte(strings.Replace(string(b), `"`+writtenHome+`"`, "'"+home+"'", 1)))
+	return rostertree.ParseRoster(file, []byte(strings.Replace(string(b), `"`+writtenHome+`"`, "'"+home+"'", 1)))
 }
 
 // writtenCwd is a session record's folder under writtenHome.
@@ -221,7 +222,7 @@ func Config(t testing.TB) read.Config {
 		Observe:      observe.Port{},
 		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
 		MachineFile:  filepath.Join(root, "machine.toml"),
-		MachineView:  machine.ReadView,
+		MachineView:  rostertree.ReadMachineView,
 		Projects:     Projects,
 		Now:          func() time.Time { return Now },
 		Procs:        func() (proc.Table, error) { return Table(), nil },

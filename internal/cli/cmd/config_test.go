@@ -8,9 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/app/startconfig"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/fixtures"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -40,10 +43,7 @@ func golden(t *testing.T, name, got string) {
 // the example config tree, with its machine.toml as this machine's.
 func acmeTree(t *testing.T) string {
 	t.Helper()
-	xdg, err := filepath.Abs("../../config/testdata/xdg")
-	if err != nil {
-		t.Fatal(err)
-	}
+	xdg := fixtures.ConfigHome()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t))                    // where Windows has them
@@ -52,7 +52,7 @@ func acmeTree(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	return "../../config/testdata/acme/skein.toml"
+	return fixtures.Roster("acme")
 }
 
 // config show, held by golden files: an agent, an instance of a kind, and
@@ -98,12 +98,12 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != ending.Code(ending.Failed) {
 		t.Fatalf("before a start: exit %d:\n%s", code, out)
 	}
-	tr, err := config.Load(config.Paths{Roster: roster})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: roster})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e, _ := tr.Resolve("builder")
-	if err := config.Record(t.Context(), envDirs(t), e); err != nil {
+	if err := startconfig.Record(t.Context(), envDirs(t), e); err != nil {
 		t.Fatal(err)
 	}
 	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != 0 || !strings.Contains(out, "as it started") {
@@ -197,7 +197,7 @@ func TestGoldenAddGrowsASoloProjectWithoutChangingIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	hash := func() string {
-		tr, err := config.Load(config.Paths{Roster: roster})
+		tr, err := rostertree.Load(rostertree.Paths{Roster: roster})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -250,7 +250,7 @@ func TestAddLeavesAnOldRostersRolesAlone(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	dir := t.TempDir()
-	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
+	b, _ := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	roster := filepath.Join(dir, "skein.toml")
 	if err := os.WriteFile(roster, b, 0o600); err != nil {
 		t.Fatal(err)
@@ -270,17 +270,17 @@ func TestAddLeavesAnOldRostersRolesAlone(t *testing.T) {
 // restart to apply a value the next start reads anyway.
 func TestResumeMaxTakesTheNextStart(t *testing.T) {
 	t.Parallel()
-	e := config.Effective{Agent: "hub", Kind: "lead", Hash: "abc", ResumeMax: 100_000, Sources: map[string][]config.Source{}}
+	e := domainroster.Effective{Agent: "hub", Kind: "lead", Hash: "abc", ResumeMax: 100_000, Sources: map[string][]domainroster.Source{}}
 	if got := Show(e, [2]string{}, nil); strings.Contains(got, "nothing acts on it") {
 		t.Errorf("config show:\n%s", got)
 	}
 	was := e
 	was.ResumeMax = 0
-	ch := config.Diff(was, e)
-	if len(ch) != 1 || ch[0].Field != "resume_max" || ch[0].Applies != config.NextStart {
+	ch := domainroster.Diff(was, e)
+	if len(ch) != 1 || ch[0].Field != "resume_max" || ch[0].Applies != domainroster.NextStart {
 		t.Errorf("config diff: %+v", ch)
 	}
-	if got := worst(ch); got != config.NextCompaction {
+	if got := worst(ch); got != domainroster.NextCompaction {
 		t.Errorf("a resume_max change takes %q, and team restarts for it", got)
 	}
 }

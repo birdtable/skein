@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -261,7 +261,7 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 // rules hold their 0.6 names as the runtime matches them, so where none does,
 // each written one is read again under those names as the gate's matcher, whose
 // globs stay within one word, needs them.
-func deniedBy(rules []config.DenyRule, words []string) (config.DenyRule, bool) {
+func deniedBy(rules []roster.DenyRule, words []string) (roster.DenyRule, bool) {
 	for _, r := range rules {
 		if pat, ok := gate.RulePattern(r.Rule); ok && gate.Match(prefixed(pat), words) {
 			return r, true
@@ -279,7 +279,7 @@ func deniedBy(rules []config.DenyRule, words []string) (config.DenyRule, bool) {
 			}
 		}
 	}
-	return config.DenyRule{}, false
+	return roster.DenyRule{}, false
 }
 
 // prefixed is a deny rule's pattern as the gate's matcher takes it. The

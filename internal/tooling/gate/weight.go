@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
@@ -74,44 +76,44 @@ func readWeight(getenv func(string) string, ms []gatefile.Member) weight {
 // pushSetting is the [push] a branch push reads and where it came from:
 // SKEIN_PUSH_GATE's gate with machine.toml's hosted beside it, or
 // machine.toml's own, or none.
-func pushSetting(getenv func(string) string) (machine.Push, string, error) {
-	env, err := machine.ParsePushGate(getenv(pushGateVar))
+func pushSetting(getenv func(string) string) (roster.Push, string, error) {
+	env, err := roster.ParsePushGate(getenv(pushGateVar))
 	if err != nil {
-		return machine.Push{}, "", fmt.Errorf("%s: %w", pushGateVar, err)
+		return roster.Push{}, "", fmt.Errorf("%s: %w", pushGateVar, err)
 	}
 	p, err := machinePush(getenv)
 	switch {
 	case env != "" && err == nil:
-		if env != machine.PushLight {
+		if env != roster.PushLight {
 			p.Hosted = nil
 		}
 		p.Gate = env
 		return p, pushGateVar + "=" + env, nil
 	case env != "":
-		return machine.Push{Gate: env}, pushGateVar + "=" + env, nil
+		return roster.Push{Gate: env}, pushGateVar + "=" + env, nil
 	case err != nil:
-		return machine.Push{}, "", err
+		return roster.Push{}, "", err
 	}
 	return p, "machine.toml's push.gate", nil
 }
 
 // machinePush is machine.toml's [push], the zero Push where there is no
 // machine.toml.
-func machinePush(getenv func(string) string) (machine.Push, error) {
+func machinePush(getenv func(string) string) (roster.Push, error) {
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {
-		return machine.Push{}, fmt.Errorf("skein's folders: %w", err)
+		return roster.Push{}, fmt.Errorf("skein's folders: %w", err)
 	}
 	path, err := machine.ConfigPath(d)
 	if err != nil {
-		return machine.Push{}, err
+		return roster.Push{}, err
 	}
-	c, err := machine.ReadConfig(path)
+	c, err := rostertree.ReadMachine(path)
 	if errors.Is(err, machine.ErrNoConfig) {
-		return machine.Push{}, nil
+		return roster.Push{}, nil
 	}
 	if err != nil {
-		return machine.Push{}, err
+		return roster.Push{}, err
 	}
 	return c.Push, nil
 }

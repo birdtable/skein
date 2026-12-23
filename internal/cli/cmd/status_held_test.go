@@ -48,7 +48,7 @@ func TestStatusNamesARunningAgentsHeldNotes(t *testing.T) {
 	}
 
 	out, _ := capture(t, func() int {
-		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+		return Status(envDirs(t), StatusOptions{File: "../../app/rostertree/testdata/acme.toml", JSON: true})
 	})
 	var r StatusReport
 	if err := json.Unmarshal([]byte(out), &r); err != nil {

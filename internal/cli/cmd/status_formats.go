@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -24,7 +24,7 @@ func checkFormat(name string) string {
 		return ""
 	}
 	msg := fmt.Sprintf("--format %q is not one status prints: %s", name, strings.Join(Formats(), ", "))
-	if s := config.Nearest(name, Formats()); s != "" {
+	if s := nearest.Name(name, Formats()); s != "" {
 		msg += ". Did you mean " + s + "?"
 	}
 	return msg

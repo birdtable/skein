@@ -4,13 +4,25 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/roster/read"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 // roster is a project's states as skein.toml writes them under the name
 // the roster moves to, [states.<name>], each the same table its
 // [phases.<name>] held.
-const roster = `[states.paused]
+const roster = `fleet = "acme"
+skein = "0.1"
+launcher = "tmux"
+cap = 2
+
+[phase]
+repo = "acme/hq"
+file = "phase.json"
+
+[agents]
+hub = { kind = "lead", repo = "acme/hq" }
+
+[states.paused]
 roles = ["lead"]
 repos = ["acme/hq"]
 
@@ -25,18 +37,18 @@ unattended = true
 ask = ["hub", "lead"]
 `
 
-// states are the roster's [states.<name>] as the reader reads them, each
+// states are the roster's [states.<name>] as its loader reads them, each
 // the live state with the decision its phase file cites.
 func states(t *testing.T) map[string]State {
 	t.Helper()
-	got, finds, err := read.States("skein.toml", []byte(roster))
-	if err != nil || len(finds) > 0 {
-		t.Fatalf("%v %v", finds, err)
+	got, err := rostertree.ParseRoster("skein.toml", []byte(roster))
+	if err != nil {
+		t.Fatal(err)
 	}
 	decisions := map[string]string{"paused": "AC-12", "building": "AC-11", "night": "AC-14"}
 	out := map[string]State{}
-	for _, s := range got {
-		out[s.Name] = State{Name: s.Name, Decision: decisions[s.Name], Known: true, Roles: s.Roles, Repos: s.Repos, Unattended: s.Unattended, Ask: s.Ask}
+	for name, s := range got.States {
+		out[name] = State{Name: name, Decision: decisions[name], Known: true, Roles: s.Roles, Repos: s.Repos, Unattended: s.Unattended, Ask: s.Ask}
 	}
 	return out
 }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"os"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -27,7 +27,7 @@ func (sr statusRead) sessionWarnings(ctx context.Context, file string) []string 
 	if err != nil {
 		return nil
 	}
-	t, err := config.LoadKept(config.Paths{Roster: file, Machine: mp, Dirs: sr.dirs})
+	t, err := rostertree.LoadKept(rostertree.Paths{Roster: file, Machine: mp, Dirs: sr.dirs})
 	if err != nil {
 		return nil
 	}
@@ -67,7 +67,7 @@ func stopHolds(ctx context.Context, d paths.Dirs, project string) map[string]boo
 func contextLimits(d paths.Dirs, f *formation.Formation) map[string]statusread.ContextLimit {
 	out := map[string]statusread.ContextLimit{}
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
-	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
+	t, err := rostertree.LoadKept(rostertree.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
 	for _, a := range f.Agents {
 		out[a.Name] = statusread.ContextLimit{Tokens: a.Context}
 		if err != nil {
