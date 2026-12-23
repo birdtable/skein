@@ -132,6 +132,7 @@ internal/surfaces/cli/root/root.go import-signal 1 - proc.StopContext takes its 
 internal/tooling/acceptance/enginetest/enginetest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/acceptance/journey/journey.go env-HOME 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/acceptance/journey/journey.go env-XDG 4 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/tooling/clitest/clitest.go env-APPDATA 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go env-HOME 5 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go env-XDG 12 - go-testkit gives a child an environment with a short runtime folder of the test's own

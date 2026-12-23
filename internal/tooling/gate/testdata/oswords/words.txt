@@ -47,6 +47,22 @@ var v = "PowerShell"
 package p
 
 var v = "LOCALAPPDATA"
+-- p/a.go | env-LOCALAPPDATA | one of Windows's, in any case
+package p
+
+var v = "LocalAppData"
+-- p/a.go | env-windir | Windows's own folder's other name
+package p
+
+var v = "%WinDir%"
+-- p/a.go | env-ProgramFiles | Windows's programs
+package p
+
+var v = "PROGRAMFILES="
+-- p/a.go | - | one of Unix's, in another case
+package p
+
+var v = "home"
 -- p/a.go | env-XDG | a variable with its value
 package p
 

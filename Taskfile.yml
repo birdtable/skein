@@ -551,10 +551,11 @@ tasks:
         vars:
           ID: os-words
           CMD: >-
-            d={{.OUT}}/os-words-base; rm -rf "$d"; mkdir -p "$d/gate";
-            l=$(git ls-tree --name-only {{.FORK}} gate/os-words.txt gate/os-list.txt gate/os-list-tests.txt) || exit 1;
-            for f in $l; do git show {{.FORK}}:"$f" > "$d/$f" || exit 1; done;
-            git ls-files '*.go' | {{.GATE}} oswords "$d"
+            l=$(git ls-tree --name-only {{.FORK}} gate/) || exit 1;
+            for f in os-words os-list os-list-tests; do : > {{.OUT}}/base-$f.txt;
+            case "$l" in *"gate/$f.txt"*) git show {{.FORK}}:"gate/$f.txt" > {{.OUT}}/base-$f.txt || exit 1;; esac; done;
+            git diff -M -l0 --diff-filter=AR --name-status {{.FORK}} -- '*.go' > {{.OUT}}/base-os-changes.txt || exit 1;
+            git ls-files '*.go' | {{.GATE}} oswords {{.OUT}}
   budget-rise:
     desc: A limit in gate/budgets.yaml that rose carries its reason in the change file
     vars:

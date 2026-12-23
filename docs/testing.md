@@ -245,10 +245,11 @@ is not a hit, and a word split over a `+` is read whole, through constants too. 
 A count is exact. Above it is red, naming the line and what to use. Below it is red until you lower
 the row. Both lists are also held to the ones at the fork point, so a branch can't add a row for
 itself. These may still bring one:
-- **A new word in the table** brings the rows for what is there today.
-- **A file that moved** takes its rows along, never more than it had. The old path must be gone.
-- **A file that was split** shares its count with the new file in the same folder. The two together may not rise.
-- **A new test file** is allowed none, except for a word the table lists as waiting, today XDG's variables.
+- **A new word in the table** brings the rows for what is there today. It frees no other count.
+- **A file that moved**, as git reads a move, takes its rows along, never more than it had.
+- **A file that was split** shares its count with the new file, in its folder or below it. The two together may not rise.
+- **A new test file** is allowed none, except for a word the table lists as waiting, today XDG's variables. Another
+  test that went or fell gives it nothing.
 
 Two rows of the table are for tests alone:
 - **HOME set without USERPROFILE.** Windows reads the second. `isolate.Home(t, dir)` sets both.

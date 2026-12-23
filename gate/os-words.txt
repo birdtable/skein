@@ -6,18 +6,20 @@
 #          first      the whole string, or a command's first word, as spelled, with .exe or not
 #          first-any  the same in any case
 #          env        a variable's name: whole, before an =, as $NAME, ${NAME} or %NAME%
+#          env-any    the same in any case, as Windows reads its own
 #          envs       the same for every variable the word starts
 #          suffix     the end of a string, in any case
 #          text       the word is a pattern of its own
 #          file, build   the file's name, and its //go:build line's tags, by a pattern
 #          name, selector, import, mode, octal   the code itself, never a string
-#          compared   a path separator held against a fixed one: the system's name under another. One
-#                     that splits, joins or trims a path is no hit
+#          compared   a separator of paths, or of a list of them, held against a fixed one: the
+#                     system's name under another. One that splits, joins or trims a path is no hit
 #          id   no hit: a new test file may be listed with that id's hits, until the row goes
 #          home, slash   a test's own faults: HOME set alone, a path compared with one written with /
 #   home   the packages a value belongs to, where naming it is no hit; - for none
 #   instead  the call that answers it, printed when a file is refused
-# A hit is a row of gate/os-list.txt or it is red. This table grows; that list only falls.
+# A hit is a row of gate/os-list.txt or it is red. This table grows; that list only falls. A match
+# that comes to read more takes a new name, so what it newly finds is a new word's.
 path-etc | path | /etc | rooted | - | Unix's settings, macOS's in part, none on Windows | go-files appdirs.System for a machine-wide folder; go-proc service for the login service's state
 path-proc | path | /proc | rooted | - | Linux's process files | go-proc proc, kernel, load and memory
 path-sys | path | /sys | rooted | - | Linux's device files | go-proc load and memory
@@ -75,21 +77,21 @@ prog-brew | program | brew | first | - | macOS's packages | no call: words for a
 prog-apt | program | apt | first | - | Debian's packages | no call: words for a person, with a row
 prog-apt-get | program | apt-get | first | - | Debian's packages | no call: words for a person, with a row
 env-HOME | environment | HOME | env | - | the person's home on Unix; Windows reads USERPROFILE | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
-env-USERPROFILE | environment | USERPROFILE | env | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
-env-HOMEDRIVE | environment | HOMEDRIVE | env | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
-env-HOMEPATH | environment | HOMEPATH | env | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
-env-APPDATA | environment | APPDATA | env | - | Windows's folders | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
-env-LOCALAPPDATA | environment | LOCALAPPDATA | env | - | Windows's folders | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
-env-PROGRAMDATA | environment | PROGRAMDATA | env | - | Windows's machine-wide folder | go-files appdirs.System; go-proc proc.SystemEnv for a child
+env-USERPROFILE | environment | USERPROFILE | env-any | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-HOMEDRIVE | environment | HOMEDRIVE | env-any | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-HOMEPATH | environment | HOMEPATH | env-any | - | the person's home on Windows | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-APPDATA | environment | APPDATA | env-any | - | Windows's folders | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-LOCALAPPDATA | environment | LOCALAPPDATA | env-any | - | Windows's folders | go-proc proc.HomeEnv for a child, testkit.Isolate for a test, go-files appdirs for this process
+env-PROGRAMDATA | environment | PROGRAMDATA | env-any | - | Windows's machine-wide folder | go-files appdirs.System; go-proc proc.SystemEnv for a child
 env-TMPDIR | environment | TMPDIR | env | - | Unix's temp folder | go-proc proc.TempEnv for a child, os.TempDir for this process
 env-TEMP | environment | TEMP | env | - | Windows's temp folder | go-proc proc.TempEnv for a child, os.TempDir for this process
 env-TMP | environment | TMP | env | - | Windows's temp folder | go-proc proc.TempEnv for a child, os.TempDir for this process
-env-PATHEXT | environment | PATHEXT | env | - | Windows's program endings | go-proc proc.OnPath
+env-PATHEXT | environment | PATHEXT | env-any | - | Windows's program endings | go-proc proc.OnPath
 env-SHELL | environment | SHELL | env | - | the person's shell on Unix | go-shell
-env-SystemRoot | environment | SystemRoot | env | - | Windows's own folder | go-proc proc.SystemEnv
-env-SYSTEMROOT | environment | SYSTEMROOT | env | - | Windows's own folder | go-proc proc.SystemEnv
-env-ComSpec | environment | ComSpec | env | - | Windows's shell | go-shell
-env-COMSPEC | environment | COMSPEC | env | - | Windows's shell | go-shell
+env-SystemRoot | environment | SystemRoot | env-any | - | Windows's own folder | go-proc proc.SystemEnv
+env-windir | environment | windir | env-any | - | Windows's own folder | go-proc proc.SystemEnv
+env-ProgramFiles | environment | ProgramFiles | env-any | - | Windows's programs | go-files appdirs.System; go-proc proc.OnPath for a program
+env-ComSpec | environment | ComSpec | env-any | - | Windows's shell | go-shell
 env-DBUS_SESSION_BUS_ADDRESS | environment | DBUS_SESSION_BUS_ADDRESS | env | - | Linux's session bus | go-proc service
 env-DISPLAY | environment | DISPLAY | env | - | X's screen | a call of go-proc's
 env-WAYLAND_DISPLAY | environment | WAYLAND_DISPLAY | env | - | Wayland's screen | a call of go-proc's

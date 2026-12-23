@@ -154,3 +154,39 @@ import (
 )
 
 func f(sep rune) bool { return sep == '/' }
+-- p/a.go | code-separator | a list's, compared with a fixed one
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var v = os.PathListSeparator == ';'
+-- p/a.go | - | given to another package's function, with one of this package's name
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func f(p string) []string { return strings.Split(p, string(filepath.Separator)) }
+
+func Split(p, by string) bool { return by == "/" }
+-- p/a.go | code-separator | given to a method
+package p
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type t struct{}
+
+func f(x t) bool { return x.g(filepath.Separator) }
+
+func (t) g(sep rune) bool { return sep == '/' }

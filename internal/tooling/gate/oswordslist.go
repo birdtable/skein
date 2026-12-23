@@ -83,11 +83,11 @@ type osGate struct {
 	tests  []osRow // the second's
 }
 
-// readOSGate reads the three files' text.
-func readOSGate(table, list, tests []byte) (osGate, error) {
+// readOSGate reads the three files' text, at the merge base or at HEAD (osTable).
+func readOSGate(table, list, tests []byte, base bool) (osGate, error) {
 	var g osGate
 	var err error
-	if g.table, err = osTable(table); err != nil {
+	if g.table, err = osTable(table, base); err != nil {
 		return g, fmt.Errorf("the table: %w", err)
 	}
 	if g.rows, err = osRows(list); err != nil {
@@ -165,67 +165,114 @@ func (g osGate) problems(found map[osKey][]osHit) []string {
 	return out
 }
 
-// rises is each row of g that base, the lists at the merge base, does not cover: a new one, or a
-// count that grew. found is the tree's hits, and files its Go files. Four things may still bring a
-// row:
+// rises is each row of g the lists at the merge base, base, do not cover: a new one, or a count that
+// grew. counted is the tree's hits by base's own table, so a word new to the table brings its rows
+// and frees no other count; a file git reads as added is read by today's, found. Three things may
+// still bring a row:
 //
-//   - a word that is new to the table, or that looks for more than it did, and then the tests' counts;
-//   - a file that moved: a path with no row before takes those of files that are gone from the tree;
-//   - a file that was split: it takes what a file of its folder lost, so the two together never rise;
-//   - a new test file whose every hit is a word the table lets wait (match id).
-func (g osGate) rises(base osGate, found map[osKey][]osHit, files []string) []string {
-	was, grew, waits := map[string]osWord{}, map[string]bool{}, map[string]bool{}
-	for _, w := range base.table {
-		was[w.id] = w
-	}
+//   - a file that moved takes the rows it had, never more;
+//   - an added file split off another takes what that one file lost of each word, in its folder or
+//     below it. A test file's words are not told apart, so an added one takes none;
+//   - an added test file whose every hit is a word the table lets wait (match id).
+func (g osGate) rises(base osGate, found, counted map[osKey][]osHit, git osChanges) []string {
+	waits := map[string]bool{}
 	for _, w := range g.table {
-		if b := was[w.id]; b.word != w.word || b.match != w.match || !slices.Equal(b.home, w.home) {
-			grew[w.id], grew[""] = true, true
-		}
 		if w.match == "id" {
 			waits[w.word] = true
 		}
 	}
-	tree, now := map[string]bool{}, map[osKey]int{}
-	for _, f := range files {
-		tree[f] = true
+	held, lost := map[osKey]int{}, map[osKey]int{}
+	for _, r := range base.tests {
+		held[r.key] = r.count
 	}
-	rows := slices.Concat(g.rows, g.tests)
-	for _, r := range rows {
-		now[r.key] = r.count
+	for _, r := range base.rows {
+		held[r.key], lost[r.key] = r.count, r.count-len(counted[r.key])
 	}
-	held, before := map[osKey]int{}, map[string]bool{}
-	gone, lost := map[string]int{}, map[osKey]int{} // by word; by folder and word
-	for _, r := range slices.Concat(base.rows, base.tests) {
-		held[r.key], before[r.key.file] = r.count, true
-		if !tree[r.key.file] {
-			gone[r.key.id] += r.count
-		} else if fell := r.count - now[r.key]; fell > 0 {
-			lost[osKey{path.Dir(r.key.file), r.key.id}] += fell
+	for _, from := range git.moved { // its rows are the new path's
+		maps.DeleteFunc(lost, func(k osKey, _ int) bool { return k.file == from })
+	}
+	over := map[string]map[osKey]int{} // by file, what each of its rows is above the base's
+	for _, r := range slices.Concat(g.rows, g.tests) {
+		n, was := len(counted[r.key]), held[r.key]
+		if git.added[r.key.file] {
+			n = len(found[r.key])
+		} else if from := git.moved[r.key.file]; from != "" {
+			was = held[osKey{from, r.key.id}]
+		}
+		if n > was {
+			if over[r.key.file] == nil {
+				over[r.key.file] = map[osKey]int{}
+			}
+			over[r.key.file][r.key] = n - was
 		}
 	}
 	var out []string
-	for _, r := range rows {
-		over := r.count - held[r.key]
-		if over <= 0 || grew[r.key.id] {
-			continue
-		}
-		if !before[r.key.file] {
-			from := osKey{path.Dir(r.key.file), r.key.id}
-			taken := min(over, gone[r.key.id])
-			gone[r.key.id] -= taken
-			split := min(over-taken, lost[from])
-			lost[from] -= split
-			if over -= taken + split; over == 0 {
-				continue
-			}
-			if r.key.id == "" && !slices.ContainsFunc(found[r.key], func(h osHit) bool { return !waits[h.id] }) {
+	for _, f := range slices.Sorted(maps.Keys(over)) {
+		if git.added[f] {
+			test := found[osKey{file: f}]
+			waiting := len(test) > 0 && !slices.ContainsFunc(test, func(h osHit) bool { return !waits[h.id] })
+			if waiting || splitOff(f, over[f], lost) {
 				continue
 			}
 		}
-		out = append(out, fmt.Sprintf("%s: its row says %d and the list at the merge base %d: the list only falls", r.key, r.count, held[r.key]))
+		for _, k := range sortedKeys(over[f]) {
+			out = append(out, fmt.Sprintf("%s: %d more than the list at the merge base allows: the list only falls", k, over[f][k]))
+		}
 	}
 	return out
+}
+
+// splitOff is whether one file of f's folder, or of one above it, lost all that f's rows are over,
+// each word its own, and takes it off what that file lost.
+func splitOff(f string, over, lost map[osKey]int) bool {
+	from := map[string]bool{}
+	for k, n := range lost {
+		if n > 0 && strings.HasPrefix(path.Dir(f)+"/", path.Dir(k.file)+"/") {
+			from[k.file] = true
+		}
+	}
+	for _, src := range slices.Sorted(maps.Keys(from)) {
+		all := true
+		for k, n := range over {
+			all = all && lost[osKey{src, k.id}] >= n
+		}
+		if all {
+			for k, n := range over {
+				lost[osKey{src, k.id}] -= n
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// osChanges is what git says of the tree's files since the merge base: the added ones, and each
+// that moved, its path before by its path now.
+type osChanges struct {
+	added map[string]bool
+	moved map[string]string
+}
+
+// osChanged reads git's name-status lines of the added and the moved, "A TAB <path>" and "R<how
+// alike> TAB <path before> TAB <path now>". A base with lists and no such file is an error, since a
+// new file would then read as an old one.
+func osChanged(file string) (osChanges, error) {
+	c := osChanges{map[string]bool{}, map[string]string{}}
+	b, err := readFile(file)
+	if err != nil {
+		return c, err
+	}
+	for l := range strings.Lines(string(b)) {
+		switch f := strings.Split(strings.TrimRight(l, "\r\n"), "\t"); {
+		case len(f) == 2 && f[0] == "A":
+			c.added[f[1]] = true
+		case len(f) == 3 && strings.HasPrefix(f[0], "R"):
+			c.moved[f[2]] = f[1]
+		default:
+			return c, fmt.Errorf("%s: %q is no added or moved file", file, l)
+		}
+	}
+	return c, nil
 }
 
 func (k osKey) String() string { return strings.TrimSpace(k.file + " " + k.id) }
@@ -260,27 +307,35 @@ func osPaths(in io.Reader) ([]string, error) {
 	return out, nil
 }
 
-// The files gate oswords reads, below the clone's folder and below the folder that holds them as
-// they were at the merge base.
+// The files gate oswords reads, below the clone's folder. The folder the member writes them to as
+// they were at the merge base holds each beside the others (osBase).
 const (
-	osTableFile = "gate/os-words.txt"
-	osListFile  = "gate/os-list.txt"
-	osTestsFile = "gate/os-list-tests.txt"
+	osTableFile   = "gate/os-words.txt"
+	osListFile    = "gate/os-list.txt"
+	osTestsFile   = "gate/os-list-tests.txt"
+	osChangesFile = "gate/os-changes.txt" // git's, in the base's folder alone
 )
 
-// osGateAt is the table and the lists below dir. A base whose table is missing or empty has none
+// osBase is where the merge base's folder dir holds the file named name.
+func osBase(dir, name string) string { return filepath.Join(dir, "base-"+path.Base(name)) }
+
+// osGateAt is the table and the lists below dir, the clone's folder or the base's. A base whose table is missing or empty has none
 // yet: has is false.
-func osGateAt(dir string) (g osGate, has bool, err error) {
+func osGateAt(dir string, base bool) (g osGate, has bool, err error) {
 	var text [3][]byte
 	for i, name := range []string{osTableFile, osListFile, osTestsFile} {
-		if text[i], err = readFile(filepath.Join(dir, filepath.FromSlash(name))); err != nil && !os.IsNotExist(err) {
+		at := filepath.Join(dir, filepath.FromSlash(name))
+		if base {
+			at = osBase(dir, name)
+		}
+		if text[i], err = readFile(at); err != nil && !os.IsNotExist(err) {
 			return g, false, err
 		}
 	}
 	if len(text[0]) == 0 {
 		return g, false, nil
 	}
-	g, err = readOSGate(text[0], text[1], text[2])
+	g, err = readOSGate(text[0], text[1], text[2], base)
 	return g, true, err
 }
 
@@ -290,7 +345,7 @@ func osGateAt(dir string) (g osGate, has bool, err error) {
 // writes the counts again, a row that has no words yet as one to be given some.
 func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 	fail := func(err error) int { e.f("oswords: %v\n", err); return 1 }
-	g, has, err := osGateAt(root)
+	g, has, err := osGateAt(root, false)
 	if err == nil && !has {
 		err = fmt.Errorf("%s is not there", osTableFile)
 	}
@@ -304,7 +359,8 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 	if len(files) == 0 {
 		return fail(fmt.Errorf("no Go file was handed in, so nothing was read"))
 	}
-	hits, err := osScan(g.table, files, func(p string) ([]byte, error) { return readFile(filepath.Join(root, filepath.FromSlash(p))) })
+	read := func(p string) ([]byte, error) { return readFile(filepath.Join(root, filepath.FromSlash(p))) }
+	hits, err := osScan(g.table, files, read)
 	if err != nil {
 		return fail(err)
 	}
@@ -326,13 +382,25 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 			bad = append(bad, r.key.String()+" has a row of 0 and the file is gone: take the row off")
 		}
 	}
-	was, has, err := osGateAt(base)
+	was, has, err := osGateAt(base, true)
 	if err != nil {
 		return fail(fmt.Errorf("at the merge base: %w", err))
 	}
 	held := "each held to the merge base"
 	if has {
-		bad = append(bad, g.rises(was, found, files)...)
+		changes, err := osChanged(osBase(base, osChangesFile))
+		if err != nil {
+			return fail(err)
+		}
+		counted := found
+		if !slices.EqualFunc(was.table, g.table, sameWord) {
+			old, err := osScan(was.table, files, read)
+			if err != nil {
+				return fail(err)
+			}
+			counted = osFound(old)
+		}
+		bad = append(bad, g.rises(was, found, counted, changes)...)
 	} else {
 		held = "the merge base has no list yet, so none is held to it"
 	}

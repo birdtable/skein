@@ -161,7 +161,7 @@
 10 internal/cli/cmd/config_test.go
 1 internal/cli/cmd/confine_test.go
 1 internal/cli/cmd/data_test.go
-7 internal/cli/cmd/dirs_test.go
+8 internal/cli/cmd/dirs_test.go
 4 internal/cli/cmd/doctor_engines_test.go
 4 internal/cli/cmd/doctor_floor_test.go
 7 internal/cli/cmd/doctor_hooks_test.go

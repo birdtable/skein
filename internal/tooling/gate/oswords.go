@@ -43,8 +43,10 @@ type osHit struct {
 
 // osTable reads the table: "id | kind | word | match | home | why | instead" a line, # comments and
 // blank lines left out. A row that is not whole, an id given twice and a match it does not know are
-// errors, never a row passed over.
-func osTable(text []byte) ([]osWord, error) {
+// errors, never a row passed over. In the merge base's table, base, a match this gate no longer
+// knows is passed over: a match that comes to read more takes a new name, and its words are then
+// new ones.
+func osTable(text []byte, base bool) ([]osWord, error) {
 	var out []osWord
 	seen := map[string]bool{}
 	for i, l := range strings.Split(string(text), "\n") {
@@ -64,6 +66,9 @@ func osTable(text []byte) ([]osWord, error) {
 		}
 		seen[w.id] = true
 		re, ok := osMatch(w.match, w.word)
+		if !ok && base {
+			continue
+		}
 		if !ok {
 			return nil, fmt.Errorf("line %d: %s is no way to match", i+1, w.match)
 		}
@@ -71,6 +76,11 @@ func osTable(text []byte) ([]osWord, error) {
 		out = append(out, w)
 	}
 	return out, nil
+}
+
+// sameWord is whether a and b find the same.
+func sameWord(a, b osWord) bool {
+	return a.id == b.id && a.word == b.word && a.match == b.match && slices.Equal(a.home, b.home)
 }
 
 // osMatch is the pattern of a string that holds word as match says, nil for a match the syntax tree
@@ -81,6 +91,7 @@ func osTable(text []byte) ([]osWord, error) {
 //	first   the whole string or a command's first word, as spelled, with or without .exe
 //	first-any  the same in any case
 //	env     a variable's name whole, before an =, or as $NAME, ${NAME} or %NAME%
+//	env-any the same in any case, as Windows reads its own
 //	envs    the same for every variable the word starts
 //	suffix  the end of the string, in any case
 //	text    the word is a pattern of its own
@@ -100,7 +111,7 @@ func osTable(text []byte) ([]osWord, error) {
 //	id        no hit of its own: the word is an id that a new test file may still be listed with
 func osMatch(match, word string) (*regexp.Regexp, bool) {
 	q := regexp.QuoteMeta(word)
-	name := q
+	name, fold := q, ""
 	switch match {
 	case "rooted":
 		return regexp.MustCompile(`(^|[^A-Za-z0-9_.\-/])` + q + `(/|$|[^A-Za-z0-9_.\-])`), true
@@ -108,11 +119,15 @@ func osMatch(match, word string) (*regexp.Regexp, bool) {
 		return regexp.MustCompile(`^` + q + `(\.exe)?($|\s)`), true
 	case "first-any":
 		return regexp.MustCompile(`(?i)^` + q + `(\.exe)?($|\s)`), true
-	case "envs":
-		name = q + `[A-Z_]*`
+	case "envs", "env-any":
+		if match == "envs" {
+			name = q + `[A-Z_]*`
+		} else {
+			fold = `(?i)`
+		}
 		fallthrough
 	case "env":
-		return regexp.MustCompile(`^` + name + `($|=)|\$\{?` + name + `\b|%` + name + `%`), true
+		return regexp.MustCompile(fold + `^` + name + `($|=)|\$\{?` + name + `\b|%` + name + `%`), true
 	case "suffix":
 		return regexp.MustCompile(`(?i)` + q + `$`), true
 	case "text":

@@ -19,7 +19,8 @@ type separatorSet struct {
 }
 
 // separators is what holds the separator in files, one package's: each name it is assigned to, then
-// each parameter a call in the package gives it to, by the function's name. One step: what a
+// each parameter a call in the package gives it to, a function's or a method's by its name, never one
+// of another package. One step: what a
 // function does with its parameter in a call of its own is not followed.
 func separators(files []osFile) *separatorSet {
 	s := &separatorSet{held: map[*ast.Object]bool{}, names: map[string]bool{}}
@@ -61,8 +62,9 @@ func separators(files []osFile) *separatorSet {
 			if call, ok := n.(*ast.CallExpr); ok {
 				for i, a := range call.Args {
 					if s.is(f, a) {
+						_, method := call.Fun.(*ast.SelectorExpr)
 						for _, fn := range funcs[calledName(call)] {
-							if p := param(fn, i); p != nil {
+							if p := param(fn, i); p != nil && f.named(call.Fun) == "" && method == (fn.Recv != nil) {
 								given = append(given, p)
 							}
 						}
@@ -89,7 +91,8 @@ func (s *separatorSet) is(f osFile, e ast.Expr) bool {
 		return ok && len(x.Args) == 1 && (id.Name == "string" || id.Name == "rune" || id.Name == "byte") && s.is(f, x.Args[0])
 	case *ast.SelectorExpr:
 		name := f.named(x)
-		return name == "path/filepath.Separator" || name == "os.PathSeparator"
+		return name == "path/filepath.Separator" || name == "os.PathSeparator" ||
+			name == "path/filepath.ListSeparator" || name == "os.PathListSeparator"
 	case *ast.Ident:
 		if x.Obj == nil {
 			return s.names[x.Name]
