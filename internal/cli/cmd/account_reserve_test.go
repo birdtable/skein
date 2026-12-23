@@ -67,10 +67,10 @@ func TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine(t *testing.T) {
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "reviewer"}) })
 	out = idleSettled(out)
 	wantWhen := week.UTC().Format("Mon 2 Jan 15:04") + "Z"
-	if code != 0 || !strings.Contains(out, "reviewer would be queued: limit, until "+wantWhen+" (7-day window resets)") {
+	if code != 0 || !strings.Contains(out, "reviewer   would be queued: limit, until "+wantWhen+" (7-day window resets)") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	if strings.Contains(out, "park_after") || strings.Contains(out, "nobody is idle") {
+	if strings.Contains(out, "make room now") || strings.Contains(out, "when room frees") {
 		t.Errorf("a limit's hold has a room line:\n%s", out)
 	}
 }

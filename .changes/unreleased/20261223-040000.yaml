@@ -1,0 +1,7 @@
+body: |-
+  - A command you type now says first which fleet it acts on and what that fleet does, such as `acme   6 running (2 need you) · 10 queued`, and says so when the Engine is down or its counts are unread. If something other than your folder picked the fleet, the next line says what. `--json`, `--format` and `--quiet` print none of it.
+  - `skein agent start` exits 0 when the agent has to wait, where it exited 5: it says what holds the start, that it starts by itself, and a `skein agent pause` line for each idle agent whose room it could take. A script that read exit 5 there reads `reason: queued` on stderr instead.
+  - A failed start ends on the line that tries it again, and starting an agent that already runs says how to talk to it. `skein agent start` with no name says to use `skein fleet start` for the whole fleet.
+  - A warning that says the same of many agents prints once, with how many and which.
+  - `skein engine` opens on since when the Engine is up, how it was started and what it does for itself, and a refused `skein engine stop` lists each agent that still runs.
+time: 2026-12-23T04:00:00.000000+01:00

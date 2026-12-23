@@ -83,7 +83,7 @@ func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // seria
 	p.worktree(t, "builder")
 	con.SetDryRun(false)
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || strings.Join(p.starts(), " ") != "hub" || !strings.Contains(out, "started 1, 1 queued") {
+	if code != 0 || strings.Join(p.starts(), " ") != "hub" || !strings.Contains(out, "1 started, 1 queued") {
 		t.Fatalf("apply: exit %d %v\n%s", code, p.starts(), out)
 	}
 	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "started hub: declared, not running") || !strings.Contains(got, "queued builder: waits for its parent hub") {
@@ -119,7 +119,7 @@ func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // seria
 }
 
 // T-105, R4 through the commands: above the cap a start is queued with
-// the cap and the count, refused for start; an unreadable launcher
+// the cap and the count, start too; an unreadable launcher
 // fails the plan; a missing folder fails the start and logs it.
 //
 // What it costs when this fails: a start goes ahead above the cap, an unreadable launcher plans as if it were fine, or a missing folder starts and is not logged (R4).
@@ -140,11 +140,11 @@ b = { kind = "builder", repo = "me/acme" }
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "b"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "b is queued 1st: cap 1 reached") {
+	if code != 0 || !strings.Contains(out, "b   queued 1st: cap 1 reached") {
 		t.Errorf("start b: exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "a"}) })
-	if code != 0 || !strings.Contains(out, "a is "+"unknown") && !strings.Contains(out, "a is ") {
+	if code != 0 || !strings.Contains(out, "a   already running, starting.  talk to it: skein agent attach a") {
 		t.Errorf("start a, running: exit %d\n%s", code, out)
 	}
 	p.fake.Fail["listall"] = errors.New("no server")

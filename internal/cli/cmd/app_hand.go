@@ -105,10 +105,14 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+".", false
 		}
 	}
-	return tui.Did{
-		OK: code == 0, Says: says, Unsure: unsure,
-		Queued: code == ending.Code(ending.Refused) && len(args) > len(command) && strings.HasPrefix(says, args[len(command)]+" is queued"),
+	queued := ""
+	if len(args) > len(command) {
+		queued = queuedWords(out, args[len(command)])
 	}
+	if code == 0 && queued != "" {
+		return tui.Did{Queued: true, Says: queued}
+	}
+	return tui.Did{OK: code == 0, Says: says, Unsure: unsure}
 }
 
 // Pausable is what the Engine's stop would pause first, from that stop's own
@@ -197,6 +201,17 @@ func failedWith(errs string) string {
 		}
 	}
 	return strings.TrimSpace(why)
+}
+
+// queuedWords is the line of out that says agent's start is queued, "" where
+// none does: queuedStart prints it, and rows under it.
+func queuedWords(out, agent string) string {
+	for l := range strings.Lines(out) {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), agent+"   queued"); ok {
+			return agent + " is queued" + rest
+		}
+	}
+	return ""
 }
 
 // closingLine is a command's last line without the word it opens on, from

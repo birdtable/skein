@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/domain/words"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -67,14 +68,34 @@ func parkCause(fl *crew, a plan.Agent) reasons.Token {
 	return ""
 }
 
-// applyFailed is an apply's end where failed of its of actions failed,
-// notStarted of them starts: a start that did not take is its cause.
-func applyFailed(failed, notStarted, of int) ui.Ending {
-	e := ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, of))
-	if notStarted > 0 {
-		e = e.Because(reasons.CauseStartFailed)
+// applyFailed is an apply's end where some of its actions failed: what came of
+// each, counted, and the line that tries again. fell are the agents whose
+// start did not take, which is then its cause, and kept is how many others
+// were not put down.
+func applyFailed(started, held, kept int, fell []string) ui.Ending {
+	what := startedWords(started, held)
+	if len(fell) > 0 {
+		what += fmt.Sprintf(", %d failed", len(fell))
 	}
-	return e
+	if kept > 0 {
+		what += fmt.Sprintf(", %d not put down", kept)
+	}
+	if len(fell) == 0 {
+		return ui.Failed(what)
+	}
+	again := names.Tool + " " + names.Up
+	if len(fell) == 1 {
+		again = names.Tool + " " + names.Start + " " + fell[0]
+	}
+	return ui.TryAgain(what, nextLine(again)).Because(reasons.CauseStartFailed)
+}
+
+// startedWords is a run's starts counted: "3 started, 10 queued".
+func startedWords(started, held int) string {
+	if held == 0 {
+		return fmt.Sprintf("%d started", started)
+	}
+	return fmt.Sprintf("%d started, %d queued", started, held)
 }
 
 // closingReason is e as the worker tells its caller: its sentence, its

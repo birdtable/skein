@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -85,6 +86,7 @@ func differences(t *testing.T, text, js clitest.Result, agents []string) []strin
 			out = append(out, fmt.Sprintf("the JSON's %s %s (%s) is on no line of the text", a.Do, a.Agent, a.Reason))
 		}
 	}
+	j.Warnings = ui.Fold(j.Warnings) // the text folds those that say the same
 	for _, w := range j.Warnings {
 		if !strings.Contains(text.Out(), "warning: "+w) {
 			out = append(out, "the JSON's warning is not in the text: "+w)

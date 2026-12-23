@@ -10,7 +10,7 @@ plan tidy: 0 to start, 1 queued, 0 left as they are
   Start at login: off
   the Engine's worker applied it
 
-  stopped at started 0, 1 queued
+  stopped at 0 started, 1 queued
     skein agent shows them: each starts by itself as room frees
 --- stderr
 reason: queued · retry: no

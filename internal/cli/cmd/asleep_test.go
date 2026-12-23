@@ -235,7 +235,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 	dryRun(t, false)
 	_ = os.WriteFile(filepath.Join(dir, "wip.txt"), []byte("x"), 0o600)
 
-	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 || !strings.Contains(out, "builder is idle") {
+	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 || !strings.Contains(out, "builder   already running, idle.  talk to it: skein agent attach builder") {
 		t.Fatalf("start builder, idle: exit %d\n%s", code, out)
 	}
 	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
@@ -458,6 +458,9 @@ func TestAStartWaitingOnRoomParksAnIdleAgent(t *testing.T) {
 // stamped against the real clock.
 var idleDrift = regexp.MustCompile(`idle 1m[0-9]s`)
 
+// idleRow is a pause line's own time, which moves with how long the test runs.
+var idleRow = regexp.MustCompile(`idle for [^\n]+`)
+
 // idleSettled is s with a minute's idle time read as the 1m0s the test stamped.
 func idleSettled(s string) string { return idleDrift.ReplaceAllString(s, "idle 1m0s") }
 
@@ -525,7 +528,8 @@ reports_to = "hub"
 
 // skein agent start NAME on a full cap names the agent that makes room, and
 // parks it; a dry run parks nothing; a park the launcher refuses is
-// said, and the start stays queued, refused.
+// said, and the start stays queued. It did what it could, exit 0, and says it
+// starts by itself, with a pause line for each idle agent but its own lead.
 //
 // What it costs when this fails: a named start says it is queued and nobody
 // knows who frees the seat, or the apply line parks nothing.
@@ -551,18 +555,24 @@ reports_to = "hub"
 	}
 	dryRun(t, true)
 	out, code := start()
-	if code != 0 || !strings.Contains(out, "newbie would be queued: cap 2 reached") || !strings.Contains(out, "room would be made by parking builder") || p.closes() != 0 {
+	if code != 0 || !strings.Contains(out, "newbie   would be queued: cap 2 reached") || !strings.Contains(out, "room would be made by parking builder. It would start by itself when room frees.") || !strings.Contains(out, "make room now    skein agent pause builder") || strings.Contains(out, "skein agent pause hub") || p.closes() != 0 {
 		t.Fatalf("dry run: exit %d closes %d\n%s", code, p.closes(), out)
 	}
+	golden(t, "screen-start-queued.txt", idleRow.ReplaceAllString(out, "idle for 1 min"))
+	runs, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 0 {
+		t.Errorf("start of one that runs: exit %d", code)
+	}
+	golden(t, "screen-start-running.txt", runs)
 	dryRun(t, false)
 	p.fake.Fail["close"] = errors.New("pane is busy")
 	out, code = start()
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not parked: builder") || !strings.Contains(out, "so it stays queued") || len(p.starts()) != 0 {
+	if code != 0 || !strings.Contains(out, "not parked: builder") || !strings.Contains(out, "so it stays queued") || len(p.starts()) != 0 {
 		t.Fatalf("a refused park: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 	// the fake spends a failure on its first call, the refused close above
 	out, code = start()
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "newbie is queued 1st: cap 2 reached") || !strings.Contains(out, "room is being made by parking builder") || p.closes() != 2 {
+	if code != 0 || !strings.Contains(out, "newbie   queued 1st: cap 2 reached") || !strings.Contains(out, "room is being made by parking builder. It starts by itself when room frees.") || p.closes() != 2 {
 		t.Fatalf("apply: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 }

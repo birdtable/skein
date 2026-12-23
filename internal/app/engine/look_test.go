@@ -41,10 +41,13 @@ func TestLook(t *testing.T) {
 		{Fleet: "tidy", State: spec.KeepingHeld, Since: now, Ends: 1, Acting: true},
 	}}
 	n, wait, took := 2, 4*time.Second, 12*time.Millisecond
-	since := now.Add(-time.Minute)
+	since, none, tidied := now.Add(-time.Minute), 0, 2*time.Second
 	l.jobs = spec.EngineJobs{Jobs: []spec.JobState{
 		{Name: "writer", BusySince: &since, BusyWith: "a transaction", Waiting: &n, LongestWait: &wait, LastUnit: &took},
 		{Name: "intake", Unread: "no answer"},
+		{Name: "compaction acme", LastAt: &since, LastUnit: &tidied},
+		{Name: "writer ops", Waiting: &none, LongestWait: &wait, LastUnit: &took},
+		{Name: "compaction ops", LastAt: &since, Failed: since.UTC().Format(time.RFC3339) + ": disk full"},
 		{Name: "measures acme", LastAt: &since},
 	}, Waiting: []spec.WaitingRow{{What: "starts for room", Count: 3, Since: since}}}
 	got, err := Look(t.Context(), l, clock)
@@ -58,10 +61,12 @@ func TestLook(t *testing.T) {
 		return contract.Count{Queued: 1}, nil
 	})
 	said := strings.Join(got.Lines(), "\n")
-	for _, w := range []string{"since 13:02", "Fleets", "acme     6 running (2 need you) · 10 queued · 11 off · 1 down", "ops      nothing running · 1 queued · its queue stopped at 13:05, after its worker ended 5 times (see engine.log); skein fleet start starts it again",
+	if !strings.HasPrefix(said, "Engine   up since 13:02 · started by hand\n\n  this computer\n    Saves changes      busy since 13:04 · 2 waiting, the oldest 4 s\n    Takes in events    unread: no answer\n  acme\n    Tidies its data    last at 13:04, took 2 s\n    measures           last at 13:04\n  ops\n    Saves changes      idle\n    Tidies its data    failed at 13:04: disk full. The data is as it was.\nFleets\n") {
+		t.Errorf("it opens on:\n%s", said)
+	}
+	for _, w := range []string{"Fleets", "acme     6 running (2 need you) · 10 queued · 11 off · 1 down", "ops      nothing running · 1 queued · its queue stopped at 13:05, after its worker ended 5 times (see engine.log); skein fleet start starts it again",
 		"tidy     nothing running · 1 queued · its queue stopped at 13:05: something its last loop began still runs, and it starts again by itself once that ends",
-		"writer         busy with a transaction since 13:04 · 2 waiting, the oldest 4 s · last took 12 ms", "intake         unread: no answer",
-		"measures acme  idle · last at 13:04", "3 starts for room since 13:04", "p99 unread"} {
+		"3 starts for room since 13:04", "p99 unread"} {
 		if !strings.Contains(said, w) {
 			t.Errorf("missing %q:\n%s", w, said)
 		}
@@ -69,7 +74,7 @@ func TestLook(t *testing.T) {
 	if got.Fleets[0].LastRoundS == nil || *got.Fleets[0].LastRoundS != 180 || got.Fleets[1].LastRoundS != nil || got.Fleets[0].LastUseS == nil || *got.Fleets[0].LastUseS != 45 || got.Fleets[0].UsedBy != "skein hook" || got.Fleets[1].LastUseS != nil || got.Fleets[0].Running == nil || *got.Fleets[0].Running != 6 || got.Fleets[1].Ends != 5 || got.Fleets[0].QueueStoppedAt != "" {
 		t.Errorf("json rows %+v", got.Fleets)
 	}
-	if len(got.Jobs) != 3 || got.Jobs[0].LongestWaitS == nil || *got.Jobs[0].LongestWaitS != 4 || got.Jobs[1].Waiting != nil || got.HookP99 != nil || len(got.Waiting) != 1 {
+	if len(got.Jobs) != 6 || got.Jobs[0].LongestWaitS == nil || *got.Jobs[0].LongestWaitS != 4 || got.Jobs[1].Waiting != nil || got.HookP99 != nil || len(got.Waiting) != 1 {
 		t.Errorf("json jobs %+v %+v", got.Jobs, got.Waiting)
 	}
 	got.Count(func(string) (contract.Count, error) { return contract.Count{}, errors.New("no roster") })

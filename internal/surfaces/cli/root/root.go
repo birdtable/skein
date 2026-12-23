@@ -188,6 +188,7 @@ func Execute(stamped, commit string) int {
 	// skein's folders, read once for the run: the journal and the command
 	// take the same read
 	defer readOnce()()
+	endWarnings := ui.FoldWarnings()
 	j := openJournal(os.Args) // the run log, of a run that changes something
 	answered := false
 	err := look.Execute(context.Background(), tree, cmd.Console(), cmd.Brand(), //nolint:forbidigo // the entry point: the run's context starts here, as it did under fang
@@ -212,6 +213,7 @@ func Execute(stamped, commit string) int {
 	if ran := new(exitCode); answered && !answering.on && !errors.As(err, ran) {
 		answering = misread(tree, args)
 	}
+	endWarnings()
 	sayAnswer(code)
 	sayReason(code)
 	j.finish(code)
@@ -561,7 +563,38 @@ func resolveRoster(c *cobra.Command) error {
 		return exitErr(code)
 	}
 	rosterFile = f
+	answerFirst(c, d)
 	return nil
+}
+
+// answerFirst prints the count line of the fleet c acts on, before c's own
+// first word (cmd.AnswerFirst): not for a command on no fleet, one that
+// scripts and programs call, or one a program or --quiet reads.
+func answerFirst(c *cobra.Command, d paths.Dirs) {
+	if rosterAsk.Spare || hiddenAt(c) || forProgram(c) || ui.Run.Quiet {
+		return
+	}
+	cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
+}
+
+// forProgram is a run whose output a program reads: --json or --format.
+func forProgram(c *cobra.Command) bool {
+	for _, name := range []string{"json", "format"} {
+		if f := c.Flags().Lookup(name); f != nil && f.Changed {
+			return true
+		}
+	}
+	return false
+}
+
+// hiddenAt is whether c or a command it is under is out of the help.
+func hiddenAt(c *cobra.Command) bool {
+	for ; c != nil; c = c.Parent() {
+		if c.Hidden {
+			return true
+		}
+	}
+	return false
 }
 
 // waitsForRestart is whether c acts, dry run or not, and so waits for an
@@ -598,14 +631,15 @@ func rosterless(c *cobra.Command) bool {
 // A command that reaches for the roster when none is named and several are
 // registered asks which, once, on a terminal; the commands that never
 // reach for it never ask.
-func file(*cobra.Command) string {
+func file(c *cobra.Command) string {
 	if !picked && rosterFile == rosterAsk.File { // else something named it already
 		picked = true
 		ask := rosterAsk
 		ask.Pick, ask.Spare = true, true // what an unread registry stops, it stopped as c was resolved
 		d, _ := cmd.FoldersOrUnread()
-		if f, code := cmd.ResolveRoster(d, ask); code == 0 {
+		if f, code := cmd.ResolveRoster(d, ask); code == 0 && f != rosterFile {
 			rosterFile = f
+			answerFirst(c, d) // a fleet picked just now had no line yet
 		}
 	}
 	if rosterFile == "" {

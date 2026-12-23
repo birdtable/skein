@@ -40,9 +40,9 @@ func TestTheWorkersAnswerCarriesItsToken(t *testing.T) { //nolint:paralleltest /
 		reason string
 		want   reasons.Token
 	}{
-		{"started 0, 1 queued\nskein fleet start\nqueued", reasons.CauseQueued},
-		{"1 of 1 actions failed; each is in the ledger\n\nstart_failed", reasons.CauseStartFailed},
-		{"started 0, 1 queued\nskein fleet start", ""},
+		{"0 started, 1 queued\nskein fleet start\nqueued", reasons.CauseQueued},
+		{"0 started, 1 failed\ntry again: skein agent start hub\nstart_failed", reasons.CauseStartFailed},
+		{"0 started, 1 queued\nskein fleet start", ""},
 	} {
 		words := spec.EngineAction{Action: closingMark + "stopped at", Outcome: spec.EngineActionDone, Reason: c.reason}
 		if got, _, _ := causeOf(t, func() int { return applied(spec.EngineApplied{Actions: []spec.EngineAction{words}}) }); got != c.want {
@@ -184,5 +184,27 @@ func TestARefusedParkSaysWhetherToTryAgain(t *testing.T) { //nolint:paralleltest
 				t.Errorf("the token %q, exit %d, want %q and 5\n%s", got, code, want, out)
 			}
 		})
+	}
+}
+
+// A run with a start that failed counts what came of every start and ends on
+// the line that tries again: the one agent's, or the fleet's where several fell.
+//
+// What it costs when this fails: a person reads "1 of 2 actions failed", not
+// which agent runs, nor what to type.
+func TestAFailedStartCountsAndSaysTheLineThatTriesAgain(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		got        ui.Ending
+		what, next string
+		why        reasons.Token
+	}{
+		{applyFailed(1, 1, 0, []string{"hub"}), "1 started, 1 queued, 1 failed", "try again: skein agent start hub", reasons.CauseStartFailed},
+		{applyFailed(2, 0, 1, []string{"hub", "e2e"}), "2 started, 2 failed, 1 not put down", "try again: skein fleet start", reasons.CauseStartFailed},
+		{applyFailed(2, 0, 1, nil), "2 started, 1 not put down", "", ""},
+	} {
+		if c.got.Word() != "failed" || c.got.What() != c.what || c.got.Next() != c.next || c.got.Reason() != c.why {
+			t.Errorf("%s: %q, then %q (%s); want %q, then %q (%s)", c.got.Word(), c.got.What(), c.got.Next(), c.got.Reason(), c.what, c.next, c.why)
+		}
 	}
 }

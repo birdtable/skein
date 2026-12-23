@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -51,7 +50,7 @@ func queuedFresh(t *testing.T, fresh bool, want string) {
 	dryRun(t, false)
 	if fresh {
 		out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: true}) })
-		if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder is queued 1st: ") || !strings.Contains(out, "; starts fresh: asked for with --fresh") {
+		if code != 0 || !strings.Contains(out, "builder   queued 1st: ") || !strings.Contains(out, "; starts fresh: asked for with --fresh") {
 			t.Fatalf("start --fresh under the floor: exit %d\n%s", code, out)
 		}
 	} else {
@@ -170,7 +169,7 @@ func TestAQueuedFreshStartWhoseLineIsLostSaysSo(t *testing.T) {
 	ledger.Use(noRoom{kept})
 	t.Cleanup(func() { ledger.Use(kept) })
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: true}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; its --fresh could not be written to the run log (") || !strings.Contains(out, "so the start that runs it resumes: run skein agent start builder --fresh again once it has room") {
+	if code != 0 || !strings.Contains(out, "; its --fresh could not be written to the run log (") || !strings.Contains(out, "so the start that runs it resumes: run skein agent start builder --fresh again once it has room") {
 		t.Errorf("start --fresh, its line lost: exit %d\n%s", code, out)
 	}
 }
@@ -179,7 +178,7 @@ func TestAQueuedFreshStartWhoseLineIsLostSaysSo(t *testing.T) {
 // queued line too, in the reason it printed, as up's round does,
 // and its dry run logs nothing (R1).
 //
-// What it costs when this fails: a person's start is refused and the run
+// What it costs when this fails: a person's start is queued and the run
 // log has no word of it, so nobody can read back why it waited, or a dry
 // run writes the run log.
 func TestAPlainQueuedStartLogsItsReason(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams and the machine reader
@@ -192,10 +191,10 @@ func TestAPlainQueuedStartLogsItsReason(t *testing.T) { //nolint:paralleltest //
 	}
 	dryRun(t, false)
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder is queued 1st: ") {
+	if code != 0 || !strings.Contains(out, "builder   queued 1st: ") {
 		t.Fatalf("start under the floor: exit %d\n%s", code, out)
 	}
-	if q, ok := standingLine(t); !ok || q.Reason == "" || q.Fresh || q.Account != "" || !strings.Contains(out, "builder is queued 1st: "+q.Reason) {
+	if q, ok := standingLine(t); !ok || q.Reason == "" || q.Fresh || q.Account != "" || !strings.Contains(out, "builder   queued 1st: "+q.Reason) {
 		t.Errorf("the queue line: %+v %v, want one with the reason the start printed and no flags\n%s", q, ok, out)
 	}
 }

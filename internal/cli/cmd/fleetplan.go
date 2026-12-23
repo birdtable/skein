@@ -111,7 +111,7 @@ func printPlanSince(to *look.Session, p plan.Plan, before map[string]bool) map[s
 			}
 		}
 	}
-	for _, w := range p.Warnings {
+	for _, w := range ui.Fold(p.Warnings) {
 		if told("warning: " + w) {
 			to.Info("%s", to.Attn("warning: "+w))
 		}
