@@ -7,8 +7,8 @@ import (
 	"time"
 
 	nfake "github.com/birdtable/skein/internal/adapters/notify/fake"
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"

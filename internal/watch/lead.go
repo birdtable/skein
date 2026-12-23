@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // IdleLead is a lead idle at its prompt while its team stands down (#554). It
