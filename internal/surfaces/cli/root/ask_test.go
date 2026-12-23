@@ -64,10 +64,18 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		agents := filepath.Join(os.Getenv("XDG_DATA_HOME"), "skein", "acme", "agents")
+		d, unread := cmd.FoldersOrUnread()
+		if unread != "" {
+			t.Fatal(unread)
+		}
 		for _, a := range []string{"hub", "builder"} {
 			if r.pushed {
-				clitest.Pushed(t, filepath.Join(agents, a))
+				// where skein looks, which is not XDG_DATA_HOME on Windows
+				clone, err := d.AgentDir("acme", "", a, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				clitest.Pushed(t, clone)
 			}
 		}
 	}
