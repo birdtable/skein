@@ -292,7 +292,7 @@
 2 internal/kernel/spec/runtime_test.go
 3 internal/kernel/spec/slots_sat_test.go
 2 internal/kernel/spec/umask_test.go
-5 internal/kernel/workspace/names_test.go
+4 internal/kernel/workspace/names_test.go
 5 internal/machine/install_test.go
 1 internal/plan/hooknotice_test.go
 1 internal/plan/watch_print_test.go
