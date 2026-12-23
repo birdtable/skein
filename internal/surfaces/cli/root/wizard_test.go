@@ -28,6 +28,7 @@ func wizard(t *testing.T, dir string, replies map[string]string, argv ...string)
 func wizardSaying(t *testing.T, dir string, reply func(title string) (string, bool), argv ...string) []string {
 	t.Helper()
 	t.Chdir(dir)
+	ownState(t)
 	p := &ask.Person{Yes: func(string) bool { return true }, Reply: reply}
 	atTerminal(t, p)
 	tree := newRoot("", "")
