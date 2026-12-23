@@ -46,3 +46,20 @@ func TestTheKeyBarKeepsItsKeysOverTheCommand(t *testing.T) {
 		}
 	}
 }
+
+// A command that is just too long for its line still shows, the keys a blank
+// closer together, and one a cell longer leaves the line to the keys.
+//
+// What it costs when this fails: the command is cut mid word, or a key that a
+// person needs is left out for it.
+func TestTheKeyBarDrawsCloserBeforeItDropsTheCommand(t *testing.T) {
+	t.Parallel()
+	bar := []widgets.Key{{Words: "type to filter"}, {Cap: "↑↓", Words: "move"}, {Cap: "↵", Words: "start"}, {Cap: "esc", Words: "back"}}
+	look, line := widgets.Look{Plain: true}, "skein agent start api-fixer-2"
+	if got := widgets.KeyBar(look, bar, line, 79); !strings.HasSuffix(got, "esc  back $ "+line) || !strings.Contains(got, "↑↓") {
+		t.Errorf("at 79 the bar is %q", got)
+	}
+	if got := widgets.KeyBar(look, bar, line, 78); strings.Contains(got, "$") || !strings.Contains(got, "start") {
+		t.Errorf("at 78 the bar is %q", got)
+	}
+}

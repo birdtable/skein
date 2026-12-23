@@ -125,12 +125,12 @@ func asAsked(args []string) []string {
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	command := args[:min(2, len(args))] // a noun and its verb, the agent after them
 	line, began := asAsked(args), time.Now()
-	if ofAFleet(args) {
+	if saysPerAgent(args) {
 		line = append(line, "--json")
 	}
 	out, errs, code, err := h.run(ctx, line, within(args))
 	var agents []tui.AgentDid
-	if ofAFleet(args) {
+	if saysPerAgent(args) {
 		agents, out, errs = h.perAgent(out, errs, began)
 	}
 	if code < 0 || err != nil && code == 0 {
@@ -153,7 +153,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	}
 	queued := ""
 	if len(args) > len(command) {
-		queued = queuedWords(out, args[len(command)])
+		queued = queuedWords(out+errs, args[len(command)]) // --json says its lines on stderr
 	}
 	if code == 0 && queued != "" {
 		return tui.Did{Queued: true, Says: queued}
@@ -161,9 +161,9 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	return tui.Did{OK: code == 0, Says: says, Unsure: unsure, Agents: agents}
 }
 
-// perAgent is how each agent of a fleet's start or stop that began at began
-// ended, with what is left to say of the run: out and errs as they are where the
-// run answered with none.
+// perAgent is how each agent of a start or a stop that began at began ended,
+// with what is left to say of the run: out and errs as they are where the run
+// answered with none.
 func (h appHand) perAgent(out, errs string, began time.Time) (agents []tui.AgentDid, said, failed string) {
 	fleet, agents, ok := startAnswer(out)
 	if !ok {

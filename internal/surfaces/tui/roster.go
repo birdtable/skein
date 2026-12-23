@@ -27,14 +27,15 @@ const (
 
 // A Member is one of a fleet's declared agents as the Start screen reads it:
 // who it reports to ("" at the top), where it stands, whether only a start or
-// a note starts it, its newest call read and when skein last started it, each
-// nil where none was read.
+// a note starts it, its newest call read, when skein last started it, and when
+// one that is down or off came to be so, each nil where none was read.
 type Member struct {
 	Name, Lead string
 	Status     Status
 	OnDemand   bool
 	Last       *time.Time
 	Started    *time.Time
+	Ended      *time.Time
 }
 
 // A Roster is one fleet's agents and its cap, read when the Start screen opens.
@@ -70,7 +71,7 @@ const (
 var heads = [...]string{ //nolint:gochecknoglobals // the headings, read by startRows
 	groupDown:     "Went down",
 	groupLeads:    "Others wait for it",
-	groupOff:      "Off",
+	groupOff:      "Off, a note wakes them",
 	groupOnDemand: "On demand, a note wakes them",
 	groupHeld:     "Held by you",
 	groupQueued:   "Queued",
@@ -86,30 +87,63 @@ type candidate struct {
 	waitsFor string
 }
 
-// word is c's status in a person's words, with how many start with it.
-func (c candidate) word() string {
-	w := wordOff
+// state is where c stands, in a word or two.
+func (c candidate) state() string {
 	switch {
 	case c.Status == StatusDown:
-		w = wordDown
+		return wordDown
 	case c.Status == StatusHeld:
-		w = "held by you"
-	case c.Status == StatusQueued && c.waitsFor != "":
-		w = "queued · waits for " + c.waitsFor
+		return "held by you"
 	case c.Status == StatusQueued:
-		w = wordQueued
+		return wordQueued
 	case c.Status == StatusUnread:
-		w = wordUnread
+		return wordUnread
 	case c.OnDemand:
-		w = "on demand"
+		return "on demand"
 	}
+	return wordOff
+}
+
+// words is what c's row says after its name: its state, and in a column of its
+// own what is known beside it, at now. found is a row a filter found, which no
+// heading stands over.
+func (c candidate) words(now time.Time, found bool) (state, says string) {
+	var parts []string
 	switch {
-	case c.starts == 1:
-		w += " · starts 1 with it"
-	case c.starts > 1:
-		w += " · starts " + strconv.Itoa(c.starts) + " with it"
+	case c.Status == StatusDown:
+		if c.Ended != nil {
+			parts = append(parts, "exited "+clock(*c.Ended, now))
+		}
+		if !found {
+			parts = append(parts, "not restarted")
+		}
+		says = strings.Join(parts, ", ")
+	case c.waitsFor != "":
+		says = "waits for " + c.waitsFor
+	case c.Status == StatusOff && c.Ended != nil && c.starts == 0:
+		says = "since " + clock(*c.Ended, now)
+		if c.group == groupOff && !found {
+			return says, "" // its heading says off
+		}
 	}
-	return w
+	if c.starts > 0 {
+		starts := "starts " + strconv.Itoa(c.starts) + " with it"
+		if says == "" {
+			return c.state() + " · " + starts, ""
+		}
+		says += " · " + starts
+	}
+	return c.state(), says
+}
+
+// clock is t as a person at now reads it: the time, with its day where that is
+// another.
+func clock(t, now time.Time) string {
+	t = t.Local()
+	if y, m, d := now.Local().Date(); !now.IsZero() && (t.Year() != y || t.Month() != m || t.Day() != d) {
+		return t.Format("2 Jan 15:04")
+	}
+	return t.Format("15:04")
 }
 
 // waits is whether m would start once its lead is at its prompt: off or

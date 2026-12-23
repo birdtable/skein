@@ -24,7 +24,7 @@ func at(mins int) *time.Time {
 // row is an agent's row as the Start screen draws it over acmeRoster: its
 // name in a column as wide as the longest, then its words.
 func row(name, words string) string {
-	return name + strings.Repeat(" ", len("web-builder-1")-len(name)) + "   " + words
+	return name + strings.Repeat(" ", len("web-builder-1")-len(name)) + "    " + words
 }
 
 // acmeRoster is acme's agents: three running under a cap of 6, two leads with
@@ -86,8 +86,7 @@ func TestStartOneAgentListsWhatAStartCanActOn(t *testing.T) {
 		"Type to filter. The 3 running aren't listed.",
 		"Went down", "▌› " + row("api-fixer-2", "down"),
 		"Others wait for it", row("web-lead", "off · starts 2 with it"), row("api-lead", "off · starts 2 with it"),
-		"On demand, a note wakes them", "Held by you", "↓ 2 more: 1 queued · 1 unread",
-		row("web-builder-2", "queued · waits for web-lead"),
+		"Off, a note wakes them", row("ops-fixer-1", "off"), "↓ 3 more: 2 queued · 1 unread",
 	} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the Start screen lacks %q:\n%s", want, f)
@@ -98,11 +97,17 @@ func TestStartOneAgentListsWhatAStartCanActOn(t *testing.T) {
 			t.Errorf("a running agent, %s, is listed:\n%s", gone, f)
 		}
 	}
-	if foot := lines[len(lines)-1]; !strings.Contains(foot, "type  to filter") || !strings.Contains(foot, "esc  back") || !strings.HasSuffix(foot, "$ skein agent start api-fixer-2") {
+	if foot := lines[len(lines)-1]; !strings.Contains(foot, "type to filter") || !strings.Contains(foot, "esc  back") || !strings.HasSuffix(foot, "$ skein agent start api-fixer-2") {
 		t.Errorf("the key bar is %q", foot)
 	}
 	if m.Picked() != "api-fixer-2" {
 		t.Errorf("the selection is on %q, not the agent that went down", m.Picked())
+	}
+	tall := uitest.Run(s, 80, 40).Frame
+	for _, want := range []string{"On demand, a note wakes them", row("web-fixer-1", "on demand"), "Held by you", row("web-builder-2", "queued    waits for web-lead"), "Unread"} {
+		if !strings.Contains(tall, want) {
+			t.Errorf("with room for every agent the Start screen lacks %q:\n%s", want, tall)
+		}
 	}
 }
 
@@ -219,7 +224,7 @@ func TestWhatDoesNotFitIsCounted(t *testing.T) {
 	t.Parallel()
 	m, _ := startModel(acmeRoster())
 	f := uitest.Run(uitest.ModelScreen(m), 80, 16, "enter").Frame
-	if !strings.Contains(f, "↓ 7 more: 2 off · 1 on demand · 1 held by you · 2 queued · 1 unread") {
+	if !strings.Contains(f, "↓ 8 more: 3 off · 1 on demand · 1 held by you · 2 queued · 1 unread") {
 		t.Errorf("at 16 lines the agents left out are not counted:\n%s", f)
 	}
 	if f := uitest.Run(uitest.ModelScreen(m), 80, 30).Frame; strings.Contains(f, " more: ") {

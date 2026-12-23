@@ -1,24 +1,24 @@
  :● skein  v0.5.0
   Fleets  │ [acme] +3
-╭─ Start api-fixer-2 ──────────────────────────────── no room: 6 of 6 running ─╮
-│   acme: 6 running                                                            │
-│   acme runs at most 6 agents at once, and 6 are running.                     │
-│   This computer has room: 9 of 20 running.                                   │
+╭─ api-fixer-2 ────────────────────────────────────────────────────── no room ─╮
 │                                                                              │
-│ Make room                                                                    │
-│▌› Pause tester and start api-fixer-2   idle 2 h                              │
-│   Pause scribe and start api-fixer-2   idle 14 min                           │
-│   Pausing closes an agent's session. Its files and conversation are kept,    │
-│   and its next start goes on from there.                                     │
+│ api-fixer-2 can't start yet. acme's share of this computer is 6 agents,      │
+│ and 6 are running. (This computer runs 20 at most.)                          │
 │                                                                              │
-│ Or wait                                                                      │
-│   Queue api-fixer-2                    starts when there is room             │
-│   While it waits, skein itself may pause an agent that has been idle long    │
-│   enough.                                                                    │
+│ Pausing closes an agent; its work and conversation are kept.                 │
 │                                                                              │
-│   $ skein agent pause tester && skein agent start api-fixer-2                │
+│▌› Pause tester and start api-fixer-2    tester is idle 2 h                   │
+│   Pause scribe and start api-fixer-2    scribe is idle 14 min                │
+│   Queue it                              starts by itself when room frees     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↑↓  move   ↵  pause and start   esc  back   q  quit
+  esc  back   ↑↓  move   ↵  open   q  quit           $ skein agent pause tester

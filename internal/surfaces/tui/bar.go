@@ -55,12 +55,7 @@ func (m *Model) typed() string {
 	case m.screen == ScreenMac:
 		return "skein doctor"
 	case m.screen == ScreenStarting:
-		if lines := m.runLines(); len(lines) > 0 {
-			return asTyped(lines...)
-		}
-		return asTyped(m.lineOf(names.Start, m.run.agent))
-	case m.screen == ScreenStart && m.canAct():
-		return "" // the screen says it, under the agents
+		return m.runTyped()
 	case m.screen == ScreenStart && m.picked() != "":
 		return m.startTyped()
 	case m.screen == ScreenAgents:
@@ -107,6 +102,15 @@ func (m *Model) fleetTyped(command string) string {
 	return line
 }
 
+// runsRow is the exact commands ↵ runs, whole, whatever the key bar has room
+// for.
+func (m *Model) runsRow(lines ...[]string) []widgets.PanelRow {
+	if len(lines) == 0 {
+		return nil
+	}
+	return append([]widgets.PanelRow{{}}, m.typedRows(lines...)...)
+}
+
 // typedRows are lines as a person types them, on one row where they fit and a
 // row each where they don't. A long one goes on at a space, never at a
 // hyphen, which would part a flag from its dashes.
@@ -130,7 +134,10 @@ func (m *Model) startKeys() []widgets.Key {
 	if m.filter != "" {
 		esc = "clear"
 	}
-	out := []widgets.Key{{Cap: "type", Words: "to filter"}, {Cap: "↑↓", Words: wordMove}}
+	out := []widgets.Key{{Words: "type to filter"}}
+	if m.filter == "" {
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove})
+	}
 	if m.canAct() {
 		out = append(out, widgets.Key{Cap: "↵", Words: wordStart})
 	}

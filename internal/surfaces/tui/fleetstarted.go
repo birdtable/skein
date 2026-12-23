@@ -88,6 +88,9 @@ func (m *Model) seeTalk(msg talkMsg) {
 	if s := &m.standsDown; s.fleet == msg.read.Fleet && len(s.kept()) > 0 && s.kept()[0].Agent == msg.read.Name {
 		s.in = msg.read.session()
 	}
+	if r := &m.run; r.sent && r.fleet == msg.read.Fleet && r.agent == msg.read.Name {
+		r.in = msg.read.session()
+	}
 }
 
 // session is where r's session is, in a few words: its program's tab, or the
@@ -202,10 +205,10 @@ func (m *Model) endRows(f Fleet, end *fleetEnd) (says, picks []widgets.PanelRow)
 		if why == "" {
 			why = "why was not read"
 		}
-		says = append(says, m.marked("✗", a.Agent+" didn't start: "+why+". Nothing changed for "+a.Agent+", so trying again is safe.")...)
+		says = append(says, m.marked(markFailed, a.Agent+" didn't start: "+why+". Nothing changed for "+a.Agent+", so trying again is safe.")...)
 	}
 	if len(more) > 0 {
-		says = append(says, m.marked("✗", some(more)+" didn't start either.")...)
+		says = append(says, m.marked(markFailed, some(more)+" didn't start either.")...)
 	}
 	says = append(says, m.marked(markDone, end.upSays(f))...)
 	if len(failed) == 0 && f.Keeps == KeepsYes {

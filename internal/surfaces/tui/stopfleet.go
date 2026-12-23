@@ -338,7 +338,7 @@ func (m *Model) keptRows(f Fleet, s *fleetStop, kept []AgentDid) []widgets.Panel
 		if why == "" {
 			why = "didn't stand down, and why was not read"
 		}
-		says = append(says, m.marked("✗", a.Agent+" "+why+". "+keepsRunning)...)
+		says = append(says, m.marked(markFailed, a.Agent+" "+why+". "+keepsRunning)...)
 	}
 	on, _ := m.overOn()
 	for _, p := range m.keptPicks(f) {

@@ -1,6 +1,6 @@
 package cmd
 
-// What a fleet's start or stop, run by the app, came to for each agent: the results of its
+// What a start or a fleet's stop, run by the app, came to for each agent: the results of its
 // own --json answer, with why one failed from the ledger, which that answer
 // gives only a token of.
 
@@ -21,9 +21,10 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
-// ofAFleet is whether args is a fleet's start or stop.
-func ofAFleet(args []string) bool {
-	return slices.ContainsFunc([]string{names.Up, names.Down}, func(verb string) bool {
+// saysPerAgent is whether args is a start, of a fleet or of one agent, or a
+// fleet's stop: a run whose --json answer says what came of each agent.
+func saysPerAgent(args []string) bool {
+	return slices.ContainsFunc([]string{names.Up, names.Down, names.Start}, func(verb string) bool {
 		line := names.Argv(verb)
 		return len(args) >= len(line) && slices.Equal(args[:len(line)], line)
 	})

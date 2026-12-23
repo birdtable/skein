@@ -162,8 +162,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 // readAgain reads the world again, and what the screen on show reads beside it.
 func (m *Model) readAgain() tea.Cmd {
 	switch m.screen {
-	case ScreenStart, ScreenStarting, ScreenAgents:
+	case ScreenStart, ScreenAgents:
 		return tea.Batch(m.read(true), m.readRoster())
+	case ScreenStarting:
+		return tea.Batch(m.read(true), m.readRoster(), m.readPlace())
 	case ScreenAgent:
 		return tea.Batch(m.read(true), m.readAgent())
 	default:

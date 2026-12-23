@@ -108,7 +108,7 @@ func TestStartOnAnAgentsScreenStartsThatAgent(t *testing.T) {
 		}
 	}
 	m.see(w)
-	if f := flat(m); strings.Contains(f, "nothing was done") || !strings.Contains(f, "hub is running.") {
+	if f := flat(m); strings.Contains(f, "nothing was done") || !strings.Contains(f, "Started hub") {
 		t.Errorf("hub runs, and its failed start is still said:\n%s", f)
 	}
 }

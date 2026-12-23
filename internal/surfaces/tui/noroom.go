@@ -63,7 +63,7 @@ type Hold struct {
 type Did struct {
 	OK, Queued, Unsure bool
 	Says               string
-	Agents             []AgentDid // of a fleet's start: what came of each agent
+	Agents             []AgentDid // of a start or a fleet's stop: what came of each agent
 }
 
 // A Hand is what the app acts through. Hold reads what a start would meet and
@@ -91,15 +91,24 @@ type starting struct {
 	checking     bool // the reading is out, and nothing was started
 	hold         Hold
 	sel          int
-	doing        string   // "" while nothing runs
-	took         elapsed  // how long the start has run
-	told         []string // how each step ended
-	sent         bool     // the start went through: the roster says when it runs
-	retry        bool     // a step failed, so it can be tried again
-	refused      bool     // the pause was refused: esc offers the rows again
-	paused       string   // the agent paused for a start that then failed
-	from         Screen   // the screen esc goes back to: the Start screen, or the agent's own
+	doing        string      // "" while nothing runs
+	took         elapsed     // how long the start has run
+	told         []toldStep  // how each step ended
+	went         AgentResult // of a start that went through: with a new conversation or its last, Waits where that was not said
+	in           string      // where its session is, "" until that is read
+	sent         bool        // the start went through: the roster says when it runs
+	retry        bool        // a step failed, so it can be tried again
+	refused      bool        // the pause was refused: esc offers the rows again
+	paused       string      // the agent paused for a start that then failed
+	from         Screen      // the screen esc goes back to: the Start screen, or the agent's own
 }
+
+// A toldStep is how one step of a start ended, after its mark. One that says
+// nothing is the start that went through, which startedSteps says as it is read.
+type toldStep struct{ mark, says string }
+
+// markFailed is the mark of a step that did not do what it was asked.
+const markFailed = "✗"
 
 // ended is whether every step of s has ended.
 func (s starting) ended() bool { return s.doing == "" && len(s.told) > 0 }
@@ -180,12 +189,12 @@ func (m *Model) seeHold(msg holdMsg) tea.Cmd {
 	m.run.checking, m.run.doing, m.run.hold = false, "", h
 	switch {
 	case h.Unread != "":
-		m.run.told = []string{h.Agent + " wasn't started: whether it can start couldn't be read: " + h.Unread}
+		m.run.told = []toldStep{{markFailed, h.Agent + " wasn't started: whether it can start couldn't be read: " + h.Unread}}
 		m.run.retry = true
 	case h.Starts:
 		return m.do(step{line: m.lineOf(names.Start, h.Agent)})
 	case !h.Queues:
-		m.run.told = []string{h.Agent + " wasn't started: " + h.Why}
+		m.run.told = []toldStep{{markFailed, h.Agent + " wasn't started: " + h.Why}}
 	}
 	return nil
 }
@@ -198,10 +207,7 @@ func (m *Model) do(s step) tea.Cmd {
 		m.run.doing, m.run.took = "Pausing "+s.pause+"…", elapsed{}
 		return run
 	}
-	m.run.doing = "Starting " + m.run.agent + "…"
-	if m.run.hold.Resumes {
-		m.run.doing = "Resuming " + m.run.agent + "…"
-	}
+	m.run.doing = "Starting " + m.run.agent + m.run.with() + "…"
 	return tea.Batch(run, m.run.took.count())
 }
 
@@ -217,41 +223,161 @@ func (m *Model) did(msg didMsg) tea.Cmd {
 		if d.Unsure {
 			how = "skein can't tell yet whether " + msg.step.pause + " is paused: "
 		}
-		r.told = append(r.told, how+d.Says, r.agent+" wasn't started, and it isn't queued.")
+		r.told = append(r.told, toldStep{markFailed, how + d.Says}, toldStep{markFailed, r.agent + " wasn't started, and it isn't queued."})
 		r.refused, r.retry = true, true
 	case msg.step.pause != "":
-		r.told = append(r.told, msg.step.pause+" is paused. Its files and conversation are kept.")
+		r.told = append(r.told, toldStep{markDone, "Paused " + msg.step.pause + ". Its work and conversation are kept."})
 		r.paused = msg.step.pause
 		return m.do(*msg.step.then)
 	case d.OK:
 		r.sent = true
-		r.told = append(r.told, "") // startedWords says it, from the roster
+		r.told = append(r.told, toldStep{}) // startedSteps says it, from the roster
+		if at := slices.IndexFunc(d.Agents, func(a AgentDid) bool { return a.Agent == r.agent }); at >= 0 {
+			r.went = d.Agents[at].Result
+		}
 	case d.Queued:
-		r.told = append(r.told, d.Says)
+		r.told = append(r.told, toldStep{markLater, d.Says})
 	case d.Unsure:
-		r.told = append(r.told, "skein can't tell yet whether "+r.agent+" started: "+d.Says)
+		r.told = append(r.told, toldStep{markLater, "skein can't tell yet whether " + r.agent + " started: " + d.Says})
 		r.retry = true
 	default:
-		r.told = append(r.told, r.agent+" didn't start: "+d.Says)
+		r.told = append(r.told, toldStep{markFailed, r.agent + " didn't start: " + d.Says})
 		r.retry = true
 	}
-	return tea.Batch(m.read(true), m.readRoster())
+	return tea.Batch(m.read(true), m.readRoster(), m.readPlace())
+}
+
+// A runPick is one row of the starting panel that selects: what it does, its
+// words, what is said beside them, and the key bar's word for ↵.
+type runPick struct {
+	kind             runKind
+	text, says, verb string
+}
+
+// A runKind is what such a row does.
+type runKind int
+
+const (
+	runPause  runKind = iota // pause an idle agent, then start the one asked for
+	runQueue                 // the start alone, which waits
+	runAgain                 // the start again, after one that failed
+	runPaused                // a start of the agent paused for it
+	runTalk                  // into the session of the agent started
+	runTeam                  // its team in the tree
+	runStop                  // stand it down again
+)
+
+// picksNow is the rows of the starting panel that select, none while a step
+// runs.
+func (m *Model) picksNow() []runPick {
+	r := m.run
+	switch {
+	case r.doing != "" || r.hold.Agent == "" && !r.ended():
+		return nil
+	case r.ended() && r.retry && r.paused != "":
+		return []runPick{{runAgain, "Try again", "", "try again"}, {runPaused, "Start " + r.paused + " again", "", wordStart}}
+	case r.ended() && r.retry:
+		return []runPick{{runAgain, "Try again", "", "try again"}}
+	case r.sent:
+		return m.sentPicks()
+	case r.ended():
+		return nil
+	}
+	var out []runPick
+	for _, a := range r.hold.Idle {
+		p := runPick{kind: runPause, text: "Pause " + a.Name + " and start " + r.agent, verb: wordOpen}
+		if a.Since != nil {
+			p.says = a.Name + " is idle " + age(r.hold.At.Sub(*a.Since))
+		}
+		out = append(out, p)
+	}
+	return append(out, runPick{runQueue, "Queue it", m.queueSays(), "queue"})
+}
+
+// queueSays is when a start that is queued now is made: by itself only where
+// skein starts the fleet's queue.
+func (m *Model) queueSays() string {
+	f, _ := m.world.find(m.run.fleet)
+	switch {
+	case f.Keeps == KeepsNot:
+		return "waits: skein doesn't start " + m.run.fleet + "'s queue"
+	case f.Keeps == KeepsStopped:
+		return "waits: skein stopped starting " + m.run.fleet + "'s queue"
+	case len(m.run.hold.Limits) == 0:
+		return "starts by itself once it can"
+	}
+	return "starts by itself when room frees"
+}
+
+// sentPicks is what a person can do with an agent whose start went through.
+func (m *Model) sentPicks() []runPick {
+	r := m.run
+	var out []runPick
+	if _, can := m.hand.(Enterer); can {
+		out = append(out, runPick{runTalk, "Talk to " + r.agent, r.in, VerbTalk})
+	}
+	if says := m.teamSays(); says != "" {
+		out = append(out, runPick{runTeam, "Its team …", says, wordOpen})
+	}
+	if m.hasScreen(Need{Fleet: r.fleet, Agent: r.agent}) {
+		out = append(out, runPick{runStop, "Stop", "", names.Last(names.Stop)})
+	}
+	return out
+}
+
+// teamSays counts the agent started and everyone below it by where each
+// stands, "" where it leads nobody or the roster was not read.
+func (m *Model) teamSays() string {
+	if m.roster.Fleet != m.run.fleet || !m.roster.Read {
+		return ""
+	}
+	in := map[string]bool{m.run.agent: true}
+	for grew := true; grew; {
+		grew = false
+		for _, a := range m.roster.Members {
+			if in[a.Lead] && !in[a.Name] {
+				in[a.Name], grew = true, true
+			}
+		}
+	}
+	if len(in) == 1 {
+		return ""
+	}
+	waiting := m.roster.waitingOn(m.run.agent)
+	counts, order := map[string]int{}, []string{wordStarting, wordRunning, "waiting", wordDown, wordQueued, "on demand", "held by you", wordOff, wordUnread}
+	for _, a := range m.roster.Members {
+		word := candidate{Member: a}.state()
+		switch {
+		case !in[a.Name]:
+			continue
+		case a.Name == m.run.agent && !m.isUp() || a.Status == StatusRunning && m.world.starts(m.run.fleet, a.Name):
+			word = wordStarting
+		case a.Name == m.run.agent || a.Status == StatusRunning:
+			word = wordRunning
+		case slices.Contains(waiting, a.Name):
+			word = "waiting"
+		}
+		counts[word]++
+	}
+	var parts []string
+	for _, w := range order {
+		if counts[w] > 0 {
+			parts = append(parts, strconv.Itoa(counts[w])+" "+w)
+		}
+	}
+	return strconv.Itoa(len(in)) + ": " + strings.Join(parts, ", ")
 }
 
 // runRows is how many rows of the starting panel select.
-func (m *Model) runRows() int {
-	r := m.run
-	switch {
-	case r.doing != "":
-		return 0
-	case r.ended() && r.retry && r.paused != "":
-		return 2
-	case r.ended() && r.retry:
-		return 1
-	case r.ended():
-		return 0
+func (m *Model) runRows() int { return len(m.picksNow()) }
+
+// runPicked is the row selected, false for none.
+func (m *Model) runPicked() (runPick, bool) {
+	ps := m.picksNow()
+	if len(ps) == 0 {
+		return runPick{}, false
 	}
-	return len(r.hold.Idle) + 1 // Queue, the last
+	return ps[min(m.run.sel, len(ps)-1)], true
 }
 
 // steps is what ↵ does on the offer's selected row, the pause then the start,
@@ -269,28 +395,61 @@ func (m *Model) steps() []step {
 	return []step{start}
 }
 
-// runLines is the commands ↵ runs on the starting panel, none where it runs
-// none.
-func (m *Model) runLines() [][]string {
-	var out [][]string
-	for _, s := range m.steps() {
-		out = append(out, s.line)
+// runTyped is the command the key bar shows on the starting panel: the first
+// that ↵ runs on a row that makes room, and the start's own on any other.
+func (m *Model) runTyped() string {
+	if steps := m.steps(); len(steps) > 0 {
+		return asTyped(steps[0].line)
 	}
-	return out
+	if p, _ := m.runPicked(); p.kind == runPaused {
+		return asTyped(m.lineOf(names.Start, m.run.paused))
+	}
+	return asTyped(m.lineOf(names.Start, m.run.agent))
 }
 
 // choose is ↵ on the starting panel.
 func (m *Model) choose() tea.Cmd {
-	if m.runRows() == 0 {
+	p, ok := m.runPicked()
+	if !ok {
 		return nil
 	}
-	if m.run.ended() {
-		if m.run.sel == 1 {
-			return m.ask(m.run.paused)
-		}
+	switch p.kind {
+	case runAgain:
 		return m.ask(m.run.agent)
+	case runPaused:
+		return m.ask(m.run.paused)
+	case runTalk:
+		in, can := m.hand.(Enterer)
+		if !can {
+			return nil
+		}
+		m.err = ""
+		return tea.Exec(in.Enter(m.ctx, m.run.fleet, m.run.agent), func(err error) tea.Msg { return enteredMsg{err: err} })
+	case runTeam:
+		agent := m.run.agent
+		m.screen = ScreenFleet
+		m.sawRun()
+		cmd := m.openAgents(m.fleet)
+		m.agents.sel = agent
+		return cmd
+	case runStop:
+		// its own screen says how a stop goes, over the start it ends
+		agent := m.run.agent
+		m.screen = ScreenFleet
+		return tea.Batch(m.openAgentIn(m.run.fleet, agent), m.doTo(actStop, "Stopping "+agent+"…", m.lineOf(names.Stop, agent)))
+	case runPause, runQueue:
 	}
 	return m.do(m.steps()[0])
+}
+
+// readPlace reads where the session of the agent started is, for the row that
+// talks to it.
+func (m *Model) readPlace() tea.Cmd {
+	src, ctx, fleet, name := m.agentSrc, m.ctx, m.run.fleet, m.run.agent
+	if _, can := m.hand.(Enterer); !can || src == nil || ctx == nil || !m.run.sent || m.run.in != "" {
+		return nil
+	}
+	return func() tea.Msg { return talkMsg{read: src.Agent(ctx, fleet, name)} }
 }
 
 // leaveRun is esc on the starting panel: the Start screen, its agents read
@@ -320,9 +479,9 @@ func (m *Model) ranAnyway() {
 	if !r.ended() || r.sent || !m.world.runs(r.fleet, r.agent) {
 		return
 	}
-	told := []string{""} // startedWords says it
+	told := []toldStep{{}} // startedSteps says it
 	if r.paused != "" {
-		told = []string{r.told[0], ""}
+		told = []toldStep{r.told[0], {}}
 	}
 	r.told, r.sent, r.retry, r.refused, r.sel, r.paused, r.hold.Starts = told, true, false, false, 0, "", false
 }
@@ -333,70 +492,83 @@ func (w World) runs(fleet, agent string) bool {
 	return slices.ContainsFunc(f.Runs, func(a AtWork) bool { return a.Agent == agent })
 }
 
+// starts is whether agent of fleet runs and is not at its prompt yet.
+func (w World) starts(fleet, agent string) bool {
+	f, _ := w.find(fleet)
+	return slices.ContainsFunc(f.Runs, func(a AtWork) bool { return a.Agent == agent && a.State == wordStarting })
+}
+
 // runKeys is the starting panel's keys: ↵ and the arrows only where a row
 // selects.
 func (m *Model) runKeys() []widgets.Key {
-	var out []widgets.Key
-	if m.runRows() > 0 {
-		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "↵", Words: m.chooseWord()})
-	}
-	return append(out, widgets.Key{Cap: capEsc, Words: wordBack})
-}
-
-// chooseWord is what ↵ does on the starting panel's selected row.
-func (m *Model) chooseWord() string {
-	switch {
-	case m.run.ended():
-		return "try again"
-	case m.run.sel < len(m.run.hold.Idle):
-		return "pause and start"
-	}
-	return "queue"
-}
-
-// startedWords is what is known of an agent whose start went through: that it
-// runs only once its session was read, and who starts after it.
-func (m *Model) startedWords() []string {
-	r := m.run
-	word := " is starting."
-	if m.world.runs(r.fleet, r.agent) {
-		word = " is running."
-	}
-	for _, a := range m.roster.Members {
-		if m.roster.Fleet == r.fleet && a.Name == r.agent && a.Status == StatusRunning {
-			word = " is running."
-		}
-	}
-	how := " It began a new conversation."
-	if r.hold.Resumes {
-		how = " It went on with its last conversation."
-	}
-	if !r.hold.Starts {
-		how = "" // the reading before the pause doesn't say
-	}
-	out := []string{r.agent + word + how}
-	if ns := m.roster.waitingOn(r.agent); m.roster.Fleet == r.fleet && len(ns) > 0 {
-		verb := " more start"
-		if len(ns) == 1 {
-			verb += "s"
-		}
-		out = append(out, strconv.Itoa(len(ns))+verb+" once it is ready: "+strings.Join(ns, ", ")+".")
+	out := []widgets.Key{{Cap: capEsc, Words: wordBack}}
+	if p, ok := m.runPicked(); ok {
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "↵", Words: p.verb})
 	}
 	return out
 }
 
-// toldWords is each step of the start that ended, then what is done now.
-func (m *Model) toldWords() []string {
-	var out []string
+// isUp is whether the agent started was read as running, past its start.
+func (m *Model) isUp() bool {
+	r := m.run
+	if m.world.starts(r.fleet, r.agent) {
+		return false
+	}
+	return m.world.runs(r.fleet, r.agent) || m.roster.Fleet == r.fleet &&
+		slices.ContainsFunc(m.roster.Members, func(a Member) bool { return a.Name == r.agent && a.Status == StatusRunning })
+}
+
+// with is the conversation the start goes on with, as its own answer said it,
+// else as its dry run did, "" where neither could: one read before a pause made
+// room says only what held it.
+func (s starting) with() string {
+	switch {
+	case s.went == AgentResumed || s.went == AgentWaits && s.hold.Starts && s.hold.Resumes:
+		return ", with its last conversation"
+	case s.went == AgentStarted || s.went == AgentWaits && s.hold.Starts:
+		return ", with a new conversation"
+	}
+	return ""
+}
+
+// startedStep is what is known of an agent whose start went through: that it is
+// up only once its session was read, and who starts after it.
+func (m *Model) startedStep() toldStep {
+	r := m.run
+	out := toldStep{markDoing, "Starting " + r.agent + r.with() + "."}
+	if m.isUp() {
+		out = toldStep{markDone, "Started " + r.agent + r.with() + "."}
+	}
+	if ns := m.roster.waitingOn(r.agent); m.roster.Fleet == r.fleet && len(ns) > 0 {
+		verb := " start"
+		if len(ns) == 1 {
+			verb = " starts"
+		}
+		out.says += " " + some(ns) + verb + " once it's at its prompt."
+	}
+	return out
+}
+
+// toldSteps is each step of the start that ended, then what is done now.
+func (m *Model) toldSteps() []toldStep {
+	var out []toldStep
 	for _, t := range m.run.told {
-		if t == "" {
-			out = append(out, m.startedWords()...)
-			continue
+		if t.says == "" {
+			t = m.startedStep()
 		}
 		out = append(out, t)
 	}
 	if m.run.doing != "" {
-		out = append(out, m.run.doing+m.run.took.words())
+		out = append(out, toldStep{markDoing, m.run.doing + m.run.took.words()})
+	}
+	return out
+}
+
+// toldWords is toldSteps in words alone, for a screen that is not the start's.
+func (m *Model) toldWords() []string {
+	var out []string
+	for _, t := range m.toldSteps() {
+		out = append(out, t.says)
 	}
 	return out
 }
@@ -407,7 +579,7 @@ func (m *Model) lastRows() []widgets.PanelRow {
 	if len(words) == 0 || m.run.fleet != m.fleet {
 		return nil
 	}
-	return append(m.wrap(strings.Join(words, " "), false), widgets.PanelRow{})
+	return append([]widgets.PanelRow{{}}, m.wrap(strings.Join(words, " "), false)...)
 }
 
 // leftRows is how a start left before its end goes, for Fleets and an overview:
@@ -444,15 +616,6 @@ func (m *Model) sawRun() {
 	}
 }
 
-// runsRow is the exact commands ↵ runs, whole, whatever the key bar has room
-// for.
-func (m *Model) runsRow(lines ...[]string) []widgets.PanelRow {
-	if len(lines) == 0 {
-		return nil
-	}
-	return append([]widgets.PanelRow{{}}, m.typedRows(lines...)...)
-}
-
 // words is l as the full limit, whose fleet is on show.
 func (l Limit) words() string {
 	most := " runs at most " + strconv.Itoa(l.Max)
@@ -470,10 +633,19 @@ func (l Limit) words() string {
 	case l.Guard == spec.GuardMachine:
 		return "This computer" + most + " " + plural(l.Max, "agent") + are
 	}
-	return l.Of + most + " " + plural(l.Max, "agent") + are
+	return l.Of + "'s share of this computer is " + strconv.Itoa(l.Max) + " " + plural(l.Max, "agent") + ", and " + strconv.Itoa(l.Used) + " " + isAre(l.Used) + " running."
 }
 
-// room is l as a limit that isn't full, or its count as unread.
+// isAre is the verb for n.
+func isAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
+}
+
+// room is l as a limit that isn't full, beside one that is, or its count as
+// unread.
 func (l Limit) room() string {
 	who := l.Of
 	if l.Guard == spec.GuardMachine {
@@ -482,7 +654,7 @@ func (l Limit) room() string {
 	if l.Unread {
 		return who + "'s count is unread."
 	}
-	return who + " has room: " + strconv.Itoa(l.Used) + " of " + strconv.Itoa(l.Max) + " running."
+	return who + " runs " + strconv.Itoa(l.Max) + " at most."
 }
 
 // plural is word for n of it.
@@ -493,17 +665,24 @@ func plural(n int, word string) string {
 	return word + "s"
 }
 
-// runEdge is the starting panel's words on its top edge: the full limit's
-// count, or the fleet's room.
+// runEdge is where the start stands, on the panel's top edge.
 func (m *Model) runEdge() string {
 	r := m.run
-	if l := r.hold.Limits; r.doing == "" && !r.ended() && len(l) > 0 && l[0].Full {
-		return "no room: " + strconv.Itoa(l[0].Used) + " of " + strconv.Itoa(l[0].Max) + " running"
+	switch {
+	case r.checking:
+		return wordReading
+	case r.sent && m.isUp():
+		return wordRunning
+	case r.doing != "" || r.sent:
+		return wordStarting
+	case r.ended() && r.told[len(r.told)-1].mark == markLater && !r.retry:
+		return wordQueued
+	case r.ended():
+		return "not started"
+	case len(r.hold.Limits) > 0:
+		return "no room"
 	}
-	if m.roster.Fleet != r.fleet || !m.roster.Read {
-		return ""
-	}
-	return m.roster.room()
+	return "can't start yet"
 }
 
 // nobody is why no pause is offered, where a pause would make room.
@@ -522,98 +701,72 @@ func (h Hold) nobody(fleet string) string {
 }
 
 // wordPause says what a pause is, where one is first offered.
-const wordPause = "Pausing closes an agent's session. Its files and conversation are kept, and its next start goes on from there."
+const wordPause = "Pausing closes an agent; its work and conversation are kept."
 
-// wordWait says what a queued start may do by itself: its round pauses an
-// agent idle past its park_after to make room.
-const wordWait = "While it waits, skein itself may pause an agent that has been idle long enough."
-
-// runPanel is the starting panel in n lines: the steps and how they ended,
-// or what holds the start and the rows that get round it.
+// runPanel is the starting panel in n lines: the steps and how they ended, or
+// what holds the start, then the rows that follow from it.
 func (m *Model) runPanel(n int) []widgets.PanelRow {
-	if words := m.toldWords(); len(words) > 0 {
-		return window(m.toldRows(words), n)
+	top := []widgets.PanelRow{{}}
+	steps := m.toldSteps()
+	for _, t := range steps {
+		top = append(top, m.marked(t.mark, t.says)...)
 	}
-	return m.offerRows(n)
+	if len(steps) == 0 {
+		top = append(top, m.heldRows()...)
+	}
+	picks := m.pickRows()
+	if len(picks) == 0 {
+		return window(top, n)
+	}
+	top = append(top, widgets.PanelRow{})
+	return append(top, idleIn(picks, n-len(top))...)
 }
 
-// toldRows is words, a paragraph each, then the rows that try again.
-func (m *Model) toldRows(words []string) []widgets.PanelRow {
-	var rows []widgets.PanelRow
-	for _, w := range words {
-		rows = append(rows, m.wrap(w, false)...)
+// pickRows is the rows that select, what is said beside each in a column.
+func (m *Model) pickRows() []widgets.PanelRow {
+	ps := m.picksNow()
+	width := 0
+	for _, p := range ps {
+		width = max(width, ansi.StringWidth(p.text))
 	}
-	for i := range m.runRows() {
-		if i == 0 {
-			rows = append(rows, widgets.PanelRow{})
+	var rows []widgets.PanelRow
+	for i, p := range ps {
+		text := p.text
+		if p.says != "" {
+			text = padTo(text, max(width, pickAt)) + "    " + p.says
 		}
-		text := "Try again"
-		if i == 1 {
-			text = "Start " + m.run.paused + " again"
-		}
-		rows = append(rows, widgets.PanelRow{Text: text, Sel: i == m.run.sel})
+		rows = append(rows, widgets.PanelRow{Text: text, Sel: i == min(m.run.sel, len(ps)-1)})
 	}
 	return rows
 }
 
-// offerRows is what holds the start and the rows that get round it, in n
-// lines. The commands ↵ runs are its last lines and always show; idle agents
-// that do not fit are counted.
-func (m *Model) offerRows(n int) []widgets.PanelRow {
-	r, h := m.run, m.run.hold
-	queue := "Queue " + r.agent
-	width := ansi.StringWidth(queue)
-	for _, a := range h.Idle {
-		width = max(width, ansi.StringWidth("Pause "+a.Name+" and start "+r.agent))
-	}
-	top, says := m.heldRows(), "starts by itself once it can"
-	var idle, end []widgets.PanelRow
-	if len(h.Limits) > 0 {
-		says = "starts when there is room"
-	}
-	for i, a := range h.Idle {
-		text := padTo("Pause "+a.Name+" and start "+r.agent, width)
-		if a.Since != nil {
-			text += "   idle " + age(h.At.Sub(*a.Since))
-		}
-		idle = append(idle, widgets.PanelRow{Text: text, Sel: i == r.sel})
-	}
-	if len(idle) > 0 {
-		end = m.wrap(wordPause, true)
-	}
-	end = append(end, widgets.PanelRow{}, widgets.PanelRow{Text: "Or wait", Head: true},
-		widgets.PanelRow{Text: padTo(queue, width) + "   " + says, Sel: r.sel == len(h.Idle)})
-	if len(idle) > 0 {
-		end = append(end, m.wrap(wordWait, true)...)
-	}
-	runs := m.runsRow(m.runLines()...)
-	return slices.Concat(top, idleIn(idle, n-len(top)-len(end)-len(runs)), end, runs)
-}
+// pickAt is the least room such a row's words take before what is said of it.
+const pickAt = 24
 
-// heldRows is what holds the start: each limit in words and, where a pause
-// would make room, the head its rows go under, or why there are none. What no
-// counted limit holds is said in the start's own words.
+// heldRows is what holds the start: the full limit in words with the other
+// beside it, then what a pause is, or why none would make room. What no counted
+// limit holds is said in the start's own words.
 func (m *Model) heldRows() []widgets.PanelRow {
 	h := m.run.hold
 	if len(h.Limits) == 0 {
-		return m.wrap(m.run.agent+" can't start now: "+h.Why, false)
+		return m.says(m.run.agent+" can't start yet: "+h.Why, false)
 	}
-	var rows []widgets.PanelRow
+	text := m.run.agent + " can't start yet."
 	for _, l := range h.Limits {
-		text := l.room()
 		if l.Full {
-			text = l.words()
+			text += " " + l.words()
+		} else {
+			text += " (" + l.room() + ")"
 		}
-		rows = append(rows, m.wrap(text, false)...)
 	}
-	rows = append(rows, widgets.PanelRow{}, widgets.PanelRow{Text: "Make room", Head: true})
+	about := wordPause
 	if len(h.Idle) == 0 {
-		rows = append(rows, m.wrap(h.nobody(m.run.fleet), true)...)
+		about = h.nobody(m.run.fleet)
 	}
-	return rows
+	return slices.Concat(m.says(text, false), []widgets.PanelRow{{}}, m.says(about, false))
 }
 
-// idleIn is the idle agents' rows in n lines, those left out counted, the
+// idleIn is the rows that select in n lines, those left out counted and the
 // selected one kept in sight.
 func idleIn(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 	n = max(n, 2)
@@ -621,5 +774,5 @@ func idleIn(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 		return rows
 	}
 	kept := window(rows, n-1)
-	return append(slices.Clone(kept), widgets.PanelRow{Text: "↓ " + strconv.Itoa(len(rows)-len(kept)) + " more idle", Dim: true})
+	return append(slices.Clone(kept), widgets.PanelRow{Text: "↓ " + strconv.Itoa(len(rows)-len(kept)) + " more", Dim: true})
 }

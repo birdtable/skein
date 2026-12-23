@@ -405,3 +405,30 @@ func TestTheAppOutwaitsAFleetsStop(t *testing.T) {
 		t.Errorf("the runs may take %v, and a stop waits %v by itself", took, DefaultStopWait)
 	}
 }
+
+// One agent's start answers with whether it began a conversation or went on
+// with its last, and one that was queued is still told from one that failed:
+// its line is on stderr beside the answer.
+//
+// What it costs when this fails: the app says a new conversation of an agent
+// that went on with its last, or that a queued start was made.
+func TestAStartSaysWhichConversationItIsIn(t *testing.T) {
+	t.Parallel()
+	h := func(out, errs string) appHand {
+		return appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+			if !slices.Contains(args, "--json") {
+				t.Errorf("the start ran %q, which answers for no agent", args)
+			}
+			return out, errs, 0, nil
+		}}
+	}
+	line := names.Argv(names.Start, "web-lead")
+	got := h(`{"fleet":"acme","agents":[{"name":"web-lead","result":"resumed"}]}`, "  resumed web-lead\n").Run(t.Context(), line)
+	if !got.OK || got.Queued || len(got.Agents) != 1 || got.Agents[0].Result != tui.AgentResumed {
+		t.Errorf("a resumed start reads as %+v", got)
+	}
+	got = h(`{"fleet":"acme","agents":[{"name":"web-lead","result":"queued","reason":"queued"}]}`, "  web-lead   queued 1st: cap 6 reached (6 running). It starts by itself when room frees.\nreason: queued\n").Run(t.Context(), line)
+	if got.OK || !got.Queued || got.Says != "web-lead is queued 1st: cap 6 reached (6 running). It starts by itself when room frees." {
+		t.Errorf("a queued start reads as %+v", got)
+	}
+}

@@ -31,14 +31,14 @@ func TestAResumingRowCountsItsSeconds(t *testing.T) {
 	m := handModel(h)
 	run := m.Update(pressed(m)())
 	view := func() string { return uitest.Run(uitest.ModelScreen(m), 80, 24).Frame }
-	if f := view(); !strings.Contains(f, "Resuming api-fixer-2…") || strings.Contains(f, " 0 s") {
+	if f := view(); !strings.Contains(f, "Starting api-fixer-2, with its last") || strings.Contains(f, " 0 s") {
 		t.Errorf("the resume under way is not said, or counts before a second:\n%s", f)
 	}
 	second := tickMsg{began: m.run.took.began, at: m.run.took.began.Add(12 * time.Second)}
 	if next := m.Update(second); next == nil {
 		t.Error("a start under way asks for no next second")
 	}
-	if f := view(); !strings.Contains(f, "Resuming api-fixer-2… 12 s") {
+	if f := view(); !strings.Contains(f, "conversation… 12 s") {
 		t.Errorf("the row does not carry the seconds:\n%s", f)
 	}
 	m.Update(answered(run))

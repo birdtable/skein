@@ -62,7 +62,7 @@ func (m *Model) View() string {
 		rows = m.stopPanel()
 	}
 	if m.screen == ScreenStart {
-		title, edge, rows = "Start one agent", m.startEdge(), m.counted(m.startPanel(m.height-frameRows-1))
+		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
 	}
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenAgents {
 		title, edge, rows = f.Name+" › Agents", m.treeEdge(f), m.treeRows()
@@ -71,7 +71,7 @@ func (m *Model) View() string {
 		title, edge, rows = m.agentTitle(), m.agentEdge(), m.counted(m.agentPanel(m.height-frameRows-1))
 	}
 	if m.screen == ScreenStarting {
-		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.counted(m.runPanel(m.height-frameRows-1))
+		title, edge, rows = m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)
 	}
 	if m.screen == ScreenNewFleet {
 		title, edge, rows = m.nf.title(), m.newFleetEdge(), m.newFleetRows()

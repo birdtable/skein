@@ -57,8 +57,34 @@ func (s *appSource) roster(ctx context.Context, fleet string) tui.Roster {
 			r.Members = append(r.Members, memberOf(a, statusread.LastStart(starts, a.Name)))
 		}
 	}
+	s.ended(ctx, &r)
 	r.Read = true
 	return r
+}
+
+// ended puts in r when each agent that is down or off came to be so, by the
+// Engine's rows: unread, each stays nil (R5).
+func (s *appSource) ended(ctx context.Context, r *tui.Roster) {
+	if EngineReads == nil {
+		return
+	}
+	rows, err := EngineReads(s.d.State).AgentStates(ctx, r.Fleet)
+	if err != nil {
+		return
+	}
+	endedAt(r.Members, rows)
+}
+
+// endedAt is ended over rows. A row that says its agent runs is older than the
+// reading, or newer, and says nothing of when it ended.
+func endedAt(ms []tui.Member, rows []spec.AgentState) {
+	for i, m := range ms {
+		for _, row := range rows {
+			if row.Agent == m.Name && row.State != spec.AgentRunning && !row.Since.IsZero() && (m.Status == tui.StatusDown || m.Status == tui.StatusOff) {
+				ms[i].Ended = &row.Since
+			}
+		}
+	}
 }
 
 // starts is fleet's ledger lines of a start, none where the ledger could not

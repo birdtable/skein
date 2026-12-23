@@ -189,7 +189,8 @@ func panelRow(l Look, r PanelRow, inner int) string {
 	return ansi.Truncate("   "+r.Text, inner, "…")
 }
 
-// A Key is one key of the key bar: its cap and what it does.
+// A Key is one key of the key bar: its cap and what it does. With no cap it is
+// words alone, for what is typed and is no key.
 type Key struct {
 	Cap, Words string
 	Least      bool // left out first where the keys do not fit
@@ -209,6 +210,9 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 		right = "" // a key is the only way to do its thing here; the command is a second one
 	}
 	left := l.keys(keys)
+	if must := necessary(keys); right != "" && barWidth(l.keys(must), "$ "+typed+" ") > width {
+		return l.out(l.tight(must) + " " + strings.TrimSuffix(right, " "))
+	}
 	for len(keys) > 2 && barWidth(left, right) > width {
 		out := slices.IndexFunc(keys, func(k Key) bool { return k.Least })
 		if out < 0 {
@@ -223,8 +227,8 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 // BarHolds is whether the key bar has room for typed beside every key but the
 // Least.
 func BarHolds(l Look, keys []Key, typed string, width int) bool {
-	must := slices.DeleteFunc(slices.Clone(keys), func(k Key) bool { return k.Least })
-	return barWidth(l.keys(must), "$ "+typed+" ") <= width
+	must := necessary(keys)
+	return barWidth(l.keys(must), "$ "+typed+" ") <= width || ansi.StringWidth(l.tight(must)+" $ "+typed) <= width
 }
 
 // barWidth is the cells left and right take on one line, two between them.
@@ -235,11 +239,26 @@ func barWidth(left, right string) int {
 	return ansi.StringWidth(left) + 2 + ansi.StringWidth(right)
 }
 
+// necessary is keys but the Least.
+func necessary(keys []Key) []Key {
+	return slices.DeleteFunc(slices.Clone(keys), func(k Key) bool { return k.Least })
+}
+
 // keys is ks on one line, each cap in reverse with its words after.
-func (l Look) keys(ks []Key) string {
+func (l Look) keys(ks []Key) string { return " " + strings.Join(l.caps(ks), "  ") }
+
+// tight is keys with a blank less between two, for a line that is just too long.
+func (l Look) tight(ks []Key) string { return " " + strings.Join(l.caps(ks), " ") }
+
+// caps is each of ks: its cap in reverse and its words.
+func (l Look) caps(ks []Key) []string {
 	parts := make([]string, 0, len(ks))
 	for _, k := range ks {
+		if k.Cap == "" {
+			parts = append(parts, " "+k.Words)
+			continue
+		}
 		parts = append(parts, l.style(ui.ToneStrong).Reverse(!l.Plain).Render(" "+k.Cap+" ")+" "+k.Words)
 	}
-	return " " + strings.Join(parts, "  ")
+	return parts
 }

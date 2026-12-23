@@ -1,24 +1,24 @@
  :● skein  v0.5.0
   Fleets  │ [acme] +3
 ╭─ Start one agent ────────────── 11 not running · room for 3: 3 of 6 running ─╮
-│   acme: 6 running                                                            │
+│                                                                              │
 │   Type to filter. The 3 running aren't listed.                               │
 │                                                                              │
 │ Went down                                                                    │
-│▌› api-fixer-2     down                                                       │
+│▌› api-fixer-2      down      not restarted                                   │
 │ Others wait for it                                                           │
-│   web-lead        off · starts 2 with it                                     │
-│   api-lead        off · starts 2 with it                                     │
-│ Off                                                                          │
-│   web-builder-1   off                                                        │
-│   api-builder-1   off                                                        │
-│   ops-fixer-1     off                                                        │
+│   web-lead         off · starts 2 with it                                    │
+│   api-lead         off · starts 2 with it                                    │
+│ Off, a note wakes them                                                       │
+│   web-builder-1    off                                                       │
+│   api-builder-1    off                                                       │
+│   ops-fixer-1      off                                                       │
 │ On demand, a note wakes them                                                 │
-│   web-fixer-1     on demand                                                  │
+│   web-fixer-1      on demand                                                 │
 │ Held by you                                                                  │
-│   ops-fixer-2     held by you                                                │
-│ Queued                                                                       │
-│   web-builder-2   queued · waits for web-lead                                │
-│   ↓ 2 more: 1 queued · 1 unread                                              │
+│   ops-fixer-2      held by you                                               │
+│                                                                              │
+│   ↓ 3 more: 2 queued · 1 unread                                              │
+│                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  type  to filter   ↑↓  move   esc  back        $ skein agent start api-fixer-2
+  type to filter   ↑↓  move   esc  back         $ skein agent start api-fixer-2
