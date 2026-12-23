@@ -45,7 +45,7 @@ func TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw(t *testing.T) {
 // What it costs when this fails: a note whose work is over stays held for an agent no
 // one but its sender can clear, so the lead has to wake the agent to be rid of it; or a
 // lead throws away what a person said, and nobody holds the words.
-func TestALeadWithdrawsTheNotesHeldForItsOwnReports(t *testing.T) {
+func TestALeadWithdrawsTheNotesHeldForItsOwnReports(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, twoTeams)
 	dryRun(t, false)
 	d := envDirs(t)
