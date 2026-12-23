@@ -3,10 +3,12 @@ package hooks
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -446,6 +448,10 @@ func undriven(dir string) string { return strings.TrimPrefix(slashed(dir), "C:")
 
 func slashed(dir string) string { return strings.ReplaceAll(dir, `\`, "/") }
 
+// guardedRuns counts the runs of the counting test in this process, so each
+// run's rules are ones nothing has worked out before (go test -count).
+var guardedRuns atomic.Int64
+
 // A guarded call reads the deny rules under their 0.6 names once: the next
 // one, of the same agent or of another with the same list, works out none.
 //
@@ -462,7 +468,8 @@ func TestASecondGuardedCallWorksOutNoRuleAgain(t *testing.T) { //nolint:parallel
 	if err != nil {
 		t.Fatal(err)
 	}
-	deny := "deny = [\"Bash(skein park second-call*)\", \"Bash(*; prune second-call *)\"]\n"
+	agent := fmt.Sprintf("second-call-%d", guardedRuns.Add(1))
+	deny := fmt.Sprintf("deny = [\"Bash(skein park %s*)\", \"Bash(*; prune %s *)\"]\n", agent, agent)
 	if err := os.WriteFile(kind, append([]byte(deny), b...), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +479,7 @@ func TestASecondGuardedCallWorksOutNoRuleAgain(t *testing.T) { //nolint:parallel
 	}
 	call := func() int64 {
 		before := retired.Worked()
-		if r := Gate(bashEvent("skein agent pause second-call"), nil, w.d); !strings.Contains(r.Deny, "the roster denies") {
+		if r := Gate(bashEvent("skein agent pause "+agent), nil, w.d); !strings.Contains(r.Deny, "the roster denies") {
 			t.Fatalf("denied %q, want the rule's refusal under its 0.6 name", r.Deny)
 		}
 		Gate(bashEvent("ls"), nil, w.d)
