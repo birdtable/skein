@@ -34,15 +34,15 @@ func readyMachine(d paths.Dirs, t *roster.Tree) ([]string, error) {
 	if err := ensurePlugin(d); err != nil {
 		return nil, fmt.Errorf("could not write skein's plugin: %w", err)
 	}
-	floor := floorSteps(plan.RosterFloor(t, floorSystem(), writesFloor(d)))
+	floor := func() []string { return floorSteps(plan.RosterFloor(t, floorSystem(), writesFloor(d))) } // it prints, so after the register line
 	if at := noEngineAt(d); at != "" {
 		return append([]string{fmt.Sprintf("put a release's %s at %s: %s is not there, so %s is not registered yet, and %s does it then",
-			engine.Program, ui.Name(at), engine.Program, t.Formation.Project, names.Expand(names.Tool+" {up}"))}, floor...), nil
+			engine.Program, ui.Name(at), engine.Program, t.Formation.Project, names.Expand(names.Tool+" {up}"))}, floor()...), nil
 	}
 	if err := registerFor(d, t.Formation); err != nil {
 		return nil, fmt.Errorf("could not register %s: %w", t.Formation.Project, err)
 	}
-	return floor, nil
+	return floor(), nil
 }
 
 // noEngineAt is where the Engine's program belongs on a machine that has

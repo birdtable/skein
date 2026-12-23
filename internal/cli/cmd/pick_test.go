@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-files/appdirs"
-
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
@@ -157,11 +155,6 @@ func TestAnAgentsSessionIsNeverAskedWhichProject(t *testing.T) {
 // subfolder, or acts on another fleet than the one a person stands in.
 func TestTheRosterIsFoundFromASubfolder(t *testing.T) { // serial: it changes the folder and the environment
 	state, root := isolate.TempDir(t), isolate.TempDir(t)
-	from, err := appdirs.Sources(appdirs.XDG)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(from.State, state)
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_FLEET", "")
@@ -178,7 +171,7 @@ func TestTheRosterIsFoundFromASubfolder(t *testing.T) { // serial: it changes th
 			t.Fatal(err)
 		}
 	}
-	d := envDirs(t)
+	d := ownDirs(t)
 	d.Home = home
 	away := filepath.Join(state, "tidy", "skein.toml")
 	if _, err := registry.Register(d, "tidy", away, time.Unix(1, 0)); err != nil {
