@@ -357,15 +357,29 @@ func them(agents []string) string {
 func releaseLine() string { return names.Expand(names.Tool + " {up}") }
 
 // releaseStopped lets agents go from the stop holds, every one when nil:
-// up and start are a person asking for them back.
-func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
+// up and start are a person asking for them back. back is a start of the
+// fleet's: an agent an Engine stop parked is asked back, its hold let go once
+// it has started.
+func releaseStopped(ctx context.Context, fl *crew, agents []string, back bool) int {
 	h := holdsOf(fl.Dirs, fl.Roster.Project)
 	var out []string
 	holds, err := h.ReadStopped() //nolint:contextcheck // the holds' calls bound their own wait
 	step := "reading the holds"
 	if err == nil {
 		step = "taking " + heldWhom(holds, agents) + " out of the holds"
-		out, err = h.ReleaseStopped(ctx, agents)
+		var asked []string
+		if back {
+			asked, err = h.AskBack(ctx, agents)
+		}
+		if err == nil {
+			rest := agents
+			if agents != nil {
+				rest = slices.DeleteFunc(slices.Clone(agents), func(a string) bool { return slices.Contains(asked, a) })
+			}
+			out, err = h.ReleaseStopped(ctx, rest)
+			out = append(out, asked...)
+			slices.Sort(out)
+		}
 	}
 	if err != nil {
 		whom := heldWhom(holds, agents)

@@ -252,3 +252,46 @@ func TestADeadPaneAfterAHostRebootIsARestartNotASleep(t *testing.T) {
 		}
 	}
 }
+
+// A start of the fleet asks back the agents a stop of the Engine parked, and
+// lets go of no other park. Asked back, the hold stands until a start goes
+// through, and a person's stop made meanwhile is kept.
+//
+// What it costs when this fails: after a stop of the Engine nobody comes back
+// but one by one, or an agent a lead put away for its room runs again.
+func TestAFleetsStartAsksBackWhatAnEngineStopParked(t *testing.T) {
+	t.Parallel()
+	holds := HoldsIn(&holdfake.Holds{}, "acme")
+	for name, whom := range map[string]string{"hub": EngineStop, "builder-1": EngineStop, "builder-2": "", "scout": "made room: hub"} {
+		if err := holds.HoldParked(t.Context(), name, "operator", whom, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if can, err := holds.Liftable(nil); err != nil || !slices.Equal(can, []string{"builder-1", "hub"}) {
+		t.Errorf("a fleet's start would lift %v, %v", can, err)
+	}
+	if out, err := holds.AskBack(t.Context(), []string{"hub", "scout"}); err != nil || !slices.Equal(out, []string{"hub"}) {
+		t.Errorf("asked back of hub and scout: %v, %v", out, err)
+	}
+	if out, err := holds.AskBack(t.Context(), nil); err != nil || !slices.Equal(out, []string{"builder-1"}) {
+		t.Errorf("asked back of the rest: %v, %v", out, err)
+	}
+	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || len(out) != 0 {
+		t.Errorf("the start let go of %v, %v", out, err)
+	}
+	h, err := holds.ReadStopped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, whom := range map[string]string{"hub": AskedBack, "builder-1": AskedBack, "builder-2": "", "scout": "made room: hub"} {
+		if got := h[name]; got.Reason != Parked || got.For != whom || !got.At.Equal(t0) {
+			t.Errorf("%s: held %+v, want parked for %q since then", name, got, whom)
+		}
+	}
+	if note := HoldNote(h["hub"], "hub"); strings.Contains(note, AskedBack) || !strings.Contains(note, "starts by itself once it can") {
+		t.Errorf("status says %q", note)
+	}
+	if note := HoldNote(Stop{Reason: Parked, For: EngineStop}, "hub"); strings.Contains(note, EngineStop) || !strings.Contains(note, "skein fleet start starts it with its fleet") {
+		t.Errorf("status says %q", note)
+	}
+}

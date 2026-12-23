@@ -1,7 +1,7 @@
  :● skein  v0.5.0
   Fleets  ╎ [acme]  shop   tidy   docs
 ╭─ hub ──────────────────────────────────────────────────────────── needs you ─╮
-│                                                                              │
+│   acme: 6 running                                                            │
 │   hub · orchestrator · leads every team                                      │
 │   asks: “Merge drain 51 now? e2e proved it at 927b3916.”   31 min ago        │
 │                                                                              │

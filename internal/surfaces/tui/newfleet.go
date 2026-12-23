@@ -3,10 +3,12 @@ package tui
 // The new-fleet screens: where the fleet lives, who is on it, what it writes,
 // and writing it. Nothing is written until the last is chosen, and what is
 // written is the plan the third screen showed, through the one writer the
-// command shares (the FleetMaker).
+// command shares (the FleetMaker). Adding a fleet a folder has already is the
+// same screens without who is on it: its skein.toml says, and is never written.
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -36,6 +39,13 @@ type FleetMaker interface {
 	Plan(dir string, team int) ([]string, error)
 	// Apply writes what Plan listed.
 	Apply(ctx context.Context, dir string, team int) error
+	// Found is the name of the fleet whose skein.toml is in dir and dir as a
+	// person writes it, or why it can't be added: there is none, it can't be
+	// read, or another fleet here has its name.
+	Found(dir string) (name, shown string, err error)
+	// Add puts dir's fleet on skein's list and makes this computer ready for
+	// it, leaving its skein.toml as it is.
+	Add(ctx context.Context, dir string) error
 }
 
 // nfStep is one of the new-fleet screens.
@@ -50,6 +60,7 @@ const (
 
 // newFleet is the screens' state.
 type newFleet struct {
+	adds   bool // it adds the fleet a folder has, and makes none
 	step   nfStep
 	dir    string
 	bad    string    // why no fleet can live in dir, "" where one can or it was not asked
@@ -112,6 +123,22 @@ func (m *Model) openNewFleet() {
 	if m.maker != nil {
 		m.nf, m.screen = newFleet{dir: m.maker.Dir()}, ScreenNewFleet
 	}
+}
+
+// openAddFleet is the first screen of adding a fleet that is there, on the
+// folder the app was opened in.
+func (m *Model) openAddFleet() {
+	if m.openNewFleet(); m.maker != nil {
+		m.nf.adds = true
+	}
+}
+
+// title is the screens' name, for the panel's top edge.
+func (n *newFleet) title() string {
+	if n.adds {
+		return "Add a fleet"
+	}
+	return "New fleet"
 }
 
 // newFleetScopes is the keys the step on show takes.
@@ -215,7 +242,14 @@ func (n *newFleet) set(before, after []rune) {
 // checkWhere is whether a fleet can live in the folder chosen, the reason kept
 // where none can.
 func (m *Model) checkWhere() bool {
-	name, shown, err := m.maker.Check(m.nf.dir)
+	check := m.maker.Check
+	if m.nf.adds {
+		check = m.maker.Found
+	}
+	name, shown, err := check(m.nf.dir)
+	if _, listed := m.world.find(name); err == nil && m.nf.adds && listed {
+		err = errors.New("skein's list has " + name + " already")
+	}
 	m.nf.at, m.nf.bad = madeFleet{name: name, dir: shown}, ""
 	if err != nil {
 		m.nf.bad = err.Error()
@@ -229,6 +263,8 @@ func (m *Model) stepBack() {
 	switch {
 	case m.nf.step == stepWhere, m.nf.step == stepWriting && m.nf.done:
 		m.back()
+	case m.nf.step == stepWrites && m.nf.adds:
+		m.nf.step = stepWhere
 	case m.nf.step != stepWriting:
 		m.nf.step--
 	}
@@ -242,6 +278,9 @@ func (m *Model) stepOn() tea.Cmd {
 	case stepWhere:
 		if m.checkWhere() {
 			m.nf.step = stepWho
+			if m.nf.adds {
+				m.nf.step = stepWrites
+			}
 		}
 	case stepWho:
 		plan, err := m.maker.Plan(m.nf.dir, m.nf.team+1)
@@ -257,6 +296,9 @@ func (m *Model) stepOn() tea.Cmd {
 		mk, dir, team, ctx := m.maker, m.nf.dir, m.nf.team+1, m.ctx
 		if ctx == nil {
 			ctx = context.Background() //nolint:forbidigo // a model with no reading has no caller's context to take
+		}
+		if m.nf.adds {
+			return func() tea.Msg { return appliedMsg{err: mk.Add(ctx, dir)} }
 		}
 		return func() tea.Msg { return appliedMsg{err: mk.Apply(ctx, dir, team)} }
 	case stepWriting:
@@ -274,15 +316,29 @@ func (m *Model) applied(err error) {
 		m.nf.failed = err.Error()
 		return
 	}
+	// one found in this folder is set up now, and no longer said to wait for it
+	m.made = slices.DeleteFunc(m.made, func(f madeFleet) bool { return f.dir == "" && f.name == m.nf.at.name })
 	m.made = append(m.made, m.nf.at)
 }
 
 // newFleetEdge is which step is on show, for the panel's top edge.
-func (m *Model) newFleetEdge() string { return "step " + strconv.Itoa(int(m.nf.step)+1) + " of 4" }
+func (m *Model) newFleetEdge() string {
+	at, of := int(m.nf.step)+1, 4
+	if m.nf.adds { // it has no step for who is on it
+		of = 3
+		if m.nf.step > stepWho {
+			at--
+		}
+	}
+	return "step " + strconv.Itoa(at) + " of " + strconv.Itoa(of)
+}
 
 // newFleetRows is the step on show.
 func (m *Model) newFleetRows() []widgets.PanelRow {
 	head := func(s string) []widgets.PanelRow { return []widgets.PanelRow{{Text: s, Head: true}} }
+	if m.nf.adds && m.nf.step != stepWhere {
+		return m.addRows()
+	}
 	switch m.nf.step {
 	case stepWhere:
 		if m.nf.typing {
@@ -328,6 +384,34 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 	return append(rows, m.wrap(commitSave, false)...)
 }
 
+// addRows is a step of adding a fleet after its folder: what that does, and
+// how it ended.
+func (m *Model) addRows() []widgets.PanelRow {
+	name, dir := m.nf.at.name, m.nf.at.dir
+	head, says := "What it does", []string{
+		"Puts " + name + ", from " + dir + ", on skein's own list, so Fleets shows it.",
+		"Writes skein's plugin on this computer, where it is missing.",
+		"Its skein.toml is read and never changed, and no agent starts.",
+	}
+	switch {
+	case m.nf.step != stepWriting:
+	case !m.nf.done:
+		return []widgets.PanelRow{{Text: "Adding", Head: true}, {Text: "adding " + name + "…", Dim: true}}
+	case m.nf.failed != "":
+		head, says = "Adding", []string{"It did not finish: " + m.nf.failed}
+	default:
+		head, says = "Added", []string{
+			name + " is on skein's list, and this computer is set up for it. Its skein.toml is as it was.",
+			"To start its agents, run skein fleet start in " + dir + ".",
+		}
+	}
+	rows := []widgets.PanelRow{{Text: head, Head: true}}
+	for _, s := range says {
+		rows = append(rows, m.wrap(s, false)...)
+	}
+	return rows
+}
+
 // The lines that commit what a new fleet wrote, two since not every shell joins
 // them.
 const (
@@ -336,7 +420,13 @@ const (
 )
 
 // sentence is a reason as a line of its own: a capital first, a full stop last.
-func sentence(s string) string { return strings.ToUpper(s[:1]) + strings.TrimSuffix(s[1:], ".") + "." }
+func sentence(s string) string {
+	s = strings.TrimSuffix(s, ".") + "."
+	if strings.HasPrefix(s, names.Tool+" ") { // a command is typed as it is
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
 
 // newFleetTyped is the command that does what the step on show does, "" where
 // the folder is not the one the app was opened in, since skein init writes
@@ -349,6 +439,8 @@ func (m *Model) newFleetTyped() string {
 		return initLine
 	case m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
 		return "skein fleet start"
+	case m.nf.adds: // in a folder with a skein.toml it sets that fleet up
+		return initLine
 	}
 	return initLine + " --agents " + strconv.Itoa(m.nf.team+1)
 }
@@ -367,6 +459,9 @@ func (m *Model) newFleetKeys() []widgets.Key {
 	case stepWrites:
 		if m.nf.no != "" {
 			return []widgets.Key{esc}
+		}
+		if m.nf.adds {
+			return []widgets.Key{{Cap: "↵", Words: "add it"}, esc}
 		}
 		return []widgets.Key{{Cap: "↵", Words: "write it"}, esc}
 	case stepWriting:

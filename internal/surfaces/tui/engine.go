@@ -28,6 +28,10 @@ type engineStart struct {
 	login     bool    // it changes start at login
 	reads     string  // the row of This computer it was started to read, "" for none
 	ran       elapsed // how long a fleet's start has run
+	starts    string  // the fleet being started, "" for the Engine alone
+	ends      int     // how often that fleet's loop had failed, as last read
+	failing   bool    // and it failed again while the start runs
+	failed    string  // the fleet told says didn't start
 }
 
 // engineMsg is how the Engine's start ended, when, and how long it took.
@@ -87,8 +91,13 @@ func (m *Model) startEngine() tea.Cmd {
 	if _, ok := m.fleetStart(); ok && m.screen == ScreenFleet {
 		of = m.fleet
 	}
-	m.engine = engineStart{doing: true}
-	run := m.runEngine(engineMsg{of: of}, m.topLine())
+	line, ends := m.topLine(), 0
+	if f, ok := m.world.find(of); ok {
+		ends = f.Ends
+	}
+	m.dropTold()
+	m.engine = engineStart{doing: true, starts: of, ends: ends}
+	run := m.runEngine(engineMsg{of: of}, line)
 	if of == "" {
 		return run
 	}
@@ -157,7 +166,7 @@ func (m *Model) changedLogin(did Did) tea.Cmd {
 	case did.Unsure:
 		m.engine = engineStart{told: "skein can't tell yet whether start at login changed: " + did.Says}
 	case !did.OK:
-		m.engine = engineStart{told: "Start at login didn't change: " + did.Says}
+		m.engine = engineStart{told: "Start at login didn't change: " + strings.TrimPrefix(did.Says, "start at login was not changed: ")}
 	default:
 		m.engine = engineStart{told: sentence(did.Says)}
 	}

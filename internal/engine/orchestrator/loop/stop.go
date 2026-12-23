@@ -256,6 +256,10 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 			// NAME wakes it.
 			c.Agents[i].Asleep, c.Agents[i].OnDemand, c.Agents[i].AsleepAt = true, true, h.At
 			c.Agents[i] = c.Counted(ctx, c.Agents[i])
+		case ok && (h.For == plan.AskedBack || h.For == plan.EngineStop && releases):
+			// An Engine stop closed it at its prompt and a start of the fleet
+			// asked for it back: it is to start, on demand or not.
+			c.Agents[i].Parked, c.Agents[i].OnDemand = true, false
 		case ok && h.Reason == plan.Parked:
 			// Closed at its prompt: down, it is on-demand, and its
 			// next start resumes it.

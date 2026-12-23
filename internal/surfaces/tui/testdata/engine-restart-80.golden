@@ -5,7 +5,7 @@
 │                                                                              │
 │   Its log                                                                    │
 │▌› Restart          agents keep running, their tool calls wait for it         │
-│   Stop             not while agents run: 6 do                                │
+│   Stop             6 agents run: pauses them first                           │
 │                                                                              │
 │                                                                              │
 │                                                                              │

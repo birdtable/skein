@@ -39,7 +39,7 @@ func (m *Model) View() string {
 		widgets.Brand(m.look, m.world.Version, engine, fix, !m.world.atRest(), m.width),
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
-	title, edge, rows := fleetsTab, "", m.fleetRows()
+	title, edge, rows := fleetsTab, m.world.total(), m.fleetRows()
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
 		title, edge, rows = f.Name, m.world.edge(f), m.fleetOverview(f)
 	}
@@ -51,25 +51,25 @@ func (m *Model) View() string {
 		rows = m.stopPanel()
 	}
 	if m.screen == ScreenStart {
-		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
+		title, edge, rows = "Start one agent", m.startEdge(), m.counted(m.startPanel(m.height-frameRows-1))
 	}
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenAgents {
 		title, edge, rows = f.Name+" › Agents", m.treeEdge(f), m.treeRows()
 	}
 	if m.screen == ScreenAgent {
-		title, edge, rows = m.agentTitle(), m.agentEdge(), m.agentPanel(m.height-frameRows)
+		title, edge, rows = m.agentTitle(), m.agentEdge(), m.counted(m.agentPanel(m.height-frameRows-1))
 	}
 	if m.screen == ScreenStarting {
-		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)
+		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.counted(m.runPanel(m.height-frameRows-1))
 	}
 	if m.screen == ScreenNewFleet {
-		title, edge, rows = "New fleet", m.newFleetEdge(), m.newFleetRows()
+		title, edge, rows = m.nf.title(), m.newFleetEdge(), m.newFleetRows()
 	}
 	if m.finding {
-		title, edge, rows = findTitle, "", m.findRows()
+		title, edge, rows = findTitle, m.world.total(), m.findRows()
 	}
 	if m.help {
-		title, rows = "Keys", helpRows(append(m.screenScopes(), keys.Help))
+		title, edge, rows = "Keys", "", helpRows(append(m.screenScopes(), keys.Help))
 	}
 	if m.screen == ScreenFleet && !m.help && !m.finding {
 		rows = marked(rows, m.height-frameRows)
@@ -82,6 +82,16 @@ func (m *Model) View() string {
 		foot = widgets.Strip(m.look, []widgets.Fact{{Value: m.err, Tone: ui.ToneBad}}, m.width)
 	}
 	return strings.Join(append(out, foot), "\n")
+}
+
+// counted is rows under the count line of the fleet on show, for a screen whose
+// top edge says something else of it.
+func (m *Model) counted(rows []widgets.PanelRow) []widgets.PanelRow {
+	f, ok := m.world.find(m.fleet)
+	if !ok {
+		return append([]widgets.PanelRow{{}}, rows...)
+	}
+	return append([]widgets.PanelRow{{Text: f.Name + ": " + m.world.edge(f), Dim: true}}, rows...)
 }
 
 // panelFoot is the typed command where the key bar has no room for it, for the
@@ -131,12 +141,12 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case len(m.world.Fleets) == 0 && len(m.madeRows()) > 0:
 		rows = append(rows, widgets.PanelRow{Text: "None is set up yet.", Dim: true})
 		if m.offersNew() {
-			rows = append(rows, m.newRow())
+			rows = append(rows, m.newRows()...)
 		}
 		return rows
 	case len(m.world.Fleets) == 0:
 		if m.offersNew() {
-			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}, m.newRow())
+			return append(append(rows, widgets.PanelRow{Text: "skein knows no fleet yet.", Dim: true}), m.newRows()...)
 		}
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein fleet init makes one.", Dim: true})
 	}
@@ -148,14 +158,18 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: m.engineRow()+len(m.world.Needs)+i == m.sel})
 	}
 	if m.offersNew() {
-		rows = append(rows, m.newRow())
+		rows = append(rows, m.newRows()...)
 	}
 	return rows
 }
 
-// newRow is the row that makes a new fleet.
-func (m *Model) newRow() widgets.PanelRow {
-	return widgets.PanelRow{Text: "+ New fleet …", Sel: m.onNew()}
+// newRows is the row that makes a new fleet, and the one that adds a fleet
+// whose skein.toml is there already.
+func (m *Model) newRows() []widgets.PanelRow {
+	return []widgets.PanelRow{
+		{Text: "+ New fleet …", Sel: m.onNew()},
+		{Text: "+ Add a fleet …   one that already has a skein.toml", Sel: m.onAdd()},
+	}
 }
 
 // unreadForEngine is whether no fleet was read and the row that starts the
@@ -319,7 +333,7 @@ func (m *Model) typed() string {
 		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
-	case m.onNew():
+	case m.onNew(), m.onAdd():
 		return initLine
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
@@ -383,11 +397,30 @@ func (m *Model) fleetKeys() []widgets.Key {
 	return out
 }
 
+// fleetsKeys is Fleets' own keys, with find where there is a fleet to find.
+func (m *Model) fleetsKeys(find widgets.Key) []widgets.Key {
+	mac, open := widgets.Key{Cap: "m", Words: "this computer"}, widgets.Key{Cap: "↵", Words: wordOpen}
+	if m.canStartEngine() {
+		open.Words = names.Last(names.Start)
+	}
+	var made []widgets.Key
+	if m.maker != nil {
+		made = []widgets.Key{{Cap: "n", Words: "new fleet"}}
+	}
+	if len(m.world.Fleets) > 0 {
+		return append([]widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "←→", Words: "fleet", Least: true}, open, find, mac}, made...)
+	}
+	if m.canStartEngine() || m.onNew() || m.onAdd() {
+		made = append([]widgets.Key{open}, made...)
+	}
+	return append(made, mac)
+}
+
 // barKeys is the key bar's keys for the screen on show: only keys that work
 // there, the screen's own first, then quit and help.
 func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
-	find, mac := widgets.Key{Cap: "/", Words: "find"}, widgets.Key{Cap: "m", Words: "this computer"}
+	find := widgets.Key{Cap: "/", Words: "find"}
 	switch {
 	case m.help:
 		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
@@ -417,25 +450,8 @@ func (m *Model) barKeys() []widgets.Key {
 		out = append(out, m.agentKeys()...)
 	case m.screen == ScreenFleet:
 		out = append(append(out, m.fleetKeys()...), find)
-	case len(m.world.Fleets) > 0:
-		open := widgets.Key{Cap: "↵", Words: wordOpen}
-		if m.canStartEngine() {
-			open.Words = names.Last(names.Start)
-		}
-		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, open, find, mac)
-		if m.maker != nil {
-			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
-		}
 	default:
-		if m.canStartEngine() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.Start)})
-		} else if m.onNew() {
-			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
-		}
-		if m.maker != nil {
-			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
-		}
-		out = append(out, mac)
+		out = append(out, m.fleetsKeys(find)...)
 	}
 	for _, b := range keys.For(keys.All) {
 		if b.Foot && (!m.help || b.Action != keys.ToggleHelp) { // esc closes the help

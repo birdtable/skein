@@ -91,14 +91,15 @@ func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.O
 }
 
 // ParkAtPrompt holds a parked and closes it at its prompt, in the fleet's
-// turn, which the caller holds. reread reads what runs again just before
+// turn, which the caller holds, by by and for whom ("" for a park asked by
+// name). reread reads what runs again just before
 // the close, since a note may have given it a turn since the first read,
 // bounded by within. It returns why it was refused, said, or why it failed;
 // neither once it is closed. A hold that could not be written is NotHeld,
 // and nothing was closed.
-func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, by string, reread func(context.Context), within time.Duration) (string, error) {
+func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, by, whom string, reread func(context.Context), within time.Duration) (string, error) {
 	holds := c.Stand.Holds()
-	if err := holds.HoldParked(ctx, a.Name, by, "", c.Now()); err != nil {
+	if err := holds.HoldParked(ctx, a.Name, by, whom, c.Now()); err != nil {
 		return "", NotHeld{fmt.Errorf("could not hold %s paused, so nothing was closed: %w", a.Name, err)}
 	}
 	reread(ctx)
@@ -125,7 +126,7 @@ func (c *Crew) ParkForNotes(ctx context.Context, name string, reread func(contex
 	if a.WithYou != "" || c.Unparkable(a) != "" {
 		return "", false
 	}
-	if refused, err := c.ParkAtPrompt(ctx, a, plan.BySkein, reread, within); err != nil || refused != "" {
+	if refused, err := c.ParkAtPrompt(ctx, a, plan.BySkein, "", reread, within); err != nil || refused != "" {
 		return "", false
 	}
 	why := "paused at its prompt by " + plan.BySkein + " for the notes its hook did not take: its conversation and its worktree are kept, and the fleet's next round resumes it with them"

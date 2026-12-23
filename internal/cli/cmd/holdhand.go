@@ -7,6 +7,7 @@ package cmd
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -17,14 +18,19 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
+// argBack marks a lift as a start of the fleet's, which asks back the agents
+// an Engine stop parked, where a start of one agent releases it.
+const argBack = "back"
+
 // lifeLift is the Command that releases stop holds.
 const lifeLift = "lift-holds"
 
 // liftHolds releases agents' stop holds, every person's stop when nil,
 // through the Engine's worker, started where it is down, or here where the
 // project has no Engine. Nothing is handed on where no hold would go, and
-// the worker's own start and up release none: their caller did.
-func liftHolds(ctx context.Context, fl *crew, agents []string) int {
+// the worker's own start and up release none: their caller did. back is a
+// start of the fleet's, which asks back what an Engine stop parked.
+func liftHolds(ctx context.Context, fl *crew, agents []string, back bool) int {
 	if commandOf(ctx) != nil {
 		return 0
 	}
@@ -37,14 +43,14 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	}
 	door := commandDoor(ctx, fl)
 	if door == nil {
-		return releaseStopped(ctx, fl, agents)
+		return releaseStopped(ctx, fl, agents, back)
 	}
 	keep := plan.Plan{}
 	for _, name := range held {
 		keep.Actions = append(keep.Actions, plan.Action{Agent: name, Do: "lift"})
 	}
 	c := spec.EngineCommand{Command: lifeLift, Plan: keep.Digest(), Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
+		Args: map[string]string{argAgents: strings.Join(agents, ","), argBack: strconv.FormatBool(back), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	if handed != enginecmd.Done {
 		return undone(handed, err, "the Engine took the release of the stop holds and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows who is held")
@@ -62,7 +68,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 // it keeps to a tree, the ones of its agents.
 func liftTree(ctx context.Context, fl *crew) int {
 	if fl.tree.of == nil || commandOf(ctx) != nil {
-		return liftHolds(ctx, fl, nil)
+		return liftHolds(ctx, fl, nil, true)
 	}
 	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(nil) //nolint:contextcheck // the holds' calls bound their own wait
 	if err != nil {
@@ -72,7 +78,7 @@ func liftTree(ctx context.Context, fl *crew) int {
 	if len(held) == 0 {
 		return 0 // no name is every one
 	}
-	return liftHolds(ctx, fl, held)
+	return liftHolds(ctx, fl, held, true)
 }
 
 // undone is a command's end where its Command is not done, as handed
@@ -104,7 +110,7 @@ func liftFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if args[argAgents] != "" {
 		agents = strings.Split(args[argAgents], ",")
 	}
-	return releaseStopped(ctx, fl, agents)
+	return releaseStopped(ctx, fl, agents, args[argBack] == strconv.FormatBool(true))
 }
 
 // lifted says line, a release made: to the caller, in the worker.

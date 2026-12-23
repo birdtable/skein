@@ -55,6 +55,9 @@ func (m *Model) chooseAct() tea.Cmd {
 		return m.doTo(actStop, "Stopping "+m.one.name+"…", m.lineOf(names.Stop, m.one.name))
 	case actStart:
 		name := m.one.name
+		if m.hand != nil && m.ctx != nil && m.run.doing == "" {
+			return m.ask(name) // this agent, never the list again
+		}
 		cmd := m.startOn(m.fleet)
 		m.pickNext, m.startOpenedFrom = name, ScreenAgent
 		m.opened = &Hit{Fleet: m.fleet, Agent: name} // its overview names it, where it runs by then
@@ -75,6 +78,7 @@ func (m *Model) canDo(act agentAct) bool {
 
 // doTo runs line as act on the agent on show, saying so while it does.
 func (m *Model) doTo(act agentAct, doing string, line []string) tea.Cmd {
+	m.dropTold()
 	m.deed = deed{fleet: m.fleet, name: m.one.name, act: act, doing: doing}
 	hand, ctx, d := m.hand, m.ctx, m.deed
 	return func() tea.Msg { return deedMsg{deed: d, did: hand.Run(ctx, line)} }
@@ -150,6 +154,11 @@ func (m *Model) didDeed(msg deedMsg) tea.Cmd {
 		cmds = append(cmds, m.readAgent())
 	}
 	return tea.Batch(cmds...)
+}
+
+// onRun is whether the agent on show is the one the last start was of.
+func (m *Model) onRun() bool {
+	return m.screen == ScreenAgent && m.run.agent == m.one.name && m.run.fleet == m.fleet
 }
 
 // onDeed is whether the agent on show is the one the deed is about.
@@ -257,6 +266,9 @@ func (m *Model) leaveAgent() {
 		return
 	}
 	m.sawDeed()
+	if m.run.ended() && m.onRun() {
+		m.run = starting{asked: m.run.asked} // its screen said how it went
+	}
 	m.screen = m.one.from
 }
 

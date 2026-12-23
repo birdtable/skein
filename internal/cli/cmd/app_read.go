@@ -35,20 +35,31 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	}
 	fill(w, h)
 	for i := range w.Fleets {
-		f := &w.Fleets[i]
-		f.Runs = runsOf(agents[f.Name])
-		if f.Read && f.Running == 0 && f.Off > 0 {
-			// holds unread: the row offers the start, whose own end says who is paused
-			if holds, err := holdsOf(s.d, f.Name).ReadStoppedIn(ctx); err == nil {
-				f.OnlyPaused = onlyPaused(agents[f.Name], holds)
-			}
-		}
+		w.Fleets[i].Runs = runsOf(agents[w.Fleets[i].Name])
+		s.off(ctx, &w.Fleets[i], agents[w.Fleets[i].Name], h.NeedsYou)
 	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
 			keepsOf(w, ks, s.handed(ctx))
 		}
 	}
+}
+
+// off says which of f's agents a person paused or stopped, where a start of
+// the fleet has any to act on.
+func (s *appSource) off(ctx context.Context, f *tui.Fleet, agents []api.Agent, needs []api.NeedsYou) {
+	idle := f.Running == 0 && f.Off > 0
+	if !f.Read || !idle && f.Queued == 0 {
+		return
+	}
+	holds, err := holdsOf(s.d, f.Name).ReadStoppedIn(ctx)
+	if err != nil {
+		return // holds unread: the row offers the start, whose own end says who is paused
+	}
+	if idle {
+		f.OnlyPaused = onlyPaused(agents, holds)
+	}
+	f.Waits = leadsOff(agents, holds, needs, f.Name)
 }
 
 // onlyPaused is how many of agents, none of which runs, are paused, where a
@@ -59,6 +70,8 @@ func onlyPaused(agents []api.Agent, holds map[string]plan.Stop) int {
 	for _, a := range agents {
 		h := holds[a.Name]
 		switch {
+		case h.For == plan.EngineStop, h.For == plan.AskedBack:
+			return 0 // the fleet's start brings it back
 		case a.Standing() == api.StandingOff && h.Reason == plan.Parked:
 			n++
 		case a.Standing() == api.StandingOff && (a.Desired == "on demand" || h.Reason == plan.Asleep && h.For != plan.NotAsked):
@@ -67,6 +80,34 @@ func onlyPaused(agents []api.Agent, holds map[string]plan.Stop) int {
 		}
 	}
 	return n
+}
+
+// leadsOff is the leads of agents that a person paused or stopped, each with
+// how many queued agents wait for it, in the roster's order. One a guard holds
+// is with needs, and is left out; so is a lead skein put away itself, or that
+// a start of the fleet brings back.
+func leadsOff(agents []api.Agent, holds map[string]plan.Stop, needs []api.NeedsYou, fleet string) []tui.LeadOff {
+	var out []tui.LeadOff
+	for _, lead := range agents {
+		how := map[string]string{plan.Parked: "paused", "": "stopped"}[holds[lead.Name].Reason]
+		if h, held := holds[lead.Name]; !held || how == "" || h.For != "" || h.By == plan.BySkein ||
+			lead.Kind != declaredKind || lead.Standing() == api.StandingRunning || lead.Standing() == api.StandingQueued {
+			continue
+		}
+		n := 0
+		for _, a := range agents {
+			blocked := slices.ContainsFunc(needs, func(x api.NeedsYou) bool {
+				return x.Project == fleet && x.Agent == a.Name && x.Kind == string(contract.NeedGuard)
+			})
+			if a.Kind == declaredKind && a.Lead() == lead.Name && a.Standing() == api.StandingQueued && !blocked {
+				n++
+			}
+		}
+		if n > 0 {
+			out = append(out, tui.LeadOff{Lead: lead.Name, How: how, N: n})
+		}
+	}
+	return out
 }
 
 // runsOf is those of agents that run.
@@ -92,7 +133,7 @@ func keepsOf(w *tui.World, ks []spec.Keeping, handed func(string) tui.Keeps) {
 			switch {
 			case k.Fleet != f.Name:
 			case k.State == spec.KeepingKept, k.State == spec.KeepingHeld && k.Acting: // the second starts again by itself
-				f.Keeps = tui.KeepsYes
+				f.Keeps, f.Ends = tui.KeepsYes, k.Ends
 			case k.State == spec.KeepingHeld:
 				f.Keeps, f.Ends = tui.KeepsStopped, k.Ends
 			default:

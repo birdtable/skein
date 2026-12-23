@@ -1,0 +1,4 @@
+body: |-
+  - The app says why a fleet's agents don't start by themselves: skein stopped trying after its loop failed, which it now says with nothing queued too, and while a start is still under way. An agent queued behind a lead you paused or stopped names that lead, and one paused to make room says for whom.
+  - Start on an agent's own screen starts that agent, without asking for it again. A result line goes once it is out of date, the Engine's Stop row says it pauses the agents that run first, and nothing is said twice.
+time: 2026-12-23T16:15:00Z
