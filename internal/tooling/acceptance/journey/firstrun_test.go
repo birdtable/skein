@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -37,7 +38,7 @@ func TestFirstRun(t *testing.T) {
 	)
 	j.Part("working",
 		reports("idle", "busy"),
-		Cmd("fleet", "show").Exits(0).Says("working"),
+		shows("working"),
 	)
 	j.Part("stand-down",
 		reports("busy", "idle"),
@@ -86,4 +87,23 @@ func absent(path string) error {
 		return os.ErrExist
 	}
 	return nil
+}
+
+// shows asks fleet show each 200 ms, for up to 30 s, until it says word: no
+// event tells skein the runtime's list changed, so its next round sees it.
+func shows(word string) Step {
+	return Do("fleet show says "+word, func(j *Journey) error {
+		deadline := time.After(30 * time.Second)
+		for {
+			r := clitest.RunIn(j.T(), j.Dir, j.Env, "fleet", "show")
+			if r.Code == 0 && strings.Contains(r.Out(), word) {
+				return nil
+			}
+			select {
+			case <-deadline:
+				return fmt.Errorf("exit %d, the output does not say %q:\n%s", r.Code, word, r.Out())
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+	})
 }
