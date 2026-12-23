@@ -1,15 +1,15 @@
  :● skein
   Fleets  │  acme   shop
-╭─ Stop the Engine ──────────────────────────────────────────────── 6 running ─╮
-│   The Engine can't stop while agents run: 4 in acme and 2 in shop.           │
-│   Without it, every tool call they make is refused.                          │
+╭─ This computer › Engine ─────────────────────────────── running since 09:02 ─╮
+│                                                                              │
+│ The Engine keeps 6 running agents. Stopping it now would refuse their tool   │
+│ calls, so Stop alone isn't offered while they run.                           │
 │                                                                              │
 │▌› Keep it running                                                            │
 │   Stop the Engine and its 6 agents …                                         │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│ The second row pauses each agent at its prompt, then stops the Engine. You   │
+│ type the count to confirm.                                                   │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↵  keep   ↑↓  move   esc  back   q  quit
+  esc  back   ↑↓  move   ↵  open   q  quit    $ skein engine stop --pause-first

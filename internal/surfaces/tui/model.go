@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
@@ -77,7 +78,7 @@ type Model struct {
 	macSel          string              // the row of This computer selected, by name
 	macPage         string              // the row whose page is open, "" for the rows
 	macTop          int                 // how many lines of that page are scrolled past
-	macSub          string              // the page opened from that page, "" for none
+	macSub          string              // the pages opened from that page, one from another, "" for none
 	macSlow         map[string]slowRead // what each page read for itself, by its name
 	macPick         string              // what is chosen on that page, "" for its first
 	macOpening      int                 // counts the times This computer was opened
@@ -267,7 +268,9 @@ func (m *Model) actOnNeed(key string) {
 // fleet's agents its overview.
 func (m *Model) back() {
 	if m.screen == ScreenMac && m.macSub != "" {
-		m.macPick, m.macSub, m.macTop = m.macSub, "", 0
+		subs := m.subs()
+		up := len(subs) - 1
+		m.macPick, m.macSub, m.macTop = subs[up], strings.Join(subs[:up], pageSep), 0
 		return
 	}
 	if m.screen == ScreenMac && m.macPage != "" {

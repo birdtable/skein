@@ -44,6 +44,8 @@ func (m *Model) typed() string {
 		return asTyped(m.topLine())
 	case m.reads():
 		return m.readTyped()
+	case m.screen == ScreenStop && m.stopRows() > 1:
+		return asTyped(stopLine(m.stop.n))
 	case m.screen == ScreenStop:
 		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:

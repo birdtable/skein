@@ -4,8 +4,8 @@
 │   Started          by a command                                              │
 │                                                                              │
 │   Its log                                                                    │
-│▌› Restart          agents keep running, their tool calls wait for it         │
-│   Stop             6 agents run: pauses them first                           │
+│▌› Restart          comes back by itself, in a few seconds                    │
+│   Stop             asks first                                                │
 │                                                                              │
 │                                                                              │
 │                                                                              │

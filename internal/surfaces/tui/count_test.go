@@ -33,7 +33,7 @@ func TestEveryScreenCountsItsAgents(t *testing.T) {
 	}{
 		{"Fleets", func(*Model) {}, "6 running (2 need you) · 1 down"},
 		{"Find", func(m *Model) { m.finding = true }, all},
-		{"This computer", func(m *Model) { m.screen = ScreenMac }, all},
+		{"This computer", func(m *Model) { m.screen = ScreenMac }, "acme  2   shop  1"}, // no count, as its page: the tabs say who needs a person
 		{"the Engine's stop", func(m *Model) { m.screen = ScreenStop }, all},
 		{"the overview", func(m *Model) { m.openFleet("acme") }, acme},
 		{"an agent's screen", func(m *Model) { m.openAgentIn("acme", "hub") }, acme},

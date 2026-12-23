@@ -50,7 +50,7 @@ func TestARowTheEngineReadsStartsItOnEnter(t *testing.T) {
 	up := false
 	h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up"}}}
 	m, s := dataModel(t, h, &up)
-	has(t, m.View(), "Data     unread: the Engine isn't running", "↵  start the Engine and open")
+	has(t, m.View(), "Data            unread: the Engine isn't running", "↵  start the Engine and open")
 	if len(h.ran) != 0 {
 		t.Fatalf("the row alone ran %q", h.ran)
 	}

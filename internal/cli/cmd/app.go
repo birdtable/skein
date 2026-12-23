@@ -86,13 +86,14 @@ func runApp(m *tui.Model) int {
 // each fleet's counts through the view's reader, made on the first ask for
 // them and kept.
 type appSource struct {
-	d      paths.Dirs
-	unread string
-	here   func(string) bool
-	once   sync.Once
-	rd     *read.Reader
-	rdErr  error
-	claude string // Claude Code's version, once read
+	d        paths.Dirs
+	unread   string
+	here     func(string) bool
+	once     sync.Once
+	rd       *read.Reader
+	rdErr    error
+	claude   string // Claude Code's version, once read
+	claudeMu sync.Mutex
 }
 
 func (s *appSource) read(ctx context.Context, counts bool) tui.World {

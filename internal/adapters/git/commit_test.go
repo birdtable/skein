@@ -55,7 +55,7 @@ func hook(t *testing.T, top, name, body string) {
 	}
 	p := filepath.Join(top, ".git", "hooks", name)
 	put(t, top, ".git/hooks/"+name, string(head)+body+"\n")
-	if err := os.Chmod(p, 0o700); err != nil { //nolint:gosec // a hook runs only where it may be executed
+	if err := os.Chmod(p, 0o700); err != nil { // a hook runs only where it may be executed
 		t.Fatal(err)
 	}
 }

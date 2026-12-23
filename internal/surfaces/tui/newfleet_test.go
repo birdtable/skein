@@ -489,7 +489,7 @@ func TestACommitUnderWayIsLeftToEnd(t *testing.T) {
 
 	mk = newFleetOf()
 	mk.made.No = "this repo is on feature, not main"
-	f = uitest.Run(uitest.ModelScreen(New(pageLook()).Making(mk)), 80, 24, "n", "enter", "enter", "enter", "enter").Frame
+	uitest.Run(uitest.ModelScreen(New(pageLook()).Making(mk)), 80, 24, "n", "enter", "enter", "enter", "enter")
 	if mk.commits != 0 {
 		t.Error("it committed where it offers none")
 	}

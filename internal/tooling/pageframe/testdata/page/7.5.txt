@@ -7,7 +7,7 @@
 │▌› Fleets …         acme and shop                                           │
 │   Start at login   off · stops by itself once nothing needs it             │
 │   Events waiting   412, oldest from 11:46 · down 26 min, 11:45 to 12:11    │
-│   Skein Web        http://127.0.0.1:7420                                   │
+│   Busy with …      all idle                                                │
 │                                                                            │
 │   Its log …                                                                │
 │   Restart          comes back by itself, in a few seconds                  │
