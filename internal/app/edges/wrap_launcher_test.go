@@ -224,7 +224,7 @@ func TestAWrappedLauncherRecordsItsListAllAndDeadCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = without.(spec.AllLister).ListAll(ctx)
-	if !errors.Is(err, spec.ErrNotSupported) || err.Error() != "the box launcher cannot list other projects' sessions" {
+	if !errors.Is(err, spec.ErrNotSupported) || err.Error() != "the box launcher cannot list other fleets' sessions" {
 		t.Errorf("ListAll of a launcher that cannot: %v", err)
 	}
 	if err := without.(spec.DeadCloser).CloseDead(ctx, h); !errors.Is(err, spec.ErrNotSupported) {

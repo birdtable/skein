@@ -61,7 +61,7 @@ func personSteps(ctx context.Context, t *config.Tree) ([]string, int) {
 		if _, err := os.Stat(dir); err == nil || a.Repo == "" || a.Dir == "" {
 			continue
 		}
-		steps = append(steps, fmt.Sprintf("%s's dir %s is not there: the roster adopts it, so skein makes nothing; make it, or drop dir and its start makes %s", a.Name, dir, branchOf(a)))
+		steps = append(steps, fmt.Sprintf("%s's dir %s is not there: the roster imports it, so skein makes nothing; make it, or drop dir and its start makes %s", a.Name, dir, branchOf(a)))
 	}
 	return append(steps, makes...), 0
 }

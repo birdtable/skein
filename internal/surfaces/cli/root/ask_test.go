@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/load"
 
 	"github.com/birdtable/skein/internal/adapters/machine"
@@ -60,6 +61,10 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR", "SKEIN_FAKE_SYSTEMCTL_DIR"} {
 		t.Setenv(k, t.TempDir())
 	}
+	// Windows' home is USERPROFILE. git reaches no github.com: a start's access check asks an empty folder.
+	home := os.Getenv("HOME")
+	t.Setenv("USERPROFILE", home)
+	gittest.Rewrite(t, home, filepath.Join(home, "no-remote")+"/", "https://github.com/")
 	if roster != "" {
 		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
 			t.Fatal(err)
@@ -323,7 +328,7 @@ func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	// session neither asks.
 	for _, agent := range []string{"", "builder"} {
 		for _, argv := range [][]string{{"fleet", "show"}, {}} {
-			want := []string{"Which project?"}
+			want := []string{"Which fleet?"}
 			if agent != "" || len(argv) == 0 {
 				want = nil
 			}
@@ -518,7 +523,7 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 		}
 	}
 	p := &ask.Person{Reply: func(title string) (string, bool) {
-		got, ok := map[string]string{"Which project?": "zeta"}[title]
+		got, ok := map[string]string{"Which fleet?": "zeta"}[title]
 		return got, ok
 	}}
 	atTerminal(t, p)

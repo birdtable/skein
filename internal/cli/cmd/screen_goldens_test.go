@@ -123,7 +123,7 @@ func TestGoldenDoctor(t *testing.T) { //nolint:paralleltest // serial: it captur
 	for _, a := range []string{"hub", "builder-1", "builder-2", "reviewer"} {
 		r.Warnings = append(r.Warnings, a+" runs in bypassPermissions: deny rules and skein's guards still hold")
 	}
-	r.Unread = []string{"the project registry: no answer"}
+	r.Unread = []string{"the list of fleets: no answer"}
 	out, _ := capture(t, func() int { printDoctor(r); return 0 })
 	golden(t, "screen-doctor.txt", out)
 }

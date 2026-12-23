@@ -1,0 +1,3 @@
+body: |-
+    - **What skein prints, its help, its docs and the skills it installs use one word for each thing.** A fleet is a fleet, no longer a project, and skein.toml is its roster file. The Engine runs a loop for each fleet, no longer a worker. An agent is paused (not parked), a session is imported (not adopted), and an agent that stood down idle is off (not asleep) until a note or `skein agent start` wakes it. A script that matches the old lines needs the new ones: `skein-engine` now says `acme's loop starts`, and `skein agent` says `loop 14 rounds in 10m0s`. The keys and values of `--json` and the ledger's actions have not changed.
+time: 2026-12-01T00:01:30Z

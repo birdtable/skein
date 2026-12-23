@@ -72,7 +72,7 @@ func TestAStopWaitsOutAWorkerStillEnding(t *testing.T) {
 		want    string
 	}{
 		{name: "it ends in its time", release: true, fleets: []string{"acme"}},
-		{name: "it does not", fleets: []string{"acme", "tidy"}, want: "still ending acme's and tidy's workers after 1.6s"},
+		{name: "it does not", fleets: []string{"acme", "tidy"}, want: "still ending acme's and tidy's loops after 1.6s"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

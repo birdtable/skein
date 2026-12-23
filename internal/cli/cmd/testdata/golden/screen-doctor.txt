@@ -14,4 +14,4 @@ orphan         2 workspaces of agents not in the roster: acme-old-1, acme-old-2;
 account guard  on: work has room
   contract: hub, e2e were briefed at version 1 and their hook is version 2 (2026-12-22 10:00Z): skein agent start hub --fresh
   warning: hub runs in bypassPermissions: deny rules and skein's guards still hold (4 times: hub, builder-1, builder-2, reviewer)
-  not read: the project registry: no answer
+  not read: the list of fleets: no answer

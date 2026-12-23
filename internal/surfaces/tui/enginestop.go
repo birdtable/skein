@@ -237,7 +237,7 @@ func (m *Model) runStop() tea.Cmd {
 // stopped, or nobody was paused either.
 const (
 	saysNotStopped = "the Engine was not stopped: "
-	saysNonePaused = "the Engine was not stopped, and no agent was parked: "
+	saysNonePaused = "the Engine was not stopped, and no agent was paused: "
 )
 
 // ranStop takes how the stop ended, and reads the fleets again.

@@ -15,7 +15,7 @@ func TestTheWorkersRoundIsCarriedOutByTheHost(t *testing.T) {
 	fl := &crew{}
 	fl.World.Observed = map[string]plan.Observed{"hub": {Held: true}, "builder-2": {Held: true, Dead: true}}
 	if hosted(hosting.One, fl, plan.Deps{}).Host != nil {
-		t.Fatal("a round that is not the Engine's worker's went through the Host")
+		t.Fatal("a round that is not the Engine's went through the Host")
 	}
 	fl.Rows = &agentrows.Sender{}
 	host := hosted(hosting.One, fl, plan.Deps{}).Host

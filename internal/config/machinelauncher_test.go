@@ -59,7 +59,7 @@ func TestTheMachinesLauncherIsOverTheRosters(t *testing.T) {
 				}
 			}
 			if got.Kinds["builder"] != c.kind || !slices.Equal(got.Names, c.names) {
-				t.Errorf("an instance of builder runs on %q, and the project's launchers are %v; want %q and %v", got.Kinds["builder"], got.Names, c.kind, c.names)
+				t.Errorf("an instance of builder runs on %q, and the fleet's launchers are %v; want %q and %v", got.Kinds["builder"], got.Names, c.kind, c.names)
 			}
 			if ch := tr.LauncherChoice(); ch.Name != c.choice.Name || ch.From != c.choice.From || ch.Over != c.choice.Over || ch.OverFrom != c.choice.OverFrom || !slices.Equal(ch.Also, c.choice.Also) {
 				t.Errorf("the choice is %+v, want %+v", ch, c.choice)

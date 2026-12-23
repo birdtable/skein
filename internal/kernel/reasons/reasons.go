@@ -41,7 +41,7 @@ func Codes() map[string]Code {
 	}
 	return map[string]Code{
 		// The start checks (R4), in decision 51's order.
-		"cap.reached": c("cap", Deny, "the project's cap is reached"),
+		"cap.reached": c("cap", Deny, "the fleet's cap is reached"),
 		"cap.invalid": c("cap", Unread, "skein.toml's cap is not one of at least 1"),
 		"cap.unread":  c("cap", Unread, "what runs could not be counted"),
 

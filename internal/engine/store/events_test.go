@@ -81,7 +81,7 @@ func TestAnEventThatIsNotARowIsRefused(t *testing.T) {
 	for want, spoil := range map[string]func(*spec.SpoolEvent){
 		"has no id":       func(e *spec.SpoolEvent) { e.ID = "" },
 		"has no time":     func(e *spec.SpoolEvent) { e.TS = time.Time{} },
-		"project":         func(e *spec.SpoolEvent) { e.Project = "" },
+		"names no fleet":  func(e *spec.SpoolEvent) { e.Project = "" },
 		"names no kind":   func(e *spec.SpoolEvent) { e.Kind = "" },
 		"and a row holds": func(e *spec.SpoolEvent) { e.Data = map[string]any{"out": strings.Repeat("x", maxFields)} },
 	} {

@@ -48,7 +48,7 @@ func TestSkeinRunsFromAnyFolderOnANamedProject(t *testing.T) {
 	enginetest.Register(t, env, "tidy", roster)
 
 	// The one registered project is used, and said.
-	if r := from(nil, "fleet", "show"); r.Code != 0 || !strings.Contains(r.Out(), "project tidy, the only one registered") {
+	if r := from(nil, "fleet", "show"); r.Code != 0 || !strings.Contains(r.Out(), "fleet tidy, the only one registered") {
 		t.Errorf("one registered: exit %d:\n%s", r.Code, r.Out())
 	}
 

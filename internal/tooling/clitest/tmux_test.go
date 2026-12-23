@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -13,7 +14,7 @@ import (
 // built binary, no test, so tmuxexec's own guard (testing.Testing) does not
 // reach it: the confinement hands it the launcher's fake, in the case's
 // home. Here a tmux first on the child's PATH notes every call, and a plan
-// over a roster that init wrote lists its sessions: through the fake, never
+// over a roster that init's writer wrote lists its sessions: through the fake, never
 // through the PATH's.
 //
 // What it costs when this fails: an acceptance test's plan reads the
@@ -28,8 +29,13 @@ func TestARunNeverReachesTheMachinesTmux(t *testing.T) {
 	isolate.WriteProgram(t, filepath.Join(onPath, "tmux"), []byte(script), 0o700)
 	env := map[string]string{"PATH": onPath + string(os.PathListSeparator) + os.Getenv("PATH")}
 	dir := t.TempDir()
-	if r := RunIn(t, dir, env, "fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"); r.Code != 0 {
-		t.Fatalf("init: exit %d\n%s", r.Code, r.Out())
+	// by init's own writer: the command starts an Engine too, which this test has no use for
+	p, err := initfleet.Make(initfleet.Options{Dir: dir, Project: "acme", Repo: "me/acme", Pin: initfleet.DefaultPin})
+	if err == nil {
+		err = p.Apply()
+	}
+	if err != nil {
+		t.Fatalf("the roster: %v", err)
 	}
 	r := RunIn(t, dir, env, "fleet", "start", "-n")
 	if b, err := os.ReadFile(reached); err == nil {

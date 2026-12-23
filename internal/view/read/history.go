@@ -51,7 +51,7 @@ func (r *Reader) History(ctx context.Context, name string, win Window, bucket st
 	if p.rows {
 		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "history does not read the hook events by bucket"))
 	} else {
-		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "no data: the view reads no hook events"))
+		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "no data: no hook events are read here"))
 	}
 	for t := start; t.Before(win.To); t = t.Add(size) {
 		b := api.Bucket{Start: t, Sources: []api.Source{}, States: map[string]int{}}

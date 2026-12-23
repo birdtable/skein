@@ -32,7 +32,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	t.Parallel()
 	run, _, kept := keptFleet(t)
 	r := run("agent", "send", "agent07", "the tests are green", "--dry-run")
-	if !strings.Contains(r.Out(), "what runs, as the Engine's worker read it") {
+	if !strings.Contains(r.Out(), "what runs, as the Engine read it") {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
 	}
 	fromKept := withoutAge(r.Out())
@@ -72,7 +72,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 		t.Fatalf("the plan from the kept world already says %q:\n%s", held, fromKept)
 	}
 	r = run("agent", "send", "agent07", "the tests are green", "--dry-run")
-	if strings.Contains(r.Out(), "as the Engine's worker read it") || !strings.Contains(r.Out(), held) {
+	if strings.Contains(r.Out(), "as the Engine read it") || !strings.Contains(r.Out(), held) {
 		t.Errorf("a send with the world kept 3 minutes ago planned\n%s\nwant it read live, saying %q", r.Out(), held)
 	}
 	live := withoutAge(r.Out())
@@ -80,7 +80,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	r = run("agent", "send", "agent07", "the tests are green", "--dry-run")
-	if strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != live {
+	if strings.Contains(r.Out(), "as the Engine read it") || withoutAge(r.Out()) != live {
 		t.Errorf("a send with no world kept planned\n%s\nwant it read live and planned as with the stale world:\n%s", r.Out(), live)
 	}
 }
@@ -90,7 +90,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 func withoutAge(out string) string {
 	var keep []string
 	for l := range strings.SplitSeq(out, "\n") {
-		if !strings.Contains(l, "as the Engine's worker read it") {
+		if !strings.Contains(l, "as the Engine read it") {
 			keep = append(keep, l)
 		}
 	}

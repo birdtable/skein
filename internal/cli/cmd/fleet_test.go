@@ -630,8 +630,8 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	}
 	// B-657: each job is headed by its own turn, from its own first
 	out, code := capture(t, func() int { return Job(envDirs(t), JobOptions{}) })
-	if code != 0 || !strings.Contains(out, "heavy-test: 1 of 1 slots free, 0 waiting; in turn: e2e first, from any project; then whoever asked first, across every project") ||
-		!strings.Contains(out, "check: 2 of 2 slots free, 0 waiting; in turn: hub first, from any project; then whoever asked first, across every project") {
+	if code != 0 || !strings.Contains(out, "heavy-test: 1 of 1 slots free, 0 waiting; in turn: e2e first, from any fleet; then whoever asked first, across every fleet") ||
+		!strings.Contains(out, "check: 2 of 2 slots free, 0 waiting; in turn: hub first, from any fleet; then whoever asked first, across every fleet") {
 		t.Errorf("list: %d\n%s", code, out)
 	}
 	if out, _ := capture(t, func() int { return Job(envDirs(t), JobOptions{JSON: true}) }); !strings.Contains(out, `"free": 1`) {
@@ -835,7 +835,7 @@ func TestTheStopHookBlocksOnce(t *testing.T) {
 	}
 }
 
-// hidden is a launcher that cannot list other projects' sessions.
+// hidden is a launcher that cannot list other fleets' sessions.
 type hidden struct{ spec.Launcher }
 
 // The strict MCP set from mcp.json, a roster's [phase] refusing every start
@@ -918,7 +918,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("cap = 4\n"), 0o600)
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return hidden{p.fake}, nil })
-	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "cannot list other projects' sessions") {
+	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "cannot list other fleets' sessions") {
 		t.Errorf("machine count:\n%s", out)
 	}
 	roster, _ := os.ReadFile(p.file)
@@ -1174,10 +1174,10 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 		t.Errorf("the adopted hub's process runs: %+v", a)
 	}
 	proc.StartOf = func(int) (string, error) { return "", proc.ErrGone }
-	if a := up()["hub"]; a.Do != plan.Leave || !strings.Contains(a.Reason, "adopted") {
+	if a := up()["hub"]; a.Do != plan.Leave || !strings.Contains(a.Reason, "imported") {
 		t.Errorf("the adopted hub's process ended: %+v", a)
 	}
-	if pl, _ := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); len(pl.Actions) == 0 || !strings.HasPrefix(pl.Actions[0].Reason, "adopted, not running; fresh: its session ") {
+	if pl, _ := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); len(pl.Actions) == 0 || !strings.HasPrefix(pl.Actions[0].Reason, "imported, not running; fresh: its session ") {
 		t.Errorf("skein agent start hub does not start it:\n%+v", pl)
 	}
 }

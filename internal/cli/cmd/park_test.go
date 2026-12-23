@@ -85,7 +85,7 @@ func TestAParkedAgentResumesWithItsConversationAndItsWork(t *testing.T) {
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || !strings.Contains(out, "would park       builder  idle at its prompt: closes it with no stand-down") || p.closes() != 0 {
+	if code != 0 || !strings.Contains(out, "would pause      builder  idle at its prompt: closes it with no stand-down") || p.closes() != 0 {
 		t.Fatalf("dry: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	if _, ok := heldParked(t); ok {
@@ -105,7 +105,7 @@ func TestAParkedAgentResumesWithItsConversationAndItsWork(t *testing.T) {
 	if _, ok := heldParked(t); !ok {
 		t.Fatal("not held parked")
 	}
-	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "parked builder: parked at its prompt by operator") {
+	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "parked builder: paused at its prompt by operator") {
 		t.Errorf("the run log:\n%s", got)
 	}
 
@@ -123,7 +123,7 @@ func TestAParkedAgentResumesWithItsConversationAndItsWork(t *testing.T) {
 	}
 
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || len(p.starts()) != 2 || !strings.Contains(out, "parked; resume: its conversation") {
+	if code != 0 || len(p.starts()) != 2 || !strings.Contains(out, "paused; resume: its conversation") {
 		t.Fatalf("start builder: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 	if again, _ := readLaunched(envDirs(t), "acme", "builder"); again != id {
@@ -174,7 +174,7 @@ func TestAParkIsRefusedMidTurn(t *testing.T) {
 			dryRun(t, false)
 			noGates(t)
 			out, code := capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) })
-			if code != ending.Code(ending.Refused) || !strings.Contains(out, "not idle at its prompt. A park never closes a session mid turn") || p.closes() != 0 {
+			if code != ending.Code(ending.Refused) || !strings.Contains(out, "not idle at its prompt. A pause never closes a session mid turn") || p.closes() != 0 {
 				t.Fatalf("exit %d closes %d\n%s", code, p.closes(), out)
 			}
 			if _, ok := heldParked(t); ok {
@@ -236,7 +236,7 @@ func TestALeadActsOnlyOnTheAgentsUnderIt(t *testing.T) {
 	}
 	refused := "lead-a may %s only itself and the agents under it, and b1 is not one: lead-b, hub (a top agent, no reports_to) or a person may %s it"
 	for verb, run := range map[string]func() int{
-		"park":  func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "b1"}) },
+		"pause": func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "b1"}) },
 		"start": func() int { return Start(StartOptions{File: p.file, Name: "b1"}) },
 		"stop":  func() int { return Stop(StopOptions{File: p.file, Name: "b1"}) },
 	} {
@@ -482,7 +482,7 @@ func TestAParkGivesUpOnAHeldTurnInTime(t *testing.T) { //nolint:paralleltest // 
 		t.Fatal("the park waited out the round")
 	}
 	flat := strings.Join(strings.Fields(out), " ")
-	if code != ending.Code(ending.Busy) || !strings.Contains(flat, "builder is not parked, and is left as it was: a round of acme held the fleet's turn past") || p.closes() != 0 {
+	if code != ending.Code(ending.Busy) || !strings.Contains(flat, "builder is not paused, and is left as it was: a round of acme held the fleet's turn past") || p.closes() != 0 {
 		t.Fatalf("exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	if _, ok := heldParked(t); ok {

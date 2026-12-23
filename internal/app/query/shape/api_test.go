@@ -165,7 +165,7 @@ func samples(t *testing.T) map[string]any {
 		"relations": rel,
 		"capacity":  capy,
 		"change":    Change{Schema: Schema, Project: "acme", At: at, What: "agent", Agent: "hub"},
-		"error":     Error{Schema: Schema, Error: "no project tidy is served here"},
+		"error":     Error{Schema: Schema, Error: "no fleet tidy is served here"},
 	}
 }
 

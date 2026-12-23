@@ -136,7 +136,7 @@ func TestWhatAWorkerDidOutdatesItsFleetsReading(t *testing.T) {
 	put("acme")
 	taken()
 	c.ended("acme", "exit 1")
-	outdated("as its worker ended")
+	outdated("as its loop ended")
 	if got := reads("tidy"); got.Report == nil {
 		t.Errorf("acme's Commands outdated tidy's reading: %+v", got)
 	}

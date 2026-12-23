@@ -86,8 +86,8 @@ func TestEveryFolderIsListedWithTheRosterThatOwnsIt(t *testing.T) {
 		"state acme/agents/scout-1a2b acme/scout-1a2b owned",
 		"home acme acme/ owned",
 		"home acme/agents/builder acme/builder owned",
-		"home ghost ghost/ orphan: no project skein knows is named ghost",
-		"home ghost/agents/x ghost/x orphan: no project skein knows is named ghost",
+		"home ghost ghost/ orphan: no fleet skein knows is named ghost",
+		"home ghost/agents/x ghost/x orphan: no fleet skein knows is named ghost",
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the folders:\n%s\nwant:\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))

@@ -437,7 +437,7 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 			told(ctx, enginecmd.Nudged(name, done))
 			return ui.End(ui.Done(done))
 		}
-		why := fmt.Sprintf("%s; it is not idle at its prompt, so it is not parked: its next start delivers them%s", unloaded, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
+		why := fmt.Sprintf("%s; it is not idle at its prompt, so it is not paused: its next start delivers them%s", unloaded, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
 		told(ctx, enginecmd.Refused(name, why))
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}

@@ -71,11 +71,11 @@ func (b backingOut) Pick(title string, choices []look.Choice, flag string) (stri
 // its help, or an agent's init waits on a question nobody answers.
 func TestInitAsksWhatNoFlagGave(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "")
-	answers := map[string]string{"The project's name": "tidy", "The repo": "me/tidy-app", "How many agents?": "3"}
+	answers := map[string]string{"The fleet's name": "tidy", "The repo": "me/tidy-app", "How many agents?": "3"}
 
 	dir := t.TempDir()
 	qs := wizard(t, dir, answers, "fleet", "init")
-	if want := []string{"The project's name", "The repo", "How many agents?"}; !slices.Equal(qs, want) {
+	if want := []string{"The fleet's name", "The repo", "How many agents?"}; !slices.Equal(qs, want) {
 		t.Errorf("asked %v, want %v", qs, want)
 	}
 	body, err := os.ReadFile(filepath.Join(dir, "skein.toml"))
@@ -99,7 +99,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 	initAsker = func() cmd.InitAsker { return backingOut{cmd.Console(), "The repo", &backedOut} }
 	qs = wizard(t, dir, answers, "fleet", "init")
 	initAsker = was
-	if qs = append(qs, backedOut...); !slices.Equal(qs, []string{"The project's name", "The repo"}) {
+	if qs = append(qs, backedOut...); !slices.Equal(qs, []string{"The fleet's name", "The repo"}) {
 		t.Errorf("backing out at the repo: asked %v", qs)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); err == nil {
@@ -110,7 +110,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 	dir = t.TempDir()
 	names := []string{"Not A Name", "neat"}
 	qs = wizardSaying(t, dir, func(title string) (string, bool) {
-		if title == "The project's name" && len(names) > 0 {
+		if title == "The fleet's name" && len(names) > 0 {
 			got := names[0]
 			names = names[1:]
 			return got, true
@@ -118,7 +118,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 		got, ok := answers[title]
 		return got, ok
 	}, "fleet", "init")
-	if want := []string{"The project's name", "The project's name", "The repo", "How many agents?"}; !slices.Equal(qs, want) {
+	if want := []string{"The fleet's name", "The fleet's name", "The repo", "How many agents?"}; !slices.Equal(qs, want) {
 		t.Errorf("a name the roster refuses: asked %v, want %v", qs, want)
 	}
 	if body, err := os.ReadFile(filepath.Join(dir, "skein.toml")); err != nil || !strings.Contains(string(body), `"neat"`) {

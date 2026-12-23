@@ -104,7 +104,7 @@ func TestALaunchReadsTheRoomAgainWhateverTheKeptStateSaid(t *testing.T) {
 	l.Fail["list"] = errors.New("no server running on /tmp/tmux-501/default")
 	lines = nil
 	res = plan.Apply(ctx, p, agents, nil, launchingOn(l, crew(l).Seats(reg), &lines))
-	if l.Started["builder-2"].Argv != nil || len(res) != 1 || !strings.Contains(res[0].Err, "could not read the project's room as builder-2 launched") ||
+	if l.Started["builder-2"].Argv != nil || len(res) != 1 || !strings.Contains(res[0].Err, "could not read the fleet's room as builder-2 launched") ||
 		!strings.Contains(res[0].Err, "no server running") {
 		t.Errorf("an unread list launched, or said %+v (calls %v)", res, l.Calls)
 	}

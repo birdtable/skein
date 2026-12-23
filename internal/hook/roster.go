@@ -113,7 +113,7 @@ func loadsAt(ctx context.Context, d paths.Dirs, project, dir, sub, src string) e
 		return err
 	}
 	if t.Formation.Project != project {
-		return fmt.Errorf("its skein.toml holds project %s, not %s", t.Formation.Project, project)
+		return fmt.Errorf("its skein.toml holds fleet %s, not %s", t.Formation.Project, project)
 	}
 	_, err = hooks.Rules(t.Formation)
 	return err

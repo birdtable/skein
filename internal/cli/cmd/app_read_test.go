@@ -56,7 +56,7 @@ func TestTheAppSaysWhyARosterWasNotReadShort(t *testing.T) {
 		filepath.ToSlash(file) + ":3: expected a value":            "skein.toml line 3 doesn't read",
 		filepath.Join(dir, "agents", "hub.toml") + ":4: not a key": filepath.Join("agents", "hub.toml") + " line 4 doesn't read",
 		file + " is not there any more":                            "skein.toml is not there any more",
-		file + " names the project shop now":                       "skein.toml names the project shop now",
+		file + " names the fleet shop now":                         "skein.toml names the fleet shop now",
 	} {
 		if got := rosterWhy(file, why); got != want {
 			t.Errorf("%q is said as %q, not %q", why, got, want)

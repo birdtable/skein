@@ -71,7 +71,7 @@ func (f *Fleets) known(ctx context.Context) (owned, others []string, err error) 
 	if registers {
 		all, err := registry.Projects(ctx)
 		if err != nil {
-			return nil, nil, fmt.Errorf("the projects this machine knows: %w", err)
+			return nil, nil, fmt.Errorf("the fleets this machine knows: %w", err)
 		}
 		for _, p := range all {
 			add(p.Name)

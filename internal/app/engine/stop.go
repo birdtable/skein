@@ -82,7 +82,7 @@ type Workers struct {
 // tidy's workers".
 func WorkersOf(fleets []string) string {
 	if len(fleets) == 1 {
-		return fleets[0] + "'s worker"
+		return fleets[0] + "'s loop"
 	}
-	return strings.Join(fleets[:len(fleets)-1], "'s, ") + "'s and " + fleets[len(fleets)-1] + "'s workers"
+	return strings.Join(fleets[:len(fleets)-1], "'s, ") + "'s and " + fleets[len(fleets)-1] + "'s loops"
 }

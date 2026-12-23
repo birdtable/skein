@@ -125,7 +125,7 @@ func startKeepsAnAdoptedBinding(t *testing.T) {
 	if len(s.bindings) != 0 {
 		t.Errorf("a resume in another process took the adopted hub's binding: %+v", s.bindings)
 	}
-	if len(s.notes) != 1 || s.notes[0] != "kept: adopted session 8e849c56 still runs" {
+	if len(s.notes) != 1 || s.notes[0] != "kept: imported session 8e849c56 still runs" {
 		t.Errorf("the start does not say the binding was kept: %+v", s.notes)
 	}
 	s.d.Env.PID = 4242

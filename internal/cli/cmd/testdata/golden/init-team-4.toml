@@ -1,4 +1,4 @@
-# The agents this project has, for skein. The README's "How it works" says what goes in each file.
+# The agents this fleet has, for skein. The README's "How it works" says what goes in each file.
 fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"

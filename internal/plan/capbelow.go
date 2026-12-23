@@ -29,7 +29,7 @@ func CapBelow(f *formation.Formation, machineCap *int) []string {
 	each := make([]string, 0, len(teams))
 	for _, name := range teams {
 		share := f.Teams[name].Share
-		each = append(each, fmt.Sprintf("team %s's share %g gives %d seats at %d and %d at %d",
+		each = append(each, fmt.Sprintf("team %s's share %g gives room for %d at %d and %d at %d",
 			name, share, guardcontract.Seats(share, f.Cap), f.Cap, guardcontract.Seats(share, *machineCap), *machineCap))
 	}
 	if len(each) > 0 {

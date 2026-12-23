@@ -16,6 +16,7 @@ import (
 
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // hookBudget is the SessionStart brief's timeout in the plugin's hooks
@@ -209,9 +210,7 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 		if err := os.WriteFile(inner, whole, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(filepath.Dir(inner), "skein-engine"), engine, 0o700); err != nil { // beside the skein that runs
-			t.Fatal(err)
-		}
+		isolate.WriteProgram(t, filepath.Join(filepath.Dir(inner), "skein-engine"), engine, 0o700) // beside the skein that runs
 		wrapper := "#!/bin/sh\nif [ \"$1\" = hook ]; then echo 'unknown command \"hook\" for \"skein\"' >&2; exit 64; fi\nexec '" + inner + "' \"$@\"\n"
 		err := smoke(t, pack(t, []byte(wrapper), engine))
 		if err == nil || !strings.HasPrefix(err.Error(), "step hook:") {

@@ -1,3 +1,3 @@
 body: |-
-  - The app's fleet overview has a Start one agent row. It lists only the agents a start can act on, grouped as went down, leads others wait for, off, on demand, held and queued, with the agent that went down selected. A lead's row says how many start with it, the header says the room left under the fleet's cap, and typing filters the list by name.
-time: 2026-12-16T00:05:00.000000+01:00
+    - **Start an agent from the app.** "Start one agent" lists only the agents a start can act on. With no room, the app says which limit is full (the fleet's, the team's, the kind's or this computer's) and offers to pause an idle agent and start yours in its place, or to queue it. The exact commands show before enter runs them, and a start under way says how long it has run. In an agent's session the app shows the command and runs nothing.
+time: 2026-12-01T00:11:00Z

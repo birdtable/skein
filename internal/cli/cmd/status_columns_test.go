@@ -18,7 +18,7 @@ func TestStatusLineSaysModelEffortAccountAndWhatHolds(t *testing.T) {
 	}{
 		{AgentStatus{State: "working", Account: "work", Model: "opus", Effort: "high"}, ", model opus, effort high, account work", 0},
 		{AgentStatus{State: "queued", Why: "queued: skein.toml's cap 20 reached (20 running)", Model: "sonnet"},
-			", model sonnet, held by skein.toml's cap 20 reached (20 running)", 0},
+			", model sonnet, skein.toml's cap 20 reached (20 running)", 0},
 		{AgentStatus{State: "queued", Why: "queued until 14:10 (resets)"}, ", held by the account's limit until 14:10 (resets)", 0},
 		{AgentStatus{State: "unknown", Why: "the session list is unread"}, "", 1},
 		{AgentStatus{State: "queued"}, "", 0},

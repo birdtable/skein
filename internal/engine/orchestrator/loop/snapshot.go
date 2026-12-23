@@ -246,7 +246,7 @@ func (c *Crew) ReadKept(ctx context.Context, h Host, past plan.Ledger) []string 
 		now := c.Now()
 		reach, vouched := c.keptReach(ctx, s, now)
 		if c.ReadFrom(ctx, h, s, now, reach, past) {
-			line := "what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
+			line := "what runs, as the Engine read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
 			if vouched {
 				line += ", no agent moved since"
 			}

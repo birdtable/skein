@@ -106,7 +106,7 @@ func (b *Book) Of(project, agent string) Owner {
 // roster is project's roster, as the registry places it.
 func (b *Book) roster(project string) (*formation.Formation, error) {
 	if project == "" {
-		return nil, errors.New("it names no project")
+		return nil, errors.New("it names no fleet")
 	}
 	if err := b.registered(); err != nil {
 		return nil, err
@@ -116,7 +116,7 @@ func (b *Book) roster(project string) (*formation.Formation, error) {
 	}
 	var l loaded
 	if file, ok := b.files[project]; !ok {
-		l.err = fmt.Errorf("no project called %s is registered on this machine", project)
+		l.err = fmt.Errorf("no fleet called %s is registered on this machine", project)
 	} else {
 		// no machine level: who an agent reports to is the project's, and
 		// its agent and kind files', never the machine's
@@ -142,7 +142,7 @@ func (b *Book) registered() error {
 		b.read = true
 	}
 	if b.err != nil {
-		return fmt.Errorf("the machine's registry of projects: %w", b.err)
+		return fmt.Errorf("the machine's list of fleets: %w", b.err)
 	}
 	return nil
 }
@@ -178,14 +178,14 @@ func (b *Book) Refusal(f *formation.Formation, name, caller string) string {
 	// refusal says that and nothing more: asking a lead is only the way left
 	// where no lead can be read to send through.
 	if len(forms) > 0 {
-		return fmt.Sprintf("%s declares no agent called %s, and skein agent send without --fleet reaches only its own project's agents: %s. A note across projects is the scope rule's: send it from here with %s",
+		return fmt.Sprintf("%s declares no agent called %s, and skein agent send without --fleet reaches only its own fleet's agents: %s. A note across fleets is the scope rule's: send it from here with %s",
 			f.Project, name, strings.Join(their, "; "), strings.Join(forms, " or "))
 	}
 	ask := "reach it through its lead"
 	if a, ok := f.Agent(caller); ok {
 		ask = "ask your own lead, " + a.Parent() + ", to reach it"
 	}
-	return fmt.Sprintf("%s declares no agent called %s, and skein agent send without --fleet reaches only its own project's agents: %s. A note across projects is the scope rule's, so %s",
+	return fmt.Sprintf("%s declares no agent called %s, and skein agent send without --fleet reaches only its own fleet's agents: %s. A note across fleets is the scope rule's, so %s",
 		f.Project, name, strings.Join(their, "; "), ask)
 }
 

@@ -121,7 +121,7 @@ func parkDry(t *testing.T, env map[string]string, run func(args ...string) clite
 	enginetest.Settled(t, env)
 	before := tree(t, env["XDG_STATE_HOME"])
 	r := run("agent", "pause", "builder", "--dry-run")
-	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "would pause      builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
 	// the Engine's rounds write beside the dry run

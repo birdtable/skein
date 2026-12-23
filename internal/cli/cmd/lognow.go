@@ -89,7 +89,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 	runs, ask := nowRuns(fl, r.Repo, r.Folder()), nowline.Ask{Team: a.Team, Who: who, Text: text, At: logNowClock()}
 	door := commandDoor(ctx, fl)
 	if door == nil {
-		return nowHeld(runs, ask, "the fleet's worker under the Engine writes it, and none is reached from here")
+		return nowHeld(runs, ask, "the fleet's loop in the Engine writes it, and none is reached from here")
 	}
 	c := spec.EngineCommand{Command: logNowCommand, Caller: who, Plan: keep, Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{argText: text, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
@@ -128,7 +128,7 @@ func nowRuns(fl *crew, repo, folder string) nowline.Runs {
 func writeNow(ctx context.Context, w *acting, r nowline.Runs, a nowline.Ask, fromFile bool) int {
 	forge := logNowForge()
 	if forge == nil {
-		return ending.As(ending.Failed, closedTo(w, ui.Refused("no forge is wired in the Engine's worker, so "+r.Repo+"'s run log can't be written")))
+		return ending.As(ending.Failed, closedTo(w, ui.Refused("no forge is wired in the Engine, so "+r.Repo+"'s run log can't be written")))
 	}
 	a.At = logNowClock()
 	r.Say = warned

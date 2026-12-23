@@ -93,7 +93,7 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	posted(t, run("agent", "send", "builder", "the first", "--apply"))
-	const kept = "as the Engine's worker read it"
+	const kept = "as the Engine read it"
 	each := time.NewTicker(200 * time.Millisecond)
 	defer each.Stop()
 	for end := time.Now().Add(30 * time.Second); ; <-each.C {

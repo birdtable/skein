@@ -670,7 +670,7 @@ func (f *Formation) checkTop() []error {
 		bad(f.line(fleetKey), "fleet %q is not a name: lower case letters, digits and -", f.Project)
 	}
 	if f.Skein == "" {
-		bad(f.line("skein"), "skein, the version this project pins, is not set")
+		bad(f.line("skein"), "skein, the version this fleet pins, is not set")
 	}
 	switch {
 	case f.Launcher == SSH:

@@ -136,7 +136,7 @@ type Deps struct {
 }
 
 // errNoLoad is a hook handed no reader of the project's config.
-var errNoLoad = errors.New("no reader of the project's config")
+var errNoLoad = errors.New("no reader of the fleet's config")
 
 // errNoSends is a hook handed no count of the messages sent.
 var errNoSends = errors.New("no count of the messages sent")

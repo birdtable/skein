@@ -33,7 +33,7 @@ func RoomWarnings(t *config.Tree) []config.Warning {
 	out := make([]config.Warning, 0, len(order))
 	for _, src := range order {
 		out = append(out, config.Warning{File: src.File, Line: src.Line,
-			Msg: fmt.Sprintf("idle_timeout = never does not stop parking: a start short of room can park %s once idle %s. Set park_after = \"never\" to prevent it",
+			Msg: fmt.Sprintf("idle_timeout = never does not stop pausing: a start short of room can pause %s once idle %s. Set park_after = \"never\" to prevent it",
 				strings.Join(who[src], ", "), ParkFloor)})
 	}
 	return out

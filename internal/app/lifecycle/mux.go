@@ -236,7 +236,7 @@ func (m *Mux) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 	for _, n := range m.Names() {
 		al, ok := spec.RoleOf[spec.AllLister](m.By[n])
 		if !ok {
-			return nil, fmt.Errorf("the %s launcher cannot list other projects' sessions", n)
+			return nil, fmt.Errorf("the %s launcher cannot list other fleets' sessions", n)
 		}
 		ls, err := al.ListAll(ctx)
 		if err != nil {

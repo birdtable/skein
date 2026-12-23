@@ -32,10 +32,10 @@ func TestStatusSaysItsOwnWorkersCost(t *testing.T) { //nolint:paralleltest // se
 		line   string
 		unread string
 	}{
-		{"its own", engineLooks{run: run}, "worker 1 round in ", ""},
-		{"a loop's inside the Engine", engineLooks{run: inside}, "worker 1 round in ", ""},
+		{"its own", engineLooks{run: run}, "loop 1 round in ", ""},
+		{"a loop's inside the Engine", engineLooks{run: inside}, "loop 1 round in ", ""},
 		{"down", engineLooks{err: spec.ErrEngineDown}, "", ""},
-		{"unread", engineLooks{err: errors.New("no answer in 1 s")}, "", "the worker's cost: no answer in 1 s"},
+		{"unread", engineLooks{err: errors.New("no answer in 1 s")}, "", "the loop's cost: no answer in 1 s"},
 	} {
 		swap(t, &EngineLooks, func(string) spec.EngineLook { return c.l })
 		swap(t, &EngineTraces, func(string) spec.EngineTraces {
