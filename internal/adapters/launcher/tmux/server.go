@@ -28,10 +28,16 @@ import (
 	"github.com/birdtable/skein/internal/kernel/step"
 )
 
+// noWarmPool keeps a psmux server from holding spare shells and a standby
+// server, which skein's sessions never use: psmux 3.4.0 keeps three idle
+// shells a server, and each session is a server of its own. tmux reads no
+// such variable.
+const noWarmPool = "PSMUX_NO_WARM"
+
 // startServer runs a tmux new-session as a detached tree of its own, with argv
 // (less the words Exec stripped), in the environment and folder ctx carries less
-// unset, and waits for the client to exit, under limit. It reads the client's status and
-// output as run does: a non-zero exit is an *ExitError carrying its status and
+// unset and with noWarmPool set, and waits for the client to exit, under limit.
+// It reads the client's status and output as run does: a non-zero exit is an *ExitError carrying its status and
 // stderr, output past maxOut is refused, and a client that never exits is cut
 // off at limit. The psmux server the client forks is in the detached tree, not
 // the caller's job, so it is not reaped with the client.
@@ -59,7 +65,7 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 	runcost.Started(runcost.Name("tmux", argv[1:]...))
 	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 
-	tree, err := startBrokenAway(proc.Start, serverTree(path, argv[1:], e.Dir(), environLess(e, unset), capture))
+	tree, err := startBrokenAway(proc.Start, serverTree(path, argv[1:], e.Dir(), serverEnv(e, unset), capture))
 	if err != nil {
 		return nil, fmt.Errorf("%q: %w", argv, err)
 	}
@@ -157,6 +163,12 @@ func startBrokenAway(start func(proc.Detached) (proc.Tree, error), d proc.Detach
 		return proc.Tree{}, fmt.Errorf("the session host could not start outside skein's job, so its sessions would die when the worker ends: %w", err)
 	}
 	return tree, err
+}
+
+// serverEnv is the environment new-session runs in: environLess's, with the
+// warm pool off whatever e says of it.
+func serverEnv(e environ.Env, unset []string) []string {
+	return append(environLess(e, append(slices.Clone(unset), noWarmPool)), noWarmPool+"=1")
 }
 
 // environLess is e's environment less the variables unset names, for tmux's

@@ -91,6 +91,12 @@ skein leaves those words out and takes the variable out of the environment it ru
 in. The words that keep a session's files from being group-writable (`umask g-w,o-w`,
 [commands.md](./commands.md)) are left out on Windows too, where a folder has no such bits.
 
+**psmux keeps spare shells.** psmux v3.4.0 holds three idle shells in every server, and a
+standby server with its own, so that the next window opens at once. skein's sessions run their
+command and use none of them, and each is a server of its own, so skein runs `new-session` with
+`PSMUX_NO_WARM=1`. A window opened beside a session starts its shell when it is asked for. A
+session started before this keeps its spares until it is started again.
+
 **A session with no label is listed by its name alone.** tmux prints the empty labels'
 tabs and psmux v3.4.0 does not. skein reads the short line as a session it did not start,
 lists it as one, and leaves it alone.
