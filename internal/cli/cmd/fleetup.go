@@ -120,6 +120,7 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	if untaken(code) {
 		return code, false
 	}
+	toldPaused(p)
 	return settled(code), false
 }
 
@@ -223,7 +224,41 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	case held > 0:
 		return closed(ctx, heldEnding(started, held))
 	}
-	return closed(ctx, ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
+	return closed(ctx, ui.Done(startedAll(fl, p, started)))
+}
+
+// startedAll is how a start that held nothing back ends: with the agents it
+// left paused, and what starts one, and with none started, why.
+func startedAll(fl *crew, p plan.Plan, started int) string {
+	paused, run := 0, 0
+	for _, a := range p.Actions {
+		o := fl.World.Observed[a.Agent]
+		switch {
+		case leftPaused(a):
+			paused++
+		case !o.Dead && o.State.Running():
+			run++
+		}
+	}
+	switch {
+	case started > 0 && paused > 0:
+		return fmt.Sprintf("started %d; %s", started, pausedStay(paused))
+	case started > 0:
+		return fmt.Sprintf("started %d; the roster runs", started)
+	case paused > 0:
+		return "nothing was started: " + pausedStay(paused)
+	case run > 0:
+		return "nothing was started: " + plural(run, "agent runs", "agents run") + " already"
+	}
+	return "nothing was started: no agent was due to start"
+}
+
+// leftPaused is whether a leaves its agent paused.
+func leftPaused(a plan.Action) bool { return a.Do == plan.Leave && a.Reason == plan.ParkedNote }
+
+// pausedStay is n agents left paused, and the line that starts one.
+func pausedStay(n int) string {
+	return plural(n, "agent is", "agents are") + " paused; " + names.Expand(names.Tool+" {start} NAME") + " starts one"
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that

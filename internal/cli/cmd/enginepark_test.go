@@ -229,8 +229,8 @@ func TestEngineStopParkFirstPlansAgainAfterItsParks(t *testing.T) { //nolint:par
 		stops  int
 		says   string
 	}{
-		{name: "one fleet", parks: 1, stops: 1, says: "the Engine is stopped until skein engine start"},
-		{name: "two fleets", two: true, parks: 2, stops: 1, says: "the Engine is stopped until skein engine start"},
+		{name: "one fleet", parks: 1, stops: 1, says: "the Engine is stopped until skein engine start; 1 agent is paused; skein agent start NAME starts one"},
+		{name: "two fleets", two: true, parks: 2, stops: 1, says: "the Engine is stopped until skein engine start; 2 agents are paused; skein agent start NAME starts one"},
 		{name: "one won't be paused", two: true, wont: "clerk", code: ending.Code(ending.Refused), parks: 1, says: "the Engine was not stopped: clerk was not paused; the agents paused before it stay paused"},
 		{name: "one starts in between", starts: "late", code: ending.Code(ending.Refused), parks: 1, says: "the Engine was not stopped: after the pause, acme's late runs"},
 	} {

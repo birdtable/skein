@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -73,19 +74,20 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
 	fleets := owned.Fleets
-	var label string
+	var label, stay string
 	var down bool
 	var code int
 	if again {
 		label, _, code = engineInstalled(ctx)
 	} else {
 		fleets, down, code = putAway(ctx, d, door, o, fleets)
+		stay = stayPaused(ctx, d, o, owned.Fleets)
 	}
 	if code != 0 {
 		return code
 	}
 	if down {
-		return saysStopped(ctx)
+		return saysStopped(ctx, stay)
 	}
 	con.Change("%s the Engine", verb)
 	for _, f := range fleets {
@@ -108,7 +110,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return code
 	}
 	if !again {
-		return saysStopped(ctx)
+		return saysStopped(ctx, stay)
 	}
 	code = startEngine(ctx, d, door, label, false)
 	if code != 0 {
@@ -141,13 +143,38 @@ func putAway(ctx context.Context, d paths.Dirs, door spec.EngineDoor, o EngineSt
 	return f.Fleets, false, code
 }
 
-// saysStopped ends a stop on what starts the Engine again.
-func saysStopped(ctx context.Context) int {
+// stayPaused is what a stop that paused the agents of fleets first adds to its
+// last line: how many are paused, which the Engine's start leaves so, and what
+// starts one. It is "" for any other stop, and with none paused.
+func stayPaused(ctx context.Context, d paths.Dirs, o EngineStopOptions, fleets []spec.EngineFleet) string {
+	if !o.Park || con.DryRun() {
+		return ""
+	}
+	n := 0
+	for _, f := range fleets {
+		holds, err := holdsOf(d, f.Name).ReadStoppedIn(ctx)
+		if err != nil {
+			return "; any agent paused stays paused"
+		}
+		for _, h := range holds {
+			if h.Reason == plan.Parked {
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return "; " + pausedStay(n)
+}
+
+// saysStopped ends a stop on what starts the Engine again, and on stay.
+func saysStopped(ctx context.Context, stay string) int {
 	until := names.Tool + " " + names.EngineStart
 	if keptAtLogin(ctx) {
 		until += " or your next login"
 	}
-	return ui.End(ui.Done("the Engine is stopped until " + until))
+	return ui.End(ui.Done("the Engine is stopped until " + until + stay))
 }
 
 // stopEngine stops the running Engine and says what it refused.
