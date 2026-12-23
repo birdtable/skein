@@ -175,6 +175,24 @@ func TestContract(t *testing.T) { //nolint:paralleltest // serial: each case set
 	})
 }
 
+// Where Orca can render no screen it answers with scrollback, and that is
+// unread, never the screen.
+//
+// What it costs when this fails: a relink takes an old dialog in the
+// scrollback for the one on the screen, and presses Enter on something else.
+func TestScrollbackIsNeverReadAsTheScreen(t *testing.T) {
+	dir := fakeOrca(t)
+	l := launcher(t, dir)
+	h, err := l.Start(t.Context(), "acme", "builder-2", command())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKEIN_FAKE_ORCA_SOURCE", "screen-unavailable")
+	if got, err := l.Screen(t.Context(), h); err == nil || got != "" {
+		t.Errorf("Screen with no screen rendered: %q, %v; want an error", got, err)
+	}
+}
+
 // A person's terminal with an agent's title and folder is listed as theirs,
 // and neither a handle of the agent's own marks under that terminal's name
 // nor one of the terminal's true marks, which no record of skein's holds,

@@ -380,26 +380,9 @@ func (l *Launcher) ended(ctx context.Context, m marks, wait time.Duration) error
 
 // Send types text into h and presses Enter, once every mark agrees.
 func (l *Launcher) Send(ctx context.Context, h spec.Handle, text string) error {
-	s, err := l.ours(h)
+	handle, err := l.held(ctx, h)
 	if err != nil {
 		return err
 	}
-	switch hold, err := l.holds(ctx, s.Project, h.Agent, s.marks); {
-	case err != nil:
-		return err
-	case hold != spec.HoldHeld:
-		return fmt.Errorf("%s's terminal %s is closed", h.Agent, s.Handle)
-	}
-	var r struct {
-		Send struct {
-			Accepted bool `json:"accepted"`
-		} `json:"send"`
-	}
-	if err := l.ask(ctx, &r, "terminal", "send", "--terminal", s.Handle, "--text", text, "--enter"); err != nil {
-		return err
-	}
-	if !r.Send.Accepted {
-		return fmt.Errorf("orca did not take what was sent to %s's terminal %s", h.Agent, s.Handle)
-	}
-	return nil
+	return l.enter(ctx, h, handle, "--text", text)
 }
