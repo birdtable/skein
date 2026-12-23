@@ -4,7 +4,7 @@
 │   settings warnings unread: no roster                                        │
 │                                                                              │
 │▌› Start one agent …                                                          │
-│                                                                              │
+│   Agents …   28, by team                                                     │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
-  esc  fleets   ←→  fleet   ↵  start …   /  find   q  quit   ?  help
+  esc  fleets   ←→  fleet   ↑↓  move   ↵  start …   /  find   q  quit   ?  help

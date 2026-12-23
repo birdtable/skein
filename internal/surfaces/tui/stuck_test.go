@@ -130,7 +130,7 @@ func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 
 // A fleet skein was never told to start, with agents queued, and one with
 // nothing running each open on the row that starts them, by the one command
-// that does it, with --project outside the fleet's folder. A fleet with an
+// that does it, with --fleet outside the fleet's folder. A fleet with an
 // agent unread is not said to run none (R5).
 //
 // What it costs when this fails: queued agents wait on a fleet nothing starts,

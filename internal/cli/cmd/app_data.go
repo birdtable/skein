@@ -37,7 +37,11 @@ func (s *appSource) dataRow(ctx context.Context, now time.Time) tui.MacRow {
 	case err != nil:
 		return tui.MacRow{Name: name, Unread: account.Pathless(err)}
 	}
-	return dataRowOf(spec.GrowthOf(rows), s.backups(ctx), now)
+	r := dataRowOf(spec.GrowthOf(rows), s.backups(ctx), now)
+	if r.Page != nil {
+		r.Page.Slow, r.Page.Meanwhile = s.histories, []tui.MacLine{{}, {Text: "Checking each fleet's history…", Dim: true}}
+	}
+	return r
 }
 
 // A backupsRead is each database's newest backup in the folder machine.toml

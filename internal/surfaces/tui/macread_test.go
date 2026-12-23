@@ -26,7 +26,8 @@ func dataModel(t *testing.T, h Hand, up *bool) (*Model, uitest.Screen) {
 		ReadingMac(func(context.Context) []MacRow {
 			data := MacRow{Name: "Data", Unread: "the Engine isn't running", Starts: true}
 			if *up {
-				data = MacRow{Name: "Data", Text: "412 MB", Page: &MacPage{Lines: []MacLine{{Text: "acme   400 MB"}}}}
+				data = MacRow{Name: "Data", Text: "412 MB", Page: &MacPage{Lines: []MacLine{{Text: "acme   400 MB"}},
+					Slow: func(context.Context) []MacLine { return []MacLine{{Text: "acme   whole, 3 lines"}} }}}
 			}
 			return []MacRow{{Name: "Engine", Down: !*up, Page: &MacPage{}}, data}
 		})

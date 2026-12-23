@@ -35,18 +35,40 @@ func WatchLines(watch []string) []string {
 	return lines
 }
 
-// cacheSize is what dir holds, walking at most maxEntries; a folder not
+// WatchedSize is what dir, a folder [disk] watch lists, holds: its size, that
+// it is not there, or why it was not read.
+func WatchedSize(dir string) string {
+	says, _ := sizeOf(dir, diskEntries)
+	return says
+}
+
+// cacheSize is WatchedSize for doctor, with where dir is and whose, walking at most maxEntries; a folder not
 // read says so, never 0 (R5).
 func cacheSize(dir string, maxEntries int) string {
+	switch says, held := sizeOf(dir, maxEntries); {
+	case held:
+		return says + " at " + dir + ", " + shared
+	case says == notThere:
+		return "none at " + dir
+	default:
+		return says
+	}
+}
+
+// notThere is a watched folder's size where there is no such folder.
+const notThere = "not there"
+
+// sizeOf is what dir holds, and whether it was measured.
+func sizeOf(dir string, maxEntries int) (says string, held bool) {
 	if !filepath.IsAbs(dir) {
-		return "not read: no folder is known for it"
+		return "not read: no folder is known for it", false
 	}
 	s, err := agentdir.Size(dir, maxEntries)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return "none at " + dir
+		return notThere, false
 	case err != nil:
-		return "not read: " + err.Error()
+		return "not read: " + err.Error(), false
 	}
-	return sized(s.Bytes, s.AtLeast) + " at " + dir + ", " + shared
+	return sized(s.Bytes, s.AtLeast), true
 }
