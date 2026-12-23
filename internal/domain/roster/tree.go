@@ -265,7 +265,7 @@ func (t *Tree) takeKinds() []error {
 		t.files = append(t.files, f)
 		k.src = f
 		var more []error
-		k.layer, more = t.settings(f.Keys, f, "", append(blockSkip(f.Keys), KeyBudget)...)
+		k.layer, more = t.settings(f.Keys, f, "", append(blockSkip(f.Keys), keyBudget)...)
 		errs = append(errs, more...)
 		errs = append(errs, t.runtimeBlock(k.layer, f)...)
 	}
@@ -324,11 +324,11 @@ func (p Pair) shows() []string {
 // reads it. The roster's and the agent file's both is refused: keep one.
 func (t *Tree) starts() []error {
 	var errs []error
-	def, _ := KeyNamed(KeyStart)
+	def, _ := keyNamed(keyStart)
 	for i, a := range t.Formation.Agents {
 		if a.Start != "" {
 			t.rosterStart[a.Name] = true
-			if v, ok := t.agents[a.Name][KeyStart]; ok {
+			if v, ok := t.agents[a.Name][keyStart]; ok {
 				errs = append(errs, fmt.Errorf("%s:%d: start is set for %s in %s:%d too: keep one",
 					v.file, v.line, a.Name, t.rosterShow(), LineOf(t.project.Lines, "agents."+a.Name+".start")))
 			}
@@ -409,13 +409,13 @@ func (t *Tree) settings(m map[string]any, s *File, prefix string, skip ...string
 // placed is the setting k is in s, at line, or why s may not set it. read is
 // false for a key no level takes that is read past, which is warned.
 func (t *Tree) placed(k string, s *File, prefix string, line int) (def Key, read bool, why string) {
-	if IsRuntimeKey(k) && !strings.HasPrefix(prefix, KeyRuntime+".") {
+	if IsRuntimeKey(k) && !strings.HasPrefix(prefix, keyRuntime+".") {
 		return Key{}, false, t.moved(k, s.Level, s.Name)
 	}
 	if msg, gone := keyclass.Removed(k); gone {
 		return Key{}, false, msg
 	}
-	def, ok := KeyNamed(k)
+	def, ok := keyNamed(k)
 	if w, warned := t.unknownKey(k, ok, s.Level, s, prefix, line); warned {
 		t.unknown = append(t.unknown, w)
 		return Key{}, false, ""
@@ -432,7 +432,7 @@ func decoded(def Key, raw any) (v any, whys map[string]string, why string) {
 	if def.Name == denyKey {
 		raw, whys, why = denyEntries(raw)
 	}
-	if _, ok := raw.(map[string]any); ok && def.Name == KeyLauncher {
+	if _, ok := raw.(map[string]any); ok && def.Name == keyLauncher {
 		why = "is a table of machine.toml's: " + SSHIsTheMachines() // [launcher], the ssh launcher's shape
 	}
 	if why == "" {

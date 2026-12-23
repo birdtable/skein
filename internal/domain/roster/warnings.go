@@ -152,7 +152,7 @@ func (t *Tree) repeats() []Warning {
 	var out []Warning
 	check := func(l layer, below []layer) {
 		for _, k := range sortedKeys(l) {
-			def, _ := KeyNamed(k)
+			def, _ := keyNamed(k)
 			if def.Class == Strictest || def.Class == Deny || def.Class == Accumulate {
 				continue // unused, below, says when a ceiling or a deny does nothing
 			}
@@ -192,7 +192,7 @@ func (t *Tree) unusedDefaults() []Warning {
 	var out []Warning
 	if len(t.Formation.Agents) > 0 {
 		for _, k := range sortedKeys(t.projectL) {
-			def, _ := KeyNamed(k)
+			def, _ := keyNamed(k)
 			if def.Class != Override && def.Class != Grant {
 				continue
 			}
@@ -216,13 +216,13 @@ func (t *Tree) unusedKinds() []Warning {
 			continue // a starter costs nothing until an agent is of it
 		}
 		if len(of) == 0 {
-			if _, hasMax := k.layer[KeyMax]; !hasMax && len(k.layer) > 0 {
+			if _, hasMax := k.layer[keyMax]; !hasMax && len(k.layer) > 0 {
 				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no max for skein agent run, so nothing reads it", name)})
 			}
 			continue
 		}
 		for _, key := range sortedKeys(k.layer) {
-			def, _ := KeyNamed(key)
+			def, _ := keyNamed(key)
 			if (def.Class == Override || def.Class == Grant) && !def.KindOnly() &&
 				t.everyAgentSets(key, func(kind string) bool { return kind == name }, false) {
 				v := k.layer[key]
@@ -240,7 +240,7 @@ func (t *Tree) unusedCeilings() []Warning {
 	for _, ls := range t.chains() {
 		var tight *value
 		for _, l := range ls {
-			v, ok := l[KeyContextMax]
+			v, ok := l[keyContextMax]
 			if !ok {
 				continue
 			}
@@ -259,7 +259,7 @@ func (t *Tree) unusedCeilings() []Warning {
 		}
 		for _, n := range e.Notes {
 			if strings.HasPrefix(n, "context ") {
-				src := e.Sources[KeyContext][1]
+				src := e.Sources[keyContext][1]
 				out = append(out, Warning{File: src.File, Line: src.Line, Msg: n})
 			}
 		}
@@ -322,13 +322,13 @@ func (t *Tree) setAlike() map[string]map[string]map[string]*alike {
 func (t *Tree) prose() []Warning {
 	var out []Warning
 	for _, a := range t.Formation.Agents {
-		if v, ok := t.agents[a.Name][KeyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
+		if v, ok := t.agents[a.Name][keyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
 			out = append(out, Warning{File: v.file, Line: v.line,
 				Msg: fmt.Sprintf("start_prompt is %d characters: instructions belong in %s/%s.md", len([]rune(v.str())), AgentsDir, a.Name)})
 		}
 	}
 	for _, name := range t.Kinds() {
-		if v, ok := t.kinds[name].layer[KeyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
+		if v, ok := t.kinds[name].layer[keyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
 			out = append(out, Warning{File: v.file, Line: v.line,
 				Msg: fmt.Sprintf("start_prompt is %d characters: instructions belong in %s/%s.md", len([]rune(v.str())), KindsDir, name)})
 		}

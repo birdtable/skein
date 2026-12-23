@@ -3,8 +3,6 @@ package roster_test
 import (
 	"fmt"
 	"testing"
-
-	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A runtime key set in [runtime.<name>] resolves at the project's, a kind's
@@ -28,7 +26,7 @@ func TestRuntimeKeys(t *testing.T) {
 		"builder-3": "dontAsk agents/builder-3.toml:2",
 	} {
 		e := resolve(t, tr, name)
-		src := e.Sources[roster.KeyMode]
+		src := e.Sources["permission_mode"]
 		if len(src) != 1 || fmt.Sprintf("%s %s:%d", e.Mode, src[0].File, src[0].Line) != want {
 			t.Errorf("%s: %q from %v, want %s", name, e.Mode, src, want)
 		}

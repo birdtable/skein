@@ -70,7 +70,7 @@ func (t *Tree) entry(agent string) bool {
 // builtin is skein's own defaults: Remote Control on. Every
 // other key unset is Claude's own default, which skein does not restate.
 func builtin() layer {
-	return layer{KeyRemote: {v: true, file: "skein's default", level: LevelBuiltin}}
+	return layer{keyRemote: {v: true, file: "skein's default", level: LevelBuiltin}}
 }
 
 func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
@@ -95,7 +95,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 		e.Sources[def.Name] = src
 	}
 	if src, ok := t.machineLauncher(); ok {
-		got[KeyLauncher], e.Sources[KeyLauncher] = t.Formation.Launcher, []Source{src}
+		got[keyLauncher], e.Sources[keyLauncher] = t.Formation.Launcher, []Source{src}
 	}
 	got.into(&e)
 	t.fromRoster(&e, summary)
@@ -145,21 +145,21 @@ func (m merged) list(k string) []string {
 func (m merged) into(e *Effective) {
 	str := func(k string) string { return as[string](m[k]) }
 	num := func(k string) int { return as[int](m[k]) }
-	e.Model, e.Effort, e.SubagentModel, e.Mode = str(KeyModel), str("effort"), str("subagent_model"), str(KeyMode)
-	e.Account, e.IdleTimeout, e.StartPrompt = str(KeyAccount), str("idle_timeout"), str("start_prompt")
-	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(KeyLauncher), str(KeyParkAfter), str(KeyIdleNotice)
-	e.Inbound, e.MessageMax = str(KeyInbound), num(KeyMessageMax)
-	e.MessageWindow, e.MessageCeiling = str(KeyMessageWindow), num(KeyMessageCeiling)
-	e.AskMode, e.AccountDialog = str(KeyAskMode), str(KeyAccountDialog)
-	e.ContextWarn, e.ContextWindow = num(KeyContextWarn), str(KeyContextWindow)
-	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(KeyContext), num(KeyContextMax), num(KeyResumeMax), num("priority")
-	e.RemoteControl, e.AccountResume = as[bool](m[KeyRemote]), as[bool](m[KeyAccountResume])
-	e.Chrome, e.ClaudeAISkills, e.MCPStrict = given[bool](m[KeyChrome]), given[bool](m[KeyClaudeAISkills]), given[bool](m[KeyMCPStrict])
-	e.Allow, e.Deny, e.MCPDeny, e.AddDirs, e.Plugins = m.list("allow"), m.list("deny"), m.list("mcp_deny"), m.list("add_dirs"), m.list(KeyPlugins)
+	e.Model, e.Effort, e.SubagentModel, e.Mode = str(keyModel), str("effort"), str("subagent_model"), str(keyMode)
+	e.Account, e.IdleTimeout, e.StartPrompt = str(keyAccount), str("idle_timeout"), str("start_prompt")
+	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(keyLauncher), str(keyParkAfter), str(keyIdleNotice)
+	e.Inbound, e.MessageMax = str(keyInbound), num(keyMessageMax)
+	e.MessageWindow, e.MessageCeiling = str(keyMessageWindow), num(keyMessageCeiling)
+	e.AskMode, e.AccountDialog = str(keyAskMode), str(keyAccountDialog)
+	e.ContextWarn, e.ContextWindow = num(keyContextWarn), str(keyContextWindow)
+	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
+	e.RemoteControl, e.AccountResume = as[bool](m[keyRemote]), as[bool](m[keyAccountResume])
+	e.Chrome, e.ClaudeAISkills, e.MCPStrict = given[bool](m[keyChrome]), given[bool](m[keyClaudeAISkills]), given[bool](m[keyMCPStrict])
+	e.Allow, e.Deny, e.MCPDeny, e.AddDirs, e.Plugins = m.list("allow"), m.list("deny"), m.list("mcp_deny"), m.list("add_dirs"), m.list(keyPlugins)
 	// unset is nil in these three, and an empty list is none
-	e.MCP, e.PluginsEnabled, e.SkillsEnabled = as[[]string](m[KeyMCP]), as[[]string](m[KeyPluginsEnabled]), as[[]string](m[KeySkillsEnabled])
-	e.Start, e.Summary = str(KeyStart), str(KeySummary)
-	e.Limits = Limits{KindMax: num(KeyMax), Worktree: as[bool](m[KeyWorktree])}
+	e.MCP, e.PluginsEnabled, e.SkillsEnabled = as[[]string](m[keyMCP]), as[[]string](m[keyPluginsEnabled]), as[[]string](m[keySkillsEnabled])
+	e.Start, e.Summary = str(keyStart), str(keySummary)
+	e.Limits = Limits{KindMax: num(keyMax), Worktree: as[bool](m[keyWorktree])}
 }
 
 // fromRoster sets what skein.toml's own lines say of e's agent, and the
@@ -169,16 +169,16 @@ func (t *Tree) fromRoster(e *Effective, summary string) {
 		return []Source{{Level: lv.String(), File: t.rosterShow(), Line: LineOf(t.project.Lines, path)}}
 	}
 	if a, ok := t.Formation.Agent(e.Agent); ok && t.rosterStart[e.Agent] {
-		e.Start, e.Sources[KeyStart] = a.Start, at(LevelAgent, "agents."+e.Agent+".start")
+		e.Start, e.Sources[keyStart] = a.Start, at(LevelAgent, "agents."+e.Agent+".start")
 	}
 	if summary != "" {
-		e.Summary, e.Sources[KeySummary] = summary, at(LevelAgent, "agents."+e.Agent)
+		e.Summary, e.Sources[keySummary] = summary, at(LevelAgent, "agents."+e.Agent)
 	}
 	e.Limits.Cap = t.Formation.Cap
 	e.Sources["cap"], e.Sources["skein"] = at(LevelProject, "cap"), at(LevelProject, "skein")
-	e.Sources[KeyRuntime] = []Source{{Level: LevelBuiltin.String(), File: "skein's default"}}
-	if src := at(LevelProject, KeyRuntime); src[0].Line > 0 {
-		e.Sources[KeyRuntime] = src
+	e.Sources[keyRuntime] = []Source{{Level: LevelBuiltin.String(), File: "skein's default"}}
+	if src := at(LevelProject, keyRuntime); src[0].Line > 0 {
+		e.Sources[keyRuntime] = src
 	}
 	if c := t.machineCap(); c != nil && *c < e.Limits.Cap {
 		e.Limits.Cap = *c
@@ -191,7 +191,7 @@ func (t *Tree) fromRoster(e *Effective, summary string) {
 // the file and line of the level that won.
 func env(e *Effective, ls []layer) {
 	for _, l := range ls {
-		v, ok := l[KeyEnv]
+		v, ok := l[keyEnv]
 		if !ok {
 			continue
 		}
@@ -204,7 +204,7 @@ func env(e *Effective, ls []layer) {
 			if line == 0 {
 				line = v.line
 			}
-			e.Sources[KeyEnv+"."+name] = []Source{{Level: v.level.String(), File: v.file, Line: line}}
+			e.Sources[keyEnv+"."+name] = []Source{{Level: v.level.String(), File: v.file, Line: line}}
 		}
 	}
 }
@@ -213,12 +213,12 @@ func env(e *Effective, ls []layer) {
 // chose, and says so in Notes, with a project that tells no person.
 func (t *Tree) hold(e *Effective) {
 	if e.ContextMax > 0 && e.Context > e.ContextMax {
-		asked := e.Sources[KeyContext][0]
-		ceil := e.Sources[KeyContextMax][0]
+		asked := e.Sources[keyContext][0]
+		ceil := e.Sources[keyContextMax][0]
 		e.Notes = append(e.Notes, fmt.Sprintf("context %s from %s is above context_max %s from %s, so it is %s",
 			Thousands(e.Context), asked, Thousands(e.ContextMax), ceil, Thousands(e.ContextMax)))
 		e.Context = e.ContextMax
-		e.Sources[KeyContext] = []Source{ceil, asked}
+		e.Sources[keyContext] = []Source{ceil, asked}
 	}
 	if t.Formation.Notify.TellsNoPerson() {
 		e.Notes = append(e.Notes, "notices to a person: none, by skein.toml")
@@ -227,7 +227,7 @@ func (t *Tree) hold(e *Effective) {
 		kept := []string{}
 		for _, s := range e.MCP {
 			if slices.Contains(e.MCPDeny, s) {
-				e.Notes = append(e.Notes, fmt.Sprintf("mcp %s from %s is denied by mcp_deny, so it is not passed", s, e.Sources[KeyMCP][0]))
+				e.Notes = append(e.Notes, fmt.Sprintf("mcp %s from %s is denied by mcp_deny, so it is not passed", s, e.Sources[keyMCP][0]))
 				continue
 			}
 			kept = append(kept, s)

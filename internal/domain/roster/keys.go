@@ -95,46 +95,46 @@ var label = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
 // The key names more than one file reads.
 const (
-	KeyModel          = "model"
-	KeyEffort         = "effort"
-	KeyMode           = "permission_mode"
-	KeyAllow          = "allow"
-	KeyIdle           = "idle_timeout"
-	KeyParkAfter      = "park_after"
-	KeyIdleNotice     = "idle_notice_after"
-	KeyResumeMax      = "resume_max"
-	KeyContext        = "context"
-	KeyContextMax     = "context_max"
-	KeyContextWarn    = "context_warn"
-	KeyContextWindow  = "context_window"
-	KeyMCP            = "mcp"
-	KeyRemote         = "remote_control"
-	KeyStartPrompt    = "start_prompt"
-	KeyMax            = "max"
-	KeyWorktree       = "worktree"
-	KeySummary        = "summary"
-	KeyKind           = "kind"
-	KeyRuntime        = "runtime"
-	KeyInbound        = "cross_session_inbound"
-	KeyMessageMax     = "message_max"
-	KeyMessageWindow  = "message_window"
-	KeyMessageCeiling = "message_ceiling"
-	KeyLauncher       = "launcher"
-	KeyStart          = "start"
-	KeyAskMode        = "ask_mode"
-	KeyAccount        = "account"
-	KeyAccountResume  = "account_resume"
-	KeyAccountDialog  = "account_dialog"
-	KeyChrome         = "chrome"
-	KeyPlugins        = "plugins"
-	KeyPluginsEnabled = "plugins_enabled"
-	KeySkillsEnabled  = "skills_enabled"
-	KeyClaudeAISkills = "claude_ai_skills"
-	KeyMCPStrict      = "mcp_strict"
-	KeyEnv            = "env"
-	// KeyBudget is a kind file's budget = { per_run, per_item }: read past
+	keyModel          = "model"
+	keyEffort         = "effort"
+	keyMode           = "permission_mode"
+	keyAllow          = "allow"
+	keyIdle           = "idle_timeout"
+	keyParkAfter      = "park_after"
+	keyIdleNotice     = "idle_notice_after"
+	keyResumeMax      = "resume_max"
+	keyContext        = "context"
+	keyContextMax     = "context_max"
+	keyContextWarn    = "context_warn"
+	keyContextWindow  = "context_window"
+	keyMCP            = "mcp"
+	keyRemote         = "remote_control"
+	keyStartPrompt    = "start_prompt"
+	keyMax            = "max"
+	keyWorktree       = "worktree"
+	keySummary        = "summary"
+	keyKind           = "kind"
+	keyRuntime        = "runtime"
+	keyInbound        = "cross_session_inbound"
+	keyMessageMax     = "message_max"
+	keyMessageWindow  = "message_window"
+	keyMessageCeiling = "message_ceiling"
+	keyLauncher       = "launcher"
+	keyStart          = "start"
+	keyAskMode        = "ask_mode"
+	keyAccount        = "account"
+	keyAccountResume  = "account_resume"
+	keyAccountDialog  = "account_dialog"
+	keyChrome         = "chrome"
+	keyPlugins        = "plugins"
+	keyPluginsEnabled = "plugins_enabled"
+	keySkillsEnabled  = "skills_enabled"
+	keyClaudeAISkills = "claude_ai_skills"
+	keyMCPStrict      = "mcp_strict"
+	keyEnv            = "env"
+	// keyBudget is a kind file's budget = { per_run, per_item }: read past
 	// by the key table, and read whole in the application layer (app/usage).
-	KeyBudget = "budget"
+	keyBudget = "budget"
 )
 
 // Inbounds are cross_session_inbound's values, Claude's crossSessionInbound
@@ -170,7 +170,7 @@ const DefaultAccountDialog = AccountDialogFresh
 // "" for none: the old name is told the new one, not "not a key skein knows".
 func RenamedKey(old string) string {
 	if old == "inbound" {
-		return KeyInbound
+		return keyInbound
 	}
 	return ""
 }
@@ -190,94 +190,94 @@ const DefaultMessageCeiling = 30
 
 // keys is every setting, in the order config show prints them.
 var keys = []Key{ //nolint:gochecknoglobals // the one table, built once: every resolve reads it, and Keys hands out a copy
-	{Name: KeyModel, Type: TypeString, Levels: pka()},
-	{Name: KeyEffort, Type: TypeString, Levels: pka(), check: typed(among(Efforts()))},
-	{Name: KeyContext, Type: TypeInt, Levels: pka(), check: typed(contextRange)},
-	{Name: KeyContextMax, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(contextRange)},
-	{Name: KeyResumeMax, Type: TypeInt, Levels: pka(), check: typed(positive)},
+	{Name: keyModel, Type: TypeString, Levels: pka()},
+	{Name: keyEffort, Type: TypeString, Levels: pka(), check: typed(among(Efforts()))},
+	{Name: keyContext, Type: TypeInt, Levels: pka(), check: typed(contextRange)},
+	{Name: keyContextMax, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(contextRange)},
+	{Name: keyResumeMax, Type: TypeInt, Levels: pka(), check: typed(positive)},
 	{Name: "subagent_model", Type: TypeString, Levels: pka()},
-	{Name: KeyMode, Type: TypeString, Levels: pka(), check: typed(among(Modes()))},
-	{Name: KeyAllow, Class: Grant, Type: TypeList, Levels: pka()},
+	{Name: keyMode, Type: TypeString, Levels: pka(), check: typed(among(Modes()))},
+	{Name: keyAllow, Class: Grant, Type: TypeList, Levels: pka()},
 	{Name: "deny", Class: Deny, Type: TypeList, Levels: mpka()},
-	{Name: KeyMCP, Class: Grant, Type: TypeList, Levels: pka()},
+	{Name: keyMCP, Class: Grant, Type: TypeList, Levels: pka()},
 	// mcp_strict = false passes the mcp file without the strict switch, so
 	// Claude's own servers load beside it. Claude in Chrome is not one that
 	// needs it: chrome = true loads its tools under the strict switch too,
 	// measured. Unset or true is strict.
-	{Name: KeyMCPStrict, Type: TypeBool, Levels: pka()},
+	{Name: keyMCPStrict, Type: TypeBool, Levels: pka()},
 	{Name: "mcp_deny", Class: Deny, Type: TypeList, Levels: mpka()},
 	{Name: "add_dirs", Class: Grant, Type: TypeList, Levels: pka()},
-	{Name: KeyPlugins, Class: Accumulate, Type: TypeList, Levels: pka()},
+	{Name: keyPlugins, Class: Accumulate, Type: TypeList, Levels: pka()},
 	// The runtime's plugins a session loads, by id (name@marketplace): an
 	// allow-list, the narrowest level that sets it winning, never a deny
 	// list. Each named one is written on and every other one the runtime
 	// knows off; [] turns every known one off, and unset leaves the home's
 	// own.
-	{Name: KeyPluginsEnabled, Type: TypeList, Levels: pka(), check: typed(pluginIDs)},
+	{Name: keyPluginsEnabled, Type: TypeList, Levels: pka(), check: typed(pluginIDs)},
 	// The skills of the config home a session lists, an allow-list as
 	// plugins_enabled is: each named one on, every other one the home holds
 	// off; [] turns them all off, and unset leaves the home's own (#136).
-	{Name: KeySkillsEnabled, Type: TypeList, Levels: pka(), check: typed(skillNames)},
+	{Name: keySkillsEnabled, Type: TypeList, Levels: pka(), check: typed(skillNames)},
 	// The skills the account syncs to every session: false turns them off,
 	// through the runtime's own switch, and unset leaves the runtime's own.
 	// The runtime honours false only, so true writes nothing either.
-	{Name: KeyClaudeAISkills, Type: TypeBool, Levels: pka()},
-	{Name: KeyAccount, Type: TypeString, Levels: pka(), check: typed(account)},
+	{Name: keyClaudeAISkills, Type: TypeBool, Levels: pka()},
+	{Name: keyAccount, Type: TypeString, Levels: pka(), check: typed(account)},
 	// A conversation crosses accounts only where this is on: off, a
 	// start whose home changed is a fresh one.
-	{Name: KeyAccountResume, Type: TypeBool, Levels: pka()},
+	{Name: keyAccountResume, Type: TypeBool, Levels: pka()},
 	// What a start does where its account is not the one that wrote the
 	// session it would resume: fresh (DefaultAccountDialog) or report.
-	{Name: KeyAccountDialog, Type: TypeString, Levels: pka(), check: typed(among(AccountDialogs()))},
+	{Name: keyAccountDialog, Type: TypeString, Levels: pka(), check: typed(among(AccountDialogs()))},
 	{Name: "priority", Type: TypeInt, Levels: pka()},
-	{Name: KeyIdle, Type: TypeString, Levels: pka(), check: typed(duration)},
+	{Name: keyIdle, Type: TypeString, Levels: pka(), check: typed(duration)},
 	// How long an agent idles at its prompt before it is parked for a start
 	// that waits on room: default DefaultParkAfter.
-	{Name: KeyParkAfter, Type: TypeString, Levels: pka(), check: typed(duration)},
+	{Name: keyParkAfter, Type: TypeString, Levels: pka(), check: typed(duration)},
 	// How long a lead idles at its prompt, while its team stands down,
 	// before the agent it reports to is told. Unset or never tells
 	// no one: the roster opts in.
-	{Name: KeyIdleNotice, Type: TypeString, Levels: pka(), check: typed(duration)},
+	{Name: keyIdleNotice, Type: TypeString, Levels: pka(), check: typed(duration)},
 	// The share of its context limit, in percent, at which an agent and its
 	// lead are told, once each climb, to write the queue state down before
 	// compaction: DefaultContextWarn unset.
-	{Name: KeyContextWarn, Type: TypeInt, Levels: pka(), check: typed(warnShare)},
+	{Name: keyContextWarn, Type: TypeInt, Levels: pka(), check: typed(warnShare)},
 	// How far back status reads an agent's replies for its context's rise:
 	// DefaultContextWindow unset.
-	{Name: KeyContextWindow, Type: TypeString, Levels: pka(), check: typed(riseWindow)},
-	{Name: KeyRemote, Type: TypeBool, Levels: pka()},
-	{Name: KeyStartPrompt, Type: TypeString, Levels: pka()},
+	{Name: keyContextWindow, Type: TypeString, Levels: pka(), check: typed(riseWindow)},
+	{Name: keyRemote, Type: TypeBool, Levels: pka()},
+	{Name: keyStartPrompt, Type: TypeString, Levels: pka()},
 	// Claude in Chrome: true passes --chrome, false --no-chrome, and unset
 	// passes neither, Claude's own default.
-	{Name: KeyChrome, Type: TypeBool, Levels: pka()},
+	{Name: keyChrome, Type: TypeBool, Levels: pka()},
 	// The launcher an agent or a kind runs on, when it is not the project's
 	// own: one project can mix tmux and Superset.
-	{Name: KeyLauncher, Type: TypeString, Levels: ka(), check: typed(launcherOf)},
+	{Name: keyLauncher, Type: TypeString, Levels: ka(), check: typed(launcherOf)},
 	// Whether plan starts an agent or only skein start and a note do: a
 	// kind of agents that wait for work sets it once, and the roster's own
 	// line for an agent wins over its kind's.
-	{Name: KeyStart, Type: TypeString, Levels: ka(), check: typed(among(Starts))},
+	{Name: keyStart, Type: TypeString, Levels: ka(), check: typed(among(Starts))},
 	// What a question to a person does in an unattended state, for an
 	// agent or a kind: record (go on) or block, over the state's ask_mode.
-	{Name: KeyAskMode, Type: TypeString, Levels: ka(), check: typed(among(AskModes()))},
+	{Name: keyAskMode, Type: TypeString, Levels: ka(), check: typed(among(AskModes()))},
 	// Message hygiene: what Claude does with
 	// cross-session messages, and how many one agent may send one receiver
 	// in message_window: up to message_max go as sent, the rest up to
 	// message_ceiling join one digest in the receiver's inbox, and past the
 	// ceiling a message is refused.
-	{Name: KeyInbound, Type: TypeString, Levels: pka(), check: typed(among(Inbounds()))},
-	{Name: KeyMessageMax, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(positive)},
-	{Name: KeyMessageWindow, Type: TypeString, Levels: mpka(), check: typed(window)},
-	{Name: KeyMessageCeiling, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(positive)},
+	{Name: keyInbound, Type: TypeString, Levels: pka(), check: typed(among(Inbounds()))},
+	{Name: keyMessageMax, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(positive)},
+	{Name: keyMessageWindow, Type: TypeString, Levels: mpka(), check: typed(window)},
+	{Name: keyMessageCeiling, Class: Strictest, Type: TypeInt, Levels: mpka(), check: typed(positive)},
 	// Environment variables for the session, in the settings file's env: a
 	// table, merged by variable name, the narrowest level that sets a name
 	// winning it. Claude applies the settings file's env over what the
 	// session inherited, Bash tool included.
-	{Name: KeyEnv, Type: TypeTable, Levels: mpka(), check: typed(envNames)},
+	{Name: keyEnv, Type: TypeTable, Levels: mpka(), check: typed(envNames)},
 	// A kind's own: how many run at once, and a throwaway's life (001).
-	{Name: KeyMax, Class: Strictest, Type: TypeInt, Levels: kOnly(), check: typed(positive)},
-	{Name: KeyWorktree, Type: TypeBool, Levels: kOnly()},
-	{Name: KeySummary, Type: TypeString, Levels: kOnly(), check: typed(oneLine)},
+	{Name: keyMax, Class: Strictest, Type: TypeInt, Levels: kOnly(), check: typed(positive)},
+	{Name: keyWorktree, Type: TypeBool, Levels: kOnly()},
+	{Name: keySummary, Type: TypeString, Levels: kOnly(), check: typed(oneLine)},
 }
 
 // CheckSetting is why value is not right for the setting name in an agent's
@@ -285,7 +285,7 @@ var keys = []Key{ //nolint:gochecknoglobals // the one table, built once: every 
 // what a command writes there is what check takes. value is a string or an
 // int64, as TOML decodes them.
 func CheckSetting(name string, value any) string {
-	def, ok := KeyNamed(name)
+	def, ok := keyNamed(name)
 	if !ok || !slices.Contains(def.Levels, LevelAgent) {
 		return "is not a setting an agent's own file takes"
 	}
@@ -296,8 +296,8 @@ func CheckSetting(name string, value any) string {
 // Keys is every setting, in the order config show prints them.
 func Keys() []Key { return slices.Clone(keys) }
 
-// KeyNamed is the setting called name, and false where there is none.
-func KeyNamed(name string) (Key, bool) {
+// keyNamed is the setting called name, and false where there is none.
+func keyNamed(name string) (Key, bool) {
 	i := slices.IndexFunc(keys, func(k Key) bool { return k.Name == name })
 	if i < 0 {
 		return Key{}, false
@@ -321,7 +321,7 @@ func (k Key) Value(v any) (any, string) {
 // EntryKeys are what skein.toml's roster says about an agent, never a
 // setting: an agents/<name>.toml that sets one is told where it goes.
 func EntryKeys() []string {
-	return []string{"name", KeyKind, "role", "team", "reports_to", KeyStart, "repo", KeyWorktree, "dir", KeySummary, "card", KeyRuntime}
+	return []string{"name", keyKind, "role", "team", "reports_to", keyStart, "repo", keyWorktree, "dir", keySummary, "card", keyRuntime}
 }
 
 // typed is check on a value of T, the type its key's Value converts to.

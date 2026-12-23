@@ -18,7 +18,7 @@ import (
 // level; the old place is refused, never read. Once read they merge as every
 // other key does.
 func runtimeKeys() []string {
-	return []string{KeyMode, KeyInbound, KeyRemote, KeyChrome, KeyPlugins, KeyPluginsEnabled, KeySkillsEnabled, KeyClaudeAISkills}
+	return []string{keyMode, keyInbound, keyRemote, keyChrome, keyPlugins, keyPluginsEnabled, keySkillsEnabled, keyClaudeAISkills}
 }
 
 // IsRuntimeKey is whether name is one of the runtime's keys.
@@ -28,10 +28,10 @@ func IsRuntimeKey(name string) bool { return slices.Contains(runtimeKeys(), name
 // table, which runtimeBlock reads. A plain runtime = "<name>" there is not a
 // table, and settings refuses it as the roster's.
 func blockSkip(m map[string]any) []string {
-	if table(m, KeyRuntime) == nil {
+	if table(m, keyRuntime) == nil {
 		return nil
 	}
-	return []string{KeyRuntime}
+	return []string{keyRuntime}
 }
 
 // runtimeBlock adds to into the keys of the [runtime.<name>] tables at the
@@ -39,19 +39,19 @@ func blockSkip(m map[string]any) []string {
 // kind's or an agent's file the table holds nothing else: which runtime runs
 // is the roster's.
 func (t *Tree) runtimeBlock(into layer, s *File) []error {
-	rt := table(s.Keys, KeyRuntime)
+	rt := table(s.Keys, keyRuntime)
 	var errs []error
 	for _, name := range sortedKeys(rt) {
 		block, ok := rt[name].(map[string]any)
 		if s.Level != LevelProject && (!ok || !slices.Contains(Runtimes, name)) {
 			errs = append(errs, fmt.Errorf("%s:%d: [runtime] in this file holds [runtime.%s] only: which runtime runs is %s's",
-				s.Show, LineOf(s.Lines, KeyRuntime+"."+name), strings.Join(Runtimes, "], [runtime."), t.rosterShow()))
+				s.Show, LineOf(s.Lines, keyRuntime+"."+name), strings.Join(Runtimes, "], [runtime."), t.rosterShow()))
 			continue
 		}
 		if !ok {
 			continue // use, which the formation read
 		}
-		prefix := KeyRuntime + "." + name + "."
+		prefix := keyRuntime + "." + name + "."
 		var others []string
 		for k := range block {
 			if !IsRuntimeKey(k) {
@@ -66,7 +66,7 @@ func (t *Tree) runtimeBlock(into layer, s *File) []error {
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}
-			if keyclass.Refused([]string{KeyRuntime, name, k}, near) {
+			if keyclass.Refused([]string{keyRuntime, name, k}, near) {
 				errs = append(errs, fmt.Errorf("%s:%d: %s", s.Show, line, msg))
 				continue
 			}

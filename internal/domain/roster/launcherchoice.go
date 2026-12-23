@@ -18,7 +18,7 @@ type LauncherChoice struct {
 // LauncherChoice is t's.
 func (t *Tree) LauncherChoice() LauncherChoice {
 	f := t.Formation
-	own := Source{File: t.rosterShow(), Line: LineOf(t.project.Lines, KeyLauncher)}.String()
+	own := Source{File: t.rosterShow(), Line: LineOf(t.project.Lines, keyLauncher)}.String()
 	c := LauncherChoice{Name: f.Launcher, From: own, Also: t.Launchers().Names[1:]}
 	if src, ok := t.machineLauncher(); ok {
 		c.From, c.Over, c.OverFrom = src.String(), f.RosterLauncher, own

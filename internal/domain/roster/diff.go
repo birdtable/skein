@@ -62,17 +62,17 @@ func Diff(old, now Effective) []Change {
 
 func applies(field string) string {
 	switch field {
-	case KeyIdle, KeyParkAfter, KeyIdleNotice, KeyContextWarn, KeyContextWindow, KeyAskMode:
+	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow, keyAskMode:
 		return NextRound
-	case KeyResumeMax, KeyAccountResume, KeyAccountDialog:
+	case keyResumeMax, keyAccountResume, keyAccountDialog:
 		return NextStart
-	case KeySummary, "instructions":
+	case keySummary, "instructions":
 		return NextCompaction
-	case KeyModel, KeyKind:
+	case keyModel, keyKind:
 		return RestartFresh
-	case KeyStart:
+	case keyStart:
 		return NextPlan
-	case KeyAccount:
+	case keyAccount:
 		return RestartAccount
 	}
 	return RestartResume
@@ -114,49 +114,49 @@ func Fields(e Effective) []Field {
 		ins[i] = in.Path + "@" + d
 	}
 	fs := []Field{
-		{KeyKind, e.Kind},
-		{KeySummary, e.Summary},
-		{KeyModel, e.Model},
-		{KeyEffort, e.Effort},
-		{KeyContext, num(e.Context)},
-		{KeyContextMax, num(e.ContextMax)},
-		{KeyResumeMax, num(e.ResumeMax)},
+		{keyKind, e.Kind},
+		{keySummary, e.Summary},
+		{keyModel, e.Model},
+		{keyEffort, e.Effort},
+		{keyContext, num(e.Context)},
+		{keyContextMax, num(e.ContextMax)},
+		{keyResumeMax, num(e.ResumeMax)},
 		{"subagent_model", e.SubagentModel},
-		{KeyMode, e.Mode},
-		{KeyAllow, list(e.Allow)},
+		{keyMode, e.Mode},
+		{keyAllow, list(e.Allow)},
 		{"deny", list(e.Deny)},
-		{KeyMCP, mcp},
-		{KeyMCPStrict, triText(e.MCPStrict)},
+		{keyMCP, mcp},
+		{keyMCPStrict, triText(e.MCPStrict)},
 		{"mcp_deny", list(e.MCPDeny)},
 		{"add_dirs", list(e.AddDirs)},
 		{"plugins", list(e.Plugins)},
-		{KeyPluginsEnabled, set(e.PluginsEnabled)},
-		{KeySkillsEnabled, set(e.SkillsEnabled)},
-		{KeyClaudeAISkills, triText(e.ClaudeAISkills)},
+		{keyPluginsEnabled, set(e.PluginsEnabled)},
+		{keySkillsEnabled, set(e.SkillsEnabled)},
+		{keyClaudeAISkills, triText(e.ClaudeAISkills)},
 		{"account", e.Account},
-		{KeyAccountResume, boolText(e.AccountResume)},
-		{KeyAccountDialog, e.AccountDialog},
+		{keyAccountResume, boolText(e.AccountResume)},
+		{keyAccountDialog, e.AccountDialog},
 		{"priority", num(e.Priority)},
-		{KeyIdle, e.IdleTimeout},
-		{KeyParkAfter, e.ParkAfter},
-		{KeyIdleNotice, e.IdleNoticeAfter},
-		{KeyContextWarn, num(e.WarnShare())},
-		{KeyContextWindow, strings.TrimSuffix(e.RiseWindow().String(), "0s")},
-		{KeyRemote, fmt.Sprint(e.RemoteControl)},
-		{KeyStartPrompt, e.StartPrompt},
-		{KeyChrome, triText(e.Chrome)},
-		{KeyLauncher, e.Launcher},
-		{KeyStart, e.Start},
-		{KeyInbound, e.Inbound},
-		{KeyAskMode, e.AskMode},
-		{KeyMessageMax, num(e.MessageMax)},
-		{KeyMessageWindow, e.MessageWindow},
-		{KeyMessageCeiling, num(e.MessageCeiling)},
-		{KeyMax, num(e.Limits.KindMax)},
-		{KeyWorktree, boolText(e.Limits.Worktree)},
+		{keyIdle, e.IdleTimeout},
+		{keyParkAfter, e.ParkAfter},
+		{keyIdleNotice, e.IdleNoticeAfter},
+		{keyContextWarn, num(e.WarnShare())},
+		{keyContextWindow, strings.TrimSuffix(e.RiseWindow().String(), "0s")},
+		{keyRemote, fmt.Sprint(e.RemoteControl)},
+		{keyStartPrompt, e.StartPrompt},
+		{keyChrome, triText(e.Chrome)},
+		{keyLauncher, e.Launcher},
+		{keyStart, e.Start},
+		{keyInbound, e.Inbound},
+		{keyAskMode, e.AskMode},
+		{keyMessageMax, num(e.MessageMax)},
+		{keyMessageWindow, e.MessageWindow},
+		{keyMessageCeiling, num(e.MessageCeiling)},
+		{keyMax, num(e.Limits.KindMax)},
+		{keyWorktree, boolText(e.Limits.Worktree)},
 		{"cap", num(e.Limits.Cap)},
 		{"instructions", list(ins)},
-		{KeyRuntime, e.Runtime},
+		{keyRuntime, e.Runtime},
 		{"skein", e.Skein},
 	}
 	// one row per variable, so config show names the file each came from
@@ -166,7 +166,7 @@ func Fields(e Effective) []Field {
 		if v == "" {
 			v = `""`
 		}
-		fs = append(fs, Field{KeyEnv + "." + name, v})
+		fs = append(fs, Field{keyEnv + "." + name, v})
 	}
 	return fs
 }
@@ -190,11 +190,11 @@ func boolText(b bool) string {
 func Unset(e Effective) []string {
 	var out []string
 	for _, f := range Fields(e) {
-		def, ok := KeyNamed(f.Name)
-		if ok && e.Agent != "" && def.KindOnly() && f.Name != KeySummary {
+		def, ok := keyNamed(f.Name)
+		if ok && e.Agent != "" && def.KindOnly() && f.Name != keySummary {
 			continue // a throwaway's own: no roster agent has one
 		}
-		if f.Name == KeyLauncher || f.Name == KeyStart || f.Name == KeyMCPStrict || f.Name == KeyAskMode {
+		if f.Name == keyLauncher || f.Name == keyStart || f.Name == keyMCPStrict || f.Name == keyAskMode {
 			continue // unset is the project's launcher, auto, strict, or the state's ask mode: never Claude's
 		}
 		if f.Value == "" && ok {
