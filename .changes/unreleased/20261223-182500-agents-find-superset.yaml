@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: an agent the Engine started could not find Superset, so its note to a sleeping agent was posted and the wake failed. Such an agent now starts with its fleet's PATH. Agents that already run can wake others with this version, with no restart.
-time: 2026-12-23T18:25:00.000000Z

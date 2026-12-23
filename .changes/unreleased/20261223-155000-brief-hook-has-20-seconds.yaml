@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: on a loaded computer an agent could start with no brief and get none of its notes until its turn ended. The hook that gives both was cut off at 10 seconds, of which one git read could take 8. It now has 20.
-time: 2026-12-23T15:50:00.000000Z

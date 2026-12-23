@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: after an upgrade, `skein engine restart` and `skein engine stop` work on an Engine of another release that still runs. They were refused with `door mismatch`, in the words that named `skein engine restart` as the way out, so the only way on was to end the process by hand. A restart ends the old Engine, starts the new one, touches no agent and says both releases. `skein engine stop` over another release's Engine is refused while an agent runs, and with `--pause-first` or `--with-agents`, and says to restart first.
-time: 2026-12-23T18:15:00Z
