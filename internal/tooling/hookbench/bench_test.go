@@ -60,6 +60,7 @@ func TestMedianAndPeakOverFixedLists(t *testing.T) {
 // What it costs when this fails: the bench times a hook that reads the
 // person's own folders, or asks their running Engine.
 func TestTheEmptyHomeHoldsEveryFolderSkeinReads(t *testing.T) {
+	t.Parallel()
 	root := isolate.TempDir(t)
 	env, err := homeIn(root)
 	if err != nil {
