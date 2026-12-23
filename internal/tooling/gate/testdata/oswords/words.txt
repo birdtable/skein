@@ -1,0 +1,157 @@
+-- p/a.go | path-etc | a system's folder
+package p
+
+var v = "/etc/wsl.conf"
+-- p/a.go | path-proc | a folder after a space
+package p
+
+var v = "open /proc/1/stat: denied"
+-- p/a.go | path-library | a folder under the home
+package p
+
+var v = "~/Library/LaunchAgents"
+-- p/a.go | - | a URL's folder
+package p
+
+var v = "https://example.com/etc/x"
+-- p/a.go | - | a longer name
+package p
+
+var v = "/etcetera"
+-- p/a.go | - | a word in a comment
+package p
+
+// /etc/x, launchctl and linux
+var v = 1
+-- p/a.go | prog-launchctl | a program in an argv
+package p
+
+var v = []string{"launchctl", "print"}
+-- p/a.go | prog-systemctl | a command's first word
+package p
+
+var v = "systemctl --user status"
+-- p/a.go | end-exe prog-schtasks | a program with its ending
+package p
+
+var v = "schtasks.exe"
+-- p/a.go | - | a program named in a text
+package p
+
+var v = "what launchctl said"
+-- p/a.go | - | a tool of Claude's
+package p
+
+var v = "PowerShell"
+-- p/a.go | env-LOCALAPPDATA | a variable
+package p
+
+var v = "LOCALAPPDATA"
+-- p/a.go | env-LOCALAPPDATA | one of Windows's, in any case
+package p
+
+var v = "LocalAppData"
+-- p/a.go | env-windir | Windows's own folder's other name
+package p
+
+var v = "%WinDir%"
+-- p/a.go | env-ProgramFiles | Windows's programs
+package p
+
+var v = "PROGRAMFILES="
+-- p/a.go | - | one of Unix's, in another case
+package p
+
+var v = "home"
+-- p/a.go | env-XDG | a variable with its value
+package p
+
+var v = "XDG_STATE_HOME="
+-- p/a.go | env-HOME | a variable in a line
+package p
+
+var v = "cd $HOME/x"
+-- p/a.go | env-XDG | a variable's start
+package p
+
+var v = "XDG_"
+-- p/a.go | - | a longer variable
+package p
+
+var v = "HOMEPAGE"
+-- p/a.go | name-linux | a system's name
+package p
+
+var v = "linux"
+-- p/a.go | name-macos | a system's name to a person
+package p
+
+var v = "macOS only"
+-- p/a.go | name-target | a system and its processor
+package p
+
+var v = "darwin/arm64"
+-- internal/cli/cmd/a.go | value-ManagerLaunchd | a value that stands for a system
+package p
+
+import "x/spec"
+var v = spec.ManagerLaunchd
+-- internal/adapters/service/a.go | - | the same at home
+package p
+
+import "x/spec"
+var v = spec.ManagerLaunchd
+-- p/a.go | import-sys | an import
+package p
+
+import _ "golang.org/x/sys/unix"
+-- p/a.go | code-runtime.GOOS | runtime.GOOS by another name
+package p
+
+import rt "runtime"
+var v = rt.GOOS
+-- p/a.go | - | a field named GOOS
+package p
+
+var v = struct{ GOOS string }{}.GOOS
+-- p/a.go | code-drive | a drive
+package p
+
+var v = `C:\Users\me`
+-- p/a.go | code-share | a share
+package p
+
+var v = `\\host\share`
+-- p/a.go | - | a scheme
+package p
+
+var v = "%s://%s"
+-- p/a.go | code-mode | a mode's bits
+package p
+
+func f(i interface{ Mode() int }) bool { return i.Mode()&1 != 0 }
+-- p/a.go | code-octal | a mode compared
+package p
+
+func f(m int) bool { return m == 0o644 }
+-- p/a.go | - | a permission a call is given
+package p
+
+import "os"
+var v = os.MkdirAll("d", 0o700)
+-- p/a_windows.go | file-system | a file for one system
+package p
+
+var v = 1
+-- p/a.go | build-system | a build line
+//go:build !linux
+
+package p
+-- p/a.go | - | a struct's tag
+package p
+
+type v struct{ A int `linux:"/etc"` }
+-- p/a.go | - | /dev/null as another program's text
+package p
+
+func f(w string) bool { return w == "/dev/null" }
