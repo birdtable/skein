@@ -102,7 +102,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	getenv := func(k string) string { return env[k] }
 
 	var refused bytes.Buffer
-	if code := run(t.Context(), []string{"up"}, getenv, &refused); code != 2 || !strings.Contains(refused.String(), "takes no arguments") {
+	if code := run(t.Context(), []string{"up"}, getenv, &refused, noLoop); code != 2 || !strings.Contains(refused.String(), "takes no arguments") {
 		t.Errorf("an argument: %d %q", code, refused.String())
 	}
 
@@ -112,7 +112,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	defer cancel()
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
 	done := make(chan int, 1)
-	go func() { done <- run(ctx, nil, getenv, said) }()
+	go func() { done <- run(ctx, nil, getenv, said, noLoop) }()
 	if !listens(t, said, done) {
 		return
 	}

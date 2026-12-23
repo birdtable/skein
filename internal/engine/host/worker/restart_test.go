@@ -1,13 +1,11 @@
 package worker
 
 import (
-	"os"
-	"path/filepath"
+	"context"
+	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/birdtable/go-testkit"
-	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -22,16 +20,14 @@ import (
 func TestAHeldFleetRunsAgainUnderTheNextEngine(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	runs := filepath.Join(dir, "runs")
+	var runs atomic.Int64
 	acme := fleetIn(t, dir, "acme")
 	acme.Kept = true
 	read := make(chan struct{}, 1)
-	program := fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1))
 	engine := func(s *said) spec.Workers {
 		return spec.Workers{
-			Program: program,
-			Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-			Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+			Loop: func(context.Context, spec.Fleet) error { runs.Add(1); return errors.New("it dies") },
+			Env:  func(spec.Fleet) []string { return nil },
 			Fleets: func() ([]spec.Fleet, error) {
 				select {
 				case read <- struct{}{}:
@@ -49,11 +45,11 @@ func TestAHeldFleetRunsAgainUnderTheNextEngine(t *testing.T) {
 	for range 5 {
 		<-read // listed again, as it was
 	}
-	if got := ran(runs, "acme"); got != 2 {
+	if got := runs.Load(); got != 2 {
 		t.Fatalf("listed again, acme's held worker ran %d times, want its 2 before it was held:\n%s", got, s)
 	}
 	stop()
 	next := newSaid()
 	inBackground(t, engine(next))
-	until(t, next, read, "acme's worker run by the next Engine", func() bool { return ran(runs, "acme") > 2 })
+	until(t, next, read, "acme's worker run by the next Engine", func() bool { return runs.Load() > 2 })
 }

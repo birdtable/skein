@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/birdtable/go-testkit"
-	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -156,24 +155,24 @@ func owns(t *testing.T, addr, name, file string) {
 // other fleet's rounds, or a fleet let go goes on running.
 func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	t.Parallel()
-	dir := testkit.ShortDir(t)
-	runs := filepath.Join(dir, "runs")
-	program := fake.Program(t, dir, "worker", fake.AppendArgs(runs),
-		fake.When("broken", fake.Err("panic: the broken fleet's worker panics\n"), fake.Exit(2)),
-		fake.Sleep(time.Hour))
 	s := newTold()
 	addr, stop := engine(t, Config{Workers: spec.Workers{
-		Program: program,
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Every:   time.Hour, Again: 20 * time.Millisecond, Grace: 10 * time.Second,
+		Loop: func(ctx context.Context, f spec.Fleet) error {
+			if f.Name == "broken" {
+				panic("the broken fleet's worker panics")
+			}
+			<-ctx.Done()
+			return nil
+		},
+		Env:   func(spec.Fleet) []string { return nil },
+		Every: time.Hour, Again: 20 * time.Millisecond, Grace: 10 * time.Second,
 		Say: s.say,
 	}})
 	file := roster(t, "skein.toml")
 	owns(t, addr, "broken", file)
 	owns(t, addr, "acme", file)
 
-	s.until(t, "the broken fleet's worker run three times", func() bool { return s.count("broken's worker ended: exit 2") >= 3 })
+	s.until(t, "the broken fleet's worker run three times", func() bool { return s.count("broken's worker ended: panicked") >= 3 })
 	if n := s.count("acme's worker starts"); n != 1 {
 		t.Errorf("acme's worker started %d times while the broken one failed, want once:\n%s", n, s)
 	}
@@ -280,7 +279,7 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 	end := make(chan struct{})
 	ctx, stop := context.WithCancel(t.Context())
 	ended := runWorkers(ctx, Config{List: list, Workers: spec.Workers{
-		Inside: func(ctx context.Context, f spec.Fleet) error {
+		Loop: func(ctx context.Context, f spec.Fleet) error {
 			if f.Name == "tidy" {
 				<-ctx.Done()
 				return nil
@@ -343,20 +342,20 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 // ended.
 //
 // What it costs when this fails: each Command of such a fleet starts a
-// worker, seconds of the machine each, and ends the one still at the last.
+// loop, which opens the fleet and its database again, and ends the one still
+// at the last.
 func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
 	t.Parallel()
-	dir, tidy := isolate.TempDir(t), roster(t, "tidy.toml")
+	tidy := roster(t, "tidy.toml")
 	var minutes atomic.Int64
 	began := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	fl := NewFleets(func() time.Time { return began.Add(time.Duration(minutes.Load()) * time.Minute) })
 	s, list := newTold(), readList{&heldList{}, make(chan struct{}, 1)}
 	ctx, stop := context.WithCancel(t.Context())
 	ended := runWorkers(ctx, Config{List: list, Workers: spec.Workers{
-		Program: fake.Program(t, dir, "worker", fake.Sleep(time.Hour)),
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Every:   10 * time.Millisecond, Again: 10 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Loop:  func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil },
+		Env:   func(f spec.Fleet) []string { return []string{"SHELL_OF=" + f.Env["SHELL_OF"]} },
+		Every: 10 * time.Millisecond, Again: 10 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
 	}}, fl, func(string, string) {})
 	t.Cleanup(func() {
 		stop()
@@ -366,7 +365,7 @@ func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
 	})
 	one := func(when string) {
 		t.Helper()
-		if starts, ends := s.count("tidy's worker starts"), s.count("its worker ends"); starts > 1 || ends != 0 {
+		if starts, ends := s.count("tidy's worker starts"), s.count("its worker ends")+s.count("tidy's worker ended"); starts > 1 || ends != 0 {
 			t.Fatalf("%s: %d workers started and %d ended, want one started:\n%s", when, starts, ends, s)
 		}
 	}
@@ -400,10 +399,9 @@ func TestTheWorkersFollowTheFleetsAsTheyMove(t *testing.T) {
 	fl := NewFleets(time.Now)
 	ctx, stop := context.WithCancel(t.Context())
 	ended := runWorkers(ctx, Config{Workers: spec.Workers{
-		Program: fake.Program(t, dir, "worker", fake.Sleep(time.Hour)),
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Every:   time.Hour, Again: time.Hour, Grace: 10 * time.Second, Say: s.say,
+		Loop:  func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil },
+		Env:   func(spec.Fleet) []string { return nil },
+		Every: time.Hour, Again: time.Hour, Grace: 10 * time.Second, Say: s.say,
 	}}, fl, func(string, string) {})
 	t.Cleanup(func() {
 		stop()

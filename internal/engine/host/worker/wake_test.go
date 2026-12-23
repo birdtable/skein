@@ -33,7 +33,8 @@ func TestAMovedListIsReadAtOnce(t *testing.T) {
 		}
 	}
 	s := newSaid()
-	c, runs := standIns(t, dir, func() ([]spec.Fleet, error) {
+	var ran runs
+	c := looping(ran.stays, func() ([]spec.Fleet, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		return slices.Clone(fleets), nil
@@ -44,7 +45,7 @@ func TestAMovedListIsReadAtOnce(t *testing.T) {
 	until(t, s, nil, "fleet b's worker, listed", func() bool { return s.has("b's worker starts") })
 	list(fleetIn(t, dir, "d"))
 	until(t, s, nil, "fleet b's worker ended and d's started", func() bool { return s.has("b's worker is ended") && s.has("d's worker starts") })
-	if n := ran(runs, "b"); n > 1 {
+	if n := ran.of("b"); n > 1 {
 		t.Errorf("fleet b's worker ran %d times, want once at most:\n%s", n, s)
 	}
 }
@@ -58,10 +59,11 @@ func TestAMovedListIsReadAtOnce(t *testing.T) {
 func TestAWorkersEndIsActedOnAtOnce(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	a := fleetIn(t, dir, "a") // its worker ends by itself
+	a := fleetIn(t, dir, "a")
 	var readings atomic.Int32
 	s := newSaid()
-	c, _ := standIns(t, dir, func() ([]spec.Fleet, error) {
+	var ran runs
+	c := looping(ran.dies, func() ([]spec.Fleet, error) {
 		if readings.Add(1) == 2 { // the ended worker's own look, before it runs again
 			return nil, nil
 		}

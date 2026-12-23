@@ -101,8 +101,6 @@ type Crew struct {
 	// Now is the clock, set at open: the guards, plans, folders, watch and
 	// park read it.
 	Now func() time.Time
-	// WatchLog is --log: the day log the watch takes under its lock.
-	WatchLog string
 	// Host reads and makes agents' folders, Words are the plan's lines for
 	// those steps, and Logins the two login findings.
 	Host   FolderHost

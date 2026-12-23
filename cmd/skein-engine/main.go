@@ -6,17 +6,15 @@
 // to the state folder's engine/socket, where every client reads it, answers
 // "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
-// with its database open and a loop in its own process, or, where
-// SKEIN_ENGINE_LOOPS is worker, a worker of its own, the skein beside it as
-// `skein engine worker --apply --roster <roster>`, and lets them go, says
-// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// with its database open and a loop inside this process, and lets them go, says
+// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every loop
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
 // hook puts its events to it, all but those only the hook's own process
 // answers, and it answers them for a fleet that has a database or is
 // set up on this machine, owned or not, a guard's recorded as a decision. When its own program or the skein beside it is
 // replaced, as an upgrade does, it ends so, not 0, and its login unit starts
-// the new one, whose workers run the new skein. Its databases are DuckDB's,
+// the new one. Its databases are DuckDB's,
 // so a build without cgo refuses to start. A release carries it beside skein,
 // built with cgo on each system's
 // own runner (task release-engine). `skein-engine --version` says its build:
@@ -48,7 +46,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/prune"
-	"github.com/birdtable/skein/internal/cli/cmd"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -110,7 +107,7 @@ func main() {
 		stop := sync.OnceFunc(dayLog(os.Getenv))
 		defer stop()
 		flushLog = stop
-		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
+		return run(ctx, args, os.Getenv, os.Stderr, skeinsLoop) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
 
@@ -129,11 +126,12 @@ func session() []look.SessionOption {
 }
 
 // run is the program: no arguments, skein's folders read from getenv, and
-// what it says written to errw. It answers until ctx ends, or until its
+// what it says written to errw, each fleet's loop the one loops makes of the
+// wiring it is given. It answers until ctx ends, or until its
 // program is replaced, and its code is 0 after a clean stop, 1 when it
 // could not start, 2 for an argument, 3 when another skein-engine runs for
 // this user and 4 when its program or the skein beside it was replaced.
-func run(ctx context.Context, args []string, getenv func(string) string, errw io.Writer) int {
+func run(ctx context.Context, args []string, getenv func(string) string, errw io.Writer, loops func(loopsWiring) fleetLoop) int {
 	say := func(format string, a ...any) {
 		_, _ = fmt.Fprintf(errw, name+": "+format+"\n", a...) //nolint:errcheck // the program's one place to say it; a write there that fails has no one left to tell
 	}
@@ -164,7 +162,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("could not find its own program, beside which skein is: %v", err)
 		return 1
 	}
-	skein := beside(exe) // a worker's end says it, where none is there
+	skein := beside(exe)
 	ctx, end := context.WithCancelCause(ctx)
 	defer end(nil)
 	var runs []osmachine.Started
@@ -179,22 +177,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	wireHolds()
 	rows, own := &ownRows{}, withoutUnit(os.Environ())
 	wireSeams(rows, d.State, say)
-	work, answers := bounded(d, workers(d, skein, own, say), say), decide(getenv, skein)
+	logs, rounds := &loopLogs{state: d.State, errw: errw}, &loopRounds{}
+	defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
+	made := loops(loopsWiring{commands: wire.Commands, getenv: getenv, skein: skein, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say})
+	work := looped(bounded(d, workers(d, own, say), say), made, rounds)
 	work.Grace = loop.PlantedLimit(getenv(loop.PlantedFaultEnv), work.Grace) // a test's planted hang names its own
-	var last func(fleet string) (spec.EngineRound, bool)                     // nil with a worker process a fleet, which tells its rounds at the door
-	listed := processes
-	on, err := runsLoops(getenv)
-	if err != nil {
-		say("%v", err)
-	}
-	if on {
-		logs, rounds := &loopLogs{state: d.State, errw: errw}, &loopRounds{}
-		defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
-		loopsWiring{commands: wire.Commands, getenv: getenv, skein: skein, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
-		ctx = environ.With(ctx, "", own) // the Engine's own work; a fleet's loop has its fleet's over it
-		work, answers = inside(work, cmd.FleetLoop, wire.Flush), answersIn(own, answers)
-		last, listed = rounds.of, func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) }
-	}
+	ctx = environ.With(ctx, "", own)                                         // the Engine's own work; a fleet's loop has its fleet's over it
 	if err := unwired(d.State); err != nil {
 		say("does not start: %v", err)
 		return 1
@@ -222,18 +210,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		},
 		Databases:      held,
 		HandRows:       rows.hand,
-		Processes:      listed,
+		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        work,
-		LastRound:      last,
+		LastRound:      rounds.of,
 		OwnCall:        engineclient.OwnCall,
 		StartedBy:      startedBy(getenv),
 		Say:            say,
 		Schedule:       backupSchedule(d),
 		JobHistoryKeep: jobHistoryKeep(d),
-		Decide:         answers,
+		Decide:         answersIn(own, decide(getenv, skein)),
 		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine

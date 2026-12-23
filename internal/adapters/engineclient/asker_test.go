@@ -16,7 +16,7 @@ func TestAnAskerIsNamedByItsCommandsWordsAlone(t *testing.T) {
 		{[]string{"/usr/local/bin/skein", "status", "--json"}, "skein status"},
 		{[]string{"skein", "send", "hub", "a note"}, "skein send"},
 		{[]string{"skein", "hook", "claude", "PreToolUse"}, "skein hook claude pretooluse"},
-		{[]string{"skein", "engine", "worker", "--roster", "/x"}, "skein engine worker"},
+		{[]string{"skein", "engine", "start", "--apply"}, "skein engine start"},
 		{[]string{"skein", "--version"}, "skein"},
 		{[]string{"skein", "start", "builder-2", "--apply"}, "skein start"},
 		{[]string{"skein", "job", "heavy-test", "--", "go", "test"}, "skein job heavy-test"},

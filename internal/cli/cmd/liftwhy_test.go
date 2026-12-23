@@ -51,8 +51,8 @@ func TestARefusedReleaseSaysWhomItHeldAndWhy(t *testing.T) { //nolint:parallelte
 
 // A worker's Command that cannot open the fleet tells its caller why.
 //
-// What it costs when this fails: the caller is refused with only the
-// worker's exit, its reason left in the worker's log.
+// What it costs when this fails: the caller is refused with only how
+// the worker ended, its reason left in the worker's log.
 func TestACommandThatCannotOpenTheFleetSaysWhy(t *testing.T) { //nolint:paralleltest // serial: it reads the worker's acting, the package's own
 	newProject(t, parkRoster)
 	missing := filepath.Join(isolate.TempDir(t), "skein.toml")

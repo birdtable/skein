@@ -170,7 +170,7 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, does Doe
 // when the rounds are ended and waited for before the next Command. Its
 // answer is the last rounds', 0 with none. Rounds that end of themselves end
 // the asking, and a Command in hand is answered before Work returns, so the
-// worker's process exits after its answer.
+// loop ends after its answer.
 func Work(ctx context.Context, serve func(asking context.Context, keeps func(kept bool)), rounds func(context.Context) int) int {
 	asking, stop := context.WithCancel(ctx)
 	defer stop()

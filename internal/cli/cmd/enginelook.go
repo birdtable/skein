@@ -6,8 +6,6 @@ package cmd
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
@@ -15,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -45,7 +42,6 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err)))
 	}
 	got.SafetyRound, got.SilenceRead, got.AuditRead = safetyWords(d), silenceWords(d), auditReadWords(d)
-	got.Worker = workerWords(d)
 	got.HTTPHook = httpHookWords(ctx, d)
 	readAtLogin(ctx, &got)
 	countFleets(ctx, d, &got)
@@ -102,40 +98,4 @@ func auditReadWords(d paths.Dirs) string {
 		return "off: engine.audit_read in machine.toml; an event the Engine is never told of is not counted"
 	}
 	return "every " + every.String() + " while a session lives, against Claude's own list: engine.audit_read in machine.toml sets it, off turns it off"
-}
-
-// workerWords is each setting of a worker's memory and profile as skein
-// engine says it, with where it came from, nil where machine.toml can't be
-// read. A person's shell is not the Engine's environment, so a variable
-// set here is said to be this shell's: the Engine takes it from its own.
-func workerWords(d paths.Dirs) []string {
-	c, err := thisMachineConfig(d)
-	if err != nil {
-		return nil
-	}
-	e := c.Engine
-	var memory string
-	switch limit, off := e.WorkerMemoryLimit(); {
-	case off:
-		memory = "worker_memory: no limit (engine.worker_memory = off in machine.toml)"
-	case limit > 0:
-		memory = fmt.Sprintf("worker_memory: %d MiB (engine.worker_memory in machine.toml)", limit>>20)
-	default:
-		memory = fmt.Sprintf("worker_memory: follows the live heap, %d times it, at least %d MiB (the default; engine.worker_memory in machine.toml sets it)", engine.WorkerMemoryTimes, engine.WorkerMemoryFloor>>20)
-	}
-	gc := "worker_gc: Go's own 100 (the default; engine.worker_gc in machine.toml sets it)"
-	if n := e.WorkerGCPercent(); n > 0 {
-		gc = fmt.Sprintf("worker_gc: %d (engine.worker_gc in machine.toml)", n)
-	}
-	profile := "worker_profile: none (the default; engine.worker_profile in machine.toml sets a folder)"
-	if v := e.WorkerProfile; v != "" {
-		profile = "worker_profile: " + v + " (engine.worker_profile in machine.toml)"
-	}
-	out := []string{memory, gc, profile}
-	for _, env := range []struct{ name, key string }{{"GOMEMLIMIT", "worker_memory"}, {"GOGC", "worker_gc"}, {machine.WorkerProfileEnv, "worker_profile"}} {
-		if v, ok := os.LookupEnv(env.name); ok { //nolint:forbidigo // read to say it: the Engine's own environment, not this shell's, decides
-			out = append(out, fmt.Sprintf("%s is %q in this shell; the Engine's own environment, where set, wins over %s", env.name, v, env.key))
-		}
-	}
-	return out
 }

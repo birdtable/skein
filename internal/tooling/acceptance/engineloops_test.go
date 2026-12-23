@@ -3,7 +3,9 @@
 package acceptance
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -22,25 +24,19 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-const (
-	// loopsEnv has skein-engine run each fleet's loop inside itself, as it
-	// does unset, or at worker in a worker process a fleet.
-	loopsEnv = "SKEIN_ENGINE_LOOPS"
-	// loopFaultEnv plants a fault in one fleet's loop: "<fleet>=panic", in a
-	// goroutine a round starts, or "<fleet>=hang:<time>", in a step that does
-	// not end when it is told to, given up after time: that fleet's round
-	// limit and the Engine's grace for a loop, 15m and 30s where none is planted.
-	loopFaultEnv = "SKEIN_ENGINE_LOOP_FAULT"
-)
+// loopFaultEnv plants a fault in one fleet's loop: "<fleet>=panic", in a
+// goroutine a round starts, or "<fleet>=hang:<time>", in a step that does
+// not end when it is told to, given up after time: that fleet's round
+// limit and the Engine's grace for a loop, 15m and 30s where none is planted.
+const loopFaultEnv = "SKEIN_ENGINE_LOOP_FAULT"
 
 // loopFleets is a running skein-engine that a person handed two fleets, acme
-// and tidy, each a roster init wrote, with no switch set, so the loops inside.
-// The skein beside it is a stand-in that writes a line for each worker it is
-// started as.
+// and tidy, each a roster init wrote. The skein beside it is a stand-in that
+// writes a line each time it is started as an engine command but Skein Web.
 type loopFleets struct {
 	env     map[string]string
 	client  engineclient.Client
-	started string // a line for each worker process started
+	started string // that line, one a start
 }
 
 func loopsInside(t *testing.T, more map[string]string) loopFleets {
@@ -60,8 +56,9 @@ func loopsInside(t *testing.T, more map[string]string) loopFleets {
 	l := loopFleets{env: env, client: engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")), started: filepath.Join(isolate.TempDir(t), "started")}
 	program := installedEngine(t, func(folder string) {
 		fake.Program(t, folder, "skein",
-			fake.When("*engine worker*", fake.AppendFile(l.started, "worker\n"), fake.Sleep(10*time.Minute)),
-			fake.Sleep(10*time.Minute)) // Skein Web
+			fake.When("*engine web*", fake.Sleep(10*time.Minute)), // Skein Web, which is no fleet's
+			fake.When("*engine *", fake.AppendFile(l.started, "worker\n")),
+			fake.Sleep(10*time.Minute))
 	})
 	from := isolate.TempDir(t)
 	service := func() func() { return enginetest.AsServiceOf(t, program, from, env) }
@@ -83,16 +80,24 @@ func loopsInside(t *testing.T, more map[string]string) loopFleets {
 // Engine lists it.
 func (l loopFleets) round(ctx context.Context, t *testing.T, fleet string, since time.Time) {
 	t.Helper()
+	if err := loopRound(ctx, l.client, fleet, since); err != nil {
+		t.Fatalf("%v; %d worker processes were started; the Engine said:\n%s", err, l.workers(), enginetest.Output(l.env))
+	}
+}
+
+// loopRound waits, within ctx, for a round of fleet's loop that ended after
+// since, as client's Engine lists it.
+func loopRound(ctx context.Context, client engineclient.Client, fleet string, since time.Time) error {
 	for {
-		own, err := l.client.OwnRun(ctx)
+		own, err := client.OwnRun(ctx)
 		if err == nil && slices.ContainsFunc(own.Processes, func(p spec.EngineProcess) bool {
 			return p.Role == spec.ProcessLoop && p.Fleet == fleet && slices.ContainsFunc(p.Rounds, func(r spec.EngineRound) bool { return r.At.After(since) })
 		}) {
-			return
+			return nil
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("no round of %s ended after %s (%v); %d worker processes were started; the Engine said:\n%s", fleet, since.Format(time.TimeOnly), err, l.workers(), enginetest.Output(l.env))
+			return fmt.Errorf("no round of %s ended after %s: %w", fleet, since.Format(time.TimeOnly), cmp.Or(err, ctx.Err()))
 		case <-time.After(200 * time.Millisecond):
 		}
 	}

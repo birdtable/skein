@@ -24,7 +24,7 @@ func ends(out string) []string {
 }
 
 // A send whose note is in the inbox ends once, on words that say it is
-// posted, whatever came of the wake: no worker to take it, a worker that
+// posted, whatever came of the wake: no loop to take it, a loop that
 // refuses or fails, an Engine that can't be started, or a wake done. The exit
 // code is the wake's own.
 //
@@ -91,7 +91,7 @@ func TestASendWithNoEngineSaysNothingWasDone(t *testing.T) { //nolint:parallelte
 }
 
 // start, stop and park answer the same for every agent of a fleet with no
-// worker to take them: refused, not ready, nothing done, and why. An agent
+// loop to take them: refused, not ready, nothing done, and why. An agent
 // that a stop holds down, whose hold a start lifts first, is no other case.
 //
 // What it costs when this fails: of two agents of one fleet one is parked and

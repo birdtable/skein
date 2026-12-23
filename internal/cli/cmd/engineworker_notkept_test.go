@@ -105,25 +105,28 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	out, code := capture(t, func() int {
-		done := make(chan int, 1)
-		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Roster: file}) }()
+	out, _ := capture(t, func() int {
+		done := make(chan error, 1)
+		go func() { done <- FleetLoop(loopCtx(ctx, file), spec.Fleet{Name: "acme", File: file}) }()
 		for _, id := range []string{"c1", "c2", "c3"} {
 			select {
 			case a := <-cmds.answered:
 				if a.ID != id || a.Declined != "" || a.Code != 0 {
 					t.Errorf("answered %+v, want %s done", a, id)
 				}
-			case c := <-done:
-				t.Errorf("the worker ended (%d) before it answered %s", c, id)
-				return c
+			case err := <-done:
+				t.Errorf("the loop ended (%v) before it answered %s", err, id)
+				return 0
 			}
 		}
 		cancel()
-		return <-done
+		if err := <-done; err != nil {
+			t.Errorf("a loop told to end: %v, want none", err)
+		}
+		return 0
 	})
-	if code != 0 {
-		t.Errorf("the worker ended %d, want 0:\n%s", code, out)
+	if t.Failed() {
+		t.Logf("it wrote:\n%s", out)
 	}
 	if want := []string{"/one true false", " false false", "/the/worker's true true"}; !slices.Equal(ran, want) {
 		t.Errorf("the Commands ran with TMUX_TMPDIR, whether it was set and whether XDG_CACHE_HOME was: %q, want %q: each its caller's alone, and one that carries none the worker's", ran, want)
@@ -189,7 +192,7 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 	defer cancel()
 	done := make(chan int, 1)
 	go func() {
-		done <- withCommands(ctx, fl, file, workerRounds(fl), func(ctx context.Context) int { <-ctx.Done(); return 0 })
+		done <- withCommands(ctx, fl, file, loopCost(fl), func(ctx context.Context) int { <-ctx.Done(); return 0 })
 	}()
 	for _, id := range []string{"c1", "c2", "c3"} {
 		select {

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -75,29 +74,15 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	}
 }
 
-// A worker runs the fleet's rounds, engine worker on its roster, with the
-// Engine's environment under the fleet's own and the fleet named; a login
+// A fleet's loop runs with the Engine's environment under the fleet's own and the fleet named; a login
 // unit carries HOME, the XDG folders and the settings asked for, and
 // nothing else of the shell's.
 //
 // What it costs when this fails: a fleet's watch runs on another fleet's
 // tmux or config home, or a profile's secrets go into a login unit.
-func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
+func TestAFleetsLoopRunsWithItsOwnSettings(t *testing.T) {
 	t.Parallel()
 	f := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml", Env: map[string]string{"PATH": "/opt/acme/bin", "SKEIN_TMUX": "/opt/tmux"}}
-	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "engine worker --apply --roster /srv/acme/skein.toml --log /s/acme/watch.log" {
-		t.Errorf("WorkerArgs = %s", got)
-	}
-	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {
-		t.Errorf("WorkerArgs with no log = %v", got)
-	}
-	if kept, not := WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", Kept: true}, ""), WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}, ""); !slices.Equal(kept, not) {
-		t.Errorf("WorkerArgs for a fleet the Engine keeps = %v, and for one it does not = %v, want one worker's", kept, not)
-	}
-	rested := spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", RestedAt: time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)}
-	if got := strings.Join(WorkerArgs(rested, ""), " "); got != "engine worker --apply --roster /srv/tidy/skein.toml --rested-at 2026-12-22T03:00:00Z" {
-		t.Errorf("WorkerArgs after the Engine's own stop = %s", got)
-	}
 	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
 	if want := []string{"HOME=/h", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
 		t.Errorf("WorkerEnv = %v, want %v", env, want)

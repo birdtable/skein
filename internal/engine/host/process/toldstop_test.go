@@ -93,7 +93,7 @@ func TestAPersonsStopEndsTheWorkersBeforeTheDoorCutsTheirCalls(t *testing.T) {
 			return nil
 		},
 		Workers: spec.Workers{
-			Inside: func(ctx context.Context, _ spec.Fleet) error {
+			Loop: func(ctx context.Context, _ spec.Fleet) error {
 				call, hangUp := context.WithCancel(context.WithoutCancel(ctx))
 				defer hangUp()
 				cut := make(chan struct{})
@@ -162,7 +162,7 @@ func TestAStopLeavesWhichWorkerItWaitsFor(t *testing.T) {
 			return nil
 		},
 		Workers: spec.Workers{
-			Inside: func(ctx context.Context, _ spec.Fleet) error {
+			Loop: func(ctx context.Context, _ spec.Fleet) error {
 				close(runs)
 				<-ctx.Done()
 				<-waits // it ends only once the record says it is waited for

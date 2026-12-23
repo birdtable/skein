@@ -38,6 +38,7 @@ func TestLook(t *testing.T) {
 	l := looks{run: spec.EngineOwnRun{StartedAt: time.Date(2026, 12, 10, 13, 2, 0, 0, time.Local)}, ks: []spec.Keeping{
 		{Fleet: "acme", State: spec.KeepingKept, LastRound: &last, LastUse: &used, UsedBy: "skein hook"},
 		{Fleet: "ops", State: spec.KeepingHeld, Since: now, Ends: 5},
+		{Fleet: "tidy", State: spec.KeepingHeld, Since: now, Ends: 1, Acting: true},
 	}}
 	n, wait, took := 2, 4*time.Second, 12*time.Millisecond
 	since := now.Add(-time.Minute)
@@ -58,6 +59,7 @@ func TestLook(t *testing.T) {
 	})
 	said := strings.Join(got.Lines(), "\n")
 	for _, w := range []string{"since 13:02", "Fleets", "acme     6 running (2 need you) · 10 queued · 11 off · 1 down", "ops      nothing running · 1 queued · its queue stopped at 13:05, after its worker ended 5 times (see engine.log); skein up --apply --watch starts it again",
+		"tidy     nothing running · 1 queued · its queue stopped at 13:05: something its last loop began still runs, and it starts again by itself once that ends",
 		"writer         busy with a transaction since 13:04 · 2 waiting, the oldest 4 s · last took 12 ms", "intake         unread: no answer",
 		"measures acme  idle · last at 13:04", "3 starts for room since 13:04", "p99 unread"} {
 		if !strings.Contains(said, w) {

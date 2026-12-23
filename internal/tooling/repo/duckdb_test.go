@@ -47,9 +47,8 @@ func duckdbFaults(module, root string, closure map[string]string, imports map[st
 
 // cmd/skein is built without cgo and its hook starts in a few
 // milliseconds, so no package it links may be a DuckDB one, whether the
-// module's own or the driver's. The Engine's worker, skein engine worker,
-// is this binary: its rounds open no DuckDB file, and the Engine's own
-// program, cmd/skein-engine, is the one that does. The release's CGO_ENABLED=0 build would
+// module's own or the driver's. The Engine's own program,
+// cmd/skein-engine, is the one that opens a DuckDB file. The release's CGO_ENABLED=0 build would
 // fail on a cgo-only package too, but later and without the chain.
 //
 // What it costs when this fails: the hook's start time and the binary's

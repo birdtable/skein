@@ -83,12 +83,12 @@ func TestTheWatchLogStartsAFileADayAndKeepsSeven(t *testing.T) {
 // or a line carries no time to date it by.
 func TestStreamsSendsTheProcesssLinesToTheDayLogAndPutsThemBack(t *testing.T) { //nolint:paralleltest // serial: it takes the process's streams
 	out, errOut := os.Stdout, os.Stderr //nolint:forbidigo // the process's streams, which Streams takes and puts back
-	Streams("")()
+	StreamsKeeping("", Kept)()
 	if os.Stdout != out || os.Stderr != errOut { //nolint:forbidigo // as above
-		t.Fatal("Streams(\"\") moved the streams")
+		t.Fatal("StreamsKeeping(\"\") moved the streams")
 	}
 	path := filepath.Join(t.TempDir(), "state", "watch.log")
-	restore := Streams(path)
+	restore := StreamsKeeping(path, Kept)
 	_, _ = os.Stdout.WriteString("a round\n")   //nolint:forbidigo // as the watch's session prints
 	_, _ = os.Stderr.WriteString("a warning\n") //nolint:forbidigo // as above
 	restore()

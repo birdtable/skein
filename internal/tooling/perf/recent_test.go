@@ -18,7 +18,7 @@ import (
 //
 // What it costs when this fails: the budget run's round reads a window
 // with no event in it, as the history's days, dated from Epoch, are, and
-// the worker's heap after its rounds measures nothing a live fleet keeps.
+// its costs are none a live fleet's round has.
 func TestADayInTheWindowIsALiveFleetsDay(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 16, 5, 0, 0, 0, time.UTC)

@@ -42,11 +42,18 @@ type Worker struct {
 type Held struct {
 	Since time.Time `json:"since"`
 	Ends  int       `json:"ends"`
+	// Acting is one that starts again by itself, once a write or a launch its
+	// last loop began has ended (spec.Keeping.Acting).
+	Acting bool `json:"acting,omitempty"`
 }
 
 // HeldWords says k, a held fleet's keeping state: "held since
-// 2026-12-15T14:02:00Z, after it ended 5 times".
+// 2026-12-15T14:02:00Z, after it ended 5 times", or why it waits where it
+// starts again by itself.
 func HeldWords(k spec.Keeping) string {
+	if k.Acting {
+		return fmt.Sprintf("held since %s, until something its last loop began has ended", clock.Stamp(k.Since))
+	}
 	return fmt.Sprintf("held since %s, after it ended %d times", clock.Stamp(k.Since), k.Ends)
 }
 
@@ -55,6 +62,9 @@ func HeldWords(k spec.Keeping) string {
 func (w Worker) HeldLine(again string) []string {
 	if w.Held == nil {
 		return nil
+	}
+	if w.Held.Acting {
+		return []string{"the fleet's worker is " + HeldWords(spec.Keeping{Since: w.Held.Since, Acting: true}) + ", so no round runs: it starts again by itself then"}
 	}
 	return []string{"the fleet's worker is " + HeldWords(spec.Keeping{Since: w.Held.Since, Ends: w.Held.Ends}) + ", so no round runs: " + again + " starts it again; the Engine's log says why it ended"}
 }

@@ -1,18 +1,20 @@
 package engine
 
-// What a worker's round cost: read at its start and at its end, and at each
-// step between, with no timer of its own, and kept for the memory the worker
-// tells the Engine every MemoryEvery, so skein engine --json shows a worker's
-// last rounds. A command the worker serves is measured the same way and
+// What a loop's round cost: read at its start and at its end, and at each
+// step between, with no timer of its own, and kept for the Engine's own run,
+// so skein engine --json shows a loop's last rounds. A command the loop
+// serves is measured the same way and
 // kept apart, so its cost is its own and not a round's.
 
 import (
+	"context"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // RoundsKept is how many of its last rounds a worker keeps and tells, and
@@ -138,6 +140,13 @@ func (rd *Round) Waits(what string) {
 		what = strings.ToValidUTF8(what[:whyKept], "")
 	}
 	rd.waits = what
+}
+
+// EndIn is End for a round of ctx's step (kernel/step), and keeps nothing once
+// that step was left behind: a round that wakes late is none of the fleet's,
+// whose next loop keeps its rounds in the same place.
+func (rd *Round) EndIn(ctx context.Context) {
+	_ = step.Act(ctx, func(context.Context) error { rd.End(); return nil }) //nolint:errcheck // refused is the case: there is nothing to keep
 }
 
 // End ends the round and its step, and keeps it among the last RoundsKept.

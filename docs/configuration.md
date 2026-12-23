@@ -81,7 +81,7 @@ After one, skein links each such agent again once it is idle at its prompt, in t
    2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its project.
    Before that version skein types the full name after it.
 2. The full name, `<project> · <agent>`, which only a start gives. Once the agent has been idle
-   30 seconds, a round of the Engine's worker (or of `up --watch`) parks it and the next one
+   30 seconds, a round of the fleet's loop in the Engine parks it and the next one
    resumes its conversation. That shares the conversation with the new account, so skein does
    it only with `approve_moves` on, or `account_dialog = "resume"` in the roster, and only when
    the resume would pass every guard at that moment.
@@ -760,7 +760,7 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 
 ## `[sweep]`
 
-The Engine's worker runs a round of the plan whenever something it reads
+The fleet's loop in the Engine runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
@@ -808,12 +808,12 @@ a silence, so a long build costs one read.
 
 A round acts on what the events said, so an event that never reached the
 Engine leaves an agent looking as it did before. machine.toml's `[engine]
-audit_read` is how often a fleet's worker checks for that while a session
+audit_read` is how often a fleet's loop checks for that while a session
 lives: `"6h"` unless set, at least `"1m"`, and `"off"` for never. It holds what
 the events said of each agent against Claude's own session list. One that
 differs is read again a minute later, alone, and if it still differs with no
 event between, that is one event missed: `skein engine` counts them by kind
-since the worker started (`audit` under `processes` in `--json`), and the
+since the loop started (`audit` under `processes` in `--json`), and the
 ledger keeps a line of each, `event missed`. An agent whose turn ended with
 background tasks still running is passed over, since Claude lists it as busy.
 

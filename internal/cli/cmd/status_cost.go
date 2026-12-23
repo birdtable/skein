@@ -39,6 +39,6 @@ func markWorkerCost(ctx context.Context, state, fleet string, r *StatusReport) {
 	case err != nil:
 		r.Unread = append(r.Unread, "whether the fleet's worker is held: "+err.Error())
 	case k != nil:
-		r.Held = &statusread.Held{Since: k.Since, Ends: k.Ends}
+		r.Held = &statusread.Held{Since: k.Since, Ends: k.Ends, Acting: k.Acting}
 	}
 }

@@ -17,8 +17,8 @@ const (
 	KeepingKept = "kept"
 	// KeepingHeld is a worker that ended too often: it runs again once its fleet is
 	// handed over again or the Engine starts again, and no agent queued for it starts
-	// until then. It is also one that ended, inside the Engine, with a write or a
-	// launch of it still under way: it runs again once that has ended.
+	// until then. It is also one that ended with a write or a launch of it still
+	// under way (Keeping.Acting): it runs again once that has ended.
 	KeepingHeld = "held"
 )
 
@@ -27,10 +27,14 @@ const (
 // its worker ended within the Window (a kept fleet's too), and LastRound when
 // its last round finished, nil where none is read (R5: unread, never 0).
 type Keeping struct {
-	Fleet     string     `json:"fleet"`
-	State     string     `json:"state"`
-	Since     time.Time  `json:"since"`
-	Ends      int        `json:"ends"`
+	Fleet string    `json:"fleet"`
+	State string    `json:"state"`
+	Since time.Time `json:"since"`
+	Ends  int       `json:"ends"`
+	// Acting is a held fleet whose last loop ended with a write or a launch of
+	// it still under way: its loop runs again by itself once that has ended,
+	// and no hand-over brings it sooner.
+	Acting    bool       `json:"acting,omitempty"`
 	LastRound *time.Time `json:"lastRound,omitempty"`
 	// LastUse is when a caller other than the fleet's own worker last had its
 	// database, and UsedBy who (the asker's name, "unnamed" where a call gave
@@ -64,8 +68,11 @@ type KeepingBook struct {
 	// the cache was read, an error where none is kept or it can't be read;
 	// Measures reads it.
 	Measured func(fleet string) (time.Time, error)
-	mu       sync.Mutex
-	by       map[string]Keeping
+	// Forgot, when not nil, is told each fleet Forget drops: one let go, or
+	// listed anew, before a worker of it runs again.
+	Forgot func(fleet string)
+	mu     sync.Mutex
+	by     map[string]Keeping
 }
 
 // Put records k as its fleet's state.
@@ -81,8 +88,11 @@ func (b *KeepingBook) Put(k Keeping) {
 // Forget drops fleet's state, for a fleet off the list.
 func (b *KeepingBook) Forget(fleet string) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	delete(b.by, fleet)
+	b.mu.Unlock()
+	if b.Forgot != nil {
+		b.Forgot(fleet)
+	}
 }
 
 // Held is whether fleet's worker is held; false in no book.

@@ -10,13 +10,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A fleet's worker is the skein beside skein-engine, with its extension,
-// run as `skein engine worker --apply --roster <roster>`, its lines in the
-// fleet's watch log and its environment naming the fleet.
+// The skein a fleet's loop starts its agents with is the one beside
+// skein-engine, with its extension; the loop's environment names the fleet,
+// and its panics go to the fleet's crash log.
 //
-// What it costs when this fails: the engine runs a skein of another
-// release, or none, and every fleet it owns goes without its rounds.
-func TestAFleetsWorkerIsTheSkeinBesideIt(t *testing.T) {
+// What it costs when this fails: the hooks of every agent a round starts run
+// a skein of another release, or none.
+func TestAFleetsLoopRunsTheSkeinBesideIt(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(string(filepath.Separator), "opt", "skein", "bin")
 	for exe, want := range map[string]string{
@@ -28,11 +28,8 @@ func TestAFleetsWorkerIsTheSkeinBesideIt(t *testing.T) {
 		}
 	}
 	state := filepath.Join(string(filepath.Separator), "s")
-	w := workers(paths.Dirs{State: state}, "skein", []string{"HOME=/h"}, nil)
+	w := workers(paths.Dirs{State: state}, []string{"HOME=/h"}, nil)
 	f := spec.Fleet{Name: "acme", File: filepath.Join(string(filepath.Separator), "acme", "skein.toml")}
-	if got, want := w.Args(f), []string{"engine", "worker", "--apply", "--roster", f.File, "--log", filepath.Join(state, "acme", "watch.log")}; !slices.Equal(got, want) {
-		t.Errorf("the worker's line: %q, want %q", got, want)
-	}
 	if env := w.Env(f); !slices.Contains(env, "SKEIN_ENGINE_FLEET=acme") || !slices.Contains(env, "HOME=/h") {
 		t.Errorf("the worker's environment: %q", env)
 	}
@@ -52,7 +49,7 @@ func TestTheEngineNamesNoAgentToWhatItStarts(t *testing.T) {
 	d := paths.Dirs{State: filepath.Join(string(filepath.Separator), "s")}
 	f := spec.Fleet{Name: "acme", File: "skein.toml", Env: map[string]string{"SKEIN_AGENT": "hub"}}
 	for name, env := range map[string][]string{
-		"the worker": workers(d, "skein", environ, nil).Env(f),
+		"the worker": workers(d, environ, nil).Env(f),
 	} {
 		if slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "SKEIN_AGENT=") }) || !slices.Contains(env, "HOME=/h") {
 			t.Errorf("%s's environment: %q", name, env)

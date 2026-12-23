@@ -1,9 +1,8 @@
 package door
 
 // What the door's callers ask of it: each route's calls by the command that
-// made them, over the last minute and since the Engine started, and the
-// Go memory its workers say of themselves. The engine-run answer carries
-// both (ownrun.go).
+// made them, over the last minute and since the Engine started. The
+// engine-run answer carries them (ownrun.go).
 
 import (
 	"context"
@@ -41,17 +40,16 @@ type stat struct {
 // for the p99 of a route.
 const sampleKept = 256
 
-// routeStats is every route's and asker's stat, and each worker's memory.
+// routeStats is every route's and asker's stat.
 type routeStats struct {
-	now     func() time.Time
-	mu      sync.Mutex
-	by      map[[2]string]*stat
-	askers  map[string]map[string]bool
-	workers map[int]spec.EngineWorkerMemory
+	now    func() time.Time
+	mu     sync.Mutex
+	by     map[[2]string]*stat
+	askers map[string]map[string]bool
 }
 
 func newRouteStats(now func() time.Time) *routeStats {
-	return &routeStats{now: now, by: map[[2]string]*stat{}, askers: map[string]map[string]bool{}, workers: map[int]spec.EngineWorkerMemory{}}
+	return &routeStats{now: now, by: map[[2]string]*stat{}, askers: map[string]map[string]bool{}}
 }
 
 // middleware times each call of next and counts it under the route that
@@ -170,35 +168,9 @@ func (s *routeStats) snapshot() []spec.EngineRoute {
 // ms is d in milliseconds.
 func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
 
-// tell keeps what a worker said of its memory, the newest for its pid.
-func (s *routeStats) tell(m spec.EngineWorkerMemory) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.workers[m.PID] = m
-}
-
-// told is what the process pid said of its Go memory, if it did.
-func (s *routeStats) told(pid int) (spec.EngineWorkerMemory, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	m, ok := s.workers[pid]
-	return m, ok
-}
-
-// lastRound is the newest round a worker of fleet told, false for none.
-func (s *routeStats) lastRound(fleet string) (last spec.EngineRound, ok bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, m := range s.workers {
-		if n := len(m.Rounds); m.Fleet == fleet && n > 0 && (!ok || m.Rounds[n-1].At.After(last.At)) {
-			last, ok = m.Rounds[n-1], true
-		}
-	}
-	return last, ok
-}
-
-// WorkerAsker is the name the Engine's own worker gives itself.
-const WorkerAsker = "skein engine worker"
+// OwnWork is the asker of the work the Engine does for itself, which keeps no
+// database open.
+const OwnWork = "the Engine"
 
 type askerKey struct{}
 
