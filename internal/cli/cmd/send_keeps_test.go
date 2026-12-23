@@ -210,7 +210,7 @@ func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) {
 	}
 	ls, _, err := ledger.Read(envDirs(t), "acme")
 	if err != nil || !slices.ContainsFunc(ls, func(l ledger.Line) bool {
-		return l.Action == ledger.Sent && l.Agent == "builder-1" && strings.Contains(l.Reason, "held from skein send past message_max")
+		return l.Action == ledger.Sent && l.Agent == "builder-1" && strings.Contains(l.Reason, "held from skein agent send past message_max")
 	}) || slices.ContainsFunc(ls, func(l ledger.Line) bool { return l.Agent == "builder-1" && l.Action != ledger.Sent }) {
 		t.Errorf("the ledger after a held send: %+v %v", ls, err)
 	}

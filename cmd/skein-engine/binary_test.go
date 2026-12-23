@@ -116,7 +116,7 @@ func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
 	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")).Env(placedPairs(home)...), home
+		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")).Env(placedPairs(t, home)...), home
 }
 
 // The Engine alone chooses its socket's folder, from its own environment,
@@ -136,7 +136,7 @@ func TestAClientWithAnotherTempFolderReachesTheEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp).Env(placedPairs(home)...)
+		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp).Env(placedPairs(t, home)...)
 	p, addr := listening(t, b)
 	resolved, err := filepath.EvalSymlinks(tmp) // the door answers with its folder's real path
 	if err != nil {
@@ -261,15 +261,15 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 }
 
 // An engine whose program is replaced, as an upgrade puts a new
-// skein-engine where it was, or whose workers' skein beside it is, ends at
-// its next matching of its workers to the fleets, with 4 and the line that
+// skein-engine where it was, or a new skein beside it, ends at its next
+// matching of its loops to the fleets, with 4 and the line that
 // names the file, not 0: its login unit starts it again only after a
-// failure, and so starts the new one, whose workers run the new skein.
+// failure, and so starts the new one.
 // While the file is not there, as between an install's remove and its
 // write, it goes on answering.
 //
 // What it costs when this fails: after an upgrade the Engine and every
-// fleet's worker run the old build until the machine restarts.
+// fleet's loop run the old build until the machine restarts.
 func TestAnEngineWhoseProgramIsReplacedEnds(t *testing.T) { //nolint:paralleltest // serial: it puts new files in the place of the built program and of the skein beside it, which every other test runs
 	standIn.Do(func() {
 		fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.When("*ends-at-once*"), fake.Sleep(10*time.Minute))

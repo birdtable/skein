@@ -2,7 +2,7 @@
 
 ## One file per concern
 
-`skein.toml` holds the roster and the project's `[defaults]`. What a kind of agent runs with
+`skein.toml` holds the roster and the fleet's `[defaults]`. What a kind of agent runs with
 (its model, effort, MCP servers, permission mode and allow rules) goes in
 `kinds/<kind>.toml`, and one agent's exceptions in `agents/<name>.toml`. The machine's own
 limits are in `~/.config/skein/machine.toml`: how many agents may run, the memory and disk
@@ -13,14 +13,15 @@ and where each value came from. [Configuration](configuration.md) says what each
 
 ## Guardrails on every start
 
-A start is checked against the cap, its team's share, its kind's maximum, the project's
+A start is checked against the cap, its team's share, its kind's maximum, the fleet's
 phase, the machine cap, free memory, free disk and the Claude account's usage, in that order.
 A start that doesn't fit is queued, never forced, and the plan says why; `skein agent` names the limit
 that holds it, `skein.toml`'s cap or the machine's. Each team's share is of `skein.toml`'s cap, so
-where that cap is below `machine.toml`'s, `skein fleet start -n` and `doctor` say so, with the seats each team gets
+where that cap is below `machine.toml`'s, `skein fleet start -n` and `doctor` say so, with the room each team gets
 under both. An agent idle at its
 prompt can be parked to make room: closed with its worktree and conversation kept, and resumed
-by its next start.
+by its next start. One whose own session record says busy is never parked, whatever its hook
+events say.
 
 An agent idle at its prompt waits for its next note on one read held open at skein-engine: it asks
 nothing while nothing comes, and the note answers the read and wakes it. Every 30 seconds it looks
@@ -45,10 +46,10 @@ tree is clean and pushed, and says its lines are not recorded.
 `skein-engine` is one program per user, run by the login service: launchd on macOS
 (`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). `skein fleet start --apply
 --watch` writes its unit, loads it and puts the fleet on its list. The Engine runs each listed
-fleet's rounds in its own process, a loop a fleet, with the PATH, HOME and config home of the
+fleet's rounds inside itself, a loop a fleet, with the PATH, HOME and config home of the
 shell that ran `skein fleet start`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
-again while its fleet is listed. `SKEIN_ENGINE_LOOPS=worker` in the Engine's environment runs each
-fleet's rounds in a worker process instead, to measure the one against the other. `skein fleet stop --apply` takes the fleet off the list, then stands its agents down.
+again while its fleet is listed. No fleet has a process of its own: the loops run at the
+Engine's priority and in its memory. `skein fleet stop --apply` takes the fleet off the list, then stands its agents down.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein fleet init` and `skein fleet start --apply --watch` say so by name.
@@ -102,7 +103,7 @@ long the Engine was waited for and `reason_code` with why, and the Engine takes 
 
 **When the Engine is restarting.** An Engine holds its lock from before it listens until after
 its socket closes: starting, it opens its databases first; stopping, as an install's swap
-stops it, it ends its workers and closes its databases last, which can take tens of seconds.
+stops it, it ends its loops and closes its databases last, which can take tens of seconds.
 A tool call that finds the socket closed while the lock is held waits for the Engine to come
 back, asking again every quarter second for up to 10 s from the call's start, and a call that
 finds the Engine down asks once more after half a second, since a swap leaves a moment when
@@ -150,11 +151,11 @@ lines in once it answers, so refusals while it was down can be counted.
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the
 one pause before each start again (`"60s"` unless set, at least `"5s"`), and `restart =
 "off"` leaves a dead Engine stopped until the next login. `skein fleet init --apply` writes both
-into an installed unit. A fleet's worker that ends is run again by the Engine after
+into an installed unit. A fleet's loop that ends is run again by the Engine after
 `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
 Engine's log and by `skein agent`, until a person hands its fleet over again with
-`skein fleet start --apply --watch`, which counts its ends anew and leaves every other fleet's worker as
+`skein fleet start --apply --watch`, which counts its ends anew and leaves every other fleet's loop as
 it is, or the Engine starts again. An agent's hand-over of a held fleet is refused.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
 reads (90 unless set, at least 1). `http_hook` has tool calls
@@ -189,25 +190,23 @@ What it costs, so you can choose:
   old one, so start the agents again after the Engine.
 
 **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set, at
-least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker, which the
+least `"1m"`) writes every goroutine's stack to the Engine's log and ends that fleet's loop, which the
 Engine runs again. The Engine asks its own door "are you up" every `door_every` (`"1m"`, at least
 `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
 Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
-machine.toml, a time in whole seconds. `safety_round` is another: how often a fleet's worker runs
+machine.toml, a time in whole seconds. `safety_round` is another: how often a fleet's loop runs
 a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none).
-`silence_read` is how long a working agent goes unheard before it is read (`"2m"` unless set; `"off"` for never), and `audit_read` how often what the events said is held against Claude's own list, to count any that never came (`"6h"` unless set; `"off"` for never). `skein agent` says when the fleet's worker last finished
+`silence_read` is how long a working agent goes unheard before it is read (`"2m"` unless set; `"off"` for never), and `audit_read` how often what the events said is held against Claude's own list, to count any that never came (`"6h"` unless set; `"off"` for never). `skein agent` says when the fleet's loop last finished
 a round.
 
-**Where a worker's memory goes.** `worker_profile = "<folder>"` under `[engine]` in machine.toml, or `SKEIN_WORKER_PROFILE=<folder>` in the Engine's environment (which wins), makes each worker write its allocation profile into the folder as each round ends (`allocs-<time>.pprof`, the last 5 kept); unset, it writes nothing. Two profiles a round apart give that round: `go tool pprof -sample_index=alloc_space -top -base <earlier> <skein binary> <later>`.
-
 **Slow work beside the round.** Work that walks a tree, the Engine's prune of the agents'
-folders, runs beside a fleet's rounds in its worker, never in one: the round that finds it due
-takes the machine's one prune (a lock in skein's state, so one fleet's worker prunes for all,
+folders, runs beside a fleet's rounds in its loop, never in one: the round that finds it due
+takes the machine's one prune (a lock in skein's state, so one fleet's loop prunes for all,
 and a prune that dies lets it go with its process), starts it, and goes on. It runs one at a
-time, under its own bound, `round_limit` again, which stops it and never ends the worker: it
+time, under its own bound, `round_limit` again, which stops it and never ends the loop: it
 keeps the weights it walked, and the next round prunes on from them. Its mark is written when it
-ends, so a prune stopped at its bound or ended with its worker runs again at the next round.
-Each delete takes the fleet's turn. `skein agent` says a prune its fleet's worker runs, and
+ends, so a prune stopped at its bound or ended with its loop runs again at the next round.
+Each delete takes the fleet's turn. `skein agent` says a prune its fleet's loop runs, and
 since when, and `--json` carries each piece's last run under `background`.
 
 **The Engine's own run.** The Engine's door answers `GET /engine-run` with since when this run
@@ -225,59 +224,52 @@ all the Go runtime took from the system; DuckDB's memory, allocated in C, is in 
 given, its collector's CPU as the Go runtime estimates it, and its calls into C, DuckDB's among them.
 `processes` is the Engine and each process it started, by footprint (the figure `footprint -p`
 gives, which counts what the process holds) beside RSS (which also counts memory freed and not
-taken back); a worker tells the door its fleet and its Go heap every 15 seconds (`POST /engine-worker-memory`),
-and a worker that has not told says so. With its heap a worker tells its last 20 `rounds`, each
+taken back), and each fleet's loop, `role` `loop`, with the Engine's pid and no memory of its own, which is
+in the Engine's figure. A loop has its last 20 `rounds`, each
 measured from its start to its rows sent, with no timer of its own: when it ended and why it ran,
 its wall time and CPU time, what its heap was given, its collector's CPU, each step's wall time
 (`repairs`, `reading`, the roster read again among it, `turn`, `apply`, `feed`, `skein fleet report`, `rows`;
 a step run twice in a round counts once with both times), and its asks of the Engine for the ledger and the lines they
-handed back. The CPU, the allocations and the asks are the process's, so a Command the worker
-served in the round counts in it. A CPU time this build does not read is null, with why in
-`unread`. `skein agent` reads its fleet's worker's rounds from here and says them in one line,
+handed back. The times and steps are the loop's own; the CPU, the allocations, the asks and the
+processes started are the whole Engine's over the round, other fleets' and the tool calls' among them. A CPU time this build does not read is null, with why in
+`unread`. `skein agent` reads its fleet's loop's rounds from here and says them in one line,
 `worker 14 rounds in 10m0s, 6% of a core; a round 210 ms (reading 120, feed 40, apply 30), 2.0 MB
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
 mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost.
-A fleet's loop that runs inside the Engine is listed too, `role` `loop`, with the Engine's pid, its rounds and no
-memory of its own, which is in the Engine's figure. Its times and steps are its own; its CPU, allocations, asks and
-processes are the whole Engine's over the round, other fleets' and the tool calls' among them, so the line ends
+The line ends
 `cpu, bytes and processes are the whole Engine's` (`shared` in `--json`). A round that
 failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
 last rounds fail, status says so in a line of its own, `the fleet's rounds fail: the last 3, since
-<time>: <the last reason>` (`failing` in `--json`); the worker says a reason once, and again only
+<time>: <the last reason>` (`failing` in `--json`); the loop says a reason once, and again only
 when it changes, and from the third failed round in a row tells the roster's top agents once a
 spell, closing no other notice. `routes` is the door's calls by route and by asker, the
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
-**A worker's Go memory.** This is a worker process's alone (`SKEIN_ENGINE_LOOPS=worker`): a loop in the
-Engine shares the Engine's heap, and sets no limit on it. A fleet's worker holds its Go heap to a soft limit, so the collector hands
-back what a first read of every transcript took. The limit follows the worker's live heap: four times
-what the last collection kept, read again every 15 seconds, and never below 64 MiB; before its first collection it holds none. A limit near the
-live heap saves nothing and costs CPU, because the collector runs without end against it while a
-round allocates. `worker_memory` under `[engine]` in machine.toml fixes the limit at a size (`"1G"`,
-at least `"64M"`), and `"off"` sets none. `worker_gc` is the collector's GOGC percent (Go's own 100
-unless set, at least 25). A worker reads both as it starts, and `GOMEMLIMIT` or `GOGC` in its
-environment wins over them. `skein engine` shows each value with where it came from.
+**The loops' Go memory.** Every fleet's loop shares the Engine's Go heap, and skein sets no limit on it.
+`[engine]` `worker_memory`, `worker_gc` and `worker_profile` in machine.toml set what no fleet
+has any more, so a machine.toml that names one is refused by name: delete the key. `GOMEMLIMIT` and `GOGC`
+in the Engine's environment are the Go runtime's own, for the whole Engine.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
-list: `kept` since the time its worker started, or `held` since the time it was held after N ends
-(the Engine holds a worker that ended `Most` times within its window, and no agent queued for that
+list: `kept` since the time its loop started, or `held` since the time it was held after N ends
+(the Engine holds a loop that ended `Most` times within its window, and no agent queued for that
 fleet starts until a person hands the fleet over again with `skein fleet start --apply --watch` or the Engine starts again), and when its last round
 finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
-**One worker a fleet.** Every fleet has the same kind of worker, and one at a time. A fleet handed
+**One loop a fleet.** Every fleet has the same kind of loop, and one at a time. A fleet handed
 over with `skein fleet start --apply --watch` has it from then on; any other gets it with its first `skein agent start`,
-`skein agent send` or other command that acts, and keeps it until the Engine stops. The worker sleeps until the
+`skein agent send` or other command that acts, and keeps it until the Engine stops. The loop sleeps until the
 Engine hands it a command, and the Engine tells it when the fleet is handed over: it makes rounds
-only from then until `skein fleet stop` takes the fleet back, which ends the worker, so a fleet nobody
+only from then until `skein fleet stop` takes the fleet back, which ends the loop, so a fleet nobody
 handed over is never reconciled. The Engine tells that fleet's leads so once, after 3 minutes, while
 their sessions run, and `skein agent` says it while an agent is up. Such a fleet's
 commands each run from the roster and in the environment of the shell they were typed in; a fleet
-handed over runs them in the environment it was handed over with. A worker is replaced only when its
-fleet is handed over from another roster file or environment than the worker runs with.
+handed over runs them in the environment it was handed over with. A loop is replaced only when its
+fleet is handed over from another roster file or environment than the loop runs with.
 
 **The Engine's background jobs.** The door answers `GET /engine/jobs` with one row for each
 database's writer (the machine's, then each owned fleet's, named `writer skein`) and one for the
@@ -293,13 +285,14 @@ hook timings yet, so the answer does not say 0.
 and its background jobs from its socket and prints the Engine's state in plain words: since when
 it runs (hh:mm local), how long it took to answer, one line a fleet (its count line, `6 running
 (2 need you) · 10 queued · 11 off · 1 down`, a part at zero left out, and where the Engine stopped
-starting its worker, when its queue stopped, after how many ends and the line that starts it again), one line a background job (busy
+running its loop, when its queue stopped, after how many ends and the line that starts it again, or that it
+starts again by itself once what its last loop began has ended), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
 took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
-`hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a worker's with its last
+`hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a loop's with its last
 `rounds`) and `routes`, null where unread. With the Engine down it prints one line,
 `skein engine start`, and ends not ready (4). An agent reads it too, the hub
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
@@ -315,7 +308,7 @@ What needs it:
 - a start that waits, for room, memory, an account's reset or anything else;
 - a timer or a wake that would start, wake or retry an agent;
 - a `[[probe]]` of a fleet it owns, which it runs for as long as machine.toml names it;
-- what a fleet's worker would still do by itself, as its last round said: an agent that fell and is
+- what a fleet's loop would still do by itself, as its last round said: an agent that fell and is
   started again later. One `[sweep] restart_max` holds waits for a person, so it does not count;
 - a command that waits for its answer, or an open view;
 - work of its own: a backup, an export, a sweep, an event not stored yet, a `skein job`.
@@ -366,7 +359,7 @@ by the line and not by the file's mtime.
 | the machine's database | `_machine/machine.duckdb` in the state folder |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
-| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the ledger answered that round of each agent, which send, start and a `skein fleet start` the Engine's worker applies plan from while it is a few seconds old and the ledger has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
+| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the ledger answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the ledger has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |

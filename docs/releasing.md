@@ -103,7 +103,8 @@ script it names must exist, and every asset it lists must be one the release bui
      build and once for rebuild, on hosted runners of their own. Both Linux engines are linked in
      one image, `engine-image`, Ubuntu 24.04's by its digest: on arm64 the `libc.a` of Ubuntu 22.04
      and Debian 12 reaches only the first 4,096 entries of the program's table of addresses, and DuckDB
-     needs more, so a static engine doesn't link there;
+     needs more, so a static engine doesn't link there. Each drain links the arm64 one the same way
+     (`task ci-engine-link`), and says how many entries that table holds;
    - **build:** GoReleaser builds `skein`, joins the engine job's four `skein-engine`s, and
      makes the archives, the Linux packages and `checksums.txt`, and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
@@ -214,7 +215,7 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   holds the `skein` binary, `skein-engine`, `README.md`,
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
   every module the two binaries link, and DuckDB's own licence files, for DuckDB's library and
-  what it holds of other projects (`tools/notices-duckdb.txt`).
+  what it holds of other fleets (`tools/notices-duckdb.txt`).
 - `skein-engine` is built with cgo. On macOS it needs macOS 15.0 or later. On Linux it is
   statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,

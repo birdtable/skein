@@ -95,3 +95,10 @@ Doc sentence:
 
 Read it aloud. If it sounds like somebody who did the work explaining it to a colleague,
 it's right. If it sounds like it's trying to impress you, cut it and say the plain thing.
+
+## Retired words
+
+skein's words and their status are one list, `internal/kernel/names/words.go`, and the
+commands and flags that were renamed are another, `internal/kernel/retired`. A repo test
+refuses both in the docs, their figures, the change notes and what the program says. A
+change note may type an old command beside the one that replaced it.

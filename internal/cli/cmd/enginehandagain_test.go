@@ -26,7 +26,8 @@ func (l *listedList) Hand(context.Context, spec.Fleet) (bool, error) { l.hands++
 // where the Engine holds its worker, and says so; a dry run says it alone.
 // An agent's is refused, naming the line a person runs. A fleet that is not
 // held, or where another one is, is left as it is and nothing is said, and
-// one whose keeping can't be read is said unread.
+// one whose keeping can't be read is said unread. One held until an act of its
+// last loop has ended starts again by itself, so it is said and left.
 //
 // What it costs when this fails: a person starts a held fleet, reads that
 // its watch runs, and nothing does; or an agent restarts a crash loop.
@@ -34,6 +35,8 @@ func TestUpWatchHandsAHeldFleetOverAgain(t *testing.T) {
 	held := func(fleet string) []spec.Keeping {
 		return []spec.Keeping{{Fleet: fleet, State: spec.KeepingHeld, Since: time.Date(2026, 12, 22, 13, 2, 0, 0, time.UTC), Ends: 5}}
 	}
+	acting := held("acme")
+	acting[0].Acting = true
 	for _, c := range []struct {
 		name, agent string
 		dry         bool
@@ -44,6 +47,7 @@ func TestUpWatchHandsAHeldFleetOverAgain(t *testing.T) {
 		{name: "held", looks: engineLooks{ks: held("acme")}, hands: 1, say: "acme's worker again  held since 2026-12-22T13:02:00Z, after it ended 5 times; its ends are counted anew"},
 		{name: "held, dry", dry: true, looks: engineLooks{ks: held("acme")}, say: "would start      acme's worker again"},
 		{name: "held, an agent's", agent: "hub", looks: engineLooks{ks: held("acme")}, code: ending.Code(ending.Refused), say: "only a person starts it again: skein fleet start --apply --watch"},
+		{name: "held by an act under way", looks: engineLooks{ks: acting}, say: "acme's worker is held since 2026-12-22T13:02:00Z, until something its last loop began has ended, and starts again by itself then"},
 		{name: "kept", looks: engineLooks{ks: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}}},
 		{name: "another held", looks: engineLooks{ks: held("tidy")}},
 		{name: "Engine down", looks: engineLooks{kerr: spec.ErrEngineDown}},
@@ -72,6 +76,7 @@ func TestUpWatchHandsAHeldFleetOverAgain(t *testing.T) {
 // round looks after, and nobody knows.
 func TestStatusSaysTheFleetsWorkerIsHeld(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineLooks
 	ks := []spec.Keeping{{Fleet: "acme", State: spec.KeepingHeld, Since: time.Date(2026, 12, 22, 13, 2, 0, 0, time.UTC), Ends: 5}}
+	acting := []spec.Keeping{{Fleet: "acme", State: spec.KeepingHeld, Since: ks[0].Since, Ends: 1, Acting: true}}
 	loop := spec.EngineOwnRun{Processes: []spec.EngineProcess{{Role: spec.ProcessLoop, PID: 1, Fleet: "acme"}}}
 	for _, c := range []struct {
 		name, fleet  string
@@ -81,6 +86,7 @@ func TestStatusSaysTheFleetsWorkerIsHeld(t *testing.T) { //nolint:paralleltest /
 		{name: "held", fleet: "acme", looks: engineLooks{ks: ks}, line: "the fleet's worker is held since 2026-12-22T13:02:00Z, after it ended 5 times, so no round runs: skein fleet start --apply --watch starts it again; the Engine's log says why it ended"},
 		{name: "another's", fleet: "tidy", looks: engineLooks{ks: ks}},
 		{name: "held, its loop's rounds listed still", fleet: "acme", looks: engineLooks{ks: ks, run: loop}, line: "the fleet's worker is held since 2026-12-22T13:02:00Z, after it ended 5 times, so no round runs: skein fleet start --apply --watch starts it again; the Engine's log says why it ended"},
+		{name: "held by an act under way", fleet: "acme", looks: engineLooks{ks: acting}, line: "the fleet's worker is held since 2026-12-22T13:02:00Z, until something its last loop began has ended, so no round runs: it starts again by itself then"},
 		{name: "it runs", fleet: "acme", looks: engineLooks{ks: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, run: loop}},
 		{name: "unread", fleet: "acme", looks: engineLooks{kerr: errors.New("no answer in 1 s")}, unread: "whether the fleet's worker is held: no answer in 1 s"},
 	} {

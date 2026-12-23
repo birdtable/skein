@@ -80,7 +80,7 @@ text{font-family:-apple-system,Helvetica,Arial,sans-serif}
 <text x="1046" y="296" class="tds" text-anchor="start">sha256 → hash,</text>
 <text x="1046" y="314" class="tds" text-anchor="start">recorded at every start</text>
 <line x1="1046" y1="340" x2="1204" y2="340" class="dv"/>
-<text x="1046" y="368" class="tdm" text-anchor="start">skein config show</text>
+<text x="1046" y="368" class="tdm" text-anchor="start">skein agent show</text>
 <text x="1046" y="386" class="tds" text-anchor="start">prints it</text>
 <text x="250" y="512" class="lab" text-anchor="start">Read the levels bottom to top, the most general to the most specific. Which levels may set a key, and its class, is the key table.</text>
 </svg>

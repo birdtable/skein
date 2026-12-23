@@ -96,6 +96,8 @@ type Agent struct {
 	Adopted           bool
 	// Several, BoundRuns and AdoptedDown are observed.Answer's, for the plan.
 	Several, BoundRuns, AdoptedDown bool
+	// Busy is a record of a session of it that says busy, for the plan.
+	Busy bool
 	// NoSession is that no session record matched it and every record read:
 	// it runs nothing the runtime knows of, whatever else is unread.
 	NoSession bool
@@ -205,6 +207,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	if ans.AdoptedDown {
 		d.Note = in.Words.AdoptedDown
 	}
+	s.Busy = r.saysBusy(a.Records)
 	link := ""
 	if len(a.Records) == 1 {
 		rd := a.Records[0]
@@ -234,6 +237,14 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	s.Note = lifecycle.WithWaiting(s.Note, r.Dirs, r.Project, m.Name)
 	s.markAdopted(in.Words)
 	return s
+}
+
+// saysBusy is whether a record of records, its process not known to have
+// ended, says busy.
+func (r Reader) saysBusy(records []spec.SessionRead) bool {
+	return slices.ContainsFunc(records, func(rd spec.SessionRead) bool {
+		return rd.Err == nil && rd.Record.Status == spec.StatusBusy && observe.Alive(rd, r.Alive) != spec.No
+	})
 }
 
 // ledgerDown is whether a's binding was read and its ledger was not, for the

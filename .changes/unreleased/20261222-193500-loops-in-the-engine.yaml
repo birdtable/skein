@@ -1,2 +1,2 @@
-body: '- The Engine runs each fleet''s rounds in its own process, where each fleet had a worker process with its own memory. `skein engine` lists a fleet''s loop in place of its worker, and in `skein status` its cost line says that its CPU, bytes and processes are the whole Engine''s. `worker_memory` and `worker_gc` in machine.toml act on a worker process alone, which `SKEIN_ENGINE_LOOPS=worker` in the Engine''s environment brings back.'
+body: '- The Engine runs each fleet''s rounds inside itself, where each fleet had a worker process with its own memory. `skein engine` lists a fleet''s loop in place of its worker, and in `skein agent` its cost line says that its CPU, bytes and processes are the whole Engine''s.'
 time: 2026-12-22T19:35:00Z

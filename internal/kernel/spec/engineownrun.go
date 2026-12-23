@@ -59,29 +59,27 @@ type EngineOwnRun struct {
 // it: RSS, which counts memory the allocator freed and the system has not
 // taken back, and Footprint, the figure each system sums (go-proc's
 // Footprint: physical footprint, PSS, private working set). GoHeapInuse
-// and GoSys are the process's own Go runtime's, where it said them, and
-// Rounds a worker's last rounds as it measured them, and Served the last
-// commands it served. A value not read is
-// nil, with why in Unread, never 0 (R5). A fleet's loop that runs inside the
-// Engine is listed too (ProcessLoop): its PID is the Engine's, whose own entry
-// holds the memory, and its rounds' CPU, allocations, asks and starts are the
+// and GoSys are the Engine's own Go runtime's, nil for another process. A
+// value not read is nil, with why in Unread, never 0 (R5). A fleet's loop
+// inside the Engine is listed too (ProcessLoop): its PID is the Engine's, whose own entry
+// holds the memory, Rounds its last rounds as it measured them and Served the
+// last commands it served, and its rounds' CPU, allocations, asks and starts are the
 // whole Engine's over each round, every fleet's and the door's among them.
 type EngineProcess struct {
 	Role string `json:"role"`
 	PID  int    `json:"pid"`
 	Name string `json:"name,omitempty"`
-	// Fleet is the fleet a worker or a loop runs the rounds of, as a worker said with its
-	// memory; empty for the Engine, its web and a worker that has said none.
+	// Fleet is the fleet a loop runs the rounds of; empty for a process.
 	Fleet       string        `json:"fleet,omitempty"`
 	RSS         *int64        `json:"rss_bytes"`
 	Footprint   *int64        `json:"footprint_bytes"`
 	GoHeapInuse *int64        `json:"go_heap_inuse_bytes"`
 	GoSys       *int64        `json:"go_sys_bytes"`
 	Rounds      []EngineRound `json:"rounds,omitempty"`
-	// Served is the last commands the worker served, each measured as a
+	// Served is the last commands the loop served, each measured as a
 	// round is, Why its command's name.
 	Served []EngineRound `json:"served,omitempty"`
-	// Audit is what a worker's audits found that no event told, absent where
+	// Audit is what a loop's audits found that no event told, absent where
 	// it makes none.
 	Audit  *EngineAudit `json:"audit,omitempty"`
 	Unread []string     `json:"unread,omitempty"`
@@ -130,37 +128,13 @@ const EngineAskerHeader = "X-Skein-Asker"
 // own door: a mark it made as it started, which no other process has.
 const EngineOwnHeader = "X-Skein-Engine-Own"
 
-// EngineWorkerMemoryPath is where a worker tells the Engine its own Go
-// memory, a write.
-const EngineWorkerMemoryPath = "/engine-worker-memory"
-
-// EngineWorkerMemory is what a worker says of itself: its pid and its Go
-// runtime's memory.
-type EngineWorkerMemory struct {
-	Contract int `json:"contract"`
-	PID      int `json:"pid"`
-	// Fleet is the fleet whose rounds the worker runs.
-	Fleet       string `json:"fleet"`
-	GoHeapInuse int64  `json:"go_heap_inuse_bytes"`
-	GoSys       int64  `json:"go_sys_bytes"`
-	// Rounds is the worker's last rounds, oldest first, each as it measured
-	// it: they ride on the memory it tells, so no other call carries them.
-	Rounds []EngineRound `json:"rounds"`
-	// Served is the last commands it served, oldest first, each measured as
-	// a round is, Why its command's name: absent from a worker that serves
-	// none, and from one of a release before.
-	Served []EngineRound `json:"served,omitempty"`
-	// Audit is what its audits found, absent from a worker that makes none.
-	Audit *EngineAudit `json:"audit,omitempty"`
-}
-
-// EngineRound is one round of a worker, as the worker measured it from its
+// EngineRound is one round of a fleet's loop, as the loop measured it from its
 // start to its rows sent: when it ended and why it ran, its wall time, the
 // process's CPU time over it (nil where unread, with why in Unread, never
 // 0), what the heap was given, the collector's CPU as the Go runtime
 // estimates it, each step's wall time, and what it asked of the ledger. The
-// CPU, the allocations and the asks are the process's, so a Command the
-// worker served in the round counts in it.
+// CPU, the allocations and the asks are the process's, every fleet's and the
+// door's among them.
 type EngineRound struct {
 	At          time.Time         `json:"at"`
 	Why         string            `json:"why"`

@@ -1,7 +1,7 @@
 # Configuration
 
 What goes in each file is in [how skein works](how-it-works.md). This page takes the
-keys a project or a machine sets beyond the roster itself: the machine's limits, notices,
+keys a fleet or a machine sets beyond the roster itself: the machine's limits, notices,
 the record, permissions, a repo's hooks, the launcher, the rounds and the morning report.
 
 `machine.toml` is `~/.config/skein/machine.toml` on Linux and macOS, or
@@ -12,13 +12,13 @@ folder. `skein doctor` prints the ones it uses.
 
 ## The machine
 
-**A floor per fleet.** The cap's places are shared by every project on the machine.
-`machine.toml` can give a project's fleet a floor, a count of those places it keeps:
+**A floor per fleet.** The cap's places are shared by every fleet on the machine.
+`machine.toml` can give a fleet a floor, a count of those places it keeps:
 
 ```
 # ~/.config/skein/machine.toml
 cap = 12
-[fleets.acme]   # the project's name, as its skein.toml gives it
+[fleets.acme]   # the fleet's name, as its skein.toml gives it
 floor = 3
 ```
 
@@ -64,7 +64,7 @@ true` in machine.toml has a start approve, in the config home it starts in, each
 the accounts that home has known (Claude's `approvedAccountMoves`, beside the folder trust), so
 no dialog follows. It is the dialog's "Continue, and don't ask again" given in advance, which
 shares a conversation's history with the other account, so it is off unless you set it and it
-belongs to the machine, not to a project. Off, the plan says the dialog may appear.
+belongs to the machine, not to a fleet. Off, the plan says the dialog may appear.
 
 A turn the switch cuts off ends on "This session belongs to another account, so nothing was
 sent", and the session asks which account to use at its next message. `skein agent` shows such an
@@ -78,10 +78,10 @@ After one, skein links each such agent again once it is idle at its prompt, in t
    `relinked` once the session's own record holds a link, and `unlinked` with why when none
    comes. It tries three times for one account, then leaves the agent to you. A link it
    made that is gone later is made again; one your start made, and you turned off, is left. Since Claude Code
-   2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its project.
+   2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its fleet.
    Before that version skein types the full name after it.
 2. The full name, `<project> · <agent>`, which only a start gives. Once the agent has been idle
-   30 seconds, a round of the Engine's worker (or of `up --watch`) parks it and the next one
+   30 seconds, a round of the fleet's loop in the Engine parks it and the next one
    resumes its conversation. That shares the conversation with the new account, so skein does
    it only with `approve_moves` on, or `account_dialog = "resume"` in the roster, and only when
    the resume would pass every guard at that moment.
@@ -135,7 +135,7 @@ kind = "tmux"   # or superset, orca or claude
 
 It is over the roster's launcher and over each one a kind's or an agent's file names, so every
 agent on this machine runs on it. `skein doctor` says which launcher is used and the file and
-line that named it, and `skein agent show NAME` says so for one agent. Park the project's agents
+line that named it, and `skein agent show NAME` says so for one agent. Park the fleet's agents
 before you change it: a running session stays on the launcher that started it.
 
 **The ssh launcher, opt-in.** machine.toml can name another machine of yours that skein
@@ -173,8 +173,8 @@ What it can't do:
   the terminals running, and they were there when it came back. The host is the process
   that holds them, and when it ends they end. skein asks Orca about the host before each start,
   and refuses where a new terminal would not be kept.
-- **Say which terminals are a project's.** Orca has no label for it, so every terminal skein has
-  no record of is listed as outside in every project.
+- **Say which terminals are a fleet's.** Orca has no label for it, so every terminal skein has
+  no record of is listed as outside in every fleet.
 - **Say after a lost answer whether the agent runs.** The start then says it may be running, and
   to look in Orca before you start it again.
 - **On Windows, start with a very long line.** The start file is one for `cmd`, which reads 8,191
@@ -465,7 +465,7 @@ turn_retries   = 3      # the default; 0 continues none
 limit_resume_after = "5m"  # the default: the wait past a limit's reset
 ```
 
-`operator = "none"` is a project that tells no person: `skein fleet start -n` and `doctor` say nothing of a
+`operator = "none"` is a fleet that tells no person: `skein fleet start -n` and `doctor` say nothing of a
 missing channel or route to a person, `skein fleet check` refuses a route with `to = "operator"`, and `config
 show` and each agent's brief say `notices to a person: none, by skein.toml`.
 
@@ -523,7 +523,7 @@ ask_mode   = "record"       # the default: the hub's question is recorded and it
 
 ## What proves a tree
 
-An e2e agent's train line in the run logs proves a tree when it holds every tier the project owes,
+An e2e agent's train line in the run logs proves a tree when it holds every tier the fleet owes,
 which `[runs]` names:
 
 ```
@@ -537,7 +537,7 @@ Each is the tier's key on the line, whose value must be its seconds (`race=88`),
 `key=word`, its seconds or that word. A line short of one, or with any other value, proves nothing, and with no
 `tiers` no train line proves a tree: `skein proven` says so, a push that `land_requires` holds is
 refused, and `check`, `status` and `doctor` say which line to add. `on`, `start`, `end`, `bin` and `load` are the line's own and no tier. The tiers are the
-project's, so a team's `runs` takes none.
+fleet's, so a team's `runs` takes none.
 
 ## What the record keeps
 
@@ -725,8 +725,8 @@ line. An allow rule gains nothing. `skein fleet check` names both, and `skein fl
 deny, with the file and line to change
 ([commands.md](./commands.md#names-06-changed)). A deny whose `*` also holds a command 0.6 has, such as
 `Bash(skein *park*)`, stays, and what skein prints goes beside it; once it is there, check is quiet.
-One old name can be two commands now or two old names one: `Bash(skein up*)` also denies
-`skein fleet start -n`, which was `skein plan`. A deny of the old status command holds the list
+One old name can be two commands now, or two old names one, and a deny then holds more than it
+did ([commands.md](./commands.md#names-06-changed) has the example). A deny of the old status command holds the list
 `skein agent` gives with any flags by skein's hook, and never `skein agent --json send`.
 Only `Bash` and `PowerShell` rules are read as commands.
 
@@ -771,7 +771,7 @@ agent's settings; `skein fleet start -n` and `skein doctor` warn while it is mis
 
 ## `[sweep]`
 
-The Engine's worker runs a round of the plan whenever something it reads
+The fleet's loop in the Engine runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
@@ -819,12 +819,12 @@ a silence, so a long build costs one read.
 
 A round acts on what the events said, so an event that never reached the
 Engine leaves an agent looking as it did before. machine.toml's `[engine]
-audit_read` is how often a fleet's worker checks for that while a session
+audit_read` is how often a fleet's loop checks for that while a session
 lives: `"6h"` unless set, at least `"1m"`, and `"off"` for never. It holds what
 the events said of each agent against Claude's own session list. One that
 differs is read again a minute later, alone, and if it still differs with no
 event between, that is one event missed: `skein engine` counts them by kind
-since the worker started (`audit` under `processes` in `--json`), and the
+since the loop started (`audit` under `processes` in `--json`), and the
 ledger keeps a line of each, `event missed`. An agent whose turn ended with
 background tasks still running is passed over, since Claude lists it as busy.
 
@@ -936,7 +936,7 @@ timeout = "30s"                     # optional, 30s unset, never past every
 The command runs with a bare environment, in a folder of skein's own and within its timeout; skein
 does not sandbox what it does. `skein fleet check` refuses an empty command, an unnamed agent, an `every`
 under a minute or not a time, a `timeout` past `every` and a name used twice, and warns of a probe
-whose agent this roster does not name: machine.toml is the whole machine's, so another project's
+whose agent this roster does not name: machine.toml is the whole machine's, so another fleet's
 roster may. Each fleet whose roster names the agent runs the probe.
 
 The Engine runs a probe `every` after its last run, which the fleet's database keeps, so a restart

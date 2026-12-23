@@ -1,12 +1,11 @@
 package cmd
 
 // The Engine, one per user on a machine: the one login unit runs
-// skein-engine, beside this skein, never from PATH, which runs a worker for
-// each fleet it owns. Each worker is that fleet's rounds, skein engine
-// worker --apply --roster on its roster (EngineWorker), in a process of its
-// own, so a fault in one fleet's ends no other's; the Engine runs it again
-// after a pause while the fleet is listed, and the service manager brings
-// the Engine itself back after a crash.
+// skein-engine, beside this skein, never from PATH, which runs a loop for
+// each fleet it owns, that fleet's rounds and Commands (FleetLoop), each
+// ending alone, so a fault in one fleet's ends no other's; the Engine runs it
+// again after a pause while the fleet is listed, and the service manager
+// brings the Engine itself back after a crash.
 
 import (
 	"context"
@@ -75,7 +74,8 @@ func handOver(ctx context.Context, state string, list spec.FleetList, f spec.Fle
 // handAgain hands f, listed already, to the Engine again where its worker is
 // held after too many ends, which starts it; 0 where it is not held. Only a
 // person's: an agent's is refused, so a fleet that keeps crashing stays
-// stopped until a person has looked.
+// stopped until a person has looked. One that starts again by itself, once
+// what its last loop began has ended, is said and left.
 func handAgain(ctx context.Context, state string, list spec.FleetList, f spec.Fleet) int {
 	k, err := heldKeeping(ctx, state, f.Name)
 	switch {
@@ -83,6 +83,9 @@ func handAgain(ctx context.Context, state string, list spec.FleetList, f spec.Fl
 		con.Info("%s", con.Attn("whether "+f.Name+"'s worker is held could not be read: "+err.Error()))
 		return 0
 	case k == nil:
+		return 0
+	case k.Acting: // a second loop beside the act would do it twice
+		con.Info("%s", con.Attn(f.Name+"'s worker is "+statusread.HeldWords(*k)+", and starts again by itself then"))
 		return 0
 	case agentEnv() != "":
 		return ending.As(ending.Refused, ui.End(ui.Refused(f.Name+"'s worker was not started: "+statusread.HeldWords(*k)+", and only a person starts it again: "+upWatchLine())))

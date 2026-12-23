@@ -1,7 +1,6 @@
 package door
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -100,57 +99,6 @@ func TestAskersOfOneRouteAreBounded(t *testing.T) {
 	if n := len(s.snapshot()); n != maxAskers+1 {
 		t.Errorf("%d askers told apart, want %d and \"other\"", n, maxAskers)
 	}
-}
-
-// What a worker says of its fleet, its Go memory, its last rounds and its audits comes
-// back in the engine-run answer, in the row of the process with that pid,
-// and a process that said none says none.
-func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
-	t.Parallel()
-	k := &procKeeper{}
-	door := handler(k, nil)
-	c := spec.DoorVersion
-	round := `{"at":"2026-12-14T13:00:00Z","why":"the ledger moved","wall_ms":80,"cpu_ms":12.5,"alloc_bytes":4096,"gc_cpu_ms":1,` +
-		`"steps":[{"step":"reading","ms":50}],"ledger_asks":3,"ledger_lines":250}`
-	code, out := call(t, door, http.MethodPost, spec.EngineWorkerMemoryPath, fmt.Sprintf(`{"contract":%d,"pid":4242,"fleet":"acme","go_heap_inuse_bytes":1000,"go_sys_bytes":3000,"rounds":[%s],"audit":{"audits":2,"misses":1,"by_event":{"turn.end":1}}}`, c, round))
-	if code != http.StatusOK {
-		t.Fatalf("worker memory: %d %s", code, out)
-	}
-	_, out = call(t, door, http.MethodGet, spec.EngineOwnRunPath, "")
-	var run spec.EngineOwnRun
-	if err := json.Unmarshal([]byte(out), &run); err != nil {
-		t.Fatal(err)
-	}
-	if len(run.Processes) != 3 {
-		t.Fatalf("processes: %+v", run.Processes)
-	}
-	told, silent, engine := run.Processes[1], run.Processes[2], run.Processes[0]
-	if told.Fleet != "acme" || told.GoHeapInuse == nil || *told.GoHeapInuse != 1000 || *told.GoSys != 3000 {
-		t.Errorf("the worker that told: %+v", told)
-	}
-	if len(told.Rounds) != 1 || told.Rounds[0].CPUMS == nil || *told.Rounds[0].CPUMS != 12.5 || told.Rounds[0].LedgerLines != 250 || told.Rounds[0].Steps[0].MS != 50 {
-		t.Errorf("the worker's rounds: %+v", told.Rounds)
-	}
-	if told.Audit == nil || told.Audit.Misses != 1 || told.Audit.ByEvent[spec.SpoolTurnEnd] != 1 || silent.Audit != nil {
-		t.Errorf("the audits: %+v and %+v, want one miss of the worker that told", told.Audit, silent.Audit)
-	}
-	if silent.Fleet != "" || silent.GoHeapInuse != nil || silent.GoSys != nil || silent.Rounds != nil {
-		t.Errorf("a worker that told nothing has a Go heap: %+v", silent)
-	}
-	if engine.GoHeapInuse != nil {
-		t.Errorf("the Engine's row takes a worker's say: %+v", engine)
-	}
-}
-
-// procKeeper is a keeper whose run holds the Engine and two workers.
-type procKeeper struct{ keeper }
-
-func (*procKeeper) OwnRun(_ context.Context) (spec.EngineOwnRun, error) {
-	return spec.EngineOwnRun{Contract: spec.DoorVersion, Processes: []spec.EngineProcess{
-		{Role: spec.ProcessEngine, PID: 100},
-		{Role: spec.ProcessChild, PID: 4242},
-		{Role: spec.ProcessChild, PID: 4343},
-	}}, nil
 }
 
 // The jobs read carries the hook's p99 from the door table's /hook row, the

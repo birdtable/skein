@@ -32,9 +32,7 @@ func bareGoroutines() map[string]int {
 		"internal/facts/ledger/index.go": 1,
 
 		// one process a fleet, which these are the process's own of: they go with it
-		"internal/adapters/daylog/daylog.go":  1,
-		"internal/app/engine/memory.go":       1,
-		"internal/app/engine/workermemory.go": 1,
+		"internal/adapters/daylog/daylog.go": 1,
 
 		// a person's command, never a round
 		"internal/adapters/proc/engine.go":       1, // starts the Engine, where none is up

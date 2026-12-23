@@ -131,6 +131,8 @@ type AgentStatus struct {
 	// idleSince is when an idle session went idle, from its record: zero
 	// when it is not idle or the record does not say.
 	idleSince time.Time
+	// busy is statusread's Busy, for the plan.
+	busy bool
 	// link is statusread's Link, which doctor names.
 	link string
 	// says is statusread's Says, which the worker's audit reads.
