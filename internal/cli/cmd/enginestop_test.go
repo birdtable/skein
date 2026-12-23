@@ -285,13 +285,23 @@ func TestAnEngineStopSaysWhichWorkerItWaitsFor(t *testing.T) { //nolint:parallel
 		return engineLeft{stop: &spec.EngineStop{Ending: []string{"acme"}, Within: 30 * time.Second}}
 	})
 	dryRun(t, false)
+	// the lock is let go once the stop has said it waits, and not by the
+	// clock: a slow runner reaches the wait after any time set here
+	want := "waiting for acme's worker to end, which the Engine gives up to 30s"
 	released := make(chan error, 1)
-	time.AfterFunc(2*time.Second, func() { released <- held.Release() })
-	out, code := capture(t, func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
-	if err := <-released; err != nil {
-		t.Fatal(err)
+	out, code := captureThen(t, want, func() { released <- held.Release() },
+		func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
+	select {
+	case err := <-released:
+		if err != nil {
+			t.Fatal(err)
+		}
+	default: // never said: the stop gave up on a lock still held
+		if err := held.Release(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if want := "waiting for acme's worker to end, which the Engine gives up to 30s"; code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "the Engine is stopped until") {
+	if code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "the Engine is stopped until") {
 		t.Errorf("exit %d, want 0 and %q:\n%s", code, want, out)
 	}
 }
