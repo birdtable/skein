@@ -303,7 +303,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	defer endWorkers()
 	fl.tellsKept(d.Kept)
 	ended := make(chan error, 1)
-	left.beside("the fleets' loops", func() { ended <- <-runWorkers(wctx, c, fl, d.Ended) })
+	loops := runWorkers(wctx, c, fl, d.Ended) // here, before the door and the jobs below read what it sets in fl
+	left.beside("the fleets' loops", func() { ended <- <-loops })
 	left.beside("the scheduled backup", func() { fl.scheduled(wctx, c, now) })
 	left.beside("the sweep of old rows", func() { fl.sweeping(wctx, c, now) })                // sweep.go
 	left.beside("the probes", func() { fl.probing(wctx, c, now) })                            // probe.go
