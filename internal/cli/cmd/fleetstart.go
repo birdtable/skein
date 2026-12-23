@@ -93,7 +93,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	case a.Do == plan.Leave:
 		toldLeft(o.Name, a.Reason)
 		return own.after(ctx, fl, o.Name, ui.End(ui.Done(leftLine(o.Name, a.Reason))))
-	case heldBack(a) && con.DryRun():
+	case heldBack(a) && con.DryRun() && !p.Blind(): // a blind plan fails, as fleet start's dry run does
 		return dryRan(fmt.Sprintf("nothing started: %s would be refused: %s", o.Name, a.Reason))
 	case heldBack(a):
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))
