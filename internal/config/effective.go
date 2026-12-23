@@ -338,6 +338,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	}
 	t.env(&e, t.levels(agent, kind))
 	e.Denies = denyRules(t.levels(agent, kind))
+	e.holdRenamed()
 	t.hold(&e)
 	t.instructions(&e)
 	e.Hash = e.digest()

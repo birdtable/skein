@@ -719,6 +719,12 @@ quotes the flag, or that has the same flag in a command chained after it. `skein
 each one and prints the `[rules]` table to put in its place: skein's gate matches a `[rules]` deny
 against each command's own words, so it catches the flag however it is spelled and nothing else.
 
+A deny rule on a skein command's name from before 0.6 still holds: skein adds the same rule on the
+names the command has now, in what Claude is started with, in the hook's answer and for a `[rules]`
+line. An allow rule gains nothing. `skein fleet check` names both, and `skein fleet start -n` each
+deny, with the file and line to change
+([commands.md](./commands.md#names-06-changed)).
+
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file
 (`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an
 agent of the roster runs in it) and the admin location it goes to. That file sets policy for

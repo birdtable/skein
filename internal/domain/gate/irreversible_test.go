@@ -67,3 +67,17 @@ func TestIrreversibleEmpty(t *testing.T) {
 		t.Errorf("the gate holds:\n%s\nthe golden says:\n%s", b.String(), want)
 	}
 }
+
+// A [rules] line on a name 0.6 retires gates the command under today's name.
+//
+// What it costs when this fails: a command a person has to allow each time
+// runs without asking from the day it is renamed.
+func TestARuleOnARetiredCommandGatesItsNewName(t *testing.T) {
+	t.Parallel()
+	pats := Patterns([]string{"Bash(skein stop *)"}, nil)
+	for line, gated := range map[string]bool{"skein agent stop web": true, "skein fleet stop --apply": true, "skein stop web": true, "skein agent start web": false} {
+		if rule, _, err := Gated(pats, line); err != nil || (rule != "") != gated {
+			t.Errorf("%q: rule %q, %v, want gated %v", line, rule, err, gated)
+		}
+	}
+}

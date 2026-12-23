@@ -239,7 +239,11 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 			if why == "" {
 				why = "the rule gives no why, so skein can't say what to run instead: ask your lead"
 			}
-			return r.Rule, fmt.Sprintf("skein: the roster denies %s (%s:%d deny), which %q matches: %s", r.Rule, r.File, r.Line, strings.Join(words, " "), why)
+			rule := r.Rule
+			if r.Written != "" {
+				rule = r.Written + ", so " + r.Rule + " too"
+			}
+			return r.Rule, fmt.Sprintf("skein: the roster denies %s (%s:%d deny), which %q matches: %s", rule, r.File, r.Line, strings.Join(words, " "), why)
 		}
 	}
 	return "", ""

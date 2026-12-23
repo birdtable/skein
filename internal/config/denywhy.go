@@ -3,6 +3,8 @@ package config
 import (
 	"slices"
 	"strings"
+
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // A deny entry is a rule alone, "Bash(npm publish *)", or a rule and why
@@ -18,6 +20,9 @@ const denyKey = "deny"
 type DenyRule struct {
 	Rule, Why, File string
 	Line            int
+	// Written is the rule as the file has it, where Rule is the same deny
+	// under a command's 0.6 name (holdRenamed), "" where Rule is written.
+	Written string
 }
 
 // denyEntries is v, a deny list, as its rules alone and each rule's why,
@@ -77,6 +82,40 @@ func denyRules(ls []layer) []DenyRule {
 			if why := v.why[r]; why != "" {
 				out[i].Why = why
 			}
+		}
+	}
+	return out
+}
+
+// holdRenamed adds to e's denies what each says under the 0.6 names of the
+// commands it names, beside the rule as it is written: a rename takes no deny
+// away. The allow rules gain nothing, since a right is only ever written.
+func (e *Effective) holdRenamed() {
+	for _, d := range slices.Clone(e.Denies) {
+		for _, now := range retired.Denied(d.Rule) {
+			if slices.Contains(e.Deny, now) {
+				continue
+			}
+			e.Deny = append(e.Deny, now)
+			e.Denies = append(e.Denies, DenyRule{Rule: now, Why: d.Why, File: d.File, Line: d.Line, Written: d.Rule})
+		}
+	}
+	slices.Sort(e.Deny)
+}
+
+// RenamedDenies is a warning for each deny rule, in any file of the tree,
+// that names a command by a name 0.6 retires, at the line of its list: what
+// it holds now, and so what to write there.
+func (t *Tree) RenamedDenies() []Warning {
+	var out []Warning
+	for _, d := range t.plainDenies() {
+		now := retired.Denied(d.Pattern)
+		if len(now) == 0 {
+			continue
+		}
+		w := Warning{File: d.File, Line: d.Line, Msg: "deny " + d.Pattern + " names what 0.6 renamed, so skein also denies " + strings.Join(now, ", ") + ": write that in its place"}
+		if !slices.Contains(out, w) {
+			out = append(out, w)
 		}
 	}
 	return out

@@ -177,8 +177,9 @@ of it is work no line times. Unset, it prints nothing.
 
 Commands go noun first. An old name is refused, exit 2, with `reason: renamed` and the new one, and
 runs nothing: `skein park: now skein agent pause`. `skein fleet check` finds the old names in what
-the fleet's agents read. A deny rule on an old name, `Bash(skein stop*)`, stops nothing once the
-command is `skein agent stop`, so change the rules first.
+the fleet's agents read. A deny rule on an old name, `Bash(skein stop*)`, denies the names
+it has now too, `skein agent stop` and `skein fleet stop`, and check says what to write in its
+place. An allow rule on an old name allows nothing new ([configuration.md](./configuration.md), "Permissions").
 
 | Was | Now |
 |---|---|
