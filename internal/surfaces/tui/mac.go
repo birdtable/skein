@@ -335,29 +335,18 @@ func (m *Model) pageLayout(p *MacPage) (rows []widgets.PanelRow, at []pageChoice
 		name := m.pick(l)
 		sel := name != "" && name == on
 		if l.Start {
-			e := m.engineRows(true)
-			for i := range e {
-				if e[i].Sel {
-					e[i].Sel, at = sel, append(at, pageChoice{name, len(rows) + i})
-				}
+			e, i := m.engineStartRows(sel)
+			if i >= 0 {
+				at = append(at, pageChoice{name, len(rows) + i})
 			}
-			if len(e) > 0 {
-				rows = append(append(rows, e...), widgets.PanelRow{})
-			}
+			rows = append(rows, e...)
 			continue
 		}
 		if name != "" {
 			at = append(at, pageChoice{name, len(rows)})
 		}
-		switch {
-		case l.Stop:
-			rows = append(rows, widgets.PanelRow{Text: l.Text + m.stopWords(), Sel: sel})
-			continue
-		case l.Restart:
-			rows = append(rows, widgets.PanelRow{Text: l.Text + m.restartWords(), Sel: sel})
-			continue
-		case l.Page != nil:
-			rows = append(rows, widgets.PanelRow{Text: l.Text, Sel: sel})
+		if l.Stop || l.Restart || l.Page != nil {
+			rows = append(rows, widgets.PanelRow{Text: l.Text + m.actWords(l), Sel: sel})
 			continue
 		}
 		if l.Text == "" || l.Head || l.Cut {

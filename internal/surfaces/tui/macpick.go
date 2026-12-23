@@ -155,6 +155,32 @@ func (m *Model) restartWords() string {
 	return "agents keep running, their tool calls wait for it"
 }
 
+// engineStartRows is the Engine's start on its page, and which of its rows is the one
+// that starts it, sel where it is chosen, -1 where none is.
+func (m *Model) engineStartRows(sel bool) (rows []widgets.PanelRow, at int) {
+	rows = m.engineRows(true)
+	at = slices.IndexFunc(rows, func(r widgets.PanelRow) bool { return r.Sel })
+	if at >= 0 {
+		rows[at].Sel = sel
+	}
+	if len(rows) > 0 {
+		rows = append(rows, widgets.PanelRow{})
+	}
+	return rows, at
+}
+
+// actWords is what a row that acts says after its name, "" for one that opens
+// a page.
+func (m *Model) actWords(l MacLine) string {
+	switch {
+	case l.Stop:
+		return m.stopWords()
+	case l.Restart:
+		return m.restartWords()
+	}
+	return ""
+}
+
 // startingRow is the Engine's start or restart under way.
 func (m *Model) startingRow() widgets.PanelRow {
 	if m.engine.again {

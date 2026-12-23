@@ -109,9 +109,9 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 		return m.startedToRead(msg)
 	}
 	rest, up := strings.CutPrefix(msg.did.Says, "the Engine is up")
-	word, row := "start", 1
+	word, row := names.Start, 1
 	if msg.again { // its own row is on no other screen
-		word, row = "restart", 0
+		word, row = names.Restart, 0
 	}
 	switch {
 	case msg.did.Unsure:

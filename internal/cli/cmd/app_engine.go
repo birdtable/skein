@@ -11,7 +11,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -30,7 +29,7 @@ type eventsWaiting struct {
 
 // eventsWaiting reads them from every fleet's folder of kept events.
 func (s *appSource) eventsWaiting() eventsWaiting {
-	n, oldest, err := unsent.Waiting(s.d.State)
+	n, oldest, err := engine.EventsWaiting(s.d.State)
 	if err != nil {
 		return eventsWaiting{unread: account.Pathless(err)}
 	}
