@@ -122,3 +122,39 @@ func TestAnAgentsAppRestartsNoEngine(t *testing.T) {
 	f := uitest.Run(s, 80, 24, "down", "down").Frame
 	has(t, f, "▌› Its log", "Restart          skein engine restart", "↵  open")
 }
+
+// ↵ on Start at login runs engine enable where it is off and disable where it
+// is on, and says how that ended; an app that acts for nobody changes nothing.
+//
+// What it costs when this fails: the row says what is set and no key changes
+// it, or ↵ turns it the wrong way.
+func TestStartAtLoginRunsEnableOrDisable(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		on         bool
+		did        Did
+		line, want string
+	}{
+		{false, Did{OK: true, Says: "start at login is on"}, "engine enable", "Start at login is on"},
+		{true, Did{Says: "no session"}, "engine disable", "Start at login didn't change: no session"},
+	} {
+		h := &recordingHand{dids: []Did{c.did}}
+		page := &MacPage{Edge: "running", Lines: []MacLine{{Start: true}, {Text: "Start at login   set", Login: true, On: c.on}}}
+		w := openWorld(4, 2)
+		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return *w }).
+			ReadingMac(func(context.Context) []MacRow { return []MacRow{{Name: "Engine", Page: page}} }).Showing(*w).Acting(h)
+		s := uitest.ModelScreen(m)
+		f := uitest.Run(s, 80, 24, "m", "enter").Frame
+		has(t, f, "▌› Start at login", "↵  "+strings.Fields(c.line)[1])
+		run := pressed(m)
+		if run == nil {
+			t.Fatalf("↵ on Start at login runs nothing:\n%s", m.View())
+		}
+		has(t, m.View(), "Changing start at login…")
+		m.Update(run())
+		has(t, m.View(), c.want)
+		if !slices.Equal(h.ran, []string{c.line}) {
+			t.Errorf("it ran %q, not %q", h.ran, c.line)
+		}
+	}
+}

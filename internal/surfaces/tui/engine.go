@@ -23,6 +23,7 @@ type engineStart struct {
 	told      string
 	of        string  // the fleet it started, until the fleets are read again
 	again     bool    // it is a restart
+	login     bool    // it changes start at login
 	reads     string  // the row of This computer it was started to read, "" for none
 	ran       elapsed // how long a fleet's start has run
 }
@@ -31,6 +32,7 @@ type engineStart struct {
 type engineMsg struct {
 	of    string // the fleet it was run for, "" for the Engine alone
 	again bool   // it was a restart
+	login bool   // it changed start at login
 	reads string // the row of This computer it was run to read, "" for none
 	did   Did
 	at    time.Time
@@ -110,6 +112,9 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 	if msg.reads != "" {
 		return m.startedToRead(msg)
 	}
+	if msg.login {
+		return m.changedLogin(msg.did)
+	}
 	rest, up := strings.CutPrefix(msg.did.Says, "the Engine is up")
 	word, row := names.Last(names.EngineStart), 1
 	if msg.again { // its own row is on no other screen
@@ -143,6 +148,21 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 	return m.read(true)
 }
 
+// changedLogin takes how a change of start at login ended, and reads This
+// computer again, whose row says what is set.
+func (m *Model) changedLogin(did Did) tea.Cmd {
+	switch {
+	case did.Unsure:
+		m.engine = engineStart{told: "skein can't tell yet whether start at login changed: " + did.Says}
+	case !did.OK:
+		m.engine = engineStart{told: "Start at login didn't change: " + did.Says}
+	default:
+		m.engine = engineStart{told: sentence(did.Says)}
+	}
+	m.macOpening++
+	return m.readMac(m.macOpening)
+}
+
 // wasDown is how long the Engine that stopped at from was down, up again at
 // to: "" where no time it stopped is known.
 func wasDown(from, to time.Time) string {
@@ -166,7 +186,7 @@ func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 		rows = m.wrap(m.engine.told, false)
 	}
 	switch {
-	case m.engine.doing && m.engine.again:
+	case m.engine.doing && (m.engine.again || m.engine.login):
 		return append(rows, m.startingRow())
 	case m.engineRow() == 0:
 		return rows

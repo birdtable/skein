@@ -275,6 +275,9 @@ func (m *Model) openOnMac() tea.Cmd {
 	if m.onPick(pickRestart) {
 		return m.restartEngine()
 	}
+	if m.onPick(pickLogin) {
+		return m.changeLogin()
+	}
 	if to := m.macOpensOn(); to != "" {
 		m.openSub(to)
 		return nil
