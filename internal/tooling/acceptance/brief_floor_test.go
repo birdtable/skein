@@ -54,10 +54,10 @@ func TestBriefFloor(t *testing.T) {
 	roots := []string{dir, env["XDG_CONFIG_HOME"], env["XDG_STATE_HOME"], env["XDG_DATA_HOME"], home}
 	none := func(string) bool { return false }
 	before := snapshot(t, none, roots...)
-	r := run("hook", "floor", "builder")
+	r := run("agent", "brief", "builder")
 	out := r.Stdout
 	if r.Code != 0 {
-		t.Fatalf("hook floor: exit %d:\n%s", r.Code, r.Out())
+		t.Fatalf("agent brief: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`tidy/builder's start context, by part`),
@@ -83,13 +83,13 @@ func TestBriefFloor(t *testing.T) {
 	}
 	for p, sum := range snapshot(t, none, roots...) {
 		if before[p] != sum {
-			t.Errorf("hook floor wrote %s", p)
+			t.Errorf("agent brief wrote %s", p)
 		}
 	}
-	if r := run("hook", "floor", "builder", "--file", filepath.Join(dir, "elsewhere", "skein.toml")); r.Code == 0 {
+	if r := run("agent", "brief", "builder", "--file", filepath.Join(dir, "elsewhere", "skein.toml")); r.Code == 0 {
 		t.Errorf("--file naming no roster read the one beside it: exit 0:\n%s", r.Out())
 	}
-	if r := run("hook", "floor", "nobody"); r.Code != ending.Code(ending.Usage) {
+	if r := run("agent", "brief", "nobody"); r.Code != ending.Code(ending.Usage) {
 		t.Errorf("an agent the roster lacks: exit %d:\n%s", r.Code, r.Out())
 	}
 }

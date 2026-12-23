@@ -1,4 +1,4 @@
-# skein config show web-builder --json (acme, kind builder).
+# skein agent show web-builder --json (acme, kind builder).
 # class     json key         toml key                 top level
 neutral     kind             kind                     yes
 neutral     runtime          runtime                  yes

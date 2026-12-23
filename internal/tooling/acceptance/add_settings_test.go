@@ -31,7 +31,7 @@ func TestAddWritesAnAgentsSettingsAndCheckAndPlanStayGreen(t *testing.T) {
 
 	r := run(append(slices.Clone(add), "--dry-run")...)
 	if r.Code != 0 || !strings.Contains(r.Out(), "agents/builder-2.toml") || !strings.Contains(r.Out(), `model = "sonnet"`) ||
-		!strings.Contains(r.Out(), "--effort high") {
+		!strings.Contains(r.Out(), `effort = "high"`) {
 		t.Fatalf("a dry add: exit %d:\n%s", r.Code, r.Out())
 	}
 	if now, _ := os.ReadFile(roster); string(now) != string(was) {

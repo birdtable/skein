@@ -63,7 +63,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("doctor"); !strings.Contains(r.Out(), "project tidy is missing") {
 		t.Errorf("doctor does not name the dead project:\n%s", r.Out())
 	}
-	if r := from("fleet", "remove", "tidy", "--dry-run"); !strings.Contains(r.Out(), "forget tidy") {
+	if r := from("fleet", "remove", "tidy", "--dry-run"); !strings.Contains(flat(r.Out()), "would forget tidy") {
 		t.Errorf("dry forget: exit %d:\n%s", r.Code, r.Out())
 	}
 	if es := enginetest.Registered(t, env); len(es) != 1 {
