@@ -154,7 +154,7 @@ func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) 
 		return stillRuns(out + " run outside their launcher, where " + names.Tool + " closes nothing: end them where they were started")
 	}
 	if unread := namedRunning(busy, func(b busyFleet) []string { return b.unread }); unread != "" {
-		return stillRuns(unread + " may run: what they do is unread, so none is stood down. " + names.Tool + " status says why")
+		return stillRuns(unread + " may run: what they do is unread, so none is stood down. " + names.Tool + " " + names.Status + " says why")
 	}
 	all := namedRunning(busy, everyRunning)
 	con.Change("stop %s, then the Engine", all)

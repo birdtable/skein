@@ -101,12 +101,14 @@ func all(text string) []retired.Name {
 }
 
 // inLine is the retired name the words after skein hold. A command of today's
-// keeps its own flags; only one that names a noun, or none, can be an old form.
+// keeps its own flags, a noun's list (skein team list) among them; only one
+// that names a noun alone, or none, can be an old form.
 func inLine(words []string) (retired.Name, bool) {
 	if i := slices.Index(words, "--"); i >= 0 {
 		words = words[:i]
 	}
-	if !strings.Contains(names.Typed(words), " ") {
+	lists := len(words) > 1 && words[1] == names.List && slices.Contains([]string{names.Fleet, names.Team, names.Agent, names.Kind}, words[0])
+	if !lists && !strings.Contains(names.Typed(words), " ") {
 		if n, ok := retired.TypedFlag(words); ok {
 			return n, true
 		}

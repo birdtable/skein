@@ -184,7 +184,8 @@ command is `skein agent stop`, so change the rules first.
 |---|---|
 | `skein status`, `skein ps` | `skein agent`, or `skein fleet show` without the tree |
 | `skein up`, `skein plan` | `skein fleet start`, `skein fleet start -n` |
-| `skein down`, `skein stop --all` | `skein fleet stop`, which does both |
+| `skein up --watch` | `skein fleet start --watch` |
+| `skein down`, `skein stop --all` | `skein fleet stop`, which does both: `down` stopped no agent, and this stands every one down |
 | `skein start`, `stop`, `run`, `send`, `add`, `remove`, `rename` | the same after `skein agent` |
 | `skein park`, `open`, `adopt` | `skein agent pause`, `attach`, `import` |
 | `skein release` | `skein agent send --held` |
@@ -195,6 +196,7 @@ command is `skein agent stop`, so change the rules first.
 | `skein verify` | `skein fleet history --check` |
 | `skein team TEAM` | `skein team update TEAM` |
 | `skein backup`, `restore`, `export` | the same after `skein data` |
+| `skein export --name` | gone: an export names its own folder, and `--to` says where that goes |
 | `skein plan --capacity` | `skein doctor --capacity` |
 | `skein tui`, `skein view` | gone: `skein` alone opens the app |
 | `--project`, `SKEIN_PROJECT` | `--fleet`, `SKEIN_FLEET` |

@@ -156,10 +156,13 @@ func TestLineNamesTheReplacement(t *testing.T) {
 		want string
 	}{
 		{Command, "up", "skein up: now skein fleet start"},
+		{Command, "down", "skein down: now skein fleet stop, which stands every agent down too"},
 		{Command, "projects add", "skein projects add: now skein fleet init"},
 		{Command, "status", "skein status: now skein agent, or skein fleet show for the overview"},
 		{Command, "tui", "skein tui: gone in 0.6, skein alone opens the app"},
 		{Flag, "--project", "skein --project: now --fleet"},
+		{Flag, "up --watch", "skein up --watch: now skein fleet start --watch"},
+		{Flag, "export --name", "skein export --name: gone in 0.6, an export names its own folder, and skein data export --to says where that goes"},
 		{Flag, "init --project", "skein init --project: now skein fleet init --name"},
 		{Flag, "--apply", "skein --apply: refused from v0.7, a command acts, and -n previews"},
 		{Env, "SKEIN_PROJECT", "SKEIN_PROJECT: now SKEIN_FLEET"},
