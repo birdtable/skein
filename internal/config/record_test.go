@@ -12,11 +12,11 @@ import (
 func TestTheRecordKeysAreInTheConfiguration(t *testing.T) {
 	t.Parallel()
 	e := Effective{Schema: Schema, Project: "acme"}
-	unset := e.digest()
+	unset := e.Digested()
 	e.Record = &formation.Record{Anchor: &formation.Anchoring{To: "https://tsa.example.com", Every: "1h"}}
-	set := e.digest()
+	set := e.Digested()
 	e.Record.Anchor.Every = "24h"
-	if set == unset || e.digest() == set {
-		t.Errorf("the hash with no [record] %s, anchored hourly %s, daily %s: want three", unset, set, e.digest())
+	if set == unset || e.Digested() == set {
+		t.Errorf("the hash with no [record] %s, anchored hourly %s, daily %s: want three", unset, set, e.Digested())
 	}
 }

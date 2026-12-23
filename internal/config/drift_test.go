@@ -23,7 +23,7 @@ func TestDriftNamesTheChangedFields(t *testing.T) {
 	}
 	old := now
 	old.Context, old.Summary = 300_000, "the old line"
-	old.Hash = old.digest()
+	old.Hash = old.Digested()
 	if err := Record(t.Context(), d, old); err != nil {
 		t.Fatal(err)
 	}

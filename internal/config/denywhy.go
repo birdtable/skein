@@ -15,16 +15,6 @@ import (
 // denyKey is the key those entries are written under.
 const denyKey = "deny"
 
-// A DenyRule is one of an agent's deny rules and where it is written: the
-// first level that writes it, general first, and the narrowest why.
-type DenyRule struct {
-	Rule, Why, File string
-	Line            int
-	// Written is the rule as the file has it, where Rule is the same deny
-	// under a command's 0.6 name (holdRenamed), "" where Rule is written.
-	Written string
-}
-
 // denyEntries is v, a deny list, as its rules alone and each rule's why,
 // and what is wrong with it, "" when nothing is. A value that is no list is
 // returned as it came, for the list's own reader to refuse.
@@ -90,7 +80,7 @@ func denyRules(ls []layer) []DenyRule {
 // holdRenamed adds to e's denies what each says under the 0.6 names of the
 // commands it names, beside the rule as it is written: a rename takes no deny
 // away. The allow rules gain nothing, since a right is only ever written.
-func (e *Effective) holdRenamed() {
+func holdRenamed(e *Effective) {
 	written := slices.Clone(e.Denies)
 	rules := make([]string, len(written))
 	for i, d := range written {

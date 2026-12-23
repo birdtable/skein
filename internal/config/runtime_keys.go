@@ -2,7 +2,7 @@ package config
 
 import (
 	"fmt"
-	stdmaps "maps"
+	"maps"
 	"slices"
 	"strings"
 
@@ -74,7 +74,7 @@ func (t *Tree) runtimeBlock(into layer, m map[string]any, lv Level, s *source, o
 		}
 		l, more := t.settings(block, lv, s, prefix, owner, others...)
 		errs = append(errs, more...)
-		stdmaps.Copy(into, l)
+		maps.Copy(into, l)
 	}
 	return errs
 }

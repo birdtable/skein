@@ -3,8 +3,6 @@ package config
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	stdmaps "maps"
-	"slices"
 	"sync"
 )
 
@@ -53,7 +51,7 @@ func (t *Tree) remember(name string, e Effective) Effective {
 	t.memo.mu.Lock()
 	t.memo.by[name] = e
 	t.memo.mu.Unlock()
-	return e.clone()
+	return e.Clone()
 }
 
 // digestOf is the instruction file at path: its sha256 and size, read once
@@ -81,33 +79,4 @@ func (t *Tree) digestOf(path string) digest {
 		t.memo.mu.Unlock()
 	}
 	return d
-}
-
-// clone is e with every list, table and pointer of its own, so a caller
-// that changes what it was handed changes nothing another holds. Record is
-// the roster's own, shared as every Resolve has always handed it.
-func (e Effective) clone() Effective {
-	c := e
-	c.Allow, c.Deny, c.MCP, c.MCPDeny = slices.Clone(e.Allow), slices.Clone(e.Deny), slices.Clone(e.MCP), slices.Clone(e.MCPDeny)
-	c.AddDirs, c.Plugins = slices.Clone(e.AddDirs), slices.Clone(e.Plugins)
-	c.PluginsEnabled, c.SkillsEnabled = slices.Clone(e.PluginsEnabled), slices.Clone(e.SkillsEnabled)
-	c.Denies, c.Instructions = slices.Clone(e.Denies), slices.Clone(e.Instructions)
-	c.Notes, c.Unread = slices.Clone(e.Notes), slices.Clone(e.Unread)
-	c.Env = stdmaps.Clone(e.Env)
-	if e.Sources != nil {
-		c.Sources = make(map[string][]Source, len(e.Sources))
-		for k, v := range e.Sources {
-			c.Sources[k] = slices.Clone(v)
-		}
-	}
-	c.MCPStrict, c.Chrome, c.ClaudeAISkills = clonePtr(e.MCPStrict), clonePtr(e.Chrome), clonePtr(e.ClaudeAISkills)
-	return c
-}
-
-func clonePtr[T any](p *T) *T {
-	if p == nil {
-		return nil
-	}
-	v := *p
-	return &v
 }

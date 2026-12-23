@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -373,7 +374,7 @@ func TestPluginsEnabled(t *testing.T) {
 		t.Errorf("the kind's list: %#v", e.PluginsEnabled)
 	}
 	hub := resolve(t, tr, "hub")
-	if b, _ := marshal(hub); hub.PluginsEnabled != nil || strings.Contains(string(b), "pluginsEnabled") {
+	if b, _ := json.Marshal(hub); hub.PluginsEnabled != nil || strings.Contains(string(b), "pluginsEnabled") {
 		t.Errorf("unset is nil and not in the hash: %#v", hub.PluginsEnabled)
 	}
 	for body, want := range map[string]string{
@@ -409,7 +410,7 @@ func TestSkillsEnabled(t *testing.T) {
 		t.Errorf("the kind's list: %#v", e.SkillsEnabled)
 	}
 	hub := resolve(t, tr, "hub")
-	if b, _ := marshal(hub); hub.SkillsEnabled != nil || strings.Contains(string(b), "skillsEnabled") {
+	if b, _ := json.Marshal(hub); hub.SkillsEnabled != nil || strings.Contains(string(b), "skillsEnabled") {
 		t.Errorf("unset is nil and not in the hash: %#v", hub.SkillsEnabled)
 	}
 	bad := map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": "[runtime.claude]\nskills_enabled = [\"../x\"]\n"}
@@ -443,7 +444,7 @@ func TestClaudeAISkillsKey(t *testing.T) {
 		t.Errorf("the kind's false: %v", off.ClaudeAISkills)
 	}
 	hub := resolve(t, tr, "hub")
-	if b, _ := marshal(hub); hub.ClaudeAISkills != nil || strings.Contains(string(b), "claudeAiSkills") {
+	if b, _ := json.Marshal(hub); hub.ClaudeAISkills != nil || strings.Contains(string(b), "claudeAiSkills") {
 		t.Errorf("unset is nil and not in the hash: %v", hub.ClaudeAISkills)
 	}
 	was := off

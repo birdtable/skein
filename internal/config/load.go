@@ -119,8 +119,8 @@ type value struct {
 	why map[string]string
 }
 
-func (v value) num() int    { n, _ := v.v.(int); return n }
-func (v value) str() string { s, _ := v.v.(string); return s }
+func (v value) num() int    { return as[int](v.v) }
+func (v value) str() string { return as[string](v.v) }
 
 // layer is one level's values by key.
 type layer map[string]value
@@ -571,14 +571,6 @@ func blocks(m map[string]any, name string) []map[string]any {
 		return out
 	}
 	return nil
-}
-
-func maps(m map[string]any) map[string]any {
-	out := make(map[string]any, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
-	return out
 }
 
 func exists(path string) bool {

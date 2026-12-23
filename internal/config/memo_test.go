@@ -160,7 +160,7 @@ func TestAKeptResolveHandsEachCallerItsOwnCopy(t *testing.T) {
 			f.Set(reflect.New(f.Type().Elem()))
 		}
 	}
-	c := reflect.ValueOf(e.clone())
+	c := reflect.ValueOf(e.Clone())
 	for sf, a := range v.Fields() {
 		name, b := sf.Name, c.FieldByIndex(sf.Index)
 		if name == "Record" { // the roster's own, as every Resolve has always handed it

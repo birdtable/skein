@@ -25,7 +25,36 @@ type (
 	// Class is the roster's Class.
 	Class = domainroster.Class
 
+	// Effective is the roster's Effective.
+	Effective = domainroster.Effective
+	// Instruction is the roster's InstructionFile.
+	Instruction = domainroster.InstructionFile
+	// Limits is the roster's Limits.
+	Limits = domainroster.Limits
+	// Source is the roster's Source.
+	Source = domainroster.Source
+	// DenyRule is the roster's DenyRule.
+	DenyRule = domainroster.DenyRule
+	// Change is the roster's Change.
+	Change = domainroster.Change
+	// Field is the roster's Field.
+	Field = domainroster.Field
+
 	key = domainroster.Key
+)
+
+// Schema is domainroster.EffectiveSchema.
+const Schema = domainroster.EffectiveSchema
+
+// What a change takes, as config named it.
+const (
+	NextCompaction = domainroster.NextCompaction
+	RestartResume  = domainroster.RestartResume
+	RestartFresh   = domainroster.RestartFresh
+	RestartAccount = domainroster.RestartAccount
+	NextPlan       = domainroster.NextPlan
+	NextRound      = domainroster.NextRound
+	NextStart      = domainroster.NextStart
 )
 
 // The levels, as config named them.
@@ -62,10 +91,7 @@ const (
 
 const (
 	keyModel          = domainroster.KeyModel
-	keyEffort         = domainroster.KeyEffort
 	keyMode           = domainroster.KeyMode
-	keyAllow          = domainroster.KeyAllow
-	keyIdle           = domainroster.KeyIdle
 	keyParkAfter      = domainroster.KeyParkAfter
 	keyIdleNotice     = domainroster.KeyIdleNotice
 	keyResumeMax      = domainroster.KeyResumeMax
@@ -79,7 +105,6 @@ const (
 	keyMax            = domainroster.KeyMax
 	keyWorktree       = domainroster.KeyWorktree
 	keySummary        = domainroster.KeySummary
-	keyKind           = domainroster.KeyKind
 	keyRuntime        = domainroster.KeyRuntime
 	keyInbound        = domainroster.KeyInbound
 	keyMessageMax     = domainroster.KeyMessageMax
@@ -105,6 +130,18 @@ func keyNamed(name string) (key, bool) { return domainroster.KeyNamed(name) }
 
 // CheckSetting is domainroster.CheckSetting.
 func CheckSetting(name string, value any) string { return domainroster.CheckSetting(name, value) }
+
+// Diff is domainroster.Diff.
+func Diff(old, now Effective) []Change { return domainroster.Diff(old, now) }
+
+// Fields is domainroster.Fields.
+func Fields(e Effective) []Field { return domainroster.Fields(e) }
+
+// Unset is domainroster.Unset.
+func Unset(e Effective) []string { return domainroster.Unset(e) }
+
+// Thousands is domainroster.Thousands.
+func Thousands(n int) string { return domainroster.Thousands(n) }
 
 // Nearest is the known name closest to got, "" when none is close, as
 // every "Did you mean" of skein's says it.

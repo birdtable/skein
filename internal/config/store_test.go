@@ -66,7 +66,7 @@ func TestDiffComparesWhatTheAgentStartedWith(t *testing.T) {
 	for _, c := range Diff(started, after) {
 		got[c.Field] = c
 	}
-	if len(got) != 3 || got["model"].Applies != RestartFresh || got["context"] != (Change{"context", "200,000", "300,000", RestartResume}) ||
+	if len(got) != 3 || got["model"].Applies != RestartFresh || got["context"] != (Change{Field: "context", Old: "200,000", New: "300,000", Applies: RestartResume}) ||
 		got["instructions"].Applies != NextCompaction {
 		t.Errorf("diff: %+v", got)
 	}
