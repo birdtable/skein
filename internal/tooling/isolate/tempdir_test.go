@@ -35,7 +35,7 @@ func TestTempDirIsTheFolderPastTheLinkTMPDIRSitsUnder(t *testing.T) {
 		// temp folder differs by system, so each one holding it now moves, and
 		// TMPDIR too, which Unix reads and need not have set.
 		was := filepath.Dir(filepath.Dir(raw)) // the temp folder raw is in
-		for _, kv := range os.Environ() {
+		for _, kv := range os.Environ() {      // not a child's environment
 			if name, v, _ := strings.Cut(kv, "="); name != "" && filepath.Clean(v) == was {
 				t.Setenv(name, link)
 			}
