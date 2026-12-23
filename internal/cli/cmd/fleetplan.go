@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	look "github.com/birdtable/go-console/ui"
@@ -175,6 +176,9 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 		}
 		return p, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
 	}
+	if fl.tree.of != nil { // an action of no agent, which any start may need, stays
+		p.Actions = slices.DeleteFunc(p.Actions, func(a plan.Action) bool { return a.Agent != "" && !fl.tree.of(a.Agent) })
+	}
 	planStep("place", func() { place(ctx, fl, &p) })
 	planStep("inbound", func() { p.Warnings = append(p.Warnings, fl.inbound(ctx)...) })
 	planStep("home writes", func() { p.Warnings = append(p.Warnings, fl.homeWrites(ctx, p)...) })
@@ -186,6 +190,10 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("changes", func() {
 		p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
 	})
+	if fl.tree.of != nil {
+		p.Changes = slices.DeleteFunc(p.Changes, func(c plan.KeyChange) bool { return !fl.tree.of(c.Agent) })
+		p.Notes = append(p.Notes, fl.treeNote)
+	}
 	return p, 0
 }
 
@@ -232,6 +240,9 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 		return code
 	}
 	fl.Releases = true
+	if fl.treeNote, code = keepToTree(rootCtx(), fl, names.VerbStart); code != 0 {
+		return code
+	}
 	p, code := planFor(context.Background(), fl)
 	if code != 0 {
 		return code
@@ -241,7 +252,11 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	con.SetDryRun(true)
 	fl.moves(rootCtx())
 	printPlan(p)
+	_, code = ownsUp(rootCtx(), fl, p.Blind()) // says who the start leaves off
 	con.SetDryRun(was)
+	if code != 0 {
+		return code
+	}
 	if p.Blind() {
 		return blindEnd()
 	}

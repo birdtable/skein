@@ -348,6 +348,11 @@ itself when nothing needs it.
 {up} releases the hold of every agent {stop} or {down} held down, and
 starts it; a paused one stays paused.
 
+In an agent's session it acts on that agent and the agents under it alone, the
+holds it releases among them, and says so. Where the Engine did not look after
+the fleet yet, the agents outside that tree who are down are left off, as
+{start} NAME leaves them. A top agent's acts on every one.
+
   skein {up} --dry-run
     would start      builder-2  declared, not running  · home work (account-1)
   skein {up}`),

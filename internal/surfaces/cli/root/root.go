@@ -391,6 +391,7 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"}, &cobra.Group{ID: groupMore, Title: "more"})
 	globalFlags(root)
 	addCommands(root, version, commit)
+	wireAgentNames(root)
 	wireAgentJSON(root)
 	wireRunJSON(root)
 	root.CompletionOptions.HiddenDefaultCmd = true
@@ -419,7 +420,8 @@ const (
 const flagApply = "apply"
 
 // acts marks c as a command that changes something: it does it when typed,
-// and under --dry-run says what it would do and changes nothing (R1).
+// and under --dry-run says what it would do and changes nothing (R1). A person's
+// --apply is taken and said to do nothing, until v0.7.
 func acts(c *cobra.Command) *cobra.Command {
 	marked(c, annotationActs)
 	c.Flags().Bool(flagApply, false, "Not needed: the command acts without it")
@@ -429,6 +431,10 @@ func acts(c *cobra.Command) *cobra.Command {
 		dry := is(c, flagDryRun)
 		cmd.Console().SetDryRun(dry) // the session outlives a run in the tests
 		cmd.Typed = typedLine(c, a)
+		if is(c, flagApply) && !byAgent() {
+			_, errOut := cmd.Console().Passthrough()
+			_, _ = fmt.Fprintln(errOut, "--apply isn't needed: skein acts without it. From v0.7 it's refused.") //nolint:errcheck // a stderr that fails has no one to tell
+		}
 		// a question under --quiet is still asked, over its plan
 		unasked := c.Annotations[annotationAsks] != "" && !is(c, flagYes)
 		return quietly(!dry && !unasked, func() error { return run(c, a) })

@@ -211,7 +211,10 @@ func downCmd() *cobra.Command {
 	c := acts(&cobra.Command{
 		Use:   names.Last(names.Down),
 		Short: "Stand every agent down, refusing unsaved work",
-		Long: names.Expand(`Asks every running agent at once to stand down, except the one that ran the
+		Long: names.Expand(`In an agent's session it stands down the agents under that agent alone, and says
+so. A top agent's stands down every one.
+
+It asks every running agent at once to stand down, except the one that ran the
 command, then closes each as {stop} NAME does, the agents that report to a lead
 before the lead. An agent with unsaved work is refused, with what the stop check
 answered, and is left running (R3). It ends on one summary: who stood

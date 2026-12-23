@@ -11,7 +11,12 @@ Five commands ask before they act, since what they take away does not come back 
 `--yes` they exit 2.
 
 An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7, `--apply` to act or
-`--dry-run` to preview. One that says neither is refused, exit 2, and runs nothing.
+`--dry-run` to preview. One that says neither is refused, exit 2, and runs nothing. A person's `--apply`
+does nothing, and one line on stderr says so. From v0.7 it is refused for both.
+
+A command of one agent needs the agent's name. With none, or an empty one, it exits 2 on the reason
+`no_name`, for a person and an agent alike, so a script whose `$NAME` came out empty never stops the fleet.
+The whole fleet has commands of its own, `skein fleet start` and `skein fleet stop`.
 
 ## The fleet
 
@@ -52,7 +57,9 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 | `skein agent attach NAME` | go into an agent's session, through the launcher that holds it: tmux at your own terminal, once it has said which keys bring you back, and Superset in its own window. With no terminal, with `--no-input` or `--dry-run`, in an agent's session, or for a session its launcher can't take you into, it prints the line to run and runs nothing |
 
 Inside an agent's session, `skein agent start`, `stop` and `pause` act only on that agent and the
-agents under it; a top agent and a person act on anyone.
+agents under it, and so do `skein fleet start` and `skein fleet stop`, which say so. A `skein fleet start`
+there that first has the Engine look after the fleet leaves off everyone outside that tree who is down, by name.
+A top agent and a person act on anyone. It is a guard against a mistake and no boundary: `SKEIN_AGENT` is the session's to set.
 
 ## Teams and kinds
 
@@ -169,7 +176,7 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a 
 | `-q`, `--quiet` | leaves out the lines on the way. A run that did it all says its closing words alone, and one that fell short says every line. The `reason:` line and the exit code stay |
 | `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
-| `--no-input` | asks nothing, as with no terminal |
+| `--no-input` | asks nothing, as with no terminal and in an agent's session. A command that would ask before it acts exits 2 and names `--yes`. A list never asks |
 | `-y`, `--yes` | answers yes in advance, where a command asks before it acts. It changes nothing on one that does not ask, and the questions `skein fleet init` asks for its answers are still asked. With `--dry-run` it is a usage error |
 | `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). `hook` takes none, and neither does `skein` on its own |
 | `--debug` | says on stderr how long each read and call took; stdout is the same |
