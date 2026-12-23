@@ -1,5 +1,8 @@
 exit 0
 --- stdout
+acme   Engine down · counts unread
+picked by --file · this folder has no fleet
+
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
 store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
