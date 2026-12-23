@@ -16,7 +16,7 @@ import (
 
 // notActedOn are the fields of roster.Effective that no code outside domain/roster reads, each with
 // why. A field read after all is a fault too, so no row outlives its reason.
-var notActedOn = map[string]string{
+var notActedOn = map[string]string{ //nolint:gochecknoglobals // the test's table, read only
 	"ContextMax": "the roster holds Context under it as it resolves the agent, and Context is what is read",
 	"MCPDeny":    "the roster takes its names out of MCP as it resolves the agent, and MCP is what is read",
 	"Record":     "read off the roster itself, one for every agent; here for the config's hash",
@@ -27,7 +27,7 @@ var notActedOn = map[string]string{
 
 // wholesale are Effective's methods that take every field alike, to copy, to write or to compare
 // one: a field only they read changes nothing a session does.
-var wholesale = []string{"Clone", "Digested", "Encode"}
+var wholesale = []string{"Clone", "Digested", "Encode"} //nolint:gochecknoglobals // read only
 
 // effectiveReads are the fields of roster.Effective the code outside domain/roster reads, by the
 // first place that does: off a value declared as one, handed back by a call that gives one, or held

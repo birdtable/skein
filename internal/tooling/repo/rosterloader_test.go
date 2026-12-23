@@ -14,7 +14,7 @@ import (
 const loaderPkg = "internal/app/rostertree"
 
 // loads are the calls that make one, by package.
-var loads = map[string][]string{
+var loads = map[string][]string{ //nolint:gochecknoglobals // the test's table, read only
 	"internal/domain/roster":    {"Build", "BuildMachine", "BuildTree"},
 	"internal/kernel/spec":      {"WiredConfigFiles"},
 	"internal/kernel/tomllines": {"Doc"},

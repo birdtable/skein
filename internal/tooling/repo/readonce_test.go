@@ -28,7 +28,7 @@ const (
 
 // readTwice are the tables two packages read, each with its reason. One that is read once again
 // is a fault too, so no row outlives its reason.
-var readTwice = map[string]string{
+var readTwice = map[string]string{ //nolint:gochecknoglobals // the test's table, read only
 	"gate":               "the push gate's reader refuses the two keys that moved to rules.irreversible, as the roster's check does",
 	"guards":             "nothing calls the second reader, and it holds the only check on scratch_warn_bytes and scratch_warn_files",
 	"lanes":              "nothing calls the second reader, and it holds the only check that a lane names the roster's agents",
