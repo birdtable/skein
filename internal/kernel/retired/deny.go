@@ -35,10 +35,11 @@ var (
 	ownProgram = regexp.MustCompile(`^(?:\w+=[^\s*]*[ \t]+)*["']?[^\s*"']*["']?$`)
 	// shells are the tools whose rules are command lines: any other's hold
 	// files, addresses or names.
-	shells = []string{"Bash", "PowerShell"}
-	// flagsHere is any flags, as a rule has them between two words.
-	flagsHere = "-" + star
+	shells = []string{"Bash", "PowerShell"} //nolint:gochecknoglobals // read only
 )
+
+// flagsHere is any flags, as a rule has them between two words.
+const flagsHere = "-" + star
 
 // Denied is the rules that deny under its 0.6 names what rule, a deny rule as
 // "Bash(skein stop*)", denies under names 0.6 retires, in the table's order:
@@ -291,25 +292,44 @@ func (l line) renamed(r reader) []string {
 		}
 		old := formOf(row.Old)
 		for _, p := range l.commands(r, old.words) {
-			gap := r.gap(p.before)
-			if n := len(old.words) - 1; gap == nil && n > 0 && len(l.commands(r, slices.Insert(slices.Clone(old.words), n, anyFlag))) > 0 {
-				gap = r.cut(flagsHere)
+			gap := l.gap(r, p, old.words)
+			if isNoun(row.New) || slices.Equal(old.words, formOf(row.New).words) { // no verb, or the same command, its flag renamed
+				gap = nil
 			}
 			for _, h := range old.held(r, p.rest) {
 				for _, now := range h.forms(r, row) {
-					out = append(out, l.now(r, r.behind(p.before, now)))
-					switch {
-					case gap == nil || isNoun(row.New) || slices.Equal(old.words, formOf(row.New).words): // the same command, its flag renamed
-					case strings.HasPrefix(strings.TrimSpace(r.join(p.before)), "-"): // its own flags, moved
-						out = append(out, l.now(r, r.within(now, gap)))
-					default:
-						out = append(out, l.now(r, r.behind(p.before, r.within(now, gap))))
-					}
+					out = append(out, l.placed(r, p.before, now, gap)...)
 				}
 			}
 		}
 	}
 	return out
+}
+
+// gap is the flags l lets stand before the last word of old, the command at
+// p, or before all of it: nil for none.
+func (l line) gap(r reader, p place, old []string) []string {
+	if gap := r.gap(p.before); gap != nil {
+		return gap
+	}
+	last := len(old) - 1
+	if last == 0 || len(l.commands(r, slices.Insert(slices.Clone(old), last, anyFlag))) == 0 {
+		return nil
+	}
+	return r.cut(flagsHere)
+}
+
+// placed is l with now for its command behind before, and again with gap,
+// where there is one, between now's noun and its verb.
+func (l line) placed(r reader, before, now, gap []string) []string {
+	out := []string{l.now(r, r.behind(before, now))}
+	switch {
+	case gap == nil:
+		return out
+	case strings.HasPrefix(strings.TrimSpace(r.join(before)), "-"): // its own flags, moved
+		return append(out, l.now(r, r.within(now, gap)))
+	}
+	return append(out, l.now(r, r.behind(before, r.within(now, gap))))
 }
 
 // forms is h under each 0.6 form of row.
