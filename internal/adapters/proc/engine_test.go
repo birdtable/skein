@@ -63,7 +63,9 @@ func TestTheEngineStartsBrokenAwayAndAllowsBreakaway(t *testing.T) {
 const endsAtOnce = "PROC_TEST_ENDS_AT_ONCE"
 
 // A started Engine's end is told once its process has ended, and its pid is
-// the process's own.
+// the process's own. From a Windows job that lets no program leave it nothing
+// is started and the refusal says so; the end is then read of the same
+// process started in that job.
 //
 // What it costs when this fails: a command waits its whole 30 s on an Engine
 // that ended at once.
@@ -73,7 +75,19 @@ func TestAStartedEnginesEndIsTold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ran, err := StartEngine(exe, filepath.Join(isolate.TempDir(t), "engine", "out.log"), append(testkit.Clean(os.Environ()), endsAtOnce+"=1"))
+	env := append(testkit.Clean(os.Environ()), endsAtOnce+"=1")
+	ran, err := StartEngine(exe, filepath.Join(isolate.TempDir(t), "engine", "out.log"), env)
+	if errors.Is(err, gp.ErrNoBreakaway) { // these tests run in a Windows job that lets none leave, as an agent's shell does
+		if ran.PID != 0 || ran.Ended != nil || !strings.Contains(err.Error(), NoWayOut) {
+			t.Errorf("refused with %+v, saying %v", ran, err)
+		}
+		d := engineDetached(exe, env, nil)
+		d.Breakaway = false
+		var tree gp.Tree
+		if tree, err = gp.Start(d); err == nil {
+			ran = started(tree)
+		}
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
