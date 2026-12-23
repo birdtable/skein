@@ -63,12 +63,13 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 		t.Fatalf("with the list read, the hub's start is planned: exit %d:\n%s", r.Code, r.Out())
 	}
 	fails := func() { _ = os.WriteFile(filepath.Join(home, "fake-mode"), []byte("fail"), 0o600) }
+	back := func() {}
 	for _, c := range []struct {
 		name  string
 		setup func()
 	}{
-		{"claude missing", func() { env["SKEIN_CLAUDE"] = "/nonexistent/claude" }},
-		{"claude exits 1", func() { env["SKEIN_CLAUDE"] = clitest.Claude(t); fails() }},
+		{"claude missing", func() { back = claudeGone(t, run) }},
+		{"claude exits 1", func() { fails(); back() }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.setup()
@@ -82,6 +83,32 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 	if !slices.ContainsFunc(lines(b), refused) {
 		t.Errorf("up --apply's refusal is not in the ledger:\n%s", b)
 	}
+}
+
+// claudeGone takes claude off t's machine, for the command and for the
+// Engine's worker alike, and waits until fleet show says the list is unread:
+// a status or a plan may answer from what the Engine read whole up to 15 s
+// before, and an Engine that still has a claude goes on reading it. What it
+// returns puts claude back.
+func claudeGone(t *testing.T, run func(args ...string) clitest.Result) func() {
+	t.Helper()
+	claude := clitest.Claude(t)
+	if err := os.Rename(claude, claude+".away"); err != nil {
+		t.Fatal(err)
+	}
+	back := func() {
+		if err := os.Rename(claude+".away", claude); err != nil {
+			t.Error(err)
+		}
+	}
+	var r clitest.Result
+	for end := time.Now().Add(40 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+		if r = run("fleet", "show"); strings.Contains(r.Out(), "claude's session list is unread") {
+			return back
+		}
+	}
+	t.Errorf("40 s with no claude, and fleet show still says the list was read: exit %d:\n%s", r.Code, r.Out())
+	return back
 }
 
 // The Engine's worker lives through a round whose list is unread,

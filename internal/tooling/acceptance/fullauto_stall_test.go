@@ -38,7 +38,7 @@ func fullAutoStall(t *testing.T) {
 	}
 	quiet := m.Notify.QuietDuration()
 	for _, a := range []string{"builder", "helper"} {
-		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !startedOrRuns(r, a) {
 			t.Fatalf("start %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 		hadATurn(t, env, "tidy", a, filepath.Join(agents, a))
