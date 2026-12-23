@@ -417,6 +417,43 @@ func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T
 	}
 }
 
+// A fleet let go while its failed loop waits its pause is gone at once: the
+// let-go is said, its loop does not run again, and the pause holds nothing, so
+// another fleet starts and this one, listed again, does too.
+//
+// What it costs when this fails: a fleet a person took off the Engine starts
+// agents again ten seconds later, or every fleet's hand-over waits out the
+// pause of one that is broken.
+func TestAFleetLetGoWhileItsFailedLoopWaits(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
+	var list atomic.Pointer[[]spec.Fleet]
+	list.Store(&[]spec.Fleet{a})
+	var ran runs
+	s, book := newSaid(), &spec.KeepingBook{}
+	c := looping(func(ctx context.Context, f spec.Fleet) error {
+		if f.Name == "a" {
+			return ran.dies(ctx, f)
+		}
+		return ran.stays(ctx, f)
+	}, func() ([]spec.Fleet, error) { return *list.Load(), nil }, s)
+	c.Keeping, c.Again = book, time.Hour // only a let-go ends the wait
+	inBackground(t, c)
+	until(t, s, nil, "a's loop waiting after its fault", func() bool { return s.has("a's worker ended: a fault; it runs again in 1h0m0s") })
+
+	list.Store(&[]spec.Fleet{b})
+	until(t, s, nil, "a let go and b started", func() bool {
+		return s.has("a is off the list, or listed anew: its worker ends") && s.has("b's worker starts")
+	})
+	if got := book.All(); ran.of("a") != 1 || slices.ContainsFunc(got, func(k spec.Keeping) bool { return k.Fleet == "a" }) {
+		t.Errorf("a ran %d times, want once and none after its let-go, and it is not kept: %+v\n%s", ran.of("a"), got, s)
+	}
+
+	list.Store(&[]spec.Fleet{b, a})
+	until(t, s, nil, "a, listed again, started at once", func() bool { return s.count("a's worker starts") == 2 })
+}
+
 // A fleet whose worker runs is kept since it started, with the ends it has
 // had; a fleet taken off the list is not in the call's answer.
 //
