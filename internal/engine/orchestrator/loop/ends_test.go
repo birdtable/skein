@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // past is a log with one run that was asked to stand down.
@@ -93,34 +95,66 @@ type ranAt struct {
 func (r ranAt) Runs(string) plan.Runs { return plan.Runs{Last: r.at} }
 
 // kindAsks is an event source that keeps the kinds it was asked for, "" for
-// a read of every kind.
-type kindAsks struct{ asked *[]string }
+// a read of every kind, and holds ends.
+type kindAsks struct {
+	asked *[]string
+	ends  []spec.SpoolEvent
+}
 
 func (k kindAsks) Between(project string, from, to time.Time) (spec.SpoolRead, error) {
 	return k.OfKind(project, "", from, to)
 }
 
-func (k kindAsks) OfKind(_, kind string, from, _ time.Time) (spec.SpoolRead, error) {
+func (k kindAsks) OfKind(_, kind string, _, _ time.Time) (spec.SpoolRead, error) {
 	*k.asked = append(*k.asked, kind)
-	return spec.SpoolRead{Events: []spec.SpoolEvent{{Agent: "hub", Kind: spec.SpoolSessionEnd, TS: from.Add(time.Minute)}}}, nil
+	return spec.SpoolRead{Events: k.ends}, nil
 }
 
 // Whether a run from before the boot was seen to end is read from the
-// session ends alone, once.
+// session ends alone, and once it is known it is asked no more, by the next
+// round, by one after the Engine starts again or by a send: an end at once,
+// and none at all once a look some minutes after the first finds none either.
+// A new run of the agent is looked for again, and a command keeps nothing.
 //
 // What it costs when this fails: with one agent down since before a reboot,
 // each round and each send reads every event the fleet has had since.
-func TestACrashIsReadFromTheSessionEndsAlone(t *testing.T) { //nolint:paralleltest // serial: it swaps the build's event source
+func TestACrashIsReadFromTheSessionEndsUntilItIsKnown(t *testing.T) { //nolint:paralleltest // serial: it swaps the build's event source
 	var asked []string
-	t.Cleanup(spec.RegisterEvents(func(string) spec.EventSource { return kindAsks{&asked} }))
 	now := time.Date(2026, 6, 20, 12, 0, 0, 0, time.UTC)
-	w := plan.World{Observed: map[string]plan.Observed{"hub": {Dead: true}, "builder": {Dead: true}}}
-	c := &Crew{Roster: &formation.Formation{Project: "acme"}, Now: func() time.Time { return now }}
-	c.observeCrash(&w, rebooted{ran: now.AddDate(0, 0, -14), boot: now.Add(-time.Hour)})
-	if len(asked) != 1 || asked[0] != spec.SpoolSessionEnd {
-		t.Errorf("asked for the kinds %q, want %q once: \"\" is every kind", asked, spec.SpoolSessionEnd)
+	ran := now.AddDate(0, 0, -14)
+	src := kindAsks{asked: &asked, ends: []spec.SpoolEvent{{Agent: "hub", Kind: spec.SpoolSessionEnd, TS: ran.Add(time.Minute)}}}
+	t.Cleanup(spec.RegisterEvents(func(string) spec.EventSource { return src }))
+	d := paths.Dirs{Cache: isolate.TempDir(t)}
+	look := func(watching bool, at, ran time.Time) {
+		asked = nil
+		w := plan.World{Observed: map[string]plan.Observed{"hub": {Dead: true}, "builder": {Dead: true}}}
+		// a crew of its own each time, as after a restart
+		c := &Crew{Roster: &formation.Formation{Project: "acme"}, Dirs: d, Watching: watching, Now: func() time.Time { return at }}
+		c.keepEnds(c.observeCrash(&w, rebooted{ran: ran, boot: now.Add(-time.Hour)}))
+		if hub, builder := w.Observed["hub"].EndSeen, w.Observed["builder"].EndSeen; hub != spec.Yes || builder != spec.No {
+			t.Errorf("at %s: the hub's end reads %v and the builder's %v, want seen and not", at, hub, builder)
+		}
 	}
-	if got := w.Observed["hub"].EndSeen; got != spec.Yes {
-		t.Errorf("the hub's end, which the rows hold, reads %v", got)
+	for _, c := range []struct {
+		name     string
+		watching bool
+		at       time.Time
+		asks     int
+	}{
+		{"a send, which keeps nothing", false, now, 1},
+		{"the first round", true, now, 1},
+		{"a round soon after", true, now.Add(time.Minute), 1},
+		{"a round past the time an end may still come", true, now.Add(11 * time.Minute), 1},
+		{"the next round", true, now.Add(12 * time.Minute), 0},
+		{"a send after it", false, now.Add(13 * time.Minute), 0},
+	} {
+		look(c.watching, c.at, ran)
+		if len(asked) != c.asks || c.asks > 0 && asked[0] != spec.SpoolSessionEnd {
+			t.Errorf("%s asked for the kinds %q, want %d of %q: \"\" is every kind", c.name, asked, c.asks, spec.SpoolSessionEnd)
+		}
+	}
+	src.ends[0].TS = ran.Add(2 * time.Hour)
+	if look(true, now.Add(14*time.Minute), ran.Add(time.Hour)); len(asked) != 1 {
+		t.Errorf("a later run was looked for %d times, want once", len(asked))
 	}
 }

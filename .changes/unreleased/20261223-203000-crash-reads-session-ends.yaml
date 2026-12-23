@@ -1,5 +1,6 @@
 body: |-
-  - With an agent down since before the machine last restarted, `skein agent send` and the Engine
-    no longer read every event the fleet has had since then each time they look at what runs: they
-    read the ends of its sessions alone.
+  - With an agent down since before the machine last restarted, `skein agent send` and each round of
+    the Engine no longer read every event the fleet has had since then. They look for the end of its
+    last session alone, and once that is known, or known to be missing, they do not look again, after
+    the Engine restarts too.
 time: 2026-12-23T20:30:00Z
