@@ -1,9 +1,9 @@
 package engine
 
-// What a worker's round cost: read at its start and at its end, and at each
-// step between, with no timer of its own, and kept for the memory the worker
-// tells the Engine every MemoryEvery, so skein engine --json shows a worker's
-// last rounds. A command the worker serves is measured the same way and
+// What a loop's round cost: read at its start and at its end, and at each
+// step between, with no timer of its own, and kept for the Engine's own run,
+// so skein engine --json shows a loop's last rounds. A command the loop
+// serves is measured the same way and
 // kept apart, so its cost is its own and not a round's.
 
 import (

@@ -12,19 +12,18 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// In a program that runs fleets' loops itself, a round past its limit ends
-// the loop's step it is in, and the program runs on.
+// A round past its limit ends the loop's step it is in, and the program runs
+// on.
 //
 // What it costs when this fails: one fleet's hung round ends the Engine and
 // every fleet with it, or is never given up on.
-func TestAHungRoundEndsItsLoopWhereTheProgramRunsTheLoops(t *testing.T) { //nolint:paralleltest // serial: it sets the process's wiring
-	was, watchdog := program, plan.RoundWatchdog
-	t.Cleanup(func() { program, plan.RoundWatchdog = was, watchdog })
-	program.Loops = true
+func TestAHungRoundEndsItsFleetsLoopAlone(t *testing.T) { //nolint:paralleltest // serial: it sets the process's wiring
+	watchdog := plan.RoundWatchdog
+	t.Cleanup(func() { plan.RoundWatchdog = watchdog })
 	wireWorker()
 	state := isolate.TempDir(t)
 	err := step.Run(t.Context(), step.Limits{Grace: 10 * time.Second}, func(ctx context.Context) error {
-		done := plan.Watchdog(ctx, state, "acme", time.Millisecond, "")("the floor timer")
+		done := plan.Watchdog(ctx, state, "acme", time.Millisecond)("the floor timer")
 		<-ctx.Done()
 		done()
 		return nil

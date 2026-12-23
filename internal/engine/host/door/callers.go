@@ -46,7 +46,7 @@ func (c *callers) count(next http.Handler) http.Handler {
 			return
 		}
 		who := asker(r.Header.Get(spec.EngineAskerHeader))
-		own := who == WorkerAsker || c.own != nil && c.own(r.Header)
+		own := c.own != nil && c.own(r.Header)
 		look := !own && r.URL.Path == spec.EngineOwnRunPath
 		if !c.enter(r, who, own, look) {
 			refuse(w, http.StatusServiceUnavailable, fmt.Errorf("%w: it is stopping, since nothing needed it", spec.ErrEngineDown))

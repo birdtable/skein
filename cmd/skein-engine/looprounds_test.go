@@ -88,11 +88,11 @@ func TestAFleetLetGoIsNoLongerListedAsALoop(t *testing.T) {
 	var rounds loopRounds
 	ran, gone, moved := make(chan string, 8), make(chan struct{}), make(chan struct{})
 	var faulted atomic.Bool
-	w := inside(workers(paths.Dirs{State: dir}, "skein", nil, func(format string, a ...any) {
+	w := looped(workers(paths.Dirs{State: dir}, nil, func(format string, a ...any) {
 		if fmt.Sprintf(format, a...) == "acme's worker is ended" {
 			close(gone)
 		}
-	}), func(ctx context.Context, f spec.Fleet) error {
+	}), fleetLoop{flush: func(context.Context) {}, run: func(ctx context.Context, f spec.Fleet) error {
 		rounds.measure(f.Name, &engine.Rounds{Now: time.Now}).Start("a round").End()
 		ran <- f.Name
 		if f.Name == "acme" && faulted.CompareAndSwap(false, true) {
@@ -100,7 +100,7 @@ func TestAFleetLetGoIsNoLongerListedAsALoop(t *testing.T) {
 		}
 		<-ctx.Done()
 		return nil
-	}, func(context.Context) {}, &rounds)
+	}}, &rounds)
 	var list atomic.Pointer[[]spec.Fleet]
 	list.Store(&[]spec.Fleet{fleet("acme"), fleet("tidy")})
 	w.Fleets, w.Moved, w.Again = func() ([]spec.Fleet, error) { return *list.Load(), nil }, moved, time.Millisecond
@@ -139,13 +139,13 @@ func TestAFleetLetGoIsNoLongerListedAsALoop(t *testing.T) {
 	}
 }
 
-// The program with the switch on stops by itself, with code 0, once its
+// The program stops by itself, with code 0, once its
 // fleet's loop has made its round and nothing needs it: no agent, no session
 // and no caller. Its loop calls its own door for as long as it runs, and is no
 // caller whatever the program's file is named: this one's is "binary". What it
 // leaves says why it stopped.
 //
-// What it costs when this fails: with the switch on, the Engine waits for
+// What it costs when this fails: the Engine waits for
 // ever for a first round that no loop tells it of, or takes its own loop for a
 // command that is connected, and never stops by itself.
 func TestTheEngineWithItsLoopsInsideStopsByItself(t *testing.T) {
@@ -170,7 +170,7 @@ func TestTheEngineWithItsLoopsInsideStopsByItself(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	p, err := b.Env(loopsInsideEnv(t, home)...).Start(ctx)
+	p, err := b.Start(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

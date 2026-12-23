@@ -31,9 +31,8 @@ func TestNoRowIsWrittenForAStepThatWasLeft(t *testing.T) {
 		"Ledger", "LedgerAfter", "LedgerPicked", "Log", "MachineEventSums", "NoteWithin", "OpenNotices", "OwnRun", "Pending", "Projects", "Queued", "Reading", "Report",
 		"RoomHeld", "StartedConfig", "Up", "Usage", "Waits"}
 	owed := []string{
-		"ReleaseRoom",      // the place a start claimed, let go also once its step was left
-		"Done",             // the answer to a Command, of the loop that asked for it
-		"TellWorkerMemory", // the process's own
+		"ReleaseRoom", // the place a start claimed, let go also once its step was left
+		"Done",        // the answer to a Command, of the loop that asked for it
 	}
 	checked := []string{"PutHolds", "PutGiven"} // refuse zero values themselves, so called below
 	var writes []string

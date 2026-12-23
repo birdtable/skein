@@ -116,7 +116,7 @@ func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
 	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")).Env(placedPairs(home)...), home
+		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")).Env(placedPairs(t, home)...), home
 }
 
 // The Engine alone chooses its socket's folder, from its own environment,
@@ -136,7 +136,7 @@ func TestAClientWithAnotherTempFolderReachesTheEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp).Env(placedPairs(home)...)
+		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp).Env(placedPairs(t, home)...)
 	p, addr := listening(t, b)
 	resolved, err := filepath.EvalSymlinks(tmp) // the door answers with its folder's real path
 	if err != nil {

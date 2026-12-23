@@ -113,7 +113,7 @@ func (x *exits) look(ctx context.Context, project string) { x.lookAfter(ctx, pro
 // unsent is taken in first, so a session resumed in a new process while the
 // engine was down is not ended by its old one.
 func (x *exits) lookAfter(ctx context.Context, project string, gone spec.ProcExit) {
-	ctx = door.WithAsker(ctx, door.WorkerAsker) // the engine's own work keeps no database open
+	ctx = door.WithAsker(ctx, door.OwnWork) // the engine's own work keeps no database open
 	x.fl.TakeIn(ctx, project)
 	bs, end, err := x.bindings(ctx, project)
 	if err != nil {

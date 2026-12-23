@@ -28,10 +28,6 @@ type Program struct {
 	Getenv func(key string) string
 	// Hook is whether this run answers a runtime's hook, asked at each use.
 	Hook func() bool
-	// Loops is a program that runs fleets' loops in its own process beside
-	// other work, so nothing wired may end it: a hung round ends its fleet's
-	// loop alone (plan.RoundWatchdog), and no round is profiled.
-	Loops bool
 }
 
 // recorder records every wrapped adapter's calls. wire_event.go gives it
@@ -55,7 +51,6 @@ func Commands(p Program) {
 		wireClaudebg,
 		wireClirun,
 		wireCswap,
-		wireDaylog,
 		wireDerived,
 		wireDirs,
 		wireDisk,

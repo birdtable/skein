@@ -23,7 +23,6 @@ func withoutJSON() []string {
 		"engine restart",
 		"engine start",
 		"engine stop",
-		"engine worker",
 		"export",
 		"hook",
 		"hook claude",

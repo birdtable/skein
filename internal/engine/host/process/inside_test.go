@@ -25,7 +25,7 @@ func TestTheRowsAreHandedOverBeforeALoopInsideRuns(t *testing.T) {
 	addr, stop := engine(t, Config{
 		HandRows: func(of func(context.Context, string, bool) (door.Rows, error)) { hands++; rows = of },
 		Workers: spec.Workers{
-			Inside: func(ctx context.Context, _ spec.Fleet) error {
+			Loop: func(ctx context.Context, _ spec.Fleet) error {
 				if rows == nil {
 					looped <- errors.New("no rows were handed over before the loop ran")
 				} else {
@@ -68,7 +68,7 @@ func TestAnActLeftAtTheStopOpensNoDatabaseAgain(t *testing.T) {
 		Databases: dbs,
 		HandRows:  func(of func(context.Context, string, bool) (door.Rows, error)) { rows = of },
 		Workers: spec.Workers{
-			Inside: func(ctx context.Context, f spec.Fleet) error {
+			Loop: func(ctx context.Context, f spec.Fleet) error {
 				return step.Act(ctx, func(ctx context.Context) error {
 					close(acting)
 					<-on

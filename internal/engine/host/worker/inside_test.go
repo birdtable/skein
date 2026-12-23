@@ -22,7 +22,7 @@ import (
 // each with its name in WHO and its crash log beside its roster.
 func insides(s *said, loop func(context.Context, spec.Fleet) error, fleets ...spec.Fleet) spec.Workers {
 	return spec.Workers{
-		Inside: loop,
+		Loop:   loop,
 		Env:    func(f spec.Fleet) []string { return []string{"WHO=" + f.Name} },
 		Log:    func(f spec.Fleet) (string, error) { return filepath.Join(filepath.Dir(f.File), "crash.log"), nil },
 		Fleets: func() ([]spec.Fleet, error) { return fleets, nil },
@@ -130,7 +130,7 @@ func TestALoopInsideWithAStuckActHoldsItsFleetAlone(t *testing.T) {
 	w.Grace, w.Keeping = 20*time.Millisecond, &spec.KeepingBook{}
 	held := func() bool {
 		all := w.Keeping.All()
-		return len(all) > 0 && all[0].Fleet == "a" && all[0].State == spec.KeepingHeld
+		return len(all) > 0 && all[0].Fleet == "a" && all[0].State == spec.KeepingHeld && all[0].Acting
 	}
 	stop := inBackground(t, w)
 	until(t, s, nil, "a held", func() bool { return s.has("a has no worker until") && held() })

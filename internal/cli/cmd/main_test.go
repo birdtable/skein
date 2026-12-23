@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/account"
-	"github.com/birdtable/skein/internal/adapters/daylog"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/launcher/superset"
@@ -72,7 +71,6 @@ func TestMain(m *testing.M) {
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})
 	spec.RegisterProcesses(&noClaudeRunning{})                                    // and the process table (wire_proc.go), with no claude in its command lines
-	WatchLog = daylog.Streams                                                     // and the watch's day log (wire_daylog.go)
 	AccountsAt = func(dir string, homes func() []spec.ConfigHome) spec.Accounts { // and the guard's port (wire_cswap.go)
 		return &account.Port{Src: account.Cswap{Dir: dir}, Homes: homes}
 	}

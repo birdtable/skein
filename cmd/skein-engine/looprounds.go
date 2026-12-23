@@ -1,9 +1,8 @@
 package main
 
 // The rounds of each fleet's loop that runs in this process, as the loop
-// measures them. A worker process tells its own at the door; these the Engine
-// lists itself, a loop beside the processes, and reads from the newest
-// whether the fleet still needs it (process.Config.LastRound).
+// measures them: the Engine lists them, a loop beside the processes, and reads
+// from the newest whether the fleet still needs it (process.Config.LastRound).
 
 import (
 	"maps"

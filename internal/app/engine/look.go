@@ -89,11 +89,6 @@ type Looked struct {
 	// machine.toml's [engine] audit_read, said as SafetyRound is. What the
 	// audits found is each worker's, in Processes.
 	AuditRead string `json:"audit_read,omitempty"`
-	// Worker is each setting of a fleet's worker that machine.toml's [engine]
-	// holds (its Go memory limit, its collector percent, its profile
-	// folder), each with its value and where it came from; empty where
-	// machine.toml was not read.
-	Worker []string `json:"worker,omitempty"`
 	// HTTPHook is how machine.toml's [engine] http_hook stands, in words
 	// (app/httphook), "" where it was not asked.
 	HTTPHook string `json:"http_hook,omitempty"`
@@ -187,12 +182,6 @@ func (o Looked) Lines() []string {
 			if p.Audit != nil {
 				ls = append(ls, fmt.Sprintf("  %-8s %s", p.Fleet, auditWords(*p.Audit)))
 			}
-		}
-	}
-	if len(o.Worker) > 0 {
-		ls = append(ls, "Worker settings")
-		for _, w := range o.Worker {
-			ls = append(ls, "  "+w)
 		}
 	}
 	if o.HTTPHook != "" {
@@ -293,6 +282,8 @@ func (o Looked) jobWords(j spec.JobState) string {
 // fleetWords says k in the block's words.
 func (o Looked) fleetWords(k spec.Keeping) string {
 	switch {
+	case k.State == spec.KeepingHeld && k.Acting:
+		return fmt.Sprintf("stopped keeping at %s: something its last loop began still runs, and it starts again by itself once that ends", k.Since.Local().Format("15:04"))
 	case k.State == spec.KeepingHeld:
 		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log); %s starts it again", k.Since.Local().Format("15:04"), k.Ends, names.Expand(names.Tool+" {up} --apply --watch"))
 	case k.LastRound == nil:

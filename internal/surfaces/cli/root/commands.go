@@ -1303,14 +1303,7 @@ func engineCmd() *cobra.Command {
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineLog(run.Context(), d) })
 		},
 	})
-	var w cmd.EngineWorkerOptions
-	worker := engineVerb(names.Worker, "Run one fleet's rounds, as the Engine runs them in a process of their own", "Apply each round's plan: the Engine starts its workers with it", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineWorker(ctx, d, w) })
-	worker.PreRunE = personsOnly("the fleet's worker was not run")
-	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
-	worker.Flags().StringVar(&w.RestedAt, "rested-at", "", "When the Engine stopped by itself: the first round waits until something has moved since")
-	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
-	c.AddCommand(worker)
-	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. It
+	c.Long = names.Expand(`The Engine runs every fleet handed to it, a loop each. It
 runs at login, and again if it dies; with no command this prints its state, since
 when it runs and what it keeps of each fleet, and these start, stop and restart it
 by hand and read its log.

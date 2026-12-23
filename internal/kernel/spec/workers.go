@@ -48,21 +48,17 @@ type FleetList interface {
 }
 
 // Workers is what the Engine runs its workers with: one per fleet Fleets
-// lists, each a process of its own unless Inside is set, so a fault in one
-// ends no other.
+// lists, each a loop in the Engine's own process, so placed that a fault in
+// one ends no other.
 type Workers struct {
-	// Program is the worker's program, by its full path, and Args what it
-	// runs a fleet with. Env is a fleet's worker's whole environment.
-	Program string
-	Args    func(Fleet) []string
-	Env     func(Fleet) []string
-	// Inside, when not nil, is a fleet's worker in this process, run in
-	// Program's place until its context ends, which carries the fleet's Env
-	// and its roster's folder: a step (kernel/step), so a panic in it is how
-	// that fleet's worker ended and no other's. nil runs Program.
-	Inside func(ctx context.Context, f Fleet) error
-	// Log, when not nil, is the file a run's stdout and stderr are appended
-	// to, its folder made, opened for each run and closed after it.
+	// Loop is a fleet's worker, run until its context ends, which carries
+	// the fleet's Env, its whole environment, and its roster's folder: a step
+	// (kernel/step), so a panic in it is how that fleet's worker ended and no
+	// other's. nil runs no worker.
+	Loop func(ctx context.Context, f Fleet) error
+	Env  func(Fleet) []string
+	// Log, when not nil, is the file a run's panic is written to with its
+	// stack, its folder made, opened for each run and closed after it.
 	Log func(Fleet) (string, error)
 	// Fleets is the list, read again each time Moved tells, and after Every
 	// whatever was told, for a move that was not. A nil Moved tells nothing.
@@ -86,7 +82,7 @@ type Workers struct {
 	Say func(format string, a ...any)
 	// Keeping, when not nil, is told each listed fleet's keeping state.
 	Keeping *KeepingBook
-	// Ended, when not nil, is told each time a fleet's worker process
+	// Ended, when not nil, is told each time a fleet's worker
 	// returned, and how, before any run again: the Commands it took and did
 	// not answer are answered for it.
 	Ended func(f Fleet, why string)

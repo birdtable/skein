@@ -1,10 +1,9 @@
 // Package daylog is a day log: a file that starts anew at local
 // midnight and keeps a count of days, written through timberjack, this
-// package being its one importer in skein. The watch's keeps seven:
-// cmd/skein hands Streams to the Engine's worker, which takes it with
-// --log, and the Engine runs one worker for a fleet, so the file has one
-// writer, as timberjack asks. skein-engine's own keeps [engine] log_keep,
-// through StreamsKeeping, in the one Engine a user runs.
+// package being its one importer in skein. skein-engine writes both of
+// skein's: its own, its streams, which keeps [engine] log_keep, and each
+// fleet's, its loop's lines, which keeps seven. One Engine runs for a user, so
+// each file has one writer, as timberjack asks.
 package daylog
 
 import (
@@ -35,19 +34,15 @@ func Logger(path string, keep int) *timberjack.Logger {
 	}
 }
 
-// Streams sends what this process prints through os.Stdout and os.Stderr to
-// the day log at path, each line led by its time in UTC (clock.Stamp), until
-// the func it returns runs, which puts the streams back, writes what is left
-// and closes the log. "" changes nothing.
+// StreamsKeeping sends what this process prints through os.Stdout and
+// os.Stderr to the day log at path, which keeps keep files, each line led by
+// its time in UTC (clock.Stamp), until the func it returns runs, which puts the
+// streams back, writes what is left and closes the log. "" changes nothing. It
+// makes the log's folder, to this account alone, where it is missing.
 // A panic's trace goes to fd 2 itself, which the login service keeps in its
 // own file. It fails open (R9): with no pipe the streams stay as they are,
 // and a chunk the log refuses goes to the stderr the process started with,
 // so nothing printed is lost and no writer waits on a full pipe.
-func Streams(path string) func() { return StreamsKeeping(path, Kept) }
-
-// StreamsKeeping is Streams with a day log that keeps keep files, as the
-// Engine's does, its count read from machine.toml. It makes the log's
-// folder, to this account alone, where it is missing.
 func StreamsKeeping(path string, keep int) func() {
 	if path == "" {
 		return func() {}
