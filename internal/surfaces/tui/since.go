@@ -96,8 +96,12 @@ func (m *Model) sinceRows(f Fleet) []widgets.PanelRow {
 		return nil
 	}
 	if s.NotOwned {
+		in := ""
+		if f.Dir != "" {
+			in = " in " + f.Dir
+		}
 		return m.wrap("What happened since you last looked isn't kept: skein isn't looking after this fleet. Run "+
-			names.Tool+" "+names.Up+" in "+f.Dir+".", true)
+			names.Tool+" "+names.Up+in+".", true)
 	}
 	if s.Why != "" {
 		return m.wrap("What happened since you last looked is unread: "+s.Why, true)

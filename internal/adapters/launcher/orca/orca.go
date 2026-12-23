@@ -233,7 +233,7 @@ func mainClone(dir string) string {
 	} else if fi.IsDir() {
 		return dir
 	}
-	b, err := os.ReadFile(dot)
+	b, err := os.ReadFile(dot) //nolint:gosec // the agent's folder, named by the caller
 	if err != nil {
 		return ""
 	}
