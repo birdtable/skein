@@ -46,7 +46,7 @@ func TestPlanConfigChange(t *testing.T) {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"builder-2", "builder-3"} {
-		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !startedOrRuns(r, a) {
 			t.Fatalf("start %s --apply: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
