@@ -9,6 +9,37 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.6.4 (23 December 2026)
+
+`skein engine restart` no longer gives up on an old Engine that is slow to end, a big fleet's rounds leave the machine time between them, and `skein engine profile` shows what a busy Engine is doing.
+
+Install `skein` and `skein-engine` together, then run `skein engine restart`. If that first restart says the old Engine is still ending, that one is the older version, without the new limit: run `skein engine` until it no longer shows, then `skein engine start` if the new one has not started by itself.
+
+Coming from 0.5 or older, read "Before you update" in [v0.6.0's notes](https://github.com/birdtable/skein/blob/v0.6.4/.changes/v0.6.0.md) first: commands have new names, a command acts when you type it, and you need a backup made with the version you have.
+
+- Under WSL, `skein doctor` asks the system what holds the state folder and each clone, and no longer goes by a path under `/mnt`. It finds a Windows drive mounted anywhere, and a network share, and it leaves a Linux disk mounted under `/mnt` alone. Under WSL 1, where the system's answer can't be placed, it says that it could not tell.
+- `skein doctor` under WSL asks whether systemd runs instead of reading `/etc/wsl.conf`, so it no longer calls systemd on before you have restarted WSL. It also says when systemd runs but not for your account, and what to do then.
+- Fixed: when the Engine took a fleet over, it sent a "red run under load" note for every such run of the last two hours. Each agent and its lead now get one note with the count, the time span and the latest run, and only for runs of the last 15 minutes that ended after the fleet's loop began.
+- An agent you rename with `skein agent rename` starts with the NOW line it left off at. Its brief said there was none, since the line stands in the run log under the old name. An agent renamed before this version gets it from its next rename on.
+- A command sent right after the Engine starts is held until the fleet's loop first asks for one. It was refused with "the Engine runs no loop for that fleet" while the loop was starting. A loop that still has not asked 75 seconds after the Engine took its fleet is refused as never having asked.
+- Fixed: a job that failed while the machine was loaded was called "load-suspect", and its agent told to rerun it alone, whatever had failed, a plain compile error included. That is now said only of a run that timed out or was killed (exit 124 or 137).
+- `skein fleet check` warns of a `[lanes]` entry that names an agent the roster lacks, names one twice or joins fewer than two agents. Such a lane loaded with no word and joined nobody.
+- `skein doctor` warns of an agent whose scratch and tmp hold more than `scratch_warn_bytes` or `scratch_warn_files` under `[guards]` in machine.toml, 2 GiB or 200,000 files and folders unless set. The two keys were read and did nothing. `skein fleet check` warns of a limit below 1.
+- An agent at its prompt while its own `skein job` holds or waits for a slot is not idle: `idle_timeout` no longer stands it down, and no waiting start pauses it. Its idle time counts from when its last job let its slot go.
+- A lead can take back any note an agent sent to one under it: `skein agent send NAME --withdraw ID` was its sender's or a person's alone. `--withdraw all` takes back every one you may, and neither wakes the agent. A note a person sent stays a person's to take back.
+- A pause the Engine refuses says why in your terminal, as an agent back at work or a fleet's turn held too long; it could say only "it ended refused".
+- A commit or pull request line refused as unreadable for a here-document inside a substitution now says to use `git commit -F -` or `gh pr create --body-file -`.
+- `skein doctor` says how many GitHub calls the machine's agents made in the last hour: REST, GraphQL, and how many of them made something (a comment, an issue, a pull request), which GitHub limits apart.
+- What agents make on GitHub (comments, issues, pull requests, reviews) is spaced a second apart across every fleet on the machine and stops at 500 an hour, GitHub's own figures for one login, with a line that says when the next one goes through.
+- An agent's comment, review, issue or pull request that GitHub refuses for its limit is sent again once, a minute later, in the same `gh` call. Refused again, the call fails and says when to send it after.
+- The Engine reads a long history of events with less work: the rows of an earlier page are left out as the table is scanned, and a row's data is no longer encoded a second time to learn its size.
+- A big fleet's rounds no longer run back to back. After a round that took long the Engine waits
+  twice as long as it took, thirty seconds at the most, and the turns that ended meanwhile are read
+  in one round. A command, a message kept for an agent and the end of a stand-down don't wait for
+  it. A round that is quick is followed after five seconds, as before. `skein engine` says how long
+  each fleet's loop waits (`round_gap_s` in `--json`).
+- `skein engine profile` has the running Engine write what it spends its CPU on over 30 seconds, and what it allocates, to files in skein's state folder, with no restart. It prints the folder and the commands that read the files. An agent may ask too, and a second ask while one is written is refused with the reason. The files hold function names, sizes, counts and times, and no rule, prompt, message, config text or credential.
+- An Engine told to end is gone within 40 seconds. Something it waited for could hold it for minutes, and `skein engine restart` then gave up while the old Engine was still ending. Past the limit it says in its log what it still waited for, and ends. A restart that finds the old Engine still ending now says so, and which command shows it.
 ## v0.6.3 (23 December 2026)
 
 skein finds its fleet from any folder inside it, `--json` works on every command, and a mistake in any config file is told one way: the file, the line, the key and what was expected.

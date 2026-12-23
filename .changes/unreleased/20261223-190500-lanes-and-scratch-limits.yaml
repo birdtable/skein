@@ -1,4 +1,0 @@
-body: |-
-  - `skein fleet check` warns of a `[lanes]` entry that names an agent the roster lacks, names one twice or joins fewer than two agents. Such a lane loaded with no word and joined nobody.
-  - `skein doctor` warns of an agent whose scratch and tmp hold more than `scratch_warn_bytes` or `scratch_warn_files` under `[guards]` in machine.toml, 2 GiB or 200,000 files and folders unless set. The two keys were read and did nothing. `skein fleet check` warns of a limit below 1.
-time: 2026-12-23T19:05:00Z

@@ -1,3 +1,0 @@
-body: |-
-  - `skein engine profile` has the running Engine write what it spends its CPU on over 30 seconds, and what it allocates, to files in skein's state folder, with no restart. It prints the folder and the commands that read the files. An agent may ask too, and a second ask while one is written is refused with the reason. The files hold function names, sizes, counts and times, and no rule, prompt, message, config text or credential.
-time: 2026-12-23T21:08:00.000000Z

@@ -1,3 +1,0 @@
-body: |-
-  - An agent's comment, review, issue or pull request that GitHub refuses for its limit is sent again once, a minute later, in the same `gh` call. Refused again, the call fails and says when to send it after.
-time: 2026-12-23T20:45:00Z

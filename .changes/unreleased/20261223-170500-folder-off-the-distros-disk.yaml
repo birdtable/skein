@@ -1,3 +1,0 @@
-body: |-
-  - Under WSL, `skein doctor` asks the system what holds the state folder and each clone, and no longer goes by a path under `/mnt`. It finds a Windows drive mounted anywhere, and a network share, and it leaves a Linux disk mounted under `/mnt` alone. Under WSL 1, where the system's answer can't be placed, it says that it could not tell.
-time: 2026-12-23T17:05:00Z

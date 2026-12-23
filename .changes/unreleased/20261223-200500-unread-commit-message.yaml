@@ -1,3 +1,0 @@
-body: |-
-  - A commit or pull request line refused as unreadable for a here-document inside a substitution now says to use `git commit -F -` or `gh pr create --body-file -`.
-time: 2026-12-23T20:05:00Z

@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: a job that failed while the machine was loaded was called "load-suspect", and its agent told to rerun it alone, whatever had failed, a plain compile error included. That is now said only of a run that timed out or was killed (exit 124 or 137).
-time: 2026-12-23T18:45:00.000000Z

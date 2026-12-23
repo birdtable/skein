@@ -1,3 +1,0 @@
-body: |-
-  - A command sent right after the Engine starts is held until the fleet's loop first asks for one. It was refused with "the Engine runs no loop for that fleet" while the loop was starting. A loop that still has not asked 75 seconds after the Engine took its fleet is refused as never having asked.
-time: 2026-12-23T18:45:00Z

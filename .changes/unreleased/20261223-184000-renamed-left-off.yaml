@@ -1,3 +1,0 @@
-body: |-
-  - An agent you rename with `skein agent rename` starts with the NOW line it left off at. Its brief said there was none, since the line stands in the run log under the old name. An agent renamed before this version gets it from its next rename on.
-time: 2026-12-23T18:40:00Z
