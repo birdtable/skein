@@ -229,9 +229,8 @@ func (r reader) gap(before []string) []string {
 func (r reader) within(now, gap []string) []string {
 	at := 1
 	if !r.words {
-		if i := slices.Index(now[1:], " "); i >= 0 {
-			at = i + 1
-		} else {
+		at = 1 + slices.Index(now[1:], " ")
+		if at == 0 {
 			return now
 		}
 	}
