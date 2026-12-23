@@ -40,7 +40,7 @@ func (fl *crew) readAndPut(ctx context.Context) {
 		fl.read(ctx)
 		return
 	}
-	project := fl.Roster.Project
+	project, from := fl.Roster.Project, time.Now()
 	putReading(ctx, fl, readings.Building(project))
 	fl.read(ctx)
 	at := fl.Now()
@@ -49,5 +49,15 @@ func (fl *crew) readAndPut(ctx context.Context) {
 		putReading(ctx, fl, readings.Failed(project, "the round's world was not read whole: "+fl.NotWhole(fl.Mark)))
 		return
 	}
-	putReading(ctx, fl, readings.Whole(project, at, fl.report, world))
+	fl.putWhole(ctx, readings.Whole(project, at, fl.report, world), from)
+}
+
+// putWhole is putReading of m, what fl's round read from from on, with the
+// turns begun since (begunTurns).
+func (fl *crew) putWhole(ctx context.Context, m spec.EngineReadingPut, from time.Time) {
+	if fl.turns == nil {
+		putReading(ctx, fl, m)
+		return
+	}
+	fl.turns.whole(m, from, fl.readNow)
 }

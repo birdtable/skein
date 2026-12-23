@@ -48,7 +48,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// one timer for each rule on a clock and each agent, set again by every
 	// round, so by the first from the record (fleetwatch_timers.go)
 	clocks := newClocks(ctx, fl)
-	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, clocks.heard), clocks.timers.Trigger, plan.Moves(watchPoll(), printed.Load)}
+	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, clocks.heard), clocks.timers.Trigger, clocks.turns.Trigger, plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := roster.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
@@ -269,6 +269,7 @@ func reread(ctx context.Context, fl *crew) *crew {
 		return fl
 	}
 	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark, nfl.Lived = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark, fl.Lived
+	nfl.turns = fl.turns
 	nfl.roundLines()
 	return nfl
 }

@@ -74,6 +74,9 @@ type crew struct {
 	turn *heldTurn
 	// of is the agents the round read, none where it read the whole fleet.
 	of []string
+	// turns are the turns begun since the rounds read their agents, which
+	// the readings they put say; nil outside a worker.
+	turns *begunTurns
 	// phaseAhead is plan's and up's fresh phase read, begun before the
 	// fleet's read (aheadPhase); nil until then.
 	phaseAhead *lifecycle.PhaseAhead

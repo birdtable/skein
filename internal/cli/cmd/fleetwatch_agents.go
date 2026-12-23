@@ -9,6 +9,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/readings"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -33,6 +34,7 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	if len(names) == 0 || was.ReadAt.IsZero() {
 		return nil, p, nil, false
 	}
+	from := time.Now()
 	next := reread(ctx, was)
 	next.takeLedger()
 	if fl, p, ok = planNamed(ctx, was, next, names, nil); !ok {
@@ -60,7 +62,7 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	p.Warnings = append(p.Warnings, fl.renamedDenies()...)
 	planStep("notes", func() { p.Notes = append(fl.runtimeNotes(), fl.hooksNote()...) })
 	p.Warnings = append(p.Warnings, ownPluginStarts(fl.Dirs, p)...)
-	fl.keepReading(ctx)
+	fl.keepReading(ctx, from)
 	return fl, p, release, true
 }
 
@@ -121,11 +123,11 @@ func movers(mark plan.Mark, now ledger.Taken) ([]string, bool) {
 
 // keepReading keeps what fl read of some agents for the commands between
 // rounds and for the Engine, as readAndPut does a whole read's, dated by
-// its oldest reading: the last whole one.
-func (fl *crew) keepReading(ctx context.Context) {
+// its oldest reading: the last whole one. from is when this round's began.
+func (fl *crew) keepReading(ctx context.Context, from time.Time) {
 	fl.KeepRead()
 	if world, ok := fl.Snapshot(fl.ReadAt, fl.Mark); ok {
-		putReading(ctx, fl, readings.Whole(fl.Roster.Project, fl.ReadAt, fl.report, world))
+		fl.putWhole(ctx, readings.Whole(fl.Roster.Project, fl.ReadAt, fl.report, world), from)
 	}
 }
 

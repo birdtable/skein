@@ -63,7 +63,10 @@ func (k *fleetReading) outdated() bool {
 }
 
 // put is m taken in: a build begun leaves the reading as it was, rebuilding;
-// a failed one leaves it as it was, saying why; a whole one replaces it.
+// a failed one leaves it as it was, saying why; a whole one replaces it. One
+// of the time held already is that reading worded again (an agent's turn
+// began, or a round read some of its agents): what it holds is no newer, and
+// a build under way still is.
 func (h *readings) put(m spec.EngineReadingPut) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -73,6 +76,8 @@ func (h *readings) put(m spec.EngineReadingPut) {
 		k.rebuilding, k.begun = true, h.now()
 	case m.Failed != "":
 		k.rebuilding, k.failed = false, m.Failed
+	case k.report != nil && m.Report != nil && m.At.Equal(k.at):
+		k.report, k.world = m.Report, m.World
 	default:
 		since := m.At // a whole read's time is its end, and it began when its build did
 		if k.rebuilding && k.begun.Before(since) {
