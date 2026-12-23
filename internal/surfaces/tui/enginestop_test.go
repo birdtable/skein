@@ -58,7 +58,7 @@ func TestStoppingTheEngineAsksByTypingTheCount(t *testing.T) {
 	t.Parallel()
 	h := &recordingHand{can: Pausable{N: 6}, dids: []Did{{OK: true, Says: "the Engine is stopped until skein engine start"}}}
 	m, s := stopModel(t, h, openWorld(4, 2))
-	has(t, m.View(), "▌› Stop             not while agents run: 6 do", "↵  stop")
+	has(t, m.View(), "▌› Stop             6 agents run: pauses them first", "↵  stop")
 	f := uitest.Run(s, 80, 24, "enter").Frame
 	uitest.Golden(t, "engine-stop-80", f)
 	has(t, f, "4 in acme and 2 in shop.", "▌› Keep it running", "Stop the Engine and its 6 agents …", "6 running", "↵  keep")

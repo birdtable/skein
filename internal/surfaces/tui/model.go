@@ -138,6 +138,9 @@ func (m *Model) see(w World) {
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen, m.engine.of = w, true, ""
 	m.dropRunning()
+	m.dropFailed()
+	m.seeLoop()
+	m.ranAnyway()
 	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
 	case !m.placed:
 		m.sel, m.placed = 0, w.Counted

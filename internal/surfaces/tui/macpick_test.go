@@ -137,6 +137,7 @@ func TestStartAtLoginRunsEnableOrDisable(t *testing.T) {
 	}{
 		{false, Did{OK: true, Says: "start at login is on"}, "engine enable", "Start at login is on"},
 		{true, Did{Says: "no session"}, "engine disable", "Start at login didn't change: no session"},
+		{false, Did{Says: "start at login was not changed: no login service"}, "engine enable", "Start at login didn't change: no login service"},
 	} {
 		h := &recordingHand{dids: []Did{c.did}}
 		page := &MacPage{Edge: "running", Lines: []MacLine{{Start: true}, {Text: "Start at login   set", Login: true, On: c.on}}}

@@ -19,6 +19,9 @@ func (w World) restRows(f Fleet) []widgets.PanelRow {
 		return nil
 	}
 	queued := f.Queued - f.Blocked
+	for _, l := range f.Waits {
+		queued -= l.N
+	}
 	starts := "starts by itself, nothing for you to do"
 	if queued > 1 {
 		starts = "start by themselves, nothing for you to do"
@@ -43,10 +46,19 @@ func (w World) restRows(f Fleet) []widgets.PanelRow {
 	if f.Off > 1 {
 		asked = "start only when you ask"
 	}
-	states := []struct {
+	type state struct {
 		n        int
 		word, do string
-	}{{f.Down, wordDown, again}, {queued, wordQueued, starts}, {f.Off, wordOff, asked}}
+	}
+	states := []state{{f.Down, wordDown, again}, {queued, wordQueued, starts}}
+	for _, l := range f.Waits {
+		wait := "waits"
+		if l.N > 1 {
+			wait = "wait"
+		}
+		states = append(states, state{l.N, wordQueued, wait + " for " + l.Lead + ", which is " + l.How + ": start " + l.Lead})
+	}
+	states = append(states, state{f.Off, wordOff, asked})
 	width := 0
 	for _, s := range states {
 		if s.n > 0 {

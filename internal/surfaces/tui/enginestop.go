@@ -142,7 +142,10 @@ func (m *Model) stopWords() string {
 	case m.world.openUnread() != "":
 		says = "not while what runs is unread"
 	case n > 0:
-		says = "not while agents run: " + strconv.Itoa(n) + " " + doVerb(n)
+		says = "1 agent runs: pauses it first"
+		if n > 1 {
+			says = strconv.Itoa(n) + " agents run: pauses them first"
+		}
 	}
 	if m.hand == nil {
 		says += " · " + names.Tool + " " + names.EngineStop

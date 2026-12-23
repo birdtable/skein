@@ -35,6 +35,17 @@ func HoldNote(h Stop, name string) string {
 	return StoppedWords(h, name)
 }
 
+// RoomFor is the agent a round parked h's agent to make room for, as the
+// round's reason names it (room.go): "" where it was held for anything else.
+func RoomFor(h Stop) string {
+	why, made := strings.CutPrefix(h.For, "made room: ")
+	why, _, waits := strings.Cut(why, " waits on ")
+	if at := strings.LastIndex(why, " and "); made && waits && at >= 0 {
+		return why[at+len(" and "):]
+	}
+	return ""
+}
+
 // StoppedWords is name held down by the person's stop h: nothing wakes it,
 // a note included, until a start.
 func StoppedWords(h Stop, name string) string {

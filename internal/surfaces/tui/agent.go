@@ -35,7 +35,8 @@ const (
 // reports to. Holds is the dialog it is held at. Question is the question skein
 // kept for a person, still open, Ask the key its answer names, and QuestionWhy
 // why that was not read. Stalled is what of its has stalled, and Needs what else
-// of it needs a person: a start held at a limit, a stand-down it refused. In is the
+// of it needs a person: a start held at a limit, a stand-down it refused. RoomFor is
+// "" where it was not paused for room, or that was not read. In is the
 // launcher that holds its session, Back the keys that come back from there,
 // "" where it opens in a window of its own, and NoWay why skein can't take a
 // person in. A part nil or "" was not read.
@@ -49,6 +50,7 @@ type AgentRead struct {
 	Asked                    *time.Time
 	QuestionWhy              string
 	Stalled, Needs           string
+	RoomFor                  string // the agent it was paused to make room for
 	Up                       *time.Time
 	Context                  *int // how full its context is, in percent
 	Account                  string
@@ -188,7 +190,7 @@ func (m *Model) agentRows() []agentRow {
 	case r.Status == StatusUnread:
 		return []agentRow{log}
 	case r.Status != StatusRunning:
-		return []agentRow{{actStart, "Start it …", "shows what it would meet", VerbStart}, log}
+		return []agentRow{{actStart, "Start it …", "at once, or shows what holds it", VerbStart}, log}
 	case r.Wait == WaitDialog:
 		enter.label, enter.verb = "Answer in its session", VerbAnswer
 		return []agentRow{enter}
@@ -280,6 +282,9 @@ func (m *Model) agentPanel(n int) []widgets.PanelRow {
 		out = append(out, m.wrap(l, false)...)
 	}
 	out = append(append(out, widgets.PanelRow{}), m.actRows()...)
+	if words := m.toldWords(); len(words) > 0 && m.onRun() {
+		out = append(append(out, widgets.PanelRow{}), m.wrap(strings.Join(words, " "), false)...)
+	}
 	if told := m.deedRows(); len(told) > 0 {
 		out = append(append(out, widgets.PanelRow{}), told...)
 	}
@@ -333,6 +338,9 @@ func (r AgentRead) words() []string {
 	}
 	if r.Needs != "" {
 		out = append(out, r.Needs)
+	}
+	if r.RoomFor != "" {
+		out = append(out, "Paused to make room for "+r.RoomFor+".")
 	}
 	if r.Question != "" {
 		out = append(out, "asks: “"+r.Question+"”"+ago(r.Asked))

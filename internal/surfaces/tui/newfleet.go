@@ -336,7 +336,13 @@ const (
 )
 
 // sentence is a reason as a line of its own: a capital first, a full stop last.
-func sentence(s string) string { return strings.ToUpper(s[:1]) + strings.TrimSuffix(s[1:], ".") + "." }
+func sentence(s string) string {
+	s = strings.TrimSuffix(s, ".") + "."
+	if strings.HasPrefix(s, names.Tool+" ") { // a command is typed as it is
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
 
 // newFleetTyped is the command that does what the step on show does, "" where
 // the folder is not the one the app was opened in, since skein init writes

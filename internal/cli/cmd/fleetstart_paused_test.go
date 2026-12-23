@@ -111,6 +111,44 @@ func TestTheAppKnowsWhereAStartStartsNone(t *testing.T) {
 	}
 }
 
+// A lead a person paused or stopped is named with the queued agents behind it.
+// One skein put away, one that runs, and a queued agent a guard holds are not:
+// those start by themselves, or are with what needs a person.
+//
+// What it costs when this fails: the app says an agent starts by itself while
+// it waits for a lead nobody starts, or sends a person to a lead that needs
+// nothing.
+func TestTheAppNamesTheLeadThatKeepsAgentsQueued(t *testing.T) {
+	t.Parallel()
+	agents := func(lead contract.State) []api.Agent {
+		return []api.Agent{
+			{Name: "lead", Kind: declaredKind, ReportsTo: "operator", State: string(lead)},
+			{Name: "builder", Kind: declaredKind, ReportsTo: "lead", State: string(contract.Queued)},
+			{Name: "tester", Kind: declaredKind, ReportsTo: "lead", State: string(contract.Queued)},
+		}
+	}
+	guard := []api.NeedsYou{{Project: "acme", Agent: "tester", Kind: string(contract.NeedGuard)}}
+	for name, c := range map[string]struct {
+		lead  contract.State
+		hold  map[string]plan.Stop
+		needs []api.NeedsYou
+		want  []tui.LeadOff
+	}{
+		"paused by a person":         {contract.NotStarted, map[string]plan.Stop{"lead": {By: "park", Reason: plan.Parked}}, nil, []tui.LeadOff{{Lead: "lead", How: "paused", N: 2}}},
+		"stopped by a person":        {contract.Held, map[string]plan.Stop{"lead": {By: "stop"}}, nil, []tui.LeadOff{{Lead: "lead", How: "stopped", N: 2}}},
+		"one held by a guard":        {contract.Held, map[string]plan.Stop{"lead": {By: "stop"}}, guard, []tui.LeadOff{{Lead: "lead", How: "stopped", N: 1}}},
+		"paused by a round for room": {contract.NotStarted, map[string]plan.Stop{"lead": {By: plan.BySkein, Reason: plan.Parked, For: "made room: x"}}, nil, nil},
+		"asleep":                     {contract.NotStarted, map[string]plan.Stop{"lead": {By: plan.BySkein, Reason: plan.Asleep, For: plan.IdleTimeout}}, nil, nil},
+		"paused by an Engine stop":   {contract.NotStarted, map[string]plan.Stop{"lead": {By: "engine stop", Reason: plan.Parked, For: plan.EngineStop}}, nil, nil},
+		"not held":                   {contract.NotStarted, nil, nil, nil},
+		"running":                    {contract.Idle, map[string]plan.Stop{"lead": {By: "park", Reason: plan.Parked}}, nil, nil},
+	} {
+		if got := leadsOff(agents(c.lead), c.hold, c.needs, "acme"); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %+v, not %+v", name, got, c.want)
+		}
+	}
+}
+
 // After a stop of the Engine that paused its agents first, one start of the
 // fleet starts those, one on demand among them, and lets their holds go. An
 // agent paused for anything else stays, and a dry run says so and writes

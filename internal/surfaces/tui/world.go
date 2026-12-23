@@ -120,7 +120,8 @@ type Fleet struct {
 	// many times what starts them ended before skein stopped.
 	Keeps       Keeps
 	Ends        int
-	Unread      int // whose state was not read, never folded into off (R5)
+	Waits       []LeadOff // of Queued, those behind a lead only a person starts
+	Unread      int       // whose state was not read, never folded into off (R5)
 	Read        bool
 	Why, Detail string
 	// Runs is each of the Running agents, in the roster's order.
@@ -130,6 +131,13 @@ type Fleet struct {
 	// not be read: unread, never none (R5).
 	Warnings []string
 	WarnWhy  string
+}
+
+// A LeadOff is a lead a person put away, how, and how many queued agents wait
+// for it.
+type LeadOff struct {
+	Lead, How string
+	N         int
 }
 
 // An AtWork is one agent that runs: its state in the words status uses, and since

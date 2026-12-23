@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
-// The app takes each fleet's keeping state from the Engine's answer: kept,
-// stopped with how many times it ended, kept too where a stopped one starts
+// The app takes each fleet's keeping state from the Engine's answer: kept
+// or stopped, each with how many times it ended, kept too where a stopped one starts
 // again by itself, and unread for a state this skein
 // doesn't know (R5). A fleet with no state is never handed over only where the
 // Engine's list says so.
@@ -30,7 +30,7 @@ func TestTheAppReadsWhetherAFleetsQueuedAgentsStart(t *testing.T) {
 		}
 		return tui.KeepsUnread
 	})
-	for i, want := range []tui.Fleet{{Keeps: tui.KeepsStopped, Ends: 5}, {Keeps: tui.KeepsYes}, {Keeps: tui.KeepsNot}, {Keeps: tui.KeepsUnread}, {Keeps: tui.KeepsUnread}, {Keeps: tui.KeepsYes}} {
+	for i, want := range []tui.Fleet{{Keeps: tui.KeepsStopped, Ends: 5}, {Keeps: tui.KeepsYes, Ends: 2}, {Keeps: tui.KeepsNot}, {Keeps: tui.KeepsUnread}, {Keeps: tui.KeepsUnread}, {Keeps: tui.KeepsYes, Ends: 1}} {
 		if f := w.Fleets[i]; f.Keeps != want.Keeps || f.Ends != want.Ends {
 			t.Errorf("%s is read as %v after %d ends, want %v after %d", f.Name, f.Keeps, f.Ends, want.Keeps, want.Ends)
 		}
