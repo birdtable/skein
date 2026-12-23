@@ -68,7 +68,9 @@ func refusedAdd(t *testing.T, control bool, key string, set func(t *testing.T, c
 	t.Helper()
 	clone, at := cloned(t)
 	root := t.TempDir()
-	mark, program := filepath.Join(root, "mark"), filepath.Join(root, "prog.sh")
+	// spelled with slashes: git's config and sh both read a backslash as an
+	// escape
+	mark, program := filepath.ToSlash(filepath.Join(root, "mark")), filepath.ToSlash(filepath.Join(root, "prog.sh"))
 	if err := os.WriteFile(program, []byte("#!/bin/sh\necho ran >>"+mark+"\ncat\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
