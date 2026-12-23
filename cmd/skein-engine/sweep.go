@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/retain"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // sweepRule is a fleet's rule for its database's detail, read as the Engine
@@ -53,12 +52,12 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 // size limit of fleet's database, or the machine's where fleet is ""; a
 // machine with no machine.toml keeps them.
 func machineRule(d paths.Dirs, fleet string, rule *spec.SweepRule) error {
-	path, err := machine.ConfigPath(d)
+	path, err := d.MachineFile()
 	if err != nil {
 		return err
 	}
 	c, err := rostertree.ReadMachine(path)
-	if errors.Is(err, machine.ErrNoConfig) {
+	if errors.Is(err, spec.ErrNoMachineFile) {
 		return nil
 	}
 	if err != nil {

@@ -23,7 +23,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -291,7 +290,7 @@ func loadGiven(d paths.Dirs, name, file string) (*Project, error) {
 }
 
 func loadAt(d paths.Dirs, name, file string) (*Project, error) {
-	mf, err := machine.ConfigPath(d)
+	mf, err := d.MachineFile()
 	if err != nil {
 		return nil, err
 	}

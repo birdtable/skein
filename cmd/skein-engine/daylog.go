@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // dayLog sends this process's streams to the Engine's day log in skein's
@@ -41,13 +40,13 @@ func dayLog(getenv func(string) string) func() {
 // logKeep is [engine] log_keep from the machine file under d, the default
 // where there is none, and why where it could not be read.
 func logKeep(d paths.Dirs) (int, error) {
-	path, err := machine.ConfigPath(d)
+	path, err := d.MachineFile()
 	if err != nil {
 		return roster.DefaultEngineLogKeep, err
 	}
 	c, err := rostertree.ReadMachine(path)
 	switch {
-	case errors.Is(err, machine.ErrNoConfig):
+	case errors.Is(err, spec.ErrNoMachineFile):
 		return roster.DefaultEngineLogKeep, nil
 	case err != nil:
 		return roster.DefaultEngineLogKeep, fmt.Errorf("its machine file %s was not read: %w", path, err)

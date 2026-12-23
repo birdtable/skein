@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // restAfter is how long the Engine goes with nothing needing it before it
@@ -25,12 +25,12 @@ func restAfter(d paths.Dirs) func() time.Duration {
 // waits for one, "" for none: the Engine keeps its run when it ends.
 func jobRuns(d paths.Dirs) func() (string, error) {
 	return func() (string, error) {
-		path, err := machine.ConfigPath(d)
+		path, err := d.MachineFile()
 		if err != nil {
 			return "", err
 		}
 		c, err := rostertree.ReadMachine(path)
-		if errors.Is(err, machine.ErrNoConfig) {
+		if errors.Is(err, spec.ErrNoMachineFile) {
 			return "", nil
 		}
 		if err != nil {
