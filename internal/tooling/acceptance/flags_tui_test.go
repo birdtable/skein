@@ -11,6 +11,8 @@ import (
 var tuiFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the tests read
 	{name: "tui --file is refused, naming bare skein, its roster unread", args: []string{"tui", "--file", "skein.toml"}, flags: []string{"--file"},
 		code: ending.Code(ending.Usage), stdout: []string{"skein tui: now skein"}},
+	{name: "tui --json is refused as JSON, naming bare skein", args: []string{"tui", "--json"}, flags: []string{"--json"},
+		code: ending.Code(ending.Usage), stdout: []string{`skein tui: now skein`, `"reason": "usage"`}},
 }
 
 // skein tui's refusal holds through the binary.
