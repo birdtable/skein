@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -103,7 +104,7 @@ func TestTheOverviewOpensWhatIsRead(t *testing.T) {
 	m := pageApp(t, w).Logging(func(context.Context, string) ([]string, string) { return lines, why }).OpenHere().Showing(w)
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24, "down", "down", "down", "enter").Frame
-	has(t, f, "╭─ Settings ─", "2 warnings", "skein.toml: 3 deny rules read the whole command line", "esc  back", "$ skein fleet check")
+	has(t, f, "╭─ Settings ─", "2 warnings", "3 deny rules read the whole command line", "esc  back", "$ skein fleet check")
 	f = uitest.Run(s, 80, 24, "esc").Frame
 	has(t, f, "▌› Settings …        skein.toml · 2 warnings, seen")
 	uitest.Run(s, 80, 24, "down")
@@ -457,5 +458,61 @@ func TestTheSelectionNeverDriftsOntoStop(t *testing.T) {
 	m.Showing(world("hub"))
 	if p, _ := m.overOn(); p.run != "hub" {
 		t.Errorf("web went, and the selection is on %+v", p)
+	}
+}
+
+// editingHand is a Hand that opens files in an editor, and keeps which.
+type editingHand struct {
+	recordingHand
+	opened []string
+}
+
+func (h *editingHand) Edit(_ context.Context, path string, line int) ExecCommand {
+	h.opened = append(h.opened, path+":"+strconv.Itoa(line))
+	return noExec{}
+}
+
+// A fleet's settings are the agreed page's: whether its files are sound, a row a
+// warning, and one warning on its own with what is written, why it is wrong and
+// what to write instead. ↵ opens the file at its line, in the person's editor,
+// and an app that opens none offers it on no row.
+//
+// What it costs when this fails: a person is told that something is wrong with
+// their settings and not where, or what to write.
+func TestAFleetsSettingsAreThePages(t *testing.T) {
+	t.Parallel()
+	w := pageWorld()
+	w.Fleets[0].File = "/src/acme/skein.toml"
+	h := &editingHand{}
+	m := pageApp(t, w).Acting(h).OpenHere().Showing(w)
+	m.sawSettingsOf("acme", w.Fleets[0].Warnings...)
+	m.openSettings()
+	frame := pageDraws(m)
+	uitest.Golden(t, "frame-7.1-80", frame)
+	pageframe.Same(t, "7.1", frame)
+	pressed(m)
+	frame = pageDraws(m)
+	uitest.Golden(t, "frame-7.2-80", frame)
+	pageframe.Same(t, "7.2", frame)
+	if pressed(m); !slices.Equal(h.opened, []string{"/src/acme/skein.toml:85"}) {
+		t.Errorf("↵ opens %q", h.opened)
+	}
+	has(t, pageDraws(m, "down"), "› Leave it", "↵  leave")
+	pressed(m)
+	has(t, pageDraws(m, "down", "down"), "╭─ Settings ─", "› Open skein.toml …")
+	if pressed(m); len(h.opened) != 2 || h.opened[1] != "/src/acme/skein.toml:0" {
+		t.Errorf("the last row opens %q", h.opened)
+	}
+	pageDraws(m, "up", "enter")
+	has(t, pageDraws(m), "Settings › kinds/orchestrator.md", "› Open orchestrator.md", "Leave it")
+	pageDraws(m, "esc", "esc")
+	if m.Screen() != ScreenFleet {
+		t.Error("esc does not go back to the list, then the overview")
+	}
+
+	shows := pageApp(t, w).OpenHere().Showing(w)
+	shows.openSettings()
+	if f := pageDraws(shows); strings.Contains(f, "Open skein.toml") {
+		t.Errorf("an app that opens no file offers to:\n%s", f)
 	}
 }

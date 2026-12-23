@@ -141,6 +141,7 @@ type Fleet struct {
 	// not be read: unread, never none (R5).
 	Warnings []string
 	WarnWhy  string
+	Settings SettingsRead // those files as read, each warning whole
 }
 
 // A LeadOff is a lead a person put away, how, and how many queued agents wait

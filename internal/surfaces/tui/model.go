@@ -70,8 +70,8 @@ type Model struct {
 	pickNext        string              // the agent the start screen opens on, once read
 	warned          map[string][]string // each fleet's warnings a person has seen
 	warnSrc         WarnSource
-	warns           map[string]warnRead // each fleet's warnings, as last read
-	warning         bool                // a reading of the warnings is out
+	warns           map[string]SettingsRead // each fleet's warnings, as last read
+	warning         bool                    // a reading of the warnings is out
 	macSrc          MacSource
 	macRead         []MacRow            // the This computer screen, as last read
 	macSel          string              // the row of This computer selected, by name
@@ -85,6 +85,7 @@ type Model struct {
 	commandsTop     int                 // how many of its rows are scrolled past
 	soonSrc         SoonSource
 	soon            soonRead // who a start of the fleet on show brings up
+	setting         settingsView
 	workSrc         WorkSource
 	work            workRead  // what of its agents' work is not saved
 	standsDown      fleetStop // the last stop of a fleet
@@ -276,6 +277,10 @@ func (m *Model) back() {
 		}
 		return
 	}
+	if m.screen == ScreenSettings && m.setting.one != "" {
+		m.setting.one = ""
+		return
+	}
 	if m.screen == ScreenAgents || m.reads() {
 		m.screen = ScreenFleet
 		return
@@ -334,6 +339,9 @@ func (m *Model) screenScopes() []keys.Scope {
 	}
 	if m.screen == ScreenMac {
 		return m.macScopes()
+	}
+	if m.screen == ScreenSettings && m.settingVerb() != "" {
+		return []keys.Scope{keys.Fleet, keys.Rows, keys.Move, keys.All}
 	}
 	if m.screen == ScreenCommands || m.reads() {
 		return []keys.Scope{keys.Fleet, keys.Rows, keys.All}

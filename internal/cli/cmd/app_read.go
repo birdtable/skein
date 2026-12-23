@@ -10,10 +10,8 @@ import (
 	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
@@ -264,21 +262,4 @@ var needVerbs = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed t
 	contract.NeedStandDown:  tui.VerbTalk,
 	contract.NeedStalled:    tui.VerbOpen,
 	contract.NeedGuard:      tui.VerbStart,
-}
-
-// warnings is the settings warnings of the roster at file, those skein check
-// prints, each by its file and words, or why they could not be read.
-func (s *appSource) warnings(file string) (names []string, unread string) {
-	mp, err := machine.ConfigPath(s.d)
-	if err != nil {
-		return nil, err.Error()
-	}
-	t, err := rostertree.LoadKept(rostertree.Paths{Roster: file, Machine: mp, Dirs: s.d})
-	if err != nil {
-		return nil, err.Error()
-	}
-	for _, w := range append(t.Warnings(), plan.RoomWarnings(t)...) {
-		names = append(names, w.File+": "+w.Msg)
-	}
-	return names, ""
 }

@@ -2,20 +2,14 @@ package tui
 
 import tea "charm.land/bubbletea/v2"
 
-// A WarnSource reads the settings warnings of the roster at file, or why they
+// A WarnSource reads the settings of the roster at file, with their warnings, or why they
 // could not be read. It may take long, so the fleets never wait for it.
-type WarnSource func(file string) (warnings []string, why string)
-
-// warnRead is one fleet's warnings as read.
-type warnRead struct {
-	lines []string
-	why   string
-}
+type WarnSource func(file string) SettingsRead
 
 // warnedMsg is one fleet's warnings read, and the fleets still to read.
 type warnedMsg struct {
 	fleet string
-	read  warnRead
+	read  SettingsRead
 	rest  []Fleet
 }
 
@@ -49,15 +43,14 @@ func (m *Model) warnNext(of []Fleet) tea.Cmd {
 	}
 	src := m.warnSrc
 	return func() tea.Msg {
-		lines, why := src(of[0].File)
-		return warnedMsg{fleet: of[0].Name, read: warnRead{lines: lines, why: why}, rest: of[1:]}
+		return warnedMsg{fleet: of[0].Name, read: src(of[0].File), rest: of[1:]}
 	}
 }
 
 // sawWarnings takes one fleet's warnings and reads the next's.
 func (m *Model) sawWarnings(msg warnedMsg) tea.Cmd {
 	if m.warns == nil {
-		m.warns = map[string]warnRead{}
+		m.warns = map[string]SettingsRead{}
 	}
 	m.warns[msg.fleet] = msg.read
 	m.keepWarnings()
@@ -71,7 +64,7 @@ func (m *Model) keepWarnings() {
 	for i := range m.world.Fleets {
 		f := &m.world.Fleets[i]
 		if r, ok := m.warns[f.Name]; ok && f.File != "" {
-			f.Warnings, f.WarnWhy = r.lines, r.why
+			f.Warnings, f.WarnWhy, f.Settings = r.keys(), r.Why, r
 		}
 	}
 }

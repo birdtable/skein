@@ -17,10 +17,26 @@ import (
 // own.
 func pageWorld() World {
 	return World{Version: "v0.5", Engine: EngineUp, Counted: true, Computer: Computer{Account: "work at 10%", Disk: "664 GiB free"}, At: time.Date(2026, 12, 10, 12, 30, 0, 0, time.Local), Fleets: []Fleet{
-		{Name: "acme", Dir: "~/src/acme", Here: true, Agents: 28, Off: 28, Read: true, Log: true, Warnings: []string{"skein.toml: 3 deny rules read the whole command line", "kinds/orchestrator.md: 13,214 characters; agents read the first 10,000"}},
+		{Name: "acme", Dir: "~/src/acme", Here: true, Agents: 28, Off: 28, Read: true, Log: true, Warnings: []string{"skein.toml: 3 deny rules read the whole command line", "kinds/orchestrator.md: 13,214 characters; agents read the first 10,000"}, Settings: pageSettings()},
 		{Name: "shop", Dir: "~/src/shop", Agents: 30, Off: 30, Read: true, Log: true, Warnings: []string{"a", "b", "c", "d", "e"}},
 		{Name: "tidy", Dir: "~/src/tidy", Agents: 43, Off: 43, Read: true},
 		{Name: "docs", Dir: "~/src/docs", Agents: 49, Off: 49, Read: true},
+	}}
+}
+
+// pageSettings is acme's settings on the page: sound, with two warnings.
+func pageSettings() SettingsRead {
+	return SettingsRead{Sound: "skein.toml is sound: 28 agents, 5 teams, 10 kinds.", Warnings: []Warning{
+		{
+			Key: "skein.toml: 3 deny rules read the whole command line", At: "skein.toml:85", Says: "3 deny rules read the whole command line", Path: "/src/acme/skein.toml", Line: 85,
+			Now: `deny = ["Bash(git push * --no-verify*)", …]`,
+			Why: "These 3 rules read the whole command line, so a commit message that mentions --no-verify is refused too. A [rules] entry matches the flag on each command instead:",
+			Fix: "[rules.git_push_no_verify]\ndeny = [\"Bash(git push * --no-verify *)\"]",
+		},
+		{
+			Key: "kinds/orchestrator.md: 13,214 characters; agents read the first 10,000", At: "kinds/orchestrator.md", Says: "13,214 characters; agents read the first 10,000", Path: "/src/acme/kinds/orchestrator.md",
+			Why: "13,214 characters; agents read the first 10,000",
+		},
 	}}
 }
 

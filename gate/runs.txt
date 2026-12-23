@@ -31,6 +31,7 @@ tmux internal/adapters/launcher/tmux
 #   launcher/superset  run.go: the path LookPath(supersetProgram) found
 #   launcher/tmux      run.go: the path LookPath(tmuxProgram) found; job.go: a heavy job's own command, as argv (HoldJob), which on macOS is skein confine, this program, which becomes the command
 #   proc               engine.go: the Engine's program, skein-engine beside skein by its full path, started detached through go-proc where no service runs it; self.go: skein itself by its full path, a command a person asked the app for;
+#                      editor.go: the person's own editor, the program VISUAL or EDITOR names, when they ask the app to open a settings file;
 #                      detached.go: skein itself by its full path (os.Executable), a heavy job's run of skein job --detach, through go-proc
 #   service            service.go: the service tool go-proc/service names, of its tools only: the path LookPath found, or its fake under go test (#3452)
 #   engine/host/worker worker.go: a fleet's worker, the program by its full path the Engine is handed (skein itself), through go-proc

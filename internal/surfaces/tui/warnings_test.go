@@ -14,6 +14,9 @@ import (
 func warnedAcme(why string, warnings ...string) World {
 	w := fourFleets()
 	w.Fleets[1].Warnings, w.Fleets[1].WarnWhy = warnings, why
+	for _, said := range warnings {
+		w.Fleets[1].Settings.Warnings = append(w.Fleets[1].Settings.Warnings, Warning{Key: said, At: said})
+	}
 	return w
 }
 

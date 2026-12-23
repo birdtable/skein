@@ -43,13 +43,6 @@ func (m *Model) Logging(src LogSource) *Model {
 // reads is whether the screen on show is one of these two.
 func (m *Model) reads() bool { return m.screen == ScreenSettings || m.screen == ScreenRunLog }
 
-// openSettings opens the settings of the fleet on show, whose warnings are seen
-// from here on.
-func (m *Model) openSettings() {
-	m.sawSettings(m.fleet)
-	m.screen, m.readTop = ScreenSettings, 0
-}
-
 // openRunLog opens the run log of the fleet on show and reads it.
 func (m *Model) openRunLog() tea.Cmd {
 	m.screen, m.readTop, m.runLog = ScreenRunLog, 0, runLogRead{fleet: m.fleet}
@@ -77,37 +70,15 @@ func (m *Model) seeRunLog(msg runLogMsg) {
 // readPanel is the title and the rows of the screen on show, from the first not
 // scrolled past.
 func (m *Model) readPanel() (string, []widgets.PanelRow) {
-	title := "Settings"
-	if m.screen == ScreenRunLog {
-		title = "Run log"
+	if m.screen == ScreenSettings {
+		return m.settingsTitle(), marked(m.settingsRows(), m.height-frameRows)
 	}
 	rows := m.linesToRead()
-	return title, rows[min(m.readTop, m.readLast()):]
+	return "Run log", rows[min(m.readTop, m.readLast()):]
 }
 
-// linesToRead is every row of the screen on show.
+// linesToRead is the run log's rows.
 func (m *Model) linesToRead() []widgets.PanelRow {
-	if m.screen == ScreenRunLog {
-		return m.runLogRows()
-	}
-	f, _ := m.world.find(m.fleet)
-	switch {
-	case m.warnsToCome(f):
-		return []widgets.PanelRow{{}, {Text: "reading its settings warnings…", Dim: true}}
-	case f.WarnWhy != "":
-		return append([]widgets.PanelRow{{}}, m.wrap("settings warnings unread: "+f.WarnWhy, false)...)
-	case len(f.Warnings) == 0:
-		return []widgets.PanelRow{{}, {Text: settingsFile(f) + " has no warnings."}}
-	}
-	rows := []widgets.PanelRow{{}, {Text: many(len(f.Warnings), "warning"), Head: true}}
-	for _, w := range f.Warnings {
-		rows = append(rows, m.wrap(w, false)...)
-	}
-	return rows
-}
-
-// runLogRows is the run log's rows.
-func (m *Model) runLogRows() []widgets.PanelRow {
 	switch l := m.runLog; {
 	case !l.read:
 		return []widgets.PanelRow{{}, {Text: "reading it…", Dim: true}}
@@ -148,6 +119,10 @@ func (m *Model) readLast() int { return max(len(m.linesToRead())-(m.height-frame
 
 // moveRead scrolls the screen on show by a row, held at either end.
 func (m *Model) moveRead(a keys.Action) {
+	if m.screen == ScreenSettings {
+		m.moveSetting(a)
+		return
+	}
 	if a == keys.Down {
 		m.readTop = min(m.readTop+1, m.readLast())
 	} else {
@@ -184,13 +159,8 @@ const rosterFile = "skein.toml"
 // whose warnings are not read is never one that has none (R5).
 func (m *Model) settingsSays(f Fleet) string {
 	says := settingsFile(f)
-	seen, opened := m.warned[f.Name]
-	fresh := 0
-	for _, w := range f.Warnings {
-		if !slices.Contains(seen, w) {
-			fresh++
-		}
-	}
+	_, opened := m.warned[f.Name]
+	fresh := m.freshWarnings(f)
 	switch {
 	case m.warnsToCome(f):
 		return says + " · reading its warnings…"

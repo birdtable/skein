@@ -124,6 +124,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case runLogMsg:
 		m.seeRunLog(msg)
+	case editedMsg:
+		return m.edited(msg)
 	case workMsg:
 		m.seeWork(msg)
 	case fleetStopMsg:
@@ -312,7 +314,9 @@ func (m *Model) open() tea.Cmd {
 		return m.chooseStop()
 	case ScreenMac:
 		return m.openOnMac()
-	case ScreenNewFleet, ScreenCommands, ScreenSettings, ScreenRunLog:
+	case ScreenSettings:
+		return m.openSetting()
+	case ScreenNewFleet, ScreenCommands, ScreenRunLog:
 	}
 	return nil
 }
