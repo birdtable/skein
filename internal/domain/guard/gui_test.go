@@ -108,6 +108,20 @@ func TestTheGUIGuardHoldsEveryKeyOrClickLineThatActivatesNoApp(t *testing.T) {
 			t.Errorf("%q: %+v, want let through on a free screen", line, d)
 		}
 	}
+	// a program's name that only stands in a line runs nothing
+	for _, line := range guiLines(t, "gui-named.txt") {
+		if d := gui(line); d.Deny || d.Held {
+			t.Errorf("%q: %+v, want passed, since it runs no such program", line, d)
+		}
+	}
+	// a program that reads its script from a heredoc runs what the script says
+	fed, err := os.ReadFile(filepath.Join("testdata", "gui-fed.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := gui(string(fed)); !d.Deny {
+		t.Errorf("%q: %+v, want held", fed, d)
+	}
 }
 
 // guiLines are a testdata file's shell lines, one each: lines the guard only

@@ -11,10 +11,12 @@ package guard
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -35,8 +37,8 @@ type GUIRule struct {
 	// Tools are the MCP tools that drive a screen: a name, or a prefix
 	// ending in *.
 	Tools []string
-	// Commands are regular expressions: a shell line matching one sends
-	// keystrokes or clicks.
+	// Commands are regular expressions: a shell line that runs a program one
+	// names sends keystrokes or clicks.
 	Commands []string
 	// Idle is how long a person must have left the keyboard and pointer.
 	Idle time.Duration
@@ -59,7 +61,7 @@ type GUIInput struct {
 var activates = regexp.MustCompile(`(^|[^-./\\\w])activate\b`)
 
 // Drives is whether r holds tool, with a shell tool's command: an MCP tool
-// its Tools name, or a shell line one of its Commands matches; bare is such a
+// its Tools name, or a shell line that runs a program one of its Commands names; bare is such a
 // line that activates no app. A Commands entry that does not compile matches
 // nothing: machine.toml's check refuses one before the guard reads it.
 func (r GUIRule) Drives(tool, command string) (drives, bare bool) {
@@ -72,11 +74,45 @@ func (r GUIRule) Drives(tool, command string) (drives, bare bool) {
 		return false, false
 	}
 	for _, c := range r.Commands {
-		if re, err := regexp.Compile(c); err == nil && re.MatchString(command) {
+		if re, err := regexp.Compile(c); err == nil && runs(re, command) {
 			return true, !activates.MatchString(command)
 		}
 	}
 	return false, false
+}
+
+// lookup is a command -v or -V standing as a command of its own: it names a
+// program and runs none, and a shell reading takes command for a wrapper.
+var lookup = regexp.MustCompile(`(^|[;&|!\n]|\bif\b)\s*command\s+-[vV]\b[^;&|\n]*`)
+
+// runs is whether line runs a program re names: a match that begins in the
+// name of a command's program, its words read as the gate reads them, so a
+// word that only stands in the line, as in which or an install, is none. A
+// program fed a heredoc or a here-string is matched against the whole line,
+// which holds the text it reads. A line that can't be read is matched whole.
+func runs(re *regexp.Regexp, line string) bool {
+	cmds, err := gate.Commands(lookup.ReplaceAllString(line, "${1} true"))
+	if err != nil {
+		return re.MatchString(line)
+	}
+	fed := strings.Contains(line, "<<")
+	for _, c := range cmds {
+		if len(c) == 0 {
+			continue
+		}
+		program := path.Base(c[0])
+		rest := []string{strings.Join(c[1:], " ")}
+		if fed {
+			rest = append(rest, line)
+		}
+		for _, r := range rest {
+			at := re.FindStringIndex(program + " " + strings.ReplaceAll(r, "\n", " "))
+			if at != nil && at[0] < len(program) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // GUI is the GUI guard's decision on in: a call it does not hold passes
