@@ -492,7 +492,7 @@ funny. The CLI can't.
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
                            [notify] routes it, once each as the fleet's notice rows remember; it
                            reads no CI run (B-722)
-    internal/notify/       the operator channel: ntfy on the tailnet, and a fake
+    internal/adapters/notify/  the operator channel: ntfy on the tailnet, and a fake
     internal/report/       the morning report
     internal/kernel/       L0, which imports nothing of skein's outside it:
                            paths, skein's own folders and binding files; spec, what crosses
