@@ -84,7 +84,7 @@ func Listen(ctx context.Context, c Config) (*Socket, error) {
 	if err != nil {
 		return nil, err
 	}
-	if spec.IsPipe(addr) {
+	if listen.IsPipe(addr) {
 		return listenPipe(c, addr)
 	}
 	dir, err := trust.Path(Dir(c.State), trust.Folder, trust.Who{})

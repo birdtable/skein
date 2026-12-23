@@ -38,7 +38,7 @@ type Action struct {
 // ActionForm is the Digest's form: a change to what an Action holds or how
 // a target is made is a new form, so a stored digest never matches one made
 // another way.
-const ActionForm = "action/1"
+const ActionForm = "action/2"
 
 // pushTarget opens a push's Target, and upstream stands for a push that
 // names no remote.
@@ -65,40 +65,46 @@ func (a Action) Digest() string {
 	return hex.EncodeToString(sum[:])[:16]
 }
 
+// Temp is whether a path is below a temp folder of this machine, whose paths
+// are a run's own: what is under one names nothing a repeat would name again.
+// It is go-files' appdirs.TempRoots().Holds, handed in, since that reads the
+// disk and a rule here reads none.
+type Temp func(path string) bool
+
 // LineAction is the action a Bash line is under rule: the target of its
 // first command rule matches, as domain/gate reads the line, or of
 // every command it runs, in order, where rule is no pattern a command
 // matches (a guard's own name). A line that can't be read, or runs no
 // command, is unread.
-func LineAction(rule, line string) Action {
+func LineAction(rule, line string, temp Temp) Action {
 	cmds, err := gate.Judged(line)
 	if err != nil || len(cmds) == 0 {
 		return Action{Rule: rule, Unread: true}
 	}
 	for _, c := range cmds {
 		if gate.Match(rule, c) {
-			return Action{Rule: rule, Target: commandTarget(c)}
+			return Action{Rule: rule, Target: commandTarget(c, temp)}
 		}
 	}
 	targets := make([]string, len(cmds))
 	for i, c := range cmds {
-		targets[i] = commandTarget(c)
+		targets[i] = commandTarget(c, temp)
 	}
 	return Action{Rule: rule, Target: strings.Join(targets, " ; ")}
 }
 
 // PathAction is the action a call on a file is under rule: its path
 // cleaned, a temp folder's put as a placeholder. An empty path is unread.
-func PathAction(rule, p string) Action {
+func PathAction(rule, p string, temp Temp) Action {
 	if p == "" {
 		return Action{Rule: rule, Unread: true}
 	}
-	return Action{Rule: rule, Target: volatile(path.Clean(p))}
+	return Action{Rule: rule, Target: volatile(path.Clean(p), temp)}
 }
 
 // commandTarget is one command's target: a push's remote and branches, or
 // its words with options out and volatile words as placeholders.
-func commandTarget(words []string) string {
+func commandTarget(words []string, temp Temp) string {
 	if pushes, ok := gate.Pushes(words); ok {
 		dsts := make([]string, 0, len(pushes))
 		for _, p := range pushes {
@@ -115,15 +121,9 @@ func commandTarget(words []string) string {
 		if i == 0 {
 			w = path.Base(w)
 		}
-		out = append(out, volatile(w))
+		out = append(out, volatile(w, temp))
 	}
 	return strings.Join(out, " ")
-}
-
-// tempRoots are the folders whose paths are a run's own: what is under one
-// names nothing a repeat would name again.
-func tempRoots() []string {
-	return []string{"/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/"}
 }
 
 // numLike is a number, a date or a time: digits with the separators a time
@@ -135,9 +135,9 @@ var idLike = regexp.MustCompile(`^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 
 // volatile is w, or its placeholder where it is a temp folder's path, a
 // number or a time, or an id.
-func volatile(w string) string {
+func volatile(w string, temp Temp) string {
 	switch {
-	case slices.ContainsFunc(tempRoots(), func(r string) bool { return strings.HasPrefix(w, r) || w+"/" == r }):
+	case temp(w):
 		return tmpWord
 	case numLike.MatchString(w):
 		return numWord

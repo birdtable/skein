@@ -118,21 +118,33 @@ func TestNoEngineIsDown(t *testing.T) {
 	}
 }
 
-// A record another account may write is not followed: the call is refused
-// naming the record, and is not ErrEngineDown, so no Engine is started for
-// it.
+// A record that is no plain file, or that another account may write, is not
+// followed: the call is refused naming the record, and is not ErrEngineDown,
+// so no Engine is started for it. Who may write is read here from a file's
+// mode, where the system keeps one.
 //
 // What it costs when this fails: another account rewrites the record and a
 // person's commands hand their fleets to its socket.
 func TestARecordAnotherAccountMayWriteIsNotFollowed(t *testing.T) {
 	t.Parallel()
 	c, state := served(t)
-	if err := os.Chmod(door.RecordFile(state), 0o622); err != nil {
+	record := door.RecordFile(state)
+	notFollowed := func(what string) {
+		if err := c.Up(t.Context()); err == nil || errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), record) {
+			t.Errorf("Up with a record %s: %v, want it refused naming the record", what, err)
+		}
+	}
+	if testkit.KeepsModes(t) {
+		if err := os.Chmod(record, 0o622); err != nil {
+			t.Fatal(err)
+		}
+		notFollowed("others may write")
+	}
+	if err := os.Remove(record); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Up(t.Context()); err == nil || errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), door.RecordFile(state)) {
-		t.Errorf("Up with a record others may write: %v, want it refused naming the record", err)
-	}
+	testkit.Socket(t, record)
+	notFollowed("that is no plain file")
 }
 
 // An answer of another contract is refused in the contract's own sentence,
@@ -213,13 +225,8 @@ func (f firstDial) Until(ctx context.Context, addr string, by time.Time) (net.Co
 // how long.
 func TestAHungEngineIsNamedWithTheWaitItWasGiven(t *testing.T) {
 	t.Parallel()
-	state, sockets := testkit.ShortDir(t), testkit.ShortDir(t)
-	sock := filepath.Join(sockets, door.Name)
-	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", sock)
-	if err != nil {
-		t.Skipf("this system has no Unix socket: %v", err) //nolint:forbidigo // Windows has no Unix socket
-	}
-	t.Cleanup(func() { _ = l.Close() })
+	state := testkit.ShortDir(t)
+	addr, l := answering(t, testkit.ShortDir(t))
 	go func() {
 		for {
 			conn, err := l.Accept()
@@ -229,12 +236,12 @@ func TestAHungEngineIsNamedWithTheWaitItWasGiven(t *testing.T) {
 			t.Cleanup(func() { _ = conn.Close() }) // held open unanswered, as a hung Engine does
 		}
 	}()
-	if err := door.Record(state, sock); err != nil {
+	if err := door.Record(state, addr); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
-	err = AtSocket(state).PutConfig(ctx, spec.ConfigRow{Project: "acme", Agent: "hub", Kind: spec.ConfigEffective, Key: "aaaaaaaaaaaa", Body: []byte("{}"), At: time.Now()})
+	err := AtSocket(state).PutConfig(ctx, spec.ConfigRow{Project: "acme", Agent: "hub", Kind: spec.ConfigEffective, Key: "aaaaaaaaaaaa", Body: []byte("{}"), At: time.Now()})
 	// The words name what the wait had left as the request went out: the
 	// 300ms given, less the work before it, which a loaded machine makes long.
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), spec.EngineConfigPutPath) || !waitedWithin(err, 300*time.Millisecond) {

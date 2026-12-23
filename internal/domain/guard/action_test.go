@@ -19,7 +19,8 @@ import (
 func TestActionDigest(t *testing.T) {
 	t.Parallel()
 	const push = "git push *"
-	digest := func(rule, line string) string { return LineAction(rule, line).Digest() }
+	temp := func(p string) bool { return strings.HasPrefix(p, "/scratch/") } // a machine whose temp folder is /scratch
+	digest := func(rule, line string) string { return LineAction(rule, line, temp).Digest() }
 	main := digest(push, "git push origin main")
 	for _, line := range []string{
 		"git push --force origin main",
@@ -27,11 +28,11 @@ func TestActionDigest(t *testing.T) {
 		"git push -o ci.skip origin main",
 		"git push origin main:main",
 		"git push origin +main",
-		"GIT_TRACE=1 git -C /tmp/tmp.Xy12ab push origin main",
-		"cd /var/folders/9z/abc/T && git push origin refs/heads/main",
+		"GIT_TRACE=1 git -C /scratch/tmp.Xy12ab push origin main",
+		"cd /scratch/9z/abc/T && git push origin refs/heads/main",
 	} {
 		if got := digest(push, line); got != main {
-			t.Errorf("%q digests %s, apart from git push origin main's %s (%+v)", line, got, main, LineAction(push, line))
+			t.Errorf("%q digests %s, apart from git push origin main's %s (%+v)", line, got, main, LineAction(push, line, temp))
 		}
 	}
 	for _, line := range []string{
@@ -41,7 +42,7 @@ func TestActionDigest(t *testing.T) {
 		"git push",
 	} {
 		if got := digest(push, line); got == main {
-			t.Errorf("%q digests alike with git push origin main (%+v)", line, LineAction(push, line))
+			t.Errorf("%q digests alike with git push origin main (%+v)", line, LineAction(push, line, temp))
 		}
 	}
 	if digest("kill", "git push origin main") == main {
@@ -49,10 +50,10 @@ func TestActionDigest(t *testing.T) {
 	}
 
 	// Any other command: its options out, its volatile words as placeholders.
-	rm := digest("rm *", "rm -rf /tmp/tmp.abc123/build")
-	for _, line := range []string{"rm -r /tmp/tmp.zzz999/build", "rm /private/tmp/other"} {
+	rm := digest("rm *", "rm -rf /scratch/tmp.abc123/build")
+	for _, line := range []string{"rm -r /scratch/tmp.zzz999/build", "rm /scratch/other"} {
 		if digest("rm *", line) != rm {
-			t.Errorf("%q digests apart from rm -rf of a temp folder (%+v)", line, LineAction("rm *", line))
+			t.Errorf("%q digests apart from rm -rf of a temp folder (%+v)", line, LineAction("rm *", line, temp))
 		}
 	}
 	if digest("rm *", "rm -rf build") == rm {
@@ -64,7 +65,7 @@ func TestActionDigest(t *testing.T) {
 	}
 
 	// R9: unread is its own mark, never the empty target.
-	unread := LineAction(push, "git push 'origin main")
+	unread := LineAction(push, "git push 'origin main", temp)
 	if !unread.Unread || unread.Target != "" {
 		t.Fatalf("an unterminated quote reads: %+v", unread)
 	}
@@ -74,18 +75,18 @@ func TestActionDigest(t *testing.T) {
 	if digest(push, "git push \"x") != unread.Digest() || digest("kill", "git push 'x") == unread.Digest() {
 		t.Error("unread lines of one rule digest apart, or of two rules alike")
 	}
-	if !LineAction(push, "").Unread {
+	if !LineAction(push, "", temp).Unread {
 		t.Error("a line that runs nothing is read")
 	}
 
 	// A path: cleaned, and a temp folder's as one placeholder.
-	if PathAction("tool:Write", "/repo/./docs/../go.mod").Digest() != PathAction("tool:Write", "/repo/go.mod").Digest() {
+	if PathAction("tool:Write", "/repo/./docs/../go.mod", temp).Digest() != PathAction("tool:Write", "/repo/go.mod", temp).Digest() {
 		t.Error("an uncleaned path digests apart")
 	}
-	if PathAction("tool:Write", "/tmp/a/x").Digest() != PathAction("tool:Write", "/tmp/b/y").Digest() {
+	if PathAction("tool:Write", "/scratch/a/x", temp).Digest() != PathAction("tool:Write", "/scratch/b/y", temp).Digest() {
 		t.Error("two temp paths digest apart")
 	}
-	if !PathAction("tool:Write", "").Unread {
+	if !PathAction("tool:Write", "", temp).Unread {
 		t.Error("an empty path is read")
 	}
 
@@ -93,7 +94,7 @@ func TestActionDigest(t *testing.T) {
 	if d := main; len(d) != 16 || strings.Trim(d, "0123456789abcdef") != "" {
 		t.Errorf("digest %q is not 16 hex digits", d)
 	}
-	if got, want := LineAction(push, "git push --force origin main"), (Action{Rule: push, Target: "git push origin main"}); got != want {
+	if got, want := LineAction(push, "git push --force origin main", temp), (Action{Rule: push, Target: "git push origin main"}); got != want {
 		t.Errorf("the push's action = %+v, want %+v", got, want)
 	}
 }

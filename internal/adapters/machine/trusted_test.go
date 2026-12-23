@@ -310,8 +310,8 @@ func TestATrustedLineQuotesAQuoteOnce(t *testing.T) {
 	}
 }
 
-// What it costs when this fails: a person on Windows is told to run the fix
-// as root, an account Windows does not have.
+// What it costs when this fails: a person runs a fix their own account can't
+// make, and nothing told them who can.
 func TestAnAdminStepNamesWhoCanMakeIt(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -319,7 +319,7 @@ func TestAnAdminStepNamesWhoCanMakeIt(t *testing.T) {
 		want string
 	}{
 		{trust.Fix{Path: `C:\acme\skein.toml`, Owner: "S-1-5-32-544"}, " (as an administrator)"},
-		{trust.Fix{Path: "/acme/skein.toml", Owner: "uid:0"}, " (as root)"},
+		{trust.Fix{Path: "/acme/skein.toml", Owner: "uid:0"}, " (as an administrator)"},
 	} {
 		if line := fixLine(c.fix); !strings.HasSuffix(line, c.want) {
 			t.Errorf("%q: the line does not end %q", line, c.want)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -27,8 +26,7 @@ func TestACommandNotDoneYetCarriesWhatLanded(t *testing.T) {
 		"two landed": {[]spec.EngineAction{{Action: "start hub", Outcome: spec.EngineActionDone}, {Action: "start lead", Outcome: spec.EngineActionDone}}, 2},
 		"none yet":   {nil, 0},
 	} {
-		addr := filepath.Join(testkit.ShortDir(t), "engine.sock")
-		l := listening(t, addr)
+		addr, l := answering(t, testkit.ShortDir(t))
 		srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusAccepted)

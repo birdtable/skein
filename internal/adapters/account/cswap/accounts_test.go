@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-files/appdirs"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 const fixture = "testdata/cswap"
@@ -182,11 +183,12 @@ func TestTheFolderIsCswapsOwnUnlessToldOtherwise(t *testing.T) {
 		t.Error(d)
 	}
 	t.Setenv("SKEIN_CSWAP_DIR", "")
-	t.Setenv("HOME", "/home/someone")
-	t.Setenv("XDG_DATA_HOME", "/data")
-	want := "/home/someone/.claude-swap-backup"
-	if xdg, err := appdirs.Sources(appdirs.Native); err == nil && xdg.Data == "XDG_DATA_HOME" {
-		want = "/data/claude-swap"
+	home, data := isolate.TempDir(t), isolate.TempDir(t)
+	t.Setenv(appdirs.HomeVar, home)
+	want := filepath.Join(home, ".claude-swap-backup")
+	if own, err := appdirs.Sources(appdirs.Native); err == nil && own.Data != own.State {
+		t.Setenv(own.Data, data)
+		want = filepath.Join(data, "claude-swap")
 	}
 	if d, _ := Dir(environ.Env{}); d != want {
 		t.Errorf("%s, want %s", d, want)

@@ -2,15 +2,35 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/names"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
+
+// giveTemp makes dir the temp folder this process was given, by every
+// variable a system reads one from.
+func giveTemp(t *testing.T, dir string) {
+	t.Helper()
+	vars, err := proc.TempEnv(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range vars {
+		name, val, _ := strings.Cut(kv, "=")
+		t.Setenv(name, val)
+	}
+}
 
 // A heavy run gets a TMPDIR of its own, made under the short root, and
 // once the run ends, killed mid-test among them, that folder is gone with
@@ -20,9 +40,9 @@ import (
 // What it costs when this fails: every killed run leaves its build and test
 // folders in the user temp folder, 14 GB of them on 25 Nov, and the disk
 // fills.
-func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
+func TestAKilledRunLeavesNoTempFolders(t *testing.T) { //nolint:paralleltest // serial: giveTemp sets this process's temp folder with t.Setenv
 	outer := isolate.TempDir(t)
-	t.Setenv("TMPDIR", outer)
+	giveTemp(t, outer)
 	root := isolate.TempDir(t)
 	var seen string
 	killed := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
@@ -72,20 +92,25 @@ func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
 	}
 }
 
-// A run's TMPDIR is short enough that a tool's socket in it fits: tsx
-// makes its IPC socket at <TMPDIR>/tsx-<uid>/<pid>.pipe, and a unix
-// socket's path holds 103 bytes on macOS, where a longer one fails to bind
-// with EINVAL. The TMPDIR skein job was given is left long, as an agent's
-// scratch is, so only the run's own folder can make it fit.
+// A run's temp folder is where a tool's socket fits: tsx makes its IPC
+// socket at <TMPDIR>/tsx-<uid>/<pid>.pipe, and one past the system's limit
+// on a socket's address fails to bind with EINVAL. The temp folder skein job
+// was given is long, as an agent's scratch is, so the run's is in the folder
+// go-files' ShortTemp gives for that much room, and the tool's path takes no
+// more than the room asked for.
 //
 // What it costs when this fails: tsx stops with EINVAL under skein job, and
 // a fleet runs its Node gates outside the slot, past the load cap.
-func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) {
+func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) { //nolint:paralleltest // serial: giveTemp sets this process's temp folder with t.Setenv
 	long := filepath.Join(isolate.TempDir(t), strings.Repeat("d", 60))
 	if err := os.MkdirAll(long, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("TMPDIR", long)
+	giveTemp(t, long)
+	root, err := appdirs.ShortTemp(names.Tool, runRoom)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var socket string
 	tsx := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
 		socket = filepath.Join(os.Getenv("TMPDIR"), "tsx-4294967294", "4194304.pipe")
@@ -94,8 +119,9 @@ func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) {
 	if _, err := Hold(context.Background(), tsx, Run{Job: "heavy-test", Argv: []string{"npx", "tsx", "gate.ts"}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(socket) > 103 {
-		t.Errorf("a tool's socket in the run's TMPDIR is %d bytes, past the 103 a socket's path holds: %s", len(socket), socket)
+	below, err := filepath.Rel(root, socket)
+	if err != nil || !filepath.IsLocal(below) || len(below) > runRoom {
+		t.Errorf("a tool's socket is at %s, want it below %s by %d bytes at most: %v", socket, root, runRoom, err)
 	}
 }
 
@@ -165,26 +191,38 @@ func TestAJobsEnvExpandsOnlyBracedNames(t *testing.T) {
 	}
 }
 
-// A run's temp root is the short root only where the system reads it as one
-// whole path, and the temp folder the process was given where it does not.
+// A run's temp root is this account's short folder for skein, asked for with
+// the room a run's folder and a tool's socket need, and the temp folder the
+// process was given where that is refused, which is said with its reason.
 //
-// What it costs when this fails: on a system with drives the run's folder
-// lands in a tmp folder at the top of whichever drive the command ran on,
-// a folder nobody made for it and nothing prunes.
-func TestARunsTempRootIsTheShortRootOnlyWhereItIsAWholePath(t *testing.T) {
+// What it costs when this fails: skein job runs nothing on a machine whose
+// temp folder go-files refuses, or a tool's socket there fails to bind and
+// nothing says why.
+func TestARunsTempRootIsTheShortFolderElseTheOneGiven(t *testing.T) {
 	t.Parallel()
 	given := func() string { return "the-temp-folder-given" }
-	if got := tempRoot(func(string) bool { return true }, given); got != ShortRoot {
-		t.Errorf("where %s is a whole path the root is %s", ShortRoot, got)
+	var out strings.Builder
+	var app string
+	var room int
+	short := func(a string, r int, _ ...trust.Who) (string, error) {
+		app, room = a, r
+		return "the-short-folder", nil
 	}
-	if got := tempRoot(func(string) bool { return false }, given); got != given() {
-		t.Errorf("where %s is no whole path the root is %s, want the temp folder given", ShortRoot, got)
+	if got := tempRoot(short, given, &out); got != "the-short-folder" || out.Len() != 0 {
+		t.Errorf("the root is %s, said %q, want the short folder and nothing said", got, out.String())
 	}
-	if got := tempRoot(func(p string) bool { return p != ShortRoot }, given); got != given() {
-		t.Errorf("the path asked about was not %s: the root is %s", ShortRoot, got)
+	if need := len("skj-4294967295/tsx-4294967294/4194304.pipe"); app != names.Tool || room < need {
+		t.Errorf("asked for %s's folder with room for %d bytes, want %s's and %d at least", app, room, names.Tool, need)
 	}
-	if got := TempRoot(); !filepath.IsAbs(got) {
-		t.Errorf("this system's temp root %q is no whole path", got)
+	refused := func(string, int, ...trust.Who) (string, error) { return "", errors.New("mounted nosuid") }
+	if got := tempRoot(refused, given, &out); got != given() {
+		t.Errorf("with the short folder refused the root is %s, want the temp folder given", got)
+	}
+	if said := out.String(); !strings.Contains(said, given()) || !strings.Contains(said, "mounted nosuid") {
+		t.Errorf("with the short folder refused it said %q, want the folder used and the reason", said)
+	}
+	if got := tempRoot(refused, given, nil); got != given() {
+		t.Errorf("with nothing to write to the root is %s", got)
 	}
 }
 
