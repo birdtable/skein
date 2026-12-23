@@ -54,7 +54,7 @@ const DefaultStopWait = 10 * time.Minute
 var deliverWait = 2 * time.Minute
 
 // stopPoll is how often stop and stop --all read the world again while a
-// stand-down is under way; up --watch and run keep statusPoll.
+// stand-down is under way; the Engine's rounds and run keep statusPoll.
 var stopPoll = 250 * time.Millisecond //nolint:gochecknoglobals // a seam the tests set, as statusPoll
 
 // gitRead is the worktree reader, a seam for the tests.
@@ -99,10 +99,14 @@ func Stop(o StopOptions) int {
 	if code := fl.talkRefuses(ctx, ledger.WithYouStop, a.Name); code != 0 {
 		return code
 	}
-	if code, ended := stopHanded(ctx, fl, *a, o); ended || code != 0 {
-		return code
+	code, ended := stopHanded(ctx, fl, *a, o)
+	if !ended && code == 0 {
+		code = stopAgent(ctx, fl, *a, o, !a.Instance)
 	}
-	return stopAgent(ctx, fl, *a, o, !a.Instance)
+	if code == 0 && !con.DryRun() { // a dry run says it before its last line
+		fl.letGo(ctx, []string{o.Name})
+	}
+	return code
 }
 
 // stopAgent is the stand-down of a, which fl has read: stop's, and the
@@ -135,6 +139,9 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	}
 	if con.DryRun() {
 		dryStop(ctx, s, fl.World.Observed[a.Name].State.MidTurn())
+		if held {
+			fl.letGo(ctx, []string{a.Name})
+		}
 		return dryRan("nothing asked")
 	}
 	if code := askStop(ctx, fl, &s); code != 0 {

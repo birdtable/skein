@@ -36,7 +36,19 @@ func TestOfSaysWhatAGhCallAsks(t *testing.T) {
 		{[]string{"pr", "checks", "1", "--interval=5"}, spec.ForgeCall{API: graphql, Watch: true}},
 		{[]string{"run", "view", "123"}, spec.ForgeCall{API: rest}},
 		{[]string{"workflow", "run", "release.yml"}, spec.ForgeCall{API: rest, Write: true}},
-		{nil, spec.ForgeCall{API: rest}},
+		{nil, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"auth", "token"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"auth", "git-credential", "get"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"config", "get", "git_protocol"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"alias", "list"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"completion", "-s", "bash"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"help", "pr"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"version"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"--version"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"pr", "create", "--help"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"api", "--help"}, spec.ForgeCall{API: rest, Local: true}},
+		{[]string{"auth", "status"}, spec.ForgeCall{API: rest}},
+		{[]string{"repo", "clone", "acme/app", "--", "--help"}, spec.ForgeCall{API: graphql}},
 	} {
 		if got := (CLI{}).Of(c.args); got != c.want {
 			t.Errorf("Of(%q) = %+v, want %+v", c.args, got, c.want)

@@ -459,7 +459,7 @@ func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]t
 	holds, err := plan.HoldsAt(d.State, project).ReadStopped()
 	asleep := map[string]time.Time{}
 	for a, h := range holds {
-		if h.Reason == plan.Asleep {
+		if h.Reason == plan.Asleep && h.For != plan.NotAsked { // one nobody asked for was asked nothing
 			asleep[a] = h.At
 		}
 		if plan.Wakes(h.Reason) {

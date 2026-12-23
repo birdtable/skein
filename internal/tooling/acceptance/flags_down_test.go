@@ -13,7 +13,7 @@ import (
 )
 
 // downMachine is a tidy fleet up and handed to the Engine under launchd:
-// the Engine's plist written, the fake launchctl holding it loaded, and the
+// start at login on, the fake launchctl holding its unit loaded, and the
 // fake tmux holding the session of every agent the up started. The Engine
 // runs, as the unit launchd holds loaded would run it, which keeps the list
 // fleet stop takes the fleet off.
@@ -30,24 +30,11 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	stopLoose := launchdsEngine(t, dir, env) // a command's: the first up reads the ledger through it
-	for _, args := range [][]string{{"fleet", "start", "--apply"}, {"fleet", "start", "--apply", "--watch"}} {
-		r := run
-		if args[len(args)-1] == "--watch" {
-			stopLoose()
-			r = func(args ...string) clitest.Result {
-				got, _ := upAsLaunchdRunsIt(t, dir, env, run, args...)
-				return got
-			}
-		}
-		if r := r(args...); r.Code != 0 {
-			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
-		}
+	launchdsEngine(t, dir, env)
+	if r := run("fleet", "start", "--apply"); r.Code != 0 {
+		t.Fatalf("fleet start: exit %d:\n%s", r.Code, r.Out())
 	}
-	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
-	if _, err := os.Stat(plist); err != nil {
-		t.Fatalf("no plist to take down: %v", err)
-	}
+	plist := atLogin(t, env, run, os.Getpid())
 	runOut := func(args ...string) string {
 		r := run(args...)
 		return strings.TrimSpace(strings.Join([]string{string(rune('0' + r.Code)), r.Out()}, "|"))
@@ -55,8 +42,8 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 	return env, runOut, plist
 }
 
-// A dry run of fleet stop says it would take the fleet off the Engine, says
-// nothing of unloading it, and changes nothing: the plist stays,
+// A dry run of fleet stop says it would end the Engine's rounds of the fleet,
+// says nothing of unloading the Engine, and changes nothing: the plist stays,
 // launchctl is not called to boot anything out, the folder the plists live
 // in is as it was, and the Engine's list still names the fleet (R1).
 //
@@ -70,13 +57,13 @@ func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 	env, run, plist := downMachine(t)
 	before := tree(t, filepath.Join(clitest.Home(t), "Library", "LaunchAgents"))
 	if listed := engineFleets(t, env); len(listed) != 1 || listed[0].Name != "tidy" {
-		t.Fatalf("up --apply --watch did not hand tidy to the Engine: %+v", listed)
+		t.Fatalf("fleet start did not hand tidy to the Engine: %+v", listed)
 	}
 	out := strings.Join(strings.Fields(run("fleet", "stop", "--dry-run")), " ")
 	if strings.Contains(out, "unload") {
 		t.Errorf("fleet stop's dry run would unload the Engine:\n%s", out)
 	}
-	for _, want := range []string{"would take tidy off the Engine", "dry run, nothing asked", "fleet stop --apply"} {
+	for _, want := range []string{"would end the Engine's rounds of tidy", "dry run, nothing asked"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("fleet stop's dry run does not say %q:\n%s", want, out)
 		}
@@ -100,10 +87,10 @@ func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 	}
 }
 
-// fleet stop --apply takes the fleet off the Engine and leaves the Engine
-// and its plist, then stands the agents down: one whose stand-down no hook
-// answers is left running, refused, and the fleet is off the Engine all the
-// same. A second one, its hooks answering, closes it clean.
+// fleet stop --apply stands the agents down and leaves the Engine and its
+// plist: one whose stand-down no hook answers is left running, refused, and
+// the Engine goes on with its fleet. A second one, its hooks answering,
+// closes it clean, and the Engine lets the fleet go.
 //
 // What it costs when this fails: a stop boots out the Engine other fleets
 // run on, closes a session whose work it never read, or leaves the fleet on
@@ -124,11 +111,11 @@ func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 	}
 
 	out := run("fleet", "stop", "--apply", "--wait", "1s")
-	if !strings.HasPrefix(out, "5|") || !strings.Contains(out, "the Engine let tidy go") || !strings.Contains(out, "0 stood down clean, 1 refused") {
-		t.Errorf("fleet stop --apply with no hook: want refused, and tidy off the Engine:\n%s", out)
+	if !strings.HasPrefix(out, "5|") || !strings.Contains(out, "0 stood down clean, 1 refused") {
+		t.Errorf("fleet stop --apply with no hook: want refused:\n%s", out)
 	}
-	if owned := engineFleets(t, env); len(owned) != 0 {
-		t.Errorf("fleet stop left tidy on the Engine's list: %+v", owned)
+	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
+		t.Errorf("a stop that left builder up took tidy off the Engine's list: %+v", owned)
 	}
 	if after := sessionCalls(t, env); strings.Contains(after, "kill-session") {
 		t.Errorf("fleet stop closed a session that never settled:\n%s", after)
@@ -139,6 +126,9 @@ func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 	done()
 	if !strings.HasPrefix(again, "0|") || !strings.Contains(again, "1 stood down clean, 0 refused") {
 		t.Errorf("a second fleet stop --apply, its hooks answering: want exit 0 and builder closed:\n%s", again)
+	}
+	if owned := engineFleets(t, env); len(owned) != 0 {
+		t.Errorf("fleet stop left tidy on the Engine's list: %+v", owned)
 	}
 	if _, err := os.Stat(plist); err != nil {
 		t.Errorf("fleet stop --apply took the Engine's plist: %v", err)

@@ -211,9 +211,6 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		"[disk]\nprune_every = \"daily\"\n":         `disk.prune_every "daily" is not a time like 24h`,
 		"[disk]\nprune_floor_every = \"0s\"\n":      `disk.prune_floor_every "0s" is not a time like 24h`,
 		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n": "jobs.t: slots is 0",
-		"[engine]\nworker_memory = \"1G\"\n":        "engine.worker_memory was removed: a fleet's rounds run inside the Engine",
-		"[engine]\nworker_gc = 50\n":                "engine.worker_gc was removed",
-		"[engine]\nworker_profile = \"/tmp/p\"\n":   "engine.worker_profile was removed",
 		"[guards]\naccount_threshold = 70\n":        "guards.account_threshold was removed in v0.1.3; use account_reserve",
 		"[guards]\naccount_reserve = 0\n":           "guards.account_reserve is 0",
 		"[guards]\naccount_reserve = 120\n":         "guards.account_reserve is 120",
@@ -224,6 +221,33 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		if _, err := ReadConfig(p); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: got %v, want %q", body, err, want)
 		}
+	}
+}
+
+// A key of the worker process a fleet no longer has is read past, each with
+// one warning at its line, and the file it is in stays in force: the guards,
+// the accounts and the Engine's own keys beside it.
+//
+// What it costs when this fails: an update leaves a machine with no account
+// guard, no job slots and no launcher over a tuning key that does nothing.
+func TestAWorkersKeyIsReadPastAndTheRestStands(t *testing.T) {
+	t.Parallel()
+	body := "[guards]\naccount_reserve = 80\n\n[engine]\nworker_memory = \"1G\"\nrest_after = \"2h\"\nworker_gc = 50\nworker_profile = \"/tmp/p\"\n\n" +
+		"[[accounts.homes]]\nlabel = \"work\"\ndir = \"~/.claude-work\"\n"
+	c, err := ParseConfig("machine.toml", []byte(body))
+	if err != nil {
+		t.Fatalf("the file is refused whole: %v", err)
+	}
+	if r := c.Guards.AccountReserve; r == nil || *r != 80 || len(c.Accounts.Homes) != 1 || c.Accounts.Homes[0].Label != "work" || c.Engine.RestAfter != "2h" {
+		t.Errorf("what stands beside the keys is not in force: %+v %+v %+v", c.Guards, c.Accounts, c.Engine)
+	}
+	var got []string
+	for _, u := range c.Unknown {
+		got = append(got, fmt.Sprintf("%d: %s", u.Line, u.Msg))
+	}
+	const why = " does nothing any more: a fleet's rounds run inside the Engine. Delete the line."
+	if want := []string{"5: engine.worker_memory" + why, "7: engine.worker_gc" + why, "8: engine.worker_profile" + why}; !slices.Equal(got, want) {
+		t.Errorf("the warnings are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

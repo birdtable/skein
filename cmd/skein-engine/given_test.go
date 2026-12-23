@@ -27,7 +27,13 @@ import (
 // the environment it read and a stop that waits for it to end.
 func engineUp(t *testing.T) (string, func(string) string, func() int) {
 	t.Helper()
-	home := testkit.ShortDir(t)
+	return engineAt(t, testkit.ShortDir(t))
+}
+
+// engineAt is engineUp in home, so a second engine takes up what the first
+// and its hooks left there.
+func engineAt(t *testing.T, home string) (string, func(string) string, func() int) {
+	t.Helper()
 	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
 	getenv := func(k string) string { return env[k] }
 	ctx, cancel := context.WithCancel(t.Context())

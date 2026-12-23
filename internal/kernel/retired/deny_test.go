@@ -177,7 +177,7 @@ func TestADenyHoldsTheNewNameHoweverItWritesTheProgram(t *testing.T) {
 		{`SKEIN.EXE stop*`, `SKEIN.EXE agent stop web`},
 		{`skein* down*`, "skein fleet stop --apply"},
 		{`skein* down*`, "skein --fleet acme fleet stop"},
-		{`skein up*--watch*`, "skein fleet start --fleet acme --watch"},
+		{`skein up*--watch*`, "skein fleet start --fleet acme"},
 		{`skein send*hub*`, "skein agent send hub hi"},
 		{`skein --project* stop*`, "skein --fleet acme agent stop web"},
 		{`sk* stop*`, "skein agent stop web"},
@@ -209,7 +209,7 @@ func TestARuleOnACommand06HasIsNotReplaced(t *testing.T) {
 	t.Parallel()
 	for rule, want := range map[string]bool{
 		"Bash(skein stop*)": true, "Bash(skein up*)": true, "Bash(skein release*)": true, `Bash("C:/skein/skein.exe" stop*)`: true,
-		"Bash(* --project prod*)": false, "Bash(*skein stop*)": false, "Bash(env skein stop*)": false, "Bash(skein status*)": false,
+		"Bash(* --project prod*)": false, "Bash(skein job * --project prod*)": false, "Bash(skein * --project prod*)": false, "Bash(skein doctor --project prod*)": true, "Bash(*skein stop*)": false, "Bash(env skein stop*)": false, "Bash(skein status*)": false,
 		"Bash(skein *stop*)": false, "Bash(skein* down*)": false, "Bash(skein team list*)": false, "Bash(skein *)": false,
 	} {
 		if now := Denied(rule); Replaces(rule, now) != want {
@@ -248,6 +248,8 @@ func TestADenyHoldsAFlagBetweenANounAndItsVerb(t *testing.T) {
 		{"skein config* show*", []string{"skein agent --fleet acme show web", "skein agent show web"}, []string{"skein agent send web hi"}},
 		{"skein * release*", []string{"skein agent --fleet acme send --held web"}, []string{"skein agent --fleet acme send web hi"}},
 		{"skein status*", []string{"skein agent", "skein agent --json", "skein agent --unmanaged", "skein agent list --json"}, []string{"skein agent --json send web hi", "skein agent -q send web hi", "skein agent --fleet acme send web hi"}},
+		{"skein * status*", []string{"skein fleet --fleet acme show", "skein agent"}, []string{"skein agent --fleet acme send web hi"}},
+		{"skein * projects*", []string{"skein fleet --fleet acme list", "skein fleet --json"}, []string{"skein fleet --fleet acme show --json"}},
 		{"skein status --json*", []string{"skein agent --json"}, []string{"skein agent --json send web hi", "skein agent"}},
 		{"skein projects*", []string{"skein fleet", "skein fleet --json"}, []string{"skein fleet --json start", "skein fleet --fleet acme show"}},
 	} {

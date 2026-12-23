@@ -2,11 +2,10 @@ package plan
 
 // A stop's hold: stop NAME, stop --team and stop --all write the
 // agents they stand down into the fleet's holds table, and the plan
-// leaves each one down, so a running up --watch does not start
-// again what a person just stopped. The next up, without --watch,
-// releases them all, and start NAME releases one. The watch never
-// releases: launchd restarts it on its own, and a restart is not a
-// person asking for the fleet back.
+// leaves each one down, so the Engine's rounds do not start again what a
+// person just stopped. The next start of the fleet releases them all, and
+// start NAME releases one. A round never releases: the Engine runs its worker
+// again on its own, and that is not a person asking for the fleet back.
 //
 // An idle stand-down holds its agent asleep in the same table: the
 // watch put it down, so up leaves it down, and start NAME wakes it
@@ -92,6 +91,12 @@ const BySkein = "skein"
 // idle_timeout.
 const IdleTimeout = "idle_timeout"
 
+// NotAsked is the For of an asleep hold on an agent nobody asked for: a start
+// of another agent brought the fleet to the Engine, whose rounds start every
+// agent declared, and this one was not running. It waits as an on-demand one
+// does, for its own start or a note, and a start of the whole fleet lifts it.
+const NotAsked = "not_asked"
+
 // Asleep is the hold of an agent stood down idle: past its idle_timeout, or
 // the longest idle while a start waits on memory.
 const Asleep = "asleep"
@@ -158,6 +163,16 @@ func (h Holds) HoldAsleep(ctx context.Context, agent string, now time.Time) erro
 	return h.hold(ctx, agent, Stop{By: BySkein, At: now.UTC(), Reason: Asleep, For: IdleTimeout})
 }
 
+// HoldNotAsked leaves agents off as NotAsked, by by, the start of another agent,
+// at now. One a hold already keeps down as a person's stop is left as it is.
+func (h Holds) HoldNotAsked(ctx context.Context, agents []string, by string, now time.Time) error {
+	rows := make([]spec.StopHold, 0, len(agents))
+	for _, a := range agents {
+		rows = append(rows, spec.StopHold{Project: h.project, Agent: a, By: by, At: now.UTC(), Reason: Asleep, For: NotAsked})
+	}
+	return h.put(ctx, rows, false)
+}
+
 // HoldParked holds agent parked: closed at its prompt, by by at now, for
 // whom it made room ("" for none).
 func (h Holds) HoldParked(ctx context.Context, agent, by, forWhom string, now time.Time) error {
@@ -176,6 +191,10 @@ func (h Holds) put(ctx context.Context, rows []spec.StopHold, overStops bool) er
 	return h.within(ctx, func(ctx context.Context, held spec.HoldRows) error { return held.PutHolds(ctx, rows, overStops) })
 }
 
+// fleets is whether a start of the whole fleet lifts s: a person's stop, and
+// an agent left off since nobody had asked for it.
+func (s Stop) fleets() bool { return !Wakes(s.Reason) || s.For == NotAsked }
+
 // Liftable is who of the holds ReleaseStopped would release for agents,
 // sorted.
 func (h Holds) Liftable(agents []string) ([]string, error) {
@@ -185,7 +204,7 @@ func (h Holds) Liftable(agents []string) ([]string, error) {
 	}
 	var out []string
 	for a, s := range holds {
-		if (agents == nil && !Wakes(s.Reason)) || slices.Contains(agents, a) {
+		if (agents == nil && s.fleets()) || slices.Contains(agents, a) {
 			out = append(out, a)
 		}
 	}
@@ -194,16 +213,33 @@ func (h Holds) Liftable(agents []string) ([]string, error) {
 }
 
 // ReleaseStopped takes agents out of the holds, and returns those it
-// released, sorted. agents nil is every person's stop, and no agent asleep
-// or parked: up asks for the fleet back, and an idle agent stays
-// down until something wakes it.
+// released, sorted. agents nil is every person's stop and every agent left
+// off as NotAsked, and no other agent asleep or parked: a start of the fleet
+// asks for the fleet back, and an idle agent stays down until something wakes it.
 func (h Holds) ReleaseStopped(ctx context.Context, agents []string) (out []string, err error) {
 	scope := spec.ReleaseNamed
 	if agents == nil {
 		scope = spec.ReleasePersons
 	}
 	err = h.within(ctx, func(ctx context.Context, rows spec.HoldRows) (err error) {
-		out, err = rows.ReleaseHolds(ctx, h.project, agents, scope)
+		var off []string
+		if agents == nil {
+			held, err := rows.Holds(ctx, h.project)
+			if err != nil {
+				return err
+			}
+			for _, x := range held {
+				if x.For == NotAsked {
+					off = append(off, x.Agent)
+				}
+			}
+		}
+		if out, err = rows.ReleaseHolds(ctx, h.project, agents, scope); err != nil || len(off) == 0 {
+			return err
+		}
+		more, err := rows.ReleaseHolds(ctx, h.project, off, spec.ReleaseNamed)
+		out = append(out, more...)
+		sort.Strings(out)
 		return err
 	})
 	return out, err

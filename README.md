@@ -107,15 +107,15 @@ plan acme: 0 to start, 2 queued, 0 left as they are
 
   done       dry run, nothing started
 
-$ skein fleet start --watch           # install the Engine as a login service and hand it the fleet
+$ skein fleet start                   # start them; skein's Engine starts what waits or falls from then on
 
 $ skein agent                         # each agent and its state, as in the picture above
 
 $ skein agent stop builder-2          # it commits and pushes, then its session closes
 ```
 
-To stop the fleet: `skein fleet stop` takes it off the Engine, so it does not come back at
-login, then stands every running agent down, leads last, and refuses any that has unsaved work.
+To stop the fleet: `skein fleet stop` stands every running agent down, leads last, refuses any
+that has unsaved work, and nothing starts the others again.
 `skein engine stop` stops the Engine itself,
 and is refused while agents run
 or a registered fleet can't be read.

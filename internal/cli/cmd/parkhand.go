@@ -28,6 +28,7 @@ func parkPlan(project, name string) plan.Plan {
 // parks name itself, in the worker.
 func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait time.Duration) (int, bool) {
 	if con.DryRun() {
+		fl.letGo(ctx, []string{name})
 		return dryRan("nothing closed"), true
 	}
 	keep := parkPlan(fl.Roster.Project, name)

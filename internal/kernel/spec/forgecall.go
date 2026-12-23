@@ -24,6 +24,9 @@ type ForgeCall struct {
 	// Watch is a call that asks the forge again and again until something
 	// changes: a watch, or an interval.
 	Watch bool
+	// Local is a call that asks the forge nothing: the program answers it
+	// from the machine alone, so it is never counted or refused.
+	Local bool
 }
 
 // A ForgeCLI is the forge's own program as an agent runs it, through

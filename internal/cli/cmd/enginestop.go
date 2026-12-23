@@ -84,7 +84,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	con.Change("%s the Engine", verb)
 	for _, f := range owned.Fleets {
-		sayFleet(d, "runs", f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		sayFleet(d, "runs", f.Name, f.File)
 	}
 	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
 	if con.DryRun() {

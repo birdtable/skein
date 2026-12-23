@@ -107,6 +107,9 @@ func (t *fleetTally) endRefused(summary, again string) int {
 	for _, r := range t.refused {
 		con.Info("%s", con.Attn(r))
 	}
+	if t.unsaved {
+		summary += "; unsaved work is left as it is, with its agent running"
+	}
 	e := ui.NeedsYou(summary, again+" asks the rest again")
 	if t.unsaved {
 		e = e.Because(reasons.CauseUnsavedWork)

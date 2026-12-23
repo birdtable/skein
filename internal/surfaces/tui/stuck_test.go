@@ -75,7 +75,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "Starting acme…") {
 		t.Errorf("the start under way is not said:\n%s", f)
 	}
-	m.Update(run())
+	m.Update(answered(run))
 	if !slices.Equal(h.ran, []string{"engine restart"}) {
 		t.Errorf("↵ ran %q", h.ran)
 	}
@@ -83,7 +83,7 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 		t.Errorf("a start that worked is not said, or is offered again before the fleet is read:\n%s", f)
 	}
 	m = started(false)
-	m.Update(pressed(m)())
+	m.Update(answered(pressed(m)))
 	if f = uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "acme didn't start: no answer in 10 s") || !strings.Contains(f, "▌› Start acme") {
 		t.Errorf("a start that failed is not said by the fleet's name, or can't be tried again:\n%s", f)
 	}
@@ -142,7 +142,7 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		change     func(*Fleet)
 		want       string
 	}{
-		{"never handed over", "fleet start --watch", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
+		{"never handed over", "fleet start", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
 		{"nothing runs", "fleet start", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
 		{"nothing runs, from elsewhere", "fleet start --fleet acme", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
 		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "3 queued   start by themselves"},
@@ -164,7 +164,7 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		if !strings.Contains(f, "$ skein "+c.line) {
 			t.Errorf("%s: the row does not show %q:\n%s", c.name, c.line, f)
 		}
-		m.Update(pressed(m)())
+		m.Update(answered(pressed(m)))
 		if !slices.Equal(h.ran, []string{c.line}) {
 			t.Errorf("%s: ↵ ran %q, want %q", c.name, h.ran, c.line)
 		}

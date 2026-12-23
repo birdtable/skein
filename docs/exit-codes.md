@@ -62,8 +62,9 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | unsaved_work | no | the agent's work is not committed or not pushed, so it was not stopped or removed (R3) |
 | usage | no | exit 2, usage, where no step named the cause |
 
-A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. No command ends on
-`needs_yes` yet: it is for a question with nobody to answer it.
+A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. A command that
+asks before it acts ends on `needs_yes`, exit 2, where nobody can answer, and names the line with
+`--yes`.
 
 ## An agent's verb in `--json`
 

@@ -64,7 +64,7 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 	}{
 		{"block", engineLooks{run: run, ks: ks}, false, 0, []string{
 			"The Engine is running, since 13:02 · answered in 0 ms", "started by hand", "Start at login: off", "acme     2 running (1 needs you) · 3 queued", "ops      unread: its file does not open: ops.toml",
-			"rules    2 running (1 needs you) · 3 queued · its queue stopped at 13:02, after its worker ended 5 times (see engine.log); skein fleet start --watch starts it again", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, []string{"keep", "Keep"}},
+			"rules    2 running (1 needs you) · 3 queued · its queue stopped at 13:02, after its worker ended 5 times (see engine.log); skein fleet start starts it again", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, []string{"keep", "Keep"}},
 		{"fleets unread", engineLooks{run: run, kerr: errors.New("no answer in 1 s")}, false, 0, []string{"unread: no answer in 1 s"}, []string{"Fleets\n  none"}},
 		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"start_at_login": false`, `"last_round_s": 4`, `"running": 2`, `"queued": 3`, `"hook_p99_ms": null`}, nil},
 		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start"}, []string{"since"}},

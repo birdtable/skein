@@ -73,7 +73,7 @@ func TestBannerAndHelpFollowTheCommand(t *testing.T) {
 		{[]string{"agent"}, false},
 		{[]string{"fleet"}, false},
 		{[]string{"fleet", "start"}, false},
-		{[]string{"fleet", "start", "--watch"}, false},
+		{[]string{"fleet", "start", "--apply"}, false},
 		{[]string{"nosuchcommand"}, false},
 		{[]string{"agent", "--json"}, false},
 		{[]string{"version"}, false},

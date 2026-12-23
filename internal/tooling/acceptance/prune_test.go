@@ -43,6 +43,7 @@ func TestPruneDeletesAnOrphanOnlyOnApply(t *testing.T) {
 		says string
 	}{
 		{env, []string{"prune"}, 2, "skein prune --yes"},
+		{env, []string{"prune"}, 2, "reason: needs_yes · retry: no"},
 		{env, []string{"prune", "--dry-run"}, 0, "no roster names gone"},
 		{agent, []string{"prune", "--yes", "--apply"}, 5, "builder is an agent"},
 	} {

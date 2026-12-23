@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -117,7 +118,7 @@ func sayResumed(ctx context.Context, d paths.Dirs, verb string) string {
 		return ""
 	}
 	for _, f := range have {
-		sayFleet(d, verb, f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		sayFleet(d, verb, f.Name, f.File)
 	}
 	if len(have) == 1 {
 		return ": 1 fleet " + verb
@@ -130,13 +131,13 @@ func sayFleet(d paths.Dirs, verb, name, file string) {
 	con.Info("%s", verb+" "+name+"  "+agentNames(d, file))
 }
 
-// agentNames is the agents the roster at file declares by name; a roster
-// that can't be read is said by load, and its agents are unread (R9).
+// agentNames is the agents the roster at file declares by name; the agents
+// of a roster that can't be read are unread (R9).
 func agentNames(d paths.Dirs, file string) string {
-	f, code := load(d, file)
+	f, err := formation.Load(d, file)
 	switch {
-	case code != 0:
-		return "its agents are unread"
+	case err != nil:
+		return "its agents are unread: its skein.toml can't be read"
 	case len(f.Agents) == 0:
 		return "no agent declared by name"
 	}

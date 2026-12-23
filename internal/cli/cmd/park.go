@@ -72,6 +72,9 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
 	if code, ended := parkHanded(parent, fl, a.Name, o.Quiet, o.Wait); ended {
+		if code == 0 && !con.DryRun() { // a dry run says it before its last line
+			fl.letGo(parent, []string{a.Name})
+		}
 		return code
 	}
 	if refused, err := fl.ParkAtPrompt(ctx, a, callerOf(ctx), fl.read, within); err != nil {
@@ -82,7 +85,11 @@ func Park(ctx context.Context, o ParkOptions) int {
 	} else if refused != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(refused).Because(parkCause(fl, a))))
 	}
-	return parkedAt(ctx, fl, a, o)
+	code = parkedAt(ctx, fl, a, o)
+	if code == 0 {
+		fl.letGo(parent, []string{a.Name})
+	}
+	return code
 }
 
 // goneWithin is how long a park waits for the closed session's process to

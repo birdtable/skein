@@ -80,8 +80,10 @@ func (l *lines) untilCount(t *testing.T, what, part string, n int) {
 // runs is owned and its worker starts, and runs; taken off, it is let go
 // and its worker is ended, and does not start again by the time a fleet
 // put on the list after it has its worker started. The list is handed and
-// taken through the Engine's door, as up --watch and down do, so
+// taken through the Engine's door, as a start and a stop do, so
 // this is the Engine taking a fleet and giving one back with no restart.
+// Each roster opens, so its loop runs until it is ended: one that fails has
+// no loop to end when it is let go (TestAFleetLetGoWhileItsFailedLoopWaits).
 //
 // What it costs when this fails: up hands a fleet to the Engine and its
 // watch never runs until the next login, or down takes one off and its
@@ -91,8 +93,11 @@ func TestARunningEngineFollowsItsList(t *testing.T) {
 	said, list, home, ctx := following(t)
 	hand := func(name string) {
 		t.Helper()
-		roster := filepath.Join(testkit.ShortDir(t), "skein.toml")
-		if err := os.WriteFile(roster, []byte("[project]\nname = \""+name+"\"\n"), 0o600); err != nil {
+		roster := filepath.Join(home, name, "skein.toml") // in home, which goes once the Engine has ended: its loop reads here until then
+		if err := os.MkdirAll(filepath.Dir(roster), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(roster, []byte(strings.Replace(noAgents(filepath.Dir(roster)), "acme", name, 1)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := list.Hand(ctx, spec.Fleet{Name: name, File: roster, Env: map[string]string{"HOME": home}}); err != nil {

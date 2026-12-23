@@ -10,11 +10,11 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// An up --apply --watch leaves down what stop --all stood down. The stop has
-// the Engine let the fleet go and holds each agent in the fleet's holds; handed
-// back, every round of the watch plans each as held and starts nothing, and only
-// a person's up --apply releases them, which starts all three again. start
-// NAME --apply releases its one. A dry stop holds nothing: that is
+// The Engine's rounds leave down what fleet stop stood down. The stop has
+// the Engine let the fleet go and holds each agent in the fleet's holds; an
+// agent start NAME releases its one and brings the fleet back, and every
+// round then plans the others as held and starts neither, until a person's
+// fleet start releases them. A dry stop holds nothing: that is
 // TestADryStopHoldsNothing's.
 //
 // What it costs when this fails: the operator stands the fleet down for
@@ -66,32 +66,37 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down: a running watch leaves them down until skein fleet start --apply") {
 		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	// a person's stop of the whole fleet has the Engine let it go, so the
-	// watch is handed back while the holds stand: its first round sees all
-	// three closed, and up --watch releases none of them
-	log = keptByTheEngine(t, dir, env, run)
-	until("a round with all three held", func() bool {
-		return strings.Count(log(), "held down by skein fleet stop") >= 3
-	})
+	if owned := engineFleets(t, env); len(owned) != 0 {
+		t.Fatalf("a stop that left no agent up left the fleet on the Engine's list: %+v", owned)
+	}
 	if n := starts(); n != 3 {
-		t.Fatalf("the watch started %d again after the stop:\n%s\n%s", n-3, log(), calls(t, env))
+		t.Fatalf("%d started again after the stop:\n%s\n%s", n-3, log(), calls(t, env))
 	}
-	// The watch never releases a hold, so it names a person's up
-	// --apply, not the command that is running
-	if out := log(); strings.Contains(out, "skein fleet start --apply starts it again") || !strings.Contains(out, "the watch leaves it down; skein fleet start --apply, without --watch, starts it again") {
-		t.Errorf("the watch's held lines:\n%s", out)
-	}
-	// the watch leaves them; a person's plan counts the lead as the start
-	// up --apply makes, and the two behind it wait their turn
+	// a person's plan counts the lead as the start up makes, and the
+	// two behind it wait their turn
 	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "1 to start, 2 queued") || strings.Count(r.Out(), "held down by skein fleet stop") != 1 {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	// a person releases the holds while the rounds go on: the fleet's one
-	// worker takes the Commands and its rounds in turn, so none is started twice
+	// the start of one releases its hold and brings the fleet back, and the
+	// rounds that follow leave the other two down
+	was := len(log())
 	if r := run("agent", "start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
 		t.Fatalf("start lead --apply: exit %d:\n%s", r.Code, r.Out())
 	}
+	since := func() string { return log()[was:] }
+	until("a round with the other two held", func() bool {
+		return strings.Count(since(), "held down by skein fleet stop") >= 2
+	})
+	if n := starts(); n != 4 {
+		t.Fatalf("%d sessions started in all, not the three and the lead again:\n%s\n%s", n, log(), calls(t, env))
+	}
+	// a round never releases a hold, so it names a person's fleet start
+	if out := since(); !strings.Contains(out, "the watch leaves it down; skein fleet start starts it again") {
+		t.Errorf("the watch's held lines:\n%s", out)
+	}
+	// a person releases the holds while the rounds go on: the fleet's one
+	// worker takes the Commands and its rounds in turn, so none is started twice
 	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder, e2e, held down by a stop") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}

@@ -50,7 +50,7 @@ var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
 // is the roster the caller planned from, by its full path: the engine
 // takes the Command where it owns Fleet with that file, or does not own
 // Fleet, whose worker then runs it from that file and in Env, over the
-// engine's own: the caller's environment, as an up --watch carries it. A
+// engine's own: the caller's environment, as a start carries it. A
 // fleet the engine owns has its worker's environment, and its Command is
 // handed on without one. Env is never logged. ID is the engine's, set as it
 // takes the Command.

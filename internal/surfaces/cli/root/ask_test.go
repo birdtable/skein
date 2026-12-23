@@ -7,10 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -74,10 +72,6 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	}
 	was := cmd.EngineDoor
 	defer func() { cmd.EngineDoor = was }()
-	if slices.ContainsFunc(r.before, func(line []string) bool { return slices.Contains(line, "--watch") }) {
-		kept := &keptEngine{} // the fleet is handed to it, and down takes it off
-		cmd.EngineDoor = func(string) spec.EngineDoor { return kept }
-	}
 	agent := os.Getenv("SKEIN_AGENT")
 	t.Setenv("SKEIN_AGENT", "") // the set-up is a person's: an agent's session may not load the Engine
 	for _, line := range r.before {
@@ -149,16 +143,16 @@ var reach = map[string]reachLine{
 	"agent run":      {args: []string{"lead", "a task"}},
 	"data backup":    {args: []string{"--to", "backups"}},
 	"data export":    {before: [][]string{{"fleet", "init"}}, args: []string{"--fleet", "acme", "--to", "exports"}},
-	"fleet stop":     {before: [][]string{{"fleet", "start", "--watch"}}, pushed: true},
+	"fleet stop":     {before: [][]string{{"fleet", "start"}}, pushed: true},
 	"fleet remove":   {before: [][]string{{"fleet", "init"}}, args: []string{"acme"}},
 	"agent import":   {args: []string{"6f1c2a9e", "--as", "web", "--kind", "builder"}, why: "needs a Claude session skein did not start"},
 	"assign":         {args: []string{"builder", "41"}, why: "not built"},
 	"prune":          {},
-	"engine start":   {before: [][]string{{"fleet", "start", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
+	"engine start":   {door: fakeEngine{down: true}},
 	"engine enable":  {why: "its plan turns on the machine's login service: TestEngineEnableAndDisableNeverStartOrStopTheEngine"},
 	"engine disable": {why: "as engine enable"},
 	"engine stop":    {door: fakeEngine{}},
-	"engine restart": {before: [][]string{{"fleet", "start", "--watch"}}, pushed: true, door: fakeEngine{}},
+	"engine restart": {door: fakeEngine{}},
 	"log now":        {args: []string{"proved a tree"}, why: "only an agent writes a NOW line: TestANowLineIsNeverWrittenByTheCommandItself"},
 	"warm":           {why: "only an agent's worktree has a setup step: TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
 	"job stop":       {why: "this roster's machine declares no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds it through the binary"},
@@ -197,56 +191,6 @@ func (f fakeEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
 	return spec.EngineFleets{}, f.Up(ctx)
 }
 
-// keptEngine is an Engine that keeps the fleets handed to it, as up
-// --watch hands one over and down takes it off. It answers from
-// the first wait for it on, as launchd's starts once its unit is loaded.
-type keptEngine struct {
-	spec.EngineDoor
-	mu        sync.Mutex
-	answering bool
-	owned     []spec.EngineFleet
-}
-
-func (k *keptEngine) Up(context.Context) error {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if !k.answering {
-		return spec.ErrEngineDown
-	}
-	return nil
-}
-
-func (k *keptEngine) Await(context.Context, time.Time) error {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.answering = true
-	return nil
-}
-
-func (k *keptEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
-	if err := k.Up(ctx); err != nil {
-		return spec.EngineFleets{}, err
-	}
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	return spec.EngineFleets{Fleets: slices.Clone(k.owned)}, nil
-}
-
-func (k *keptEngine) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {
-	k.mu.Lock()
-	k.owned = slices.DeleteFunc(k.owned, func(o spec.EngineFleet) bool { return o.Name == f.Name })
-	k.owned = append(k.owned, spec.EngineFleet{Name: f.Name, File: f.File, Env: f.Env})
-	k.mu.Unlock()
-	return k.Fleets(ctx)
-}
-
-func (k *keptEngine) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
-	k.mu.Lock()
-	k.owned = slices.DeleteFunc(k.owned, func(o spec.EngineFleet) bool { return o.Name == name })
-	k.mu.Unlock()
-	return k.Fleets(ctx)
-}
-
 // besideEngine puts a stand-in for skein-engine in dir and makes it the
 // Engine's program of every skein this process runs as, there to run.
 func besideEngine(t *testing.T, dir string) {
@@ -281,20 +225,9 @@ func (noRestore) LedgerAfter(context.Context, string, string, uint64, io.Writer)
 
 func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
 
-// offMacOS is the line of down, engine start and engine restart where launchd runs no watch:
-// there up --watch is the watch itself, run until interrupted, as it
-// hung a Linux run, and with no unit none of them asks anything.
-//
-//nolint:gochecknoglobals // a fixed row, read only
-var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --watch would be the watch, run until stopped"}
-
-// reachFor is c's line in reach, by its path, and
-// offMacOS for those three where launchd runs no watch.
+// reachFor is c's line in reach, by its path.
 func reachFor(c *cobra.Command) (reachLine, bool) {
 	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
-	if (path == "fleet stop" || path == "engine start" || path == "engine restart") && goruntime.GOOS != "darwin" { //nolint:forbidigo // which lines a test can reach is the system's: launchd is macOS's
-		return offMacOS, true
-	}
 	r, ok := reach[path]
 	return r, ok
 }
@@ -323,7 +256,7 @@ func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))
-	besideEngine(t, dir) // down's up --watch needs the Engine's program
+	besideEngine(t, dir) // engine start's plan needs the Engine's program
 	was := cmd.EngineBackups
 	t.Cleanup(func() { cmd.EngineBackups = was })
 	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
@@ -443,17 +376,43 @@ func TestAnAgentsBareVerbIsRefused(t *testing.T) { //nolint:paralleltest // seri
 	}
 	for _, c := range cmds {
 		argv := append(strings.Fields(c.CommandPath())[1:], reach[strings.TrimPrefix(c.CommandPath(), "skein ")].args...)
-		lines := [][]string{argv}
-		if c.Flags().Lookup(flagYes) != nil {
-			lines = append(lines, append(slices.Clone(argv), "--yes"))
-		}
-		for _, line := range lines {
+		for _, line := range [][]string{argv, append(slices.Clone(argv), "--yes")} {
 			line = append(line, "--file", "no-such-roster.toml")
 			t.Setenv("SKEIN_AGENT", "builder")
 			_, errOut, code := runStreams(t, line)
 			if want := "an agent's " + c.CommandPath() + " needs --apply to act or --dry-run to preview, until v0.7. Nothing ran"; code != 2 || !strings.Contains(errOut, want) {
 				t.Errorf("an agent's skein %v: exit %d, want 2 and %q\n%s", line, code, want, errOut)
 			}
+		}
+	}
+}
+
+// --yes and -y reach the two commands that ask for a word typed out, as the
+// answer given in advance: engine stop takes it, and data restore refuses it
+// beside --json, the plan's form.
+//
+// What it costs when this fails: a script that said yes is asked again, and
+// ends on needs_yes at every run.
+func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
+	t.Setenv("SKEIN_AGENT", "")
+	was, backups, restores, ledger := stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.EngineLedger
+	t.Cleanup(func() {
+		stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.EngineLedger = was, backups, restores, ledger
+	})
+	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
+	cmd.EngineRestores = func(string) spec.EngineRestores { return noRestore{} }
+	cmd.EngineLedger = func(string) spec.EngineLedger { return noRestore{} }
+	var got cmd.EngineStopOptions
+	stopEngine = func(_ context.Context, _ paths.Dirs, o cmd.EngineStopOptions) int { got = o; return 0 }
+	for flag, want := range map[string]bool{"--yes": true, "-y": true, "--no-input": false} {
+		if _, errOut, code := runStreams(t, []string{"engine", "stop", "--with-agents", flag}); code != 0 || got.Yes != want || !got.WithAgents {
+			t.Errorf("engine stop --with-agents %s: exit %d, told %+v, want yes %t\n%s", flag, code, got, want, errOut)
+		}
+		if !want {
+			continue // data restore would go on to wake an Engine
+		}
+		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine", "--from", t.TempDir(), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
+			t.Errorf("data restore --json %s: exit %d, want its --yes refused beside the plan's form\n%s", flag, code, errOut)
 		}
 	}
 }
@@ -486,6 +445,7 @@ func TestThreeCommandsAskYesOrNo(t *testing.T) {
 		{false, nil, []string{"take builder out of the roster"}, true},
 		{true, nil, []string{"take builder out of the roster"}, false},
 		{false, []string{"--yes"}, nil, false},
+		{false, []string{"-y"}, nil, false},
 		{true, []string{"--dry-run"}, nil, true},
 	} {
 		qs, _ := asked(t, c.yes, roster, append([]string{"agent", "remove", "builder"}, c.more...)...)

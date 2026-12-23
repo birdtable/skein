@@ -633,19 +633,14 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	}
 }
 
-// T-82 through up --watch: a round at once, then one when
+// T-82 through the Engine's worker: a round at once, then one when
 // the ledger changes, each logged as a watch line with its trigger, until
-// the context ends; its dry run writes nothing.
+// the context ends.
 //
-// What it costs when this fails: the watch misses a change to the ledger, or
-// runs in a dry run.
-func TestUpWatchesUntilInterrupted(t *testing.T) {
+// What it costs when this fails: the watch misses a change to the ledger.
+func TestAWatchRunsUntilInterrupted(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
-	dryRun(t, true)
-	if _, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); code != 0 {
-		t.Errorf("dry watch: %d", code)
-	}
-	con.SetDryRun(false)
+	dryRun(t, false)
 	fl, code := openFleet(envDirs(t), p.file)
 	if fl == nil {
 		t.Fatal(code)

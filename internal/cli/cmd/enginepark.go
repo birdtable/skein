@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -27,11 +28,17 @@ import (
 // above the stop as they come before it: 0 once each is parked, or on a dry run once
 // each could be; otherwise what was refused has been
 // said, and nothing was stopped.
-func parkFirst(ctx context.Context, fleets []spec.EngineFleet) int {
+func parkFirst(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFleet) int {
 	type held struct{ file, name, fleet string }
 	var parks []held
 	var refused []string
 	for _, f := range fleets {
+		if rosterless(d, f.File) { //nolint:contextcheck // the registry bounds its own wait; nothing of it can be parked
+			if b := readBlind(ctx, d, f, engineKeeps(owned, f.File)); len(b.running) > 0 || b.untold != "" {
+				refused = append(refused, blindWords([]blindFleet{b}))
+			}
+			continue
+		}
 		fl, code := startFleet(ctx, f.File)
 		if fl == nil {
 			return code

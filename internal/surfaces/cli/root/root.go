@@ -223,7 +223,7 @@ func Execute(stamped, commit string) int {
 // process, as they had under fang. go-console's Execute listens for both, to
 // cancel the context its commands get, and so would keep a command that
 // never reads that context running past a Ctrl-C. A command that wants the
-// signal (view, up --watch, run --wait, job) asks for it itself, after this.
+// signal (view, run --wait, job) asks for it itself, after this.
 // Reset names no signal: go-console's two are the only ones registered by
 // then, and naming SIGTERM would take syscall, which no folder imports.
 func keepInterrupt() { signal.Reset() }
@@ -438,7 +438,7 @@ func acts(c *cobra.Command) *cobra.Command {
 
 // asks is acts for a command that asks before it acts, question made of its
 // arguments: --yes answers in advance, and a --dry-run asks nothing.
-func asks(c *cobra.Command, yesUsage string, question func(a []string) cmd.Question) *cobra.Command {
+func asks(c *cobra.Command, question func(a []string) cmd.Question) *cobra.Command {
 	marked(c, annotationAsks)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
@@ -447,7 +447,6 @@ func asks(c *cobra.Command, yesUsage string, question func(a []string) cmd.Quest
 		}
 		return exitErr(cmd.AskFirst(question(a), is(c, flagYes), func() int { return exitFor(run(c, a)) }))
 	}
-	answers(c, new(bool), new(bool), yesUsage)
 	return acts(c)
 }
 

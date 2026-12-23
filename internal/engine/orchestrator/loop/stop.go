@@ -233,15 +233,21 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// A watch never releases a hold, so its rounds name what does: a
-	// person's up, not the up --watch they just ran.
 	again := names.Expand(names.Tool+" {up}") + " starts it again"
-	if c.Watching {
-		again = "the watch leaves it down; " + names.Expand(names.Tool+" {up}") + ", without --watch, starts it again"
+	if c.Watching { // a round releases no hold, so it names what does
+		again = "the watch leaves it down; " + again
 	}
+	releases := c.Releases && !c.Watching && !c.Handed
 	for i, a := range c.Agents {
 		h, ok := holds[a.Name]
 		switch {
+		case ok && h.For == plan.NotAsked:
+			// Left off by another agent's start: down, it is on-demand, and
+			// one to start for the start of the fleet, which lifts the hold.
+			if !releases {
+				c.Agents[i].OnDemand = true
+				c.Agents[i] = c.Counted(ctx, c.Agents[i])
+			}
 		case ok && h.Reason == plan.Asleep:
 			// Stood down idle: down, it is on-demand, and start
 			// NAME wakes it.
@@ -258,7 +264,7 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 				names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), again)
 			// up lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be.
-			c.Agents[i].Releases = c.Releases && !c.Watching && !c.Handed
+			c.Agents[i].Releases = releases
 		}
 	}
 	return nil

@@ -1,8 +1,6 @@
 package root
 
 import (
-	"errors"
-
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
@@ -63,7 +61,10 @@ terminal and no --yes it exits 2. An agent's is refused.
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup to restore, by its file's name (default: the newest)")
 	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
 	planJSON(c, &o.JSON)
-	answers(c, &o.Yes, &o.Preview, "Restore it without asking")
+	c.PreRunE = func(c *cobra.Command, _ []string) error {
+		o.Yes, o.Preview = is(c, flagYes), is(c, flagDryRun)
+		return nil
+	}
 	return c
 }
 
@@ -95,18 +96,4 @@ rows and a sum of the files, and checks it before it answers. The folder is in
 // planJSON gives c its plan's machine-readable form, a dry run's.
 func planJSON(c *cobra.Command, to *bool) {
 	c.Flags().BoolVar(to, "json", false, "Emit the plan in its machine-readable form: a dry run's")
-}
-
-// answers gives c, which asks before it acts, --yes, which answers in advance,
-// and tells it in preview of a --dry-run, which asks nothing and changes
-// nothing. The two together are refused.
-func answers(c *cobra.Command, yes, preview *bool, yesUsage string) {
-	c.Flags().BoolVarP(yes, flagYes, "y", false, yesUsage)
-	c.PreRunE = func(c *cobra.Command, _ []string) error {
-		*preview = is(c, flagDryRun)
-		if *yes && *preview {
-			return errors.New("--dry-run changes nothing and --yes does it: give one of them")
-		}
-		return nil
-	}
 }

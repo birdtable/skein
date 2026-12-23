@@ -398,7 +398,7 @@ type World struct {
 	// allowed a conversation to go on under another account of the machine.
 	MovesApproved bool
 	// Rounds is a plan another round follows by itself, the Engine's
-	// worker's or up --watch's: what one round parks, the next resumes.
+	// worker's: what one round parks, the next resumes.
 	Rounds bool
 }
 
@@ -931,7 +931,7 @@ type Sweep struct {
 	Gap     time.Duration
 }
 
-// Told is whether a's lead is told of it once, by up --watch's rounds: a start refused over
+// Told is whether a's lead is told of it once, by the Engine's rounds: a start refused over
 // a process skein did not start, or one the restart bound holds.
 func (a Action) Told() bool { return a.Do == Queued && a.Guard == spec.GuardHolder || a.Bounded }
 

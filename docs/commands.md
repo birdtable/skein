@@ -20,8 +20,8 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 | `skein fleet` | the fleets skein knows and the roster each names; `skein fleet list` is the same |
 | `skein fleet init [FOLDER]` | in a folder with no `skein.toml`, write a starter and its run log: `--name` for the fleet, `--agents 3` for a lead, a builder and an e2e agent. In one with a `skein.toml`, install skein's Claude Code plugin and register the fleet |
 | `skein fleet start -n` | the roster against what runs, and each guard's verdict |
-| `skein fleet start` | start what the roster names and isn't running, a line for each agent as it lands; `--watch` hands the fleet to the Engine, which goes on doing it |
-| `skein fleet stop` | take the fleet off the Engine, so nothing starts it again and it does not come back at login, then stand every running agent down, leads last; each refusal says what is unsaved. The Engine runs on |
+| `skein fleet start` | start what the roster names and isn't running, a line for each agent as it lands; from then on the Engine starts what waits for room and what falls, until the last agent is stopped or paused. It says whether the Engine starts at login |
+| `skein fleet stop` | stand every running agent down, leads last, and nothing starts them again; one with unsaved work is refused with what the stop check answered, stays up, and the Engine goes on looking after its fleet (exit 5, `unsaved_work`). The Engine runs on while another fleet needs it |
 | `skein fleet show` | each agent and its state, and the machine they run on |
 | `skein fleet check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on, and each line of a card, a skill or an allow or deny rule that types a name 0.6 retired, with today's: exit 1 for any |
 | `skein fleet report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
@@ -41,7 +41,7 @@ An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7,
 | `skein agent show NAME` | an agent's effective config, each value with its file and line |
 | `skein agent diff NAME` | that config against the one the agent last started with: exit 1 when it changed |
 | `skein agent brief NAME` | an agent's start context part by part, in tokens: skein's brief and skills, the plugins and skills Claude lists, its tool definitions and system prompt, and the keys that cut each |
-| `skein agent start NAME` | start one agent, or say why it is queued |
+| `skein agent start NAME` | start one agent, or say why it is queued; in a fleet the Engine doesn't look after yet, the others stay off until `skein fleet start` |
 | `skein agent run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein agent stop NAME` | stand an agent down once its work is pushed |
 | `skein agent stop A B C` | stand several agents down, each checked on its own |
@@ -83,14 +83,15 @@ agents under it; a top agent and a person act on anyone.
 
 ## The Engine
 
-skein-engine is one per user, run by the login service: launchd on macOS, a systemd user
-unit on Linux. `skein fleet start --watch` installs its unit and hands it the fleet. What each
+skein-engine is one per user. A start of a fleet or of an agent starts it where it is down, and
+has it look after the fleet. `skein engine enable` makes it start at login too, off until
+you turn it on: launchd on macOS, a systemd user unit on Linux. What each
 command does while the Engine is down is in [How skein works](how-it-works.md#the-engine).
 
 | Command | What it does |
 |---|---|
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file does not open (`skein fleet remove` drops a fleet that is gone); an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--park-first` first parks each agent idle at its prompt, and one that can't be parked, a session its launcher doesn't hold among them, is named and stops nothing; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file is gone (`skein fleet remove` drops it); a fleet whose `skein.toml` can't be read is counted from the Engine's rows and the launchers' sessions, and is refused only where an agent runs there or that can't be told, naming `skein fleet check --fleet <name>`, where `--with-agents` stops the Engine and leaves its agents open; an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--park-first` first parks each agent idle at its prompt, and one that can't be parked, a session its launcher doesn't hold among them, is named and stops nothing; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so and waits as long as the Engine gives it (30 s); an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer |
 | `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
@@ -169,6 +170,7 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a 
 | `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
 | `--no-input` | asks nothing, as with no terminal |
+| `-y`, `--yes` | answers yes in advance, where a command asks before it acts. It changes nothing on one that does not ask, and the questions `skein fleet init` asks for its answers are still asked. With `--dry-run` it is a usage error |
 | `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). `hook` takes none, and neither does `skein` on its own |
 | `--debug` | says on stderr how long each read and call took; stdout is the same |
 | `--version` | prints the build and runs nothing |
@@ -194,7 +196,8 @@ place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `s
 |---|---|
 | `skein status`, `skein ps` | `skein agent`, or `skein fleet show` without the tree |
 | `skein up`, `skein plan` | `skein fleet start`, `skein fleet start -n` |
-| `skein up --watch` | `skein fleet start --watch` |
+| `skein up --watch`, `up --once` | `skein fleet start`, after which the Engine makes every round |
+| `skein up --watch-binary` | nothing: a candidate binary never runs the rounds |
 | `skein down`, `skein stop --all` | `skein fleet stop`, which does both: `down` stopped no agent, and this stands every one down |
 | `skein start`, `stop`, `run`, `send`, `add`, `remove`, `rename` | the same after `skein agent` |
 | `skein park`, `open`, `adopt` | `skein agent pause`, `attach`, `import` |

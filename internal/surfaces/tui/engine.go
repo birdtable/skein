@@ -21,9 +21,10 @@ import (
 type engineStart struct {
 	doing, up bool
 	told      string
-	of        string // the fleet it started, until the fleets are read again
-	again     bool   // it is a restart
-	reads     string // the row of This computer it was started to read, "" for none
+	of        string  // the fleet it started, until the fleets are read again
+	again     bool    // it is a restart
+	reads     string  // the row of This computer it was started to read, "" for none
+	ran       elapsed // how long a fleet's start has run
 }
 
 // engineMsg is how the Engine's start ended, when, and how long it took.
@@ -83,7 +84,11 @@ func (m *Model) startEngine() tea.Cmd {
 		of = m.fleet
 	}
 	m.engine = engineStart{doing: true}
-	return m.runEngine(engineMsg{of: of}, m.topLine())
+	run := m.runEngine(engineMsg{of: of}, m.topLine())
+	if of == "" {
+		return run
+	}
+	return tea.Batch(run, m.engine.ran.count())
 }
 
 // runEngine runs line, a start, and hands on how it ended in msg.

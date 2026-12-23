@@ -92,10 +92,10 @@ type Launcher interface {
 	// Name is the value of skein.toml's launcher that picks this one.
 	Name() string
 	Capabilities() LauncherCaps
-	// Start hosts c for agent and returns its handle, labelled for project.
+	// Start hosts c for agent and returns its handle, labelled for fleet.
 	// A handle with a Key beside an error is a session that runs, or may,
 	// though its start did not finish: the caller keeps a record of it.
-	Start(ctx context.Context, project, agent string, c Command) (Handle, error)
+	Start(ctx context.Context, fleet, agent string, c Command) (Handle, error)
 	// Resume hosts c again in h. ErrNotSupported without NativeResume.
 	Resume(ctx context.Context, h Handle, c Command) (Handle, error)
 	// Close ends h, waiting up to grace. Closing a closed session is not an
@@ -104,9 +104,9 @@ type Launcher interface {
 	Close(ctx context.Context, h Handle, grace time.Duration) error
 	// Send types text into h. ErrNotSupported without Send.
 	Send(ctx context.Context, h Handle, text string) error
-	// List is every session this launcher holds for project, by its label,
+	// List is every session this launcher holds for fleet, by its label,
 	// never by a name prefix.
-	List(ctx context.Context, project string) ([]Handle, error)
+	List(ctx context.Context, fleet string) ([]Handle, error)
 	// State is whether h is still held, with h as the launcher reads it now:
 	// a short-lived id read again.
 	State(ctx context.Context, h Handle) (Holding, Handle, error)

@@ -120,7 +120,7 @@ not start shows its tokens with the verdict `none`; then the week's tokens by th
 and the share of input the cache served, by model. `--json` prints the same. Without
 skein-engine, the tokens are unread. `skein agent` and the morning report name each agent whose day is
 at `warn_at` of its ceiling or past it, and each open work item at `warn_at` of its `per_item` or
-past it. Each round of `skein fleet start --watch` tells the agent's lead once per item and budget,
+past it. Each round of the fleet's loop tells the agent's lead once per item and budget,
 through its inbox and never a person's channel, and the ledger keeps a `budget.warned` line. None
 of this stops an agent.
 
@@ -728,6 +728,8 @@ deny, with the file and line to change
 One old name can be two commands now, or two old names one, and a deny then holds more than it
 did ([commands.md](./commands.md#names-06-changed) has the example). A deny of the old status command holds the list
 `skein agent` gives with any flags by skein's hook, and never `skein agent --json send`.
+Claude's own list holds it bare or with `--json` or `--unmanaged` alone, and misses
+`skein agent --fleet acme`, which only the hook refuses.
 Only `Bash` and `PowerShell` rules are read as commands.
 
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file

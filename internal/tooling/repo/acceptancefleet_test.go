@@ -48,7 +48,7 @@ var handedLeft = map[string]string{ //nolint:gochecknoglobals // the table the t
 //
 // What it costs when this fails: a case passes on a path no person takes,
 // a round beside the Engine's own or a hand-over that skips
-// what up --apply --watch checks and carries, and the path a person does
+// what a start checks and carries, and the path a person does
 // take breaks with the suite green.
 func TestAcceptanceRunsAFleetThroughTheEngine(t *testing.T) {
 	t.Parallel()
@@ -107,7 +107,7 @@ func TestAWayRoundTheEngineIsFound(t *testing.T) {
 		"a hand-over":          {head + "var _, _ = client.Own(ctx,\n\tspec.Fleet{})", []string{"a_test.go:2 calls Own"}},
 		"a hand-back":          {head + `var _ = engineclient.AtSocket(state).LetGo`, []string{"a_test.go:2 calls LetGo"}},
 		"another's Own":        {head + `var _ = Own() + owned.Owner`, nil},
-		"skein's commands":     {head + `var _ = run("up", "--apply", "--watch") + run("engine", "start", "--apply")`, nil},
+		"skein's commands":     {head + `var _ = run("fleet", "start", "--apply") + run("engine", "start", "--apply")`, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
