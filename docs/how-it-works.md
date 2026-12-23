@@ -85,7 +85,7 @@ login or `skein engine start`. Command by command:
 | `skein agent send --held` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
 | `skein fleet history --check` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
 | `skein agent` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
-| `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
+| `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine, and a person's `skein fleet start -n` says it would start it, with each agent's start checked once it answers |
 | `skein engine start` | starts it; `--dry-run` shows what it would start |
 | an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage`, `job history`, `data` or `skein data export` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
