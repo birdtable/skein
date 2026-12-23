@@ -65,13 +65,10 @@ type comparisons struct {
 var compared comparisons //nolint:gochecknoglobals // the process's memory of what it compared, guarded inside
 
 // changes is Diff of the config in b, kept under hash, and now. The key is
-// all Diff reads of either: b whole, and of now its hash and what the hash
-// leaves out (Effective.Digested). A config with no hash is compared each time.
+// all Diff reads of either: b whole, and now's DiffKey. A config with no hash is
+// compared each time.
 func (c *comparisons) changes(hash string, b []byte, now roster.Effective) ([]roster.Change, error) {
-	parts := []string{hash, string(b), now.Hash, now.Start}
-	for _, in := range now.Instructions {
-		parts = append(parts, in.Level, in.Path)
-	}
+	parts := append([]string{hash, string(b)}, now.DiffKey()...)
 	key := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	c.mu.Lock()
 	defer c.mu.Unlock()
