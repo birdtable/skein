@@ -83,7 +83,7 @@ func TestTrustAndAcceptSetOneKeyAndKeepTheRest(t *testing.T) {
 		if !w.set(t, h) || !w.kept(t, h) {
 			t.Errorf("%s: not set, or what it held lost, after:\n%s", w.name, b)
 		}
-		if st, _ := os.Stat(path); st.Mode() != before.Mode() { //nolint:errcheck // the test's own file
+		if st, _ := os.Stat(path); st.Mode() != before.Mode() {
 			t.Errorf("%s: mode %v, want %v kept", w.name, st.Mode(), before.Mode())
 		}
 		if left, _ := filepath.Glob(filepath.Join(h.Dir, ".claude.json.skein-*")); len(left) != 0 { //nolint:errcheck // a fixed pattern

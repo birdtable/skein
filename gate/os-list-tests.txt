@@ -166,8 +166,9 @@
 7 internal/cli/cmd/doctor_hooks_test.go
 3 internal/cli/cmd/doctor_host_test.go
 6 internal/cli/cmd/doctor_test.go
+1 internal/cli/cmd/drystartdown_test.go
 6 internal/cli/cmd/engineatlogin_test.go
-2 internal/cli/cmd/enginedoor_test.go
+3 internal/cli/cmd/enginedoor_test.go
 1 internal/cli/cmd/enginelook_test.go
 1 internal/cli/cmd/enginenever_test.go
 3 internal/cli/cmd/enginepast_test.go
@@ -249,7 +250,6 @@
 6 internal/engine/store/projects_test.go
 2 internal/facts/inbox/inbox_test.go
 2 internal/facts/ledger/withyou_test.go
-2 internal/facts/roster/edit/setkey_test.go
 1 internal/facts/roster/read/companions_test.go
 1 internal/facts/roster/read/fuzz/block_fuzz_test.go
 10 internal/facts/roster/read/machine_test.go
@@ -262,13 +262,14 @@
 2 internal/formation/setup_test.go
 7 internal/hook/bashdir_test.go
 1 internal/hook/brief_test.go
-2 internal/hook/events_test.go
+1 internal/hook/events_test.go
 1 internal/hook/focus_test.go
 2 internal/hook/guards_test.go
 1 internal/hook/gui_test.go
 1 internal/hook/held_bind_test.go
 12 internal/hook/held_test.go
 6 internal/hook/helpers_test.go
+1 internal/hook/lineends_test.go
 2 internal/hook/network_test.go
 6 internal/hook/plugin_test.go
 1 internal/hook/record_test.go
@@ -332,7 +333,7 @@
 1 internal/tooling/acceptance/adopt_closed_test.go
 4 internal/tooling/acceptance/adoption_step1_test.go
 2 internal/tooling/acceptance/badroster_test.go
-3 internal/tooling/acceptance/brief_floor_test.go
+4 internal/tooling/acceptance/brief_floor_test.go
 6 internal/tooling/acceptance/budgetrun_test.go
 1 internal/tooling/acceptance/changes_script_test.go
 3 internal/tooling/acceptance/check_security_keys_test.go
@@ -354,6 +355,7 @@
 4 internal/tooling/acceptance/enginehook_test.go
 4 internal/tooling/acceptance/engineloops_test.go
 1 internal/tooling/acceptance/enginepast_test.go
+3 internal/tooling/acceptance/engineputaway_test.go
 6 internal/tooling/acceptance/enginerest_test.go
 2 internal/tooling/acceptance/enginerestart_test.go
 3 internal/tooling/acceptance/enginerestore_test.go
@@ -458,7 +460,6 @@
 22 internal/tooling/repo/deb_test.go
 3 internal/tooling/repo/exitcodes_test.go
 11 internal/tooling/repo/gitleaksr7_test.go
-1 internal/tooling/repo/killpattern_test.go
 4 internal/tooling/repo/ledgerlock_test.go
 4 internal/tooling/repo/linkunit_test.go
 5 internal/tooling/repo/listener_test.go
@@ -470,7 +471,6 @@
 4 internal/tooling/repo/releasedocs_test.go
 4 internal/tooling/repo/releasetools_test.go
 1 internal/tooling/repo/runs_machine_test.go
-1 internal/tooling/repo/scriptmode_test.go
 2 internal/tooling/repo/shellstandins_test.go
 4 internal/tooling/repo/toolpins_test.go
 1 internal/tooling/repo/version_test.go

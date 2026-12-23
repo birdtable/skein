@@ -10,6 +10,7 @@
 # and its start is not on each (Git Bash's is not). Its page says what a pid is on Windows.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-bin=$root/.tools/bin/live-down$(go -C "$root" env GOEXE)
-go -C "$root" build -o "$bin" ./internal/tooling/livedown
-exec "$bin" "$@"
+exe=$(go -C "$root" env GOEXE)
+bin=$root/.tools/bin/live-down
+go -C "$root" build -o "$bin$exe" ./internal/tooling/livedown
+exec "$bin$exe" "$@"

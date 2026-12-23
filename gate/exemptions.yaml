@@ -102,10 +102,3 @@ exemptions:
     exit: internal/tooling/isolate/program.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-tooling-repo-killpattern-test
-    rule: arch.ports.24
-    path: internal/tooling/repo/killpattern_test.go
-    reason: "names an operating system or imports its package; retired when skein and its tests build on Windows, where no file may name a Unix call"
-    exit: internal/tooling/repo/killpattern_test.go
-    owner: skein
-    expires: "2027-06-30"
