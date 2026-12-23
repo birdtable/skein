@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/kernel/forgelimit"
 )
 
@@ -35,6 +36,13 @@ func TestStatusAndDoctorSayGitHubsLimitIsUsedUp(t *testing.T) { //nolint:paralle
 	}
 	if status, doctor := says(); !strings.Contains(status, until.UTC().Format("15:04:05Z")) || !doctor {
 		t.Errorf("status says %q, doctor says it: %v; want both to name the reset", status, doctor)
+	}
+	kept := nowline.Keeping(nowline.Runs{Repo: "acme/hq", Folder: "docs/runs"}, envDirs(t).State, fl.Roster.Project)
+	if _, err := nowline.Hold(kept, nowline.Ask{Who: "hub", Text: "one", At: now}, "GitHub refuses"); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := says(); !strings.Contains(status, "1 run-log line waits here") {
+		t.Errorf("with a line waiting status says %q", status)
 	}
 	if err := forgelimit.Hold(envDirs(t).State, forgelimit.Core, now, now.Add(-time.Second)); err != nil {
 		t.Fatal(err)

@@ -1,0 +1,3 @@
+body: |-
+  - Added: while GitHub refuses skein because the login's hourly calls are used up, `skein agent` says how many run-log lines wait on this machine beside the time they are written after. The app says the same on a fleet's screen while a line waits.
+time: 2026-12-23T16:45:00Z

@@ -143,6 +143,9 @@ type Fleet struct {
 	Warnings []string
 	WarnWhy  string
 	Settings SettingsRead // those files as read, each warning whole
+	// Forge is that the forge refuses skein for now, until when, and how many
+	// of the fleet's run-log lines wait on this machine for it; "" where none does.
+	Forge string
 }
 
 // A LeadOff is a lead a person put away, how, and how many queued agents wait

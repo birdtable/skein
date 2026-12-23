@@ -30,7 +30,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		top = m.fleetStartRows(f, s, m.act == 0)
 	}
 	acts := m.actionRows(f, func(a action) bool { return on.kind == overAct && on.act.opens == a.opens && m.act < m.acts() }, m.world.agentsAt(f)+3)
-	since := m.sinceRows(f)
+	since := append(m.sinceRows(f), m.forgeRows(f)...)
 	needy, running := m.agentRowsOf(f)
 	if m.queueStopped(f) {
 		says := m.says(m.stoppedSays(f), false)
@@ -76,6 +76,14 @@ func (m *Model) aboutFleet(f Fleet) (found, about []widgets.PanelRow) {
 		}
 	}
 	return found, about
+}
+
+// forgeRows is that the forge refuses skein while run-log lines of f wait here.
+func (m *Model) forgeRows(f Fleet) []widgets.PanelRow {
+	if f.Forge == "" {
+		return nil
+	}
+	return m.says(f.Forge, false)
 }
 
 // spaced is parts one after another, a blank row after each that has rows.
