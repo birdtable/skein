@@ -21,5 +21,5 @@ func downRefused(ctx context.Context, project string, err error, unitOnly bool) 
 	case errors.Is(err, spec.ErrEngineDown) && unitOnly && !unitInstalled(ctx):
 		return ui.End(ui.Done(project + " is not handed to the Engine: there is no " + unitWord() + " to run it")), true
 	}
-	return ending.As(ending.Failed, ui.Die("%s", engine.DownRefusal(err))), true
+	return because(engineCause(err), ending.As(ending.Failed, ui.Die("%s", engine.DownRefusal(err)))), true
 }

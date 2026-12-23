@@ -1,5 +1,5 @@
 # The project: who is on it and who they report to. Settings live in kinds/ and agents/.
-project  = "acme"
+fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 12

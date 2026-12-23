@@ -97,7 +97,7 @@ func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Init(o) })
-	says(t, "init", out, "would write", "skein.toml", "docs/runs/2026-10-21.md", "skein init --apply")
+	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "skein init --apply")
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}
@@ -143,7 +143,7 @@ func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "roster", out, "project is not set", "cap is 0", "launcher \"screen\"")
+	says(t, "roster", out, "is not set", "cap is 0", "launcher \"screen\"")
 }
 
 // status matches each record to its agent, never by

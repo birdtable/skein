@@ -47,7 +47,7 @@ func TestPrecedence(t *testing.T) {
 			map[string]string{"skein.toml": roster, "kinds/builder.toml": ""},
 			"builder-2", "effort", "", ""},
 		{"an [[agent]] block's own file is the agent level, above its role's kind file",
-			map[string]string{"skein.toml": "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"builder\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\n", "kinds/builder.toml": "model = \"sonnet\"\n", "agents/hub.toml": "model = \"opus\"\n"},
+			map[string]string{"skein.toml": "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"builder\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\n", "kinds/builder.toml": "model = \"sonnet\"\n", "agents/hub.toml": "model = \"opus\"\n"},
 			"hub", "model", "opus", "agents/hub.toml:1"},
 		{"a machine ceiling holds an agent's context down",
 			map[string]string{"machine.toml": "[defaults]\ncontext_max = 400_000\n", "skein.toml": roster, "kinds/builder.toml": "", "agents/builder-2.toml": "context = 500_000\n"},

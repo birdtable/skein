@@ -9,6 +9,9 @@ import (
 
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -48,21 +51,36 @@ func (s *appSource) roster(ctx context.Context, fleet string) tui.Roster {
 			}
 		}
 	}
+	starts := s.starts(fleet)
 	for _, a := range snap.Agents {
 		if a.Kind == "declared" {
-			r.Members = append(r.Members, memberOf(a))
+			r.Members = append(r.Members, memberOf(a, statusread.LastStart(starts, a.Name)))
 		}
 	}
 	r.Read = true
 	return r
 }
 
-// memberOf is a as the Start screen reads it.
-func memberOf(a api.Agent) tui.Member {
+// starts is fleet's ledger lines of a start, none where the ledger could not
+// be read: no agent then reads as the last started.
+func (s *appSource) starts(fleet string) []ledger.Line {
+	lines, _, err := ledger.ReadPick(s.d, fleet, spec.LedgerPick{Actions: []string{ledger.Started, ledger.Resumed, ledger.Adopted}})
+	if err != nil {
+		return nil
+	}
+	return lines
+}
+
+// memberOf is a as the Start screen reads it, last started at started, the
+// zero time where no start of it was read.
+func memberOf(a api.Agent, started time.Time) tui.Member {
 	m := tui.Member{Name: a.Name, Lead: a.Lead(), Status: statuses[a.Standing()], OnDemand: a.Desired == "on demand"}
 	if a.Last != nil {
 		t := a.Last.Since
 		m.Last = &t
+	}
+	if !started.IsZero() {
+		m.Started = &started
 	}
 	return m
 }

@@ -17,21 +17,11 @@ import (
 // which its restart reads. A person's stop, a live session, an unread state
 // and a pane the launcher read are left as they are, and so is every row
 // while the ledger is unread. row is a row's name, and its state, why and
-// note to write in place. The ledger is taken through this process's index
-// (ledger.TakeNow), which asks only for the lines past its last read, or
-// past the state it was seeded with; only where it answers for none are
-// the lines walked.
+// note to write in place. The ledger is read as Holds reads it.
 func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (name string, state, why, note *string)) {
-	t := ledger.TakeNow(d, project)
-	if t.Err != nil {
+	holding, err := Holds(d, project)
+	if err != nil {
 		return
-	}
-	holding := func(agent string) (string, bool) {
-		hold, ok := ledger.Holding(t.Lines, agent)
-		return hold.Reason, ok
-	}
-	if x, ok := t.Folds(); ok {
-		holding = x.Holding
 	}
 	for i := range rows {
 		name, st, why, note := row(&rows[i])
@@ -44,6 +34,25 @@ func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (nam
 			*st, *why, *note = string(contract.Queued), StatusWhy(reason), ""
 		}
 	}
+}
+
+// Holds is the reason of the hold on an agent of project's that the ledger
+// under d says stands, false for none. The ledger is taken through this
+// process's index (ledger.TakeNow), which asks only for the lines past its
+// last read, or past the state it was seeded with; only where it answers for
+// none are the lines walked.
+func Holds(d paths.Dirs, project string) (func(agent string) (string, bool), error) {
+	t := ledger.TakeNow(d, project)
+	if t.Err != nil {
+		return nil, t.Err
+	}
+	if x, ok := t.Folds(); ok {
+		return x.Holding, nil
+	}
+	return func(agent string) (string, bool) {
+		hold, ok := ledger.Holding(t.Lines, agent)
+		return hold.Reason, ok
+	}, nil
 }
 
 // QueuedWhy is a queued agent's why, from the reason of the hold the ledger

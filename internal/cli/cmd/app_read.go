@@ -6,9 +6,12 @@ package cmd
 import (
 	"cmp"
 	"context"
+	"slices"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -31,6 +34,49 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		return
 	}
 	fill(w, h)
+	if EngineLooks != nil {
+		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
+			keepsOf(w, ks, s.handed(ctx))
+		}
+	}
+}
+
+// keepsOf puts in each fleet of w whether skein starts its queued agents by
+// itself, from the Engine's keeping states ks. One not in them was never
+// handed to the Engine where handed, its list of fleets, says so, and is
+// unread otherwise: just handed over, or the list not read (R5).
+func keepsOf(w *tui.World, ks []spec.Keeping, handed func(string) tui.Keeps) {
+	for i := range w.Fleets {
+		f := &w.Fleets[i]
+		f.Keeps = handed(f.Name)
+		for _, k := range ks {
+			switch {
+			case k.Fleet != f.Name:
+			case k.State == spec.KeepingKept:
+				f.Keeps = tui.KeepsYes
+			case k.State == spec.KeepingHeld:
+				f.Keeps, f.Ends = tui.KeepsStopped, k.Ends
+			default:
+				f.Keeps = tui.KeepsUnread
+			}
+		}
+	}
+}
+
+// handed is what the Engine's list of fleets says of one that has no keeping
+// state: never handed over, or unread.
+func (s *appSource) handed(ctx context.Context) func(string) tui.Keeps {
+	var listed []spec.Fleet
+	list, err := fleets(s.d)
+	if err == nil {
+		listed, err = list.Read(ctx)
+	}
+	return func(name string) tui.Keeps {
+		if err != nil || slices.ContainsFunc(listed, func(f spec.Fleet) bool { return f.Name == name }) {
+			return tui.KeepsUnread
+		}
+		return tui.KeepsNot
+	}
 }
 
 // fill puts home's counts and needs in w. A fleet home did not read, or none
@@ -41,6 +87,12 @@ func fill(w *tui.World, h api.Home) {
 		w.Needs = append(w.Needs, needOf(n))
 	}
 	tui.SortNeeds(w.Needs)
+	blocked := map[string]int{}
+	for _, n := range h.NeedsYou {
+		if n.Kind == string(contract.NeedGuard) {
+			blocked[n.Project]++
+		}
+	}
 	read := map[string]api.ProjectSummary{}
 	for _, p := range h.Projects {
 		if p.Working != nil {
@@ -54,16 +106,35 @@ func fill(w *tui.World, h api.Home) {
 			if p.Unread != nil {
 				f.Unread = *p.Unread
 			}
+			if p.Queued != nil && p.Off != nil {
+				f.Queued, f.Off, f.Blocked = *p.Queued, *p.Off, blocked[f.Name]
+			}
 			continue
 		}
 		f.Why = cmp.Or(f.Why, "what its agents do was not read")
 	}
 }
 
-// needOf is n as the app lists it, its short headline before its longer words.
-// A need of no fleet is this computer's.
+// needOf is n as the app lists it, its short headline before its longer words,
+// then what to do about it. A need of no fleet is this computer's.
 func needOf(n api.NeedsYou) tui.Need {
-	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: cmp.Or(n.Headline, n.What), Since: n.Since}
+	reason := cmp.Or(n.Headline, n.What)
+	if do := needDoes[contract.Need(n.Kind)]; do != "" {
+		reason += ": " + do
+	}
+	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: reason, Since: n.Since}
+}
+
+// answerThere is what a person does where only the agent's own session takes
+// the answer.
+const answerThere = "answer in its session"
+
+// needDoes is what a person does about each need whose own words don't say.
+var needDoes = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed table, read by needOf
+	contract.NeedPermission: answerThere,
+	contract.NeedQuestion:   answerThere,
+	contract.NeedLogin:      answerThere,
+	contract.NeedStalled:    "nudge it or look",
 }
 
 // warnings is the settings warnings of the roster at file, those skein check

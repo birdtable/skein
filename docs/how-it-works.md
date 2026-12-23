@@ -85,7 +85,7 @@ login or `skein engine start`. Command by command:
 | `skein status` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
 | `skein engine start` | shows what it starts and asks, at a terminal; `--apply` starts it with no question |
-| an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history`, `data` or `export --apply` says the past is unread and ends not ready (exit 4) |
+| an agent's own command, `skein engine logs` | never starts it; an agent's `report`, `usage`, `job history`, `data` or `export --apply` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
@@ -128,7 +128,8 @@ answer and how many were refused for want of it, by token.
 
 Each such refusal ends with one line in the form every failure takes, `reason: <token> ·
 retry: safe|no|after N s`, so a script can read it; who to tell is in the sentence, never in
-the retry. The tokens are one set, in `kernel/reasons`:
+the retry. The tokens are one set, in `kernel/reasons`, with a command's own, which
+[exit codes](exit-codes.md) lists. These are the hook's:
 
 | token | when | retry |
 |---|---|---|
@@ -288,10 +289,11 @@ with `last_at`, when the world its watch last kept was read, or `unread` where n
 no queue, so no waiting count. `hook_p99_ms` is left out: the Engine holds no
 hook timings yet, so the answer does not say 0.
 
-**What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
-state and its background jobs from its socket and prints the Engine's state in plain words: since when
-it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own worker, or that none has since the Engine started) or,
-for a held fleet, when it stopped keeping it, after how many ends and the line that starts it again), one line a background job (busy
+**What `skein engine` prints.** With no command it reads the Engine's own run, its fleets
+and its background jobs from its socket and prints the Engine's state in plain words: since when
+it runs (hh:mm local), how long it took to answer, one line a fleet (its count line, `6 running
+(2 need you) · 10 queued · 11 off · 1 down`, a part at zero left out, and where the Engine stopped
+starting its worker, when its queue stopped, after how many ends and the line that starts it again), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
 took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
@@ -325,8 +327,8 @@ for the old one to close. An agent parked or stopped with nothing to come does n
 
 Each fleet's ledger gets a `rested` line, and the next command that needs the Engine starts it. A
 tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein
-engine` and `skein status` say whether start at login is on, and what keeps the Engine up, when it
-will stop, or how it last stopped.
+engine` says whether start at login is on. It and `skein status` say how a running Engine was
+started (at login or by hand) and what keeps it up or when it will stop, or how it last stopped.
 
 The start after such a stop reads no fleet at once: nothing of any was alive, no start waited and no
 timer was set. Each fleet is read at its first event, or at its safety round. It is read at once
@@ -338,12 +340,19 @@ An Engine its login unit started never stops by itself, and with the unit instal
 goes through it, a command's too: `skein up --apply --watch` on a Mac installs it, so there the
 Engine stays up. Windows has no login unit, so there it always may stop.
 
+**Start at login.** `skein engine disable --apply` stops the Engine starting at login, and `skein
+engine enable --apply` turns it back on. Neither starts or stops it now. On Linux `setup` and `up
+--watch` leave a disabled unit disabled, and start it when they need the Engine, writing it again
+first where it differs.
+On macOS disable removes the unit's file, so skein keeps your choice in its state folder until you
+enable it again.
+
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,
 today's among them (7 unless set, at least 1, which `skein check` holds). What the process prints
 before its log takes over, or a crash's trace, goes to `engine/engine-panic.log`, which `skein
-engine log` names when it holds anything. A unit written before this logs to `engine.log` itself
+engine logs` names when it holds anything. A unit written before this logs to `engine.log` itself
 until `skein setup --apply` writes it again. Every line of the Engine's log, of a fleet's `watch.log` and
 of its `watch.crash.log` starts with its time in UTC, `2026-12-11T23:28:15Z`, so a fault is dated
 by the line and not by the file's mtime.

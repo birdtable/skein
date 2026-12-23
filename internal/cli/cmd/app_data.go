@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,15 +21,19 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
+// engineOff is why a row only the Engine can read is unread while it is down.
+const engineOff = "the Engine isn't running"
+
 // dataRow is how much skein's databases take together and how old their
 // backup is, the oldest of each one's newest; and its page, a line each. The
-// Engine alone opens them, so with it down none of it is read.
+// Engine alone opens them, so with it down none of it is read until ↵ starts
+// it.
 func (s *appSource) dataRow(ctx context.Context, now time.Time) tui.MacRow {
 	const name = "Data"
 	rows, err := readSizes(s.d, now) //nolint:contextcheck // readSizes bounds its own wait
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return tui.MacRow{Name: name, Unread: "the Engine isn't running"}
+		return tui.MacRow{Name: name, Unread: engineOff, Starts: true}
 	case err != nil:
 		return tui.MacRow{Name: name, Unread: account.Pathless(err)}
 	}
@@ -166,7 +171,7 @@ func dataRowOf(sizes []spec.DatabaseGrowth, b backupsRead, now time.Time) tui.Ma
 	}
 	page.Lines = append(page.Lines, tui.MacLine{})
 	if !measured.IsZero() {
-		page.Lines = append(page.Lines, tui.MacLine{Text: "The Engine measures the sizes once in a while, the oldest here " + doctor.Age(now.Sub(measured)) + " ago.", Dim: true})
+		page.Lines = append(page.Lines, tui.MacLine{Text: measuredOn(measured, now), Dim: true})
 	}
 	if b.unread != "" {
 		page.Lines = append(page.Lines, tui.MacLine{Text: "The backups are unread: " + b.unread, Dim: true})
@@ -176,6 +181,23 @@ func dataRowOf(sizes []spec.DatabaseGrowth, b backupsRead, now time.Time) tui.Ma
 	}
 	r.Page = page
 	return r
+}
+
+// measuredOn is the day the oldest size on the page was measured, as a person
+// counts days: by the clock of the place now is in.
+func measuredOn(at, now time.Time) string {
+	day := func(t time.Time) time.Time {
+		y, m, d := t.In(now.Location()).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	switch days := int(day(now).Sub(day(at)) / (24 * time.Hour)); {
+	case days <= 0:
+		return "Measured today."
+	case days == 1:
+		return "Measured yesterday."
+	default:
+		return "Measured " + strconv.Itoa(days) + " days ago."
+	}
 }
 
 // databaseName is a database as a person knows it: its fleet, or this

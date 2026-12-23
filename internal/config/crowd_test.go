@@ -103,7 +103,7 @@ func manyKeys(n int) string {
 // kind's settings goes quiet.
 func TestOnlyWhatCouldMoveCrowdsSkeinToml(t *testing.T) {
 	var b strings.Builder
-	b.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 8\n\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n\n")
+	b.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 8\n\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n\n")
 	b.WriteString("[states.building]\nroles = [\"*\"]\nrepos = [\"*\"]\n\n[states.paused]\nroles = [\"orchestrator\"]\nrepos = []\n\n")
 	b.WriteString("[rules.irreversible]\ntags = [\"bash:git push *\"]\n\n[runs]\nrepo = \"acme/hq\"\ndir = \"docs/runs\"\ntiers = [\"race\"]\n\n")
 	for i := 1; i <= 5; i++ {

@@ -56,10 +56,10 @@ func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	}
 	held, err := engine.Held(ctx)
 	if errors.Is(err, spec.ErrEngineDown) {
-		return ending.As(ending.Failed, ui.Die("skein-engine does not answer, and its databases are open to it alone, so nothing is backed up: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("skein-engine does not answer, and its databases are open to it alone, so nothing is backed up: %v", err)))
 	}
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("what skein-engine holds could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("what skein-engine holds could not be read: %v", err)))
 	}
 	if o.JSON {
 		return printJSON(backupPlan{To: folder, Keep: keep, Databases: databasesOf(held)})
@@ -75,7 +75,7 @@ func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	}
 	made, err := engine.Backup(ctx, folder, keep)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("the backup was not made: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the backup was not made: %v", err)))
 	}
 	return saidBackups(made)
 }

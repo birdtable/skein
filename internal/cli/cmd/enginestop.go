@@ -26,22 +26,29 @@ const engineStopWait = 10 * time.Second
 // What a down Engine does to an agent: its hook refuses an unanswered call.
 const toolCallsRefused = "every agent's tool call is refused"
 
-// EngineStop stops the running Engine, where park its agents first.
-func EngineStop(ctx context.Context, d paths.Dirs, park bool) int {
-	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false, park) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+// EngineStopOptions is what engine stop does about agents that run: Park
+// parks each first, WithAgents stands each down first, and Yes answers
+// that stand-down's typed question. With neither, a running agent refuses
+// the stop.
+type EngineStopOptions struct{ Park, WithAgents, Yes bool }
+
+// EngineStop stops the running Engine, as o says.
+func EngineStop(ctx context.Context, d paths.Dirs, o EngineStopOptions) int {
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false, o) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // EngineRestart stops the running Engine and starts it again.
 func EngineRestart(ctx context.Context, d paths.Dirs) int {
-	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true, false) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true, EngineStopOptions{}) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // engineStop is EngineStop, and EngineRestart where again, with who, the
 // command's SKEIN_AGENT, read. A restart is refused before anything stops
 // where the Engine's unit could not be read; with none installed it starts
-// the program beside skein again (startEngine); a stop that parks
-// first is refused where an agent can't be parked (parkFirst).
-func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool) int {
+// the program beside skein again (startEngine). A stop is refused while
+// an agent runs (standFirst), and one that parks first where an agent
+// can't be parked (parkFirst). A restart touches no agent.
+func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o EngineStopOptions) int {
 	verb, past := "stop", "stopped"
 	if again {
 		verb, past = "restart", "restarted"
@@ -58,9 +65,9 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	case errors.Is(err, spec.ErrEngineDown) && again:
 		return engineStart(ctx, d, who)
 	case errors.Is(err, spec.ErrEngineDown):
-		return ui.End(ui.Done("the Engine is not running" + noneParked(park)))
+		return ui.End(ui.Done("the Engine is not running" + noneParked(o.Park)))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
 	var label string
 	if again {
@@ -69,8 +76,10 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 			return code
 		}
 	}
-	if code := parkFirst(ctx, park, owned.Fleets); code != 0 {
-		return code
+	if !again {
+		if code := agentsFirst(ctx, d, o, owned.Fleets); code != 0 {
+			return code
+		}
 	}
 	con.Change("%s the Engine", verb)
 	for _, f := range owned.Fleets {
@@ -78,7 +87,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	}
 	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, park))))
+		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, o))))
 	}
 	notBack := func() {}
 	if again {
@@ -90,7 +99,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	}
 	if !again {
 		until := names.Expand(names.Tool + " engine {start}")
-		if unitInstalled(ctx) {
+		if keptAtLogin(ctx) {
 			until += " or your next login"
 		}
 		return ui.End(ui.Done("the Engine is stopped until " + until))

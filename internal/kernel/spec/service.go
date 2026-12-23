@@ -30,6 +30,12 @@ type Service interface {
 	// terminate, and removes its file. A label the host holds from a file
 	// that is not UnitFile's is dropped, and that file left.
 	Remove(ctx context.Context, label string) error
+	// Enable has u's unit start at login, writing its files where the host
+	// reads them; it starts and stops nothing.
+	Enable(ctx context.Context, u ServiceUnit) error
+	// Disable has label's unit not start at login; what runs goes on. On
+	// macOS its file is removed. A label with no unit is no error.
+	Disable(ctx context.Context, label string) error
 	// Restart ends label's process and runs it again.
 	Restart(ctx context.Context, label string) error
 	// Start runs label when nothing runs, ending nothing.
@@ -82,10 +88,13 @@ const (
 // and PID; Reason is for showing only.
 type ServiceJob struct {
 	Installed bool
-	Phase     Phase
-	PID       int    // 0 when it is not running now
-	Path      string // the unit file the host took, as it gives it
-	Reason    string // why its last run ended, "" when the host says none
+	// Enabled is whether it starts at login. A macOS unit enabled and not
+	// yet loaded is Enabled and not Installed.
+	Enabled bool
+	Phase   Phase
+	PID     int    // 0 when it is not running now
+	Path    string // the unit file the host took, as it gives it
+	Reason  string // why its last run ended, "" when the host says none
 }
 
 // A ServiceUnit is what a unit says: the Engine, at login and again if it

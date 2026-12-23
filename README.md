@@ -52,8 +52,8 @@ view's page, `skein-engine` or `skein-hook`: it plans and checks a roster but st
 from the release archive first. On Windows, use WSL; Windows itself, with psmux as its tmux, is a
 build from source that no CI run tests: [docs/wsl.md](docs/wsl.md).
 
-skein drives [Claude Code](https://claude.ai/code), tmux or [Superset](https://superset.sh),
-git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
+skein drives [Claude Code](https://claude.ai/code), tmux, [Superset](https://superset.sh) or
+[Orca](https://github.com/stablyai/orca), git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
 usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch hook arm`).
 
 ## Quick start
@@ -63,7 +63,7 @@ Write a `skein.toml` in a git repository of its own, or let `skein init` write a
 page](docs/roster.md) says what each key is.
 
 ```toml
-project  = "acme"
+fleet    = "acme"
 skein    = "0.4.0"
 launcher = "tmux"
 cap      = 2
@@ -116,7 +116,9 @@ $ skein stop builder-2 --apply   # it commits and pushes, then its session close
 
 To stop the fleet: `skein stop --all --apply` stands every running agent down, leads last, and
 refuses any that has unsaved work. `skein down --apply` takes the fleet off the Engine so it does
-not come back at login; it stops no agent. `skein engine stop --apply` stops the Engine itself.
+not come back at login; it stops no agent. `skein engine stop --apply` stops the Engine itself,
+and is refused while agents run
+or a registered project can't be read.
 
 ## What it does
 
@@ -166,7 +168,7 @@ what an agent gets and the file and line each value came from.
 
 - skein never runs as root and holds no credential: it uses the git, gh and Claude logins
   already on the machine. The Engine listens on a socket only you can reach.
-- **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session.
+- **The launchers.** `tmux`, `superset`, `orca` and `claude --bg` host an agent's session.
 - **The ssh launcher, opt-in.** machine.toml's `[launcher]` can name it, and it is not usable
   yet: no start runs over ssh. [SECURITY.md](SECURITY.md) says what you
   trust with it.

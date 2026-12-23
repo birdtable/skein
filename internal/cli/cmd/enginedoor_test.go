@@ -97,6 +97,9 @@ type fakeEngineUnit struct {
 	startErr error
 	starts   int
 	door     *fakeDoor
+	manager  spec.ServiceManager
+	wrote    string
+	differs  bool
 }
 
 func (f *fakeEngineUnit) EngineLabel() string { return "dev.skein.engine" }
@@ -109,6 +112,31 @@ func (f *fakeEngineUnit) UnitPath(_, path string, _ ...string) string { return p
 
 func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error) {
 	return f.job, f.stateErr
+}
+
+func (f *fakeEngineUnit) UnitFile(label string) (string, error) {
+	return "/box/" + label + ".plist", nil
+}
+
+func (f *fakeEngineUnit) Unit(spec.ServiceUnit) []byte { return nil }
+
+func (f *fakeEngineUnit) UnitHolds(string, []byte) bool { return !f.differs }
+
+func (f *fakeEngineUnit) Install(context.Context, spec.ServiceUnit) error {
+	f.wrote += "install "
+	return nil
+}
+
+func (f *fakeEngineUnit) Manager() spec.ServiceManager { return f.manager }
+
+func (f *fakeEngineUnit) Enable(context.Context, spec.ServiceUnit) error {
+	f.wrote = "enable"
+	return nil
+}
+
+func (f *fakeEngineUnit) Disable(context.Context, string) error {
+	f.wrote += "disable"
+	return nil
 }
 
 func (f *fakeEngineUnit) Start(context.Context, string) error {

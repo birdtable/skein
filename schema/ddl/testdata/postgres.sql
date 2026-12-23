@@ -72,6 +72,11 @@ CREATE TABLE IF NOT EXISTS api_calls (
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
   PRIMARY KEY (id)
 );
+CREATE TABLE IF NOT EXISTS app_looks (
+  project TEXT NOT NULL,
+  looked_at BIGINT NOT NULL,
+  PRIMARY KEY (project)
+);
 CREATE TABLE IF NOT EXISTS artifacts (
   id TEXT NOT NULL,
   run_id TEXT,

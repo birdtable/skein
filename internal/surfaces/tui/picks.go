@@ -66,12 +66,12 @@ func (m *Model) acts() int {
 	if !ok {
 		return 0
 	}
-	return m.engineRow() + len(m.world.needsOf(f.Name)) + len(shownActions(f))
+	return m.topRow() + len(m.world.needsOf(f.Name)) + len(shownActions(f))
 }
 
 // action is which of the overview's actions is selected, -1 for none.
 func (m *Model) action() int {
-	if at := m.act - m.engineRow() - len(m.world.needsOf(m.fleet)); at >= 0 && m.act < m.acts() {
+	if at := m.act - m.topRow() - len(m.world.needsOf(m.fleet)); at >= 0 && m.act < m.acts() {
 		return at
 	}
 	return -1
@@ -90,7 +90,7 @@ func (m *Model) opens() (Screen, bool) {
 
 // needKey is the need selected on the overview by name, "" for none.
 func (m *Model) needKey() string {
-	if ns, at := m.world.needsOf(m.fleet), m.act-m.engineRow(); at >= 0 && at < len(ns) {
+	if ns, at := m.world.needsOf(m.fleet), m.act-m.topRow(); at >= 0 && at < len(ns) {
 		return ns[at].key()
 	}
 	return ""

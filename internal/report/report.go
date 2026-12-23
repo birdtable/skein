@@ -16,6 +16,7 @@ import (
 	"github.com/dustin/go-humanize/english"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/watch"
 )
@@ -41,6 +42,10 @@ var Minutes = map[string]int{
 	"waiting for E2E":       1,
 	"config changed":        1,
 	NoticesNeed:             2,
+	watch.SlotStalled:       5,
+
+	string(contract.NeedGuard):  2,
+	string(contract.NeedEngine): 1,
 }
 
 // An Agent is one roster agent as status read it at the report's end.
@@ -51,6 +56,9 @@ type Agent struct {
 	// ConfigFields are the fields changed since its start, nil for none
 	// or unread.
 	ConfigFields []string
+	// HeldBy is the guard that holds a queued agent's start, "" for none
+	// or unread, and Why the hold as status says it.
+	HeldBy, Why string
 }
 
 // A Restart is one start of an agent after another in the span, with the
@@ -118,6 +126,8 @@ type Inputs struct {
 	PastLimit  map[string]int
 	LedgerRead bool
 	LedgerErr  string
+	// EngineDown is the Engine not up as the report was read.
+	EngineDown bool
 }
 
 // A Need is one item for the operator.
@@ -309,18 +319,27 @@ func (r *Report) needs(in Inputs) {
 	add := func(agent, kind, what string) {
 		r.NeedsYou = append(r.NeedsYou, Need{Agent: agent, Kind: kind, What: what, Minutes: Minutes[kind]})
 	}
-	// Only what a person can do now (contract.NeedOf), the view's rule: a
-	// stall, a crash, a failed or waiting E2E and an old config each have
+	// Only what a person can do now (contract.NeedFor), the view's rule: a
+	// silence, a crash, a failed or waiting E2E and an old config each have
 	// their own section.
+	if in.EngineDown {
+		add("", string(contract.NeedEngine), "the Engine is down, so every tool call is refused: "+reasons.StartEngine())
+	}
 	waits := map[string]bool{}
 	for _, a := range in.Agents {
-		if _, ok := contract.NeedOf(a.State, a.Note); ok {
+		need, ok := contract.NeedFor(contract.Seen{State: a.State, WaitingFor: a.Note, HeldBy: a.HeldBy})
+		switch {
+		case !ok:
+		case need == contract.NeedGuard:
+			add(a.Name, string(need), a.Name+" "+a.Why)
+		default:
 			waits[a.Name] = true
 		}
 	}
-	// The trust dialog is NeedOf's trust step, which no record may show.
+	// The trust dialog is NeedFor's trust step, which no record may show.
 	for _, f := range in.Findings {
-		if waits[f.Agent] || f.Kind == watch.WaitingTrust {
+		wait := waits[f.Agent] && f.Kind != watch.SlotStalled
+		if wait || f.Kind == watch.WaitingTrust || f.Kind == watch.SlotStalled {
 			add(f.Agent, f.Kind, f.Line(in.Now))
 		}
 	}

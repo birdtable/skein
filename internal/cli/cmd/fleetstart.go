@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -90,7 +91,10 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 			return c
 		}
 		if a.Do != plan.Leave && !a.Starts() {
-			return a.Code
+			if heldBack(a) {
+				return a.Code
+			}
+			return because(reasons.CauseQueued, a.Code)
 		}
 		return 0
 	}
@@ -133,7 +137,7 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 			lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
 		}
 	}
-	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room))))
+	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room)).Because(reasons.CauseQueued)))
 }
 
 // makeRoom is what a queued start adds to its line: the agents the

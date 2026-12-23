@@ -9,7 +9,7 @@ loaded at run time.
 
 Every extension keeps three rules:
 
-- **One door to each program.** Only `internal/adapters/launcher/tmux`, `internal/adapters/launcher/superset`, `internal/adapters/runtime/claude`, `internal/adapters/proc`, `internal/adapters/gitread`
+- **One door to each program.** Only `internal/adapters/launcher/tmux`, `internal/adapters/launcher/superset`, `internal/adapters/launcher/orca`, `internal/adapters/runtime/claude`, `internal/adapters/proc`, `internal/adapters/gitread`
   and `internal/tooling/clitest` may import `os/exec`. A launcher that runs a program lives in an adapter of its own under
   `internal/adapters/launcher`; anything that runs `claude` lives under `internal/adapters/runtime/claude`, and only its
   `exec.go` runs it. `internal/tooling/repo`'s test fails otherwise.
@@ -50,7 +50,7 @@ by method, and runs its suite.
    workspaces have layouts implements `spec.Mover`, whose `Moves` names each agent that
    stands in another layout than its config's and whose `Move` takes an idle one out of the
    old, and `spec.LayoutReporter`, which `doctor` prints with each layout's cost.
-2. Register it: tmux and Superset register into the `spec.Launchers` they are given
+2. Register it: tmux, Superset and Orca register into the `spec.Launchers` they are given
    (`tmux.Register`), and a launcher that hosts only one runtime's command line, as
    `internal/adapters/launcher/claudebg` does, registers itself into the registry it is
    given (`claudebg.Register`). Its `cmd/internal/wire/wire_<name>.go`, a function `Commands` there calls, registers it into a

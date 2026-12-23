@@ -2,15 +2,20 @@ package cmd
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/tui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // pageText is p's lines, a line each.
@@ -37,7 +42,7 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	tests := jobs.Queue{Name: "tests", Rule: machine.Job{Slots: 3}, Status: jobs.Status{
 		Holders: []jobs.Holder{
-			{Slot: 0, Project: "shop", Agent: "api-lead", Command: "task check", Since: ago(3)},
+			{Slot: 0, Project: "shop", Agent: "api-lead", Command: "task check", Since: ago(3), Unconfined: "signals_outside"},
 			{Slot: 1, Project: "acme", Agent: "builder-1", Command: "go test ./...", Since: ago(72), Progress: ago(60)},
 			{Slot: 2, Command: spec.SlotUnread, Since: ago(1)},
 		},
@@ -52,7 +57,7 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 	}
 	p := slotsPage([]jobs.Queue{tests, build}, now)
 	at := 0
-	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h 0 min", "shop/api-lead   3 min   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
+	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h 0 min", "shop/api-lead   3 min (signals not confined)   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
 		i := strings.Index(pageText(p), want)
 		if i < at {
 			t.Fatalf("%q is missing or out of order in:\n%s", want, pageText(p))
@@ -169,15 +174,17 @@ func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
 		want []string
 	}{
 		{spec.EngineOwnRun{StartedAt: at(12, 11), StartedBy: spec.EngineStartedByHand, NeededBy: "acme's hub runs", Gap: &spec.EngineGap{From: at(11, 45), To: at(12, 11)}},
-			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Start at login   off · it stops by itself", "Stop             ", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
+			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Events waiting   none", "Start at login   off · you start it", "Restart          ", "Stop             ", "Fleets           acme  2 running · 1 off", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
 		{spec.EngineOwnRun{StartedAt: at(9, 2), StartedBy: spec.EngineStartedByService, AtLogin: true, RestsAt: &rests},
 			[]string{"Started          at login", "Stops by itself  at 14:20, nothing needs it", "Start at login   on · it starts when you log in"}},
 	} {
-		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction"}}}}, func() time.Time { return now })
+		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, keep: []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction"}}}}, func() time.Time { return now })
 		if err != nil {
 			t.Fatal(err)
 		}
-		text := pageText(enginePage(got, now))
+		got.AtLogin = &c.run.AtLogin
+		got.Count(func(string) (contract.Count, error) { return contract.Count{Running: 2, Off: 1}, nil })
+		text := pageText(enginePage(got, eventsWaiting{}, nil, now))
 		for _, w := range c.want {
 			if !strings.Contains(text, w) {
 				t.Errorf("the page lacks %q:\n%s", w, text)
@@ -207,7 +214,7 @@ func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
 		row   string
 		page  []string
 	}{
-		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.5 GiB · backed up 9 hours ago", []string{"acme            1.0 GiB     backed up 3 hours ago", "this computer   512 MiB     backed up 9 hours ago", "the oldest here 4 hours ago"}},
+		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.5 GiB · backed up 9 hours ago", []string{"acme            1.0 GiB     backed up 3 hours ago", "this computer   512 MiB     backed up 9 hours ago", "Measured today."}},
 		"one never":   {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{}), "1.5 GiB · backed up 3 hours ago · 1 never backed up", []string{"512 MiB     never backed up"}},
 		"never":       {sizes, taken(spec.DatabaseBackup{}, spec.DatabaseBackup{}), "1.5 GiB · never backed up", nil},
 		"one unread":  {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Error: "no such folder"}), "1.5 GiB · backed up 3 hours ago · 1 backup unread", []string{"its backup is unread: no such folder"}},
@@ -227,6 +234,28 @@ func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
 			if text := pageText(r.Page); !strings.Contains(text, w) {
 				t.Errorf("%s: the page lacks %q:\n%s", name, w, text)
 			}
+		}
+	}
+}
+
+// Only a Data row unread for want of an Engine is one that a start of it
+// reads: any other error is said and offers no start.
+//
+// What it costs when this fails: ↵ on Data opens nothing with the Engine down,
+// or starts an Engine that already runs.
+func TestDataIsStartedForOnlyWhereTheEngineIsDown(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineSizes
+	was := EngineSizes
+	t.Cleanup(func() { EngineSizes = was })
+	for _, c := range []struct {
+		err    error
+		starts bool
+	}{{fmt.Errorf("sizes: %w", spec.ErrEngineDown), true}, {errors.New("its database is locked"), false}} {
+		EngineSizes = func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
+			return func(context.Context, time.Time) ([]spec.DatabaseSize, error) { return nil, c.err }
+		}
+		s := &appSource{d: paths.Dirs{State: isolate.TempDir(t)}}
+		if r := s.dataRow(t.Context(), time.Now()); r.Unread == "" || r.Starts != c.starts {
+			t.Errorf("%v: %+v, want it unread and started for %v", c.err, r, c.starts)
 		}
 	}
 }

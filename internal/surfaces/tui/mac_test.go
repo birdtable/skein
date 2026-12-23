@@ -92,7 +92,8 @@ func openingMac(t *testing.T, lines int) *Model {
 }
 
 // A row of This computer that has more to say opens it: the selection is on
-// the first such row and skips one that opens nothing, ↵ opens its page with
+// the first such row, ↓ stops on every row, one that opens nothing offering no
+// ↵, and ↵ opens its page with
 // that page's command, a long command is cut and who runs it is not, and esc
 // goes back to the row, then to Fleets.
 //
@@ -112,8 +113,11 @@ func TestARowOfThisComputerOpensItsPage(t *testing.T) {
 			t.Errorf("the page lacks %q:\n%s", want, f)
 		}
 	}
-	if f = uitest.Run(s, 80, 24, "esc", "down").Frame; !strings.Contains(f, "▌› Permissions") {
-		t.Errorf("down from Job slots is not on the next row that opens:\n%s", f)
+	if f = uitest.Run(s, 80, 24, "esc", "down").Frame; !strings.Contains(f, "▌› Disk") || strings.Contains(f, "↵") {
+		t.Errorf("down from Job slots is not on Disk, or ↵ is offered on a row that opens nothing:\n%s", f)
+	}
+	if f = uitest.Run(s, 80, 24, "enter", "down").Frame; !strings.Contains(f, "▌› Permissions") || !strings.Contains(f, "↵  open") {
+		t.Errorf("↵ on Disk went somewhere, or down from it is not on Permissions:\n%s", f)
 	}
 	if f = uitest.Run(s, 80, 24, "enter", "esc").Frame; !strings.Contains(f, "▌› Permissions") {
 		t.Errorf("back from a page is not on its row:\n%s", f)
@@ -132,7 +136,7 @@ func TestALongPageMovesToItsEnd(t *testing.T) {
 	t.Parallel()
 	m := openingMac(t, 30)
 	s := uitest.ModelScreen(m)
-	if f := uitest.Run(s, 80, 24, "m", "down", "enter").Frame; !strings.Contains(f, "line 1.") || strings.Contains(f, "line 30.") || !strings.Contains(f, "↑↓") {
+	if f := uitest.Run(s, 80, 24, "m", "down", "down", "enter").Frame; !strings.Contains(f, "line 1.") || strings.Contains(f, "line 30.") || !strings.Contains(f, "↑↓") {
 		t.Fatalf("the page does not open at its start:\n%s", f)
 	}
 	presses := make([]string, 40)

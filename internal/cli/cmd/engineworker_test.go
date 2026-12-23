@@ -32,7 +32,7 @@ func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltes
 		t.Fatal(err)
 	}
 	dryRun(t, true)
-	out, code := capture(t, func() int { return EngineWorker(t.Context(), envDirs(t), EngineWorkerOptions{Fleet: file}) })
+	out, code := capture(t, func() int { return EngineWorker(t.Context(), envDirs(t), EngineWorkerOptions{Roster: file}) })
 	if code != ending.Code(ending.Usage) || !strings.Contains(out, "runs with --apply") {
 		t.Errorf("a worker without --apply, exit %d:\n%s", code, out)
 	}
@@ -42,7 +42,7 @@ func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltes
 		t.Fatal(err)
 	}
 	out, code = capture(t, func() int {
-		return EngineWorker(t.Context(), envDirs(t), EngineWorkerOptions{Fleet: filepath.Base(file)})
+		return EngineWorker(t.Context(), envDirs(t), EngineWorkerOptions{Roster: filepath.Base(file)})
 	})
 	if code != ending.Code(ending.Usage) || !strings.Contains(out, "by its full path") {
 		t.Errorf("a worker on a relative roster, exit %d:\n%s", code, out)
@@ -56,7 +56,7 @@ func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltes
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		done := make(chan int, 1)
-		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Fleet: file, Log: log}) }()
+		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Roster: file, Log: log}) }()
 		// its first round planned and applied, hub's start in the ledger,
 		// then a stop, as the Engine sends one
 		deadline := time.After(time.Minute)
@@ -207,7 +207,7 @@ func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltes
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		done := make(chan int, 1)
-		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Fleet: file, Log: log}) }()
+		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Roster: file, Log: log}) }()
 		ended := -1
 		until := func(what string, ok func() bool) bool {
 			deadline := time.After(time.Minute)

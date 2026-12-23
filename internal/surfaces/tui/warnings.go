@@ -29,7 +29,7 @@ const warnShown = 3
 // the reason where they could not be read.
 func (m *Model) warnRows(f Fleet) []widgets.PanelRow {
 	if f.WarnWhy != "" {
-		return []widgets.PanelRow{{Text: "settings warnings unread: " + f.WarnWhy, Dim: true}}
+		return m.wrap("settings warnings unread: "+f.WarnWhy, true)
 	}
 	var fresh []string
 	for _, w := range f.Warnings {

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
-	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
@@ -40,21 +39,35 @@ func App(roster string) int {
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
 	// the fleets are read before the screen opens, so it opens on this
 	// folder's fleet and never on Fleets for a moment first
-	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).
-		Making(initfleet.Maker{Home: d.Home}).Acting(handFor(&src, agentEnv(), runSelf)))
+	return ShowApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).Looking(src.looks(agentEnv())).
+		Making(makerFor(d.Home)).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
 // and not an agent's session, which runs skein through its own tools with
-// nobody at the keys. Every question skein asks, and the app, waits on it.
-func CanAsk() bool { return con.CanAsk() && os.Getenv("SKEIN_AGENT") == "" } //nolint:forbidigo // SKEIN_AGENT, read here as before the move to go-console, which moved only the session
+// nobody at the keys, nor a run told to ask nothing (--no-input). Every
+// question skein asks, and the app, waits on it.
+func CanAsk() bool { return con.CanAsk() && !ui.Run.NoInput && os.Getenv("SKEIN_AGENT") == "" } //nolint:forbidigo // SKEIN_AGENT, read here as before the move to go-console, which moved only the session
+
+// noColour is the environment the app's look reads, NO_COLOR alone, which
+// --no-color sets for the one run.
+func noColour(name string) string {
+	if ui.Run.NoColour {
+		return "1"
+	}
+	return os.Getenv(name) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and the look reads NO_COLOR alone
+}
 
 // appLook is skein's look for the terminal, the mark's colours the banner's.
 func appLook() widgets.Look {
-	l := widgets.LookFor(os.Getenv, ui.Theme(), true) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and the look reads NO_COLOR alone
+	l := widgets.LookFor(noColour, ui.Theme(), true)
 	l.Mark = ui.Wordmark()
 	return l
 }
+
+// ShowApp is what App hands its model: the terminal, and in a test a stand-in
+// that reads the screen the app opens on.
+var ShowApp = runApp //nolint:gochecknoglobals // the one seam on the terminal, set only by a test
 
 // runApp runs m, an ending for each way it stops.
 func runApp(m *tui.Model) int {
@@ -105,7 +118,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		return w
 	}
 	for _, p := range projects {
-		f := tui.Fleet{Name: p.Name, Here: s.here(p.File), Dir: tilde(s.d.Home, filepath.Dir(p.File))}
+		f := tui.Fleet{Name: p.Name, Here: s.here(p.File), Dir: tilde(s.d, filepath.Dir(p.File))}
 		if p.Formation != nil {
 			f.Names = p.Formation.AgentNames()
 			f.Agents = len(f.Names)
@@ -237,13 +250,11 @@ func realPath(p string) string {
 	return p
 }
 
-// tilde is dir as a person writes it: ~ for the home.
-func tilde(home, dir string) string {
+// tilde is dir as a person writes it, ~ and forward slashes under the home
+// on every system, "" for the folder the app is in.
+func tilde(d paths.Dirs, dir string) string {
 	if dir == "." {
 		return ""
 	}
-	if rel, err := filepath.Rel(home, dir); home != "" && err == nil && !strings.HasPrefix(rel, "..") {
-		return filepath.Join("~", rel)
-	}
-	return dir
+	return d.Tilde(dir)
 }

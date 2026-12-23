@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  - `skein engine` and the app's Engine page say what runs in each fleet by its count line, "6 running (2 need you) · 10 queued · 11 off · 1 down", in place of "Fleets it keeps", and say when a fleet's queue stopped and what starts it again. In `skein engine --json` a fleet now has `running`, `queued`, `off`, `down`, `unread_agents`, `needs_you` and `queue_stopped_at`, and no longer `kept` or `since`.
+time: 2026-12-23T00:25:00Z

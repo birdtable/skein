@@ -1,10 +1,13 @@
 package tui
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
 // findFleets is fourFleets with each fleet's agents named, builders across
@@ -126,5 +129,47 @@ func TestFindIsOfferedWhereItWorks(t *testing.T) {
 	}
 	if r := uitest.Run(uitest.ModelScreen(fleetsModel(empty)), 80, 24, "/"); strings.Contains(r.Frame, "╭─ Find") {
 		t.Errorf("/ opened the filter with no fleet:\n%s", r.Frame)
+	}
+}
+
+// ↵ on an agent Find lists opens on that agent: on what it needs of a person,
+// else on its row of the start screen, and for one that runs, on its fleet's
+// overview, which says so until it is opened again. ctrl+u empties what was
+// typed.
+//
+// What it costs when this fails: a person finds an agent by name and lands on
+// a screen that doesn't name it.
+func TestFindOpensOnTheAgentPicked(t *testing.T) {
+	t.Parallel()
+	w := findFleets()
+	w.Needs = []Need{{Fleet: "acme", Agent: "hub", Reason: "waits"}, {Fleet: "acme", Agent: "builder-1", Reason: "stalled"}}
+	open := func(name string) (*Model, string) {
+		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).
+			Picking(func(_ context.Context, fleet string) Roster {
+				return Roster{Fleet: fleet, Read: true, Members: []Member{{Name: "hub", Status: StatusOff}, {Name: "builder-2", Status: StatusRunning}, {Name: "Reviewer", Status: StatusOff}}}
+			})
+		keys := append([]string{"/", "x", "ctrl+u"}, strings.Split(name, "")...)
+		s := uitest.ModelScreen(m)
+		uitest.Run(s, 80, 24, keys...)
+		cmd := m.openHit()
+		if cmd != nil {
+			m.Update(cmd())
+		}
+		return m, uitest.Run(s, 80, 24).Frame
+	}
+	if m, f := open("reviewer"); m.Screen() != ScreenStart || m.Picked() != "Reviewer" {
+		t.Errorf("Reviewer, off, is not picked on the start screen:\n%s", f)
+	}
+	m, f := open("builder-2")
+	if m.Screen() != ScreenFleet || !strings.Contains(f, "builder-2 is running.") {
+		t.Errorf("builder-2, running, is not said to run on acme's overview:\n%s", f)
+	}
+	m.openFleet("acme")
+	if f = m.View(); strings.Contains(f, "builder-2 is running.") {
+		t.Errorf("acme opened again still speaks of the agent found:\n%s", f)
+	}
+	w.Fleets = w.Fleets[1:2] // acme alone
+	if _, f = open("builder-1"); !strings.Contains(f, "▌› builder-1") {
+		t.Errorf("builder-1's need, the second, is not the row selected:\n%s", f)
 	}
 }

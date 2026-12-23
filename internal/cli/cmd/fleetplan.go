@@ -258,7 +258,7 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 		return blindEnd()
 	}
 	if p.Drift() {
-		return ending.Code(ending.Failed)
+		return because(planCause(p), ending.Code(ending.Failed))
 	}
 	return 0
 }

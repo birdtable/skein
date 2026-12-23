@@ -51,7 +51,7 @@ func TestAnEngineRestartLeavesItsMarkBeforeTheStop(t *testing.T) { //nolint:para
 		swap(t, &MarkEngineRestart, func(string, time.Time) error { did = append(did, "mark"); return nil })
 		swap(t, &ClearEngineRestart, func(string) error { did = append(did, "clear"); return nil })
 		dryRun(t, c.dry)
-		out, code := capture(t, func() int { return engineStop(t.Context(), d, "", c.again, false) })
+		out, code := capture(t, func() int { return engineStop(t.Context(), d, "", c.again, EngineStopOptions{}) })
 		if !slices.Equal(did, c.want) {
 			t.Errorf("%s: did %v, want %v, exit %d:\n%s", name, did, c.want, code, out)
 		}

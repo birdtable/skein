@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -43,6 +44,7 @@ type acting struct {
 	told                   []any
 	moved                  bool
 	args                   map[string]string
+	landed                 func([]spec.EngineAction) // told all it did so far, nil where nobody waits on it
 }
 
 // agentEnv is who runs this process's command: SKEIN_AGENT, which skein sets
@@ -63,6 +65,9 @@ func tee[L any](ctx context.Context, log func(L) error) func(L) error {
 		if a := commandOf(ctx); a != nil {
 			a.mu.Lock()
 			a.told = append(a.told, l)
+			if a.landed != nil {
+				a.landed(enginecmd.Outcome(a.told, 0).Actions)
+			}
 			a.mu.Unlock()
 		}
 		return log(l)
@@ -101,9 +106,9 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 			return apply()
 		}
 		a.moved = true
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved)))
 	}
-	door := commandDoor(ctx, fl)
+	door := sayingLanded(commandDoor(ctx, fl))
 	if door == nil {
 		return apply()
 	}
@@ -113,13 +118,13 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	if handed != enginecmd.Done {
 		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
 	}
-	return applied(done)
+	return endedAs(done) // door told its actions as they landed
 }
 
 // tookNone is a command's end where an Engine answered and took nothing of
 // it, as err says: nothing was done.
 func tookNone(err error) int {
-	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error()).Because(engineCause(err))))
 }
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
@@ -261,7 +266,7 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	if !ok {
 		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine's worker applies no " + c.Command}}}
 	}
-	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args}
+	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args, landed: enginecmd.Landed(ctx)}
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}

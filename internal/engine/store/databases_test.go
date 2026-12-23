@@ -129,8 +129,8 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 			fleets = append(fleets, tb)
 		}
 	}
-	if len(fleets) != 28 || len(machines) != 6 {
-		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 24 live ones with events, decisions, messages and sources, and machine_room, sends, engine_runs, job_runs, engine_fleets and projects", len(fleets), len(machines))
+	if len(fleets) != 29 || len(machines) != 6 {
+		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 25 live ones with events, decisions, messages and sources, and machine_room, sends, engine_runs, job_runs, engine_fleets and projects", len(fleets), len(machines))
 	}
 
 	acme, err := OpenFleet(ctx, d, "acme")

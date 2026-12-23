@@ -24,12 +24,12 @@ func TestOnlyWhatAPersonCanDoNowIsANeed(t *testing.T) {
 		{contract.WaitingOnYou, "", NeedQuestion},
 		{contract.WaitingOnYou, "trust this folder", NeedLogin},
 	} {
-		if got, ok := NeedOf(c.s, c.note); !ok || got != c.want {
+		if got, ok := NeedFor(contract.Seen{State: c.s, WaitingFor: c.note}); !ok || got != c.want {
 			t.Errorf("%s (%q): %q %v, want %q", c.s, c.note, got, ok, c.want)
 		}
 	}
 	for _, s := range []contract.State{contract.Queued, contract.Unknown, contract.StoppedUnexpectedly, contract.Working, contract.Idle, contract.Held, contract.StandingDown, contract.NotStarted, contract.Exited} {
-		if got, ok := NeedOf(s, "at its 5-hour limit"); ok {
+		if got, ok := NeedFor(contract.Seen{State: s, WaitingFor: "at its 5-hour limit", HeldBy: "account"}); ok {
 			t.Errorf("%s is a need: %q", s, got)
 		}
 	}

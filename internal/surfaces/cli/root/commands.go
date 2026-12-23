@@ -218,14 +218,11 @@ with no terminal and no --yes it exits 2. An agent's is refused.
   skein {prune} --yes`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			if yes || o.Preview {
-				cmd.Console().SetDryRun(o.Preview)
-			}
 			o.File = file(c)
 			return exitErr(cmd.Prune(o))
 		},
 	}, "Delete it, as --yes does")
-	answers(c, &yes, &o.Preview, "Delete it without asking", "Say what would go, and delete nothing")
+	answers(c, &yes, &o.Preview, "Delete it without asking")
 	return c
 }
 
@@ -395,7 +392,7 @@ one, since the Engine runs it again on its own.
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form (dry run only)")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or with --apply what came of each agent")
 	return c
 }
 
@@ -588,7 +585,7 @@ launcher, with Remote Control on unless the roster says otherwise.
 	c.Flags().BoolVar(&o.Fresh, "fresh", false, "Start a new session though its conversation could be resumed")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form (dry run only)")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or with --apply what came of each agent")
 	return c
 }
 
@@ -730,7 +727,8 @@ func logCmd() *cobra.Command {
   skein {log} now "<what you are doing>" --apply`),
 		Args: cobra.NoArgs,
 	}
-	c.AddCommand(withApply(&cobra.Command{
+	var lineFile string
+	now := withApply(&cobra.Command{
 		Use:   "now <text>",
 		Short: "Write your NOW line in your team's run log",
 		Long: names.Expand(`Writes one line, NOW (<you>): <HH:MM>Z <text>, as the last line of today's
@@ -745,13 +743,27 @@ fleet's next worker writes it, so don't send it again.
 
 Without --apply it says the line and the file and writes nothing.
 
+A line that holds what looks like a secret is refused. --body-file (- for
+stdin) takes the line from a file, for words about a command: a harness's
+deny rule reads the command line, and a line that only names a forbidden
+command is refused there. It runs nothing and is no way to run one. The
+line's text is then not said back, and the same limits hold.
+
   skein {log} now "picked up the stand-down fix; PR next"
-  skein {log} now "proved tree 3f2a9c1" --apply`),
-		Args: cobra.MinimumNArgs(1),
-		RunE: func(c *cobra.Command, a []string) error {
-			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " ")}))
+  skein {log} now "proved tree 3f2a9c1" --apply
+  skein {log} now --body-file line.txt --apply`),
+		Args: func(c *cobra.Command, a []string) error {
+			if lineFile != "" {
+				return cobra.NoArgs(c, a)
+			}
+			return cobra.MinimumNArgs(1)(c, a)
 		},
-	}, "Write it (default: say what would be written)"))
+		RunE: func(c *cobra.Command, a []string) error {
+			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " "), BodyFile: lineFile}))
+		},
+	}, "Write it (default: say what would be written)")
+	now.Flags().StringVar(&lineFile, "body-file", "", "The line from this file, - for stdin, so its words are not in the command")
+	c.AddCommand(now)
 	return c
 }
 
@@ -1280,44 +1292,63 @@ func personsOnly(not string) func(*cobra.Command, []string) error {
 // where the Engine is down, to start or restart it, and to read its log.
 func engineCmd() *cobra.Command {
 	var asJSON bool
+	look := func(run *cobra.Command, _ []string) error {
+		return withDirs(func(d paths.Dirs) int { return cmd.EngineLookRun(run.Context(), d, asJSON) })
+	}
 	c := &cobra.Command{
 		Use:   names.Engine,
-		Short: "The Engine: one per user, a worker for each fleet handed to it",
+		Short: "Engine: skein's background service; it runs while your agents do",
 		Args:  cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineLookRun(run.Context(), d, asJSON) })
-		},
+		RunE:  look,
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
+	status := &cobra.Command{
+		Use:   names.Status,
+		Short: "The Engine's state, as with no command",
+		Args:  cobra.NoArgs,
+		RunE:  look,
+	}
+	status.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
+	c.AddCommand(status)
+	enable := engineVerb(names.Enable, "Start the Engine at login; it neither starts nor stops it now", "Turn start at login on", cmd.EngineEnable)
+	c.AddCommand(enable)
+	disable := engineVerb(names.Disable, "Do not start the Engine at login; it neither starts nor stops it now", "Turn start at login off", cmd.EngineDisable)
+	c.AddCommand(disable)
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
-	var parkFirst bool
-	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, parkFirst) })
-	stop.Flags().BoolVar(&parkFirst, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
+	var o cmd.EngineStopOptions
+	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, o) })
+	stop.Flags().BoolVar(&o.Park, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
+	stop.Flags().BoolVar(&o.WithAgents, "with-agents", false, "Stand every running agent down first, after the word stop is typed")
+	stop.Flags().BoolVar(&o.Yes, "yes", false, "With --with-agents, answer that question in advance")
 	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
-	c.AddCommand(&cobra.Command{
-		Use:   names.Log,
-		Short: "Print the last lines of the Engine's log",
-		Args:  cobra.NoArgs,
+	var follow bool
+	logs := &cobra.Command{
+		Use:     names.Logs,
+		Aliases: []string{names.Log},
+		Short:   "Print the last lines of the Engine's log",
+		Args:    cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineLog(run.Context(), d) })
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineLog(run.Context(), d, follow) })
 		},
-	})
+	}
+	logs.Flags().BoolVarP(&follow, "follow", "f", false, "Print each new line until interrupted")
+	c.AddCommand(logs)
 	var w cmd.EngineWorkerOptions
 	worker := engineVerb(names.Worker, "Run one fleet's rounds, as the Engine runs them in a process of their own", "Apply each round's plan: the Engine starts its workers with it", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineWorker(ctx, d, w) })
 	worker.PreRunE = personsOnly("the fleet's worker was not run")
-	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
+	worker.Flags().StringVar(&w.Roster, "roster", "", "The fleet's skein.toml, by its full path")
 	worker.Flags().StringVar(&w.RestedAt, "rested-at", "", "When the Engine stopped by itself: the first round waits until something has moved since")
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
 	c.AddCommand(worker)
-	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. It
-runs at login, and again if it dies; with no command this prints its state, since
-when it runs and what it keeps of each fleet, and these start, stop and restart it
-by hand and read its log.
+	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. With
+no command, or status, this prints its state, since when it runs, what it keeps of
+each fleet and whether it starts at login, and these start, stop and restart it by
+hand, and read its log.
 
   skein {engine}
   skein {engine} start
-  skein {engine} log`)
+  skein {engine} logs -f`)
 	for _, sub := range c.Commands() {
 		if sub.Long == "" {
 			sub.Long = sub.Short + "."

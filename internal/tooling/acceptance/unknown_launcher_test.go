@@ -56,7 +56,7 @@ func launcherMachine(t *testing.T, files map[string]string) func(args ...string)
 // every project on the machine, or switches something on.
 func TestALauncherThisBuildDoesNotHaveIsRefusedAndAnOldTableBlocksNothing(t *testing.T) {
 	t.Parallel()
-	const refused = `launcher "screen" is not one of tmux, superset, claude`
+	const refused = `launcher "screen" is not one of tmux, superset, orca, claude`
 	for name, files := range map[string]map[string]string{
 		"the roster's launcher": {"skein.toml": launcherRoster("screen")},
 		"a kind's launcher":     {"skein.toml": launcherRoster("tmux"), "kinds/builder.toml": "launcher = \"screen\"\n"},

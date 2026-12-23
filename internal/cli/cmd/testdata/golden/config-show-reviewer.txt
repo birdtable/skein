@@ -1,5 +1,6 @@
 an instance of reviewer  kind reviewer  config 2f2107134950
 
+  fleet            acme                               skein.toml
   summary          Reviews one branch and reports ... kinds/reviewer.toml:1
   model            opus                               kinds/reviewer.toml:2
   effort           medium                             skein.toml:19

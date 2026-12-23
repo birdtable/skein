@@ -188,6 +188,9 @@ same session.
                  tag, name and record), superset_move.go, superset_orphans.go, layout.go (the
                  clone and session layouts), titles.go, supersetexec.go (the one place superset
                  runs) and run.go (its run); cmd/internal/wire registers it
+    adapters/launcher/orca/   the Orca launcher: orca.go (a terminal per agent), startfile.go (what a
+                              session runs as, in a file that removes itself), record.go (which
+                              terminals are skein's), exec.go (the one place orca runs)
     adapters/launcher/fake/   the launcher held in memory that the tests above the launchers hand
                  in: fake.New, Hold, Exit, ServerGone, Provide, Gone
     adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),

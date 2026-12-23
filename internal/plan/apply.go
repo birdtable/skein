@@ -648,10 +648,15 @@ type launch struct {
 	did, session, dir, before string
 }
 
-// keepLaunch records l, a launch of a for act: the setup step beside it, its
+// keepLaunch records l, a launch of a for act: the setup step beside it, the
+// old terminals its launcher left open, its
 // session's id, its lead told of its repo's hooks, and its line.
 func (d Deps) keepLaunch(ctx context.Context, project string, a Agent, act Action, l launch) {
-	before := l.before + d.setup(ctx, l.h, act.Setup)
+	var before strings.Builder
+	before.WriteString(l.before + d.setup(ctx, l.h, act.Setup))
+	for _, t := range spec.LeftOpen(d.Launcher, project, a.Name) {
+		before.WriteString("; left open its old " + t)
+	}
 	if d.Launched != nil {
 		if err := d.Launched(ctx, a, l.session); err != nil {
 			// The session runs and is not minted again: the line names it,
@@ -668,7 +673,7 @@ func (d Deps) keepLaunch(ctx context.Context, project string, a Agent, act Actio
 	if a.Instance {
 		ticket = spec.TicketOf(a.Why)
 	}
-	d.write(ctx, spec.LedgerLine{Project: project, Agent: a.Name, Action: l.did, Reason: act.Reason + before, Config: a.Effective.Hash, Session: l.session, Ticket: ticket, Account: act.Acct.Label, PastLimit: act.PastLimit})
+	d.write(ctx, spec.LedgerLine{Project: project, Agent: a.Name, Action: l.did, Reason: act.Reason + before.String(), Config: a.Effective.Hash, Session: l.session, Ticket: ticket, Account: act.Acct.Label, PastLimit: act.PastLimit})
 }
 
 // setup starts the setup step a start names beside its session h, and says

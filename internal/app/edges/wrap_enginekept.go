@@ -2,6 +2,7 @@ package edges
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -52,4 +53,16 @@ func (w engineKeptEdge) RemoveWait(ctx context.Context, project string, wait spe
 // Waits is spec.WaitRecord's Waits, recorded.
 func (w engineKeptEdge) Waits(ctx context.Context, project string) ([]spec.Wait, error) {
 	return keptCall(ctx, w, "waits", project, func() ([]spec.Wait, error) { return w.kept.Waits(ctx, project) })
+}
+
+// PutAppLook is spec.AppLooks's PutAppLook, recorded.
+func (w engineKeptEdge) PutAppLook(ctx context.Context, project string, at time.Time) error {
+	return w.r.CallContext(ctx, w.adapter, "app-look", project, func() (Sent, error) {
+		return Sent{}, w.kept.PutAppLook(ctx, project, at)
+	})
+}
+
+// AppLooked is spec.AppLooks's AppLooked, recorded.
+func (w engineKeptEdge) AppLooked(ctx context.Context, project string) (time.Time, error) {
+	return keptCall(ctx, w, "app-looked", project, func() (time.Time, error) { return w.kept.AppLooked(ctx, project) })
 }
