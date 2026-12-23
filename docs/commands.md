@@ -179,7 +179,7 @@ Commands go noun first. An old name is refused, exit 2, with `reason: renamed` a
 runs nothing: `skein park: now skein agent pause`. `skein fleet check` finds the old names in what
 the fleet's agents read. A deny rule on an old name, `Bash(skein stop*)`, denies the names
 it has now too, `skein agent stop` and `skein fleet stop`, and check says what to write in its
-place. An allow rule on an old name allows nothing new ([configuration.md](./configuration.md), "Permissions").
+place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `skein plan`. An allow rule on an old name allows nothing new ([configuration.md](./configuration.md), "Permissions").
 
 | Was | Now |
 |---|---|
