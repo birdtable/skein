@@ -244,7 +244,7 @@ same session.
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
                  folder, else the Engine's own temp folder for skein, short enough for a
                  socket's path), private (0700, the socket 0600), or a named pipe of this
-                 account's where go-socket gives one for that folder (kernel/spec's IsPipe,
+                 account's where go-socket gives one for that folder (its listen.IsPipe,
                  docs/wsl.md), through go-socket's listen,
                  another account's connection closed before a byte is read, through its peer,
                  and its path recorded in the state folder's engine/socket (Record), since
