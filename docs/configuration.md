@@ -771,6 +771,22 @@ hub in the other class sets `cross_session_inbound = "accept"`, which skein writ
 agent's settings; `skein fleet start -n` and `skein doctor` warn while it is missing. See Claude's
 [cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages).
 
+## `[forge]` share and cache (machine.toml)
+
+An agent's `gh` is skein's link, which counts its calls, since every fleet on a machine shares one
+GitHub quota an hour.
+
+```toml
+[forge]
+share = 500   # calls an agent makes in an hour before the next is refused; 0 is no bound
+cache = "1m"  # how long `gh api` keeps a read's answer; "0" is no cache
+```
+
+Unset, each is the value above. What asks GitHub nothing is never counted or refused: `auth token`,
+`auth git-credential`, `config`, `alias`, `completion`, `help`, `version` and any `--help` or
+`--version`. A refusal says when the agent's next call goes through, `skein fleet show` names an agent
+past its share, and its lead is told once.
+
 ## `[sweep]`
 
 The fleet's loop in the Engine runs a round of the plan whenever something it reads

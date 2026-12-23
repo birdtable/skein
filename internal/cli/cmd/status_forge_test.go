@@ -146,6 +146,27 @@ func TestALoopingAgentIsCachedThenRefusedPastItsShare(t *testing.T) {
 	}
 }
 
+// TestStatusSaysWhoIsPastItsShare: an agent at its share is named with the
+// share and when its next call goes through; one under it is not.
+//
+// What it costs when this fails: an agent that lost gh is seen only in its
+// own stderr.
+func TestStatusSaysWhoIsPastItsShare(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 1, 2, 4, 11, 30, 0, time.Local)
+	rec := &forgeRecord{}
+	for i, agent := range []string{"builder", "builder", "fixer"} {
+		rec.events = append(rec.events, spec.SpoolEvent{Project: "acme", Agent: agent, Kind: event.ForgeCall, Src: event.SrcForge,
+			TS: at.Add(time.Duration(i) * time.Second), Data: map[string]any{event.KeyForgeAPI: spec.ForgeREST}})
+	}
+	deps := forgecalls.Deps{Calls: rec, Now: func() time.Time { return at.Add(time.Minute) }}
+	lines, unread := pastShareLines(deps, "acme", &forgecalls.Rule{Share: 2})
+	want := "builder: past its share of GitHub calls, 2 an hour; next one at 05:12"
+	if unread != "" || len(lines) != 1 || lines[0] != want {
+		t.Errorf("lines = %q (%s), want %q", lines, unread, want)
+	}
+}
+
 // joinInts is ns as 0,0,1.
 func joinInts(ns []int) string {
 	out := make([]string, len(ns))

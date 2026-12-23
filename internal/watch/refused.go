@@ -61,11 +61,16 @@ func refusalOf(v any) (spec.RefusedCall, bool) {
 // refusedKept is whether key is a refusal's told within refusedFor: its rows
 // stay open while a later turn may end on the same one.
 func refusedKept(key string, now time.Time) bool {
+	return toldWithin(key, Refused, refusedFor, now)
+}
+
+// toldWithin is whether key is a kind's finding dated less than d before now.
+func toldWithin(key, kind string, d time.Duration, now time.Time) bool {
 	_, rest, ok := strings.Cut(key, "|")
-	since, found := strings.CutPrefix(rest, Refused+"|")
+	since, found := strings.CutPrefix(rest, kind+"|")
 	if !ok || !found {
 		return false
 	}
 	at, err := time.Parse(time.RFC3339, since)
-	return err == nil && now.Sub(at) < refusedFor
+	return err == nil && now.Sub(at) < d
 }
