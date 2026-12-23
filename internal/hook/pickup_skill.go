@@ -22,7 +22,8 @@ this, in order:
    name as required reading, once, when you start and after a compaction: those say what to
    read, and this skill never overrules them.
 2. Go to your ticket. It is in your first prompt, or in your last NOW line (the brief's
-   "left off"). If it is an issue, read it once with ` + "`gh issue view <number> --comments`" + `.
+   "left off"). If it is an issue, read it once, in two calls: ` + "`gh issue view <number>`" + ` for what it
+   asks, then ` + "`gh issue view <number> --comments`" + `, which prints the comments alone.
 3. Fetch only what the brief marks ` + "`unread:`" + `: the one field, and nothing the brief did
    not mark. If a field says unread, say so to your lead once and carry on with what you have.
 4. On a resume, check only what moved since you stopped: ` + "`git fetch`" + `, and the ticket's
