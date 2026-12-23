@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -36,6 +37,21 @@ func unkeptFleetMachine(t *testing.T) (string, map[string]string, func(args ...s
 	t.Helper()
 	dir, env, _ := ungrown(t)
 	return withTmux(t, dir, env)
+}
+
+// writtenFleet writes name's one-builder roster and run log in dir, as fleet
+// init's own writer does, and nothing else: fleet init also registers the
+// fleet, which starts an Engine, so a case that holds what skein does with
+// none can't set up through it.
+func writtenFleet(t *testing.T, dir, name, repo string) {
+	t.Helper()
+	p, err := initfleet.Make(initfleet.Options{Dir: dir, Project: name, Repo: repo, Pin: initfleet.DefaultPin})
+	if err == nil {
+		err = p.Apply()
+	}
+	if err != nil {
+		t.Fatalf("the roster of %s: %v", name, err)
+	}
 }
 
 // withTmux puts the fake tmux on the machine at dir and env.
