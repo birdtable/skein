@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -33,7 +33,7 @@ func TestACommandsCrewBuildsTheMachinesTurn(t *testing.T) { //nolint:paralleltes
 	}
 	f := &formation.Formation{Project: "acme", Cap: 2}
 	dir := isolate.TempDir(t)
-	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &config.Tree{Formation: f, Machine: &m}, Roster: f, Now: time.Now}
+	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &roster.Tree{Formation: f, Machine: &m}, Roster: f, Now: time.Now}
 	if fl.Rows != nil {
 		t.Fatal("the crew has a row sender: it is not a command's")
 	}

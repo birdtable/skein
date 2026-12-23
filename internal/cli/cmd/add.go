@@ -84,9 +84,9 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 
 	con.Change("add %s to %s  %s", o.Name, t.Formation.Name(), strings.TrimSpace(line))
 	planKindFile(kindFile, o.Kind)
-	agentFile := filepath.Join(t.Dir(), config.AgentsDir, o.Name+".toml")
+	agentFile := filepath.Join(t.Dir(), formation.AgentsDir, o.Name+".toml")
 	if settings != "" {
-		con.Change("write %s/%s.toml  %s", config.AgentsDir, o.Name, strings.ReplaceAll(strings.TrimSpace(settings), "\n", ", "))
+		con.Change("write %s/%s.toml  %s", formation.AgentsDir, o.Name, strings.ReplaceAll(strings.TrimSpace(settings), "\n", ", "))
 	}
 	if n := len(f.Agents) + 1; n > f.Cap {
 		ui.Warn("%d agents and cap %d in %s: the rest wait their turn, or raise the cap", n, f.Cap, t.Formation.Name())
@@ -99,7 +99,7 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 	}
 	if settings != "" {
 		if err := os.MkdirAll(filepath.Dir(agentFile), 0o750); err != nil {
-			return ui.Die("could not make %s: %v", config.AgentsDir, err)
+			return ui.Die("could not make %s: %v", formation.AgentsDir, err)
 		}
 		if err := edit.Create(agentFile, []byte(settings)); err != nil {
 			return ui.Die("could not write %s: %v", ui.Name(agentFile), err)
@@ -117,7 +117,7 @@ func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the 
 }
 
 // addRefusal is why o can't be added, "" when it can.
-func addRefusal(t *config.Tree, o AddOptions) string {
+func addRefusal(t *roster.Tree, o AddOptions) string {
 	f := t.Formation
 	switch {
 	case !agentName.MatchString(o.Name) || o.Name == formation.Operator:
@@ -131,12 +131,12 @@ func addRefusal(t *config.Tree, o AddOptions) string {
 		for _, a := range f.Agents {
 			if !a.Entry() && a.Role == o.Kind {
 				return fmt.Sprintf("%s's [[agent]] block has the role %s, and a new %s/%s.toml would change its config: write it as an [agents] line first",
-					a.Name, o.Kind, config.KindsDir, o.Kind)
+					a.Name, o.Kind, formation.KindsDir, o.Kind)
 			}
 		}
 	}
-	if _, err := os.Stat(filepath.Join(t.Dir(), config.AgentsDir, o.Name+".toml")); err == nil && (o.Model != "" || o.Effort != "" || o.Context != 0) {
-		return fmt.Sprintf("%s/%s.toml is there already: edit it, or leave --model, --effort and --context out", config.AgentsDir, o.Name)
+	if _, err := os.Stat(filepath.Join(t.Dir(), formation.AgentsDir, o.Name+".toml")); err == nil && (o.Model != "" || o.Effort != "" || o.Context != 0) {
+		return fmt.Sprintf("%s/%s.toml is there already: edit it, or leave --model, --effort and --context out", formation.AgentsDir, o.Name)
 	}
 	if _, ok := f.Teams[o.Team]; o.Team != "" && !ok {
 		return fmt.Sprintf("there is no [teams.%s] in %s: add the team first", o.Team, t.Formation.Name())
@@ -178,7 +178,7 @@ func agentSettings(o AddOptions) (body, why string) {
 		if !kv.set {
 			continue
 		}
-		if why := config.CheckSetting(kv.key, kv.val); why != "" {
+		if why := roster.CheckSetting(kv.key, kv.val); why != "" {
 			return "", fmt.Sprintf("--%s: %s", kv.key, why)
 		}
 		if s, ok := kv.val.(string); ok {
@@ -226,8 +226,8 @@ func insertEntry(src []byte, line string) []byte {
 
 // kindFileFor is the kinds/<kind>.toml add or team writes for kind, "" when
 // the project declares the kind already or the file is there.
-func kindFileFor(t *config.Tree, kind string) string {
-	path := filepath.Join(t.Dir(), config.KindsDir, kind+".toml")
+func kindFileFor(t *roster.Tree, kind string) string {
+	path := filepath.Join(t.Dir(), formation.KindsDir, kind+".toml")
 	if t.HasKindFile(kind) {
 		return ""
 	}
@@ -246,7 +246,7 @@ func planKindFile(path, kind string) {
 	if _, ok := config.Starter(kind); ok {
 		from = "skein's starter " + kind
 	}
-	con.Change("write %s/%s.toml  from %s, to change as the fleet needs", config.KindsDir, kind, from)
+	con.Change("write %s/%s.toml  from %s, to change as the fleet needs", formation.KindsDir, kind, from)
 }
 
 // writeKindFile writes the kind's file at path, when there is one to write.
@@ -255,7 +255,7 @@ func writeKindFile(path, kind string) int {
 		return 0
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return ui.Die("could not make %s: %v", config.KindsDir, err)
+		return ui.Die("could not make %s: %v", formation.KindsDir, err)
 	}
 	starter, _ := config.Starter(kind) // nil where skein has none, and a blank file is written
 	if err := edit.Create(path, roster.KindTemplate(kind, starter)); err != nil {

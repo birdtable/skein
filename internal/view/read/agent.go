@@ -15,6 +15,7 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -264,7 +265,7 @@ func (ag *agent) before(t time.Time) bool {
 }
 
 // config is the project's whole config, read once per project read.
-func (p *project) config() (*config.Tree, error) {
+func (p *project) config() (*roster.Tree, error) {
 	p.cfgOnce.Do(func() {
 		p.cfg, p.cfgErr = config.Load(config.Paths{Roster: p.f.Path(), Machine: p.machineFile(), Dirs: p.dirs()})
 	})
@@ -299,10 +300,10 @@ func (p *project) procStart(start string) (time.Time, bool) {
 
 // effective is name's config with every level applied: false when it
 // could not be read, and the agent's own line is all there is.
-func (p *project) effective(name string) (config.Effective, bool) {
+func (p *project) effective(name string) (roster.Effective, bool) {
 	t, err := p.config()
 	if err != nil {
-		return config.Effective{}, false
+		return roster.Effective{}, false
 	}
 	e, err := t.Resolve(name)
 	return e, err == nil

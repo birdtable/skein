@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -23,7 +23,7 @@ import (
 // roster needs that are not there: a person's to make. No git
 // line is one: a missing clone is made by the first start that needs it,
 // and an agent's worktree by its start.
-func personSteps(ctx context.Context, t *config.Tree) ([]string, int) {
+func personSteps(ctx context.Context, t *roster.Tree) ([]string, int) {
 	f := t.Formation
 	var steps []string
 	clones := map[string]string{}
@@ -110,7 +110,7 @@ func folderAt(home, p string) (repo string, there bool) {
 // missingAddDirs are the add_dirs folders of the roster's agents that are
 // not there, each once, in the order the roster first names them. A main
 // clone is there once it holds .git, as an agent's repo's is.
-func missingAddDirs(t *config.Tree) ([]addDir, error) {
+func missingAddDirs(t *roster.Tree) ([]addDir, error) {
 	f := t.Formation
 	home, err := f.HomeDir(t.Dirs())
 	if err != nil {

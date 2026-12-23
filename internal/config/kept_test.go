@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -54,7 +55,7 @@ func agedBy(t *testing.T, d time.Duration, root string) {
 	}
 }
 
-func keptLoad(t *testing.T, k *keeper, p Paths) *Tree {
+func keptLoad(t *testing.T, k *keeper, p Paths) *domainroster.Tree {
 	t.Helper()
 	tr, err := k.load(p)
 	if err != nil {
@@ -90,27 +91,27 @@ func TestAKeptTreeIsReadAgainOnlyWhenAFileItCameFromChanges(t *testing.T) {
 	steps := []struct {
 		what   string
 		change func()
-		check  func(*Tree) string
+		check  func(*domainroster.Tree) string
 	}{
-		{"a kind's file edited", func() { write(t, filepath.Join(repo, "kinds", "builder.toml"), "model = \"opus\"\n") }, func(tr *Tree) string {
+		{"a kind's file edited", func() { write(t, filepath.Join(repo, "kinds", "builder.toml"), "model = \"opus\"\n") }, func(tr *domainroster.Tree) string {
 			if m := resolve(t, tr, "builder-2").Model; m != "opus" {
 				return "builder-2's model reads " + m
 			}
 			return ""
 		}},
-		{"an agent's file added", func() { write(t, filepath.Join(repo, "agents", "builder-3.toml"), "effort = \"high\"\n") }, func(tr *Tree) string {
+		{"an agent's file added", func() { write(t, filepath.Join(repo, "agents", "builder-3.toml"), "effort = \"high\"\n") }, func(tr *domainroster.Tree) string {
 			if e := resolve(t, tr, "builder-3").Effort; e != "high" {
 				return "builder-3's effort reads " + e
 			}
 			return ""
 		}},
-		{"an agent's file taken away", func() { must(t, os.Remove(filepath.Join(repo, "agents", "builder-3.toml"))) }, func(tr *Tree) string {
+		{"an agent's file taken away", func() { must(t, os.Remove(filepath.Join(repo, "agents", "builder-3.toml"))) }, func(tr *domainroster.Tree) string {
 			if e := resolve(t, tr, "builder-3").Effort; e == "high" {
 				return "builder-3's effort still reads high"
 			}
 			return ""
 		}},
-		{"machine.toml edited", func() { write(t, p.Machine, "[defaults]\ndeny = [\"WebFetch\"]\n") }, func(tr *Tree) string {
+		{"machine.toml edited", func() { write(t, p.Machine, "[defaults]\ndeny = [\"WebFetch\"]\n") }, func(tr *domainroster.Tree) string {
 			if d := resolve(t, tr, "hub").Deny; !slices.Contains(d, "WebFetch") {
 				return fmt.Sprintf("hub's denies read %v", d)
 			}
@@ -118,7 +119,7 @@ func TestAKeptTreeIsReadAgainOnlyWhenAFileItCameFromChanges(t *testing.T) {
 		}},
 		{"the roster edited", func() {
 			write(t, p.Roster, roster+"builder-4 = { kind = \"builder\", reports_to = \"hub\", repo = \"acme/shop\" }\n")
-		}, func(tr *Tree) string {
+		}, func(tr *domainroster.Tree) string {
 			if _, ok := tr.Formation.Agent("builder-4"); !ok {
 				return "builder-4 is not in the roster read"
 			}

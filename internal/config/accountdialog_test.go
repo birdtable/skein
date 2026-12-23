@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
+)
 
 // account_dialog's default is read from DefaultAccountDialog alone: an agent
 // no level sets it for reads it there, and a kind's value wins over it and is
@@ -13,18 +17,18 @@ func TestAccountDialogsDefaultIsReadFromItsOnePlace(t *testing.T) {
 	t.Parallel()
 	tr := mustTree(t, map[string]string{"skein.toml": roster, "kinds/builder.toml": "account_dialog = \"report\"\n", "kinds/orchestrator.md": "x\n"})
 	hub, builder := resolve(t, tr, "hub"), resolve(t, tr, "builder-2")
-	if hub.AccountDialog != "" || hub.AccountDialogOr() != DefaultAccountDialog {
-		t.Errorf("unset: %q, read as %q, want %q", hub.AccountDialog, hub.AccountDialogOr(), DefaultAccountDialog)
+	if hub.AccountDialog != "" || hub.AccountDialogOr() != domainroster.DefaultAccountDialog {
+		t.Errorf("unset: %q, read as %q, want %q", hub.AccountDialog, hub.AccountDialogOr(), domainroster.DefaultAccountDialog)
 	}
-	if builder.AccountDialogOr() != AccountDialogReport {
+	if builder.AccountDialogOr() != domainroster.AccountDialogReport {
 		t.Errorf("a kind's report reads as %q", builder.AccountDialogOr())
 	}
 	shown := false
-	for _, f := range Fields(builder) {
-		shown = shown || f.Name == "account_dialog" && f.Value == AccountDialogReport
+	for _, f := range domainroster.Fields(builder) {
+		shown = shown || f.Name == "account_dialog" && f.Value == domainroster.AccountDialogReport
 	}
 	if !shown {
-		t.Errorf("config show has no account_dialog = report: %+v", Fields(builder))
+		t.Errorf("config show has no account_dialog = report: %+v", domainroster.Fields(builder))
 	}
 }
 
@@ -44,10 +48,10 @@ func TestAskModeIsAKindsOrAnAgents(t *testing.T) {
 		t.Errorf("ask_mode: hub %q, builder-2 %q, builder-3 %q; want unset, the kind's block, the agent's record", hub.AskMode, builder.AskMode, web.AskMode)
 	}
 	shown := false
-	for _, f := range Fields(builder) {
+	for _, f := range domainroster.Fields(builder) {
 		shown = shown || f.Name == "ask_mode" && f.Value == "block"
 	}
 	if !shown {
-		t.Errorf("config show has no ask_mode = block: %+v", Fields(builder))
+		t.Errorf("config show has no ask_mode = block: %+v", domainroster.Fields(builder))
 	}
 }

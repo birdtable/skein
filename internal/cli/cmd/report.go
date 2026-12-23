@@ -410,7 +410,7 @@ func fieldsOf(ctx context.Context, d paths.Dirs, project string) func(agent, fro
 		if err1 != nil || err2 != nil {
 			return nil
 		}
-		d := config.Drift{Started: from, Now: to, Changes: config.Diff(old, now)}
+		d := roster.Drift{Started: from, Now: to, Changes: roster.Diff(old, now)}
 		return d.Fields()
 	}
 }

@@ -3,6 +3,8 @@ package config
 import (
 	"testing"
 	"time"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // message_window and message_ceiling are settings with today's numbers as
@@ -14,11 +16,11 @@ import (
 // word and the guard counts over nothing, or a loop is never stopped.
 func TestTheMessageWindowAndCeilingAreSettings(t *testing.T) {
 	t.Parallel()
-	var e Effective
-	if e.MessageSpan() != DefaultMessageWindow || DefaultMessageWindow != 10*time.Minute || e.MessageStop() != DefaultMessageCeiling {
+	var e domainroster.Effective
+	if e.MessageSpan() != domainroster.DefaultMessageWindow || domainroster.DefaultMessageWindow != 10*time.Minute || e.MessageStop() != domainroster.DefaultMessageCeiling {
 		t.Errorf("defaults: %s, %d", e.MessageSpan(), e.MessageStop())
 	}
-	e = Effective{MessageMax: 8, MessageWindow: "5m", MessageCeiling: 4}
+	e = domainroster.Effective{MessageMax: 8, MessageWindow: "5m", MessageCeiling: 4}
 	if e.MessageSpan() != 5*time.Minute || e.MessageStop() != 8 {
 		t.Errorf("set: %s, %d", e.MessageSpan(), e.MessageStop())
 	}
@@ -31,7 +33,7 @@ func TestTheMessageWindowAndCeilingAreSettings(t *testing.T) {
 		{"message_window", "0", false}, {"message_window", "never", false}, {"message_window", "soon", false},
 		{"message_ceiling", int64(40), true}, {"message_ceiling", int64(0), false},
 	} {
-		if why := CheckSetting(c.key, c.v); (why == "") != c.fine {
+		if why := domainroster.CheckSetting(c.key, c.v); (why == "") != c.fine {
 			t.Errorf("%s = %v: %q", c.key, c.v, why)
 		}
 	}

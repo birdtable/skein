@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/roster"
@@ -20,7 +19,7 @@ var t0 = time.Date(2026, 10, 21, 2, 0, 0, 0, time.UTC)
 
 func agent(name, kind, team, parent string, i, prio int) Agent {
 	return Agent{Name: name, Kind: kind, Team: team, Parent: parent, Index: i,
-		Effective: config.Effective{Project: "acme", Agent: name, Kind: kind, Priority: prio, Hash: "0123456789ab"}}
+		Effective: roster.Effective{Project: "acme", Agent: name, Kind: kind, Priority: prio, Hash: "0123456789ab"}}
 }
 
 func guards(limit int, more ...contract.Guard) *guard.Registry {

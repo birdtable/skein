@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/agentdir"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -51,7 +51,7 @@ func TestAWaitOnTheDiskFloorPrunesInItsRoundAndThenGoes(t *testing.T) {
 	guards := new(guard.Registry)
 	guards.MustAdd(guard.NameDisk, disk)
 	world := plan.World{Project: "tidy", Observed: map[string]plan.Observed{}, Agents: []plan.Agent{{Name: "lead", Kind: "lead",
-		Effective: config.Effective{Project: "tidy", Agent: "lead", Kind: "lead", Priority: 1, Hash: "0123456789ab"}}}}
+		Effective: domainroster.Effective{Project: "tidy", Agent: "lead", Kind: "lead", Priority: 1, Hash: "0123456789ab"}}}}
 	round := func(now time.Time) plan.Plan { return plan.Make(t.Context(), world, guards, now) }
 	below := func() bool { return disk.Check(t.Context(), contract.Start{}).Refused }
 	// the fleet's memory of its starts' waits, kept across rounds as its crew keeps it, nil at the first

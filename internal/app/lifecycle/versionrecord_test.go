@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -48,17 +47,17 @@ func digestOf(s string) string {
 
 // started is a start's effective config: two instruction files, the
 // agent's unread, and the values a start records.
-func started(agent string) config.Effective {
-	return config.Effective{
+func started(agent string) roster.Effective {
+	return roster.Effective{
 		Project: "acme", Agent: agent, Kind: "builder", Runtime: "claude", Model: "opus", Mode: "acceptEdits",
 		Allow: []string{"Bash(go test:*)"}, Priority: 2,
-		Instructions: []config.Instruction{
+		Instructions: []roster.InstructionFile{
 			{Level: "kind", Path: "kinds/builder.md", Digest: digestOf("card\n"), Bytes: 5},
 			{Level: "agent", Path: "agents/" + agent + ".md"},
 		},
-		Limits:  config.Limits{Cap: 4},
+		Limits:  roster.Limits{Cap: 4},
 		Hash:    "0123456789ab",
-		Sources: map[string][]config.Source{"model": {{Level: "kind", File: "kinds/builder.toml", Line: 1}}},
+		Sources: map[string][]roster.Source{"model": {{Level: "kind", File: "kinds/builder.toml", Line: 1}}},
 		Notes:   []string{"context held under its ceiling"},
 		Unread:  []string{"agents/" + agent + ".md"},
 	}
@@ -113,7 +112,7 @@ func TestAStartKeepsItsConfigVersion(t *testing.T) {
 	if c.Schema != configrecord.Schema2 || c.ID != id || len(c.Parts) != len(roster.Parts(in)) {
 		t.Errorf("kept: schema %d, id %s, %d parts; want schema 2, %s, %d", c.Schema, c.ID, len(c.Parts), id, len(roster.Parts(in)))
 	}
-	var eff config.Effective
+	var eff roster.Effective
 	if err := json.Unmarshal(c.Effective, &eff); err != nil || eff.Agent != "builder-2" || eff.Hash != e.Hash {
 		t.Errorf("its effective config: agent %q hash %q (%v)", eff.Agent, eff.Hash, err)
 	}
@@ -170,7 +169,7 @@ func TestAStartKeepsItsVersionWithTheRuntimeUnread(t *testing.T) {
 func TestTheKeptIDMovesWithContentNotPath(t *testing.T) {
 	t.Parallel()
 	rt := roster.Runtime{Name: "claude", Version: "2.1.330"}
-	keep := func(e config.Effective) string {
+	keep := func(e roster.Effective) string {
 		t.Helper()
 		d := paths.Dirs{State: isolate.TempDir(t)}
 		if err := KeepVersion(t.Context(), d, e, rt, configrecord.Unread); err != nil {
@@ -186,7 +185,7 @@ func TestTheKeptIDMovesWithContentNotPath(t *testing.T) {
 	base := started("builder-2")
 	moved := started("builder-2")
 	moved.Instructions[0].Path = "elsewhere/kinds/builder.md"
-	moved.Sources = map[string][]config.Source{"model": {{Level: "kind", File: "elsewhere/kinds/builder.toml", Line: 7}}}
+	moved.Sources = map[string][]roster.Source{"model": {{Level: "kind", File: "elsewhere/kinds/builder.toml", Line: 7}}}
 	if a, b := keep(base), keep(moved); a != b {
 		t.Errorf("the same files at other paths: %s and %s, want one id", a, b)
 	}
@@ -255,7 +254,7 @@ func TestRecordedRunKeepsHooksNone(t *testing.T) {
 		t.Helper()
 		rec := NewRecorder(wired{rt})
 		var in roster.Inputs
-		rec.inputs = func(e config.Effective, part roster.Runtime) (roster.Inputs, error) {
+		rec.inputs = func(e roster.Effective, part roster.Runtime) (roster.Inputs, error) {
 			var err error
 			in, err = VersionInputs(e, part)
 			if err != nil {

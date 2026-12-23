@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -151,7 +152,7 @@ func printLayouts(ls []DoctorLayout) {
 
 // loadedRoster is the roster at file with this machine's config, in d, or nil
 // when there is none or it does not load.
-func loadedRoster(d paths.Dirs, file string) *config.Tree {
+func loadedRoster(d paths.Dirs, file string) *roster.Tree {
 	if file == "" {
 		return nil
 	}

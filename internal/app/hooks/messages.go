@@ -9,8 +9,8 @@ package hooks
 import (
 	"fmt"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -84,7 +84,7 @@ func rateGuard(to string, d Deps) (string, bool, error) {
 	if to == "" {
 		return "", false, nil
 	}
-	e := config.Effective{}
+	e := roster.Effective{}
 	if d.Load != nil {
 		if p, err := d.Load(d.Env.Project); err == nil {
 			if r, err := p.Tree.Resolve(d.Env.Agent); err == nil {

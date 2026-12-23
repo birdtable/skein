@@ -8,7 +8,7 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/dustin/go-humanize/english"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -166,7 +166,7 @@ func roleSection(b *strings.Builder, roles []Role) {
 		if x.RAMPeak != nil {
 			ram = humanize.IBytes(uint64(max(*x.RAMPeak, 0)))
 		}
-		tok := func(n int64) string { return config.Thousands(int(n)) }
+		tok := func(n int64) string { return roster.Thousands(int(n)) }
 		agents := strings.Join(x.Agents, ", ")
 		if len(x.TokensUnread) > 0 {
 			agents += " (tokens unread: " + strings.Join(x.TokensUnread, ", ") + ")"

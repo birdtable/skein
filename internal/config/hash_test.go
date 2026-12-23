@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
+)
 
 // The hash: the same layers in another key order hash the same, a
 // changed instruction file's contents change it, and moving a file without
@@ -37,15 +41,15 @@ func TestDiffNamesWhatTwoResolvesDifferIn(t *testing.T) {
 	files["kinds/builder.toml"] = "model = \"opus\"\ncontext = 300_000\n"
 	files["kinds/builder.md"] = "card, changed\n"
 	after := resolve(t, mustTree(t, files), "builder-2")
-	got := map[string]Change{}
-	for _, c := range Diff(before, after) {
+	got := map[string]domainroster.Change{}
+	for _, c := range domainroster.Diff(before, after) {
 		got[c.Field] = c
 	}
-	if len(got) != 3 || got["model"].Applies != RestartFresh || got["context"] != (Change{Field: "context", Old: "200,000", New: "300,000", Applies: RestartResume}) ||
-		got["instructions"].Applies != NextCompaction {
+	if len(got) != 3 || got["model"].Applies != domainroster.RestartFresh || got["context"] != (domainroster.Change{Field: "context", Old: "200,000", New: "300,000", Applies: domainroster.RestartResume}) ||
+		got["instructions"].Applies != domainroster.NextCompaction {
 		t.Errorf("diff: %+v", got)
 	}
-	if d := Diff(after, after); len(d) != 0 {
+	if d := domainroster.Diff(after, after); len(d) != 0 {
 		t.Errorf("a config differs from itself: %+v", d)
 	}
 }

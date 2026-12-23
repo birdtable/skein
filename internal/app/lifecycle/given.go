@@ -9,14 +9,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Given is e as a Host is given it at at: its configuration version's id,
 // as Record would keep it, and e as JSON.
-func (r *Recorder) Given(ctx context.Context, e config.Effective, at time.Time) (spec.GivenConfig, error) {
+func (r *Recorder) Given(ctx context.Context, e roster.Effective, at time.Time) (spec.GivenConfig, error) {
 	p := r.runtime(ctx, e.Runtime)
 	in, err := r.inputs(e, p.part)
 	if err != nil {
@@ -31,7 +30,7 @@ func (r *Recorder) Given(ctx context.Context, e config.Effective, at time.Time) 
 
 // GivenAll is Given of each of es. A running instance read from the machine
 // has no config of its own, only its name, and is left out.
-func (r *Recorder) GivenAll(ctx context.Context, es []config.Effective, at time.Time) ([]spec.GivenConfig, error) {
+func (r *Recorder) GivenAll(ctx context.Context, es []roster.Effective, at time.Time) ([]spec.GivenConfig, error) {
 	rows := make([]spec.GivenConfig, 0, len(es))
 	for _, e := range es {
 		if e.Runtime == "" {

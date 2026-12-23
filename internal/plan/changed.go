@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -33,13 +33,13 @@ func (c KeyChange) Line() string {
 // every restart is the next start, since plan restarts nothing.
 func appliesAt(takes string) string {
 	switch takes {
-	case config.RestartFresh, config.RestartResume, config.RestartAccount, config.NextStart:
+	case roster.RestartFresh, roster.RestartResume, roster.RestartAccount, roster.NextStart:
 		return "applies at its next start"
-	case config.NextRound:
+	case roster.NextRound:
 		return "applies at the next round"
-	case config.NextCompaction:
+	case roster.NextCompaction:
 		return "applies at its next compaction"
-	case config.NextPlan:
+	case roster.NextPlan:
 		return "applies at the next plan"
 	}
 	return "applies: " + takes
@@ -65,7 +65,7 @@ func ConfigChanges(ctx context.Context, w World, d paths.Dirs) ([]KeyChange, []s
 			unread = append(unread, fmt.Sprintf("%s: the config its start recorded is unread, so a key that changed since is not shown: %v", a.Name, err))
 			continue
 		}
-		for _, c := range config.Diff(was, a.Effective) {
+		for _, c := range roster.Diff(was, a.Effective) {
 			out = append(out, KeyChange{Agent: a.Name, Field: c.Field, Old: c.Old, New: c.New, Applies: c.Applies})
 		}
 	}

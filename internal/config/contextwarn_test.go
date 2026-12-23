@@ -3,6 +3,8 @@ package config
 import (
 	"testing"
 	"time"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 )
 
 // context_warn is a share of the context limit from 50 to 95 percent and
@@ -23,12 +25,12 @@ func TestTheContextWarningsShareAndWindowAreCheckedAndDefaulted(t *testing.T) {
 		{"context_window", "30m", true}, {"context_window", "2h", true},
 		{"context_window", "1m", false}, {"context_window", "3h", false}, {"context_window", "soon", false},
 	} {
-		if why := CheckSetting(c.key, c.val); (why == "") != c.good {
+		if why := domainroster.CheckSetting(c.key, c.val); (why == "") != c.good {
 			t.Errorf("%s = %v: %q", c.key, c.val, why)
 		}
 	}
-	var e Effective
-	if e.WarnShare() != DefaultContextWarn || e.RiseWindow() != DefaultContextWindow {
+	var e domainroster.Effective
+	if e.WarnShare() != domainroster.DefaultContextWarn || e.RiseWindow() != domainroster.DefaultContextWindow {
 		t.Errorf("unset: %d and %s", e.WarnShare(), e.RiseWindow())
 	}
 	e.ContextWarn, e.ContextWindow = 90, "10m"

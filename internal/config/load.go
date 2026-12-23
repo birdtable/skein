@@ -1,3 +1,14 @@
+// Package config holds an agent's settings in four
+// files, one per context, resolved into one effective config, with the file
+// and line each value came from.
+//
+//	machine.toml  [defaults]   this machine's limits and denies (XDG config dir)
+//	skein.toml    [defaults]   the project's: every agent in it
+//	kinds/<kind>.toml          one kind of agent
+//	agents/<name>.toml         one agent's exceptions
+//
+// Beside each sits an optional Markdown file of instructions: machine.md,
+// skein.md, kinds/<kind>.md, agents/<name>.md. It reads and changes nothing.
 package config
 
 // The reading half: every file of a project's config off the disk, once
@@ -68,7 +79,7 @@ type Paths struct {
 // each with its file and line, never the defaults in its place. Each call
 // reads the files again and hands back a tree of its own, which the caller
 // may change; LoadKept hands back one shared tree.
-func Load(p Paths) (*Tree, error) {
+func Load(p Paths) (*domainroster.Tree, error) {
 	d, err := read(p)
 	if err != nil {
 		return nil, err
@@ -100,19 +111,19 @@ func read(p Paths) (domainroster.Docs, error) {
 		d.Starters = append(d.Starters, r.starter(name))
 	}
 	r.machine(&d, p.Machine)
-	d.Project = domainroster.File{Path: p.Roster, Show: filepath.Base(p.Roster), Level: Project}
+	d.Project = domainroster.File{Path: p.Roster, Show: filepath.Base(p.Roster), Level: domainroster.LevelProject}
 	if p.Source != nil {
 		r.parse(&d.Project, p.Source, capped(d.Project.Show, int64(len(p.Source))))
 	} else {
 		r.file(&d.Project)
 	}
-	d.ProjectCard = r.cardAt(Project, ProjectMD, filepath.Join(d.Dir, ProjectMD))
-	d.Kinds = r.folder(d.Dir, KindsDir, Kind)
-	d.Agents = r.folder(d.Dir, AgentsDir, Agent)
+	d.ProjectCard = r.cardAt(domainroster.LevelProject, ProjectMD, filepath.Join(d.Dir, ProjectMD))
+	d.Kinds = r.folder(d.Dir, KindsDir, domainroster.LevelKind)
+	d.Agents = r.folder(d.Dir, AgentsDir, domainroster.LevelAgent)
 	d.Cards = map[string]domainroster.Card{}
 	for _, a := range d.Roster.Agents {
 		if a.Card != "" {
-			d.Cards[a.Name] = r.card(Agent, a.Card, filepath.Join(d.Dir, a.Card))
+			d.Cards[a.Name] = r.card(domainroster.LevelAgent, a.Card, filepath.Join(d.Dir, a.Card))
 		}
 	}
 	d.Print = fingerprint.Take(files.Stat, began, watched(p, d))
@@ -135,14 +146,14 @@ func (r reader) machine(d *domainroster.Docs, path string) {
 	if err == nil {
 		err = c.FloorsFit(r.Derive)
 	}
-	f := &domainroster.File{Path: path, Show: machineShow, Level: Machine, Err: err}
+	f := &domainroster.File{Path: path, Show: machineShow, Level: domainroster.LevelMachine, Err: err}
 	d.MachineFile = f
 	if err != nil {
 		return
 	}
 	d.Machine = &c
 	r.file(f)
-	d.MachineCard = r.cardAt(Machine, MachineMD, filepath.Join(filepath.Dir(path), MachineMD))
+	d.MachineCard = r.cardAt(domainroster.LevelMachine, MachineMD, filepath.Join(filepath.Dir(path), MachineMD))
 }
 
 // file reads f from its path.
@@ -178,7 +189,7 @@ func (r reader) parse(f *domainroster.File, b []byte, err error) {
 
 // starter is the starter kind called name, built into the binary.
 func (r reader) starter(name string) domainroster.File {
-	f := domainroster.File{Show: starterShow(name), Level: Kind, Name: name, Starter: true}
+	f := domainroster.File{Show: starterShow(name), Level: domainroster.LevelKind, Name: name, Starter: true}
 	b, _ := r.Starter(name) // its name is one Starters gave
 	r.parse(&f, b, nil)
 	if f.Err != nil {
@@ -189,7 +200,7 @@ func (r reader) starter(name string) domainroster.File {
 
 // folder is what the roster repo's folder dir holds, by name: each .toml and
 // each .md. Anything else there is not skein's.
-func (r reader) folder(root, dir string, level Level) []domainroster.Pair {
+func (r reader) folder(root, dir string, level domainroster.Level) []domainroster.Pair {
 	des, err := os.ReadDir(filepath.Join(root, dir))
 	if err != nil {
 		return nil
@@ -223,7 +234,7 @@ func (r reader) folder(root, dir string, level Level) []domainroster.Pair {
 }
 
 // cardAt is the instruction file at path, nil where none is there.
-func (r reader) cardAt(level Level, show, path string) *domainroster.Card {
+func (r reader) cardAt(level domainroster.Level, show, path string) *domainroster.Card {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -233,7 +244,7 @@ func (r reader) cardAt(level Level, show, path string) *domainroster.Card {
 
 // card is the instruction file at path with its contents' digest, Unread
 // where it can't be read.
-func (r reader) card(level Level, show, path string) domainroster.Card {
+func (r reader) card(level domainroster.Level, show, path string) domainroster.Card {
 	c := domainroster.Card{Level: level.String(), Path: show, File: path}
 	b, err := r.Read(path, MaxFile)
 	if err != nil {

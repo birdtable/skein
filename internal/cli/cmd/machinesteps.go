@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -29,7 +29,7 @@ import (
 
 // readyMachine takes each step the machine still needs for t's fleet, a line
 // each, and only says them in a dry run. It returns what is left for a person.
-func readyMachine(d paths.Dirs, t *config.Tree) ([]string, error) {
+func readyMachine(d paths.Dirs, t *roster.Tree) ([]string, error) {
 	if err := ensurePlugin(d); err != nil {
 		return nil, fmt.Errorf("could not write skein's plugin: %w", err)
 	}

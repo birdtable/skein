@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -21,7 +21,7 @@ func TestARenameMovesTheConfigsItsStartsKept(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	e := started("builder-2")
-	e.Schema = config.Schema // as a resolved config holds it, which Started reads back
+	e.Schema = roster.EffectiveSchema // as a resolved config holds it, which Started reads back
 	if err := NewRecorder(wired{probed{version: "2.1.330"}}).Record(t.Context(), d, e); err != nil {
 		t.Fatalf("Record: %v", err)
 	}

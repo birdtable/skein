@@ -172,7 +172,7 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
   anything.
 
 What a launch gives the hook: the per-agent settings file carries
-`crossSessionInbound` from `config.Effective.Inbound`, and `SKEIN_CONFIG` from
+`crossSessionInbound` from `roster.Effective.Inbound`, and `SKEIN_CONFIG` from
 `Effective.Hash` in its `env`, with `SKEIN_FLEET` (and `SKEIN_PROJECT`, its old name), `SKEIN_AGENT`, `SKEIN_START_ID`,
 `SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `startconfig.Record(e)` first, and registers the fleet, which
 the hook loads it through.
@@ -220,7 +220,7 @@ one against the fakes.
 
 Not an extension point, and the one place an agent's settings are read
 from: `config.Load(config.Paths{Roster, Machine})` reads every file,
-and `Tree.Resolve(name)` returns one `config.Effective` for a roster agent or an instance of
+and `Tree.Resolve(name)` returns one `roster.Effective` for a roster agent or an instance of
 a kind. Nothing else resolves a setting, and nothing should read `formation.Agent`'s
 settings, which are empty for an `[agents]` line. A zero string or number is unset:
 Claude's own default holds, and skein passes nothing.

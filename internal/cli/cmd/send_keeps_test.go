@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -195,12 +195,12 @@ func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) {
 	swap(t, &EngineKept, func(string) spec.EngineKept { return kept })
 	count := func(n int) {
 		for range n {
-			if _, err := kept.CountSend(t.Context(), spec.SendCount{Project: "acme", Agent: "hub", To: "builder-1", At: fleetNow(), Window: config.DefaultMessageWindow, Limit: config.DefaultMessageCeiling}); err != nil {
+			if _, err := kept.CountSend(t.Context(), spec.SendCount{Project: "acme", Agent: "hub", To: "builder-1", At: fleetNow(), Window: roster.DefaultMessageWindow, Limit: roster.DefaultMessageCeiling}); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	count(config.DefaultMessageMax)
+	count(roster.DefaultMessageMax)
 	out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder-1", Text: "the seventh"}) })
 	if code != 0 || !strings.Contains(out, "held for builder-1: you are past message_max") {
 		t.Fatalf("the seventh send: exit %d\n%s", code, out)
@@ -214,7 +214,7 @@ func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) {
 	}) || slices.ContainsFunc(ls, func(l ledger.Line) bool { return l.Agent == "builder-1" && l.Action != ledger.Sent }) {
 		t.Errorf("the ledger after a held send: %+v %v", ls, err)
 	}
-	count(config.DefaultMessageCeiling)
+	count(roster.DefaultMessageCeiling)
 	out, code = capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder-1", Text: "the thirty-first"}) })
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "Nothing was posted") {
 		t.Errorf("the send at the ceiling: exit %d\n%s", code, out)

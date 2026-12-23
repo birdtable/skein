@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -103,7 +104,7 @@ func TestMessages(t *testing.T) {
 	t.Run("rate", func(t *testing.T) {
 		t.Parallel()
 		w := newMsgWorld(t)
-		for i := range config.DefaultMessageMax {
+		for i := range roster.DefaultMessageMax {
 			if why := hooks.Messages(send("nobody", "ack "+strconv.Itoa(i)), w.d); why != "" {
 				t.Fatalf("message %d was denied: %q", i, why)
 			}
@@ -171,13 +172,13 @@ func TestPastTheLimitAMessageJoinsTheInbox(t *testing.T) {
 		e.ToolUse = "tu" + strconv.Itoa(i)
 		return e
 	}
-	for i := range config.DefaultMessageMax {
+	for i := range roster.DefaultMessageMax {
 		if why := hooks.Messages(msg(i), w.d); why != "" {
 			t.Fatalf("message %d to a running builder-2 was held: %q", i, why)
 		}
 	}
 	held := 0
-	for i := config.DefaultMessageMax; i < config.DefaultMessageCeiling; i++ {
+	for i := roster.DefaultMessageMax; i < roster.DefaultMessageCeiling; i++ {
 		why := hooks.Messages(msg(i), w.d)
 		if !strings.HasPrefix(why, "held for builder-2: you are past message_max to it in the window") || !strings.Contains(why, "msg-tu"+strconv.Itoa(i)) {
 			t.Fatalf("message %d, past the limit: %q", i, why)
@@ -191,7 +192,7 @@ func TestPastTheLimitAMessageJoinsTheInbox(t *testing.T) {
 	if last := w.events[len(w.events)-1]; last.Kind != event.GuardDecision || last.Data["guard"] != "digest" {
 		t.Errorf("the hold is recorded as %s %v", last.Kind, last.Data)
 	}
-	why := hooks.Messages(msg(config.DefaultMessageCeiling), w.d)
+	why := hooks.Messages(msg(roster.DefaultMessageCeiling), w.d)
 	if !strings.HasPrefix(why, "stopped: you sent builder-2 30 messages in the last 10m0s, and 30 is the ceiling") {
 		t.Fatalf("at the ceiling: %q", why)
 	}
@@ -220,15 +221,15 @@ func TestThePastTheLimitLineSaysWhereTheMessageWentAndHowToTakeItBack(t *testing
 	}
 	w.d.Alive = func(int, string) spec.Tri { return spec.Yes }
 	var why string
-	for i := 0; i <= config.DefaultMessageMax; i++ {
+	for i := 0; i <= roster.DefaultMessageMax; i++ {
 		e := send("builder-2", "note "+strconv.Itoa(i))
 		e.ToolUse = "tu" + strconv.Itoa(i)
 		why = hooks.Messages(e, w.d)
 	}
 	want := "held for builder-2: you are past message_max to it in the window, so this joins the notes waiting in its inbox, " +
 		"which skein delivers together as one at its next delivery. Nothing is lost; still, batch what comes next into one message at your next checkpoint. " +
-		"It is msg-tu" + strconv.Itoa(config.DefaultMessageMax) + ": "
-	if !strings.HasPrefix(why, want) || !strings.Contains(why, "--withdraw msg-tu"+strconv.Itoa(config.DefaultMessageMax)+" --apply takes it back while it is held") {
+		"It is msg-tu" + strconv.Itoa(roster.DefaultMessageMax) + ": "
+	if !strings.HasPrefix(why, want) || !strings.Contains(why, "--withdraw msg-tu"+strconv.Itoa(roster.DefaultMessageMax)+" --apply takes it back while it is held") {
 		t.Errorf("the line is %q, want it to start %q and say how to take it back", why, want)
 	}
 }

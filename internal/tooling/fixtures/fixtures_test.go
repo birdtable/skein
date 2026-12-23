@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -50,7 +51,7 @@ func TestEveryFixtureLoads(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if w := slices.DeleteFunc(tr.Warnings(), func(w config.Warning) bool { return w.Inert }); len(w) != 0 { // an inert key is named until its release
+	if w := slices.DeleteFunc(tr.Warnings(), func(w roster.Warning) bool { return w.Inert }); len(w) != 0 { // an inert key is named until its release
 		t.Errorf("acme warns: %+v", w)
 	}
 	tidy, err := formation.Load(paths.Dirs{}, Roster("tidy"))

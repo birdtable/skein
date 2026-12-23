@@ -17,6 +17,7 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -216,7 +217,7 @@ func (s *appSource) wayIn(ctx context.Context, fleet, name string) (spec.Attache
 }
 
 // treeOf is fleet's roster with its files, as a start reads them.
-func (s *appSource) treeOf(fleet string) (*config.Tree, error) {
+func (s *appSource) treeOf(fleet string) (*roster.Tree, error) {
 	projects, err := s.projects()
 	if err != nil {
 		return nil, err

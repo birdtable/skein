@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -52,7 +53,7 @@ func WhereBudgeted(ctx context.Context, file string, d paths.Dirs, engine func(s
 
 // Budgeted is whether the project or any kind sets a per_run or a per_item,
 // or sets budgets that could not be read.
-func Budgeted(t *config.Tree) bool {
+func Budgeted(t *domainroster.Tree) bool {
 	for _, kind := range append([]string{""}, t.Kinds()...) {
 		b, unread := Budgets(t, kind)
 		if unread != "" {

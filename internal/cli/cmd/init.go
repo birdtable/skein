@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -47,7 +48,7 @@ func Init(ctx context.Context, o InitOptions) int {
 	}
 	// the run's folders, read once here at its start; unread, the reads below fail by name
 	d, _ := FoldersOrUnread()                                                      //nolint:contextcheck // the registry bounds its own wait on the Engine
-	t, kind, err := treeOr(d, p.Toml, func(c config.Paths) (*config.Tree, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine
+	t, kind, err := treeOr(d, p.Toml, func(c config.Paths) (*roster.Tree, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine
 		c.Source = p.Body // not written yet, so a dry run says the steps the real one takes
 		return config.Load(c)
 	})

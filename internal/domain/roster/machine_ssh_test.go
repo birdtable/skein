@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -98,10 +99,10 @@ func TestSSHIsChosenByTheMachineOnly(t *testing.T) {
 	})
 	t.Run("a kind's or an agent's file naming ssh is refused", func(t *testing.T) {
 		t.Parallel()
-		if why := config.CheckSetting("launcher", "tmux"); why != "" {
+		if why := roster.CheckSetting("launcher", "tmux"); why != "" {
 			t.Errorf("launcher tmux in an agent's file: %s", why)
 		}
-		if why := config.CheckSetting("launcher", "ssh"); !strings.HasPrefix(why, machineHome) {
+		if why := roster.CheckSetting("launcher", "ssh"); !strings.HasPrefix(why, machineHome) {
 			t.Errorf("launcher ssh in an agent's file: %q, want %q", why, machineHome)
 		}
 		for _, c := range []struct{ name, file, want string }{

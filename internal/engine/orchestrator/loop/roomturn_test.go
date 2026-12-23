@@ -13,9 +13,9 @@ import (
 	"github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	speccontract "github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/plan"
@@ -126,7 +126,7 @@ func TestTwoFleetsWaitingOnOneFreedPlaceStartExactlyOne(t *testing.T) {
 			var wg sync.WaitGroup
 			for project, f := range fleets {
 				wg.Go(func() {
-					agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: config.Effective{Agent: "builder", Kind: "builder"}}}
+					agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: roster.Effective{Agent: "builder", Kind: "builder"}}}
 					p := plan.Plan{Project: project, Actions: []plan.Action{{Do: plan.Start, Agent: "builder", Reason: "declared, not running", Bytes: gig}}}
 					res := plan.Apply(t.Context(), p, agents, map[string]plan.Observed{}, f.deps(project, l, turn))
 					mu.Lock()
@@ -180,7 +180,7 @@ func TestATurnNotTakenInItsWaitQueuesTheStartAsUnread(t *testing.T) {
 	f := &fleetOf{}
 	turn := RoomTurn{Locker: lock, Path: "/state/_machine/room.lock", Wait: 50 * time.Millisecond, Guards: new(contract.Registry),
 		Room: &speccontract.Kept{}, Machine: "box", Now: time.Now}
-	agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: config.Effective{Agent: "builder", Kind: "builder"}}}
+	agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: roster.Effective{Agent: "builder", Kind: "builder"}}}
 	p := plan.Plan{Project: "tidy", Actions: []plan.Action{{Do: plan.Start, Agent: "builder", Reason: "declared, not running"}}}
 	res := plan.Apply(t.Context(), p, agents, map[string]plan.Observed{}, f.deps("tidy", l, turn))
 	if len(res) != 1 || res[0].Did != "" || slices.Contains(l.Calls, "start builder") {
@@ -229,7 +229,7 @@ func TestALaunchOf30SecondsHoldsTheMachinesTurnNoMoreThanASecond(t *testing.T) {
 		l.Hold("acme", "hub")
 		turn := RoomTurn{Locker: lock, Path: path, Guards: new(contract.Registry).MustAdd(guard.NameMachine, guard.Machine{Cap: &two}),
 			Room: &speccontract.Kept{}, Machine: "box", Now: time.Now}
-		agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: config.Effective{Agent: "builder", Kind: "builder"}}}
+		agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: roster.Effective{Agent: "builder", Kind: "builder"}}}
 		start := func(project string, f *fleetOf) []plan.Result {
 			p := plan.Plan{Project: project, Actions: []plan.Action{{Do: plan.Start, Agent: "builder", Reason: "declared, not running"}}}
 			return plan.Apply(t.Context(), p, agents, map[string]plan.Observed{}, f.deps(project, l, turn))

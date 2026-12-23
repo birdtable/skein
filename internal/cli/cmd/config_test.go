@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -271,17 +272,17 @@ func TestAddLeavesAnOldRostersRolesAlone(t *testing.T) {
 // restart to apply a value the next start reads anyway.
 func TestResumeMaxTakesTheNextStart(t *testing.T) {
 	t.Parallel()
-	e := config.Effective{Agent: "hub", Kind: "lead", Hash: "abc", ResumeMax: 100_000, Sources: map[string][]config.Source{}}
+	e := domainroster.Effective{Agent: "hub", Kind: "lead", Hash: "abc", ResumeMax: 100_000, Sources: map[string][]domainroster.Source{}}
 	if got := Show(e, [2]string{}, nil); strings.Contains(got, "nothing acts on it") {
 		t.Errorf("config show:\n%s", got)
 	}
 	was := e
 	was.ResumeMax = 0
-	ch := config.Diff(was, e)
-	if len(ch) != 1 || ch[0].Field != "resume_max" || ch[0].Applies != config.NextStart {
+	ch := domainroster.Diff(was, e)
+	if len(ch) != 1 || ch[0].Field != "resume_max" || ch[0].Applies != domainroster.NextStart {
 		t.Errorf("config diff: %+v", ch)
 	}
-	if got := worst(ch); got != config.NextCompaction {
+	if got := worst(ch); got != domainroster.NextCompaction {
 		t.Errorf("a resume_max change takes %q, and team restarts for it", got)
 	}
 }

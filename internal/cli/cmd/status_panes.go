@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
@@ -54,7 +55,7 @@ func markPanes(ctx context.Context, f *formation.Formation, r *StatusReport) {
 }
 
 // statusLaunchers is f's config and the launcher its agents run in.
-func statusLaunchers(f *formation.Formation, d paths.Dirs) (*config.Tree, spec.Launcher, error) {
+func statusLaunchers(f *formation.Formation, d paths.Dirs) (*roster.Tree, spec.Launcher, error) {
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
 	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
 	if err != nil {
@@ -147,7 +148,7 @@ func markDrift(ctx context.Context, f *formation.Formation, r *StatusReport) {
 		case err != nil:
 			continue
 		case terr != nil:
-			a.Config = &config.Drift{Started: b.Config, Unread: terr.Error()}
+			a.Config = &roster.Drift{Started: b.Config, Unread: terr.Error()}
 		default:
 			d := startconfig.DriftOf(ctx, t, a.Name, b.Config)
 			a.Config = &d

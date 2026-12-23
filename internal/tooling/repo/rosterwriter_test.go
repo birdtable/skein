@@ -46,7 +46,7 @@ func viaVar() {
 	_ = os.WriteFile(p, nil, 0o600)
 }
 func kind(name string) { _ = starterfile.WriteNew(filepath.Join(dir, "kinds", name+".toml"), nil) }
-func agent(name string) { _, _ = os.Create(filepath.Join(dir, config.AgentsDir, name+".toml")) }
+func agent(name string) { _, _ = os.Create(filepath.Join(dir, formation.AgentsDir, name+".toml")) }
 func editor(o Options) { _ = edit.Save(o.File, nil) }
 func reads(o Options) { _, _ = os.ReadFile(o.File) }
 func other() { _ = fwrite.File(filepath.Join(dir, "machine.md"), nil) }

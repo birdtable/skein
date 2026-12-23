@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -193,7 +193,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 // Engine ever kept one, never the old config folder's.
 func startsConfigWithNoEngine(t *testing.T, d paths.Dirs) {
 	t.Helper()
-	if err := startconfig.Record(t.Context(), d, config.Effective{Project: "acme", Agent: "builder-2", Hash: "bbbbbbbbbbb2"}); !errors.Is(err, spec.ErrEngineDown) {
+	if err := startconfig.Record(t.Context(), d, roster.Effective{Project: "acme", Agent: "builder-2", Hash: "bbbbbbbbbbb2"}); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("the start's config: %v, want ErrEngineDown", err)
 	}
 	if e, err := startconfig.Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, startconfig.ErrNotStarted) {

@@ -3,7 +3,7 @@ package plan
 import (
 	"cmp"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/roster/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/floor"
@@ -32,7 +32,7 @@ type PolicyFloor struct {
 // [floor] write, or nil where its runtime, the first an agent of t names,
 // keeps no managed file. An agent whose config can't be resolved names no
 // runtime and keeps nothing allowed.
-func RosterFloor(t *config.Tree, goos string, writes bool) *PolicyFloor {
+func RosterFloor(t *roster.Tree, goos string, writes bool) *PolicyFloor {
 	f, runtime := &PolicyFloor{Writes: writes}, ""
 	for _, a := range t.Agents() {
 		if e, err := t.Resolve(a); err == nil {

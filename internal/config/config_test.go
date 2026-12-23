@@ -15,7 +15,7 @@ import (
 // tree writes files into a fresh roster repo and loads it. The key
 // "machine.toml" (and "machine.md") goes to a machine folder of its own, as
 // the XDG config dir would hold it.
-func tree(t *testing.T, files map[string]string) (*Tree, error) {
+func tree(t *testing.T, files map[string]string) (*domainroster.Tree, error) {
 	t.Helper()
 	root := t.TempDir()
 	repo, mach := filepath.Join(root, "roster"), filepath.Join(root, "xdg", "skein")
@@ -35,7 +35,7 @@ func tree(t *testing.T, files map[string]string) (*Tree, error) {
 	return Load(Paths{Roster: filepath.Join(repo, "skein.toml"), Machine: filepath.Join(mach, "machine.toml")})
 }
 
-func mustTree(t *testing.T, files map[string]string) *Tree {
+func mustTree(t *testing.T, files map[string]string) *domainroster.Tree {
 	t.Helper()
 	tr, err := tree(t, files)
 	if err != nil {
@@ -45,7 +45,7 @@ func mustTree(t *testing.T, files map[string]string) *Tree {
 }
 
 // acme is the example tree, from testdata.
-func acme(t *testing.T) *Tree {
+func acme(t *testing.T) *domainroster.Tree {
 	t.Helper()
 	tr, err := Load(Paths{Roster: "testdata/acme/skein.toml", Machine: "testdata/xdg/skein/machine.toml"})
 	if err != nil {
@@ -65,7 +65,7 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 builder-3 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 `
 
-func resolve(t *testing.T, tr *Tree, name string) Effective {
+func resolve(t *testing.T, tr *domainroster.Tree, name string) domainroster.Effective {
 	t.Helper()
 	e, err := tr.Resolve(name)
 	if err != nil {
@@ -109,7 +109,7 @@ func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
 			t.Errorf("%s holds %d lines of keys: the example is meant to be a handful", p, n)
 		}
 	}
-	if w := slices.DeleteFunc(tr.Warnings(), func(w Warning) bool { return w.Inert }); len(w) > 0 { // an inert key is named until its release
+	if w := slices.DeleteFunc(tr.Warnings(), func(w domainroster.Warning) bool { return w.Inert }); len(w) > 0 { // an inert key is named until its release
 		t.Errorf("the example warns: %v", w)
 	}
 	web := resolve(t, tr, "web-builder")
@@ -329,7 +329,7 @@ func TestChromeIsAKindsSettingInTheHash(t *testing.T) {
 		t.Error("chrome = true left builder-2's hash as it was")
 	}
 	var shown []string
-	for _, f := range Fields(e3) {
+	for _, f := range domainroster.Fields(e3) {
 		if f.Name == "chrome" {
 			shown = append(shown, f.Value)
 		}
@@ -477,8 +477,8 @@ func TestClaudeAISkillsKey(t *testing.T) {
 	}
 	was := off
 	was.ClaudeAISkills = nil
-	want := Change{Field: "claude_ai_skills", Old: "", New: "false", Applies: RestartResume}
-	if got := Diff(was, off); !slices.Contains(got, want) {
+	want := domainroster.Change{Field: "claude_ai_skills", Old: "", New: "false", Applies: domainroster.RestartResume}
+	if got := domainroster.Diff(was, off); !slices.Contains(got, want) {
 		t.Errorf("turning the synced skills off: %+v, want %+v among them", got, want)
 	}
 	for body, want := range map[string]string{

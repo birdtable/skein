@@ -22,8 +22,8 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor/hostfacts"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/logins"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -87,7 +87,7 @@ type DoctorReport struct {
 	Disk  []string     `json:"disk"` // free, scratch, the [disk] watch folders
 	// Launcher is the launcher the roster's agents run on here and the file
 	// that named it, nil with no roster.
-	Launcher *config.LauncherChoice `json:"launcher,omitempty"`
+	Launcher *roster.LauncherChoice `json:"launcher,omitempty"`
 	// SSH is the ssh launcher's host and what doctor found of it, only where
 	// machine.toml chose it.
 	SSH []doctor.SSHHost `json:"ssh,omitempty"`

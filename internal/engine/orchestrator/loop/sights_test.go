@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -17,7 +17,7 @@ import (
 // then the agent's own, then the roster's.
 func TestSightsAreWhatTheRoundRead(t *testing.T) {
 	t.Parallel()
-	agents := []plan.Agent{{Name: "hub"}, {Name: "builder-2", Parked: true}, {Name: "builder-3"}, {Name: "fixer", Effective: config.Effective{Launcher: "superset"}},
+	agents := []plan.Agent{{Name: "hub"}, {Name: "builder-2", Parked: true}, {Name: "builder-3"}, {Name: "fixer", Effective: roster.Effective{Launcher: "superset"}},
 		{Name: "adopted"}, {Name: "fresh"}, {Name: "unread"}, {Name: "bound"}, {Name: "gone"}, {Name: "parked-run", Parked: true}}
 	obs := map[string]plan.Observed{
 		"hub":        {Held: true, Session: "s1", Handle: spec.Handle{Launcher: "ssh"}, State: contract.Working},

@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/startconfig"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -54,7 +53,7 @@ type Recorder struct {
 	probed   map[string]probe
 	// inputs builds a start's version inputs: VersionInputs, which a test
 	// swaps to hand the recorder hooks before the hooks part has a source.
-	inputs func(config.Effective, roster.Runtime) (roster.Inputs, error)
+	inputs func(roster.Effective, roster.Runtime) (roster.Inputs, error)
 	// git and roster read the roster's commit (WithRoster), and commit is
 	// it once read, "" before.
 	git    spec.Git
@@ -77,7 +76,7 @@ func NewRecorder(rs Runtimes) *Recorder {
 // Record keeps e by startconfig.Record, unchanged, and then its configuration
 // version beside it. A version that cannot be kept refuses the start as a
 // config that cannot be kept does.
-func (r *Recorder) Record(ctx context.Context, d paths.Dirs, e config.Effective, flags ...string) error {
+func (r *Recorder) Record(ctx context.Context, d paths.Dirs, e roster.Effective, flags ...string) error {
 	within, cancel := context.WithTimeout(ctx, recordWait)
 	defer cancel()
 	if err := startconfig.Record(within, d, e, flags...); err != nil {
@@ -115,7 +114,7 @@ func (r *Recorder) runtime(ctx context.Context, name string) probe {
 // rt as its runtime part and commit as its roster's commit, and answers
 // nothing else: the id is the version package's, over VersionInputs(e, rt),
 // and the commit is beside it, never in it.
-func KeepVersion(ctx context.Context, d paths.Dirs, e config.Effective, rt roster.Runtime, commit string) error {
+func KeepVersion(ctx context.Context, d paths.Dirs, e roster.Effective, rt roster.Runtime, commit string) error {
 	in, err := VersionInputs(e, rt)
 	if err != nil {
 		return err
@@ -125,7 +124,7 @@ func KeepVersion(ctx context.Context, d paths.Dirs, e config.Effective, rt roste
 
 // keep keeps the version of in, with e as its effective config and commit
 // as its roster's commit, for e's agent under d.
-func keep(ctx context.Context, d paths.Dirs, e config.Effective, in roster.Inputs, commit string) error {
+func keep(ctx context.Context, d paths.Dirs, e roster.Effective, in roster.Inputs, commit string) error {
 	eff, err := json.Marshal(e)
 	if err != nil {
 		return err
@@ -154,7 +153,7 @@ func notConfig() []string { return []string{"instructions", "hash", "sources", "
 // file's digest "", never an empty file's, R5), the model, and rt. Hooks,
 // rules, the template, skein's version and the machine's profile stay
 // empty until their sources exist.
-func VersionInputs(e config.Effective, rt roster.Runtime) (roster.Inputs, error) {
+func VersionInputs(e roster.Effective, rt roster.Runtime) (roster.Inputs, error) {
 	b, err := json.Marshal(e)
 	if err != nil {
 		return roster.Inputs{}, err

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -142,7 +143,7 @@ func TestARoundReadsTheConfigOnceWhileNoFileChanges(t *testing.T) {
 // round and command after it, on settings no file holds.
 func TestAKeptResolveHandsEachCallerItsOwnCopy(t *testing.T) {
 	t.Parallel()
-	var e Effective
+	var e domainroster.Effective
 	v := reflect.ValueOf(&e).Elem()
 	for _, f := range v.Fields() {
 		switch f.Kind() {

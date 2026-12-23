@@ -5,7 +5,7 @@ import (
 
 	"github.com/dustin/go-humanize"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -114,10 +114,10 @@ func switched(w World, a Agent, o Observed) (d move, ok bool, unread string) {
 		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, a move a person approved ([accounts] approve_moves)", o.Account, acct.Label)}, true, ""
 	}
 	switch a.Effective.AccountDialogOr() {
-	case config.AccountDialogReport:
+	case roster.AccountDialogReport:
 		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)", o.Account, acct.Label),
 			dialog: fmt.Sprintf("the runtime's dialog asking whether to resume account %s's session on account %s", o.Account, acct.Label)}, true, ""
-	case config.AccountDialogResume:
+	case roster.AccountDialogResume:
 		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, past the runtime's dialog on another account's session, which its own switch keeps shut (account_dialog = resume)", o.Account, acct.Label)}, true, ""
 	}
 	return move{do: Start, why: fmt.Sprintf("fresh: its session ran on account %s and this start runs on %s, where the runtime would ask whether to resume another account's session (account_dialog = report resumes into it)", o.Account, acct.Label)}, true, ""

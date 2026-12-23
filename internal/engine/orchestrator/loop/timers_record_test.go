@@ -6,7 +6,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -24,7 +24,7 @@ func TestAStartedEngineSetsTheTimersAgainFromTheRecord(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		began := time.Now()
-		idler := plan.Agent{Name: "builder-1", Kind: "builder", Parent: "hub", Effective: config.Effective{IdleTimeout: "45m"}}
+		idler := plan.Agent{Name: "builder-1", Kind: "builder", Parent: "hub", Effective: roster.Effective{IdleTimeout: "45m"}}
 		down := plan.Agent{Name: "builder-2", Kind: "builder", Parent: "hub", OnDemand: true}
 		w := plan.World{Project: "acme", Agents: []plan.Agent{idler, down}, Sweep: plan.Sweep{Restart: true, After: 30 * time.Minute},
 			Observed: map[string]plan.Observed{

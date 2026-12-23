@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -41,9 +41,9 @@ func TestAStartIntoTheAccountDialogIsAvoidedOrToldToItsLead(t *testing.T) {
 		dialog, do, why string
 		told            bool
 	}{
-		{config.AccountDialogFresh, Start, "fresh: its session ran on account work and this start runs on play", false},
-		{config.AccountDialogResume, Resume, "past the runtime's dialog on another account's session, which its own switch keeps shut (account_dialog = resume)", false},
-		{config.AccountDialogReport, Resume, "its lead is told (account_dialog = report)", true},
+		{roster.AccountDialogFresh, Start, "fresh: its session ran on account work and this start runs on play", false},
+		{roster.AccountDialogResume, Resume, "past the runtime's dialog on another account's session, which its own switch keeps shut (account_dialog = resume)", false},
+		{roster.AccountDialogReport, Resume, "its lead is told (account_dialog = report)", true},
 	} {
 		act, _ := plan(c.dialog, "lead-1")
 		if act.Do != c.do || !strings.Contains(act.Reason, c.why) || (act.Dialog != "") != c.told {
@@ -66,7 +66,7 @@ func TestAStartIntoTheAccountDialogIsAvoidedOrToldToItsLead(t *testing.T) {
 		Apply(ctx, Plan{Project: "acme", Actions: []Action{act}}, []Agent{a}, map[string]Observed{a.Name: obs}, d)
 		return got, x
 	}
-	act, a := plan(config.AccountDialogReport, "lead-1")
+	act, a := plan(roster.AccountDialogReport, "lead-1")
 	got, _ := apply(act, a, true)
 	if len(got) != 1 || got[0].to != "lead-1" || got[0].about != "builder-2" ||
 		!strings.Contains(got[0].text, "builder-2 (kind builder) was resumed into the runtime's dialog asking whether to resume account work's session on account play") {
@@ -75,11 +75,11 @@ func TestAStartIntoTheAccountDialogIsAvoidedOrToldToItsLead(t *testing.T) {
 	if got, _ := apply(act, a, false); len(got) != 0 {
 		t.Errorf("a start that did not launch told %+v", got)
 	}
-	act, a = plan(config.AccountDialogResume, "lead-1")
+	act, a = plan(roster.AccountDialogResume, "lead-1")
 	if got, _ := apply(act, a, true); len(got) != 0 {
 		t.Errorf("a resume past the dialog told %+v", got)
 	}
-	act, a = plan(config.AccountDialogReport, "")
+	act, a = plan(roster.AccountDialogReport, "")
 	got, x := apply(act, a, true)
 	logged := false
 	for _, l := range x.lines {

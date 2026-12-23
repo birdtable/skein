@@ -20,7 +20,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/config"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
@@ -119,7 +119,7 @@ func Adopt(o AdoptOptions) int {
 	}
 	planKindFile(ad.kindFile, ad.kind)
 	if ad.account != "" {
-		con.Change("write %s/%s.toml  account = %q, the config home the session runs in, where its conversation is", config.AgentsDir, o.As, ad.account)
+		con.Change("write %s/%s.toml  account = %q, the config home the session runs in, where its conversation is", formation.AgentsDir, o.As, ad.account)
 	}
 	verb := "bind"
 	if ad.old != nil {
@@ -155,7 +155,7 @@ func Adopt(o AdoptOptions) int {
 }
 
 // planAdopt is what adopting o's session writes, or the code it refuses with.
-func planAdopt(t *config.Tree, o AdoptOptions) (adoption, int) {
+func planAdopt(t *domainroster.Tree, o AdoptOptions) (adoption, int) {
 	f := t.Formation
 	var ad adoption
 	declared, isDeclared := f.Agent(o.As)
@@ -182,33 +182,16 @@ func planAdopt(t *config.Tree, o AdoptOptions) (adoption, int) {
 	if agent := lifecycle.Owner(rd, o.As, reads, cands); agent != "" {
 		return ad, ending.As(ending.Usage, ui.Die("session %s is %s's already", short(rd.Record.SessionID), agent))
 	}
-	if old, err := bound.Read(rootCtx(), o.dirs, f.Project, o.As); err == nil && old.SessionID != rd.Record.SessionID {
-		if live, ok := lifecycle.BoundLive(old, o.As, reads); ok {
-			return ad, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is bound to session %s, which still runs in %s: import binds an agent no live session has",
-				o.As, short(live.Record.SessionID), ui.Name(live.Record.Cwd)))))
-		}
-		ad.old = &old
+	if code := adoptBound(f, o, reads, &ad); code != 0 {
+		return ad, code
 	}
-	dir, why := adoptDir(f, o, rd.Record.Cwd)
-	if isDeclared && declared.Dir != "" {
-		dir, why = "", declaredDir(o.dirs, f, declared, rd.Record.Cwd)
-	}
-	if o.Closed {
-		// The resume is by path, so the agent's folder is its own.
-		dir, why = "", ""
-	}
+	dir, why := adoptFolder(f, o, declared, rd.Record.Cwd)
 	if why != "" {
 		return ad, ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	repo, to := o.Repo, o.ReportsTo
-	if repo == "" && len(f.Agents) > 0 {
-		repo = f.Agents[0].Repo
-	}
+	repo, to := newLineOwner(f, o)
 	if repo == "" {
 		return ad, ending.As(ending.Usage, ui.Die("%s has no agent to take a repo from: give --repo owner/name", ui.Name(o.File)))
-	}
-	if to == "" && o.Team != "" {
-		to = f.Teams[o.Team].Lead
 	}
 	if code := adoptAccount(t, o.As, &ad); code != 0 {
 		return ad, code
@@ -236,9 +219,50 @@ func planAdopt(t *config.Tree, o AdoptOptions) (adoption, int) {
 	return ad, 0
 }
 
+// adoptBound keeps in ad the binding the agent has to another session, or
+// refuses where that session still runs.
+func adoptBound(f *formation.Formation, o AdoptOptions, reads []spec.SessionRead, ad *adoption) int {
+	old, err := bound.Read(rootCtx(), o.dirs, f.Project, o.As)
+	if err != nil || old.SessionID == ad.rd.Record.SessionID {
+		return 0
+	}
+	if live, ok := lifecycle.BoundLive(old, o.As, reads); ok {
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is bound to session %s, which still runs in %s: import binds an agent no live session has",
+			o.As, short(live.Record.SessionID), ui.Name(live.Record.Cwd)))))
+	}
+	ad.old = &old
+	return 0
+}
+
+// adoptFolder is the dir the agent's new line takes, "" for none, and why
+// the session's folder cwd can't be the agent's. declared is the agent's
+// line in the roster, the zero Agent where it has none.
+func adoptFolder(f *formation.Formation, o AdoptOptions, declared formation.Agent, cwd string) (string, string) {
+	if o.Closed {
+		return "", "" // the resume is by path, so the agent's folder is its own
+	}
+	if declared.Dir != "" {
+		return "", declaredDir(o.dirs, f, declared, cwd)
+	}
+	return adoptDir(f, o, cwd)
+}
+
+// newLineOwner is the repo and the reports_to of the agent's new line: o's own,
+// else the first agent's repo, "" where there is none, and the team's lead.
+func newLineOwner(f *formation.Formation, o AdoptOptions) (repo, to string) {
+	repo, to = o.Repo, o.ReportsTo
+	if repo == "" && len(f.Agents) > 0 {
+		repo = f.Agents[0].Repo
+	}
+	if to == "" && o.Team != "" {
+		to = f.Teams[o.Team].Lead
+	}
+	return repo, to
+}
+
 // adoptAs checks the agent o adopts as, and sets ad's kind: a new agent's
 // is --kind's, builder when unset, and a declared agent's is its line's.
-func adoptAs(t *config.Tree, o *AdoptOptions, ad *adoption) int {
+func adoptAs(t *domainroster.Tree, o *AdoptOptions, ad *adoption) int {
 	a, ok := t.Formation.Agent(o.As)
 	if !ok {
 		if o.Kind == "" {
@@ -275,7 +299,7 @@ func adoptAs(t *config.Tree, o *AdoptOptions, ad *adoption) int {
 // adoptAccount sets the account ad writes for agent: the label of the
 // config home its session runs in, unless that is the default home, or
 // the agent's config has that account already.
-func adoptAccount(t *config.Tree, agent string, ad *adoption) int {
+func adoptAccount(t *domainroster.Tree, agent string, ad *adoption) int {
 	home := ad.rd.Home
 	if home == "" || home == spec.DefaultLabel {
 		return 0
@@ -287,9 +311,9 @@ func adoptAccount(t *config.Tree, agent string, ad *adoption) int {
 		return ending.As(ending.Usage, ui.Die("the session runs in the config home %q, a label the roster cannot hold as an account: give that home a label of a-z, 0-9, - and _ in machine.toml", home))
 	}
 	ad.account = home
-	ad.agentFile = filepath.Join(t.Dir(), config.AgentsDir, agent+".toml")
+	ad.agentFile = filepath.Join(t.Dir(), formation.AgentsDir, agent+".toml")
 	if _, err := os.Stat(ad.agentFile); err == nil {
-		return ending.As(ending.Usage, ui.Die("%s/%s.toml is there already, and import writes the session's account into a new one", config.AgentsDir, agent))
+		return ending.As(ending.Usage, ui.Die("%s/%s.toml is there already, and import writes the session's account into a new one", formation.AgentsDir, agent))
 	}
 	return 0
 }
@@ -308,13 +332,13 @@ func declaredDir(d paths.Dirs, f *formation.Formation, a formation.Agent, cwd st
 
 // writeAdoption writes what planAdopt planned: the kind's file, the
 // account's, the roster, then the binding.
-func writeAdoption(d paths.Dirs, t *config.Tree, o AdoptOptions, ad adoption) int {
+func writeAdoption(d paths.Dirs, t *domainroster.Tree, o AdoptOptions, ad adoption) int {
 	if code := writeKindFile(ad.kindFile, ad.kind); code != 0 {
 		return code
 	}
 	if ad.account != "" {
 		if err := os.MkdirAll(filepath.Dir(ad.agentFile), 0o750); err != nil {
-			return ui.Die("could not make %s: %v", config.AgentsDir, err)
+			return ui.Die("could not make %s: %v", formation.AgentsDir, err)
 		}
 		if err := edit.Create(ad.agentFile, fmt.Appendf(nil, "# %s's own: the config home its imported session ran in.\naccount = %q\n", o.As, ad.account)); err != nil {
 			return ui.Die("could not write %s: %v", ui.Name(ad.agentFile), err)
@@ -401,7 +425,7 @@ func closedPlan(o AdoptOptions, ad adoption, roster string) {
 	}
 	planKindFile(ad.kindFile, ad.kind)
 	if ad.account != "" {
-		con.Change("write %s/%s.toml  account = %q, the config home the session ran in, where its conversation is", config.AgentsDir, o.As, ad.account)
+		con.Change("write %s/%s.toml  account = %q, the config home the session ran in, where its conversation is", formation.AgentsDir, o.As, ad.account)
 	}
 	verb := "bind"
 	if ad.old != nil {

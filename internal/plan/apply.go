@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -43,7 +43,7 @@ type Deps struct {
 	Spec func(ctx context.Context, a Agent) (spec.StartSpec, error)
 	// Record keeps the config the start runs with under Dirs' state folder,
 	// with the names of the flags its command passes (startconfig.Record).
-	Record func(ctx context.Context, d paths.Dirs, e config.Effective, flags ...string) error
+	Record func(ctx context.Context, d paths.Dirs, e roster.Effective, flags ...string) error
 	Dirs   paths.Dirs
 	// Launched keeps the session id minted for a, so a later resume finds
 	// the conversation before the binding is written.
