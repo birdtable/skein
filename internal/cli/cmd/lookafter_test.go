@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // doneDoor is an Engine that is up and whose worker does every Command.
@@ -65,7 +66,7 @@ func TestAFleetStartHasTheEngineOwnTheFleet(t *testing.T) {
 		}
 	}
 	was := handed(t)[0]
-	t.Setenv("PATH", t.TempDir())
+	t.Setenv("PATH", isolate.TempDir(t))
 	t.Setenv("SKEIN_AGENT", "hub")
 	if up(); !handed(t)[0].Same(was) {
 		t.Errorf("an agent's start changed the fleet's settings: %v, was %v", handed(t)[0].Env, was.Env)

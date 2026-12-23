@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // answered runs line at term and reads its stdout as one runDoc, failing
@@ -37,7 +38,7 @@ func answered(t *testing.T, term look.Terminal, line string) (runDoc, string, in
 // What it costs when this fails: a script that adds an agent reads a page of
 // a person's lines, or an answer that moves with the window it was run in.
 func TestACommandWithNoJSONOfItsOwnAnswersItsRun(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
-	t.Chdir(t.TempDir())
+	t.Chdir(isolate.TempDir(t))
 	painted := look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: 40, Height: 40, Unicode: true}
 	for _, term := range []look.Terminal{{}, painted} {
 		doc, errOut, code := answered(t, term, "fleet init --name tidy --repo me/tidy --json --dry-run")

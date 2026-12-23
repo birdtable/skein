@@ -230,10 +230,10 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 // What it costs when this fails: a script that reads every agent's verb by
 // one shape finds another for this one, or loses the changes.
 func TestADiffAnswersAsAnAgentsVerb(t *testing.T) { // it swaps os.Args and the process's streams, as the binary has them
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
 	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
-	roster := filepath.Join(t.TempDir(), "skein.toml")
+	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
