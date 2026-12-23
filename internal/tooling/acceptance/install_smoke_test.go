@@ -21,7 +21,7 @@ import (
 
 // hookBudget is the SessionStart brief's timeout in the plugin's hooks
 // (internal/hook, timeoutBrief): a hook past it is one Claude kills.
-const hookBudget = 10 * time.Second
+const hookBudget = 20 * time.Second
 
 // The install smoke: skein as a user gets it, unpacked from the
 // release archive SKEIN_SMOKE_ARCHIVE names (task release-snapshot builds

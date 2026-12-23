@@ -36,6 +36,7 @@ var Minutes = map[string]int{
 	watch.Stalled:           5,
 	watch.Silent:            5,
 	watch.HookSilent:        5,
+	watch.Deaf:              5,
 	watch.TurnFailed:        5,
 	"failed E2E":            10,
 	"stopped unexpectedly":  5,
