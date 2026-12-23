@@ -13,6 +13,7 @@ import (
 	"context"
 
 	"github.com/birdtable/skein/internal/app/edges"
+	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -20,6 +21,9 @@ import (
 type Program struct {
 	// Version and Commit are the build's stamp, empty in a plain go build.
 	Version, Commit string
+	// Skein is the skein program by its full path, where this program is not
+	// it: what an agent's hooks, its gh and its setup run. "" is this program.
+	Skein string
 	// Getenv is the process's environment, which the entry alone may read.
 	Getenv func(key string) string
 	// Hook is whether this run answers a runtime's hook, asked at each use.
@@ -42,6 +46,9 @@ var program Program //nolint:gochecknoglobals // as recorder
 // itself afterwards stands in place of what is wired here.
 func Commands(p Program) {
 	program = p
+	if p.Skein != "" {
+		cmd.SetSkein(p.Skein)
+	}
 	for _, wire := range []func(){
 		wireAccount,
 		wireClaude,

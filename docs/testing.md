@@ -105,7 +105,7 @@ says which (`runner CPU:`), and the diff shows the line only where the two sides
 you compare `cpu_core_pct` across the sides, or with a limit set on another run: a slower CPU reads as a
 dearer Engine. Wake-ups are a count, which moves less with the machine.
 
-The same run then builds a regression into skein-engine and the worker
+The same run then builds a regression into skein-engine
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
 a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
 the room between a figure and its limit passes: one more wake-up a second does, on an Engine that
@@ -173,6 +173,19 @@ clock. A case that waits on a watch's rounds through the binary sets `SKEIN_WATC
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
 cache holds a package nothing changed.
+
+## Tests on Windows
+
+No push, pull request or release runs a test on Windows. `windows-tests.yml` does, by hand
+(`gh workflow run windows-tests.yml`), on a hosted runner: `task windows-tests` runs each package
+`gate/windows.txt` lists, under the seconds its row gives it. The run is red on a failed test, on a
+skipped one, and on a package none of whose tests passed, so a test that skips because the runner lacks a
+program never reads as green. It is red too on a package that never ran, by name, and on a list with no
+row or a row that is not a limit and one package.
+
+A package joins the list once a hosted run was green on it. `-f packages="./internal/x ./internal/y"`
+tries packages in the list's place, each for at most the 7 minutes the call gives a go test. The job has
+10 minutes in all, so a list that outgrows them is tried in parts.
 
 ## A test's temp folder
 

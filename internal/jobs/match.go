@@ -230,10 +230,11 @@ func carried(jobs map[string]machine.Job, command string) (string, Need, bool) {
 		return "", Need{}, false
 	}
 	for _, w := range parts {
-		if !wrapped(strings.Join(w, " ")) || len(w) < 5 || w[3] != "--" {
+		dash := slices.Index(w, "--") // after the name, and any flag of skein job's own
+		if !wrapped(strings.Join(w, " ")) || dash < 3 || dash == len(w)-1 {
 			continue
 		}
-		if n, ok := Outside(jobs, w[2], w[4:]); ok {
+		if n, ok := Outside(jobs, w[2], w[dash+1:]); ok {
 			return w[2], n, true
 		}
 	}
@@ -559,7 +560,7 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 	if !ok {
 		return nil, false
 	}
-	why := fmt.Sprintf("skein: %s needs %s. %s", part, slotOf(jobs, name), runAs(jobs, skein, in.ToolInput.Command, needs))
+	why := fmt.Sprintf("skein: %s needs %s. %s. %s", part, slotOf(jobs, name), outlasts, runAs(jobs, skein, in.ToolInput.Command, needs))
 	if n := needs[0]; n.Unread != "" {
 		why = fmt.Sprintf("skein: this line can't be read as a shell line (%s), so its text is matched, and this in it is held for %s: %s. If the line runs that, run it under %s job %s, as a command of its own; if it only names it, rewrite what can't be read",
 			n.Unread, slotOf(jobs, n.Job), n.Part, skein, n.Job)
@@ -579,6 +580,10 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 	}
 	return deny(why)
 }
+
+// outlasts is the deny's word for a run its tool call would cut: 53 gates
+// ended at Claude Code's 600 s in one night, each run again for a verdict.
+const outlasts = "A run that may outlast this call takes --detach after the job's name, and skein job wait <id> reads how it ended"
 
 // slotOf names the slot job name takes as the hook and skein job say it:
 // its own, or its pool's.

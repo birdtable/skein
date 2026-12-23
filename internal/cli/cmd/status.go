@@ -126,6 +126,8 @@ type AgentStatus struct {
 	// idleSince is when an idle session went idle, from its record: zero
 	// when it is not idle or the record does not say.
 	idleSince time.Time
+	// link is statusread's Link, which doctor names.
+	link string
 	// says is statusread's Says, which the worker's audit reads.
 	says contract.State
 	// resumed is the note naming a session resumed outside skein, kept
@@ -188,6 +190,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printEach(con.Note, "", r.CostLine())
 	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
+	printEach(con.Attn, "", r.HeldLine(upWatchLine()))
 	printEach(con.Note, "", r.Running())
 	if r.Engine != "" {
 		printEach(con.Note, "the Engine: ", []string{r.Engine})

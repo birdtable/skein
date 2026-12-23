@@ -8,7 +8,7 @@ pushed. Claude Code is the only runtime today.
 **The CLI starts and stops a roster through tmux or Superset.** `plan`, `up` (and `--watch`),
 `start`, `run`, `stop`, `park`, `send`, `release`, `setup`, `job` and `prune` are built, inside R4's guards; how
 to add to them is [docs/extending.md](./docs/extending.md). tmux and Superset run, one
-project can mix them (`launcher` in a kind's or an agent's file), `claude --bg` is a stub that runs nothing (it says what it would
+project can mix them (`launcher` in a kind's or an agent's file, and machine.toml's `[launcher]` over them all on its machine), `claude --bg` is a stub that runs nothing (it says what it would
 run). A tmux that reports a crashed pane as exited 0 (psmux v3.4.0, a Windows PC's) still hosts sessions: the launcher's
 probe finds it at the first start, each session is marked, and its exit status is unread, never 0 (R5, docs/wsl.md).
 
@@ -371,7 +371,9 @@ keeping its lines, each marked answered alone with why, for the Engine to take i
 where the Engine is slow over it; with no Engine at the port no program is there to answer
 alone, and every tool call is refused.) Only the
 entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
-guards, gate and ask), saying what failed with its reason token, and any other event passes.
+guards, gate and ask), saying what failed with its reason token, and any other event passes,
+a turn's end kept unsent too, so a turn that ends while the Engine is swapped does not read as
+working.
 A tool a closed guard holds (the shell tools, AskUserQuestion) runs that guard's entry alone,
 which records the step and asks the plain entry's guards first, so each tool call is asked once.
 An Engine that is down refuses every tool call, saying skein is not up and `skein engine
@@ -427,7 +429,7 @@ funny. The CLI can't.
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
-                           its own (the skein beside it, engine worker), kept in the
+                           its own (a loop in its process), kept in the
                            machine's database so a restart owns them again, and says which,
                            stops on a signal, or by itself once nothing has needed it for
                            [engine] rest_after with no login unit installed, every worker

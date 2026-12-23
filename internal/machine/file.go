@@ -21,7 +21,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"code.cloudfoundry.org/bytefmt"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
@@ -91,7 +90,7 @@ type Config struct {
 	// the forge's program, which every fleet's agents share a quota of
 	//.
 	Forge Forge `toml:"forge"`
-	// Launcher is [launcher]: the ssh launcher and the host it reaches,
+	// Launcher is [launcher]: this machine's launcher, or ssh and its host,
 	// which only the machine's owner chooses, never a roster.
 	Launcher Launcher `toml:"launcher"`
 	// Engine is [engine]: the Engine's start again after it dies.
@@ -1166,14 +1165,14 @@ func (n *Notify) Durations() (stall, wait time.Duration) {
 	return stall, wait
 }
 
-// LauncherSSH is the one launcher machine.toml chooses: ssh, to a machine
+// LauncherSSH is the launcher only machine.toml chooses: ssh, to a machine
 // of the person's own. It is opt-in, never a default, and skein never
 // listens (the operator, 6 Dec, #188).
 const LauncherSSH = "ssh"
 
-// Launcher is [launcher]: kind = "ssh" and the host ssh reaches, as the
-// person's own ssh config names it. Unset is no ssh launcher. A roster
-// never sets it: the roster's launcher key takes the others.
+// Launcher is [launcher]: this machine's own launcher, over the roster's
+// (launcher.go), or kind = "ssh" and the host ssh reaches, as the person's
+// own ssh config names it, which a roster never sets.
 type Launcher struct {
 	Kind string `toml:"kind"`
 	Host string `toml:"host"`
@@ -1182,23 +1181,6 @@ type Launcher struct {
 // SSH is the host the ssh launcher reaches, and whether the machine chose
 // it.
 func (l Launcher) SSH() (string, bool) { return l.Host, l.Kind == LauncherSSH }
-
-// check is what is wrong with [launcher], nil for nothing: a kind other
-// than ssh, which is the roster's to choose, an ssh launcher with no host,
-// and a host ssh would read as an option or that holds a space.
-func (l Launcher) check() error {
-	switch {
-	case l.Kind == "" && l.Host == "":
-		return nil
-	case l.Kind != LauncherSSH:
-		return fmt.Errorf("launcher.kind %q: machine.toml's [launcher] chooses ssh only; tmux, superset, orca and claude are the roster's launcher key", l.Kind)
-	case l.Host == "":
-		return errors.New("launcher.host is not set: the ssh launcher needs the host it reaches")
-	case strings.HasPrefix(l.Host, "-") || strings.ContainsFunc(l.Host, unicode.IsSpace):
-		return fmt.Errorf("launcher.host %q is not a host: it begins with a dash or holds a space", l.Host)
-	}
-	return nil
-}
 
 // Floor is [floor], the policy floor's managed file.
 // Write lets setup --apply write it at the runtime's admin location,

@@ -226,13 +226,13 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 		{"~/skein/acme", formation.Agent{Name: "old", Dir: "~/old/place"}, home + "/old/place"},
 	} {
 		f.Home = c.home
-		if got, err := f.AgentDir(d, c.a); err != nil || got != c.want {
+		if got, err := f.AgentDir(d, c.a); err != nil || got != filepath.FromSlash(c.want) {
 			t.Errorf("home %q, %s: %s %v, want %s", c.home, c.a.Name, got, err, c.want)
 		}
 	}
 	d.Data = "/data/skein"
 	f.Home = ""
-	if got, _ := f.HomeDir(d); got != "/data/skein/acme" {
+	if got, _ := f.HomeDir(d); got != filepath.FromSlash("/data/skein/acme") {
 		t.Errorf("%s", got)
 	}
 }

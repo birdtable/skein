@@ -114,6 +114,8 @@ type Agent struct {
 	// Says is the state with no hook event in it (runtimeSays), Unknown while
 	// one of its events has no row yet.
 	Says contract.State
+	// Link is what Note says of its Remote Control link, "" for nothing.
+	Link string
 }
 
 // An Other is a session record no declared agent matched.
@@ -221,6 +223,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	if d.Asks != "" {
 		s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
 	}
+	s.Link = link
 	if link != "" {
 		s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
 	}

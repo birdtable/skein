@@ -4,17 +4,22 @@ package cmd
 // its fleets that skein's launcher holds is parked, idle at its prompt,
 // with its worktree and its conversation kept for its next start. Every
 // agent is read before any is closed: one that can't be parked now, mid
-// turn or unread, is named and stops nothing, neither a park nor the stop.
+// turn, unread or running outside the launcher, is named and stops nothing,
+// neither a park nor the stop.
 
 import (
-	"cmp"
 	"context"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -35,18 +40,23 @@ func parkFirst(ctx context.Context, fleets []spec.EngineFleet) int {
 			return ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread+fl.World.NoList))
 		}
 		for _, a := range fl.Agents {
-			o := fl.World.Observed[a.Name]
-			if !mayRun(o) {
-				continue // no session: nothing to park
+			o, read := fl.World.Observed[a.Name]
+			if !o.Held {
+				if !read {
+					refused = append(refused, a.Name+" may run, since nothing was read of it")
+				}
+				continue // leftOpen's
 			}
-			unheld := outsideLauncher(a.Name, o.Held)
-			why := cmp.Or(fl.Unparkable(a), unheld)
-			if why != "" {
+			if !mayRun(o) {
+				continue // its session has ended: nothing to park
+			}
+			if why := fl.Unparkable(a); why != "" {
 				refused = append(refused, why)
 				continue
 			}
 			parks = append(parks, held{f.File, a.Name, f.Name})
 		}
+		refused = append(refused, leftOpen(fl)...)
 	}
 	if len(refused) > 0 {
 		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was parked: "+strings.Join(refused, "; ")).Because(reasons.CauseAgentsRunning)))
@@ -60,13 +70,26 @@ func parkFirst(ctx context.Context, fleets []spec.EngineFleet) int {
 	return 0
 }
 
-// outsideLauncher is why a park refuses an agent that may run where the
-// launcher holds no session of it; "" where it holds one.
-func outsideLauncher(agent string, held bool) string {
-	if held {
-		return ""
+// leftOpen is why each session of fl's that no park closes would be left
+// open by a stop of the Engine, every tool call of it refused: one that runs,
+// or may run, with no launcher of skein's holding it, and one a launcher
+// holds under a name the roster has no agent for.
+func leftOpen(fl *crew) []string {
+	var open []string
+	for _, name := range slices.Sorted(maps.Keys(fl.World.Observed)) {
+		switch o := fl.World.Observed[name]; {
+		case o.Held && plan.Named(fl.Agents, name).Name == "":
+			open = append(open, name+" is held by "+names.Tool+"'s launcher and is no agent of the roster, so it can't be parked")
+		case o.Held:
+		case o.State.Running():
+			open = append(open, outsideWhy(fl, name))
+		case o.State != contract.Unknown && mayRun(o):
+			open = append(open, name+" may run outside its launcher, where "+names.Tool+" closes nothing")
+		case o.State == contract.Unknown && !o.Dead:
+			open = append(open, fmt.Sprintf("%s's state is unknown, so whether a session of it still runs is not known: %s", name, o.Why))
+		}
 	}
-	return agent + " may run outside its launcher, where " + names.Tool + " closes nothing"
+	return open
 }
 
 // engineStopLine is the line that applies a dry run's engine stop or restart.
