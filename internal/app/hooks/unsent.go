@@ -17,6 +17,12 @@ func KeepUnsent(d paths.Dirs, e spec.SpoolEvent) error {
 	return err
 }
 
+// KeepTurnEnd is KeepUnsent for the end of a turn whose ask got no answer:
+// one file a session, written over (facts/unsent).
+func KeepTurnEnd(d paths.Dirs, e spec.SpoolEvent) error {
+	return unsent.HoldTurnEnd(d.State, unsent.Filled(e))
+}
+
 // Filled is e with v, id, ts and machine set where unset, its data whole
 // (facts/unsent).
 func Filled(e spec.SpoolEvent) spec.SpoolEvent { return unsent.Filled(e) }

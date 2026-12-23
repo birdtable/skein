@@ -195,6 +195,7 @@ func Machine(d paths.Dirs) Deps {
 		SameFolder: spec.WiredSameFolder(),
 		Watchers:   watchers(d, nil, nil), // Told gives them the stand-down's words
 		Record:     hooks.KeepUnsent,
+		RecordEnd:  hooks.KeepTurnEnd,
 		// no Bind or Bound: the hook's own process reads no binding, so an
 		// event costs no second call to the Engine. Its start's binding
 		// rides the start's event, which the Engine applies as it takes it
