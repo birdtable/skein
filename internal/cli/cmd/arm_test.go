@@ -51,7 +51,7 @@ func (h *hatchFake) Arm(_ context.Context, dir, folder, from string) error {
 // The hooks' arming, through up and check: a roster with two agents on
 // one repo plans one arm of its main clone from origin's default branch,
 // ahead of the first start, and the dry run arms nothing. check is red
-// naming both agents while the clone is unarmed. up --apply arms it once
+// naming both agents while the clone is unarmed. up arms it once
 // and logs it, and check reads green after; a second up arms nothing (the
 // control).
 //

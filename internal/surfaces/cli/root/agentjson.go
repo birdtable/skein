@@ -61,7 +61,7 @@ func agentJSON(c *cobra.Command) {
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, args []string) error {
 		asJSON, _ := c.Flags().GetBool("json") //nolint:errcheck // the flag is defined above
-		dry := isDry(c)
+		dry := is(c, flagDryRun)
 		if !asJSON || dry && plans {
 			return run(c, args)
 		}
@@ -73,14 +73,6 @@ func agentJSON(c *cobra.Command) {
 		cmd.Console().Capture(errOut, func() { err = run(c, args) })
 		return err
 	}
-}
-
-// isDry is whether c's run is a dry one: withApply, inside the run, is what
-// makes a run without --apply dry. A command with no --apply is one only
-// under --dry-run.
-func isDry(c *cobra.Command) bool {
-	f := c.Flags().Lookup("apply")
-	return is(c, flagDryRun) || f != nil && (!f.Changed || cmd.Console().DryRun())
 }
 
 // misread is the answer of a line the command tree refused, a flag it does
@@ -108,7 +100,7 @@ func namedBy(c *cobra.Command, args []string) string {
 	if len(args) == 0 || len(args) > 1 && pathOf(c) != names.Send || pathOf(c) == names.Run {
 		return ""
 	}
-	if c.Flags().Changed("withdraw") || c.Flags().Changed("held") && !c.Flags().Changed("apply") {
+	if c.Flags().Changed("withdraw") || c.Flags().Changed("held") && is(c, flagDryRun) {
 		return ""
 	}
 	return args[0]

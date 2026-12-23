@@ -67,13 +67,13 @@ func TestStoppingTheEngineAsksByTypingTheCount(t *testing.T) {
 	}
 	f = uitest.Run(s, 80, 24, "enter", "down", "enter", "s", "t", "o", "p", "enter").Frame
 	uitest.Golden(t, "engine-stop-typed-80", f)
-	has(t, f, "Type stop 6 to go on: stop▏", "$ skein engine stop --park-first --apply")
+	has(t, f, "Type stop 6 to go on: stop▏", "$ skein engine stop --park-first")
 	if len(h.ran) != 0 {
 		t.Fatalf("half the words ran %q", h.ran)
 	}
 	f = uitest.Run(s, 80, 24, "space", "6", "enter").Frame
 	has(t, f, "6 agents are paused and the Engine is stopped.")
-	if want := []string{"engine stop --park-first --apply"}; !slices.Equal(h.ran, want) {
+	if want := []string{"engine stop --park-first"}; !slices.Equal(h.ran, want) {
 		t.Errorf("it ran %q, not %q", h.ran, want)
 	}
 }
@@ -89,7 +89,7 @@ func TestStoppingTheEngineWithNothingOpenAsksNothing(t *testing.T) {
 	has(t, m.View(), "nothing runs, so nothing is lost")
 	f := uitest.Run(s, 80, 24, "enter").Frame
 	has(t, f, "The Engine is stopped. The next command that needs it starts it.")
-	if strings.Contains(f, "paused") || !slices.Equal(h.ran, []string{"engine stop --apply"}) {
+	if strings.Contains(f, "paused") || !slices.Equal(h.ran, []string{"engine stop"}) {
 		t.Errorf("it ran %q:\n%s", h.ran, f)
 	}
 	if uitest.Run(s, 80, 24, "esc"); m.Screen() != ScreenMac || m.macPage != "" {

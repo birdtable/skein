@@ -1,7 +1,7 @@
 package wire
 
 // Where every wrapped adapter's calls are recorded (7.7 rule 10), only on a
-// run that may change something: one given --apply, or the hook a runtime
+// run that may change something: one that acts and is no dry run, or the hook a runtime
 // runs, which has no dry run. A dry run's reads write nothing (R1). The
 // records go to skein-engine's database of the machine, several to a request
 // (machineRecord). What reads events reads skein-engine's rows, through
@@ -66,7 +66,7 @@ func events(state string) spec.EventSource {
 }
 
 // onApply is write, where the run that is going is applied (the session's DryRun is
-// false only after --apply) or is the hook, and nothing elsewhere.
+// false only in a run that acts) or is the hook, and nothing elsewhere.
 func onApply(write func(event.Event) error) func(event.Event) error {
 	return func(e event.Event) error {
 		if cmd.Console().DryRun() && !program.Hook() {

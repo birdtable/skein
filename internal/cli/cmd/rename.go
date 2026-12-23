@@ -3,7 +3,7 @@ package cmd
 // rename: one agent under another name, after it has stood down (R3). Its
 // roster line, the references to it, its agents/<name>.* files, its state
 // folder and its worktree follow. Its branch stays, as do the branches of
-// its open pull requests. A dry run until --apply (R1).
+// its open pull requests. --dry-run says it and changes nothing (R1).
 
 import (
 	"context"
@@ -65,7 +65,7 @@ func Rename(o RenameOptions) int {
 	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
 	if s.Running {
-		return ending.As(ending.Refused, ui.End(ui.Refused(a.Name+" is running: stand it down first ("+names.Expand(names.Tool+" {stop} "+a.Name+" --apply")+"), then rename it").Because(reasons.CauseAgentsRunning)))
+		return ending.As(ending.Refused, ui.End(ui.Refused(a.Name+" is running: stand it down first ("+names.Expand(names.Tool+" {stop} "+a.Name+"")+"), then rename it").Because(reasons.CauseAgentsRunning)))
 	}
 	if code := settledOrRefuse(a.Name, s); code != 0 {
 		return code
@@ -109,7 +109,7 @@ func Rename(o RenameOptions) int {
 		con.Info("its branch stays as it is, and so do the branches of its open pull requests; new work is on skein/%s", o.New)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {rename} "+a.Name+" "+o.New+" --apply"))))
+		return dryRan("nothing written")
 	}
 
 	// The roster goes last: until it does, every step above can be undone by

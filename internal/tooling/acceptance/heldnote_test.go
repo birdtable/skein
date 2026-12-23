@@ -69,7 +69,7 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 	setIssue("open", "v1")
 	hold("send-aaaa0001", "hub", "62 is yours", "me/tidy#62", "open|v1", 10*time.Minute)
 	setIssue("closed", "v1")
-	r := run("agent", "send", "--held", "builder")
+	r := run("agent", "send", "--held", "builder", "--dry-run")
 	if !strings.Contains(r.Out(), "would drop the note send-aaaa0001") || starts() != 0 {
 		t.Fatalf("a dry release: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -113,7 +113,7 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 // what is held, and who may take a note back.
 func withdrawals(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
-	if r := run("agent", "send", "builder", "--held"); r.Code != 0 || !strings.Contains(r.Out(), "send-aaaa0004") || !strings.Contains(r.Out(), "send-aaaa0005") {
+	if r := run("agent", "send", "builder", "--held", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "send-aaaa0004") || !strings.Contains(r.Out(), "send-aaaa0005") {
 		t.Fatalf("the operator's list: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "lead"

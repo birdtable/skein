@@ -178,7 +178,7 @@ func (c *Claude) accept(ctx context.Context, label, mode string) (string, error)
 }
 
 // Unaccepted is, where the home labelled label has not accepted mode's
-// disclaimer, what --apply does about it, ready to follow a sentence: ""
+// disclaimer, what a start does about it, ready to follow a sentence: ""
 // where nothing is missing. Where Accept would not record it, it says why, in
 // the words Accept's error carries. It is spec.Accepter.
 func (c *Claude) Unaccepted(ctx context.Context, label, mode string) string {
@@ -187,14 +187,14 @@ func (c *Claude) Unaccepted(ctx context.Context, label, mode string) string {
 	var notRecorded *NotRecordedError
 	switch {
 	case errors.As(err, &untested):
-		return fmt.Sprintf(": --apply does not record it, since Claude %s is not a version whose acceptance key skein has read (%s)", untested.Version, strings.Join(AcceptTested, ", "))
+		return fmt.Sprintf(": the start does not record it, since Claude %s is not a version whose acceptance key skein has read (%s)", untested.Version, strings.Join(AcceptTested, ", "))
 	case errors.As(err, &notRecorded):
-		return ": --apply does not record it, since " + notRecorded.Why
+		return ": the start does not record it, since " + notRecorded.Why
 	case h != nil:
 		if why := WriteRefusal(*h); why != "" {
-			return ": --apply refuses this start, since " + why
+			return ": this start is refused, since " + why
 		}
-		return ": --apply records it first (once per home)"
+		return ": the start records it first (once per home)"
 	}
 	return ""
 }

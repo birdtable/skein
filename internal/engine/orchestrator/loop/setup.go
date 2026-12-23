@@ -23,7 +23,7 @@ func setupAt(f *formation.Formation, made *workspace.Workspace) (*workspace.Setu
 		return nil, ""
 	}
 	s := &workspace.Setup{Project: made.Project, Agent: made.Agent, Repo: made.Repo, Dir: made.Dir}
-	return s, fmt.Sprintf("then runs %s's setup step, %s, beside its session under skein job %s (skein %s --apply)", made.Repo, strings.Join(step.Run, " "), step.Job, names.Warm)
+	return s, fmt.Sprintf("then runs %s's setup step, %s, beside its session under skein job %s (skein %s)", made.Repo, strings.Join(step.Run, " "), step.Job, names.Warm)
 }
 
 // withSetup is act with the setup step its start runs beside its session,

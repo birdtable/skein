@@ -42,7 +42,7 @@ func setUpTidy(t *testing.T, env map[string]string, run func(args ...string) cli
 func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 	t.Parallel()
 	env, run, _ := startMachine(t)
-	r := run("agent", "start", "builder")
+	r := run("agent", "start", "builder", "--dry-run")
 	for _, want := range []string{"would start      builder", "home default", "account unread", "dry run, nothing started", "start builder --apply"} {
 		if r.Code != 0 || !strings.Contains(r.Out(), want) {
 			t.Errorf("start builder: exit %d, no %q:\n%s", r.Code, want, r.Out())
@@ -79,11 +79,11 @@ func TestFreshStartsANewSessionThoughAConversationExists(t *testing.T) {
 	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	plain := run("agent", "start", "builder")
+	plain := run("agent", "start", "builder", "--dry-run")
 	if plain.Code != 0 || !strings.Contains(plain.Out(), "resume     builder") {
 		t.Fatalf("a plain start of an agent with a conversation: exit %d, want a resume:\n%s", plain.Code, plain.Out())
 	}
-	dry := run("agent", "start", "builder", "--fresh")
+	dry := run("agent", "start", "builder", "--fresh", "--dry-run")
 	if dry.Code != 0 || strings.Contains(dry.Out(), "resume     builder") || !strings.Contains(dry.Out(), "would start      builder") {
 		t.Errorf("start --fresh's dry run: exit %d, want a start and no resume:\n%s", dry.Code, dry.Out())
 	}
@@ -108,9 +108,9 @@ func TestStartRefusesWhatItCannotDoWithTheCodeThatSaysSo(t *testing.T) {
 		code int
 		out  []string
 	}{
-		{"--branch is not built", []string{"agent", "start", "builder", "--branch", "x"}, 1, []string{"--branch waits for skein to make worktrees"}},
-		{"--account no home matches", []string{"agent", "start", "builder", "--account", "nope"}, ending.Code(ending.Refused), []string{`no config home is that account: "nope"`}},
-		{"an agent the roster does not declare", []string{"agent", "start", "ghost"}, ending.Code(ending.Usage), []string{"tidy declares no agent called ghost"}},
+		{"--branch is not built", []string{"agent", "start", "builder", "--branch", "x", "--dry-run"}, 1, []string{"--branch waits for skein to make worktrees"}},
+		{"--account no home matches", []string{"agent", "start", "builder", "--account", "nope", "--dry-run"}, ending.Code(ending.Refused), []string{`no config home is that account: "nope"`}},
+		{"an agent the roster does not declare", []string{"agent", "start", "ghost", "--dry-run"}, ending.Code(ending.Usage), []string{"tidy declares no agent called ghost"}},
 	} {
 		r := run(c.args...)
 		if r.Code != c.code {
@@ -151,18 +151,18 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"agent", "start", "hub"}, {"agent", "start", "hub", "--apply"}} {
-		r := run(args...)
-		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "hub is queued 1st: cap 1 reached (1 running)") {
-			t.Errorf("%v: exit %d, want refused and the cap's place:\n%s", args, r.Code, r.Out())
-		}
+	if r := run("agent", "start", "hub"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "hub is queued 1st: cap 1 reached (1 running)") {
+		t.Errorf("start hub: exit %d, want refused and the cap's place:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "hub", "--json"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Stdout, `"guard": "cap"`) {
-		t.Errorf("start hub --json: exit %d, want refused and the cap as the guard:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "hub", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "nothing started: hub would be queued: cap 1 reached (1 running)") {
+		t.Errorf("start hub --dry-run: exit %d, want 0 and the cap:\n%s", r.Code, r.Out())
+	}
+	if r := run("agent", "start", "hub", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"guard": "cap"`) {
+		t.Errorf("start hub --json --dry-run: exit %d, want 0 and the cap as the guard:\n%s", r.Code, r.Out())
 	}
 
 	env["SKEIN_CLAUDE"] = "/nonexistent/claude"
-	for _, args := range [][]string{{"agent", "start", "hub"}, {"agent", "start", "hub", "--apply"}} {
+	for _, args := range [][]string{{"agent", "start", "hub", "--dry-run"}, {"agent", "start", "hub", "--apply"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "claude's session list is unread") {
 			t.Errorf("%v with claude unread: exit %d, want failed:\n%s", args, r.Code, r.Out())

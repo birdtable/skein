@@ -44,9 +44,9 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	}
 	const capReason = "cap 1 reached (1 running)"
 
-	// the start: refused with the cap as its guard and its reason
-	if r := run("agent", "start", "hub", "--json"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Stdout, `"guard": "cap"`) {
-		t.Errorf("start hub --json: exit %d, want refused with the cap as its guard:\n%s", r.Code, r.Out())
+	// the start: held by the cap, which its dry run names as its guard
+	if r := run("agent", "start", "hub", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"guard": "cap"`) {
+		t.Errorf("start hub --json: exit %d, want 0 with the cap as its guard:\n%s", r.Code, r.Out())
 	}
 	if l, ok := ledgerLine(t, env, "hub", "queued"); ok {
 		t.Errorf("start hub's dry run logged %+v: a dry run writes nothing (R1)", l)

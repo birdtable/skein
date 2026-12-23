@@ -88,10 +88,10 @@ func TestAnIdleAgentIsStoodDownAtItsIdleTimeout(t *testing.T) {
 	}
 }
 
-// An asleep hold is the watch's, not a person's: up --apply, which
+// An asleep hold is the watch's, not a person's: up, which
 // lets every person's stop go, leaves it, and start NAME lets it go.
 //
-// What it costs when this fails: the next up --apply wakes every agent the
+// What it costs when this fails: the next up wakes every agent the
 // night's watch put to sleep.
 func TestUpLeavesAnAgentAsleep(t *testing.T) {
 	holds := HoldsIn(&holdfake.Holds{}, "acme")
@@ -105,7 +105,7 @@ func TestUpLeavesAnAgentAsleep(t *testing.T) {
 		t.Fatalf("%+v %v", h, err)
 	}
 	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || !slices.Equal(out, []string{"hub"}) {
-		t.Errorf("up --apply: %v %v", out, err)
+		t.Errorf("up: %v %v", out, err)
 	}
 	if out, err := holds.ReleaseStopped(t.Context(), []string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
 		t.Errorf("start builder-1: %v %v", out, err)

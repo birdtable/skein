@@ -35,9 +35,9 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if n := len([]rune(brief)); n <= 1000 {
 		t.Fatalf("the brief is %d characters", n)
 	}
-	for _, args := range [][]string{{"agent", "send", "builder", brief}, {"agent", "send", "builder", brief, "--apply"}} {
+	for _, args := range [][]string{{"agent", "send", "builder", brief, "--dry-run"}, {"agent", "send", "builder", brief, "--apply"}} {
 		r := run(args...)
-		if r.Code == 0 || !strings.Contains(r.Stderr, "error: the note is") || !strings.Contains(r.Stderr, "--body-file <file> --apply") || strings.Contains(r.Out(), "done") {
+		if r.Code == 0 || !strings.Contains(r.Stderr, "error: the note is") || !strings.Contains(r.Stderr, "--body-file <file>") || strings.Contains(r.Out(), "done") {
 			t.Errorf("%v: exit %d:\n--- stdout\n%s--- stderr\n%s", args[len(args)-1], r.Code, r.Stdout, r.Stderr)
 		}
 	}
@@ -49,7 +49,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte(brief), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("agent", "send", "builder", "--body-file", file)
+	r := run("agent", "send", "builder", "--body-file", file, "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would keep the note's") {
 		t.Fatalf("a dry --body-file: exit %d:\n%s", r.Code, r.Out())
 	}

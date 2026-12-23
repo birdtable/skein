@@ -19,7 +19,7 @@ import (
 // command that clones or reaches the repo fails on a roster init itself wrote.
 func TestInitRefusesARepoThatIsNotOwnerName(t *testing.T) {
 	was := con.DryRun()
-	con.SetDryRun(false) // --apply: a refusal writes nothing, and the control writes
+	con.SetDryRun(false) //: a refusal writes nothing, and the control writes
 	t.Cleanup(func() { con.SetDryRun(was) })
 	for _, c := range []struct {
 		name, project, repo string

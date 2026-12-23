@@ -14,7 +14,7 @@ type Remover interface {
 	WorktreeRemove(ctx context.Context, main, dir string) error
 }
 
-// A Retiring is what `skein remove --apply` does with the folder of an
+// A Retiring is what `skein remove` does with the folder of an
 // agent it takes out of the roster: Remove, a worktree skein added that is
 // clean and pushed, or Kept, why it stays. Both empty is no folder there.
 // Ignored is what a removal deletes that git ignores there.

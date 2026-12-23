@@ -39,7 +39,7 @@ func fix(check string) string {
 	case Repo:
 		return "the machine's git login for the repo, which is a person's"
 	case Trust:
-		return "skein trusts the folder itself on --apply"
+		return "skein trusts the folder itself as it starts the agent"
 	}
 	return ""
 }

@@ -84,7 +84,7 @@ func (fl *crew) adds(ctx context.Context) func(agent, home string) (root string,
 	}
 }
 
-// trustWrite is the write --apply makes to trust root in the home labelled
+// trustWrite is the write a start makes to trust root in the home labelled
 // label, as the runtime names it for the plan's line: the key and
 // the file, ", setting ... in ...", or "" for a runtime that names none.
 func (fl *crew) trustWrite(label, root string) string {
@@ -96,7 +96,7 @@ func (fl *crew) trustWrite(label, root string) string {
 	return ""
 }
 
-// homeWrites are the warnings for the writes --apply makes in a start's
+// homeWrites are the warnings for the writes made in a start's
 // config home before p's starts: the trust of its folder and
 // of the directories it adds, and the acceptance of its mode, each named with the file it writes. Every
 // plan that reaches plan.Apply's start says them: plan and up, start, run,
@@ -129,7 +129,7 @@ func (fl *crew) actingAs(ctx context.Context, p plan.Plan) []string {
 	return out
 }
 
-// writeRefusal is why --apply would refuse to write the runtime's file of
+// writeRefusal is why a start would refuse to write the runtime's file of
 // the home labelled home, "" when it can or the runtime does not say.
 func (fl *crew) writeRefusal(home string) string {
 	if r, ok := fl.runtime().(spec.TrustRefuser); ok {

@@ -32,14 +32,14 @@ func HoldNote(h Stop, name string) string {
 // a note included, until a start.
 func StoppedWords(h Stop, name string) string {
 	return fmt.Sprintf("held down by %s at %s: nothing wakes it, and its notes wait until %s",
-		names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), names.Expand(names.Tool+" {start} "+name+" --apply"))
+		names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), names.Expand(names.Tool+" {start} "+name+""))
 }
 
 // ParkedSaid is what park says of name once it closed it: next is the rule's
 // answer for its next start, and stop the person's stop that still holds it,
 // if one does.
 func ParkedSaid(name, next string, stop Stop, stopped bool) string {
-	start := names.Expand(names.Tool + " {start} " + name + " --apply")
+	start := names.Expand(names.Tool + " {start} " + name + "")
 	switch {
 	case stopped:
 		return name + " is paused, and still " + StoppedWords(stop, name)
@@ -85,7 +85,7 @@ func NotesLeft(dirs paths.Dirs, project string, agents []string) string {
 		out = fmt.Sprintf("; %d notes held: %s; nothing wakes an agent a stop holds, so they wait until ", total, strings.Join(held, ", "))
 	}
 	if out != "" {
-		out += names.Expand(names.Tool + " {start} <name> --apply")
+		out += names.Expand(names.Tool + " {start} <name>")
 	}
 	if len(unread) > 0 {
 		out += "; held notes unread for " + strings.Join(unread, "; ")

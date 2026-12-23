@@ -225,7 +225,7 @@ func (a *pinArmer) Arm(_ context.Context, dir, folder, from string) error {
 
 // A clone hatch reads as armed, whose core.hooksPath a repo's own install
 // moved to another folder, is armed again: the step is in the plan, which
-// applies under --apply, and arming points git back. A clone git already
+// a real run applies, and arming points git back. A clone git already
 // points at the armed folder is left alone. A repo whose default branch holds
 // no hooks folder, with no roster setting and no manager's shim, is named by
 // doctor as running no pre-push; one with a manager's shim, or whose roster

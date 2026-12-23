@@ -80,7 +80,7 @@ func (l *lines) untilCount(t *testing.T, what, part string, n int) {
 // runs is owned and its worker starts, and runs; taken off, it is let go
 // and its worker is ended, and does not start again by the time a fleet
 // put on the list after it has its worker started. The list is handed and
-// taken through the Engine's door, as up --apply --watch and down do, so
+// taken through the Engine's door, as up --watch and down do, so
 // this is the Engine taking a fleet and giving one back with no restart.
 //
 // What it costs when this fails: up hands a fleet to the Engine and its

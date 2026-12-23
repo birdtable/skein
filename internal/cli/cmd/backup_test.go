@@ -66,7 +66,7 @@ func TestDoctorReadsTheBackups(t *testing.T) { //nolint:paralleltest // serial: 
 }
 
 // backup names each database in a dry run and writes nothing (R1); with
-// --apply it asks the Engine once, with --to and
+// it asks the Engine once, with --to and
 // --keep or else [backup]'s; it fails where no folder is set, the Engine is
 // down, or a database was not backed up.
 //
@@ -87,11 +87,11 @@ func TestBackupPlansThenAsksTheEngine(t *testing.T) { //nolint:paralleltest // s
 	if _, err := os.Stat(to); code != 0 || len(engine.asked) != 0 || !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a dry run: code %d, asked %v, folder %v", code, engine.asked, err)
 	}
-	says(t, "the plan", out, "would copy", "the machine's database into", "acme's database into", to, "--apply")
+	says(t, "the plan", out, "would copy", "the machine's database into", "acme's database into", to, "dry run, nothing written")
 
 	dryRun(t, false)
 	if out, code = run(BackupOptions{To: to, Keep: 2}); code != 0 || !slices.Equal(engine.asked, []string{to + " 2"}) {
-		t.Fatalf("--apply: code %d, asked %v:\n%s", code, engine.asked, out)
+		t.Fatalf("the backup: code %d, asked %v:\n%s", code, engine.asked, out)
 	}
 	if out, code = run(BackupOptions{}); code == 0 || len(engine.asked) != 1 {
 		t.Fatalf("no folder set: code %d, asked %v", code, engine.asked)

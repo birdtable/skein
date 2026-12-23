@@ -72,7 +72,7 @@ func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 	if listed := engineFleets(t, env); len(listed) != 1 || listed[0].Name != "tidy" {
 		t.Fatalf("up --apply --watch did not hand tidy to the Engine: %+v", listed)
 	}
-	out := strings.Join(strings.Fields(run("fleet", "stop")), " ")
+	out := strings.Join(strings.Fields(run("fleet", "stop", "--dry-run")), " ")
 	if strings.Contains(out, "unload") {
 		t.Errorf("fleet stop's dry run would unload the Engine:\n%s", out)
 	}

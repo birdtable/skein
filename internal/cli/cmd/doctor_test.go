@@ -221,7 +221,7 @@ func TestPlanNamesAStartThatWouldSitAtTheTrustDialog(t *testing.T) {
 		return ""
 	})
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	says(t, "plan", out, "builder: the runtime in default has not trusted /box/acme/agents/builder", "this start sits at its trust dialog", "--apply trusts it first", "once per clone")
+	says(t, "plan", out, "builder: the runtime in default has not trusted /box/acme/agents/builder", "this start sits at its trust dialog", "the start trusts it first", "once per clone")
 	if strings.Contains(out, "hub: Claude") {
 		t.Errorf("plan named a trusted folder:\n%s", out)
 	}
@@ -237,7 +237,7 @@ func TestPlanNamesAStartThatWouldSitAtTheTrustDialog(t *testing.T) {
 	}
 	out, _ = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
 	says(t, "plan with trust_folders off", out, "builder: the runtime in default has not trusted /box/acme/agents/builder", plan.NoTrustLine)
-	if strings.Contains(out, "--apply trusts it first") {
+	if strings.Contains(out, "the start trusts it first") {
 		t.Errorf("plan with trust_folders off promises a trust write:\n%s", out)
 	}
 }
@@ -249,7 +249,7 @@ func bypassRoster() string {
 }
 
 // plan says, before anything starts, which of its starts would sit
-// at Claude's acceptance dialog, and what --apply does about it: records it
+// at Claude's acceptance dialog, and what a start does about it: it records it
 // once per home on a Claude whose key skein has read, and says it does not on
 // another. A home that has accepted, and a roster not in bypass mode, are not
 // named. A plan writes nothing.
@@ -271,7 +271,7 @@ func TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog(t *testing.T) {
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.312")
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
 	says(t, "plan", out, "hub: the runtime in default has not accepted bypassPermissions",
-		"this start sits at its acceptance dialog until it does: --apply records it first (once per home)")
+		"this start sits at its acceptance dialog until it does: the start records it first (once per home)")
 	if strings.Contains(out, "builder: the runtime in default has not accepted") {
 		t.Errorf("plan named a start that is not in bypass mode:\n%s", out)
 	}
@@ -281,7 +281,7 @@ func TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog(t *testing.T) {
 
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.400")
 	out, _ = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	says(t, "plan on an untested version", out, "--apply does not record it, since Claude 2.1.400 is not a version whose acceptance key skein has read (2.1.312)")
+	says(t, "plan on an untested version", out, "the start does not record it, since Claude 2.1.400 is not a version whose acceptance key skein has read (2.1.312)")
 	if strings.Contains(out, "records it first") {
 		t.Errorf("an untested version promised a write:\n%s", out)
 	}
@@ -307,7 +307,7 @@ func TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog(t *testing.T) {
 	}
 }
 
-// up --apply records the acceptance once for a home, after the plan has
+// up records the acceptance once for a home, after the plan has
 // said so, and writes nothing else of Claude's file; the next plan names no
 // acceptance, and a dry run before it wrote nothing. On a Claude whose key is
 // not read it writes nothing and still starts.
@@ -340,7 +340,7 @@ func TestUpApplyRecordsTheAcceptanceOnceAndASecondPlanNamesNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: q.file}) })
-	says(t, "dry up", out, "--apply records it first")
+	says(t, "dry up", out, "the start records it first")
 	if b, _ := os.ReadFile(filepath.Join(q.claude, ".claude.json")); string(b) != `{"numStartups": 7}` { //nolint:errcheck // the test's own file
 		t.Fatalf("a dry run wrote:\n%s", b)
 	}
@@ -348,7 +348,7 @@ func TestUpApplyRecordsTheAcceptanceOnceAndASecondPlanNamesNone(t *testing.T) {
 	capture(t, func() int { return Up(envDirs(t), PlanOptions{File: q.file}) })
 	b, _ := os.ReadFile(filepath.Join(q.claude, ".claude.json")) //nolint:errcheck // the test's own file
 	if !strings.Contains(string(b), `"numStartups": 7`) || !strings.Contains(string(b), `"bypassPermissionsModeAccepted": true`) {
-		t.Fatalf("up --apply did not record the acceptance beside the other keys:\n%s", b)
+		t.Fatalf("up did not record the acceptance beside the other keys:\n%s", b)
 	}
 	dryRun(t, true)
 	if out, _ = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: q.file}) }); strings.Contains(out, "acceptance dialog") {
@@ -357,7 +357,7 @@ func TestUpApplyRecordsTheAcceptanceOnceAndASecondPlanNamesNone(t *testing.T) {
 }
 
 // doctor names each roster agent in bypass mode whose home has not
-// accepted, with what --apply does about it for the Claude it found, and not
+// accepted, with what does about it for the Claude it found, and not
 // an agent that is not in that mode.
 //
 // What it costs when this fails: a fleet starts into acceptance dialogs
@@ -369,13 +369,13 @@ func TestDoctorNamesAnAgentWhoseHomeHasNotAcceptedBypassMode(t *testing.T) {
 	swap(t, &untrustedIn, func(context.Context, spec.Git, []claude.Home, string, string) string { return "" })
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.312")
 	w := strings.Join(ReadDoctor(context.Background(), time.Now, p.file).Warnings, "\n")
-	if !strings.Contains(w, "hub: the runtime in default has not accepted bypassPermissions, so a start sits at its acceptance dialog: --apply records it first") ||
+	if !strings.Contains(w, "hub: the runtime in default has not accepted bypassPermissions, so a start sits at its acceptance dialog: the start records it first") ||
 		strings.Contains(w, "builder: the runtime in default has not accepted") {
 		t.Errorf("warnings:\n%s", w)
 	}
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.400")
 	w = strings.Join(ReadDoctor(context.Background(), time.Now, p.file).Warnings, "\n")
-	if !strings.Contains(w, "hub: the runtime in default has not accepted bypassPermissions, so a start sits at its acceptance dialog: --apply does not record it, since Claude 2.1.400 is not a version") {
+	if !strings.Contains(w, "hub: the runtime in default has not accepted bypassPermissions, so a start sits at its acceptance dialog: the start does not record it, since Claude 2.1.400 is not a version") {
 		t.Errorf("warnings on an untested version:\n%s", w)
 	}
 	q := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 2), `reports_to = "hub", `, "", 1))
@@ -385,12 +385,12 @@ func TestDoctorNamesAnAgentWhoseHomeHasNotAcceptedBypassMode(t *testing.T) {
 	}
 }
 
-// A dry run over a home whose .claude.json holds null says --apply
-// refuses the start, for the trust and for the acceptance, as the apply does,
+// A dry run over a home whose .claude.json holds null says
+// the start is refused, for the trust and for the acceptance, as the start itself is,
 // and neither promises a write nor changes the file.
 //
 // What it costs when this fails: the plan says "trusts it first" and "records
-// it first", and --apply exits 1 on the same file.
+// it first", and the start exits 1 on the same file.
 func TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses(t *testing.T) {
 	p := newProject(t, bypassRoster())
 	p.worktree(t, "hub")
@@ -402,7 +402,7 @@ func TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses(t *testing.T) {
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.312")
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	says(t, "dry up", out, "has not trusted /srv/acme", "--apply refuses this start, since", "holds null", "has not accepted bypassPermissions")
+	says(t, "dry up", out, "has not trusted /srv/acme", "this start is refused, since", "holds null", "has not accepted bypassPermissions")
 	if strings.Contains(out, "trusts it first") || strings.Contains(out, "records it first") {
 		t.Errorf("the plan promised a write over a null file:\n%s", out)
 	}

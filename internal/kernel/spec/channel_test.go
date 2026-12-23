@@ -7,7 +7,7 @@ import (
 )
 
 // A RemoteChannel runs only what Allowed passes: skein's read-only commands, and
-// never one that writes, an --apply, a shell or another program.
+// never one that writes, one with --apply, a shell or another program.
 //
 // What it costs when this fails: the Engine's pull over ssh becomes a
 // way to run anything on a remote, a write included, through

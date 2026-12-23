@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -84,7 +83,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	// the watch leaves them; a person's plan counts the lead as the start
 	// up --apply makes, and the two behind it wait their turn
-	if r := run("fleet", "start", "-n"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "1 to start, 2 queued") || strings.Count(r.Out(), "held down by skein fleet stop") != 1 {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "1 to start, 2 queued") || strings.Count(r.Out(), "held down by skein fleet stop") != 1 {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 

@@ -24,7 +24,7 @@ var sendFlagRows = []flagRow{
 	{name: "a note of 990 characters, 20 of them two bytes, is refused at the 1010 bytes the limit compared",
 		args: []string{"agent", "send", "builder", strings.Repeat("x", 970) + strings.Repeat("é", 20), "--apply"}, flags: []string{"--apply"},
 		code: ending.Code(ending.Usage), stderr: []string{"the note is 1010 bytes, and one note holds 1000"}},
-	{name: "send --held names no agent", args: []string{"agent", "send", "--held"}, flags: []string{"--held"},
+	{name: "send --held names no agent", args: []string{"agent", "send", "--held", "--dry-run"}, flags: []string{"--held"},
 		code: ending.Code(ending.Usage), stderr: []string{"accepts 1 arg(s), received 0"}},
 }
 
@@ -208,7 +208,7 @@ func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...
 	enginetest.Hold(t, env, "tidy", "builder", spec.HeldNote{ID: "send-1ead0001",
 		At: time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC), From: "lead", Text: "the lead's"})
 	// the operator, a person, lists every sender's held notes, and may withdraw any
-	r := run("agent", "send", "builder", "--held")
+	r := run("agent", "send", "builder", "--held", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), a) || !strings.Contains(r.Out(), b) || !strings.Contains(r.Out(), "send-1ead0001") ||
 		!strings.Contains(r.Out(), "3 note(s) held for builder that operator may withdraw") {
 		t.Errorf("the operator's --held: exit %d, want %s, %s and the lead's:\n%s", r.Code, a, b, r.Out())
@@ -219,7 +219,7 @@ func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...
 		asLead[k] = v
 	}
 	asLead["SKEIN_AGENT"] = "lead"
-	l := clitest.RunIn(t, dir, asLead, "agent", "send", "builder", "--held")
+	l := clitest.RunIn(t, dir, asLead, "agent", "send", "builder", "--held", "--dry-run")
 	if l.Code != 0 || strings.Contains(l.Out(), a) || strings.Contains(l.Out(), b) || !strings.Contains(l.Out(), "send-1ead0001") ||
 		!strings.Contains(l.Out(), "1 note(s) held for builder that lead may withdraw") {
 		t.Errorf("the lead's --held: exit %d, want its own note alone:\n%s", l.Code, l.Out())
@@ -231,7 +231,7 @@ func sendWithdraw(t *testing.T, _ string, _ map[string]string, run func(args ...
 	if r := run("agent", "send", "builder", "--withdraw", id, "--apply"); r.Code != 0 {
 		t.Fatalf("--withdraw: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "send", "builder", "--held"); strings.Contains(r.Out(), id) {
+	if r := run("agent", "send", "builder", "--held", "--dry-run"); strings.Contains(r.Out(), id) {
 		t.Errorf("%s is still held after its withdrawal:\n%s", id, r.Out())
 	}
 }
@@ -247,7 +247,7 @@ func sendReplaces(t *testing.T, _ string, env map[string]string, run func(args .
 	if !strings.Contains(r.Out(), "withdrew the note "+old+" held for builder: replaced by "+newer+", a newer note from operator on me/tidy#41") {
 		t.Errorf("the second send does not say it replaced %s:\n%s", old, r.Out())
 	}
-	held := run("agent", "send", "builder", "--held").Out()
+	held := run("agent", "send", "builder", "--held", "--dry-run").Out()
 	if strings.Contains(held, old) || !strings.Contains(held, newer) {
 		t.Errorf("held after the replace, want %s alone:\n%s", newer, held)
 	}

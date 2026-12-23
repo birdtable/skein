@@ -50,7 +50,7 @@ type HomeTrust interface {
 	// key alone, read only: the trust a launcher that checks the exact folder
 	// reads. Unread, with why, for a home it could not read.
 	TrustedFolder(homes []Home, label, dir string) (Tri, error)
-	// UnacceptedNote is what --apply does about a mode's acceptance the home
+	// UnacceptedNote is what a start does about a mode's acceptance the home
 	// labelled label has not made.
 	UnacceptedNote(ctx context.Context, homes []Home, label, mode string) string
 }

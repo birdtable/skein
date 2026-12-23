@@ -122,7 +122,7 @@ func TestAHandOffStartsTheEngineThenHandsAgain(t *testing.T) { //nolint:parallel
 }
 
 // engine start and restart work on an Engine with no unit: start runs the
-// program beside skein, and its dry run starts nothing (R1); up --apply
+// program beside skein, and its dry run starts nothing (R1); up
 // --watch stops an Engine that runs with no unit before it loads the
 // unit's, so one Engine runs, under the unit.
 //
@@ -162,7 +162,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 	t.Run("doctor", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{})
 		swap(t, &launchdHere, true)
-		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "not kept up at login: skein fleet start --apply --watch keeps it") {
+		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "not kept up at login: skein fleet start --watch keeps it") {
 			t.Errorf("doctor with an Engine and no unit: %q", w)
 		}
 		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Enabled: true}})

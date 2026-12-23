@@ -102,7 +102,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	if why := failedWith(errs); code != 0 && why != "" {
 		says = why
 		if strings.Contains(why, proc.NoWayOut) { // nothing was started there, for sure
-			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+" --apply.", false
+			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+".", false
 		}
 	}
 	return tui.Did{
@@ -116,7 +116,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 // than the open agents, those it lists no park of are read by name: a fleet
 // never handed to the Engine is none of the stop's.
 func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
-	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--park-first"), time.Minute)
+	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--park-first", "--dry-run"), time.Minute)
 	if err != nil && code <= 0 {
 		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
 	}
@@ -214,7 +214,7 @@ func closingLine(out, errs string) string {
 // dry run, with the agents whose pause would make room for it.
 func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 	out := tui.Hold{Agent: agent, At: time.Now()}
-	stdout, errs, code, err := h.run(ctx, names.Argv(names.Start, agent, "--fleet", fleet, "--json"), time.Minute)
+	stdout, errs, code, err := h.run(ctx, names.Argv(names.Start, agent, "--fleet", fleet, "--dry-run", "--json"), time.Minute)
 	if err != nil && code <= 0 {
 		out.Unread = err.Error()
 		return out

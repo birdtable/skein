@@ -128,7 +128,7 @@ func (m *Model) lineOf(command, name string) []string {
 	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
 		line = append(line, "--fleet", m.fleet)
 	}
-	return append(line, flagApply)
+	return line
 }
 
 // asTyped is lines as a person types them, each run only where the one before

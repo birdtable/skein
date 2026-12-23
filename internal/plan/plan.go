@@ -1,6 +1,6 @@
 // Package plan is the reconcile: the roster against what runs, and the
 // actions that close the gap, each with its reason. Make is read-only and the
-// same for plan, up and up --apply, so what is applied is what was shown
+// same for up's dry run and up, so what is applied is what was shown
 // (R1). Apply does it.
 //
 // The queue is the plan's held-back starts, in order: priority, then who
@@ -110,10 +110,10 @@ type Agent struct {
 	Held       int
 	HeldUnread string
 	// Stopped is why a stop holds it down (the holds table): the plan
-	// leaves it until up --apply or start releases it. "" for no hold.
+	// leaves it until up or start releases it. "" for no hold.
 	Stopped string
 	// Releases is a hold that the command this plan is for lifts before it
-	// acts: up --apply releases every stop, so its dry run counts the agent
+	// acts: up releases every stop, so its dry run counts the agent
 	// as one to start, with Stopped as the note (#341). The watch lifts
 	// nothing, so its agents leave Releases false and are left.
 	Releases bool
@@ -371,7 +371,7 @@ type World struct {
 	// NoLedger is why the ledger could not be read. It says who a person
 	// stopped and what waits, so every start is refused (R4, R5).
 	NoLedger string
-	// LedgerLater is a dry run whose --apply starts the Engine, which keeps
+	// LedgerLater is a dry run of what starts the Engine, which keeps
 	// the ledger: each start waits to be checked once it answers, neither
 	// refused for the ledger nor passed (R1, R4).
 	LedgerLater bool
@@ -709,7 +709,7 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 			p.Actions = append(p.Actions, act)
 		case w.NoLedger != "" && act.Starts() && w.LedgerLater:
 			act.Do, act.Then, act.Code = Wait, "", ending.Code(ending.Refused)
-			act.Reason = "its start is checked once the Engine answers, which --apply starts first"
+			act.Reason = "its start is checked once the Engine answers, which this command starts first"
 			p.Actions = append(p.Actions, act)
 		case w.NoLedger != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)

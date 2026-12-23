@@ -1,6 +1,6 @@
 package cmd
 
-// fleet start --apply --watch where no login service runs the Engine, as
+// fleet start --watch where no login service runs the Engine, as
 // on Windows and FreeBSD: the fleet is handed to the Engine's list, and the Engine runs where a person starts it, skein-engine,
 // beside skein, in a terminal. Nothing starts it unasked (R1).
 
@@ -18,14 +18,14 @@ import (
 // engineLine runs the Engine in a terminal: skein-engine beside this skein.
 func engineLine() string { return EngineBeside(skeinPath()) }
 
-// handNote is what up --watch's dry run says --apply would do with the
+// handNote is what up --watch's dry run says it would do with the
 // fleet: hand it to the Engine, and write its unit where a login service
 // runs it, or name the line that runs it where none does.
 func handNote(d paths.Dirs) string {
 	if !launchdHere {
-		return "--apply hands the fleet to the Engine, which no login service runs here: " + engineLine() + " in a terminal runs it; " + configHomeLine(launchdEnv(d))
+		return "it hands the fleet to the Engine, which no login service runs here: " + engineLine() + " in a terminal runs it; " + configHomeLine(launchdEnv(d))
 	}
-	return "--apply hands the fleet to the Engine and writes its " + watchUnitName() + ": " + configHomeLine(launchdEnv(d))
+	return "it hands the fleet to the Engine and writes its " + watchUnitName() + ": " + configHomeLine(launchdEnv(d))
 }
 
 // handHere hands fl to the Engine's list where no login service runs the
@@ -40,5 +40,5 @@ func handHere(ctx context.Context, fl *crew) int {
 		return code
 	}
 	return ui.End(ui.Done(fmt.Sprintf("%s is handed to the Engine, and no login service runs the Engine on this system: %s in a terminal runs every fleet handed to it; %s takes %s back",
-		project, engineLine(), names.Expand(names.Tool+" {down} --apply"), project)))
+		project, engineLine(), names.Expand(names.Tool+" {down}"), project)))
 }

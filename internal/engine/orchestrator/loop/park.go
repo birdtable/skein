@@ -34,7 +34,7 @@ func (c *Crew) unparkable(a plan.Agent) (why string, busy bool) {
 	case c.World.NoList != "":
 		return c.Stand.ListUnread(a.Name, c.World.NoList), false
 	case o.Dead:
-		return fmt.Sprintf("%s's process has exited: there is nothing to park. %s closes its pane", a.Name, names.Expand(names.Tool+" {stop} "+a.Name+" --apply")), false
+		return fmt.Sprintf("%s's process has exited: there is nothing to park. %s closes its pane", a.Name, names.Expand(names.Tool+" {stop} "+a.Name+"")), false
 	case !o.Held && o.State.Running():
 		return c.Stand.Outside(a.Name), false
 	case !o.Held:

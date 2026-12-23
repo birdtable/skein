@@ -33,7 +33,7 @@ func TestNtfyPostsOneMessage(t *testing.T) {
 	defer srv.Close()
 	n := ntfy.Ntfy{URL: srv.URL + "/skein"}
 	d, err := n.Send(context.Background(), spec.Route{}, spec.Note{Title: "acme: builder-2\nstalled", Body: "builder-2 stalled for 22m", Priority: 9, Tags: []string{"skein", "stalled"}},
-		[]spec.Button{{Label: "park", Command: "skein agent pause builder-2 --apply"}})
+		[]spec.Button{{Label: "park", Command: "skein agent pause builder-2"}})
 	if err != nil {
 		t.Fatal(err)
 	}

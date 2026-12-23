@@ -15,7 +15,7 @@ import (
 // unread at now: its age, and how the roster's standdown_unread_after lets
 // a park close it. A request with no time on it is unread, never old.
 func UnreadWords(f *formation.Formation, name string, asked, now time.Time) string {
-	park := names.Expand(names.Tool + " {park} " + name + " --apply")
+	park := names.Expand(names.Tool + " {park} " + name + "")
 	if asked.IsZero() {
 		return "stand-down asked at a time not recorded, unread by the hook; " + park + " is refused until it is read, since its age is not known"
 	}

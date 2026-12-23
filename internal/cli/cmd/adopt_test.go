@@ -146,7 +146,7 @@ func TestAdoptRefusesWhatItCannotTell(t *testing.T) {
 		{AdoptOptions{Session: "squat", As: "builder"}, 0, "builder is in skein.toml already, and its line stays as it is"},
 		{AdoptOptions{Session: "nested", As: "nest"}, 0, "dir = " + strconv.Quote(filepath.Join(home, "agents", "nest", "sub"))},
 		{AdoptOptions{Session: "dup", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, ending.Code(ending.Usage), "dup is 2 sessions"},
-		{AdoptOptions{Session: "loose", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, 0, "skein agent import loose --as x --kind e2e --repo me/x --dir --apply"},
+		{AdoptOptions{Session: "loose", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, 0, "dry run, nothing written"},
 	} {
 		c.o.File = roster
 		out, code := capture(t, func() int { return Adopt(c.o) })
@@ -245,7 +245,7 @@ func TestAdoptBindsAnAgentTheRosterDeclares(t *testing.T) {
 		{AdoptOptions{Session: "ops", As: "hub"}, ending.Code(ending.Refused), "outside the project's home"},
 		{AdoptOptions{Session: "ops", As: "hub", Kind: "builder", Dir: true}, ending.Code(ending.Usage), "hub is in skein.toml already with --kind lead, not builder"},
 		{AdoptOptions{Session: "ops", As: "hub", Repo: "me/other", Dir: true}, ending.Code(ending.Usage), "with --repo me/tidy, not me/other"},
-		{AdoptOptions{Session: "ops", As: "hub", Kind: "lead", Repo: "me/tidy", Dir: true}, 0, "skein agent import ops --as hub --kind lead --repo me/tidy --dir --apply"},
+		{AdoptOptions{Session: "ops", As: "hub", Kind: "lead", Repo: "me/tidy", Dir: true}, 0, "dry run, nothing written"},
 	} {
 		c.o.File = roster
 		out, code := capture(t, func() int { return Adopt(c.o) })

@@ -41,8 +41,8 @@ the Go proxy, and installed on a clean CI runner, started by a tag or a person).
 - A commit message says what is true now, with a body that says why.
 - Examples and fixtures use made-up names: a project called `acme`, agents like `hub` and
   `builder-2`, a host called `box`, and `example.com`.
-- Anything that changes something on the machine shows its plan first, and does it only with
-  `--apply`.
+- A command that changes something on the machine does it when typed, and with `--dry-run` shows
+  its plan and changes nothing.
 - Never commit a secret. The commit and push tiers run gitleaks over the change.
 
 ## Reporting a problem

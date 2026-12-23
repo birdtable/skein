@@ -2,7 +2,7 @@ package cmd
 
 // remove, downsize: one agent out of the roster, after its stand-down (R3),
 // and a team left with fewer than two agents back to solo, since a team of
-// one is no team. A dry run until --apply (R1). The workspace a launcher made
+// one is no team. It shows what goes, then asks. The workspace a launcher made
 // for it is archived, its folder in skein's state is pruned as
 // an orphan's, unless it holds unsaved work, and the worktree skein
 // added for it is removed once it stood down clean and pushed (R3);
@@ -23,7 +23,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -113,7 +112,7 @@ func Remove(o RemoveOptions) int {
 	deps := pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), statusRead{dirs: d}.sessionAlive(f), declaredIn(t))
 	if con.DryRun() {
 		pruneSaid(a.Name, false)(prune.ForRemoved(ctx, a.Name, deps))
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {remove} "+a.Name+" --apply"))))
+		return dryRan("nothing written")
 	}
 	if s.Running {
 		tg.Hold = true

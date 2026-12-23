@@ -149,6 +149,8 @@ func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest
 		"agent --json --plain":                           {"--json", "--plain"},
 		"agent stop hub --dry-run --apply":               {"--dry-run", "--apply"},
 		"agent stop hub -n --apply":                      {"--dry-run", "--apply"},
+		"agent stop hub --apply=false":                   {"--dry-run", "--apply"},
+		"prune --yes --dry-run":                          {"--dry-run", "--yes"},
 		"hook claude Stop -n":                            {"--dry-run"},
 		"job heavy-test -n -- true":                      {"--dry-run"},
 		"agent --fleet acme --project zeta":              {"skein --project: now --fleet"},
@@ -180,7 +182,7 @@ func TestADryRunsLineLeavesDryRunOut(t *testing.T) { //nolint:paralleltest // bu
 	if err := c.ParseFlags(rest); err != nil {
 		t.Fatal(err)
 	}
-	if got := applyLine(c, c.Flags().Args()); got != "skein agent stop hub --fleet acme --apply" {
+	if got := typedLine(c, c.Flags().Args()); got != "skein agent stop hub --fleet acme" {
 		t.Errorf("the line is %q", got)
 	}
 }

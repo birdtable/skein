@@ -83,12 +83,12 @@ func heldTree(t *testing.T, env map[string]string) string {
 
 // Through the binary: skein job stop from an agent's session
 // refuses a neighbour's run, naming whose it is, and the run goes on; the
-// same agent's own stop ends its run at once and says which. From a
-// terminal it plans first, naming the run and stopping nothing, and with
-// --apply stops it, whoever's it is. A session id is refused as a usage error.
+// same agent's own stop ends its run and says which. From a terminal it
+// stops the run, whoever's it is. A --dry-run of either names the run and
+// stops nothing. A session id is refused as a usage error.
 //
 // What it costs when this fails: an agent ends a neighbour's gate, as the
-// 25 Oct pattern kills did, or a person's stop runs with no plan (R1).
+// 25 Oct pattern kills did, or a dry run stops a run (R1).
 func TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan(t *testing.T) {
 	t.Parallel()
 	env := heavyTestMachine(t)
@@ -102,13 +102,16 @@ func TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan(t *testing.T) {
 	}
 
 	run := holdRun(t, env, "builder-3")
-	if r := stop("builder-2", "heavy-test"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "slot 0 is acme/builder-3's") || strings.Contains(r.Out(), "stopped heavy-test") {
+	if r := stop("builder-2", "heavy-test", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "slot 0 is acme/builder-3's") || strings.Contains(r.Out(), "stopped heavy-test") {
 		t.Fatalf("builder-2 stopping builder-3's run: exit %d:\n%s", r.Code, r.Out())
 	}
 	if !held() {
 		t.Fatal("the neighbour's run was ended")
 	}
-	if r := stop("builder-3", "heavy-test"); r.Code != 0 || !strings.Contains(r.Out(), "stopped heavy-test slot 0: acme/builder-3's sh -c") {
+	if r := stop("builder-3", "heavy-test", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would stop heavy-test slot 0") || !held() {
+		t.Fatalf("builder-3's dry run: exit %d, the run held %t:\n%s", r.Code, held(), r.Out())
+	}
+	if r := stop("builder-3", "heavy-test", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "stopped heavy-test slot 0: acme/builder-3's sh -c") {
 		t.Fatalf("builder-3 stopping its own run: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run.Wait(); r.Code == 0 {
@@ -119,21 +122,21 @@ func TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan(t *testing.T) {
 	}
 
 	run = holdRun(t, env, "builder-3")
-	if r := stop(""); r.Code != 0 || !strings.Contains(r.Out(), "would stop heavy-test slot 0: acme/builder-3's") || !strings.Contains(r.Out(), "skein job stop --apply") {
+	if r := stop("", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would stop heavy-test slot 0: acme/builder-3's") {
 		t.Fatalf("a person's plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if !held() {
 		t.Fatal("the plan stopped the run")
 	}
-	if r := stop("", "heavy-test", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "stopped heavy-test slot 0: acme/builder-3's") {
-		t.Fatalf("a person's apply: exit %d:\n%s", r.Code, r.Out())
+	if r := stop("", "heavy-test"); r.Code != 0 || !strings.Contains(r.Out(), "stopped heavy-test slot 0: acme/builder-3's") {
+		t.Fatalf("a person's stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	_ = run.Wait()
 	if held() {
 		t.Error("the slot is held after a person's stop")
 	}
 
-	if r := stop("builder-2", "0f1e2d3c-4b5a-4968-8776-655443322110"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "a job is not a session") {
+	if r := stop("builder-2", "0f1e2d3c-4b5a-4968-8776-655443322110", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "a job is not a session") {
 		t.Errorf("a session id: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -149,7 +152,7 @@ func TestJobListsEachRunsAgentPidTreeAndStart(t *testing.T) {
 	env := heavyTestMachine(t)
 	run := holdRun(t, env, "builder-3")
 	defer func() {
-		_ = clitest.RunIn(t, t.TempDir(), asCaller(env, "builder-3"), "job", "stop", "heavy-test")
+		_ = clitest.RunIn(t, t.TempDir(), asCaller(env, "builder-3"), "job", "stop", "heavy-test", "--apply")
 		_ = run.Wait()
 	}()
 

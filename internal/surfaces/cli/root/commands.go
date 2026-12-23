@@ -61,7 +61,7 @@ func notBuilt(c *cobra.Command) *cobra.Command {
 // written over.
 func initCmd() *cobra.Command {
 	var o cmd.InitOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:        names.Last(names.Init) + " [<folder>]",
 		SuggestFor: []string{"install"}, // the scaffold's name for it
 		Short:      "Write a new fleet's skein.toml, or set this machine up for the one that is there",
@@ -80,8 +80,8 @@ otherwise the folder to make. {check} warns about the same folders.
 The folder is <folder>, or the one --file or --fleet names, or this one.
 
   skein {init}
-  skein {init} --name tidy --repo me/tidy --apply
-  skein {init} ~/fleets/acme --apply`),
+  skein {init} --name tidy --repo me/tidy
+  skein {init} ~/fleets/acme`),
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			roster, there, err := initAt(c, a)
@@ -97,7 +97,7 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 				return exitErr(cmd.Setup(cmd.SetupOptions{File: roster}))
 			}
 			o.Dir = filepath.Dir(roster)
-			if cmd.Console().DryRun() && cmd.CanAsk() {
+			if cmd.CanAsk() {
 				set, ok := cmd.AskInit(initAsker(), o, c.Flags().Changed)
 				if !ok {
 					return nil
@@ -108,7 +108,7 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 			}
 			return exitErr(cmd.Init(o))
 		},
-	}, "Do it (default: say what would be written)")
+	})
 	c.Flags().StringVar(&o.Project, "name", "", "The new fleet's name (default: its folder's)")
 	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name the builder works in (default: me/<name>)")
 	c.Flags().StringVar(&o.Pin, "pin", cmd.InitPin, "The skein version the fleet pins")
@@ -145,7 +145,7 @@ func initAt(c *cobra.Command, a []string) (roster string, there bool, err error)
 
 func addCmd() *cobra.Command {
 	var o cmd.AddOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Add) + " <name> --kind <kind>",
 		Short: "Add an agent to the roster: one line in skein.toml, and its kind's file if it has none",
 		Long: names.Expand(`Adds a line under [agents] in skein.toml. A kind the project has no
@@ -154,13 +154,13 @@ e2e, lead, reviewer) or a blank template. It starts nothing: skein {start} or
 skein {up} does.
 
   skein {add} e2e --kind e2e
-  skein {add} builder-2 --kind builder --team core --apply`),
+  skein {add} builder-2 --kind builder --team core`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Name = file(c), a[0]
 			return withDirs(func(d paths.Dirs) int { return cmd.Add(d, o) })
 		},
-	}, "Write it (default: say what would be written)")
+	})
 	c.Flags().StringVar(&o.Kind, "kind", "", "Its kind: a kinds/<kind>.toml, or one of skein's starters")
 	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name it works in (default: the first agent's)")
 	c.Flags().StringVar(&o.Team, "team", "", "The team it joins (default: none)")
@@ -176,24 +176,24 @@ skein {up} does.
 
 func promoteCmd() *cobra.Command {
 	var o cmd.TeamOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
 		Use:   names.Last(names.Promote) + " <team>",
 		Short: "Make the agents on no team a team, under a new lead",
 		Long: names.Expand(`Promotes a small project: writes [teams.<team>] in skein.toml, adds a lead of
 skein's starter kind lead, and puts every agent on no team on the team, under
 the lead. Each keeps its name, its worktree and its session, and its config
 hash: team and reports_to are not in it, so the move restarts nothing. A new --cap changes
-every agent's config, and --apply then restarts each running one, after its
+every agent's config, and it then restarts each running one, after its
 stand-down, on the session it had. skein {add} --team grows the team after.
 
   skein {team} core
-  skein {team} core --lead shop-lead --cap 3 --apply`),
+  skein {team} core --lead shop-lead --cap 3`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Team = file(c), a[0]
 			return exitErr(cmd.Team(o))
 		},
-	}, "Write it (default: say what would be written)")
+	})
 	c.Flags().StringVar(&o.Lead, "lead", "lead", "The new lead's name")
 	c.Flags().Float64Var(&o.Share, "share", 1.0, "The team's share of the cap, above 0 and at most 1")
 	c.Flags().IntVar(&o.Cap, "cap", 0, "The project's new cap (default: as it is)")
@@ -202,7 +202,7 @@ stand-down, on the session it had. skein {add} --team grows the team after.
 
 func adoptCmd() *cobra.Command {
 	var o cmd.AdoptOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
 		Use:   names.Last(names.Adopt) + " <session-id|name> --as <agent>",
 		Short: "Bring a Claude session skein did not start into the roster, its conversation kept",
 		Long: names.Expand(`Finds the session in claude agents --json, in every config home, by its id,
@@ -219,13 +219,13 @@ ended: it is found by its full id in the transcripts of every config home
 next start resumes that file by its path, from the agent's own folder.
 
   skein {adopt} poc --as builder
-  skein {adopt} 6f1c2a9e-... --as web --kind builder --dir --apply`),
+  skein {adopt} 6f1c2a9e-... --as web --kind builder --dir`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Session = file(c), a[0]
 			return exitErr(cmd.Adopt(o))
 		},
-	}, "Write it (default: say what would be written)")
+	})
 	c.Flags().StringVar(&o.As, "as", "", "The agent it becomes")
 	c.Flags().StringVar(&o.Kind, "kind", "", "Its kind: a kinds/<kind>.toml, or one of skein's starters (default: builder, or the kind its line has)")
 	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name it works in (default: the first agent's)")
@@ -238,7 +238,7 @@ next start resumes that file by its path, from the agent's own folder.
 }
 
 func removeCmd() *cobra.Command {
-	return withApply(&cobra.Command{
+	return asks(&cobra.Command{
 		Use:   names.Last(names.Remove) + " <agent>",
 		Short: "Take an agent out of the roster, after it stands down",
 		Long: names.Expand(`Stands the agent down first if it runs, and refuses while it has work that is
@@ -247,20 +247,22 @@ skein.toml. A team left with fewer than two agents is a team no more: its
 table goes, and the one who stays is solo. Its folder in skein's state (its
 binding, scratch and inbox) goes as {prune} takes an orphan's, unless it holds
 work no remote has. Its worktree and its agents/<name>.* stay where they are.
+It shows all that, then asks; with no terminal and no --yes it exits 2.
 
-  skein {remove} e2e
-  skein {remove} e2e --apply`),
+  skein {remove} e2e --dry-run
+  skein {remove} e2e`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			return exitErr(cmd.Remove(cmd.RemoveOptions{File: file(c), Name: a[0]}))
 		},
-	}, "Do it (default: say what would happen)")
+	}, "Take it out without asking", func(a []string) cmd.Question {
+		return cmd.Question{Ask: "take " + a[0] + " out of the roster", Noun: "a removal"}
+	})
 }
 
 func pruneCmd() *cobra.Command {
 	var o cmd.PruneOptions
-	var yes bool
-	c := withApply(&cobra.Command{
+	return asks(&cobra.Command{
 		Use:   names.Prune,
 		Short: "Delete the agents' old scratch and the folders no roster names",
 		Long: names.Expand(`Lists what of the project's agents' folders in skein's state may go: an
@@ -279,13 +281,11 @@ with no terminal and no --yes it exits 2. An agent's is refused.
 			o.File = file(c)
 			return exitErr(cmd.Prune(o))
 		},
-	}, "Delete it, as --yes does")
-	answers(c, &yes, &o.Preview, "Delete it without asking")
-	return c
+	}, "Delete it without asking", func([]string) cmd.Question { return cmd.Question{Ask: "delete what is listed", Noun: "a prune"} })
 }
 
 func renameCmd() *cobra.Command {
-	return withApply(&cobra.Command{
+	return acts(&cobra.Command{
 		Use:   names.Last(names.Rename) + " <agent> <new-name>",
 		Short: "Call an agent something else, after it stands down",
 		Long: names.Expand(`Refuses while the agent runs or has work that is not committed and pushed
@@ -294,18 +294,18 @@ it, its agents/<name>.* files, its state folder with its session, and its
 worktree (git worktree move). Its branch stays, and so do the branches of its
 open pull requests; new work is on skein/<new-name>.
 
-  skein {rename} builder-2 fixer-1
-  skein {rename} builder-2 fixer-1 --apply`),
+  skein {rename} builder-2 fixer-1 --dry-run
+  skein {rename} builder-2 fixer-1`),
 		Args: cobra.ExactArgs(2),
 		RunE: func(c *cobra.Command, a []string) error {
 			return exitErr(cmd.Rename(cmd.RenameOptions{File: file(c), Old: a[0], New: a[1]}))
 		},
-	}, "Do it (default: say what would happen)")
+	})
 }
 
 func upCmd() *cobra.Command {
 	var o cmd.PlanOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:        names.Last(names.Up),
 		SuggestFor: []string{"apply"}, // the scaffold's name for it
 		Short:      "Make what runs match the roster, inside the checks on a start",
@@ -320,16 +320,15 @@ any other there idle past its park_after (default 3m), one park a waiter until
 it lands: closed with no stand-down, its worktree
 and conversation kept, until {start} or a note resumes it ({park}). A top agent,
 a lead with an agent running or queued under it, and an adopted agent are never
-parked nor stood down idle. {up} --apply leaves it asleep; {start}, or a note sent to it, wakes it. {stop} stands an agent down by hand. Every
+parked nor stood down idle. {up} leaves it asleep; {start}, or a note sent to it, wakes it. {stop} stands an agent down by hand. Every
 start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory and the account first (R4), in the queue's order: a crashed
 agent's restart, then priority, then who queued first, then the roster's.
 While claude's session list can't be read, nothing starts and it ends failed (exit 1);
---watch waits for a round that reads it. Without --apply it is the
-plan: each difference between the roster and what runs, with the action that
-closes it and the rule behind it, each start with the config home and account
-it runs on. With --dry-run it is the plan alone, and ends failed (exit 1) when
-something differs. With --watch
+--watch waits for a round that reads it. With --dry-run it is the plan alone:
+each difference between the roster and what runs, with the action that closes
+it and the rule behind it, each start with the config home and account it runs
+on. With --watch
 it plans and applies again whenever room may have freed or skein.toml
 changed, reading the file again each round. The Engine runs one worker per
 fleet, and a command that needs the fleet's turn while a round holds it ends
@@ -354,32 +353,31 @@ goes to watch.crash.log beside it. Run again, it hands the
 fleet over again when its file or settings changed, and leaves the rest
 alone (installing a new skein is then a person's {engine} restart). A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
-{down} --apply stands every agent down and takes the fleet off the Engine.
+{down} stands every agent down and takes the fleet off the Engine.
 
-An agent {stop} held down is left down, by the watch too. {up} --apply, without
+An agent {stop} held down is left down, by the watch too. {up}, without
 --watch, releases every hold first and starts them; the watch never releases
 one, since the Engine runs it again on its own.
 
   skein {up} --dry-run
     would start      builder-2  declared, not running  · home work (account-1)
-  skein {up} --apply
-  skein {up} --apply --watch`),
+  skein {up}
+  skein {up} --watch`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
 			if is(c, flagDryRun) && !o.Watch && !o.PastLimit && o.Account == "" {
-				// asked for as a preview it is the plan alone, which fails
-				// where something differs, for a script to read
+				// asked for as a preview it is the plan alone
 				return withDirs(func(d paths.Dirs) int { return cmd.Plan(d, o) })
 			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Up(d, o) })
 		},
-	}, "Do it (default: show the plan)")
+	})
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or with --apply what came of each agent")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or, where it acts, what came of each agent")
 	return c
 }
 
@@ -467,32 +465,32 @@ const pastLimitHelp = "Start though the account is at its limit reserve (a perso
 
 func startCmd() *cobra.Command {
 	var o cmd.StartOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
 		Use:   names.Last(names.Start) + " <name>",
 		Short: "Start one declared agent, inside the checks on a start",
 		Long: names.Expand(`Starts the agent the roster declares under that name, through the project's
 launcher, with Remote Control on unless the roster says otherwise.
 
   skein {start} builder
-  skein {start} reviewer --apply
-  skein {start} --fleet acme --apply -- builder`),
+  skein {start} reviewer
+  skein {start} --fleet acme -- builder`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Name = file(c), a[0]
 			return exitErr(cmd.Start(o))
 		},
-	}, "Start it (default: say what would start)")
+	})
 	c.Flags().StringVar(&o.Branch, "branch", "", "Check its worktree out on this branch (not built)")
 	c.Flags().BoolVar(&o.Fresh, "fresh", false, "Start a new session though its conversation could be resumed")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or with --apply what came of each agent")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form, or, where it acts, what came of each agent")
 	return c
 }
 
 func runCmd() *cobra.Command {
 	var o cmd.RunOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Run) + " <kind> [task]",
 		Short: "Start a throwaway agent of a declared kind, reporting to whoever ran it",
 		Long: names.Expand(`Starts an instance of a kind in kinds/<kind>.toml, named <kind>-<4 hex>, told its task, to report
@@ -502,8 +500,8 @@ max and the parent's team. Refused at once when there is no room, or with
 With --wait, a start the Engine took and has not answered by the end of the wait
 and 30s more ends not ready, exit 4.
 
-  skein {run} scout "list every caller of parseRoster" --apply
-  skein {run} scout "list every caller of parseRoster" --wait 30m --apply`),
+  skein {run} scout "list every caller of parseRoster"
+  skein {run} scout "list every caller of parseRoster" --wait 30m`),
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Kind = file(c), a[0]
@@ -512,7 +510,7 @@ and 30s more ends not ready, exit 4.
 			}
 			return exitErr(cmd.Run(c.Context(), o))
 		},
-	}, "Start it (default: say what would start)")
+	})
 	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built)")
 	c.Flags().DurationVar(&o.Wait, "wait", 0, "Queue it for up to this long when there is no room (default: refuse at once)")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
@@ -522,7 +520,7 @@ and 30s more ends not ready, exit 4.
 
 func stopCmd() *cobra.Command {
 	var o cmd.StopOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Stop) + " [<name>...]",
 		Short: "Stand an agent, several or a team down, refusing unsaved work",
 		Long: names.Expand(`Asks the session to stand down through its runtime, waits until it is settled,
@@ -546,16 +544,16 @@ NAME does, the agents that report to a lead before the lead. It ends on one
 summary: who stood down clean, who was refused and what each left unsaved, who
 was not running. Exit 5 when any was refused. {down} stands the whole fleet down.
 
-Before it asks, --apply holds each agent it names down (a row of the
+Before it asks, it holds each agent it names down (a row of the
 fleet's database): the plan leaves a held agent, so no round of the Engine's
-starts it again. The next {up} --apply releases every hold, and
-{start} NAME --apply releases its one.
+starts it again. The next {up} releases every hold, and
+{start} NAME releases its one.
 
+  skein {stop} builder --dry-run
   skein {stop} builder
-  skein {stop} builder --apply
-  skein {stop} builder tester --apply
-  skein {stop} --fleet acme --apply -- builder
-  skein {stop} --team core --apply --wait 20m`),
+  skein {stop} builder tester
+  skein {stop} --fleet acme -- builder
+  skein {stop} --team core --wait 20m`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File = file(c)
@@ -567,7 +565,7 @@ starts it again. The next {up} --apply releases every hold, and
 			}
 			return exitErr(cmd.Stop(o))
 		},
-	}, "Stand it down (default: say what would happen)")
+	})
 	c.Flags().DurationVar(&o.Wait, "wait", cmd.DefaultStopWait, "How long to wait for it to save its work and settle")
 	c.Flags().StringVar(&o.Team, "team", "", "Every running agent of this team, leaves first")
 	return c
@@ -575,7 +573,7 @@ starts it again. The next {up} --apply releases every hold, and
 
 func parkCmd() *cobra.Command {
 	var o cmd.ParkOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Park) + " <name>",
 		Short: "Close an idle agent at its prompt, to resume it later",
 		Long: names.Expand(`Puts an agent away in seconds, where {stop} takes minutes. An agent idle at
@@ -583,7 +581,7 @@ its prompt is closed through its launcher with no stand-down: no NOW line, no
 commit, no push, so none of the repo's gates run. Its worktree is left exactly
 as it is, and its conversation is kept. Its place under the cap and its memory are free.
 
-A parked agent stays down: {up} --apply leaves it. {start} NAME --apply resumes
+A parked agent stays down: {up} leaves it. {start} NAME resumes
 its conversation, and so does a note sent to it ({send}). A session that is
 working, mid tool call, waiting on a person, or whose state could not be read
 is refused, exit 5, and left running. {stop} is still the way to put away an
@@ -594,16 +592,16 @@ command, as {stop}'s does, for the fleet's turn, for reading what runs and for t
 Engine's answer. Where the Engine took the park and has not answered by then, it
 says so, and its worker goes on and parks the agent once it is idle at its prompt.
 
+  skein {park} builder-2 --dry-run
   skein {park} builder-2
-  skein {park} builder-2 --apply
-  skein {park} builder-2 --apply --wait 3m
-  skein {park} --fleet acme --apply -- builder-2`),
+  skein {park} builder-2 --wait 3m
+  skein {park} --fleet acme -- builder-2`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Name = file(c), a[0]
 			return exitErr(cmd.Park(c.Context(), o))
 		},
-	}, "Park it (default: say what would happen)")
+	})
 	c.Flags().DurationVar(&o.Wait, "wait", 0, "How long to wait for the fleet's turn, for what runs to be read and for the Engine's answer (default 20s)")
 	return c
 }
@@ -614,11 +612,11 @@ func logCmd() *cobra.Command {
 		Short: "Write to your team's run log",
 		Long: names.Expand(`Writes to your team's run log, through the fleet's worker under the Engine.
 
-  skein {log} now "<what you are doing>" --apply`),
+  skein {log} now "<what you are doing>"`),
 		Args: cobra.NoArgs,
 	}
 	var lineFile string
-	now := withApply(&cobra.Command{
+	now := acts(&cobra.Command{
 		Use:   names.Now + " <text>",
 		Short: "Write your NOW line in your team's run log",
 		Long: names.Expand(`Writes one line, NOW (<you>): <HH:MM>Z <text>, as the last line of today's
@@ -631,7 +629,7 @@ does a forge or a branch rule that refuses the write, naming it. A line no
 worker takes is held on this machine: it says so and why, exits 0, and the
 fleet's next worker writes it, so don't send it again.
 
-Without --apply it says the line and the file and writes nothing.
+With --dry-run it says the line and the file and writes nothing.
 
 A line that holds what looks like a secret is refused. --body-file (- for
 stdin) takes the line from a file, for words about a command: a harness's
@@ -640,8 +638,8 @@ command is refused there. It runs nothing and is no way to run one. The
 line's text is then not said back, and the same limits hold.
 
   skein {log} now "picked up the stand-down fix; PR next"
-  skein {log} now "proved tree 3f2a9c1" --apply
-  skein {log} now --body-file line.txt --apply`),
+  skein {log} now "proved tree 3f2a9c1"
+  skein {log} now --body-file line.txt`),
 		Args: func(c *cobra.Command, a []string) error {
 			if lineFile != "" {
 				return cobra.NoArgs(c, a)
@@ -651,7 +649,7 @@ line's text is then not said back, and the same limits hold.
 		RunE: func(c *cobra.Command, a []string) error {
 			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " "), BodyFile: lineFile}))
 		},
-	}, "Write it (default: say what would be written)")
+	})
 	now.Flags().StringVar(&lineFile, "body-file", "", "The line from this file, - for stdin, so its words are not in the command")
 	c.AddCommand(now)
 	return c
@@ -659,23 +657,23 @@ line's text is then not said back, and the same limits hold.
 
 func warmCmd() *cobra.Command {
 	var again bool
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Warm,
 		Short: "Run this worktree's setup step where it is due",
 		Long: names.Expand(`A repo's setup step (skein.toml, [repos."owner/name".setup]) is a
 command run in a worktree under a job: in a worktree it has never run in,
 and, where it says so, when files it names change. {warm} reads whether it is
-due here, and why; with --apply it runs it and records the run.
+due here and why, runs it and records the run; with --dry-run it only says so.
 
+  skein {warm} --dry-run
   skein {warm}
-  skein {warm} --apply
-  skein {warm} --again --apply`),
+  skein {warm} --again`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			f := file(c)
 			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
 		},
-	}, "Make them (default: say what would happen)")
+	})
 	c.Flags().BoolVar(&again, "again", false, "Run the step whether it is due or not")
 	return c
 }
@@ -824,20 +822,20 @@ each run with waited_s and ran_s.
 // jobStopCmd is skein job stop: an agent ends its own run, and a
 // person any run, the plan first.
 func jobStopCmd() *cobra.Command {
-	return withApply(&cobra.Command{
+	return acts(&cobra.Command{
 		Use:   names.JobStop + " [<name>]",
-		Short: "Stop a heavy job's run: an agent its own, a person any, with --apply",
-		Long: names.Expand(`From an agent's session it stops that agent's own runs of the job, or of every
-job with no name, at once, and says which; another agent's run is refused,
-naming whose it is. From a terminal it lists the runs it would stop, and
---apply stops them, whoever's they are. A run is found by the slot it holds
+		Short: "Stop a heavy job's run: an agent its own, a person any",
+		Long: names.Expand(`Stops the runs of the job, or of every job with no name, and says which: from
+an agent's session that agent's own, another's refused, naming whose it is,
+and from a terminal whoever's they are. --dry-run lists what it would stop.
+A run is found by the slot it holds
 and ended by the process tree skein job made for it, never by a pid or a
 pattern.
 A job is not a session: a session id is refused.
 
   skein {job} stop
-  skein {job} stop heavy-test
-  skein {job} stop heavy-test --apply`),
+  skein {job} stop heavy-test --dry-run
+  skein {job} stop heavy-test`),
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, a []string) error {
 			name := ""
@@ -846,7 +844,7 @@ A job is not a session: a session id is refused.
 			}
 			return withDirs(func(d paths.Dirs) int { return cmd.JobStop(d, name, !cmd.Console().DryRun()) })
 		},
-	}, "Stop the runs the plan names")
+	})
 }
 
 func openCmd() *cobra.Command {
@@ -873,14 +871,14 @@ among them.
 func sendCmd() *cobra.Command {
 	var body, ticket, withdraw, decides, opinion string
 	var held bool
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Send) + " <name> [<text>]",
 		Short: "Send a note to an agent, waking it if it sleeps, or deliver the ones held for it",
 		Long: names.Expand(`Posts the note to the agent's inbox, from whoever runs it, and delivers it:
 through the hook of an agent that runs, or as the first
 prompt of one started or resumed for it, inside the checks on a start. A session
 that is not running cannot be sent a message any other way. A stop holds an
-agent down: the note waits until it starts. A running skein {up} --apply --watch
+agent down: the note waits until it starts. A running skein {up} --watch
 wakes an on-demand agent for a note too.
 
 send waits for the fleet's turn no longer than the roster's [send] wait (30s
@@ -900,31 +898,31 @@ goes in a file, sent with --body-file (- for stdin): skein keeps it beside
 the agent's inbox and sends a note of its first line and where the rest is.
 
   skein {send} builder-2 "ticket 41 is yours: the PR, its test, then tell me"
-  skein {send} builder-2 "ticket 41 is yours" --apply
-  skein {send} designer --body-file brief.md --apply
+  skein {send} builder-2 "ticket 41 is yours"
+  skein {send} designer --body-file brief.md
 
 A note about a ticket (its url in the text, or --ticket) is dropped, unread and
 with its sender told, once that ticket closes or moves to another milestone, and
 one held past the roster's held_note_ttl (12h unless it says) is dropped too. A
 newer note from the same sender about the same ticket replaces a held one.
 
---held posts nothing. Without --apply it lists the notes held for the agent that
-you may take back, each with its id. With it, every note held for the agent is delivered, oldest first: an agent that
+--held posts nothing. With --dry-run it lists the notes held for the agent that
+you may take back, each with its id. Without, every note held for the agent is delivered, oldest first: an agent that
 runs has its hook nudged, and one that does not is started, or resumed where it
 has a conversation, with them as its first prompt, inside the checks on a start,
 and queued when there is no room. A stop holds an agent down: the notes wait
-until {start} or {up} --apply. The sender takes a held note back with --withdraw.
+until {start} or {up}. The sender takes a held note back with --withdraw.
 
-  skein {send} builder-2 "ticket 41 is yours" --ticket owner/repo#41 --apply
+  skein {send} builder-2 "ticket 41 is yours" --ticket owner/repo#41
+  skein {send} builder-2 --held --dry-run
   skein {send} builder-2 --held
-  skein {send} builder-2 --held --apply
-  skein {send} builder-2 --withdraw send-1a2b3c4d --apply
+  skein {send} builder-2 --withdraw send-1a2b3c4d
 
 While the phase is unattended, a question that climbs to a person goes to the
 agent's lead instead, with the line that answers it: the answer is the note, and
 --decides keeps it as the question's decision, which the morning report lists.
 
-  skein {send} builder-2 "take the second" --decides "builder-2|ask|2026-12-08T03:00:00Z" --apply`),
+  skein {send} builder-2 "take the second" --decides "builder-2|ask|2026-12-08T03:00:00Z"`),
 		Args: func(c *cobra.Command, a []string) error {
 			if held && (body != "" || withdraw != "") {
 				return errors.New("--held delivers the notes that wait and sends none of its own: leave the other flag out")
@@ -941,26 +939,26 @@ agent's lead instead, with the line that answers it: the answer is the note, and
 			}
 			return exitErr(cmd.Send(o))
 		},
-	}, "Post it and wake the agent (default: say what would happen)")
+	})
 	c.Flags().StringVar(&body, "body-file", "", "Send a long note from this file, - for stdin: kept beside the inbox, with a pointer note sent")
 	c.Flags().StringVar(&ticket, "ticket", "", "The ticket the note is about, its url or owner/repo#N: the note is dropped when it closes or moves (default: the first url in the text)")
 	c.Flags().StringVar(&withdraw, "withdraw", "", "Take back the held note with this id, one you sent")
-	c.Flags().BoolVar(&held, "held", false, "Deliver the notes held for the agent, waking it if it sleeps; without --apply, list the ones you may withdraw")
+	c.Flags().BoolVar(&held, "held", false, "Deliver the notes held for the agent, waking it if it sleeps; with --dry-run, list the ones you may withdraw")
 	c.Flags().StringVar(&decides, "decides", "", "The question the note answers, the key its note named: kept as that question's decision")
 	c.Flags().StringVar(&opinion, "opinion", "", "With --decides, the agent whose opinion the answer took")
 	return c
 }
 
 func assignCmd() *cobra.Command {
-	return stub(withApply(&cobra.Command{
+	return stub(acts(&cobra.Command{
 		Use:    names.Assign + " <name> <ticket>",
 		Hidden: true,
 		Short:  "Record what an agent is assigned, in its team's run log",
 		Long: names.Expand(`Written by a lead or the hub, with who gave it and when. The view reads it.
 
-  skein {assign} builder-2 41 --apply`),
+  skein {assign} builder-2 41`),
 		Args: cobra.ExactArgs(2),
-	}, "Record it (default: say what would be written)"))
+	}))
 }
 
 func reportCmd() *cobra.Command {
@@ -1030,20 +1028,20 @@ func confineCmd() *cobra.Command {
 // newBackup is backup, and where its --json is kept, for data backup's.
 func newBackup() (*cobra.Command, *bool) {
 	var o cmd.BackupOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Backup),
 		Short: "Back up the Engine's databases into a folder",
 		Long: names.Expand(`The Engine writes its machine's database and each owned fleet's, one file
 each, while agents run. The folder is --to, or [backup] to in machine.toml, and
 the newest --keep of each database stay there ([backup] keep, 7 unless set).
 
-  skein {backup} --to ~/backups
-  skein {backup} --to ~/backups --apply`),
+  skein {backup} --to ~/backups --dry-run
+  skein {backup} --to ~/backups`),
 		Args: cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
 			return withDirs(func(d paths.Dirs) int { return cmd.Backup(run.Context(), d, o) })
 		},
-	}, "Write them (default: say what would be written)")
+	})
 	c.Flags().StringVar(&o.To, "to", "", "The folder to write them into")
 	c.Flags().IntVar(&o.Keep, "keep", 0, "How many backups of each database to keep")
 	return c, &o.JSON
@@ -1059,16 +1057,16 @@ func runWithDirs(set func(*cobra.Command), do func(*cobra.Command, paths.Dirs) i
 }
 
 // engineVerb is one of a person's `skein engine` commands that acts on the
-// Engine's program: a dry run, asking ask at a terminal, without --apply.
-func engineVerb(path, short, ask string, run func(context.Context, paths.Dirs) int) *cobra.Command {
-	return withApply(&cobra.Command{
+// Engine's program.
+func engineVerb(path, short string, run func(context.Context, paths.Dirs) int) *cobra.Command {
+	return acts(&cobra.Command{
 		Use:   names.Last(path),
 		Short: short,
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return withDirs(func(d paths.Dirs) int { return run(c.Context(), d) })
 		},
-	}, ask)
+	})
 }
 
 // engineCmd is the Engine, one per user on the machine; a person needs it
@@ -1093,18 +1091,18 @@ func engineCmd() *cobra.Command {
 	}
 	status.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
 	c.AddCommand(status)
-	enable := engineVerb(names.EngineEnable, "Start the Engine at login; it neither starts nor stops it now", "Turn start at login on", cmd.EngineEnable)
+	enable := engineVerb(names.EngineEnable, "Start the Engine at login; it neither starts nor stops it now", cmd.EngineEnable)
 	c.AddCommand(enable)
-	disable := engineVerb(names.EngineDisable, "Do not start the Engine at login; it neither starts nor stops it now", "Turn start at login off", cmd.EngineDisable)
+	disable := engineVerb(names.EngineDisable, "Do not start the Engine at login; it neither starts nor stops it now", cmd.EngineDisable)
 	c.AddCommand(disable)
-	c.AddCommand(engineVerb(names.EngineStart, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
+	c.AddCommand(engineVerb(names.EngineStart, "Start the Engine through the service manager, and list the fleets it resumes", cmd.EngineStart))
 	var o cmd.EngineStopOptions
-	stop := engineVerb(names.EngineStop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, o) })
+	stop := engineVerb(names.EngineStop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, o) })
 	stop.Flags().BoolVar(&o.Park, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
 	stop.Flags().BoolVar(&o.WithAgents, "with-agents", false, "Stand every running agent down first, after the word stop is typed")
 	stop.Flags().BoolVar(&o.Yes, "yes", false, "With --with-agents, answer that question in advance")
 	c.AddCommand(stop)
-	c.AddCommand(engineVerb(names.EngineRestart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
+	c.AddCommand(engineVerb(names.EngineRestart, "Stop the Engine and start it again", cmd.EngineRestart))
 	var follow bool
 	logs := &cobra.Command{
 		Use:     names.Last(names.EngineLogs),
