@@ -117,7 +117,7 @@ func allFlagRows() []flagRow {
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are
 // held once, for the root, not owed again by each command.
-var rootFlags = []string{"--file", "--fleet", "--dry-run", "--quiet", "--plain", "--no-color", "--no-input", "--debug", "--version"} //nolint:gochecknoglobals // a fixed list the tests read
+var rootFlags = []string{"--file", "--fleet", "--dry-run", "--quiet", "--plain", "--no-color", "--no-input", "--yes", "--debug", "--version"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // heldBy names, for a first-half command's flag no flagRow names, the test that holds it: an
 // ordinary test whose body runs the command with the flag, or a helper of its rows that a Test
@@ -138,7 +138,7 @@ var heldBy = map[string]map[string]string{
 	"agent pause": {"--apply": "TestASupersetFleetStartsAndStops"},
 	"fleet stop":  {"--apply": "stopAllLeavesFirst", "--wait": "stopAllLeavesFirst"},
 	"agent stop":  {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
-	"prune":       {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply", "--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply", "--yes": "TestPruneDeletesAnOrphanOnlyOnApply"},
+	"prune":       {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply"},
 	"data":        {"--json": "TestABackupIsRestoredByTheCommands"},
 	"warm":        {"--apply": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply", "--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
 	"agent send":  {"--held": "TestANoteSentToASleepingAgentWakesIt", "--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
@@ -281,7 +281,7 @@ func unheldFlags(t *testing.T, rows []flagRow, held map[string]map[string]string
 // shrinks. And a pending command that gains a row is told to leave the pending list.
 //
 // What it costs when this fails: a flag a refactor moves keeps its help line and loses what it
-// did, and nothing reds, as fleet start --watch-binary and agent send --body-file were held only by their help.
+// did, and nothing reds, as agent send --body-file was held only by their help.
 func TestEveryFirstHalfFlagIsHeld(t *testing.T) {
 	t.Parallel()
 	unheld, wrong := unheldFlags(t, allFlagRows(), heldBy, knownUnheld)

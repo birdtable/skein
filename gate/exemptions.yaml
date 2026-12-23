@@ -67,13 +67,6 @@ exemptions:
     exit: internal/jobs/stopcmd_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-surfaces-cli-root-ask-test
-    rule: arch.ports.24
-    path: internal/surfaces/cli/root/ask_test.go
-    reason: "names an operating system; retired when the platform library runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in"
-    exit: internal/surfaces/cli/root/ask_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-surfaces-cli-ui-nextstep-test
     rule: arch.ports.24
     path: internal/surfaces/cli/ui/nextstep_test.go

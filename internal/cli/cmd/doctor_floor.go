@@ -24,7 +24,7 @@ func rosterFloor(d paths.Dirs, file string) *DoctorFloor {
 // writesFloor is machine.toml's [floor] write; unread is no.
 func writesFloor(d paths.Dirs) bool { mc, _ := machineConfig(d); return mc.WritesFloor() } //nolint:errcheck // unread is no
 
-// floorSteps is setup's floor (operator, 6 Dec): written under --apply where
+// floorSteps is setup's floor (operator, 6 Dec): written where
 // [floor] write says so, a change in a dry run, and without the key what
 // skein would write and where. A folder skein may not write is a person's.
 func floorSteps(f *DoctorFloor) []string {
@@ -64,7 +64,7 @@ func printFloor(f *DoctorFloor) {
 	if f == nil {
 		return
 	}
-	con.Log("%s %s", con.Column("floor", 14), con.Note(f.Where(names.Expand(names.Tool+" {init} --apply"))))
+	con.Log("%s %s", con.Column("floor", 14), con.Note(f.Where(names.Expand(names.Tool+" {init}"))))
 	if len(f.Bypass) > 0 {
 		con.Info("%s", con.Note("bypassPermissions stays allowed: "+strings.Join(f.Bypass, ", ")+" runs in it"))
 	}

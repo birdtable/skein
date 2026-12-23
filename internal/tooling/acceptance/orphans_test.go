@@ -75,10 +75,10 @@ func sparedOut(t *testing.T, roster string) {
 func TestRemoveArchivesTheRemovedAgentsWorkspace(t *testing.T) {
 	t.Parallel()
 	_, _, run, ss, spare := twoInSuperset(t)
-	if r := run("agent", "remove", "spare"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
+	if r := run("agent", "remove", "spare", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
 		t.Fatalf("dry: exit %d:\n%s\n%s", r.Code, r.Out(), ss())
 	}
-	if r := run("agent", "remove", "spare", "--apply"); r.Code != 0 {
+	if r := run("agent", "remove", "spare", "--yes"); r.Code != 0 {
 		t.Fatalf("apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := ss()
@@ -104,7 +104,7 @@ func TestSetupArchivesAnOrphanDoctorNames(t *testing.T) {
 		!strings.Contains(r.Out(), "superset clone: builder") || !strings.Contains(r.Out(), "about 2 to 3 git launches a minute idle") {
 		t.Fatalf("doctor: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "init"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
+	if r := run("fleet", "init", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would archive    tidy-spare") || strings.Contains(ss(), "workspaces archive") {
 		t.Fatalf("dry: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
@@ -147,7 +147,7 @@ func TestSetupNamesAKeptWorkspaceAsKept(t *testing.T) {
 	if out, err := byHand.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	if r := run("fleet", "init"); !strings.Contains(r.Out(), "kept tidy-stray: it carries skein's tag, but skein did not make it, so it is left for a person") {
+	if r := run("fleet", "init", "--dry-run"); !strings.Contains(r.Out(), "kept tidy-stray: it carries skein's tag, but skein did not make it, so it is left for a person") {
 		t.Errorf("exit %d:\n%s", r.Code, r.Out())
 	}
 }

@@ -90,9 +90,6 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 				strings.Index(out, "park       builder") > strings.Index(out, "stop       the Engine")) {
 				t.Errorf("not one line per park above the stop:\n%s", out)
 			}
-			if c.dry && c.code == 0 && !strings.Contains(out, "skein engine stop --park-first --apply") {
-				t.Errorf("the dry run's line does not park first:\n%s", out)
-			}
 		})
 	}
 }

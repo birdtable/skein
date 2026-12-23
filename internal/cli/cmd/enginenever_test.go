@@ -17,7 +17,7 @@ type unreadUnit struct{ *fakeEngineUnit }
 func (unreadUnit) UnitProgram(string) (string, error) { return "", errors.New("no such file") }
 
 // The commands that stand alone or read the present never start a stopped
-// Engine, though a person types them with --apply; and doctor says it is not
+// Engine, though a person types them; and doctor says it is not
 // running, what it could not read for it, and the line that starts it.
 //
 // What it costs when this fails: a look at the machine leaves a program
@@ -34,7 +34,7 @@ func TestACommandThatNeedsNoEngineNeverStartsIt(t *testing.T) { // serial: it sw
 		run        func() int
 	}{
 		{"version", "skein", func() int { return Version("v0.0.0", "abc", false) }},
-		{"doctor", "the Engine is not running, so its records, the databases' sizes and the fleets it keeps are not read. Start it: skein engine start", func() int { return Doctor(DoctorOptions{File: p.file}) }},
+		{"doctor", "the Engine is not running, so its records, the databases' sizes and the fleets it looks after are not read. Start it: skein engine start", func() int { return Doctor(DoctorOptions{File: p.file}) }},
 		{"engine", "The Engine isn't running", func() int { return EngineLookRun(t.Context(), d, false) }},
 		{"engine stop", "the Engine is not running", func() int { return EngineStop(t.Context(), d, EngineStopOptions{}) }},
 		{"job", "", func() int { return Job(d, JobOptions{}) }},

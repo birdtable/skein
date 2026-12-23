@@ -36,8 +36,8 @@ type Crew struct {
 	World  plan.World
 	// Reads is what each home's session list read.
 	Reads []spec.SessionRead
-	// Watching is up --apply --watch's crew: what releases a stop's hold
-	// is then a person's up --apply, never the command that is running.
+	// Watching is the crew of the Engine's rounds: what releases a stop's
+	// hold is then a person's up, never the round that is running.
 	Watching bool
 	// NotesOnce is a command that reads the fleet again while it waits, as
 	// stop does for a stand-down (Settled sets it): each agent's held notes
@@ -47,7 +47,7 @@ type Crew struct {
 	// Unread is the Engine answering with something that could not be read,
 	// as the command said: none of its Commands is handed to it.
 	Unread bool
-	// LedgerLater is a dry run whose --apply starts the Engine, which keeps
+	// LedgerLater is a dry run of what starts the Engine, which keeps
 	// the ledger: its plan checks no start until the Engine answers.
 	LedgerLater bool
 	// Releases is plan's and up's crew: their round lifts a stop's hold

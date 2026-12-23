@@ -1,9 +1,8 @@
 // Package root is the command tree. go-console's Execute runs it:
 // the streams plain where they take no colour, the help's colours from
-// skein's theme, and --apply on every command marked ui.Writes. What stays
-// skein's is the exit codes through cobra, the banner, the help's page (fang's
-// layout, its help command hidden), the error page, and the apply line a dry
-// run ends on.
+// skein's theme. What stays skein's is the exit codes through cobra, the
+// banner, the help's page (fang's layout, its help command hidden), the error
+// page, and what a command that acts does with --dry-run and its question.
 package root
 
 import (
@@ -224,7 +223,7 @@ func Execute(stamped, commit string) int {
 // process, as they had under fang. go-console's Execute listens for both, to
 // cancel the context its commands get, and so would keep a command that
 // never reads that context running past a Ctrl-C. A command that wants the
-// signal (view, up --watch, run --wait, job) asks for it itself, after this.
+// signal (view, run --wait, job) asks for it itself, after this.
 // Reset names no signal: go-console's two are the only ones registered by
 // then, and naming SIGTERM would take syscall, which no folder imports.
 func keepInterrupt() { signal.Reset() }
@@ -329,13 +328,13 @@ team, repo, model and first prompt. skein compares that roster with what runs
 and closes the gap through a launcher, tmux or Superset. Status is read
 from Claude Code's own session records, whichever launcher started a session.
 
-Anything that changes something says what it would do and stops, until --apply.
-At a terminal it asks to apply it, and skein on its own opens the app.
+A command does what it says when you type it, and with --dry-run it says what
+it would do and changes nothing. At a terminal skein on its own opens the app.
 
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
   skein {status}                 every agent and its state
-  skein {up} --apply   start what is missing or crashed
+  skein {up}             start what is missing or crashed
 
 `) + exitLine(),
 		SilenceUsage:  true,
@@ -360,13 +359,6 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 			here = rosterFile
 		}
 		return exitErr(cmd.App(here))
-	}
-	rerun = func(argv []string) error {
-		// A fresh tree rather than re-entering this one: cobra keeps parsed
-		// flag state on the command, and a second parse would see the first's.
-		next := newRoot(version, commit)
-		next.SetArgs(argv)
-		return next.Execute()
 	}
 	// Before any command reads or writes: the hook is the runtime's, and
 	// answers root itself (cmd.Hook).
@@ -401,7 +393,6 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 	addCommands(root, version, commit)
 	wireAgentJSON(root)
 	wireRunJSON(root)
-	applyFlags(root)
 	root.CompletionOptions.HiddenDefaultCmd = true
 	// The help flag, the help command and completion are the tree's own, made
 	// here before Execute's WithoutBuiltins turns cobra's off: the help
@@ -417,69 +408,58 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 	return root
 }
 
-// rerun runs argv in a fresh tree: a dry run a person said
-// yes to. newRoot sets it.
-var rerun func(argv []string) error
+// The marks a command that changes something carries: that it acts, and that
+// it asks before it does.
+const (
+	annotationActs = "skein.acts"
+	annotationAsks = "skein.asks"
+)
 
-// annotationApplyUsage is what a command's --apply says in its help, which
-// go-console words once for every command and skein words for each.
-const annotationApplyUsage = "skein.apply.usage"
+// flagApply is the flag 0.6 retires: a command acts without it.
+const flagApply = "apply"
 
-// withApply marks c as one that writes (go-console's ui.Writes), so it takes
-// --apply and runs as a dry run without it. At a terminal a dry run that ends
-// on its --apply line asks "Apply?", and a yes runs that line, so a person
-// never retypes it. Off a terminal, in an agent's session, or for --json, it
-// asks nothing and ends as before. The offer is skein's: go-console's comes
-// with its own closing words, which skein does not end on.
-func withApply(c *cobra.Command, usage string) *cobra.Command {
-	look.Writes(c)
-	c.Annotations[annotationApplyUsage] = usage
+// acts marks c as a command that changes something: it does it when typed,
+// and under --dry-run says what it would do and changes nothing (R1).
+func acts(c *cobra.Command) *cobra.Command {
+	marked(c, annotationActs)
+	c.Flags().Bool(flagApply, false, "Not needed: the command acts without it")
+	_ = c.Flags().MarkHidden(flagApply) //nolint:errcheck // it is defined on the line above
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
-		// the flag sets the dry run only when it is given, and the session
-		// outlives a run in the tests
-		if f := c.Flags().Lookup("apply"); f == nil || !f.Changed {
-			cmd.Console().SetDryRun(true)
-		}
-		applied := !cmd.Console().DryRun()
-		cmd.Typed, cmd.Offered = applyLine(c, a), false
-		err := quietly(applied, func() error { return run(c, a) })
-		if applied || is(c, flagDryRun) || err != nil || !cmd.Offered || !cmd.CanAsk() || forProgram(c) {
-			return err
-		}
-		if yes, _ := cmd.Console().Confirm("apply", "", "--apply"); !yes {
-			return nil
-		}
-		return rerun(applyArgs(c, a))
+		dry := is(c, flagDryRun)
+		cmd.Console().SetDryRun(dry) // the session outlives a run in the tests
+		cmd.Typed = typedLine(c, a)
+		// a question under --quiet is still asked, over its plan
+		unasked := c.Annotations[annotationAsks] != "" && !is(c, flagYes)
+		return quietly(!dry && !unasked, func() error { return run(c, a) })
 	}
 	return c
 }
 
-// applyFlags gives every command withApply marked its --apply, through the
-// session, so the tree can be read before Execute runs it (a rerun's fresh
-// tree, a test), and words each in the command's own usage.
-func applyFlags(root *cobra.Command) {
-	cmd.Console().AddFlags(root)
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		if usage, ok := c.Annotations[annotationApplyUsage]; ok {
-			if f := c.PersistentFlags().Lookup("apply"); f != nil {
-				f.Usage = usage
-				// in the command's own set too, which cobra fills from the
-				// persistent one only as it parses: a fresh tree's reader
-				// finds it there, as it found the flag withApply defined
-				c.Flags().AddFlag(f)
-			}
+// asks is acts for a command that asks before it acts, question made of its
+// arguments: --yes answers in advance, and a --dry-run asks nothing.
+func asks(c *cobra.Command, question func(a []string) cmd.Question) *cobra.Command {
+	marked(c, annotationAsks)
+	run := c.RunE
+	c.RunE = func(c *cobra.Command, a []string) error {
+		if is(c, flagDryRun) {
+			return run(c, a)
 		}
-		for _, sub := range c.Commands() {
-			walk(sub)
-		}
+		return exitErr(cmd.AskFirst(question(a), is(c, flagYes), func() int { return exitFor(run(c, a)) }))
 	}
-	walk(root)
+	return acts(c)
+}
+
+// marked gives c the annotation name.
+func marked(c *cobra.Command, name string) {
+	if c.Annotations == nil {
+		c.Annotations = map[string]string{}
+	}
+	c.Annotations[name] = given
 }
 
 // answer sets each flag a wizard asked for, as name and value, so the run
-// takes them and the line a yes to Apply? runs carries them, as if typed.
+// takes them as if typed.
 // false is a value the flag refuses, which the wizard's own check let by.
 func answer(c *cobra.Command, set [][2]string) bool {
 	for _, kv := range set {
@@ -488,29 +468,19 @@ func answer(c *cobra.Command, set [][2]string) bool {
 			return false
 		}
 	}
-	cmd.Typed = applyLine(c, c.Flags().Args())
+	cmd.Typed = typedLine(c, c.Flags().Args())
 	return true
 }
 
-// forProgram is a run whose output a program reads: --json or --format.
-func forProgram(c *cobra.Command) bool {
-	for _, name := range []string{"json", "format"} {
-		if f := c.Flags().Lookup(name); f != nil && f.Changed {
-			return true
-		}
-	}
-	return false
-}
-
-// applyLine is c's line as it was typed, its arguments and every flag it
-// was given, with --apply: the line its dry run ends on, for a person. --json
-// and --format are a program's forms, and --dry-run is what --apply undoes,
-// so they are left out.
+// typedLine is the line that does what c was asked, as it was typed: its
+// arguments and every flag it was given. --json and --format are a program's
+// forms, and under --dry-run it would not act, so they are left out, and so is
+// --apply but for an agent (unsaid).
 // An argument that begins with a dash goes after --, as it must have come.
 // An argument no shell line carries, a newline or a rune that does not show,
 // is said in words with the argv as Go quotes it, never as a line.
-func applyLine(c *cobra.Command, args []string) string {
-	words := append([]string{c.Root().Name()}, applyArgs(c, args)...)
+func typedLine(c *cobra.Command, args []string) string {
+	words := append([]string{c.Root().Name()}, typedArgs(c, args)...)
 	line, err := shell.Quote(shell.POSIX, words)
 	if err != nil {
 		return fmt.Sprintf("run %q (no line to paste: %v)", words, err)
@@ -518,8 +488,8 @@ func applyLine(c *cobra.Command, args []string) string {
 	return line
 }
 
-// applyArgs is applyLine as the argv a fresh tree runs, under the root.
-func applyArgs(c *cobra.Command, args []string) []string {
+// typedArgs is typedLine as the argv under the root.
+func typedArgs(c *cobra.Command, args []string) []string {
 	words, dash := strings.Fields(c.CommandPath())[1:], false
 	for _, a := range args {
 		dash = dash || strings.HasPrefix(a, "-")
@@ -529,8 +499,12 @@ func applyArgs(c *cobra.Command, args []string) []string {
 	}
 	c.Flags().Visit(func(f *pflag.Flag) {
 		switch f.Name {
-		case "apply", "json", "format", flagDryRun:
+		case "json", "format", flagDryRun:
 			return
+		case flagApply:
+			if !byAgent() { // a person's line needs none, and an agent's is refused without
+				return
+			}
 		}
 		if s, ok := f.Value.(pflag.SliceValue); ok {
 			for _, v := range s.GetSlice() {
@@ -547,7 +521,6 @@ func applyArgs(c *cobra.Command, args []string) []string {
 			words = append(words, "--"+f.Name, v)
 		}
 	})
-	words = append(words, "--apply")
 	if dash { // an argument that reads as a flag goes after --
 		words = append(append(words, "--"), args...)
 	}
@@ -595,8 +568,7 @@ func resolveRoster(c *cobra.Command) error {
 // Engine that is being restarted. The Engine's own commands don't: one of
 // them is what brings it back.
 func waitsForRestart(c *cobra.Command) bool {
-	_, writes := c.Annotations[annotationApplyUsage]
-	return writes && !isUnder(c, names.Engine)
+	return c.Annotations[annotationActs] != "" && !isUnder(c, names.Engine)
 }
 
 // rosterless is whether c runs on no roster, so a registry that can't be

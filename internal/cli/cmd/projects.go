@@ -18,13 +18,13 @@ func Projects(d paths.Dirs) int {
 		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
 	if len(ps) == 0 {
-		return ui.End(ui.NeedsYou("skein knows no fleet yet", names.Expand(names.Tool+" {init} --apply in a repo's folder")))
+		return ui.End(ui.NeedsYou("skein knows no fleet yet", names.Expand(names.Tool+" {init} in a repo's folder")))
 	}
 	for _, p := range ps {
 		con.Log("%s", projectLine(p))
 	}
 	if n := dead(ps); n > 0 {
-		return ui.End(ui.NeedsYou(plural(n, "fleet has", "fleets have")+" a roster that cannot be read", names.Tool+" "+names.Forget+" <name> --apply"))
+		return ui.End(ui.NeedsYou(plural(n, "fleet has", "fleets have")+" a roster that cannot be read", names.Tool+" "+names.Forget+" <name>"))
 	}
 	return 0
 }
@@ -62,7 +62,7 @@ func ProjectsForget(d paths.Dirs, name string) int {
 	}
 	con.Change("forget %s  its roster, state and spool stay where they are", name)
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Tool+" "+names.Forget+" "+name+" --apply")))
+		return dryRan("nothing written")
 	}
 	if _, err := registry.Forget(d, name); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not write the list of fleets: %v", err))

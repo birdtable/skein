@@ -237,7 +237,7 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 		switch {
 		case c.answered && (err != nil || made != 1):
 			t.Errorf("%s: %v with %d databases opened, want an answer from one", name, err, made)
-		case !c.answered && (err == nil || !strings.Contains(err.Error(), "skein fleet init --apply") || made != 0):
+		case !c.answered && (err == nil || !strings.Contains(err.Error(), "skein fleet init") || made != 0):
 			t.Errorf("%s: %v with %d databases opened, want a refusal naming setup and none", name, err, made)
 		}
 	}

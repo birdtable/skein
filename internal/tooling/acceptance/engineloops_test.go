@@ -61,8 +61,7 @@ func loopsInside(t *testing.T, more map[string]string) loopFleets {
 			fake.Sleep(10*time.Minute))
 	})
 	from := isolate.TempDir(t)
-	service := func() func() { return enginetest.AsServiceOf(t, program, from, env) }
-	service() // a command's, until a login service's takes its place
+	enginetest.AsServiceOf(t, program, from, env)
 	for _, name := range []string{"acme", "tidy"} {
 		dir := isolate.TempDir(t)
 		in := func(args ...string) clitest.Result { t.Helper(); return clitest.RunIn(t, dir, env, args...) }
@@ -71,7 +70,9 @@ func loopsInside(t *testing.T, more map[string]string) loopFleets {
 				t.Fatalf("%s: %v: exit %d:\n%s", name, args, r.Code, r.Out())
 			}
 		}
-		handedOver(t, name, env, in, service)
+		if owned := handedOver(t, env, in); !slices.Contains(owned, name) {
+			t.Fatalf("the Engine owns %v after %s's start", owned, name)
+		}
 	}
 	return l
 }

@@ -25,13 +25,13 @@ func TestFirstRun(t *testing.T) {
 		clitest.Pushed(t, agent(name))
 	}
 	j.Part("init",
-		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy").Exits(0).Says("would write      skein.toml  1 agent (builder)"),
+		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run").Exits(0).Says("would write      skein.toml  1 agent (builder)"),
 		Do("the dry run wrote nothing", func(j *Journey) error { return absent(filepath.Join(j.Dir, "skein.toml")) }),
 		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply").Exits(0).Says("wrote skein.toml"),
 	)
 	j.Part("start",
 		Cmd("fleet", "init", "--apply").Exits(0),
-		Cmd("fleet", "start").Exits(0).Says("would start      builder", "dry run, nothing started"),
+		Cmd("fleet", "start", "--dry-run").Exits(0).Says("would start      builder", "dry run, nothing started"),
 		Cmd("fleet", "start", "--apply").Exits(0).Says("started 1").Ledgers(`"action":"started"`),
 		Cmd("fleet", "show").Exits(0).Says("idle"),
 	)

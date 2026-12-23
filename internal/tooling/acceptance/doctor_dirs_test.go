@@ -100,7 +100,7 @@ func TestATwiceClaimedFolderIsWarnedOfAndRemoveKeepsIt(t *testing.T) {
 	if out := fromCopy("doctor").Out(); !strings.Contains(out, "is claimed by 2 rosters, "+theirs+" and "+ours) || !strings.Contains(out, "give each of them a name of its own (fleet = in its skein.toml)") {
 		t.Errorf("doctor from the copy does not warn of the folder both claim:\n%s", out)
 	}
-	r := fromCopy("agent", "remove", "scout", "--apply")
+	r := fromCopy("agent", "remove", "scout", "--yes")
 	if r.Code != 0 || !strings.Contains(r.Out(), "tidy's folder is the roster at "+theirs+"'s") {
 		t.Errorf("remove from the copy: exit %d:\n%s", r.Code, r.Out())
 	}

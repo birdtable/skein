@@ -27,17 +27,6 @@ func TestTheTreeHoldsEveryNamedCommand(t *testing.T) { //nolint:paralleltest // 
 	}
 }
 
-// Every command that changes something is a dry run until --apply.
-func TestEveryChangeWaitsForApply(t *testing.T) {
-	tree := newRoot("", "")
-	for _, name := range []string{names.Init, names.Up, names.Down, names.Forget, names.Start, names.Run, names.Stop, names.Park, names.Send, names.Assign, names.EngineStop} {
-		c, _, err := tree.Find(names.Argv(name))
-		if err != nil || c.Flags().Lookup("apply") == nil {
-			t.Errorf("%s has no --apply", name)
-		}
-	}
-}
-
 var placeholder = regexp.MustCompile(`\{[a-z]+\}`)
 
 // No help text shows a {key} that Expand should have filled in.
@@ -84,7 +73,7 @@ func TestBannerAndHelpFollowTheCommand(t *testing.T) {
 		{[]string{"agent"}, false},
 		{[]string{"fleet"}, false},
 		{[]string{"fleet", "start"}, false},
-		{[]string{"fleet", "start", "--watch"}, false},
+		{[]string{"fleet", "start", "--apply"}, false},
 		{[]string{"nosuchcommand"}, false},
 		{[]string{"agent", "--json"}, false},
 		{[]string{"version"}, false},

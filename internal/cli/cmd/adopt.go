@@ -4,7 +4,7 @@ package cmd
 // line under [agents], and the agent's binding to the session, so its next
 // start resumes it. The session is found in
 // `claude agents --json` in every config home, or, exited, in their session
-// records (G-119). A dry run until --apply (R1, R2): the roster names it only
+// records (G-119). --dry-run writes nothing (R1, R2): the roster names it only
 // when a person says so.
 
 import (
@@ -129,7 +129,7 @@ func Adopt(o AdoptOptions) int {
 	if o.Closed {
 		closedPlan(o, ad, t.Formation.Name())
 		if con.DryRun() {
-			return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(adoptLine(o)+" --apply")))
+			return dryRan("nothing written")
 		}
 		if code := writeAdoption(d, t, o, ad); code != 0 {
 			return code
@@ -140,14 +140,14 @@ func Adopt(o AdoptOptions) int {
 	if ad.old != nil {
 		con.Info("%s's old binding named session %s, which it no longer does", o.As, short(ad.old.SessionID))
 	}
-	start := names.Expand(names.Tool + " {start} " + o.As + " --apply")
+	start := names.Expand(names.Tool + " {start} " + o.As + "")
 	if lifecycle.IsExited(rd) {
 		con.Info("the session has exited, and its record names its conversation and its folder, %s, where %s resumes it", ui.Name(rd.Record.Cwd), start)
 	} else {
 		con.Info("the session %s where it runs: skein starts and closes nothing of it (R2, R3). End it there, and %s resumes it", sessionNow(rd), start)
 	}
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(adoptLine(o)+" --apply")))
+		return dryRan("nothing written")
 	}
 	if code := writeAdoption(d, t, o, ad); code != 0 {
 		return code

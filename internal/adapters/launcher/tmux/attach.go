@@ -69,6 +69,7 @@ func (l *Launcher) Attach(ctx context.Context, h spec.Handle, t spec.Terminal) e
 	c := exec.CommandContext(context.WithoutCancel(ctx), path, verb, "-t", exact(h.Key)) //nolint:forbidigo,gosec // cli.process.1: tmux alone, by the path tmuxPath found, in the terminal's own process group, which the runner leaves
 	c.Dir, c.Env = e.Dir(), environLess(e, nil)
 	c.Stdin, c.Stdout, c.Stderr = t.In, t.Out, t.Err
+	defer runcost.Trace("tmux " + verb)()
 	runcost.Started(runcost.Name(tmuxProgram, verb))
 	var ee *exec.ExitError
 	switch err := c.Run(); {

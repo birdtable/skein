@@ -138,7 +138,7 @@ func TestAnUnreadCheckIsNeverRoom(t *testing.T) {
 	if got.Starts || got.Queues || got.Unread != "nothing can be planned: claude's list is unread" {
 		t.Errorf("an unread check reads as %+v", got)
 	}
-	if want := []string{"agent", "start", "web-lead", "--fleet", "acme", "--json"}; !slices.Equal(asked, want) {
+	if want := []string{"agent", "start", "web-lead", "--fleet", "acme", "--dry-run", "--json"}; !slices.Equal(asked, want) {
 		t.Errorf("the check ran %q, not %q", asked, want)
 	}
 }
@@ -251,7 +251,7 @@ func TestWhatAStopWouldPauseIsItsDryRunsOwn(t *testing.T) {
 		if got := h.Pausable(t.Context(), 2); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out, got, c.want)
 		}
-		if want := []string{"engine", "stop", "--park-first"}; !slices.Equal(asked, want) {
+		if want := []string{"engine", "stop", "--park-first", "--dry-run"}; !slices.Equal(asked, want) {
 			t.Errorf("it ran %q, not the dry run %q", asked, want)
 		}
 	}

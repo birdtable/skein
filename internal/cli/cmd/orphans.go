@@ -2,7 +2,7 @@ package cmd
 
 // What a launcher made for agents the roster no longer declares, and the
 // agents whose workspace stands in another layout than their config's: setup
-// names each and, with --apply, archives the orphans and moves the idle
+// names each and, but in a dry run, archives the orphans and moves the idle
 // agents; remove archives the removed agent's, and doctor names them. A
 // launcher that makes nothing has neither.
 

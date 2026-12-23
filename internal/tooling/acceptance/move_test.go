@@ -45,7 +45,7 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := run("fleet", "init")
+	r := run("fleet", "init", "--dry-run")
 	out := r.Out()
 	if r.Code != 0 || !strings.Contains(out, "would move       e2e  clone → session: its clone workspace tidy-e2e is archived, and its next start makes the session one") ||
 		!strings.Contains(out, "would move       hub  clone → session") || !strings.Contains(out, "move builder  clone → session at its next start: a terminal still runs in it, as Superset's terminal list says") ||
@@ -79,7 +79,7 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 	if !strings.Contains(c, "workspaces archive "+old["tidy-builder"]) || strings.Count(c, "workspaces create --local --session") != 3 {
 		t.Errorf("builder's move at its next start:\n%s", c)
 	}
-	if r := run("fleet", "init"); strings.Contains(r.Out(), "move ") {
+	if r := run("fleet", "init", "--dry-run"); strings.Contains(r.Out(), "move ") {
 		t.Errorf("a move is left after the fleet moved:\n%s", r.Out())
 	}
 }

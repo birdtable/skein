@@ -96,7 +96,8 @@ func DeniedWords(pattern string) []string {
 // Replaces is whether now, what Denied says of rule, holds all that rule
 // holds today, so that now may be written in its place. It is false for a
 // rule that another program's line can match, as "Bash(* --project prod*)",
-// for one that names a 0.6 command too, as "Bash(skein *stop*)", and for one
+// for one that names a 0.6 command too, as "Bash(skein *stop*)", for one that
+// can hold a job, whose own command may take the old flag, and for one
 // on a list that a noun alone gives now: the hook holds that list with any
 // flags by the rule as it was written (Listed).
 func Replaces(rule string, now []string) bool {
@@ -106,7 +107,7 @@ func Replaces(rule string, now []string) bool {
 		return false
 	}
 	for _, l := range lines {
-		if l.tail[0] != " " || !ownProgram.MatchString(chars.join(l.head)) || l.lists() {
+		if l.tail[0] != " " || !ownProgram.MatchString(chars.join(l.head)) || l.lists() || len(l.commands(chars, []string{names.Job})) > 0 {
 			return false
 		}
 		for _, c := range current() {
@@ -293,12 +294,12 @@ func (l line) renamed(r reader) []string {
 		old := formOf(row.Old)
 		for _, p := range l.commands(r, old.words) {
 			gap := l.gap(r, p, old.words)
-			if isNoun(row.New) || slices.Equal(old.words, formOf(row.New).words) { // no verb, or the same command, its flag renamed
+			if slices.Equal(old.words, formOf(row.New).words) { // the same command, its flag renamed
 				gap = nil
 			}
 			for _, h := range old.held(r, p.rest) {
-				for _, now := range h.forms(r, row) {
-					out = append(out, l.placed(r, p.before, now, gap)...)
+				for _, to := range h.forms(r, row) {
+					out = append(out, l.asked(r, p.before, h.under(r, to), gap, to)...)
 				}
 			}
 		}
@@ -332,15 +333,27 @@ func (l line) placed(r reader, before, now, gap []string) []string {
 	return append(out, l.now(r, r.behind(before, r.within(now, gap))))
 }
 
-// forms is h under each 0.6 form of row.
-func (h held) forms(r reader, row Name) [][]string {
-	out := h.under(r, row.New)
+// asked is l with each of nows, a rule's ways to ask for the 0.6 form to. A
+// noun alone has no verb for a flag to stand before.
+func (l line) asked(r reader, before []string, nows [][]string, gap []string, to string) []string {
+	if isNoun(to) {
+		gap = nil
+	}
+	var out []string
+	for _, now := range nows {
+		out = append(out, l.placed(r, before, now, gap)...)
+	}
+	return out
+}
+
+// forms is the 0.6 forms of row that h is asked under.
+func (h held) forms(r reader, row Name) []string {
 	// where the old name was an agent's command and the fleet's, a rule on one
 	// agent is none on the whole fleet
 	if h.oneAgent(r) && strings.HasPrefix(row.Also, fleetNoun) {
-		return out
+		return []string{row.New}
 	}
-	return append(out, h.under(r, row.Also)...)
+	return []string{row.New, row.Also}
 }
 
 // oneAgent is whether what h holds starts with one agent's name.

@@ -46,7 +46,7 @@ func TestNoRosterSaysWhatIsMissingAndWhereTheFleetsAre(t *testing.T) {
 	enginetest.Register(t, env, "more", filepath.Join(more, "skein.toml"))
 	// each line is the person's own command, its agent and flags, with only
 	// the project added
-	for _, args := range [][]string{{"fleet", "show"}, {"fleet", "start", "-n"}, {"fleet", "check"}, {"agent", "import", "x", "--as", "y"}, {"agent", "pause", "boss", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "show"}, {"fleet", "start", "-n"}, {"fleet", "check"}, {"agent", "import", "x", "--as", "y", "--dry-run"}, {"agent", "pause", "boss", "--apply"}} {
 		r := in(args...)
 		typed := strings.Join(args, " ")
 		want := ending.Code(ending.NotReady) // nothing to run on until a roster loads

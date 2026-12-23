@@ -72,7 +72,7 @@ type DoctorReport struct {
 	// their workspaces, with what each layout costs its host.
 	Layouts []DoctorLayout `json:"layouts"`
 	// Orphans are what a launcher made for an agent the roster no longer
-	// declares: setup --apply archives each that is not kept.
+	// declares: setup archives each that is not kept.
 	Orphans []DoctorOrphan `json:"orphans"`
 	// Unseen are the records of workspaces a launcher's last listing did
 	// not hold: kept until the agent's next stop or start finds the
@@ -291,6 +291,9 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 		r.Machine = account.Pathless(cfgErr)
 		r.Unread = append(r.Unread, "machine.toml: "+r.Machine)
 	}
+	for _, u := range cfg.Unknown { // read past, as fleet check says of them
+		r.Warnings = append(r.Warnings, fmt.Sprintf("machine.toml:%d: %s", u.Line, u.Msg))
+	}
 	hostfacts.SSHInto(ctx, cfg.Launcher.SSH, SSHProbe, SSHNeeds, &r.SSH, &r.Unread)
 	on := cfg.Guards.AccountGuard()
 	r.Guard.Account = map[bool]string{true: "on", false: "off"}[on]
@@ -374,7 +377,7 @@ func deadProjects(d paths.Dirs, r *DoctorReport) {
 	}
 	for _, p := range ps {
 		if p.Status == registry.Missing || p.Status == registry.Unreadable || p.Status == registry.Renamed {
-			r.Warnings = append(r.Warnings, fmt.Sprintf("project %s is %s: %v; skein fleet remove %s --apply drops it", p.Name, p.Status, p.Err, p.Name))
+			r.Warnings = append(r.Warnings, fmt.Sprintf("project %s is %s: %v; skein fleet remove %s drops it", p.Name, p.Status, p.Err, p.Name))
 		}
 	}
 }

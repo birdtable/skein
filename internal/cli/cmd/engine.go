@@ -10,6 +10,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/statusread"
@@ -37,36 +38,21 @@ func fleets(d paths.Dirs) (spec.FleetList, error) {
 	return Engine.List(d.State), nil
 }
 
-// configHomeLine says which runtime config home the fleet's worker, handed
-// env, runs with. The Engine outlives the shell that handed the fleet over, so a
-// shell on another config home is said where the fleet is handed, never
-// passed on unseen (#206).
-func configHomeLine(env map[string]string) string {
-	if v := env[spec.ConfigDirVar]; v != "" {
-		return "the fleet's worker runs with " + spec.ConfigDirVar + "=" + v
-	}
-	return "the fleet's worker runs with the default config home"
-}
-
-// handOver lists f with the Engine, said with the config home its watch
-// runs with, where it is not listed so already; one listed whose worker the
-// Engine of the folder state holds is handed over again (handAgain). 0 when it
-// is listed.
-func handOver(ctx context.Context, state string, list spec.FleetList, f spec.Fleet, ready func() error) int {
-	listed, err := engine.ListedOnceReady(ctx, list, f, con.DryRun(), ready)
+// handOver has the Engine own f, where it does not own it as f is. An agent's
+// start leaves a fleet owned from the same roster with the settings it was
+// owned with. 0 when it is owned.
+func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet) int {
+	have, err := list.Read(ctx)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not hand %s to the Engine: %v", f.Name, err))
+		return ownFailed(f.Name, err)
 	}
-	if listed {
-		return handAgain(ctx, state, list, f)
-	}
-	con.Change("hand %s to the Engine  its worker runs %s's watch, and again if it dies", f.Name, f.Name)
-	con.Info("%s", con.Note(configHomeLine(f.Env)))
-	if con.DryRun() {
+	if slices.ContainsFunc(have, func(h spec.Fleet) bool {
+		return f.Same(h) || agentEnv() != "" && h.Name == f.Name && h.File == f.File
+	}) {
 		return 0
 	}
 	if _, err := list.Hand(ctx, f); err != nil {
-		return ui.Die("could not hand %s to the Engine: %v", f.Name, err)
+		return ownFailed(f.Name, err)
 	}
 	return 0
 }
@@ -88,7 +74,7 @@ func handAgain(ctx context.Context, state string, list spec.FleetList, f spec.Fl
 		con.Info("%s", con.Attn(f.Name+"'s worker is "+statusread.HeldWords(*k)+", and starts again by itself then"))
 		return 0
 	case agentEnv() != "":
-		return ending.As(ending.Refused, ui.End(ui.Refused(f.Name+"'s worker was not started: "+statusread.HeldWords(*k)+", and only a person starts it again: "+upWatchLine())))
+		return ending.As(ending.Refused, ui.End(ui.Refused(f.Name+"'s worker was not started: "+statusread.HeldWords(*k)+", and only a person starts it again: "+upLine())))
 	}
 	con.Change("start %s's worker again  %s; its ends are counted anew", f.Name, statusread.HeldWords(*k))
 	if con.DryRun() {

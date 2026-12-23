@@ -99,7 +99,7 @@ const (
 	restarting = "skein's Engine is restarting and didn't answer in %d s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again in a minute; if it keeps failing, tell your lead."
 	// hooksNotAnswered: the engine answers no hook's question, so it is of
 	// a release older than the hook's.
-	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s --apply"
+	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s"
 )
 
 // restartWait, restartPoll and downAgain are hookask's Waits for an Engine

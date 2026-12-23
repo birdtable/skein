@@ -39,7 +39,7 @@ func TestTheOverviewStartsAnEngineThatIsDown(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
 	uitest.Golden(t, "engine-down-80", f)
-	for _, want := range []string{"▌› Start the Engine", "The Engine is down. A command stopped it at 11:45.", "$ skein engine start --apply", "↵  start"} {
+	for _, want := range []string{"▌› Start the Engine", "The Engine is down. A command stopped it at 11:45.", "$ skein engine start", "↵  start"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the overview lacks %q:\n%s", want, f)
 		}
@@ -55,7 +55,7 @@ func TestTheOverviewStartsAnEngineThatIsDown(t *testing.T) {
 		t.Errorf("the start under way is not said:\n%s", f)
 	}
 	m.Update(run())
-	if !slices.Equal(h.ran, []string{"engine start --apply"}) {
+	if !slices.Equal(h.ran, []string{"engine start"}) {
 		t.Errorf("↵ ran %q", h.ran)
 	}
 	if f = m.View(); !strings.Contains(f, "Engine up in 0.0 s. 3 fleets resumed.") || strings.Contains(f, "The Engine is down") {
@@ -133,7 +133,7 @@ func TestFleetsStartsAnEngineThatIsDown(t *testing.T) {
 		w.Engine = EngineDown
 		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
 		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
-		if !strings.Contains(f, "▌› Start the Engine") || !strings.Contains(f, "$ skein engine start --apply") {
+		if !strings.Contains(f, "▌› Start the Engine") || !strings.Contains(f, "$ skein engine start") {
 			t.Errorf("Fleets does not start the Engine:\n%s", f)
 		}
 		if pressed(m) == nil {
@@ -203,7 +203,7 @@ func TestThisComputerSaysTheEngineIsNotRunning(t *testing.T) {
 	}{
 		{rest, "not running · nothing needs it now", []string{"Resting: nothing needs it. Starting an agent starts it.", "It stopped by itself at 11:45", "Start at login"}, false},
 		{stopped, "not running · no agent is open", []string{"Whether a start waits is unread", "A command stopped it at 11:45."}, false},
-		{open, "down · 10 agents' tool calls are refused", []string{"▌› Start the Engine", "$ skein engine start --apply", "↵  start"}, true},
+		{open, "down · 10 agents' tool calls are refused", []string{"▌› Start the Engine", "$ skein engine start", "↵  start"}, true},
 	} {
 		h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up"}}}
 		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return c.w }).Showing(c.w).Acting(h).

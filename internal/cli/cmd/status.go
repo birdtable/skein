@@ -202,7 +202,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printEach(con.Note, "", r.CostLine())
 	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
-	printEach(con.Attn, "", r.HeldLine(upWatchLine()))
+	printEach(con.Attn, "", r.HeldLine(upLine()))
 	printEach(con.Note, "", r.Running())
 	if r.Engine != "" {
 		printEach(con.Note, "the Engine: ", []string{r.Engine})

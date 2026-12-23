@@ -73,7 +73,7 @@ hub       = { kind = "lead", repo = "acme/hq" }
 builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 ```
 
-Every command that changes something prints its plan and does nothing until you add `--apply`.
+A command does what it says when you type it. Add `--dry-run` to see what it would do and change nothing.
 skein asks you to type no git: the first start that needs a repo clones it under skein's data
 folder, each agent's start adds its worktree off that clone, and the folders a start uses are
 marked trusted in Claude, so no trust dialog waits for you. Where a clone of a repo already sits
@@ -88,35 +88,35 @@ What a first run prints, with the roster above in `~/acme-fleet`:
 $ skein fleet check
 ok  2 agents, 0 teams, 2 kinds, depth 2
 
-$ skein fleet init                 # skein's Claude Code plugin, and the fleet registered
+$ skein fleet init --dry-run       # skein's Claude Code plugin, and the fleet registered
   would write      ~/.local/share/skein/plugins/claude-84ad0f36b21d/.claude-plugin/plugin.json
   # ... a line for each of the plugin's other files
   would register   acme  ~/acme-fleet/skein.toml, in the machine's database
   the Engine is a login item: a reboot with nobody logged in leaves every fleet down until a login; auto-login, or the Engine under a user that stays logged in, is the person's choice
 
-  needs you  dry run, nothing written
-    skein fleet init --apply
+  done       dry run, nothing written
 
-$ skein fleet start
+$ skein fleet init
+
+$ skein fleet start --dry-run
   would start      the Engine  it does not answer on its socket, as skein engine start does
 plan acme: 0 to start, 2 queued, 0 left as they are
-  queued       hub                 its start is checked once the Engine answers, which --apply starts first  · home default (account unread)
-  queued       builder-2           its start is checked once the Engine answers, which --apply starts first  · home default (account unread)
+  queued       hub                 its start is checked once the Engine answers, which this command starts first  · home default (account unread)
+  queued       builder-2           its start is checked once the Engine answers, which this command starts first  · home default (account unread)
   # ... a warning while machine.toml sets no [notify] ntfy, and a note for each thing Claude Code does not do yet
 
-  needs you  dry run, nothing started
-    skein fleet start --apply
+  done       dry run, nothing started
 
-$ skein fleet start --apply --watch   # install the Engine as a login service and hand it the fleet
+$ skein fleet start                   # start them; skein's Engine starts what waits or falls from then on
 
 $ skein agent                         # each agent and its state, as in the picture above
 
-$ skein agent stop builder-2 --apply  # it commits and pushes, then its session closes
+$ skein agent stop builder-2          # it commits and pushes, then its session closes
 ```
 
-To stop the fleet: `skein fleet stop --apply` takes it off the Engine, so it does not come back at
-login, then stands every running agent down, leads last, and refuses any that has unsaved work.
-`skein engine stop --apply` stops the Engine itself,
+To stop the fleet: `skein fleet stop` stands every running agent down, leads last, refuses any
+that has unsaved work, and nothing starts the others again.
+`skein engine stop` stops the Engine itself,
 and is refused while agents run
 or a registered fleet can't be read.
 

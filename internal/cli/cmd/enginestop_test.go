@@ -15,6 +15,7 @@ import (
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/registry"
@@ -58,8 +59,7 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 		{typed: "engine stop", run: func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) }, stops: 1},
 		{typed: "engine restart", run: func() int { return engineStop(t.Context(), d, "", true, EngineStopOptions{}) }, stops: 1, starts: 1},
 		{typed: "start hub", run: func() int { startsFleet(t.Context(), StartOptions{File: p.file}); return 0 }},
-		{typed: "stop hub", run: func() int { stopsFleet(t.Context(), StopOptions{File: p.file, Names: []string{"hub"}}); return 0 }},
-		{typed: "stop --all", run: func() int { stopsFleet(t.Context(), StopOptions{File: p.file, All: true}); return 0 }},
+		{typed: "stop hub", run: func() int { startFleet(t.Context(), p.file); return 0 }},
 	} {
 		for _, dry := range []bool{true, false} {
 			door := stopDoor(owned)
@@ -120,10 +120,11 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 		code  int
 		sent  int
 		say   string
+		cause reasons.Token
 	}{
-		{name: "no flag", code: ending.Code(ending.Refused), say: "agents run: acme's builder"},
+		{name: "no flag", code: ending.Code(ending.Refused), say: "agents run: acme's builder", cause: reasons.CauseAgentsRunning},
 		{name: "with agents, dry", o: EngineStopOptions{WithAgents: true}, dry: true, say: "acme's builder, then the Engine"},
-		{name: "with agents, no terminal", o: EngineStopOptions{WithAgents: true}, code: ending.Code(ending.Usage), say: "pass --yes"},
+		{name: "with agents, no terminal", o: EngineStopOptions{WithAgents: true}, code: ending.Code(ending.Usage), say: "pass --yes", cause: reasons.CauseNeedsYes},
 		{name: "both", o: EngineStopOptions{Park: true, WithAgents: true}, code: ending.Code(ending.Usage), say: "not both"},
 		{name: "restart", again: true, sent: 1},
 	} {
@@ -139,7 +140,10 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 			if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
 				t.Fatal(err)
 			}
-			out, code := capture(t, func() int { return engineStop(t.Context(), d, "", c.again, c.o) })
+			cause, code, out := causeOf(t, func() int { return engineStop(t.Context(), d, "", c.again, c.o) })
+			if cause != c.cause {
+				t.Errorf("it names %q for its cause, want %q", cause, c.cause)
+			}
 			if code != c.code || len(door.sent) != c.sent || p.closes() != 0 || !strings.Contains(out, c.say) {
 				t.Errorf("exit %d, %d Commands, %d closes; want %d, %d and none, saying %q:\n%s", code, len(door.sent), p.closes(), c.code, c.sent, c.say, out)
 			}
@@ -247,7 +251,7 @@ func TestEngineStopCountsWhatItCannotRead(t *testing.T) { //nolint:paralleltest 
 	door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
 	engineHere(t, door, &fakeEngineUnit{})
 	out, code := capture(t, func() int { return engineStop(t.Context(), d, "", false, EngineStopOptions{}) })
-	if code != ending.Code(ending.Refused) || len(door.sent) != 0 || !strings.Contains(out, "skein fleet remove gone --apply") {
+	if code != ending.Code(ending.Refused) || len(door.sent) != 0 || !strings.Contains(out, "skein fleet remove gone") {
 		t.Errorf("exit %d, %d stops:\n%s", code, len(door.sent), out)
 	}
 }
@@ -289,5 +293,72 @@ func TestAnEngineStopSaysWhichWorkerItWaitsFor(t *testing.T) { //nolint:parallel
 	}
 	if want := "waiting for acme's worker to end, which the Engine gives up to 30s"; code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "the Engine is stopped until") {
 		t.Errorf("exit %d, want 0 and %q:\n%s", code, want, out)
+	}
+}
+
+// A fleet whose skein.toml can't be read, beside a good one, does not keep a
+// person from stopping the Engine: with no agent of it running the Engine
+// stops; with one, the refusal names the fleet, the agent, the check line and
+// --with-agents, which stops the Engine leaving it open. It is counted
+// whether the Engine keeps it or it is only registered.
+//
+// What it costs when this fails: one typing slip in one fleet's file leaves a
+// person with no way to stop the Engine for any of them.
+func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and the console
+	for _, c := range []struct { //nolint:paralleltest // serial, as the test
+		name             string
+		held, registered bool
+		o                EngineStopOptions
+		code, stops      int
+		say              []string
+	}{
+		{name: "nothing runs", stops: 1, say: []string{"the Engine is stopped", "runs tidy  its agents are unread"}},
+		{name: "nothing runs, registered only", registered: true, stops: 1, say: []string{"the Engine is stopped"}},
+		{name: "an agent runs", held: true, code: ending.Code(ending.Refused), say: []string{
+			"the Engine was not stopped: tidy's skein.toml can't be read, and agents run there: builder",
+			"skein fleet check --fleet tidy", "skein engine stop --with-agents",
+		}},
+		{name: "an agent runs, --park-first", held: true, o: EngineStopOptions{Park: true}, code: ending.Code(ending.Refused), say: []string{"skein fleet check --fleet tidy"}},
+		{name: "an agent runs, --with-agents", held: true, o: EngineStopOptions{WithAgents: true, Yes: true}, stops: 1, say: []string{"tidy's agents open, every tool call of theirs refused", "the Engine is stopped"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newProject(t, parkRoster)
+			d := envDirs(t)
+			// the Engine's lock is read there
+			if err := os.MkdirAll(d.State, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			bad := filepath.Join(t.TempDir(), "skein.toml")
+			if err := os.WriteFile(bad, []byte("skein = \"0.1\"\nproject = \"tidy\"\nnot_a_key = 1\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if c.held {
+				p.fake.Hold("tidy", "builder")
+			}
+			owned := []spec.EngineFleet{{Name: "acme", File: p.file}}
+			if c.registered {
+				if _, err := registry.Register(d, "tidy", bad, time.Unix(1, 0)); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				owned = append(owned, spec.EngineFleet{Name: "tidy", File: bad})
+			}
+			door := stopDoor(owned...)
+			engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
+			swap(t, &standDownFleet, func(StopOptions) int {
+				t.Error("a stand-down was asked for, and no agent of acme runs")
+				return 0
+			})
+			dryRun(t, false)
+			out, code := capture(t, func() int { return engineStop(t.Context(), d, "", false, c.o) })
+			if code != c.code || len(door.sent) != c.stops {
+				t.Errorf("exit %d, %d stops; want %d, %d:\n%s", code, len(door.sent), c.code, c.stops, out)
+			}
+			for _, want := range c.say {
+				if !strings.Contains(out, want) {
+					t.Errorf("the output lacks %q:\n%s", want, out)
+				}
+			}
+		})
 	}
 }

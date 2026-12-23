@@ -122,12 +122,11 @@ func TestAHandOffStartsTheEngineThenHandsAgain(t *testing.T) { //nolint:parallel
 }
 
 // engine start and restart work on an Engine with no unit: start runs the
-// program beside skein, and its dry run starts nothing (R1); up --apply
-// --watch stops an Engine that runs with no unit before it loads the
-// unit's, so one Engine runs, under the unit.
+// program beside skein, and its dry run starts nothing (R1); setup stops an
+// Engine that runs with no unit before it loads the unit's, so one Engine runs, under the unit.
 //
 // What it costs when this fails: an Engine a command started can't be
-// started again by hand, or a later up --watch leaves its unit failing on
+// started again by hand, or a later setup leaves its unit failing on
 // the engine's lock and started again and again.
 func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, Runnable, RunEngine and con.DryRun()
 	d := paths.Dirs{State: isolate.TempDir(t)}
@@ -146,7 +145,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 		}
 		says(t, "the start", out, "the Engine is up")
 	})
-	t.Run("up --watch", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+	t.Run("its unit loads", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		door := stopDoor()
 		engineHere(t, door, &fakeEngineUnit{})
 		dryRun(t, false)
@@ -162,7 +161,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 	t.Run("doctor", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{})
 		swap(t, &launchdHere, true)
-		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "not kept up at login: skein fleet start --apply --watch keeps it") {
+		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "start at login is off: skein engine enable turns it on") {
 			t.Errorf("doctor with an Engine and no unit: %q", w)
 		}
 		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Enabled: true}})

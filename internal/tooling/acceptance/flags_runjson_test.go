@@ -10,14 +10,14 @@ import (
 // each in a folder with no roster: init's dry run says what it would write,
 // and the rest that there is no roster to read.
 var runJSONFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the tests read
-	{name: "init --json says what it would write", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--json"}, flags: []string{"--json"},
+	{name: "init --json says what it would write", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--json", "--dry-run"}, flags: []string{"--json"},
 		stdout: []string{`"dry_run": true`, `"error": null`, "skein.toml", `"word": "done"`}},
-	{name: "assign --json says it is not built", args: []string{"assign", "builder", "41", "--json"}, flags: []string{"--json"},
+	{name: "assign --json says it is not built", args: []string{"assign", "builder", "41", "--json", "--dry-run"}, flags: []string{"--json"},
 		code: ending.Code(ending.Failed), stdout: []string{`"changes": []`, "skein assign is not built", `"reason": "failed"`}},
-	runJSONRow("fleet", "init", "--json"),
+	runJSONRow("fleet", "init", "--json", "--dry-run"),
 	runJSONRow("agent", "attach", "builder", "--json"),
-	runJSONRow("prune", "--json"),
-	runJSONRow("warm", "--json"),
+	runJSONRow("prune", "--json", "--dry-run"),
+	runJSONRow("warm", "--json", "--dry-run"),
 }
 
 // runJSONRow is the row of args, which reads a roster and finds none.

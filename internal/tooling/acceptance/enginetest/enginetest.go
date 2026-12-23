@@ -266,7 +266,7 @@ var running sync.Map //nolint:gochecknoglobals // one table per process, keyed b
 
 // Stop stops the Engine that runs on env's state folder now, whether Start,
 // Again or AsService started it, and fails t where it does not end cleanly:
-// an up --apply --watch puts the login service's in the place of the one
+// a case that loads the login unit puts the login service's in place of the one
 // Start gave the case, whose own stop then stops nothing.
 func Stop(t *testing.T, env map[string]string) {
 	t.Helper()

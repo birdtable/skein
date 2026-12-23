@@ -10,14 +10,12 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -74,12 +72,12 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 	keep := nowline.Digest(who, text)
 	if con.DryRun() {
 		l := nowline.Plan(nowline.Runs{Repo: r.Repo, Folder: r.Folder()}, nowline.Ask{Who: who, Text: text, At: logNowClock()})
-		said, given := l.Text, strconv.Quote(text)
+		said := l.Text
 		if fromFile {
-			said, given = fmt.Sprintf("a line of %d bytes from the file, not shown", len(text)), "--body-file "+strconv.Quote(o.BodyFile)
+			said = fmt.Sprintf("a line of %d bytes from the file, not shown", len(text))
 		}
 		con.Change("write to %s, %s (%s, or its team's folder where the team's log for the day is there): %s", l.Repo, l.File, at, said)
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {log} now "+given+" --apply"))))
+		return dryRan("nothing written")
 	}
 	if w != nil {
 		if keep != w.digest {

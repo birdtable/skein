@@ -244,25 +244,28 @@ func TestEveryCommandShowsHowItIsTyped(t *testing.T) {
 	}
 }
 
-// --apply is the only way out of a dry run: without it the command runs
-// as one, with it as the real thing.
-func TestApplyIsTheOnlyWayOutOfADryRun(t *testing.T) {
+// A command that acts does it when typed, and only --dry-run makes a run of
+// it a dry one.
+//
+// What it costs when this fails: a person who asked what a command would do
+// has it done, or one who typed it is shown a plan and nothing happens.
+func TestOnlyDryRunMakesADryRun(t *testing.T) { //nolint:paralleltest // serial: it runs the tree on the one session
 	was := cmd.Console().DryRun()
 	t.Cleanup(func() { cmd.Console().SetDryRun(was) })
-	var saw []bool
-	c := withApply(&cobra.Command{Use: "x", RunE: func(*cobra.Command, []string) error {
-		saw = append(saw, cmd.Console().DryRun())
-		return nil
-	}}, "do it")
-	applyFlags(c)
-	for _, args := range [][]string{nil, {"--apply"}, {"--apply=false"}} {
-		c.SetArgs(args)
+	for line, want := range map[string]bool{"": false, "--dry-run": true, "--apply": false} {
+		saw := !want
+		c := acts(&cobra.Command{Use: "x", RunE: func(*cobra.Command, []string) error {
+			saw = cmd.Console().DryRun()
+			return nil
+		}})
+		c.Flags().Bool(flagDryRun, false, "")
+		c.SetArgs(strings.Fields(line))
 		if err := c.Execute(); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if len(saw) != 3 || !saw[0] || saw[1] || !saw[2] {
-		t.Errorf("dry run, per run: %v", saw)
+		if saw != want {
+			t.Errorf("x %s: a dry run is %t, want %t", line, saw, want)
+		}
 	}
 }
 
@@ -411,8 +414,8 @@ func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:parallelt
 // closed once clean and pushed, and never an adopted agent; and neither help
 // keeps the old loose promise of standing down "what is idle".
 //
-// What it costs when this fails: a person sets idle_timeout, runs up --apply
-// --watch, and cannot tell from the help what will be stood down, or when.
+// What it costs when this fails: a person sets idle_timeout, starts the
+// fleet, and cannot tell from the help what will be stood down, or when.
 func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 	r := newRoot("", "")
 	up, _, err := r.Find(names.Argv(names.Up))
@@ -449,12 +452,12 @@ func TestTheEnginesHelpLine(t *testing.T) { //nolint:paralleltest // builds the 
 	}
 }
 
-// Every command that takes --apply ends its dry run on its own line with
-// every flag it was given, --file too, quoted as a shell reads it back, and
-// --json, which --apply refuses, left out.
+// The line of every command that acts keeps every flag it was given, --file
+// too, quoted as a shell reads it back, with --json, a dry run's form, left
+// out.
 //
-// What it costs when this fails: the line a person copies from a dry run
-// applies something else: a project named after the folder, an agent on no
+// What it costs when this fails: the line a person copies does something
+// else: a project named after the folder, an agent on no
 // team, the roster in another file.
 func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 	// A root of its own for each: the persistent --file is one flag in
@@ -471,7 +474,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 	}
 	walk(newRoot("", ""), nil)
 	if len(paths) < 10 {
-		t.Errorf("%d commands take --apply", len(paths))
+		t.Errorf("%d commands act", len(paths))
 	}
 	for _, at := range paths {
 		c, _, err := newRoot("", "").Find(at)
@@ -500,8 +503,8 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 		if err := c.ParseFlags(args); err != nil {
 			t.Fatalf("%s %v: %v", c.CommandPath(), args, err)
 		}
-		got := applyLine(c, []string{"web"}) + " "
-		if !strings.HasPrefix(got, c.CommandPath()+" web ") || !strings.HasSuffix(got, " --apply ") {
+		got := typedLine(c, []string{"web"}) + " "
+		if !strings.HasPrefix(got, c.CommandPath()+" web ") || strings.Contains(got, " --apply ") {
 			t.Errorf("%s: %s", c.CommandPath(), got)
 		}
 		for _, w := range want {
@@ -513,7 +516,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 			t.Errorf("%s's line keeps a dry run's form: %s", c.CommandPath(), got)
 		}
 	}
-	if got := applyLine(newRoot("", ""), []string{"-x"}); got != "skein --apply -- -x" {
+	if got := typedLine(newRoot("", ""), []string{"-x"}); got != "skein -- -x" {
 		t.Errorf("an argument that reads as a flag: %s", got)
 	}
 }

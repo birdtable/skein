@@ -26,7 +26,7 @@ const (
 	// toldLook is how often the engine looks for something to tell.
 	toldLook = time.Minute
 	// unkeptAfter is how long a fleet goes unkept before its leads are told:
-	// an up --watch hands it over by then.
+	// a start hands it over by then.
 	unkeptAfter = 3 * time.Minute
 	// unkeptAsk is the notice row's ask, and noteChannel and noteKind its
 	// channel and kind, as [notify] names them.

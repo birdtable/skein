@@ -17,7 +17,7 @@ import (
 func TestAQueueTheClosingWordsCountIsNotWarnedAgain(t *testing.T) { //nolint:paralleltest // serial: capture swaps os.Stdout
 	queued := spec.EngineAction{Action: "queued builder", Outcome: spec.EngineActionRefused, Reason: "machine cap 0 reached"}
 	refused := spec.EngineAction{Action: "refused hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}
-	words := spec.EngineAction{Action: closingMark + "stopped", Outcome: spec.EngineActionDone, Reason: "at started 0, 1 queued\nskein fleet start --apply --watch"}
+	words := spec.EngineAction{Action: closingMark + "stopped", Outcome: spec.EngineActionDone, Reason: "at started 0, 1 queued\nskein fleet start"}
 	out, code := capture(t, func() int {
 		return applied(spec.EngineApplied{Actions: []spec.EngineAction{queued, refused, words}})
 	})

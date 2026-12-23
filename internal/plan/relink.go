@@ -151,7 +151,7 @@ func unresumable(w World, a Agent, o Observed) string {
 		return "only a new start gives it its full name"
 	}
 	if !w.Rounds {
-		return "a round of the Engine's worker, or of up --watch, restarts it for its full name"
+		return "a round of the Engine's worker restarts it for its full name"
 	}
 	a.Relinking = true
 	do, how := how(w, a, o)

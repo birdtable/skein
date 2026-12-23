@@ -1,4 +1,4 @@
 ┃ Park builder-2?
-┃ skein agent pause builder-2 --apply
+┃ skein agent pause builder-2
 ┃
-┃             Yes     No
+┃         Yes     No

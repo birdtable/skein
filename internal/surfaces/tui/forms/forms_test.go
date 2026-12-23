@@ -13,7 +13,7 @@ import (
 const title = "Park builder-2?"
 
 // applyLine is the line `skein agent pause builder-2` prints as its apply line.
-func applyLine() string { return names.Expand(names.Tool + " {park} builder-2 --apply") }
+func applyLine() string { return names.Expand(names.Tool + " {park} builder-2") }
 
 // run drives c with keys at 80 columns and counts the calls the action behind it gets:
 // the caller's action runs only once the confirm has returned yes.

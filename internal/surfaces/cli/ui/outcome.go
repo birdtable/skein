@@ -10,7 +10,7 @@ import (
 // The results an agent's line in a --json run of an agent's verb says: one
 // closed set, a word each.
 const (
-	ResultPlanned    = "planned" // a dry run's: --apply would do it
+	ResultPlanned    = "planned" // a dry run's: the command would do it
 	ResultStarted    = "started"
 	ResultResumed    = "resumed"
 	ResultQueued     = "queued"

@@ -74,7 +74,7 @@ each whose skein.toml is missing, unreadable or renamed. Run a command on one
 from anywhere with --fleet <name> or SKEIN_FLEET.
 
   skein fleet
-  skein {up} --fleet acme --apply`),
+  skein {up} --fleet acme`),
 		RunE: func(*cobra.Command, []string) error {
 			return withDirs(func(d paths.Dirs) int { return cmd.Projects(d) })
 		},
@@ -90,7 +90,7 @@ func teamsCmd() *cobra.Command {
 It only reads.
 
   skein team
-  skein {team} core --lead hub --apply`),
+  skein {team} core --lead hub`),
 		RunE: func(*cobra.Command, []string) error {
 			return withDirs(func(d paths.Dirs) int { return cmd.Teams(d, listed(), asJSON) })
 		},
@@ -167,53 +167,55 @@ machine the fleet runs on. It only reads.
 	return c
 }
 
-// downCmd is fleet stop: the fleet off the Engine, and every agent stood
-// down.
+// downCmd is fleet stop: every agent stood down, and the fleet off the
+// Engine once none is left to run.
 func downCmd() *cobra.Command {
 	var o cmd.StopOptions
-	c := withApply(&cobra.Command{
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Down),
-		Short: "Take the fleet off the Engine, and stand every agent down",
-		Long: names.Expand(`Takes the fleet off the Engine first, which ends its rounds; the Engine runs on,
-with a fleet left or none. An agent's own run of this leaves the fleet on it.
-
-Then it asks every running agent at once to stand down, except the one that ran the
+		Short: "Stand every agent down, refusing unsaved work",
+		Long: names.Expand(`Asks every running agent at once to stand down, except the one that ran the
 command, then closes each as {stop} NAME does, the agents that report to a lead
-before the lead. A dirty tree or unpushed commits are refused, with what is
-unsaved, and that agent is left running (R3). It ends on one summary: who stood
+before the lead. An agent with unsaved work is refused, with what the stop check
+answered, and is left running (R3). It ends on one summary: who stood
 down clean, who was refused and what each left unsaved, who was not running.
 
-Exit 5 when any was refused.
+Exit 5 when any was refused, with the reason unsaved_work where it was over
+unsaved work. The Engine goes on looking after the fleet of an agent left
+running, and once none is left, its rounds of the fleet end. The Engine runs on
+while another fleet needs it.
 
-Before it asks, --apply holds each agent down (a row of the fleet's database),
-so no round starts it again. The next {up} --apply releases every hold.
+Before it asks, it holds each agent down (a row of the fleet's database),
+so no round starts it again. The next {up} releases every hold.
 
   skein {down}
-  skein {down} --apply --wait 20m`),
+  skein {down} --wait 20m`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File, o.All = file(c), true
 			return exitErr(cmd.Stop(o))
 		},
-	}, "Stand them down (default: say what would happen)")
+	})
 	c.Flags().DurationVar(&o.Wait, "wait", cmd.DefaultStopWait, "How long to wait for each to save its work and settle")
 	return c
 }
 
 func forgetCmd() *cobra.Command {
-	return withApply(&cobra.Command{
+	return asks(&cobra.Command{
 		Use:   names.Last(names.Forget) + " <fleet>",
 		Short: "Drop a fleet from the list, leaving its files and state",
 		Long: names.Expand(`Removes the fleet's entry in the machine's registry and nothing else: its
 skein.toml, its state folder and its worktrees stay. {init} in its folder
-brings it back.
+brings it back. It asks first; with no terminal and no --yes it exits 2.
 
-  skein {forget} acme --apply`),
+  skein {forget} acme`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, a []string) error {
 			return withDirs(func(d paths.Dirs) int { return cmd.ProjectsForget(d, a[0]) })
 		},
-	}, "Do it (default: say what would change)")
+	}, func(a []string) cmd.Question {
+		return cmd.Question{Ask: "drop " + a[0] + " from the list", Noun: "dropping a fleet"}
+	})
 }
 
 // historyCmd is the fleet's ledger as the Engine keeps it: --check checks it,

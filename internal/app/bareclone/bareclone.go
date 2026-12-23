@@ -28,7 +28,7 @@ func Clones(ctx context.Context, w workspace.GitWrite, clones []string) []string
 
 // Lines are the findings of Clones, one line each, as status's "not
 // synced" and doctor's warnings say them: the clone, what wrote it, and the
-// repair, which the round makes itself where it runs with --apply.
+// repair, which the round makes itself where it is no dry run.
 func Lines(ctx context.Context, w workspace.GitWrite, clones []string) []string {
 	var out []string
 	for _, c := range Clones(ctx, w, clones) {

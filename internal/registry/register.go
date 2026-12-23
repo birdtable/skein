@@ -1,7 +1,7 @@
 package registry
 
 // Register and Forget are the registry's writers: init, setup, up, start
-// and projects call them with --apply, never a read. A second project under one name from
+// and projects call them, never a read nor a dry run. A second project under one name from
 // another file is refused, naming both, since the two would share a state
 // folder, a spool and bindings.
 

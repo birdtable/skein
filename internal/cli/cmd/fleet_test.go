@@ -47,23 +47,25 @@ hub = { kind = "lead", repo = "me/acme" }
 builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 `
 
-// up's dry run 0. The same plan applied starts exactly the agents it
-// showed, and a child waits for its parent.
+// a look at the plan and up's dry run both exit 0 and change nothing. The
+// same plan applied starts exactly the agents it showed, and a child waits
+// for its parent.
 //
 // What it costs when this fails: a look at the plan starts the fleet, or
 // the plan shown is not the plan done.
-func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
+func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // serial: it sets con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) {
+	if code != 0 {
 		t.Fatalf("plan: exit %d\n%s", code, out)
 	}
 	golden(t, "plan-two-agents.txt", scrub(out, stateRoot(t)...))
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "would write") || !strings.Contains(out, "skein fleet start --apply") {
+	if code != 0 {
 		t.Fatalf("up: exit %d\n%s", code, out)
 	}
+	says(t, "up", out, "would start      hub", "would write", "dry run, nothing started")
 	if s := p.starts(); len(s) != 0 {
 		t.Fatalf("a dry run started %v", s)
 	}
@@ -108,7 +110,7 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 
 	p.session(t, map[string]string{"hub": "idle"})
 	out, code = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(out, "would start      builder") || !strings.Contains(out, "leave        hub") {
+	if code != 0 || !strings.Contains(out, "would start      builder") || !strings.Contains(out, "leave        hub") {
 		t.Errorf("hub at its prompt: exit %d\n%s", code, out)
 	}
 	_, _ = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
@@ -196,7 +198,7 @@ func TestTheMachineHoldsAStart(t *testing.T) {
 		return machine.Info{Available: &a, Disk: roomyDisk}
 	})
 	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(out, "memory: 150 MiB short of the 6G floor") {
+	if code != 0 || !strings.Contains(out, "memory: 150 MiB short of the 6G floor") {
 		t.Errorf("memory: exit %d\n%s", code, out)
 	}
 	swap(t, &MachineInfo, func(string) machine.Info { a := int64(60 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
@@ -269,7 +271,7 @@ hub = { kind = "lead", repo = "me/acme" }
 		}
 	}
 	con.SetDryRun(true)
-	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
+	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != 0 || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
 		t.Errorf("dry, full: %d\n%s", code, out)
 	}
 }
@@ -404,8 +406,8 @@ builder = { kind = "builder", repo = "me/acme" }
 // running when refused.
 func holdSaid(t *testing.T, out, name string, down bool) {
 	t.Helper()
-	isDown := strings.Contains(out, "held "+name+" down: a running watch leaves it down until skein fleet start --apply\n")
-	isUp := strings.Contains(out, name+" is not closed, and is held: once it ends, a running watch leaves it down until skein fleet start --apply")
+	isDown := strings.Contains(out, "held "+name+" down: a running watch leaves it down until skein fleet start\n")
+	isUp := strings.Contains(out, name+" is not closed, and is held: once it ends, a running watch leaves it down until skein fleet start")
 	if isDown != down || isUp == down {
 		t.Errorf("%s's hold, down %v:\n%s", name, down, out)
 	}
@@ -448,7 +450,7 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	// B-330: the hold is said per outcome: hub down, builder still running
-	if !strings.Contains(out, "held hub down: a running watch leaves it down until skein fleet start --apply\n") ||
+	if !strings.Contains(out, "held hub down: a running watch leaves it down until skein fleet start\n") ||
 		!strings.Contains(out, "builder is not closed, and is held: once it ends") || strings.Contains(out, "held builder, hub") {
 		t.Errorf("the holds:\n%s", out)
 	}
@@ -485,7 +487,7 @@ func TestStopTakesANameAllOrATeam(t *testing.T) {
 	}
 }
 
-// T-108, setup: a dry run writes nothing and says what it would; --apply
+// T-108, setup: a dry run writes nothing and says what it would;
 // writes the plugin, whose hooks.json is a golden, and the launchd agent,
 // and prints no trust step, since a start trusts its folders, and never a git line:
 // the clone and an agent's worktree are made by its start (G-604, G-605); a
@@ -633,19 +635,14 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	}
 }
 
-// T-82 through up --apply --watch: a round at once, then one when
+// T-82 through the Engine's worker: a round at once, then one when
 // the ledger changes, each logged as a watch line with its trigger, until
-// the context ends; --watch without --apply is refused.
+// the context ends.
 //
-// What it costs when this fails: the watch misses a change to the ledger, or
-// runs without --apply.
-func TestUpWatchesUntilInterrupted(t *testing.T) {
+// What it costs when this fails: the watch misses a change to the ledger.
+func TestAWatchRunsUntilInterrupted(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
-	dryRun(t, true)
-	if _, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); code != ending.Code(ending.Usage) {
-		t.Errorf("dry watch: %d", code)
-	}
-	con.SetDryRun(false)
+	dryRun(t, false)
 	fl, code := openFleet(envDirs(t), p.file)
 	if fl == nil {
 		t.Fatal(code)
@@ -896,7 +893,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder"}) }); code != 0 || !strings.Contains(out, "builder's pane is closed") {
 		t.Errorf("a dead pane's stop: exit %d\n%s", code, out)
 	}
-	// G-200: the stop holds it down until up --apply releases it
+	// G-200: the stop holds it down until up releases it
 	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein agent stop at") {
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
@@ -916,13 +913,13 @@ builder = { kind = "builder", repo = "me/acme" }
 	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
 		return &phase.Fake{Err: errors.New("404")}, nil
 	})
-	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "the phase could not be read") {
+	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "the phase could not be read") {
 		t.Errorf("phase unread: exit %d\n%s", code, out)
 	}
 	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
 		return &phase.Fake{Body: []byte(`{"phase": "paused", "decision": "ruling 12"}`)}, nil
 	})
-	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "phase paused (ruling 12) allows no builder") {
+	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "phase paused (ruling 12) allows no builder") {
 		t.Errorf("phase paused: exit %d\n%s", code, out)
 	}
 	// Plan read paused and cached it. With the remote unread, plan falls back to that
@@ -968,7 +965,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Errorf("--branch: %d", code)
 	}
 	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true}) }); code != ending.Code(ending.Usage) || len(p.starts()) != 0 {
-		t.Errorf("--apply --json printed the plan and started nothing, with exit 0; it is refused: exit %d %v\n%s", code, p.starts(), out)
+		t.Errorf("--json printed the plan and started nothing, with exit 0; it is refused: exit %d %v\n%s", code, p.starts(), out)
 	}
 	p.fake.Hold("acme", "builder")
 	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "no session id is known") {
@@ -1079,7 +1076,7 @@ func TestAnAgentInBypassKeepsSkeinsGuards(t *testing.T) {
 	p := newProject(t, roster)
 	p.worktree(t, "hub")
 	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "hub runs in bypassPermissions: no permission prompts") || strings.Contains(out, "refused") {
+	if code != 0 || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "hub runs in bypassPermissions: no permission prompts") || strings.Contains(out, "refused") {
 		t.Fatalf("plan: exit %d\n%s", code, out)
 	}
 	if out, _ := capture(t, func() int { return Doctor(DoctorOptions{File: p.file}) }); !strings.Contains(out, "hub runs in bypassPermissions: no permission prompts") {
@@ -1454,7 +1451,7 @@ func TestStopTakesSeveralNamesAndChecksEachOnItsOwn(t *testing.T) {
 	}
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Names: []string{"hub", "builder"}}) })
-	if code != 0 || !strings.Contains(out, "skein agent stop hub builder --apply") {
+	if code != 0 || !strings.Contains(out, "dry run, nothing asked") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	dryRun(t, false)

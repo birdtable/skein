@@ -1,8 +1,8 @@
 package cmd
 
 // backup: the machine's database and each owned fleet's, written by
-// skein-engine, which alone has them open, into a folder. A dry run until
-// --apply (R1), naming each database and where it goes.
+// skein-engine, which alone has them open, into a folder. --dry-run
+// names each database and where it goes (R1).
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 	"strconv"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -37,11 +36,11 @@ type backupPlan struct {
 	Databases []string `json:"databases"`
 }
 
-// Backup plans a backup of every database skein-engine holds, and with
-// --apply has the engine make it.
+// Backup has skein-engine back up every database it holds, and under
+// --dry-run plans it.
 func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	if o.JSON && !con.DryRun() {
-		return jsonActs("--apply")
+		return jsonActs("add --dry-run")
 	}
 	folder, keep, code := backupTo(d, "--to", o)
 	if code != 0 {
@@ -70,8 +69,7 @@ func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	}
 	con.Info("%s", con.Note("the newest "+strconv.Itoa(keep)+" of each database are kept there; a fleet the Engine does not own is not backed up"))
 	if con.DryRun() {
-		line := names.Expand(names.Tool+" {backup} --apply --to ") + strconv.Quote(folder) + " --keep " + strconv.Itoa(keep)
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(line)))
+		return dryRan("nothing written")
 	}
 	made, err := engine.Backup(ctx, folder, keep)
 	if err != nil {

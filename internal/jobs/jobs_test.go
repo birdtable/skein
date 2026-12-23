@@ -305,7 +305,7 @@ func slotPath(dir string, n int) string { return filepath.Join(dir, "slot-"+strc
 func TestAHeavyCommandsWordsInsideQuotesHoldNothing(t *testing.T) {
 	jobs := map[string]machine.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*-race*)", "Bash(*task* full*)", "Bash(*go test*./...*)"}}}
 	for _, c := range []struct{ cmd, want string }{
-		{`skein agent send hub "run go test -race ./... then task full" --apply`, ""},
+		{`skein agent send hub "run go test -race ./... then task full"`, ""},
 		{`echo "go test -race ./..." > note.txt`, ""},
 		{`printf 'task full\n' > note.txt`, ""},
 		{`gh issue create --body "it ran go test -race ./..."`, ""},

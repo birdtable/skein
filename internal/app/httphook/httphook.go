@@ -115,7 +115,7 @@ func Session(s Start) (folder string, env map[string]string, err error) {
 	}
 	at := s.Writer.HooksFile(folder)
 	if have, err := os.ReadFile(at); err != nil || !holds(files, have) { //nolint:gosec // skein's own plugin
-		return "", nil, fmt.Errorf("its plugin %s is not there or not this port's: skein fleet init --apply writes it", folder)
+		return "", nil, fmt.Errorf("its plugin %s is not there or not this port's: skein fleet init writes it", folder)
 	}
 	key, err := hooktoken.ReadKey(s.State)
 	if err != nil {

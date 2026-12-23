@@ -1,7 +1,7 @@
 // Package registry is the list of projects on this machine: the rows of
 // the machine's database, which the Engine keeps, and the rule that picks the
 // project a command means. Reading is here; Register (register.go) is the
-// one writer, which setup, up and start call with --apply.
+// one writer, which setup, up and start call but in a dry run.
 package registry
 
 import (

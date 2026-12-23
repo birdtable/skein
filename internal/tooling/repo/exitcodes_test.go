@@ -31,7 +31,7 @@ const runJSONDoc = "\n" +
 	"     \"error\": null, \"reason\": null, \"retry\": null,\n" +
 	"     \"ending\": {\"word\": \"done\", \"code\": 0}}\n" +
 	"\n" +
-	"`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is\n" +
+	"`changes` is each change made, or in a dry run the ones it would make. `lines` is\n" +
 	"what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is\n" +
 	"empty where the command does not say its fleet. `config` alone, `hook`,\n" +
 	"`tui` and the shell's completion take no `--json`.\n" +
@@ -82,7 +82,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 	for _, t := range slices.Sorted(maps.Keys(said)) {
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, said[t].Retry, said[t].Meaning)
 	}
-	b.WriteString("\nA name 0.6 retired ends on `renamed`, exit 2, and its line names today's. No command ends on\n`needs_yes` yet: it is for a question with nobody to answer it.\n")
+	b.WriteString("\nA name 0.6 retired ends on `renamed`, exit 2, and its line names today's. A command that\nasks before it acts ends on `needs_yes`, exit 2, where nobody can answer, and names the line with\n`--yes`.\n")
 	b.WriteString(`
 ## An agent's verb in ` + "`--json`" + `
 

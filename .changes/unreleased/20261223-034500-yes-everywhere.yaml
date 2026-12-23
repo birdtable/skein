@@ -1,0 +1,3 @@
+body: |-
+  - Every command takes `-y` and `--yes`, which answer yes in advance where a command asks before it acts. Before, only the commands that ask took it, and `skein engine stop --with-agents` had no `-y`. With `--dry-run` it is a usage error on every command.
+time: 2026-12-23T03:45:00Z

@@ -220,7 +220,7 @@ func TestAMovedCommandsJSONNamesWhatItsTextPrints(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			f := c.fleet(t)
-			for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start"}, {"agent", "start", f.start}} {
+			for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"agent", "start", f.start, "-n"}} {
 				row := c.name + "/" + cmd[0]
 				diffs := differences(t, f.run(cmd...), f.run(append(slices.Clone(cmd), "--json")...), f.agents)
 				known, isKnown := knownJSONGaps[row]

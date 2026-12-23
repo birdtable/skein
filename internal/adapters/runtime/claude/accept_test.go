@@ -242,7 +242,7 @@ func TestThePlanAndTheApplyAgreeOnAGlobalFileHoldingNull(t *testing.T) {
 		terr := Trust(h, root)
 
 		if c.refused {
-			if !strings.Contains(say, "refuses this start") || !strings.Contains(say, "holds null") || strings.Contains(say, "records it first") {
+			if !strings.Contains(say, "this start is refused") || !strings.Contains(say, "holds null") || strings.Contains(say, "records it first") {
 				t.Errorf("%s: the acceptance plan says %q", name, say)
 			}
 			if err == nil || got != "" || !strings.Contains(err.Error(), "holds null") {

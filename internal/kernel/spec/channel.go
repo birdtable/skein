@@ -43,7 +43,7 @@ func (c ReadCommand) Argv() []string { return slices.Clone(c.argv) }
 func (c ReadCommand) IsZero() bool { return len(c.argv) == 0 }
 
 // ErrNotReadOnly is an argv that is not on the read-only list: a command
-// that writes, an --apply, something that is not skein's, or nothing.
+// that writes, something that is not skein's, or nothing.
 var ErrNotReadOnly = errors.New("not a read-only skein command")
 
 // readOnly is the read-only list: each command a RemoteChannel may run, by
@@ -58,8 +58,8 @@ func readOnly() []string {
 
 // Allowed is argv as a ReadCommand, when argv is a read-only skein command:
 // a subcommand on the list, with the sub-subcommand the list names where it
-// names one, and no --apply among its arguments, since R1 makes --apply the
-// one way a command writes. argv is the subcommand first, without skein's
+// names one, and no --apply among its arguments, which only a command that writes
+// takes. argv is the subcommand first, without skein's
 // name: anything else, a shell or another program, is ErrNotReadOnly.
 func Allowed(argv []string) (ReadCommand, error) {
 	if len(argv) == 0 {
@@ -80,7 +80,7 @@ func Allowed(argv []string) (ReadCommand, error) {
 	}
 	for _, a := range argv[1:] {
 		if a == "--apply" || strings.HasPrefix(a, "--apply=") {
-			return ReadCommand{}, fmt.Errorf("%w: %s writes with --apply", ErrNotReadOnly, argv[0])
+			return ReadCommand{}, fmt.Errorf("%w: %s takes no --apply", ErrNotReadOnly, argv[0])
 		}
 	}
 	return ReadCommand{argv: slices.Clone(argv)}, nil

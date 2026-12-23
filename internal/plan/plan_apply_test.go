@@ -457,13 +457,13 @@ func TestApplyWritesNoTrustWhenTrustFoldersIsFalse(t *testing.T) {
 	}
 }
 
-// A dry run whose --apply starts the Engine, which keeps the ledger, plans
+// A dry run whose starts the Engine, which keeps the ledger, plans
 // each start as waiting for it: never refused for a ledger it has not read
 // yet, never counted as a start. Without the Engine to come, the unread
 // ledger refuses each start.
 //
 // What it costs when this fails: a dry up on a machine whose Engine is down
-// says builder is refused, or would start, where --apply checks it only
+// says builder is refused, or would start, where checks it only
 // once the Engine answers.
 func TestADryRunsStartWaitsForTheEngineThatKeepsTheLedger(t *testing.T) {
 	t.Parallel()

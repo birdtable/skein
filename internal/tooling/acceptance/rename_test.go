@@ -36,7 +36,7 @@ func TestRenameMovesTheAgentAndEverythingThatNamesIt(t *testing.T) {
 	}
 	roster, files, oldState := seedRename(t, dir, env)
 	was, _ := os.ReadFile(roster)
-	r := run("agent", "rename", "builder-2", "fixer-1")
+	r := run("agent", "rename", "builder-2", "fixer-1", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "dry run, nothing written") || !strings.Contains(r.Out(), "builder-2 to fixer-1 in skein.toml") {
 		t.Fatalf("dry run: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -171,7 +171,7 @@ func renamed(t *testing.T, run func(args ...string) clitest.Result, roster strin
 	}
 	// plan ends failed when it has something to start, and that is no fault. The
 	// old name is looked for as a name, not inside a path that holds it.
-	if r := run("fleet", "start", "-n"); (r.Code != 0 && r.Code != ending.Code(ending.Failed)) || !strings.Contains(r.Out(), "fixer-1") || oldName.MatchString(r.Out()) {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "fixer-1") || oldName.MatchString(r.Out()) {
 		t.Errorf("plan after the rename: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -192,7 +192,7 @@ func TestRenameRefusesAWorktreeWithUnsavedWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	was, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	for _, args := range [][]string{{"agent", "rename", "builder-2", "fixer-1"}, {"agent", "rename", "builder-2", "fixer-1", "--apply"}} {
+	for _, args := range [][]string{{"agent", "rename", "builder-2", "fixer-1", "--dry-run"}, {"agent", "rename", "builder-2", "fixer-1", "--apply"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 path not committed: notes.txt") {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())

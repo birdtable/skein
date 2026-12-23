@@ -157,7 +157,7 @@ func TestAnotherContractIsRefused(t *testing.T) {
 // TMPDIR, an engine that opens its door in a folder of its own and records
 // it within the wait is found and answers.
 //
-// What it costs when this fails: up --apply --watch hands the fleet to the
+// What it costs when this fails: a start hands the fleet to the
 // Engine's login unit, whose environment's TMPDIR is not the shell's, and
 // waits out its whole start on the socket the shell's own Engine left, so
 // the hand-over fails while the new Engine answers.

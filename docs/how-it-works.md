@@ -43,16 +43,19 @@ tree is clean and pushed, and says its lines are not recorded.
 
 ## The Engine
 
-`skein-engine` is one program per user, run by the login service: launchd on macOS
-(`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). `skein fleet start --apply
---watch` writes its unit, loads it and puts the fleet on its list. The Engine runs each listed
+`skein-engine` is one program per user. `skein fleet start` or `skein agent start` puts the fleet on
+its list, and `skein engine enable` has the login service start it at login: launchd on macOS
+(`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). The Engine runs each listed
 fleet's rounds inside itself, a loop a fleet, with the PATH, HOME and config home of the
 shell that ran `skein fleet start`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
 again while its fleet is listed. No fleet has a process of its own: the loops run at the
-Engine's priority and in its memory. `skein fleet stop --apply` takes the fleet off the list, then stands its agents down.
+Engine's priority and in its memory. The stop or pause that
+leaves no agent running or queued takes the fleet off the list; one agent left up, over unsaved work
+too, keeps it there. An agent's start that puts a fleet on the list leaves the agents nobody asked
+for off, and `skein agent` says why; `skein fleet start` starts them.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
-`PATH`; where it is not there, `skein fleet init` and `skein fleet start --apply --watch` say so by name.
+`PATH`; where it is not there, `skein fleet init` and `skein fleet start` say so by name.
 Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
 and the machine has one of its own.
 
@@ -60,14 +63,12 @@ and the machine has one of its own.
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so, with `Engine started (0.8 s)` once it answers, and `skein doctor` says it while it runs that
-way; `skein fleet start --apply --watch` installs the unit, stopping that Engine first so the unit's is
-the one Engine. Where an Engine runs under a unit, `skein fleet start --apply --watch` hands its fleet over and
-leaves the Engine as it is, saying so where this shell's unit differs; `skein engine restart`, a
-person's, loads the new one, and an agent's session is refused any load, unload or run again of
+way; `skein engine enable` installs the unit. No start of a fleet or an agent installs, loads or
+removes a unit; `skein engine restart`, a person's, loads the one this shell writes, and an agent's session is refused any load, unload or run again of
 the Engine. A command refuses only where the Engine can't be brought up within 30s, or at once
 where the program it started ends before it answers and no other Engine is coming up: it ends
-not ready (exit 4), saying what failed and `skein engine start`, which shows what it
-starts and asks at a terminal, and takes `--apply` where there is none. On macOS a reload
+not ready (exit 4), saying what failed and `skein engine start`, which
+starts it. On macOS a reload
 that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
 is tried again after a wait, five times over about 15 seconds, and one that still fails says
 whether launchd holds the Engine or nothing runs it. The unit's KeepAlive restarts an Engine
@@ -77,16 +78,16 @@ login or `skein engine start`. Command by command:
 | Command | With the Engine down |
 |---|---|
 | `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause`, `skein agent send` | starts the Engine, then hands it the round; a dry run says it would start it |
-| `skein data backup --apply` | starts the Engine, which alone opens the databases; without `--apply` it says so and ends failed (exit 1) |
-| `skein fleet report`, `skein fleet usage`, `job history`, `skein data export --apply`, `data`, `data restore` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `skein fleet report` and `skein fleet usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history`, `export` and `data` have nothing else to print and exit 4 |
+| `skein data backup` | starts the Engine, which alone opens the databases; with `--dry-run` it says so and ends failed (exit 1) |
+| `skein fleet report`, `skein fleet usage`, `job history`, `skein data export`, `data`, `data restore` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `skein fleet report` and `skein fleet usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history`, `export` and `data` have nothing else to print and exit 4 |
 | `skein agent stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein fleet stop` | as `skein agent stop`, for every agent; the fleet stays on the Engine's list, and it says to run it again once the Engine is up |
 | `skein agent send --held` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
 | `skein fleet history --check` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
 | `skein agent` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
-| `skein engine start` | shows what it starts and asks, at a terminal; `--apply` starts it with no question |
-| an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage`, `job history`, `data` or `skein data export --apply` says the past is unread and ends not ready (exit 4) |
+| `skein engine start` | starts it; `--dry-run` shows what it would start |
+| an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage`, `job history`, `data` or `skein data export` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
@@ -111,7 +112,7 @@ neither Engine holds the lock. A planned restart says so for as long as that mom
 `skein engine restart`, a `skein fleet start` that starts the unit again and an install's swap the login unit
 brings back leave a mark, `engine/restarting.json` in skein's state folder, and while it is
 there a tool call waits as above though nothing holds the lock, and so does every `skein`
-command that takes `--apply`, the `skein engine` ones aside. The Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
+command that acts, the `skein engine` ones aside. The Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
 old counts for nothing. An Engine stopped on purpose leaves none. An Engine that answers in that time answers the call. One that
 doesn't refuses it with `engine_restarting`: "skein's Engine is restarting and didn't answer
 in 10 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
@@ -150,13 +151,13 @@ lines in once it answers, so refusals while it was down can be counted.
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the
 one pause before each start again (`"60s"` unless set, at least `"5s"`), and `restart =
-"off"` leaves a dead Engine stopped until the next login. `skein fleet init --apply` writes both
+"off"` leaves a dead Engine stopped until the next login. `skein fleet init` writes both
 into an installed unit. A fleet's loop that ends is run again by the Engine after
 `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
-Engine's log and by `skein agent`, until a person hands its fleet over again with
-`skein fleet start --apply --watch`, which counts its ends anew and leaves every other fleet's loop as
-it is, or the Engine starts again. An agent's hand-over of a held fleet is refused.
+Engine's log and by `skein agent`, until a person runs
+`skein fleet start`, which counts its ends anew and leaves every other fleet's loop as
+it is, or the Engine starts again. An agent's `skein fleet start` of a held fleet is refused.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
 reads (90 unless set, at least 1). `http_hook` has tool calls
 asked over http (below). Starting the Engine at boot with nobody logged in is yours to set up:
@@ -165,7 +166,7 @@ a login item on macOS, `loginctl enable-linger` on Linux.
 **Tool calls over http.** Each tool call starts a small program that asks the Engine about it.
 With `http_hook = 48417` (any free port from 1024) under `[engine]` in machine.toml, Claude
 Code asks the Engine itself, on 127.0.0.1, and starts none. It is off unless set. To turn it on:
-set the port, start the Engine again, run `skein fleet init --apply`, and start each agent again.
+set the port, start the Engine again, run `skein fleet init`, and start each agent again.
 `skein engine` and `skein doctor` say whether it is on. A session asks this way only where its
 Claude Code is 2.1.295 or later, it runs on this machine, its Bash sandbox is off, no setting
 limits http hooks and the Engine is up as it starts; any other starts as before, and its start
@@ -250,21 +251,21 @@ the total, and the mean and longest time; askers past 32 for a route count as `o
 
 **The loops' Go memory.** Every fleet's loop shares the Engine's Go heap, and skein sets no limit on it.
 `[engine]` `worker_memory`, `worker_gc` and `worker_profile` in machine.toml set what no fleet
-has any more, so a machine.toml that names one is refused by name: delete the key. `GOMEMLIMIT` and `GOGC`
+has any more: each is read past with a warning that names its line, the rest of the file stands,
+and the line can go. `GOMEMLIMIT` and `GOGC`
 in the Engine's environment are the Go runtime's own, for the whole Engine.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its loop started, or `held` since the time it was held after N ends
 (the Engine holds a loop that ended `Most` times within its window, and no agent queued for that
-fleet starts until a person hands the fleet over again with `skein fleet start --apply --watch` or the Engine starts again), and when its last round
+fleet starts until a person runs `skein fleet start` or the Engine starts again), and when its last round
 finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
-**One loop a fleet.** Every fleet has the same kind of loop, and one at a time. A fleet handed
-over with `skein fleet start --apply --watch` has it from then on; any other gets it with its first `skein agent start`,
-`skein agent send` or other command that acts, and keeps it until the Engine stops. The loop sleeps until the
+**One loop a fleet.** Every fleet has the same kind of loop, and one at a time. A fleet has
+it from its first start on; one nothing started gets it with its first `skein agent send` or other command that acts, and keeps it until the Engine stops. The loop sleeps until the
 Engine hands it a command, and the Engine tells it when the fleet is handed over: it makes rounds
-only from then until `skein fleet stop` takes the fleet back, which ends the loop, so a fleet nobody
+only from then until its last agent is stopped or paused, which ends the loop, so a fleet nobody
 handed over is never reconciled. The Engine tells that fleet's leads so once, after 3 minutes, while
 their sessions run, and `skein agent` says it while an agent is up. Such a fleet's
 commands each run from the roster and in the environment of the shell they were typed in; a fleet
@@ -330,13 +331,13 @@ any of that can't be read, and after every other end of the Engine: a person's s
 upgrade.
 
 An Engine its login unit started never stops by itself, and with the unit installed every start
-goes through it, a command's too: `skein fleet start --apply --watch` on a Mac installs it, so there the
+goes through it, a command's too, so with `skein engine enable` the
 Engine stays up. Windows has no login unit, so there it always may stop.
 
-**Start at login.** `skein engine disable --apply` stops the Engine starting at login, and `skein
-engine enable --apply` turns it back on. Neither starts or stops it now. On Linux `skein fleet init` and `skein fleet start
---watch` leave a disabled unit disabled, and start it when they need the Engine, writing it again
-first where it differs.
+**Start at login.** `skein engine disable` stops the Engine starting at login, and `skein
+engine enable` turns it back on. Neither starts or stops it now. It is off until you turn it on, and `skein
+fleet start` says which it is. On Linux `skein fleet init` leaves a disabled unit disabled, and starts it
+when it needs the Engine, writing it again first where it differs.
 On macOS disable removes the unit's file, so skein keeps your choice in its state folder until you
 enable it again.
 
@@ -346,7 +347,7 @@ named for their day. `log_keep` under `[engine]` in machine.toml is how many fil
 today's among them (7 unless set, at least 1, which `skein fleet check` holds). What the process prints
 before its log takes over, or a crash's trace, goes to `engine/engine-panic.log`, which `skein
 engine logs` names when it holds anything. A unit written before this logs to `engine.log` itself
-until `skein fleet init --apply` writes it again. Every line of the Engine's log, of a fleet's `watch.log` and
+until `skein fleet init` writes it again. Every line of the Engine's log, of a fleet's `watch.log` and
 of its `watch.crash.log` starts with its time in UTC, `2026-12-11T23:28:15Z`, so a fault is dated
 by the line and not by the file's mtime.
 

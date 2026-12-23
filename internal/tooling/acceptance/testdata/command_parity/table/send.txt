@@ -6,7 +6,7 @@ exit   5
   machine cap 0 reached (none counted)
   held: builder is queued, delivered on its next start
 
-  needs you  the note is posted and waits in builder's inbox, so don't send it again; builder is not woken: builder is queued 1st: the note held for it waits in its inbox, and skein fleet start --apply --watch wakes it when room frees
+  needs you  the note is posted and waits in builder's inbox, so don't send it again; builder is not woken: builder is queued 1st: the note held for it waits in its inbox, and skein fleet start wakes it when room frees
 --- stderr
 reason: queued · retry: no
 --- ledger

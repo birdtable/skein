@@ -35,7 +35,7 @@ func DirWarnings(folders []Folder) []string {
 			continue
 		}
 		if f.Orphan && f.Roster == "" {
-			out = append(out, fmt.Sprintf("%s: its owner, %s, is no longer in the registry (%s); add its roster back with %s %s --apply in its folder, or delete the folder once nothing in it is needed", f.Path, f.Project, f.Why, names.Tool, names.Init))
+			out = append(out, fmt.Sprintf("%s: its owner, %s, is no longer in the registry (%s); add its roster back with %s %s in its folder, or delete the folder once nothing in it is needed", f.Path, f.Project, f.Why, names.Tool, names.Init))
 			continue
 		}
 		key := f.Real
