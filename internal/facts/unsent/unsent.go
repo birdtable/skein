@@ -124,9 +124,11 @@ func Sessions(state, project string) (map[string]bool, error) {
 }
 
 // held is the names of the events' files in dir, none where it is not there.
+// A file where the folder goes is an error: Windows reports listing one as
+// not there.
 func held(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) && !isFile(dir) {
 		return nil, nil
 	}
 	if err != nil {
@@ -140,6 +142,11 @@ func held(dir string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // TakeIn gives put each unsent event of every project under state as its
