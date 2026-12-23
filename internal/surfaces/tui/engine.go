@@ -192,7 +192,7 @@ func (w World) engineDown() string {
 	if n := w.open(); n > 0 {
 		return "The Engine is down." + ended + " Until it's back, every tool call " + openAgents(n) + " makes is refused and no note reaches them."
 	}
-	return "The Engine isn't running." + ended + " Whether any agent is open is unread."
+	return "The Engine isn't running." + ended + " skein can't tell whether an agent is still open."
 }
 
 // openAgents is n open agents, before a verb of one.

@@ -59,6 +59,10 @@ func TestTheOverviewSaysWhatHappenedSinceYouLastLooked(t *testing.T) {
 	if f := draw(Since{Fleet: "acme", Why: "the Engine did not answer"}); !strings.Contains(f, "is unread: the Engine did not answer") {
 		t.Errorf("a reading that failed is not said:\n%s", f)
 	}
+	f = strings.Join(strings.Fields(draw(Since{Fleet: "acme", Why: "not owned", NotOwned: true})), " ")
+	if !strings.Contains(f, "isn't kept: this fleet isn't set up here. Run skein fleet init in ") || strings.Contains(f, "not owned") {
+		t.Errorf("a fleet the Engine does not own is not said in plain words:\n%s", f)
+	}
 }
 
 // Leaving an overview, or quitting on it, moves the last look to when what

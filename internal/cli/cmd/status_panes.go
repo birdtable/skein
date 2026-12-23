@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -32,12 +33,7 @@ func markPanes(ctx context.Context, f *formation.Formation, r *StatusReport) {
 	if len(at) == 0 {
 		return
 	}
-	mf, _ := machine.ConfigPath(r.dirs) //nolint:errcheck // no machine.toml is no machine level
-	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: r.dirs})
-	var l spec.Launcher
-	if err == nil {
-		l, err = projectLaunchers(r.dirs, t)
-	}
+	_, l, err := statusLaunchers(f, r.dirs)
 	var held []spec.Handle
 	if err == nil {
 		if held, err = l.List(ctx, f.Project); errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
@@ -54,6 +50,36 @@ func markPanes(ctx context.Context, f *formation.Formation, r *StatusReport) {
 		markPane(a, hold, err)
 		a.Note = lifecycle.UntilBind(a.State, a.Note, func() (int, error) { return lifecycle.Held(r.dirs, f.Project, a.Name) })
 	}
+}
+
+// statusLaunchers is f's config and the launcher its agents run in.
+func statusLaunchers(f *formation.Formation, d paths.Dirs) (*config.Tree, spec.Launcher, error) {
+	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
+	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
+	if err != nil {
+		return nil, nil, err
+	}
+	l, err := projectLaunchers(d, t)
+	return t, l, err
+}
+
+// markOrca says on r that Orca is not running, for a fleet with an agent in
+// it: an agent's state is Claude's own word (R5), and reads idle all the same.
+// Only a fleet that uses Orca asks it anything.
+func markOrca(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
+	r.OrcaDown = ""
+	t, l, err := statusLaunchers(f, d)
+	if err == nil && slices.Contains(t.Launchers().Names, "orca") {
+		r.OrcaDown = orcaDown(ctx, l, f.Project)
+	}
+}
+
+// orcaDown is the line where l's list of project finds Orca down, else "".
+func orcaDown(ctx context.Context, l spec.Launcher, project string) string {
+	if _, err := l.List(ctx, project); !errors.Is(err, spec.ErrOrcaDown) {
+		return ""
+	}
+	return "Orca isn't running: skein can't start, park or stop its agents until it is."
 }
 
 // panesToRead are the agents in r whose state only their pane can say:

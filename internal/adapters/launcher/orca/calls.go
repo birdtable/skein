@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The codes of Orca's errors this launcher tells apart; any other is unread.
@@ -20,6 +22,9 @@ const (
 
 // An Error is a call Orca answered with an error of its own.
 type Error struct{ Call, Code, Message string }
+
+// Is makes a call that found no Orca answer to spec.ErrOrcaDown.
+func (e *Error) Is(target error) bool { return target == spec.ErrOrcaDown && e.Code == codeDown }
 
 func (e *Error) Error() string {
 	if e.Code == codeDown {

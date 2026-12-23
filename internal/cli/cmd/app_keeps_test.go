@@ -73,6 +73,10 @@ func TestTheAppPutsNoLookWhereNoEngineEverRan(t *testing.T) { //nolint:parallelt
 	if got := s.since(t.Context(), "acme"); got.Why == "" {
 		t.Error("an Engine that is down is not said to leave the look unread")
 	}
+	kept.Down = spec.ErrEngineNotOwned
+	if got := s.since(t.Context(), "acme"); !got.NotOwned || got.Why == "" {
+		t.Errorf("a fleet the Engine does not own reads as %+v", got)
+	}
 }
 
 // An overview names the agents its count of running ones was made from: each

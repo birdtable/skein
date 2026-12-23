@@ -44,7 +44,7 @@ func printWarnings(r StatusReport) {
 		con.Info("%s", con.Attn(r.Tiers))
 	}
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.NotKept, r.RunLog, r.ForgeLimit, r.Channel, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus: the command has no context of its own
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.OrcaDown, r.NotKept, r.RunLog, r.ForgeLimit, r.Channel, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus: the command has no context of its own
 	printEach(con.Attn, "budget: ", r.Budgets)
 }
 

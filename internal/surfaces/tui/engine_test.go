@@ -115,7 +115,7 @@ func TestAnEngineAtRestIsNoFault(t *testing.T) {
 	m.openFleet("acme")
 	w.Fleets[2].Unread = 1
 	m.Showing(w)
-	if f = uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "Start the Engine") || !strings.Contains(f, "Whether any agent is open is unread.") {
+	if f = uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "Start the Engine") || !strings.Contains(f, "skein can't tell whether an agent is still open.") {
 		t.Errorf("with an agent nobody read the Engine is said to rest:\n%s", f)
 	}
 }

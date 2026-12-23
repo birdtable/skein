@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-shell/shell"
+
 	"github.com/birdtable/skein/internal/adapters/launcher/launchertest"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -273,8 +275,8 @@ func TestOrcaNotRunningIsUnread(t *testing.T) {
 	if hold, _, err := l.State(t.Context(), h); err == nil || hold.Is != spec.HoldUnread || !strings.Contains(err.Error(), "Orca is not running") {
 		t.Errorf("State: %+v, %v; want unread", hold, err)
 	}
-	if hs, err := l.List(t.Context(), "acme"); err == nil {
-		t.Errorf("List: %+v and no error", hs)
+	if hs, err := l.List(t.Context(), "acme"); !errors.Is(err, spec.ErrOrcaDown) {
+		t.Errorf("List: %+v, %v; want Orca down", hs, err)
 	}
 	if outs, err := l.Outside(t.Context(), "acme"); !errors.Is(err, spec.ErrOutsideUnread) || outs != nil {
 		t.Errorf("Outside: %+v, %v", outs, err)
@@ -507,3 +509,32 @@ func TestAnEndedProgramIsGoneWithItsStatus(t *testing.T) { //nolint:paralleltest
 type never struct{ held }
 
 func (never) Alive(int, string) spec.Tri { return spec.No }
+
+// The line a refusal gives names the main clone, of a worktree and of the
+// clone itself, ready to paste.
+//
+// What it costs when this fails: a person has to work out which folder Orca
+// means, and pastes the agent's worktree.
+func TestTheRepoAddLineNamesTheMainClone(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	clone, tree := filepath.Join(root, "acme"), filepath.Join(root, "builder-2")
+	link := "gitdir: " + filepath.ToSlash(filepath.Join(clone, ".git", "worktrees", "builder-2")) + "\n"
+	if err := errors.Join(os.MkdirAll(filepath.Join(clone, ".git"), 0o700), os.MkdirAll(tree, 0o700),
+		os.WriteFile(filepath.Join(tree, ".git"), []byte(link), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	l := &Launcher{Shell: shell.POSIX}
+	want, err := shell.Quote(shell.POSIX, []string{"orca", "repo", "add", "--path", clone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{tree, clone} {
+		if got := l.repoAdd(dir); got != want {
+			t.Errorf("of %s the line is %q, want %q", dir, got, want)
+		}
+	}
+	if got := l.repoAdd(root); !strings.Contains(got, "<the repo's main clone>") {
+		t.Errorf("of a folder in no repo the line is %q", got)
+	}
+}
