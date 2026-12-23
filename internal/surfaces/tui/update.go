@@ -232,23 +232,7 @@ func (m *Model) move(a keys.Action) {
 func (m *Model) open() tea.Cmd {
 	switch m.screen {
 	case ScreenFleets:
-		if m.onEngine() {
-			return m.startEngine()
-		}
-		if m.onNew() {
-			m.openNewFleet()
-			return nil
-		}
-		if n, ok := m.needPicked(); ok && m.hasScreen(n) {
-			return m.openNeedsAgent(n)
-		}
-		if f, ok := m.selected(); ok {
-			on := m.selKey()
-			m.openFleet(f.Name)
-			m.actOnNeed(on)
-		} else if len(m.picks()) > 0 {
-			return m.openMac()
-		}
+		return m.openOnFleets()
 	case ScreenFleet:
 		if m.onEngine() {
 			return m.startEngine()
@@ -276,6 +260,28 @@ func (m *Model) open() tea.Cmd {
 	case ScreenMac:
 		return m.openOnMac()
 	case ScreenNewFleet:
+	}
+	return nil
+}
+
+// openOnFleets is ↵ on Fleets.
+func (m *Model) openOnFleets() tea.Cmd {
+	if m.onEngine() {
+		return m.startEngine()
+	}
+	if m.onNew() {
+		m.openNewFleet()
+		return nil
+	}
+	if n, ok := m.needPicked(); ok && m.hasScreen(n) {
+		return m.openNeedsAgent(n)
+	}
+	if f, ok := m.selected(); ok {
+		on := m.selKey()
+		m.openFleet(f.Name)
+		m.actOnNeed(on)
+	} else if len(m.picks()) > 0 {
+		return m.openMac()
 	}
 	return nil
 }
