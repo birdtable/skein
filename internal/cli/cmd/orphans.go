@@ -9,6 +9,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
@@ -114,6 +115,9 @@ func (fl *crew) moves(ctx context.Context) []spec.Move {
 	if err != nil {
 		con.Info("%s", con.Attn("which agents change layout could not be read, so none is moved: "+err.Error()))
 		return nil
+	}
+	if fl.tree.of != nil {
+		found = slices.DeleteFunc(found, func(m spec.Move) bool { return !fl.tree.of(m.Agent) })
 	}
 	for _, m := range found {
 		planMove(m)

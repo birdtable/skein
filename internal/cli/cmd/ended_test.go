@@ -213,15 +213,12 @@ func TestAnAgentAtTheDialogWhoseServerWentIsRestarted(t *testing.T) {
 	}
 }
 
-// start says "is" of an agent that runs, and the plan's reason for
-// any other it leaves, never "is runs outside".
+// start says the plan's reason for an agent it leaves that is not known to
+// run, never "is runs outside".
 //
 // What it costs when this fails: start says an agent "is runs outside" or gives no reason for one it leaves.
 func TestStartSaysWhyItLeavesAnAgent(t *testing.T) {
 	t.Parallel()
-	if got := leftLine("builder", "running, idle"); got != "builder is idle" {
-		t.Errorf("a running one: %q", got)
-	}
 	if got := leftLine("builder", "runs outside skein's launcher, idle: left to whoever started it until it ends"); got != "builder: runs outside skein's launcher, idle: left to whoever started it until it ends" {
 		t.Errorf("one outside: %q", got)
 	}

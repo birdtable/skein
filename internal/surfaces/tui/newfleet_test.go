@@ -66,22 +66,27 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 		t.Fatalf("written before it was set up: %v, applied %d", es, mk.applied)
 	}
 	r = uitest.Run(s, 80, 20, "enter")
-	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein fleet init") {
+	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein fleet start") {
 		t.Fatalf("set up wrote %d times:\n%s", mk.applied, r.Frame)
 	}
 	if _, err := os.Stat(dir + "/skein.toml"); err != nil {
 		t.Errorf("the roster was not written: %v", err)
 	}
+	for _, line := range []string{commitAdd, commitSave} {
+		if !strings.Contains(r.Frame, line) {
+			t.Errorf("the end lacks the line %q to type:\n%s", line, r.Frame)
+		}
+	}
 	if strings.Contains(r.Frame, "Setting up") || !strings.Contains(r.Frame, "│ Written ") {
 		t.Errorf("the end promises more than was written:\n%s", r.Frame)
 	}
-	const waits = "shop is written, not set up yet: run skein fleet init in "
+	const waits = "shop is set up in "
 	if f := uitest.Run(s, 80, 20, "enter").Frame; m.Screen() != ScreenFleets || !strings.Contains(f, waits) || strings.Contains(f, "knows no fleet") {
-		t.Errorf("Fleets does not say the fleet is written and what is still to run:\n%s", f)
+		t.Errorf("Fleets does not say the fleet is set up and soon listed:\n%s", f)
 	}
 	m.Showing(fourFleets())
 	if f := uitest.Run(s, 80, 20).Frame; strings.Contains(f, waits) {
-		t.Errorf("Fleets lists shop and still says it is not set up:\n%s", f)
+		t.Errorf("Fleets lists shop and still says it will:\n%s", f)
 	}
 }
 
@@ -181,6 +186,21 @@ func TestNewFleetTakesAPastedFolder(t *testing.T) {
 	m.Update(tea.PasteMsg{Content: "code/acme\nrm"})
 	if f := uitest.Run(s, 80, 20, "enter").Frame; !strings.Contains(f, "│   /code/acme ") || strings.Contains(f, "$ skein fleet init") {
 		t.Errorf("the pasted folder is not kept whole, or skein fleet init is named for it:\n%s", f)
+	}
+}
+
+// A folder pasted as a file manager copies it, quotes and all, is kept and shown
+// without them.
+func TestNewFleetDropsTheQuotesRoundAPastedFolder(t *testing.T) {
+	t.Parallel()
+	for _, q := range []string{`"`, "'"} {
+		m := New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/"})
+		s := uitest.ModelScreen(m)
+		uitest.Run(s, 80, 20, "n", "e", "backspace")
+		m.Update(tea.PasteMsg{Content: q + "/code/acme" + q})
+		if f := uitest.Run(s, 80, 20, "enter").Frame; !strings.Contains(f, "│   /code/acme ") || strings.Contains(f, q+"code") {
+			t.Errorf("the folder pasted in %s is shown with its quotes:\n%s", q, f)
+		}
 	}
 }
 

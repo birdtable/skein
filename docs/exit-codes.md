@@ -59,7 +59,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | refused | no | exit 5, refused, where no step named the cause |
 | renamed | no | what was typed has a new name, which the line above gives |
 | start_failed | safe | a start was tried and did not take |
-| unsaved_work | no | the agent's work is not committed or not pushed, so it was not stopped or removed (R3) |
+| unsaved_work | no | the agent's work is not committed or not pushed, or could not be read, so it was not stopped or removed (R3) |
 | usage | no | exit 2, usage, where no step named the cause |
 
 A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. A command that

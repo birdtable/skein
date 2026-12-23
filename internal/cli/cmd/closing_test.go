@@ -17,11 +17,11 @@ import (
 func TestAQueueTheClosingWordsCountIsNotWarnedAgain(t *testing.T) { //nolint:paralleltest // serial: capture swaps os.Stdout
 	queued := spec.EngineAction{Action: "queued builder", Outcome: spec.EngineActionRefused, Reason: "machine cap 0 reached"}
 	refused := spec.EngineAction{Action: "refused hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}
-	words := spec.EngineAction{Action: closingMark + "stopped", Outcome: spec.EngineActionDone, Reason: "at started 0, 1 queued\nskein fleet start"}
+	words := spec.EngineAction{Action: closingMark + "stopped", Outcome: spec.EngineActionDone, Reason: "at 0 started, 1 queued\nskein fleet start"}
 	out, code := capture(t, func() int {
 		return applied(spec.EngineApplied{Actions: []spec.EngineAction{queued, refused, words}})
 	})
-	if code != 0 || strings.Contains(out, "queued builder") || !strings.Contains(out, "refused hub: the cap") || !strings.Contains(out, "at started 0, 1 queued") {
+	if code != 0 || strings.Contains(out, "queued builder") || !strings.Contains(out, "refused hub: the cap") || !strings.Contains(out, "at 0 started, 1 queued") {
 		t.Errorf("with closing words: exit %d, want no warning of the queue, the refusal warned, and the words:\n%s", code, out)
 	}
 	out, _ = capture(t, func() int { return applied(spec.EngineApplied{Actions: []spec.EngineAction{queued}}) })

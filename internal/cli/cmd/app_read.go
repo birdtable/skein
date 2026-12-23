@@ -161,7 +161,7 @@ var needVerbs = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed t
 	contract.NeedQuestion:   tui.VerbAnswer,
 	contract.NeedLogin:      tui.VerbAnswer,
 	contract.NeedStandDown:  tui.VerbTalk,
-	contract.NeedStalled:    tui.VerbTalk,
+	contract.NeedStalled:    tui.VerbOpen,
 	contract.NeedGuard:      tui.VerbStart,
 }
 

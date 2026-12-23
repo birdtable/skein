@@ -26,8 +26,8 @@ func TestARosterWithNoTiersIsSaidByCheckStatusAndDoctor(t *testing.T) { //nolint
 		}
 		var kept StatusReport
 		markKept(t.Context(), d, f, &kept)
-		live, _ := capture(t, func() int { printWarnings(st); return 0 })
-		held, _ := capture(t, func() int { printWarnings(kept); return 0 })
+		live, _ := capture(t, func() int { printWarnings(st, ""); return 0 })
+		held, _ := capture(t, func() int { printWarnings(kept, ""); return 0 })
 		doctor := strings.Join(ReadDoctor(context.Background(), time.Now, p.file).Warnings, "\n")
 		for name, said := range map[string]string{"check": checked, "status": live, "status from the Engine": held, "doctor": doctor} {
 			said = strings.Join(strings.Fields(said), " ")

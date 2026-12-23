@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -30,6 +29,12 @@ func printAgent(prefix string, a AgentStatus) {
 		line += "  " + con.Attn(need)
 	}
 	con.Log("%s", line)
+	printUnder(prefix, a)
+}
+
+// printUnder is the lines under an agent's own: its config's change since its
+// start, the calls refused it and why its state is what it is.
+func printUnder(prefix string, a AgentStatus) {
 	if c := a.Config; c != nil && c.Changed() {
 		what := strings.Join(c.Fields(), ", ")
 		if what == "" {
@@ -47,25 +52,4 @@ func (a AgentStatus) contextText() string {
 		return "no context"
 	}
 	return read.ContextText(a.Context, a.ContextLimit, a.ContextRise)
-}
-
-// printTree draws the formation from the operator down, through each lead to its agents.
-func printTree(r StatusReport) {
-	kids := map[string][]AgentStatus{}
-	for _, a := range r.Agents {
-		kids[a.ReportsTo] = append(kids[a.ReportsTo], a)
-	}
-	con.Log("%s", formation.Operator)
-	var walk func(parent, indent string)
-	walk = func(parent, indent string) {
-		for i, a := range kids[parent] {
-			branch, next := "|- ", "|  "
-			if i == len(kids[parent])-1 {
-				branch, next = "`- ", "   "
-			}
-			printAgent(indent+branch, a)
-			walk(a.Name, indent+next)
-		}
-	}
-	walk(formation.Operator, "")
 }

@@ -28,7 +28,7 @@ const (
 )
 
 // r3Before and r3After stand around why a close was refused over unsaved work,
-// in the worker's reason, which its caller reads it back from (stopCause).
+// in the worker's reason, which its caller reads it back from (refusedFrom).
 const r3Before, r3After = "left running: ", " (R3)"
 
 // stopPlan is step of name's stop, as its digest reads it.
@@ -69,7 +69,7 @@ func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int
 	last := lastAction(done)
 	if done.Code != 0 || !strings.HasPrefix(last.Reason, askedIt+"\n") {
 		heldSay(fl, a.Name, held, done.Code == 0)
-		return stopSaid(done), true
+		return stopSaid(a.Name, done), true
 	}
 	return waitThenClose(ctx, fl, a, o, held, last.Reason), true
 }
@@ -109,13 +109,16 @@ func stopNotAnswered(name string, err error) int {
 	return ending.Code(ending.NotReady)
 }
 
-// stopSaid is stop's end in the worker's words.
-func stopSaid(a spec.EngineApplied) int {
+// stopSaid is name's stop's end in the worker's words.
+func stopSaid(name string, a spec.EngineApplied) int {
 	last := lastAction(a)
 	if a.Code == 0 {
 		return ui.End(ui.Done(last.Action))
 	}
-	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last.Action).Because(stopCause(last))))
+	if out, ok := refusedFrom(last); ok {
+		return endUnsaved(name, out)
+	}
+	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last.Action)))
 }
 
 // heldSay is stop's note of the hold on name, where held, once its outcome
@@ -170,7 +173,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 		return stopNotAnswered(a.Name, err)
 	}
 	heldSay(fl, a.Name, held, done.Code == 0)
-	return stopSaid(done)
+	return stopSaid(a.Name, done)
 }
 
 // stopFromArgs is the worker's step of a stop, from a Command's args.
@@ -260,7 +263,7 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 		tell(ctx, spec.EngineActionDone, said, stood)
 		return 0
 	case out.Code == ending.Code(ending.Refused):
-		tell(ctx, spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), r3Before+out.Why+r3After)
+		tell(ctx, spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), refusedReason(out))
 	default:
 		tell(ctx, spec.EngineActionFailed, out.Why, out.Why)
 	}

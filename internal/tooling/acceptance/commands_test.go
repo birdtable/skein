@@ -54,16 +54,14 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"fleet", "start", "--apply"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"agent", "start", "builder", "--file", acme(t), "--dry-run"}, ending.Code(ending.Usage), "acme declares no agent called builder"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
-		{[]string{"hook", "list"}, 1, "skein hook list is not built"},
 		{[]string{"fleet", "usage"}, ending.Code(ending.NotReady), "skein.toml"},
-		{[]string{"fleet", "usage", "--resources"}, 1, "skein fleet usage --resources is not built"},
 		{[]string{"doctor", "--capacity", "mini", "--file", acme(t)}, ending.Code(ending.NotReady), "no machine.toml, so no profile to plan for"},
 		{[]string{"fleet", "show", "--json", "--file", acme(t)}, 0, `"schema": 1`},
 		{[]string{"sapwn"}, ending.Code(ending.Usage), `unknown command "sapwn"`},
 		{[]string{"sta"}, ending.Code(ending.Usage), " or agent start or "},
 		{[]string{"stauts"}, ending.Code(ending.Usage), "Did you mean agent or "},
 		{[]string{"roster"}, ending.Code(ending.Usage), "Did you mean fleet check?"},
-		{[]string{"agent", "start", "--dry-run"}, ending.Code(ending.Usage), "accepts 1 arg"},
+		{[]string{"agent", "start", "--dry-run"}, ending.Code(ending.Usage), "skein agent start: name an agent. The whole fleet: skein fleet start"},
 		{[]string{"fleet", "show", "--nope"}, ending.Code(ending.Usage), "unknown flag: --nope"},
 		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release
 	}

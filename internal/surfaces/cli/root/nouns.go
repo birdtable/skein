@@ -19,12 +19,14 @@ import (
 // noun gives c, which lists, its list said in full and its verbs.
 func noun(c *cobra.Command, verbs ...*cobra.Command) *cobra.Command {
 	list := &cobra.Command{
-		Use:    names.List,
-		Short:  "The list, as " + names.Tool + " " + c.Name() + " alone gives it",
-		Long:   strings.Replace(c.Long, "\n  "+names.Tool+" "+c.Name()+"\n", "\n  "+names.Tool+" "+c.Name()+" "+names.List+"\n", 1),
-		Hidden: c.Name() != names.Fleet, // fleet list is the name projects has now
-		Args:   cobra.NoArgs,
-		RunE:   c.RunE,
+		Use:   names.List,
+		Short: "The list, as " + names.Tool + " " + c.Name() + " alone gives it",
+		Long:  strings.Replace(c.Long, "\n  "+names.Tool+" "+c.Name()+"\n", "\n  "+names.Tool+" "+c.Name()+" "+names.List+"\n", 1),
+		Args:  cobra.NoArgs,
+		RunE:  c.RunE,
+	}
+	if c.Name() == names.Fleet {
+		list.Short = "The fleets on this computer"
 	}
 	c.Flags().VisitAll(func(f *pflag.Flag) { list.Flags().AddFlag(f) })
 	c.Args = verbOf
@@ -69,14 +71,15 @@ func fleetCmd() *cobra.Command {
 	return noun(&cobra.Command{
 		Use:   names.Fleet,
 		Short: "The fleets skein knows, and what acts on a whole one",
-		Long: names.Expand(`Lists every fleet in the machine's registry with the roster it names, and marks
-each whose skein.toml is missing, unreadable or renamed. Run a command on one
-from anywhere with --fleet <name> or SKEIN_FLEET.
+		Long: names.Expand(`Lists what needs you in every fleet, the oldest first, then each fleet in the
+machine's registry: its agents counted and the roster it names. It marks each
+whose skein.toml is missing, unreadable or renamed. Run a command on one from
+anywhere with --fleet <name> or SKEIN_FLEET.
 
   skein fleet
   skein {up} --fleet acme`),
-		RunE: func(*cobra.Command, []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.Projects(d) })
+		RunE: func(c *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.Projects(c.Context(), d) })
 		},
 	}, initCmd(), upCmd(), downCmd(), overviewCmd(), checkCmd(), reportCmd(), usageCmd(), historyCmd(), forgetCmd())
 }
@@ -103,7 +106,7 @@ func kindsCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   names.Kind,
-		Short: "The kinds of agent the fleet can run, and where each is declared",
+		Short: "The kinds of agent, and where each is declared",
 		Long: names.Expand(`Each kind an agent can be of: the fleet's own, a file under kinds, and skein's
 starters. It only reads.
 
@@ -126,18 +129,55 @@ func agentsCmd() *cobra.Command {
 knows, read from the runtime's own reports for the agent. A session whose
 reports cannot be read is unknown, with why, and never idle. While claude's
 session list can't be read it ends failed (exit 1), and an agent no live record
-speaks for is unknown. Sessions skein did not start are counted and left alone,
-and --unmanaged lists them. {overview} is the same without the tree. It only
-reads.
+speaks for is unknown. Beside the state is what matters of it: what it needs of
+you, what holds its start, since when it is down, or its context. A tree taller
+than the terminal folds a team into one row that counts it, and --team shows
+that team alone. Sessions skein did not start are counted and left alone, and
+--unmanaged lists them. {overview} is every agent in full, without the tree.
+With --plain it is one line an agent and no tree: its name, kind, lead, state
+and what matters of it, a tab between each, led by its fleet with --all-fleets.
+It only reads.
 
   skein {status}
+  skein {status} --team core
+  skein {status} --all-fleets
   skein {status} --json
   skein {status} --unmanaged`),
 	}
 	saysStates(c, &o, func(*cobra.Command) string { return listed() })
 	c.Flags().BoolVar(&o.Others, "unmanaged", false, "List the sessions skein did not start, not only count them")
+	c.Flags().StringVar(&o.Team, "team", "", "Show one team's agents alone")
+	c.Flags().BoolVar(&o.AllFleets, flagAllFleets, false, "Show the agents of every fleet skein knows, not of one")
+	run := c.RunE
+	c.RunE = func(c *cobra.Command, a []string) error {
+		if err := oneFleet(c, o); err != nil {
+			return err
+		}
+		o.Plain = is(c, flagPlain) && !o.Others // their list is lines already
+		return run(c, a)
+	}
 	return noun(c, startCmd(), stopCmd(), parkCmd(), openCmd(), sendCmd(), runCmd(),
 		addCmd(), adoptCmd(), removeCmd(), renameCmd(), showCmd(false), diffCmd(), floorCmd())
+}
+
+// flagAllFleets has skein agent read every fleet, so no roster is looked for.
+const flagAllFleets = "all-fleets"
+
+// oneFleet refuses --all-fleets beside a flag that names one fleet or a part
+// of one.
+func oneFleet(c *cobra.Command, o cmd.StatusOptions) error {
+	if c.Flags().Changed("team") && o.Team == "" {
+		return errors.New("--team takes a team's name: " + names.Tool + " " + names.Team + " lists them")
+	}
+	if !o.AllFleets {
+		return nil
+	}
+	for _, f := range []string{flagFleet, "file", "team"} {
+		if c.Flags().Changed(f) {
+			return errors.New("--" + flagAllFleets + " is every fleet and --" + f + " is of one: give one of them")
+		}
+	}
+	return nil
 }
 
 // saysStates has c say every agent's state, of the roster from names, with the
@@ -145,6 +185,7 @@ reads.
 func saysStates(c *cobra.Command, o *cmd.StatusOptions, from func(*cobra.Command) string) {
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		o.File = from(c)
+		o.Above = countRows // after from, which may say the count line itself
 		return withDirs(func(d paths.Dirs) int { return cmd.Status(d, *o) })
 	}
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
@@ -155,7 +196,7 @@ func overviewCmd() *cobra.Command {
 	var o cmd.StatusOptions
 	c := &cobra.Command{
 		Use:   names.Last(names.Overview),
-		Short: "The fleet's agents and their states, and the machine they run on",
+		Short: "The fleet's agents, their states and their machine",
 		Long: names.Expand(`Each agent in the roster's order with its state, as {status} says it, then the
 machine the fleet runs on. It only reads.
 
@@ -173,8 +214,11 @@ func downCmd() *cobra.Command {
 	var o cmd.StopOptions
 	c := acts(&cobra.Command{
 		Use:   names.Last(names.Down),
-		Short: "Stand every agent down, refusing unsaved work",
-		Long: names.Expand(`Asks every running agent at once to stand down, except the one that ran the
+		Short: "Close every agent once its work is saved and pushed",
+		Long: names.Expand(`In an agent's session it stands down the agents under that agent alone, and says
+so. A top agent's stands down every one.
+
+It asks every running agent at once to stand down, except the one that ran the
 command, then closes each as {stop} NAME does, the agents that report to a lead
 before the lead. An agent with unsaved work is refused, with what the stop check
 answered, and is left running (R3). It ends on one summary: who stood
@@ -203,7 +247,7 @@ so no round starts it again. The next {up} releases every hold.
 func forgetCmd() *cobra.Command {
 	return asks(&cobra.Command{
 		Use:   names.Last(names.Forget) + " <fleet>",
-		Short: "Drop a fleet from the list, leaving its files and state",
+		Short: "Take a fleet off this computer's list; files stay",
 		Long: names.Expand(`Removes the fleet's entry in the machine's registry and nothing else: its
 skein.toml, its state folder and its worktrees stay. {init} in its folder
 brings it back. It asks first; with no terminal and no --yes it exits 2.
@@ -225,7 +269,7 @@ func historyCmd() *cobra.Command {
 	var check bool
 	c := &cobra.Command{
 		Use:   names.Last(names.History),
-		Short: "Check the fleet's ledger as the Engine keeps it, with --check",
+		Short: "Check the ledger the Engine keeps, with --check",
 		Long: names.Expand(`With --check it asks skein-engine for the fleet's ledger, as the Engine keeps it
 in the fleet's database, and checks each machine's chain on its own: every
 line's digest is its payload's, and every line is chained to the one before it.
@@ -262,7 +306,7 @@ func showCmd(kind bool) *cobra.Command {
 	o := cmd.ConfigOptions{Kind: kind}
 	c := &cobra.Command{
 		Use:   names.Last(path) + " <" + of + ">",
-		Short: "Its effective config, each value with the file and line it came from",
+		Short: "Its config, each value with its file and line",
 		Long: `An agent's settings come from machine.toml, skein.toml's [defaults], its
 kind's kinds/<kind>.toml and its own agents/<name>.toml, the most specific
 winning and the strictest limit holding. This is every value set for the ` + of + `,
@@ -287,7 +331,7 @@ func diffCmd() *cobra.Command {
 	var o cmd.ConfigOptions
 	c := &cobra.Command{
 		Use:   names.Last(names.Diff) + " <agent>",
-		Short: "The effective config against the one the agent started with",
+		Short: "Its settings against the ones it started with",
 		Long: names.Expand(`Each field that changed since the agent's last start, by the hash the start
 recorded, and what it takes: the next compaction, a restart and resume, or a
 fresh start, the next round, for idle_timeout, or the next
@@ -310,7 +354,7 @@ func floorCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   names.Last(names.Floor) + " <agent>",
-		Short: "What a start puts in the agent's context before any work, by part",
+		Short: "What a start tells it",
 		Long: names.Expand(`The agent's start context, part by part: skein's brief and skills, the
 plugins and the config home's skills the runtime lists, and the runtime's own
 tool definitions and system prompt, each in tokens, estimated as the bytes over

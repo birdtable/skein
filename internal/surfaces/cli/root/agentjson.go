@@ -86,9 +86,11 @@ func misread(root *cobra.Command, args []string) asking {
 }
 
 // namedBy is the one agent c's run with args is of, and "" for none: run
-// names a kind, and a send that takes back notes sends nothing.
+// names a kind, and a send that takes back notes sends nothing. Whether the
+// second word of a send is its text or another agent only the roster says, so
+// the send tells the one agent it is of itself (ui.Agent).
 func namedBy(c *cobra.Command, args []string) string {
-	if len(args) == 0 || len(args) > 1 && pathOf(c) != names.Send || pathOf(c) == names.Run {
+	if len(args) != 1 || pathOf(c) == names.Run {
 		return ""
 	}
 	if c.Flags().Changed("withdraw") || c.Flags().Changed("held") && is(c, flagDryRun) {

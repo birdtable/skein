@@ -39,7 +39,7 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 func unreadRegistry(asked string, err error) int {
 	hint := "--file names a skein.toml without it"
 	if errors.Is(err, spec.ErrEngineDown) {
-		hint = names.Tool + " " + names.EngineStart + " starts the Engine, which keeps it; " + hint
+		hint = names.Tool + " " + names.EngineStart + " starts the Engine, which holds it; " + hint
 	}
 	return ending.As(ending.Failed, ui.Die("could not read the project registry, so %s was not looked up and nothing ran: %v\n%s", asked, err, hint))
 }

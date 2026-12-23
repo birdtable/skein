@@ -61,10 +61,11 @@ func printAccess(r DoctorReport) {
 		con.Log("%s %s", con.Column(access.Git, 14), con.Note(fmt.Sprintf("%d of %d roster repos reached (ls-remote, the machine's login)", r.Access.Repos, r.Access.Repos)))
 	}
 	for _, f := range r.Access.Findings {
-		con.Log("%s %s", con.Column(f.Check, 14), con.Bad(strings.TrimPrefix(f.Line, f.Check+": "))+"; fix: "+f.Fix)
+		blocks := ""
 		if f.BlocksLine != "" {
-			con.Info("%s %s", con.Column("", 14), f.BlocksLine)
+			blocks = " · " + f.BlocksLine
 		}
+		con.Log("%s %s", con.Column(f.Check, 14), con.Bad(strings.TrimPrefix(f.Line, f.Check+": "))+"; fix: "+f.Fix+blocks)
 	}
 }
 

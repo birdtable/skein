@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -23,8 +24,11 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
@@ -63,13 +67,35 @@ func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
 	return appHand{s: s, run: run, open: s.openAgents}
 }
 
-// makerFor is what the app makes a new fleet with, for a person whose home is
-// home: none under --dry-run, since a new fleet is files written.
-func makerFor(home string) tui.FleetMaker {
+// makerFor is what the app makes a new fleet with, for a person whose folders
+// are d: a name another fleet here has is refused before a write, and so is
+// one that could not be read, since the app starts no Engine. Its machine steps are run by skein's own fleet init. None under --dry-run, since a new fleet is files written.
+func makerFor(d paths.Dirs, run ranSelf) tui.FleetMaker {
 	if ui.Run.DryRun {
 		return nil
 	}
-	return initfleet.Maker{Home: home}
+	return initfleet.Maker{Home: d.Home, Free: func(name, roster string) error { return freeInApp(d, name, roster) }, Ready: func(ctx context.Context, roster string) error {
+		did := appHand{run: run}.Run(ctx, names.Argv(names.Init, roster))
+		if !did.OK {
+			return errors.New(did.Says)
+		}
+		return nil
+	}}
+}
+
+// freeInApp is nameFree for the app: it reads the registry and starts no
+// Engine, whose lines would be printed over the screen.
+func freeInApp(d paths.Dirs, name, roster string) error {
+	e, ok, err := registry.Lookup(d, name)
+	switch {
+	case errors.Is(err, spec.ErrEngineDown):
+		return fmt.Errorf("the Engine is down, so whether another fleet here is called %s is not known: run %s first", name, names.Tool+" "+names.EngineStart)
+	case err != nil:
+		return fmt.Errorf("whether another fleet here is called %s could not be read: %w", name, err)
+	case ok:
+		return nameTaken(e, roster)
+	}
+	return nil
 }
 
 // asAsked is args with the --quiet the app itself was given, before any --.
@@ -105,10 +131,14 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+".", false
 		}
 	}
-	return tui.Did{
-		OK: code == 0, Says: says, Unsure: unsure,
-		Queued: code == ending.Code(ending.Refused) && len(args) > len(command) && strings.HasPrefix(says, args[len(command)]+" is queued"),
+	queued := ""
+	if len(args) > len(command) {
+		queued = queuedWords(out, args[len(command)])
 	}
+	if code == 0 && queued != "" {
+		return tui.Did{Queued: true, Says: queued}
+	}
+	return tui.Did{OK: code == 0, Says: says, Unsure: unsure}
 }
 
 // Pausable is what the Engine's stop would pause first, from that stop's own
@@ -116,7 +146,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 // than the open agents, those it lists no park of are read by name: a fleet
 // never handed to the Engine is none of the stop's.
 func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
-	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--park-first", "--dry-run"), time.Minute)
+	out, errs, code, err := h.run(ctx, names.Argv(names.EngineStop, "--pause-first", "--dry-run"), time.Minute)
 	if err != nil && code <= 0 {
 		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
 	}
@@ -173,7 +203,7 @@ func (s *appSource) openAgents(ctx context.Context) ([]tui.OpenAgent, error) {
 func openOf(fleet string, agents []api.Agent) []tui.OpenAgent {
 	var out []tui.OpenAgent
 	for _, a := range agents {
-		if g, _ := contract.GroupOf(contract.State(a.State)); a.Kind == "declared" && g == contract.GroupRunning {
+		if g, _ := contract.GroupOf(contract.State(a.State)); a.Kind == declaredKind && g == contract.GroupRunning {
 			out = append(out, tui.OpenAgent{Name: a.Name, Fleet: fleet})
 		}
 	}
@@ -197,6 +227,17 @@ func failedWith(errs string) string {
 		}
 	}
 	return strings.TrimSpace(why)
+}
+
+// queuedWords is the line of out that says agent's start is queued, "" where
+// none does: queuedStart prints it, and rows under it.
+func queuedWords(out, agent string) string {
+	for l := range strings.Lines(out) {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), agent+"   queued"); ok {
+			return agent + " is queued" + rest
+		}
+	}
+	return ""
 }
 
 // closingLine is a command's last line without the word it opens on, from

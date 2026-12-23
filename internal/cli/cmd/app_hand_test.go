@@ -14,6 +14,7 @@ import (
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -45,11 +46,11 @@ func TestTheAppUnderADryRunChangesNothing(t *testing.T) { //nolint:paralleltest 
 	if h := handFor(&appSource{}, "", nil); h != nil {
 		t.Errorf("a dry run's app acts through %T", h)
 	}
-	if mk := makerFor("/home/me"); mk != nil {
+	if mk := makerFor(paths.Dirs{Home: "/home/me"}, nil); mk != nil {
 		t.Errorf("a dry run's app makes a fleet through %T", mk)
 	}
 	ui.Run.DryRun = false
-	if handFor(&appSource{}, "", nil) == nil || makerFor("/home/me") == nil {
+	if handFor(&appSource{}, "", nil) == nil || makerFor(paths.Dirs{Home: "/home/me"}, nil) == nil {
 		t.Error("the app has no hand, or no maker, with no --dry-run")
 	}
 }
@@ -99,8 +100,8 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 	}{
 		{out: "  started web-lead\n\n  done       the Engine's worker applied it\n", want: tui.Did{OK: true, Says: "the Engine's worker applied it"}},
 		{
-			out: "\n  refused    web-lead is queued 1st: cap 6 reached (6 running)\n", code: ending.Code(ending.Refused),
-			want: tui.Did{Queued: true, Says: "web-lead is queued 1st: cap 6 reached (6 running)"},
+			out: "acme   6 running\n\n  web-lead   queued 1st: cap 6 reached (6 running). It starts by itself when room frees.\n\n  make room now    skein agent pause e2e   idle for 40 min\n", errs: "reason: queued · retry: no\n",
+			want: tui.Did{Queued: true, Says: "web-lead is queued 1st: cap 6 reached (6 running). It starts by itself when room frees."},
 		},
 		{
 			out: "\n  refused    web-lead was not started: its folder is gone\n", code: ending.Code(ending.Refused),
@@ -280,7 +281,7 @@ func TestWhatAStopWouldPauseIsItsDryRunsOwn(t *testing.T) {
 		if got := h.Pausable(t.Context(), 2); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out, got, c.want)
 		}
-		if want := []string{"engine", "stop", "--park-first", "--dry-run"}; !slices.Equal(asked, want) {
+		if want := []string{"engine", "stop", "--pause-first", "--dry-run"}; !slices.Equal(asked, want) {
 			t.Errorf("it ran %q, not the dry run %q", asked, want)
 		}
 	}

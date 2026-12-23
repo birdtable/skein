@@ -88,6 +88,10 @@ type crew struct {
 	// restedAt is when the Engine stopped by itself, where fl's worker is
 	// its first since, zero else (rested.go).
 	restedAt time.Time
+	// tree is the agents a fleet start or stop of an agent acts on, its own
+	// tree, its of nil for every one, and treeNote the plan's note that says so (keepToTree).
+	tree     askedFor
+	treeNote string
 }
 
 // openFleet reads the project at file: its config, kept while its files

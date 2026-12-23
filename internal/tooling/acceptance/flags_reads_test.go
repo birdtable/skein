@@ -11,7 +11,7 @@ import (
 )
 
 // readsFlagRows are the flags and variables of the commands that only read:
-// status, report, usage, version, hook list, config show and diff, and check,
+// status, the lists of agent, team and kind, report, usage, version, config show and diff, and check,
 // each with its default and its effect, held through the binary in a folder and
 // a home of its own. None writes a file, so none names one. A person's report
 // or usage starts a stopped Engine, so those rows have one of their own, which
@@ -31,6 +31,33 @@ var readsFlagRows = []flagRow{
 	{name: "status --others says there is no session it did not start", args: []string{"agent", "--unmanaged"}, flags: []string{"--unmanaged"}, files: roster(),
 		stdout: []string{"no session here that skein did not start"}},
 
+	{name: "agent list draws the reporting tree", args: []string{"agent", "list"}, flags: []string{"list"}, files: roster(),
+		stdout: []string{"operator", "`- builder"}},
+	{name: "agent list --json is the machine-readable form", args: []string{"agent", "list", "--json"}, flags: []string{"--json"}, files: roster(),
+		stdout: []string{`"schema": 1`, `"name": "builder"`}},
+	{name: "agent list --format skein/v1 is the default JSON", args: []string{"agent", "list", "--format", "skein/v1"}, flags: []string{"--format"}, files: roster(),
+		stdout: []string{`"schema": 1`, `"agents"`}},
+	{name: "agent list --unmanaged says there is no session it did not start", args: []string{"agent", "list", "--unmanaged"}, flags: []string{"--unmanaged"}, files: roster(),
+		stdout: []string{"no session here that skein did not start"}},
+	{name: "agent list --team shows that team alone", args: []string{"agent", "list", "--team", "shop"}, flags: []string{"--team"}, files: map[string]string{"skein.toml": teamRoster},
+		stdout: []string{"boss", "maker"}},
+	{name: "agent list --all-fleets says there is none on a new machine", args: []string{"agent", "list", "--all-fleets"}, flags: []string{"--all-fleets"},
+		stdout: []string{"skein knows no fleet yet"}},
+	{name: "agent list --nope is usage", args: []string{"agent", "list", "--nope"}, flags: []string{"--nope"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --nope"}},
+	{name: "team list says the roster has no teams", args: []string{"team", "list"}, flags: []string{"list"}, files: roster(),
+		stdout: []string{"tidy has no teams"}},
+	{name: "team list --json is the machine-readable form", args: []string{"team", "list", "--json"}, flags: []string{"--json"}, files: map[string]string{"skein.toml": teamRoster},
+		stdout: []string{`"team": "shop"`, `"lead": "boss"`}},
+	{name: "team list --nope is usage", args: []string{"team", "list", "--nope"}, flags: []string{"--nope"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --nope"}},
+	{name: "kind list says each kind's agents", args: []string{"kind", "list"}, flags: []string{"list"}, files: roster(),
+		stdout: []string{"skein's starter", "builder"}},
+	{name: "kind list --json is the machine-readable form", args: []string{"kind", "list", "--json"}, flags: []string{"--json"}, files: roster(),
+		stdout: []string{`"kind": "builder"`, `"agents": [`}},
+	{name: "kind list --nope is usage", args: []string{"kind", "list", "--nope"}, flags: []string{"--nope"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --nope"}},
+
 	{name: "report summarises the night by default", engine: true, args: []string{"fleet", "report"}, flags: []string{"report"}, files: roster(),
 		stdout: []string{"## Needs you", "## What E2E proved"}},
 	{name: "report --json is the machine-readable form", engine: true, args: []string{"fleet", "report", "--json"}, flags: []string{"--json"}, files: roster(),
@@ -46,16 +73,11 @@ var readsFlagRows = []flagRow{
 		stdout: []string{"tokens over the last 24h and 7d", "ceiling", "unread"}, stderr: []string{"tokens unread: skein-engine's rows"}},
 	{name: "usage --json is the report", engine: true, args: []string{"fleet", "usage", "--json", "--file", "skein.toml"}, flags: []string{"--json"}, files: roster(),
 		stdout: []string{`"day_window": "24h"`, `"week_window": "7d"`, `"day": {`, `"tokens": 0`}},
-	{name: "usage --resources is not built", args: []string{"fleet", "usage", "--resources"}, flags: []string{"--resources"},
-		code: 1, stdout: []string{"skein fleet usage --resources is not built"}},
 
 	{name: "version prints the version", args: []string{"version", "--file", "skein.toml"}, flags: []string{"--file"},
 		stdout: []string{"skein  v"}},
 	{name: "version --json is the machine-readable form", args: []string{"version", "--json"}, flags: []string{"--json"},
 		stdout: []string{`"schema": 1`, `"version": "v`, `"commit"`}},
-
-	{name: "hook list is not built", args: []string{"hook", "list", "--file", "skein.toml"}, flags: []string{"--file"},
-		code: 1, stdout: []string{"skein hook list is not built"}},
 
 	{name: "config show prints the effective config", args: []string{"agent", "show", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"builder  kind builder", "account"}},
@@ -105,9 +127,7 @@ func readsEnvRows() []flagRow {
 	}
 	rows = append(rows,
 		flagRow{name: "version ignores SKEIN_FLEET", args: []string{"version", "--json"}, flags: []string{"--json"},
-			env: map[string]string{"SKEIN_FLEET": "ghost"}, stdout: []string{`"commit"`}},
-		flagRow{name: "hook list ignores SKEIN_FLEET", args: []string{"hook", "list", "--file", "skein.toml"}, flags: []string{"--file"},
-			env: map[string]string{"SKEIN_FLEET": "ghost"}, code: 1, stdout: []string{"not built"}})
+			env: map[string]string{"SKEIN_FLEET": "ghost"}, stdout: []string{`"commit"`}})
 	return rows
 }
 

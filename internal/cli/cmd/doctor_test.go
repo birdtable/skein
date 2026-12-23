@@ -73,7 +73,7 @@ func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("a lost home: exit %d", code)
 	}
-	says(t, "doctor", out, "2.9.0", "untested", "spare", "not read", "(Claude's default)", "account guard",
+	says(t, "doctor", out, "2.9.0", "untested", "spare", "not read", "at Claude's default", "account guard",
 		"machine.toml:6: engine.worker_gc does nothing any more")
 	if strings.Contains(out, filepath.Join(def, "gone")) {
 		t.Errorf("doctor printed a lost home's path:\n%s", out)

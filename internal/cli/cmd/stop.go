@@ -70,7 +70,7 @@ func Stop(o StopOptions) int {
 	case o.Name != "" && (o.All || o.Team != ""):
 		return ending.As(ending.Usage, ui.Die("stop takes agents' names or --team, not both"))
 	case o.Name == "" && !o.All && o.Team == "":
-		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("stop needs an agent's name, or --team <team>")))
+		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("%s", names.Expand("name an agent. The whole fleet: "+names.Tool+" {down}"))))
 	case o.All || o.Team != "":
 		return StopFleet(o)
 	}
@@ -174,12 +174,8 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 		return ui.End(ui.Done(a.Name + " stood down clean, pushed, and is closed"))
 	case out.Closed:
 		return ui.End(ui.Done(a.Name + " is closed: " + loop.EndedWords))
-	case out.Code == ending.Code(ending.Refused):
-		e := ui.Refused(fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why))
-		if out.Unsaved {
-			e = e.Because(reasons.CauseUnsavedWork)
-		}
-		return ending.As(ending.Refused, ui.End(e))
+	case out.Unsaved:
+		return endUnsaved(a.Name, out)
 	}
 	return out.Code
 }

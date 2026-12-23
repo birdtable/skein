@@ -101,6 +101,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	tree.SetArgs(argv)
 	tree.SetOut(new(strings.Builder))
 	ui.Died.Store(nil)
+	t.Cleanup(ui.Fresh)
 	// What was asked and written is the test; a fake that does not answer in time is
 	// a timeout, said as one with the load it happened at.
 	err := tree.Execute()
@@ -145,6 +146,7 @@ func TestAFleetIsNamedForItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
+	ownState(t)
 	t.Setenv("SKEIN_AGENT", "")
 	out, errOut, code := runStreams(t, []string{"fleet", "init"})
 	b, err := os.ReadFile("skein.toml")
@@ -350,7 +352,7 @@ var reads = func() map[string]bool {
 		"completion bash", "completion fish", "completion powershell", "completion zsh", "confine",
 		"data", "doctor", "engine", "engine logs", "engine status",
 		"fleet", "fleet check", "fleet history", "fleet list", "fleet report", "fleet show", "fleet usage",
-		"forge", "help", "hook", "hook claude", "hook list", "job", "job history", "job wait",
+		"forge", "help", "hook", "hook claude", "job", "job history", "job wait",
 		"kind", "kind list", "kind show", "open", "proven", "team", "team list", "version",
 		"data restore", // it writes, on the backup's name typed out or --yes, and never took --apply
 	} {
@@ -440,7 +442,7 @@ func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
 		if !want {
 			continue // data restore would go on to wake an Engine
 		}
-		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
+		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine-db", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
 			t.Errorf("data restore --json %s: exit %d, want its --yes refused beside the plan's form\n%s", flag, code, errOut)
 		}
 	}
@@ -488,6 +490,16 @@ func TestThreeCommandsAskYesOrNo(t *testing.T) {
 	}
 }
 
+// ownState is a state folder of t's own, so a fleet t registers is in no later
+// test's registry: the package's tests share one otherwise.
+func ownState(t *testing.T) string {
+	t.Helper()
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
+	return state
+}
+
 // pickerAsks runs argv as agent ("" for a person), in a folder with no
 // roster and two projects registered, answering no to every yes or no,
 // zeta to which project, and returns what it asked.
@@ -495,10 +507,13 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 	t.Helper()
 	t.Setenv("SKEIN_AGENT", agent)
 	t.Chdir(t.TempDir())
-	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
+	state := ownState(t)
+	d, unread := cmd.FoldersOrUnread()
+	if unread != "" {
+		t.Fatal(unread)
+	}
 	for _, n := range []string{"acme", "zeta"} {
-		if _, err := registry.Register(paths.Dirs{State: filepath.Join(state, "skein")}, n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
+		if _, err := registry.Register(d, n, filepath.Join(state, n, "skein.toml"), time.Unix(1, 0)); err != nil {
 			t.Fatal(err)
 		}
 	}

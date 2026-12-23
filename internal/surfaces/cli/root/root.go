@@ -188,6 +188,7 @@ func Execute(stamped, commit string) int {
 	// skein's folders, read once for the run: the journal and the command
 	// take the same read
 	defer readOnce()()
+	endWarnings := ui.FoldWarnings()
 	j := openJournal(os.Args) // the run log, of a run that changes something
 	answered := false
 	err := look.Execute(context.Background(), tree, cmd.Console(), cmd.Brand(), //nolint:forbidigo // the entry point: the run's context starts here, as it did under fang
@@ -212,6 +213,7 @@ func Execute(stamped, commit string) int {
 	if ran := new(exitCode); answered && !answering.on && !errors.As(err, ran) {
 		answering = misread(tree, args)
 	}
+	endWarnings()
 	sayAnswer(code)
 	sayReason(code)
 	j.finish(code)
@@ -315,8 +317,9 @@ func exitLine() string { return "Exit codes, docs/exit-codes.md:\n" + ending.Sum
 
 // The groups help lists: what a person comes for, then the rest.
 const (
-	groupMain = "main"
-	groupMore = "more"
+	groupMain   = "main"
+	groupMac    = "mac"
+	groupAgents = "agents"
 )
 
 func newRoot(version, commit string) *cobra.Command {
@@ -325,7 +328,7 @@ func newRoot(version, commit string) *cobra.Command {
 		Short: "Agents that fly in formation: a project's AI coding agents declared in a roster, started from it and kept to it",
 		Long: names.Expand(`A project writes its agents down once, in skein.toml: each one's name, role,
 team, repo, model and first prompt. skein compares that roster with what runs
-and closes the gap through a launcher, tmux or Superset. Status is read
+and closes the gap through a launcher: tmux, Superset or Orca. Status is read
 from Claude Code's own session records, whichever launcher started a session.
 
 A command does what it says when you type it, and with --dry-run it says what
@@ -334,9 +337,9 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
   skein {status}                 every agent and its state
-  skein {up}             start what is missing or crashed
+  skein {up}           start what is missing or crashed
 
-`) + exitLine(),
+`) + verbsMark + "\n\n" + renamedBlock() + "\n\n" + exitLine(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          unknownCommand,
@@ -388,23 +391,28 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 		}
 		return resolveRoster(c)
 	}
-	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"}, &cobra.Group{ID: groupMore, Title: "more"})
+	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"},
+		&cobra.Group{ID: groupMac, Title: "this computer"}, &cobra.Group{ID: groupAgents, Title: "for agents"})
 	globalFlags(root)
 	addCommands(root, version, commit)
+	wireAgentNames(root)
 	wireAgentJSON(root)
 	wireRunJSON(root)
-	root.CompletionOptions.HiddenDefaultCmd = true
 	// The help flag, the help command and completion are the tree's own, made
 	// here before Execute's WithoutBuiltins turns cobra's off: the help
-	// command hidden, completion hidden and answered as it always was.
+	// command hidden, completion shown with what is this machine's.
 	root.InitDefaultHelpFlag()
 	root.InitDefaultCompletionCmd()
 	root.InitDefaultHelpCmd()
 	for _, c := range root.Commands() {
-		if c.Name() == "help" {
+		switch c.Name() {
+		case "help":
 			c.Hidden = true
+		case "completion":
+			c.GroupID = groupMac
 		}
 	}
+	root.Long = strings.Replace(root.Long, verbsMark, verbsBlock(root), 1)
 	return root
 }
 
@@ -419,7 +427,8 @@ const (
 const flagApply = "apply"
 
 // acts marks c as a command that changes something: it does it when typed,
-// and under --dry-run says what it would do and changes nothing (R1).
+// and under --dry-run says what it would do and changes nothing (R1). A person's
+// --apply is taken and said to do nothing, until v0.7.
 func acts(c *cobra.Command) *cobra.Command {
 	marked(c, annotationActs)
 	c.Flags().Bool(flagApply, false, "Not needed: the command acts without it")
@@ -429,6 +438,10 @@ func acts(c *cobra.Command) *cobra.Command {
 		dry := is(c, flagDryRun)
 		cmd.Console().SetDryRun(dry) // the session outlives a run in the tests
 		cmd.Typed = typedLine(c, a)
+		if is(c, flagApply) && !byAgent() {
+			_, errOut := cmd.Console().Passthrough()
+			_, _ = fmt.Fprintln(errOut, "--apply isn't needed: skein acts without it. From v0.7 it's refused.") //nolint:errcheck // a stderr that fails has no one to tell
+		}
 		// a question under --quiet is still asked, over its plan
 		unasked := c.Annotations[annotationAsks] != "" && !is(c, flagYes)
 		return quietly(!dry && !unasked, func() error { return run(c, a) })
@@ -536,6 +549,9 @@ var (
 	picked    bool
 )
 
+// countRows is how many rows the count line took (answerFirst).
+var countRows int //nolint:gochecknoglobals // one run's, as rosterAsk is
+
 // resolveRoster sets rosterFile for c, by ResolveRoster's order.
 func resolveRoster(c *cobra.Command) error {
 	file, err := c.Flags().GetString("file")
@@ -548,7 +564,7 @@ func resolveRoster(c *cobra.Command) error {
 			return refuseName(n, pathOf(c), asksJSON(c))
 		}
 	}
-	picked = false
+	picked, countRows = false, 0
 	d, _ := cmd.FoldersOrUnread() // unread, so is the registry, and ResolveRoster says what that stops
 	if waitsForRestart(c) {
 		// the registry that names the command's fleet is the Engine's, unread while it restarts
@@ -561,7 +577,42 @@ func resolveRoster(c *cobra.Command) error {
 		return exitErr(code)
 	}
 	rosterFile = f
+	answerFirst(c, d)
 	return nil
+}
+
+// answerFirst prints the count line of the fleet c acts on, before c's own
+// first word (cmd.AnswerFirst): not for a command on no fleet, one that
+// scripts and programs call, or one a program or --quiet reads.
+func answerFirst(c *cobra.Command, d paths.Dirs) {
+	if rosterAsk.Spare || hiddenAt(c) || forProgram(c) || ui.Run.Quiet {
+		return
+	}
+	countRows += cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
+}
+
+// forProgram is a run whose output a program reads: --json or --format, and the
+// agents' list with --plain, which is one line an agent.
+func forProgram(c *cobra.Command) bool {
+	if at := pathOf(c); is(c, flagPlain) && (at == names.Agent || at == names.Agent+" "+names.List) {
+		return true
+	}
+	for _, name := range []string{"json", "format"} {
+		if f := c.Flags().Lookup(name); f != nil && f.Changed {
+			return true
+		}
+	}
+	return false
+}
+
+// hiddenAt is whether c or a command it is under is out of the help.
+func hiddenAt(c *cobra.Command) bool {
+	for ; c != nil; c = c.Parent() {
+		if c.Hidden {
+			return true
+		}
+	}
+	return false
 }
 
 // waitsForRestart is whether c acts, dry run or not, and so waits for an
@@ -583,11 +634,13 @@ func rosterless(c *cobra.Command) bool {
 	case names.Init, names.Forget, names.Fleet, names.Fleets, names.Forge, names.Confine, names.Backup, names.Data, names.Version, "help", "completion":
 		return true
 	case names.Restore:
-		return given("machine") || given(flagFleet)
+		return given("machine-db") || given(flagFleet)
 	case names.Export:
 		return given(flagFleet)
 	case names.Proven:
 		return given("hosted") || given("tier")
+	case names.Agent, names.Agent + " " + names.List:
+		return given(flagAllFleets)
 	}
 	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, "completion")
 }
@@ -598,14 +651,15 @@ func rosterless(c *cobra.Command) bool {
 // A command that reaches for the roster when none is named and several are
 // registered asks which, once, on a terminal; the commands that never
 // reach for it never ask.
-func file(*cobra.Command) string {
+func file(c *cobra.Command) string {
 	if !picked && rosterFile == rosterAsk.File { // else something named it already
 		picked = true
 		ask := rosterAsk
 		ask.Pick, ask.Spare = true, true // what an unread registry stops, it stopped as c was resolved
 		d, _ := cmd.FoldersOrUnread()
-		if f, code := cmd.ResolveRoster(d, ask); code == 0 {
+		if f, code := cmd.ResolveRoster(d, ask); code == 0 && f != rosterFile {
 			rosterFile = f
+			answerFirst(c, d) // a fleet picked just now had no line yet
 		}
 	}
 	if rosterFile == "" {

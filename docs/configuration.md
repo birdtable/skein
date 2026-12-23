@@ -384,13 +384,13 @@ bytes, in the order listed) differs from its last run's. That hash, when the run
 code are all skein records, in the agent's folder in skein's state. `skein warm`, in an agent's
 worktree, says whether the step is due and why, runs it there under `skein job <job>`, with `env`
 set, and records the run; `--dry-run` only says it. `--again` runs it whether it is due or not.
-While it is due, the agent's brief says so in a `skein fleet init` line, with what `skein warm` would
+While it is due, the agent's brief says so in its `setup` line, with what `skein warm` would
 run.
 
 With `create`, the start that makes an agent's worktree runs the step itself: the plan says so on
 the start's line, and once the session is started the step runs beside it, as `skein warm`
 in a tmux window of the session's own, so the session never waits on the job's slot or the step.
-Until the run ends, the brief's `skein fleet init` line says it is running and since when, and `skein warm`
+Until the run ends, the brief's `setup` line says it is running and since when, and `skein warm`
 refuses a second run (`--again` runs one anyway, should the first have died). A launcher
 that runs nothing beside a session (Superset) says so on the start's line, and the brief says the
 step is due.
@@ -741,13 +741,14 @@ every Claude session on the machine, so skein writes it only on a machine whose
 ```
 # ~/.config/skein/machine.toml
 [floor]
-write = true    # skein fleet init writes the managed file; missing or false writes nothing
+write = true    # fleet init and fleet start write the managed file; missing or false writes nothing
 ```
 
-Without the key `skein fleet init` says what it would write and where, and a person installs the
-file as admin. With it, `skein fleet init` writes the file where you can already write its
-folder. Where you can't, setup writes nothing, names the path and leaves it to a person with
-admin rights. skein never asks for sudo and never changes a folder's rights.
+Without the key `skein fleet init`, and the dry run of `skein fleet start`, say what skein would
+write and where, and a person installs the file as admin. With it, `skein fleet init` writes the file where you can already write its
+folder, and so does a person's `skein fleet start` while it is missing or differs. Where
+you can't, neither writes anything: each names the path and leaves it to a person with admin
+rights. skein never asks for sudo and never changes a folder's rights.
 
 A lead whose team's run log lives in another repo writes it from its own worktree, and each
 of those commands needs a rule. For a lead in `acme/shop` whose team's log is in

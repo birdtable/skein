@@ -400,6 +400,10 @@ type World struct {
 	// Rounds is a plan another round follows by itself, the Engine's
 	// worker's: what one round parks, the next resumes.
 	Rounds bool
+	// Only is the agents this plan acts on, nil for every one. What runs of
+	// the others counts in Fleet and holds a parent up; they have no action,
+	// so none of them takes room, a place in the queue or a park.
+	Only func(agent string) bool
 }
 
 // An Action is one line of the plan.
@@ -684,6 +688,9 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 func (p *Plan) sorted(w World, now time.Time) []Action {
 	var cands []Action
 	for _, a := range w.Agents {
+		if w.Only != nil && !w.Only(a.Name) {
+			continue
+		}
 		act, ok, revival := classify(w, a, w.Observed[a.Name], now)
 		act, gapEnds := w.bound(act, a, w.Observed[a.Name], now)
 		if !revival.IsZero() {

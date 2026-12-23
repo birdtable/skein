@@ -132,6 +132,10 @@ var ErrEngineSlow = errors.New("skein-engine is up but gave no answer in time")
 // this machine and never set up on it, which the engine keeps no rows for.
 var ErrFleetNotSetUp = errors.New("was never set up on this machine")
 
+// ErrOrcaDown is a launcher call that found Orca not running, or not
+// answering.
+var ErrOrcaDown = errors.New("orca is not running")
+
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
 var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 

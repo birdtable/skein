@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/account"
@@ -144,8 +145,7 @@ func rosterLayouts(d paths.Dirs, file string) ([]DoctorLayout, error) {
 // what it costs.
 func printLayouts(ls []DoctorLayout) {
 	for _, l := range ls {
-		con.Log("%s %s %s: %s", con.Column("layout", 14), l.Launcher, l.Layout, strings.Join(l.Agents, ", "))
-		con.Info("  %s", con.Note(l.Cost))
+		con.Log("%s %s %s: %s · %s", con.Column("layout", 14), l.Launcher, l.Layout, someAgents(l.Agents), con.Note(l.Cost))
 	}
 }
 
@@ -167,13 +167,22 @@ func loadedRoster(d paths.Dirs, file string) *config.Tree {
 
 // printOrphans is a line for each orphan: what setup does with it.
 func printOrphans(found []DoctorOrphan) {
+	var gone []string
 	for _, o := range found {
 		if o.Kept != "" {
 			con.Log("%s %s", con.Column("orphan", 14), con.Attn(keptLine(o.Workspace, o.Kept)))
 			continue
 		}
-		what := fmt.Sprintf("%s's %s workspace, not in the roster: %s archives it", o.Agent, o.Launcher, names.Expand(names.Tool+" {init}"))
-		con.Log("%s %s %s", con.Column("orphan", 14), o.Workspace, con.Attn(what))
+		gone = append(gone, o.Workspace)
+	}
+	archives := names.Expand(names.Tool + " {init}")
+	switch len(gone) {
+	case 0:
+	case 1:
+		o := found[slices.IndexFunc(found, func(o DoctorOrphan) bool { return o.Kept == "" })]
+		con.Log("%s %s %s", con.Column("orphan", 14), o.Workspace, con.Attn(fmt.Sprintf("%s's %s workspace, not in the roster: %s archives it", o.Agent, o.Launcher, archives)))
+	default:
+		con.Log("%s %s", con.Column("orphan", 14), con.Attn(fmt.Sprintf("%d workspaces of agents not in the roster: %s; %s archives each", len(gone), strings.Join(gone, ", "), archives)))
 	}
 }
 

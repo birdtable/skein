@@ -7,6 +7,7 @@ package cmd
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,9 +43,11 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 	for _, p := range f.RunLogs() {
 		con.Log("run logs  %s:%s  %s", p.Repo, p.Folder(), readBy(p))
 	}
+	var warned []string
 	for _, w := range append(t.Warnings(), plan.RoomWarnings(t)...) {
-		ui.Warn("%s", w.String())
+		warned = append(warned, w.String())
 	}
+	ui.Warns(warned)
 	// the roster's standing against its origin: said, never a refusal
 	switch line, unread := rosterBehind(ctx, d, f, f.Path(), false); {
 	case unread != "":
@@ -82,12 +85,16 @@ func checkRenamed(d paths.Dirs, roster string) int {
 	if err != nil {
 		return ui.Die("could not read what the agents read, for the names 0.6 retires: %v", err)
 	}
+	lines := make([]string, 0, len(found))
 	for _, f := range found {
 		show := f.File
 		if in, err := filepath.Rel(filepath.Dir(roster), f.File); err == nil && filepath.IsLocal(in) {
 			show = in
 		}
-		con.Log("renamed  %s:%d  %s", filepath.ToSlash(show), f.Line, f.Says())
+		lines = append(lines, fmt.Sprintf("%s:%d  %s", filepath.ToSlash(show), f.Line, f.Says()))
+	}
+	for _, l := range ui.Fold(lines) {
+		con.Log("renamed  %s", l)
 	}
 	if len(found) > 0 {
 		return ui.Die("%s of what the agents read type a name 0.6 retires, and each is refused: change them to the new names", plural(len(found), "line", "lines"))

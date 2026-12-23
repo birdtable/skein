@@ -32,7 +32,7 @@ func TestDoctorPrintsTheFloorForAPersonToInstall(t *testing.T) { //nolint:parall
 	if f.Content != string(claude.ManagedSettings(contract.FloorOf(false).Values)) {
 		t.Errorf("the floor's content is not the managed file of a roster that keeps bypass off:\n%s", f.Content)
 	}
-	out, _ := capture(t, func() int { printFloor(f); return 0 })
+	out, _ := capture(t, func() int { printDoctor(DoctorReport{Floor: f}); return 0 })
 	says(t, "doctor", out, "skein writes none: a person installs the file below as admin at "+claude.ManagedPath("darwin"),
 		`"disableBypassPermissionsMode": "disable"`, `"allowManagedHooksOnly": true`)
 
@@ -40,7 +40,7 @@ func TestDoctorPrintsTheFloorForAPersonToInstall(t *testing.T) { //nolint:parall
 	if b == nil || !slices.Equal(b.Bypass, []string{"hub"}) || strings.Contains(b.Content, "disableBypassPermissionsMode") {
 		t.Errorf("the floor of a roster whose hub runs in bypassPermissions: %+v", b)
 	}
-	out, _ = capture(t, func() int { printFloor(b); return 0 })
+	out, _ = capture(t, func() int { printDoctor(DoctorReport{Floor: b}); return 0 })
 	says(t, "doctor", out, "bypassPermissions stays allowed: hub runs in it")
 
 	if got := rosterFloor(envDirs(t), ""); got != nil {
@@ -86,7 +86,7 @@ func TestSetupWritesTheFloorOnlyWhereMachineTomlSaysSo(t *testing.T) { //nolint:
 	f := &DoctorFloor{Path: path, Content: "{}\n", Writer: r}
 	dryRun(t, false)
 	out, _ := capture(t, func() int { return len(floorSteps(f)) })
-	says(t, "setup", out, "skein would write the 3 bytes", "to "+path, "[floor] write = true lets an applied setup write it")
+	says(t, "setup", out, "skein would write the 3 bytes", "to "+path, "[floor] write = true lets skein fleet init write it")
 	if l := strings.TrimSpace(out); strings.HasSuffix(l, "--apply") {
 		t.Errorf("the floor's line ends as an apply line does, so a dry run's hint is taken for it: %s", l)
 	}
@@ -104,6 +104,10 @@ func TestSetupWritesTheFloorOnlyWhereMachineTomlSaysSo(t *testing.T) { //nolint:
 	r.err = fmt.Errorf("%s: %w: a person with admin rights installs it", path, spec.ErrUnwritable)
 	if steps := floorSteps(f); len(steps) != 1 || !strings.Contains(steps[0], "install the policy floor as admin") || !strings.Contains(steps[0], path) {
 		t.Errorf("a refused write is no person's step: %v", steps)
+	}
+	writeFile(t, path, "{}\n")
+	if out, _ := capture(t, func() int { return len(floorSteps(f)) }); out != "" || len(r.wrote) != 2 {
+		t.Errorf("a floor that is there already is said or written again: %q, %v", out, r.wrote)
 	}
 	if got := floorSteps(&DoctorFloor{Writes: true, Writer: r}); got != nil || len(r.wrote) != 2 {
 		t.Errorf("a floor with no admin location here was written: %v %v", got, r.wrote)

@@ -120,8 +120,11 @@ type StopOutcome struct {
 	Stood bool
 	// Unsaved is whether it was left running for work not saved (R3).
 	Unsaved bool
-	Why     string
-	Code    int
+	// Unchecked is whether that is because its work could not be read, which
+	// refuses as unsaved work does.
+	Unchecked bool
+	Why       string
+	Code      int
 }
 
 // EndedWords is what a close says of a session that ended during the wait,
@@ -143,8 +146,8 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 	if why != "" {
 		c.Stand.Log(ctx, s.Name, RefusedStop, "refused stop: "+why, nil)
 		c.Stand.Refuse(ctx, s.Name, s.Request)
-		c.Stand.Attn("unsaved: " + why)
-		return StopOutcome{Unsaved: true, Why: why, Code: ending.Code(ending.Refused)}
+		unread := settled.Dirty == nil || *settled.Dirty == 0 && settled.Unpushed == nil
+		return StopOutcome{Unsaved: true, Unchecked: unread, Why: why, Code: ending.Code(ending.Refused)}
 	}
 	// accepted: a session resumed outside skein becomes the record's now,
 	// so its next start resumes it; a refused stop moves nothing
@@ -352,5 +355,9 @@ func (c *Crew) closeAsked(ctx context.Context, a plan.Agent) (StopOutcome, error
 	if err != nil {
 		return StopOutcome{}, fmt.Errorf("reading its stand-down request: %w", err)
 	}
-	return c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r}), nil
+	out := c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r})
+	if out.Unsaved {
+		c.Stand.Attn("unsaved: " + out.Why)
+	}
+	return out, nil
 }

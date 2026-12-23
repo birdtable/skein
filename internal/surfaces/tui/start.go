@@ -36,7 +36,7 @@ func (m *Model) openStart(fleet string) tea.Cmd {
 // startOn is openStart from a screen that named none of fleet's warnings.
 func (m *Model) startOn(fleet string) tea.Cmd {
 	m.screen, m.fleet, m.filter, m.pickSel, m.pickNext = ScreenStart, fleet, "", -1, ""
-	m.startedFromTree = false
+	m.startOpenedFrom = ScreenFleet
 	m.roster = Roster{Fleet: fleet}
 	return m.readRoster()
 }
@@ -59,7 +59,7 @@ func (m *Model) readRoster() tea.Cmd {
 // fleet's: the selection stays on the agent it was on, and opens on the
 // default pick.
 func (m *Model) seeRoster(r Roster) {
-	if (m.screen == ScreenStarting || m.screen == ScreenAgents) && r.Fleet == m.fleet {
+	if (m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent) && r.Fleet == m.fleet {
 		m.roster = r
 		return
 	}
@@ -110,10 +110,7 @@ func (m *Model) startKey(a keys.Action, msg tea.KeyPressMsg) bool {
 	switch a {
 	case keys.CloseFind:
 		if m.filter == "" {
-			m.screen = ScreenFleet
-			if m.startedFromTree {
-				m.screen = ScreenAgents
-			}
+			m.screen = m.startOpenedFrom
 			return true
 		}
 		m.setFilter("")

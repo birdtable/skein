@@ -229,7 +229,7 @@ func (w World) find(name string) (Fleet, bool) {
 }
 
 // overview is what f's own screen says beside the count on its edge: why f is
-// unread, or that none of its agents runs, and "" where the edge says it all.
+// unread, or that it has no agents, and "" where the edge says it all.
 func (w World) overview(f Fleet) string {
 	switch {
 	case !f.Read && f.Why != "":
@@ -240,14 +240,10 @@ func (w World) overview(f Fleet) string {
 		return "Couldn't read what runs in " + f.Name + "."
 	case f.Unread > 0:
 		return "Couldn't read what " + strconv.Itoa(f.Unread) + " of its " + strconv.Itoa(f.Agents) + " agents do."
-	case f.Running > 0 || f.NeedsYou > 0:
-		return ""
 	case f.Agents == 0:
 		return "It has no agents yet."
-	case f.Agents == 1:
-		return "Its one agent isn't running."
 	}
-	return "None of its " + strconv.Itoa(f.Agents) + " agents is running."
+	return ""
 }
 
 // edge is the count on the top edge of f's own screen: the word alone where f

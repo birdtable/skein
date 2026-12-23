@@ -29,7 +29,7 @@ func TestSetupSaysTheStartAtBootStep(t *testing.T) { //nolint:paralleltest // se
 	}{{"dry run", true, true}, {"apply", true, false}, {"no login service", false, false}} {
 		swap(t, &launchdHere, c.service)
 		dryRun(t, c.dry)
-		out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+		out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 		if said := strings.Contains(strings.Join(strings.Fields(out), " "), step); said != c.service {
 			t.Errorf("%s: setup says the start-at-boot step %v, want %v:\n%s", c.name, said, c.service, out)
 		}

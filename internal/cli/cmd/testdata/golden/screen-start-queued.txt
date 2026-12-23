@@ -1,0 +1,5 @@
+  newbie   would be queued: cap 2 reached (2 running); room would be made by parking builder. It would start by itself when room frees.
+
+  make room now    skein agent pause builder               idle for 1 min
+
+  done       dry run, nothing started

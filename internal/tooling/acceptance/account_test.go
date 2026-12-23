@@ -210,7 +210,7 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "limit, until") {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "limit, until") {
 		t.Fatalf("held without the flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "x"
@@ -288,7 +288,7 @@ func TestAQueuedAccountStartKeepsItsHomeThroughTheRelease(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(strings.Replace(string(body), "account = false", "account = true", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder", "--account", "office", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "starts on office: asked for with --account") {
+	if r := run("agent", "start", "builder", "--account", "office", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "starts on office: asked for with --account") {
 		t.Fatalf("held at the reserve: exit %d:\n%s", r.Code, r.Out())
 	}
 	led := enginetest.Ledger(t, env, "tidy")

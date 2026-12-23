@@ -24,8 +24,8 @@ type Screen int
 // The screens: Fleets, every fleet skein knows, one fleet's overview, This
 // computer: the Engine, the accounts, the disk and the job slots, the Start
 // screen, which picks one of a fleet's agents to start, the new-fleet steps,
-// one start from ↵ to its end, with what holds it, the Engine's stop, and one
-// fleet's agents as a tree.
+// one start from ↵ to its end, with what holds it, the Engine's stop, one
+// fleet's agents as a tree, and one agent.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
@@ -35,6 +35,7 @@ const (
 	ScreenStarting
 	ScreenStop
 	ScreenAgents
+	ScreenAgent
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -75,7 +76,7 @@ type Model struct {
 	rosterSrc       RosterSource
 	roster          Roster      // the fleet of the Start and Agents screens, as read
 	agents          treeView    // what is selected and folded on the Agents screen
-	startedFromTree bool        // esc on the Start screen goes back to the Agents screen
+	startOpenedFrom Screen      // the screen esc on the Start screen goes back to
 	filter          string      // what was typed on the Start screen
 	pickSel         int         // the selected row of the Start screen's agents, -1 for none
 	maker           FleetMaker  // makes a new fleet; nil, n does nothing
@@ -88,11 +89,19 @@ type Model struct {
 	looks           Looks       // reads and moves the last look; empty, the app says nothing of it
 	quitting        bool        // q was pressed: the program is on its way out
 	since           Since       // what happened in the fleet on show since then, as last read
+
+	// takes hands the terminal over for a visit to a session: bubbletea's Exec.
+	takes    func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
+	agentSrc AgentSource
+	one      agentPage // the agent on show on ScreenAgent
+	deed     deed      // the last act on an agent, from ↵ to its end
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
 // and with no size until the terminal says one.
-func New(look widgets.Look) *Model { return &Model{look: look, screen: ScreenFleets} }
+func New(look widgets.Look) *Model {
+	return &Model{look: look, screen: ScreenFleets, takes: tea.Exec}
+}
 
 // OpenHere is m opening on this folder's fleet, where the first world it
 // sees has one, and on Fleets where it has none.
@@ -128,6 +137,7 @@ func (m *Model) see(w World) {
 	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen, m.engine.of = w, true, ""
+	m.dropRunning()
 	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
 	case !m.placed:
 		m.sel, m.placed = 0, w.Counted
@@ -156,7 +166,7 @@ func (m *Model) see(w World) {
 
 // Fleet is the fleet on show, "" on every other screen.
 func (m *Model) Fleet() string {
-	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
+	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent {
 		return m.fleet
 	}
 	return ""
@@ -166,7 +176,7 @@ func (m *Model) Fleet() string {
 // This computer and the new-fleet steps.
 func (m *Model) on() string {
 	switch m.screen {
-	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents:
+	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents, ScreenAgent:
 		return m.fleet
 	case ScreenMac, ScreenNewFleet, ScreenStop:
 		return ""
@@ -241,6 +251,10 @@ func (m *Model) back() {
 		m.screen = ScreenFleet
 		return
 	}
+	if m.screen == ScreenAgent {
+		m.leaveAgent()
+		return
+	}
 	m.sawRun()
 	for i, p := range m.picks() {
 		if m.screen == ScreenFleet && p.fleet >= 0 && m.world.Fleets[p.fleet].Name == m.fleet {
@@ -270,21 +284,13 @@ func (m *Model) screenScopes() []keys.Scope {
 		return m.newFleetScopes()
 	}
 	if m.screen == ScreenFleet {
-		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
-		if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" {
-			out = append(out, keys.Move)
-		}
-		if m.acts() > 1 {
-			out = append(out, keys.Rows)
-		}
-		return out
+		return m.fleetScopes()
 	}
 	if m.screen == ScreenAgents {
-		out := []keys.Scope{keys.Tree, keys.Rows, keys.Finds, keys.All}
-		if m.startsAgent() {
-			out = append(out, keys.Move)
-		}
-		return out
+		return m.treeScopes()
+	}
+	if m.screen == ScreenAgent {
+		return m.agentScopes()
 	}
 	if m.screen == ScreenStarting {
 		out := []keys.Scope{keys.Chosen, keys.All}
@@ -299,7 +305,10 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.screen == ScreenMac {
 		return m.macScopes()
 	}
-	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
+	out := []keys.Scope{keys.Fleets, keys.All}
+	if len(m.world.Fleets) > 0 { // with none, Fleets is the one tab
+		out = append(out, keys.Tabs)
+	}
 	if m.maker != nil {
 		out = append(out, keys.Makes)
 	}
@@ -308,6 +317,18 @@ func (m *Model) screenScopes() []keys.Scope {
 	}
 	if len(m.picks()) > 0 {
 		out = append(out, keys.Move, keys.Rows)
+	}
+	return out
+}
+
+// fleetScopes is the keys a fleet's own screen takes.
+func (m *Model) fleetScopes() []keys.Scope {
+	out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
+	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" {
+		out = append(out, keys.Move)
+	}
+	if m.acts() > 1 {
+		out = append(out, keys.Rows)
 	}
 	return out
 }

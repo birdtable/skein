@@ -3,6 +3,7 @@ package cmd
 import (
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // checkMachine says what check reads of the machine file m: each database's
@@ -13,5 +14,5 @@ func checkMachine(m spec.MachineFile, named func(agent string) bool) {
 	con.Log("%s", mc.KeepingRule())
 	said, warn := jobs.Catching(mc.Jobs)
 	printEach(con.Note, "jobs  ", append(said, jobs.OutsideJobs(mc.Jobs)...))
-	printEach(con.Attn, "warning: ", append(append(warn, jobs.CoreWarnings(mc)...), jobs.ProbeWarnings(mc, named)...))
+	printEach(con.Attn, "warning: ", ui.Fold(append(append(warn, jobs.CoreWarnings(mc)...), jobs.ProbeWarnings(mc, named)...)))
 }

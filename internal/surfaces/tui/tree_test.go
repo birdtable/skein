@@ -50,30 +50,51 @@ func TestTheAgentsRowOpensTheTreeByLead(t *testing.T) {
 	}
 }
 
-// ↵ on an agent that is not running goes on to its start, and esc there comes
-// back to it in the tree; one that runs offers none.
+// ↵ on any agent of the tree opens its own screen, one that runs and one that
+// doesn't, and esc comes back to it in the tree. One that doesn't run goes on
+// from there to its start, and esc there comes back to its screen. An app that
+// reads no agent offers no key.
 //
 // What it costs when this fails: a person picks an agent in the tree and lands
-// on another one's start, or loses their place.
-func TestAnAgentOfTheTreeGoesOnToItsStart(t *testing.T) {
+// on another one, or loses their place.
+func TestPickingAnAgentOfTheTreeOpensItsScreen(t *testing.T) {
 	t.Parallel()
 	m := treeModel(acmeRoster())
-	s := uitest.ModelScreen(m)
-	if f := uitest.Run(s, 80, 24, "enter").Frame; m.Screen() != ScreenAgents || strings.Contains(f, "↵") {
-		t.Errorf("↵ on a running agent opens %v:\n%s", m.Screen(), f)
+	if f := uitest.Run(uitest.ModelScreen(m), 80, 24, "enter").Frame; m.Screen() != ScreenAgents || strings.Contains(f, "↵") {
+		t.Errorf("with no agent read ↵ opens %v:\n%s", m.Screen(), f)
 	}
-	uitest.Run(s, 80, 24, "down", "down", "down")
+	m = treeModel(acmeRoster()).Opening(&oneAgent{})
+	s := uitest.ModelScreen(m)
+	has(t, uitest.Run(s, 80, 24).Frame, "↵  open")
+	pressed(m)
+	if m.Screen() != ScreenAgent || m.one.name != "tester" {
+		t.Fatalf("↵ on tester, which runs, opens %v on %q", m.Screen(), m.one.name)
+	}
+	uitest.Run(s, 80, 24, "esc", "down", "down", "down")
 	on, _ := m.onAgent()
-	uitest.Run(s, 80, 24, "enter")
+	has(t, m.View(), "↵  open")
+	pressed(m)
+	m.seeAgent(AgentRead{Fleet: "acme", Name: "web-builder-1", Read: true, Status: StatusQueued})
+	if on.Name != "web-builder-1" || m.Screen() != ScreenAgent {
+		t.Fatalf("↵ on %q, which is queued, opens %v", on.Name, m.Screen())
+	}
+	has(t, m.View(), "▌› Start it …", "↵  start …", "$ skein agent start web-builder-1")
+	pressed(m)
 	m.seeRoster(acmeRoster())
-	if on.Name != "web-builder-1" || m.Screen() != ScreenStart || m.Picked() != on.Name {
-		t.Fatalf("↵ on %q opens %v on %q", on.Name, m.Screen(), m.Picked())
+	if m.Screen() != ScreenStart || m.Picked() != on.Name {
+		t.Fatalf("↵ on its start opens %v on %q", m.Screen(), m.Picked())
+	}
+	uitest.Run(s, 80, 24, "esc")
+	if m.Screen() != ScreenAgent || m.one.name != on.Name {
+		t.Errorf("esc on its start opens %v on %q", m.Screen(), m.one.name)
 	}
 	uitest.Run(s, 80, 24, "esc")
 	if back, _ := m.onAgent(); m.Screen() != ScreenAgents || back.Name != on.Name {
-		t.Errorf("esc on its start opens %v on %q", m.Screen(), back.Name)
+		t.Errorf("esc on its screen opens %v on %q", m.Screen(), back.Name)
 	}
-	m.startFromTree() // its reading not back yet
+	pressed(m)
+	m.seeAgent(AgentRead{Fleet: "acme", Name: "web-builder-1", Read: true, Status: StatusQueued})
+	pressed(m) // its start, whose reading says it runs by now
 	runs := acmeRoster()
 	for i := range runs.Members {
 		runs.Members[i].Status = StatusRunning

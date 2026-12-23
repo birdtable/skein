@@ -86,7 +86,11 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	for _, f := range owned.Fleets {
 		sayFleet(d, "runs", f.Name, f.File)
 	}
-	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	if again {
+		con.Info("%s", con.Note("the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"))
+	} else {
+		con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	}
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}
@@ -99,17 +103,22 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return code
 	}
 	if !again {
-		until := names.Tool + " " + names.EngineStart
-		if keptAtLogin(ctx) {
-			until += " or your next login"
-		}
-		return ui.End(ui.Done("the Engine is stopped until " + until))
+		return saysStopped(ctx)
 	}
 	code := startEngine(ctx, d, door, label, false)
 	if code != 0 {
 		notBack()
 	}
 	return code
+}
+
+// saysStopped ends a stop on what starts the Engine again.
+func saysStopped(ctx context.Context) int {
+	until := names.Tool + " " + names.EngineStart
+	if keptAtLogin(ctx) {
+		until += " or your next login"
+	}
+	return ui.End(ui.Done("the Engine is stopped until " + until))
 }
 
 // stopEngine stops the running Engine and says what it refused.
