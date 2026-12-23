@@ -41,12 +41,21 @@ type Deps struct {
 	Events spec.EngineEvents
 	// Warn is where Run says what it could not count, the shim's stderr.
 	Warn io.Writer
-	Now  func() time.Time
+	// In and Out are the shim's stdin and stdout, for a create that may be sent
+	// again (tryCreate): any other call has the process's own.
+	In  io.Reader
+	Out io.Writer
+	Now func() time.Time
 	// Calls is where an agent's count is read from; nil is a count unread,
 	// so only a watch is refused (R9).
 	Calls Source
 	// Rule is the share and cache a call goes by (RuleOf); nil is neither.
 	Rule *Rule
+	// Locker is the machine's lock, under which a create takes its turn; nil spaces
+	// none, and says so.
+	Locker spec.Locker
+	// Wait waits as long as it is told, or until ctx ends; nil is the clock's.
+	Wait func(ctx context.Context, long time.Duration) error
 }
 
 // A Rule is machine.toml's [forge] as a call goes by it: the agent's share
@@ -92,7 +101,10 @@ var ErrNoCLI = errors.New("this skein wired no forge program to run")
 // Before that, a call that watches is refused for every caller, the shim
 // being on no PATH but a session's skein started, and an agent's call past
 // its share is refused: each is 1, said on Warn, and a guard.decision line
-// where who is counted. A read the program can keep runs with [forge] cache.
+// where who is counted. A create waits for its turn among every fleet's
+// (createTurn), and one with none in time is refused as they are; one the
+// forge refuses for a limit is sent again in that time (tryCreate). A read
+// the program can keep runs with [forge] cache.
 // A call that asks the forge nothing runs as it is: neither counted nor
 // refused.
 func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
@@ -115,7 +127,12 @@ func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 	if counted && !call.Watch && rule.Share > 0 {
 		used, next = d.used(who, rule.Share)
 	}
-	if v := hourshare.Of(call, used, rule.Share, next); v.Code != "" {
+	by := d.now().Add(CreateWait)
+	v := hourshare.Of(call, used, rule.Share, next)
+	if v.Code == "" && call.Create {
+		v = d.createTurn(ctx, by)
+	}
+	if v.Code != "" {
 		if counted {
 			if err := d.decide(ctx, who, v); err != nil {
 				d.warnf("skein: this refusal is not recorded: %v\n", err)
@@ -128,6 +145,9 @@ func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 		if err := record(ctx, d, who, call); err != nil {
 			d.warnf("skein: this call of the forge is not counted: %v\n", err)
 		}
+	}
+	if call.Once {
+		return d.tryCreate(ctx, args, call.Stdin, by)
 	}
 	return d.CLI.Run(ctx, d.CLI.Cached(args, rule.Cache))
 }
@@ -231,7 +251,7 @@ func (d Deps) decide(ctx context.Context, who Caller, v hourshare.Verdict) error
 // record writes c, who's call, as a line in who's project's spool.
 func record(ctx context.Context, d Deps, who Caller, c spec.ForgeCall) error {
 	return d.append(ctx, spec.SpoolEvent{Project: who.Project, Agent: who.Agent, Kind: event.ForgeCall, Src: event.SrcForge,
-		Data: map[string]any{event.KeyForgeAPI: c.API, event.KeyForgeWrite: c.Write}})
+		Data: map[string]any{event.KeyForgeAPI: c.API, event.KeyForgeWrite: c.Write, event.KeyForgeCreate: c.Create}})
 }
 
 // append writes e, stamped with Now, through Append or the spool's own.
@@ -250,10 +270,11 @@ func (d Deps) append(ctx context.Context, e spec.SpoolEvent) error {
 
 // A Spend is one agent's calls of the forge's program over a stretch: its
 // REST and its GraphQL ones, which the forge meters each against a quota
-// of its own, and how many of them wrote.
+// of its own, how many of them wrote, and how many of those made something,
+// which it limits apart from both.
 type Spend struct {
-	Project, Agent       string
-	REST, GraphQL, Write int
+	Project, Agent               string
+	REST, GraphQL, Write, Create int
 }
 
 // Calls is every call s counts.
@@ -344,6 +365,9 @@ func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error)
 		if w, ok := e.Data[event.KeyForgeWrite].(bool); ok && w {
 			s.Write++
 		}
+		if c, ok := e.Data[event.KeyForgeCreate].(bool); ok && c {
+			s.Create++
+		}
 	}
 	out := make([]Spend, 0, len(by))
 	for _, s := range by {
@@ -356,4 +380,21 @@ func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error)
 		out = out[:n]
 	}
 	return out, err
+}
+
+// Fleets is what the agents of projects together called in the Window before
+// now, and why a project's calls were not all read, by project in its words.
+func Fleets(src Source, projects []string, now time.Time) (Spend, []string) {
+	var all Spend
+	var unread []string
+	for _, p := range projects {
+		spent, err := Spenders(src, p, now, 0)
+		if err != nil {
+			unread = append(unread, p+": "+err.Error())
+		}
+		for _, s := range spent {
+			all.REST, all.GraphQL, all.Write, all.Create = all.REST+s.REST, all.GraphQL+s.GraphQL, all.Write+s.Write, all.Create+s.Create
+		}
+	}
+	return all, unread
 }

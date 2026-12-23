@@ -1,0 +1,3 @@
+body: |-
+  - `skein doctor` says how many GitHub calls the machine's agents made in the last hour: REST, GraphQL, and how many of them made something (a comment, an issue, a pull request), which GitHub limits apart.
+time: 2026-12-23T20:10:00Z

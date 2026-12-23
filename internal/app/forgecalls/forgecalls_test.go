@@ -21,10 +21,22 @@ type fakeCLI struct {
 	ran   [][]string
 	watch bool
 	local bool
+	// create is a call that makes something.
+	create bool
+	// tries are what each run of a create that is one request gives, in turn; none
+	// is a create that is not one. ins and limits are what each was given.
+	tries  []spec.ForgeTry
+	ins    []string
+	limits []time.Duration
+}
+
+func (f *fakeCLI) Try(_ context.Context, args []string, in []byte, limit time.Duration) (spec.ForgeTry, error) {
+	f.ran, f.ins, f.limits = append(f.ran, args), append(f.ins, string(in)), append(f.limits, limit)
+	return f.tries[len(f.ins)-1], nil
 }
 
 func (f *fakeCLI) Of([]string) spec.ForgeCall {
-	return spec.ForgeCall{API: spec.ForgeREST, Watch: f.watch, Local: f.local}
+	return spec.ForgeCall{API: spec.ForgeREST, Watch: f.watch, Local: f.local, Write: f.create, Create: f.create, Once: f.create && f.tries != nil, Stdin: f.tries != nil}
 }
 
 func (f *fakeCLI) Link(string) error { return nil }

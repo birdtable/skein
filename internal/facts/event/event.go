@@ -53,17 +53,18 @@ const (
 	Notified         = spec.SpoolNotified
 	Native           = spec.SpoolNative
 	// ForgeCall is a call an agent made of the forge's program through
-	// skein's shim, src SrcForge, its data the API it reached and whether
-	// it wrote.
+	// skein's shim, src SrcForge, its data the API it reached, whether
+	// it wrote and whether it made something (spec.ForgeCall.Create).
 	ForgeCall = spec.SpoolForgeCall
 )
 
 // SrcForge is the src of an event the forge's shim sent, and the data keys
 // it writes.
 const (
-	SrcForge      = "forge"
-	KeyForgeAPI   = "api"
-	KeyForgeWrite = "write"
+	SrcForge       = "forge"
+	KeyForgeAPI    = "api"
+	KeyForgeWrite  = "write"
+	KeyForgeCreate = "create"
 )
 
 // The event's types are kernel/spec's, so a package reads events by

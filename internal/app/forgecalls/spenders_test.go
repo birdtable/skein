@@ -89,3 +89,40 @@ func TestTheSpendersAreTheHoursCallsCountedByAgent(t *testing.T) {
 		t.Error("a source that failed gave no error")
 	}
 }
+
+// perProject is a Source that reads each project's own events, and fails for
+// one it holds none of.
+type perProject map[string][]spec.SpoolEvent
+
+func (s perProject) OfKind(project, _ string, _, _ time.Time) (spec.SpoolRead, error) {
+	if e, ok := s[project]; ok {
+		return spec.SpoolRead{Events: e}, nil
+	}
+	return spec.SpoolRead{}, errors.New("no answer")
+}
+
+// Every fleet's calls of the hour are counted together, what made something
+// apart from what only wrote, and a fleet not read is named beside the count.
+//
+// What it costs when this fails: a login whose comments GitHub refuses shows
+// room in every count skein gives.
+func TestTheFleetsCreatesAreCountedTogether(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	made := func(agent, api string) spec.SpoolEvent {
+		e := call(agent, api, now.Add(-time.Minute), true)
+		e.Data[event.KeyForgeCreate] = true
+		return e
+	}
+	src := perProject{
+		"acme": {made("hub", spec.ForgeGraphQL), call("hub", spec.ForgeREST, now.Add(-time.Minute), true), call("hub", spec.ForgeREST, now.Add(-2*time.Minute), false)},
+		"tidy": {made("lead", spec.ForgeREST)},
+	}
+	got, unread := forgecalls.Fleets(src, []string{"acme", "tidy", "shop"}, now)
+	if want := (forgecalls.Spend{REST: 3, GraphQL: 1, Write: 3, Create: 2}); got != want {
+		t.Errorf("the fleets' calls = %+v, want %+v", got, want)
+	}
+	if !slices.Equal(unread, []string{"shop: no answer"}) {
+		t.Errorf("unread = %q, want shop named", unread)
+	}
+}
