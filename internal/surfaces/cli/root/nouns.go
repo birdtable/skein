@@ -185,6 +185,7 @@ func oneFleet(c *cobra.Command, o cmd.StatusOptions) error {
 func saysStates(c *cobra.Command, o *cmd.StatusOptions, from func(*cobra.Command) string) {
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		o.File = from(c)
+		o.Above = countRows // after from, which may say the count line itself
 		return withDirs(func(d paths.Dirs) int { return cmd.Status(d, *o) })
 	}
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")

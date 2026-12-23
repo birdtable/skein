@@ -37,19 +37,27 @@ const (
 // AnswerFirst prints the count line of the fleet whose roster is file, as ask
 // picked it, and under it what picked the fleet where this folder did not. A
 // roster that does not load has none: the command says what is wrong with it.
-func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) {
+// It gives how many rows of the terminal that took, which skein agent's tree
+// leaves free (StatusOptions.Above).
+func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) (rows int) {
 	if EngineReadings == nil || d.State == "" {
-		return
+		return 0
 	}
 	f, err := formation.Load(d, file)
 	if err != nil {
-		return
+		return 0
 	}
-	con.Log("%s", con.Bold(f.Project)+"   "+countLine(ctx, d, f.Project))
-	if line := pickedLine(d, ask, file, f.Project); line != "" {
-		con.Log("%s", con.Note(line))
+	count, picked := countLine(ctx, d, f.Project), pickedLine(d, ask, file, f.Project)
+	say := func() {
+		con.Log("%s", con.Bold(f.Project)+"   "+count)
+		if picked != "" {
+			con.Log("%s", con.Note(picked))
+		}
+		con.Log("")
 	}
-	con.Log("")
+	rows = printedRows(say)
+	say()
+	return rows
 }
 
 // countLine is project's agents counted, from the reading the Engine keeps:

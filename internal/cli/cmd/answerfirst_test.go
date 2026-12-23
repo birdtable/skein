@@ -58,12 +58,9 @@ func TestACommandOpensOnTheFleetsCount(t *testing.T) { //nolint:paralleltest // 
 		{"slow", countReading{err: errors.New("no answer")}, "acme   Engine unread · counts unread\n\n"},
 	} {
 		swap(t, &EngineReadings, func(string) ReadingRows { return c.is })
-		out, _ := capture(t, func() int {
-			AnswerFirst(t.Context(), envDirs(t), RosterAsk{File: p.file}, p.file)
-			return 0
-		})
-		if out != c.want {
-			t.Errorf("%s: the line reads %q, want %q", c.name, out, c.want)
+		out, rows := capture(t, func() int { return AnswerFirst(t.Context(), envDirs(t), RosterAsk{File: p.file}, p.file) })
+		if out != c.want || rows != 2 {
+			t.Errorf("%s: the line reads %q in %d rows, want %q in 2", c.name, out, rows, c.want)
 		}
 	}
 }

@@ -23,9 +23,9 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// belowTree is the rows a terminal keeps for what is not the tree: the line
-// that was typed and the prompt after it.
-const belowTree = 2
+// typedRows is the rows a terminal keeps for what the command does not print:
+// the line that was typed and the prompt after it.
+const typedRows = 2
 
 // fact is what matters of a beside its state: what holds its start and what the
 // runtime notes of it, else since when it is down, else its context where it
@@ -199,26 +199,29 @@ func (t tree) print() {
 	}
 }
 
-// rows is how many rows of the terminal t takes.
-func (t tree) rows() int {
-	var drawn bytes.Buffer
-	con.Capture(&drawn, t.print)
-	return bytes.Count(drawn.Bytes(), []byte("\n"))
+// printedRows is how many rows of the terminal what say prints takes, of which it
+// prints none.
+func printedRows(say func()) int {
+	var said bytes.Buffer
+	con.Capture(&said, say)
+	return bytes.Count(said.Bytes(), []byte("\n"))
 }
 
 // printTree draws r's agents under their leads, from the operator down. Where
-// the terminal is too short for it, teams are folded one by one until it fits:
-// those nobody is needed in first, the largest first.
-func printTree(r StatusReport) {
+// the terminal is too short for it and the beside rows the command prints
+// above and below it, teams are folded one by one until it fits: those nobody
+// is needed in first, the largest first.
+func printTree(r StatusReport, beside int) {
 	if len(r.Agents) == 0 {
 		con.Log("%s", formation.Operator)
 		return
 	}
 	t := treeOf(r.Agents, nil)
-	if room := con.Terminal().Height - belowTree; room > 0 {
+	if height := con.Terminal().Height; height > 0 {
+		room := height - typedRows - beside
 		var folded []string
 		for _, team := range foldOrder(r.Agents) {
-			if t.rows() <= room {
+			if printedRows(t.print) <= room {
 				break
 			}
 			folded = append(folded, team)

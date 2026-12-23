@@ -42,7 +42,7 @@ func allFleets(d paths.Dirs, o StatusOptions) int {
 			con.Log("%s", con.Bold(p.Name))
 		}
 		of := o
-		of.File = p.File
+		of.File, of.Above = p.File, 1 // its name
 		r, code := oneOfAll(d, p, of)
 		if code != 0 {
 			worst = ending.Code(ending.Failed)

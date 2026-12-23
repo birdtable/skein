@@ -42,7 +42,7 @@ func treeReport() StatusReport {
 func drawn(t *testing.T, r StatusReport, height int) []string {
 	t.Helper()
 	useConsole(t, NewConsole(ui.On(ui.Terminal{Width: 120, Height: height})))
-	out, _ := capture(t, func() int { printTree(r); return 0 })
+	out, _ := capture(t, func() int { printTree(r, 0); return 0 })
 	return strings.Split(strings.TrimRight(out, "\n"), "\n")
 }
 
@@ -94,6 +94,43 @@ func TestATallTreeFoldsItsTeamsAndCutsNobody(t *testing.T) { //nolint:parallelte
 	}
 	if lines := drawn(t, r, 11); !strings.HasPrefix(row(lines, "data-2"), "   |  `- ") {
 		t.Errorf("an agent whose lead is folded is not under its lead's row:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// A tree that just fits is drawn whole with everything the command prints
+// above and below it still on the screen, beside the line typed and the prompt.
+// One line less folds a team, and then all of it is on the screen again.
+//
+// What it costs when this fails: the count line, the first thing a person
+// reads, scrolls off the top of a fleet that nearly fills the terminal.
+func TestATreeThatJustFitsLeavesTheLinesAroundItOnTheScreen(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's console
+	for name, c := range map[string]struct {
+		above int
+		line  []string
+		last  string
+	}{
+		"nothing beside it":            {},
+		"a count line":                 {above: 2},
+		"a count line and its picker":  {above: 3},
+		"a line first, and lines last": {above: 2, line: []string{"the Engine rests"}, last: "12:00: the safety round"},
+	} {
+		r := treeReport()
+		r.LastRound = c.last
+		said := func(height int) (rows int, out string) {
+			useConsole(t, NewConsole(ui.On(ui.Terminal{Width: 120, Height: height})))
+			out, _ = capture(t, func() int {
+				return sayStatus(envDirs(t), r, StatusOptions{Tree: true, Above: c.above}, c.line, true)
+			})
+			return c.above + strings.Count(out, "\n"), out
+		}
+		whole, _ := said(0)
+		fits := whole + typedRows
+		if rows, out := said(fits); rows != whole || strings.Contains(out, "--team") {
+			t.Errorf("%s: %d rows in a terminal of %d, want all %d and no team folded:\n%s", name, rows, fits, whole, out)
+		}
+		if rows, out := said(fits - 1); rows+typedRows > fits-1 || !strings.Contains(out, "skein agent --team core") {
+			t.Errorf("%s: %d rows in a terminal of %d, want core folded and every row on the screen:\n%s", name, rows, fits-1, out)
+		}
 	}
 }
 

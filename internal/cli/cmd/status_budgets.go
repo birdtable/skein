@@ -37,14 +37,14 @@ func markBudgets(ctx context.Context, d paths.Dirs, file string, r *StatusReport
 // printWarnings prints what status could not read, the clones out of sync
 // or unarmed, the roster's clone behind its origin, its missing tiers and the budgets past
 // warn_at.
-func printWarnings(r StatusReport) {
+func printWarnings(r StatusReport, drift string) {
 	printEach(con.Note, "not read: ", r.Unread)
 	printEach(con.Attn, "not synced: ", r.Sync)
 	if r.Tiers != "" {
 		con.Info("%s", con.Attn(r.Tiers))
 	}
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.NotKept, r.RunLog, r.ForgeLimit, r.Channel, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus: the command has no context of its own
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.NotKept, r.RunLog, r.ForgeLimit, r.Channel, r.Notices, drift}, func(s string) bool { return s == "" }))
 	printEach(con.Attn, "budget: ", r.Budgets)
 }
 

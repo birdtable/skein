@@ -173,6 +173,9 @@ type StatusOptions struct {
 	Plain bool
 	// AllFleets is every registered fleet's agents (allFleets), not File's.
 	AllFleets bool
+	// Above is the rows printed before the report (AnswerFirst), which the
+	// tree leaves free.
+	Above int
 	// Format is the --json shape.
 	Format string
 }
@@ -229,26 +232,36 @@ func sayStatus(d paths.Dirs, r StatusReport, o StatusOptions, line []string, res
 	if o.Plain {
 		return printPlain(r, o.AllFleets)
 	}
-	printEach(con.Note, "", line)
+	first, last := func() { printEach(con.Note, "", line) }, underAgents(r, o)
+	first()
 	if o.Tree { // the tree is the formation alone
-		printTree(r)
+		printTree(r, o.Above+printedRows(first)+printedRows(last))
 	} else {
 		for _, a := range r.Agents {
 			printAgent("", a)
 		}
 		printMachine(d, r.Project, resting) // status_forge.go
 	}
-	printWarnings(r) // status_budgets.go
-	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
-	printEach(con.Note, "", r.CostLine())
-	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
-	printEach(con.Attn, "", r.HeldLine(upLine()))
-	printEach(con.Note, "", r.Running())
-	if r.Engine != "" {
-		printEach(con.Note, "the Engine: ", []string{r.Engine})
-	}
-	printStrangers(r, o)
+	last()
 	return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as Status's read (status_down.go)
+}
+
+// underAgents prints what r says under its agents. What it reads of the
+// machine it reads once, here, so the tree can count its rows before it prints.
+func underAgents(r StatusReport, o StatusOptions) func() {
+	drift := statusread.RuntimeDrift(context.Background()) //nolint:forbidigo // as ReadStatus: the command has no context of its own
+	return func() {
+		printWarnings(r, drift) // status_budgets.go
+		printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
+		printEach(con.Note, "", r.CostLine())
+		printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
+		printEach(con.Attn, "", r.HeldLine(upLine()))
+		printEach(con.Note, "", r.Running())
+		if r.Engine != "" {
+			printEach(con.Note, "the Engine: ", []string{r.Engine})
+		}
+		printStrangers(r, o)
+	}
 }
 
 // ReadStatus is the report read live, every config home's sessions under d.

@@ -549,6 +549,9 @@ var (
 	picked    bool
 )
 
+// countRows is how many rows the count line took (answerFirst).
+var countRows int //nolint:gochecknoglobals // one run's, as rosterAsk is
+
 // resolveRoster sets rosterFile for c, by ResolveRoster's order.
 func resolveRoster(c *cobra.Command) error {
 	file, err := c.Flags().GetString("file")
@@ -561,7 +564,7 @@ func resolveRoster(c *cobra.Command) error {
 			return refuseName(n, pathOf(c), asksJSON(c))
 		}
 	}
-	picked = false
+	picked, countRows = false, 0
 	d, _ := cmd.FoldersOrUnread() // unread, so is the registry, and ResolveRoster says what that stops
 	if waitsForRestart(c) {
 		// the registry that names the command's fleet is the Engine's, unread while it restarts
@@ -585,7 +588,7 @@ func answerFirst(c *cobra.Command, d paths.Dirs) {
 	if rosterAsk.Spare || hiddenAt(c) || forProgram(c) || ui.Run.Quiet {
 		return
 	}
-	cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
+	countRows += cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
 }
 
 // forProgram is a run whose output a program reads: --json or --format, and the

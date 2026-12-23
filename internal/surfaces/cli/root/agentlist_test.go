@@ -5,6 +5,10 @@ import (
 	"testing"
 
 	look "github.com/birdtable/go-console/ui"
+
+	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/fixtures"
 )
 
 // skein agent --all-fleets is every fleet, so a flag beside it that names one,
@@ -21,6 +25,35 @@ func TestAllFleetsBesideAFlagOfOneFleetIsRefused(t *testing.T) { //nolint:parall
 		if out := run(t, look.Terminal{}, args); !strings.Contains(out, want) {
 			t.Errorf("skein %s does not say %q:\n%s", strings.Join(args, " "), want, out)
 		}
+	}
+}
+
+// skein agent leaves room for the count line above its tree and for what picked
+// the fleet under that: a tree that just fits beside them is whole, and in a
+// terminal one line shorter a team is folded and the count line still shows.
+//
+// What it costs when this fails: the first line of the answer, the fleet and
+// its counts, is off the top of the screen.
+func TestTheTreeLeavesTheCountLineOnTheScreen(t *testing.T) { //nolint:paralleltest // serial: Execute reads the process's arguments and streams
+	was := cmd.EngineReadings
+	t.Cleanup(func() { cmd.EngineReadings = was })
+	cmd.EngineReadings = func(string) cmd.ReadingRows { return spec.UnwiredReadings{} }
+	file := fixtures.Roster("acme")
+	t.Chdir(t.TempDir())
+	const typed = 2 // the line typed and the prompt
+	at := func(height int) (rows int, out string) {
+		out = run(t, look.Terminal{Width: 200, Height: height}, []string{"agent", "--file", file})
+		return strings.Count(out, "\n"), out
+	}
+	whole, out := at(0)
+	if !strings.HasPrefix(out, "acme ") || !strings.Contains(out, "picked by --file") {
+		t.Fatalf("no count line over the tree, so the test proves nothing:\n%s", out)
+	}
+	if rows, out := at(whole + typed); rows != whole || strings.Contains(out, "agent --team") {
+		t.Errorf("%d rows in a terminal that holds %d, want no team folded:\n%s", rows, whole, out)
+	}
+	if rows, out := at(whole + typed - 1); rows >= whole || !strings.Contains(out, "agent --team shop") {
+		t.Errorf("%d rows in a terminal that holds %d, want shop folded:\n%s", rows, whole-1, out)
 	}
 }
 
