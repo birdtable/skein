@@ -17,9 +17,9 @@ import (
 
 // firstHalfCommands are the commands whose every flag a row names, each by all that is typed for it:
 // the ones that change what runs, and the root's own flags beside them, and prune, which deletes, and
-// fleet history, log, warm and data, which came after the pending list closed and so are owed their rows,
+// fleet history, log, warm, data and engine profile, which came after the pending list closed and so are owed their rows,
 // as are the lists of agent, team and kind, which help shows since.
-var firstHalfCommands = []string{"fleet init", "fleet start", "fleet stop", "fleet history", "agent start", "agent run", "agent stop", "agent pause", "agent send", "agent attach", "agent list", "team list", "kind list", "assign", "prune", "log", "warm", "data"} //nolint:gochecknoglobals // a fixed list the tests read
+var firstHalfCommands = []string{"fleet init", "fleet start", "fleet stop", "fleet history", "agent start", "agent run", "agent stop", "agent pause", "agent send", "agent attach", "agent list", "team list", "kind list", "assign", "prune", "log", "warm", "data", "engine profile"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).

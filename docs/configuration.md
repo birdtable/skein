@@ -788,6 +788,22 @@ Unset, each is the value above. What asks GitHub nothing is never counted or ref
 `--version`. A refusal says when the agent's next call goes through, `skein fleet show` names an agent
 past its share, and its lead is told once.
 
+GitHub limits what a login makes (comments, issues, pull requests, reviews) apart from its hour's
+calls, so creates can be refused while both quotas show room. `skein doctor` counts the last hour's
+REST calls, GraphQL calls and creates of every fleet on the machine (`forge` in `--json`). It counts
+the `gh` calls of agents: a person's, skein's own and another machine's are not in it.
+
+An agent's create takes its turn among those of every fleet on the machine, one second after the
+last and at most 500 in an hour, the figures GitHub gives. One with no turn within 90 seconds is
+refused, naming when the next goes through, and nothing is made.
+
+When GitHub refuses one for its limit, the call waits a minute, as GitHub asks, and sends it again
+once, all inside those 90 seconds, and the other fleets' creates wait that minute too. Refused again,
+the call fails with GitHub's words and the time to send it after: skein keeps no create to post
+later. Only a create that is one request is sent again: a comment, a review, `gh api` with a REST
+POST, and an issue or a pull request with its title and text given (or `--fill`) and no label,
+reviewer, assignee, milestone or project, which `gh` may add in a second request.
+
 ## `[sweep]`
 
 The fleet's loop in the Engine runs a round of the plan whenever something it reads
@@ -812,6 +828,11 @@ round starts on:
   continue, or the end of your focus on it;
 - a working agent unheard for `silence_read`.
 
+An agent whose own `skein job` holds or waits for a slot is not idle: no
+`idle_timeout` stands it down and no waiting start pauses it, and its idle time
+counts from when its last job let its slot go. A job's slots that could not be
+read keep it up too, said so.
+
 A round started by one agent's session, process, ledger line or time reads that agent
 alone: its session in the launcher, its status and its folder. The rest of
 the plan is made from the last read of the whole fleet, and an agent the
@@ -822,6 +843,13 @@ fleet, and so does any round whose last whole read left something unread.
 A round that failed, or that could not read Claude's session list, is made
 again a minute later, then after twice as long each time, 10 minutes at the
 most, until one reads it.
+
+A round starts 5 seconds after the last one ended at the soonest. After a
+round that took long the wait is twice as long as it took, 30 seconds at the
+most, and what happened meanwhile is one round. A command never waits for it,
+and three things end it: a message kept for an agent, an agent `skein agent
+send` paused to resume it with its notes, and a turn that ends in an agent
+asked to stand down. `skein engine` says each fleet's wait.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent

@@ -188,6 +188,7 @@ var reach = map[string]reachLine{
 	"engine disable": {why: "as engine enable"},
 	"engine stop":    {door: fakeEngine{}},
 	"engine restart": {door: fakeEngine{}},
+	"engine profile": {why: "only a running Engine takes its ask: TestEngineProfile holds that a dry run asks nothing"},
 	"log now":        {args: []string{"proved a tree"}, why: "only an agent writes a NOW line: TestANowLineIsNeverWrittenByTheCommandItself"},
 	"warm":           {why: "only an agent's worktree has a setup step: TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
 	"job stop":       {why: "this roster's machine declares no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds it through the binary"},

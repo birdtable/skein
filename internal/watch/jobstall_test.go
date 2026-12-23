@@ -2,6 +2,7 @@ package watch
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -83,9 +84,40 @@ func TestALoadSuspectRunIsToldToItsAgentAndLead(t *testing.T) {
 	}
 	got := LoadSuspectFindings([]spec.JobRun{
 		run("builder-2", end, red, true), run("builder-2", end, green, false), run("builder-2", old, red, true), run("stranger", end, red, true),
-	}, roster, now)
+	}, roster, time.Time{}, now)
 	if len(got) != 1 || got[0].Agent != "builder-2" || got[0].Lead != "lead-1" || got[0].Kind != LoadSuspect || !got[0].Since.Equal(end) ||
 		!strings.Contains(got[0].Detail, "mean load 62") || !strings.Contains(got[0].Detail, "rerun alone") {
 		t.Errorf("findings %+v", got)
+	}
+}
+
+// An agent's red runs under load are one note, with their count, their span
+// and the latest run; a run that ended over 15 minutes ago, or before the
+// fleet's loop began, is in none.
+func TestAnAgentsRedRunsUnderLoadAreOneNote(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 12, 20, 0, 0, 0, time.UTC)
+	exit, mean := 2, 17.0
+	var runs []spec.JobRun
+	for i := range 100 {
+		end := now.Add(-time.Duration(i) * time.Minute)
+		runs = append(runs, spec.JobRun{Job: "check", Command: fmt.Sprintf("go test ./p%d", i), Tree: "0123456789abcdef",
+			Agent: "builder-2", EndedAt: &end, Exit: &exit, LoadMean: &mean, LoadSuspect: true})
+	}
+	roster := func(name string) (formation.Agent, bool) {
+		return formation.Agent{Name: name, ReportsTo: "lead-1"}, true
+	}
+
+	got := LoadSuspectFindings(runs, roster, time.Time{}, now)
+	if len(got) != 1 || !got[0].Since.Equal(now) || got[0].Lead != "lead-1" {
+		t.Fatalf("want one finding dated by the latest run: %d findings", len(got))
+	}
+	for _, want := range []string{"15 red runs", "19:46Z", "20:00Z", "check", "go test ./p0", "tree 0123456", "exit 2", "mean load 17"} {
+		if !strings.Contains(got[0].Detail, want) {
+			t.Errorf("the note has no %q: %s", want, got[0].Detail)
+		}
+	}
+	if after := LoadSuspectFindings(runs, roster, now.Add(time.Second), now.Add(time.Minute)); len(after) != 0 {
+		t.Errorf("runs from before the loop began are told: %+v", after)
 	}
 }

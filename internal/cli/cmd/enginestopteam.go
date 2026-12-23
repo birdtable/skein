@@ -37,12 +37,18 @@ const (
 	closeStood = "stood"
 )
 
-// lastAction is the worker's last action, its words for how it ended.
+// lastAction is the worker's last action, its words for how it ended; closing words
+// (closed) are their sentence, a refusal's.
 func lastAction(a spec.EngineApplied) spec.EngineAction {
 	if len(a.Actions) == 0 {
 		return spec.EngineAction{Action: fmt.Sprintf("the Engine's run of it ended on %d", a.Code)}
 	}
-	return a.Actions[len(a.Actions)-1]
+	last := a.Actions[len(a.Actions)-1]
+	if word, ok := strings.CutPrefix(last.Action, closingMark); ok {
+		said := closingWords(word, last.Reason).What()
+		return spec.EngineAction{Action: said, Outcome: spec.EngineActionRefused, Reason: said}
+	}
+	return last
 }
 
 // closeOwn is the command's own close of s, settled.

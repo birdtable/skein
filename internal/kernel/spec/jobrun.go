@@ -19,9 +19,9 @@ import (
 // the largest resident set their tree held at one sample, in bytes; LoadMax
 // and LoadMean the one-minute load over the run's samples, its take and its
 // release among them. Each is nil where it could not be read, never 0 (R5).
-// LoadSuspect marks a run that ended non-zero while its mean load was above
-// the machine's cores: a red that load may have made, to run alone before it
-// is diagnosed.
+// LoadSuspect marks a run that timed out or was killed while its mean load was
+// above the machine's cores (Suspect): a red that load may have made, to run
+// alone before it is diagnosed.
 type JobRun struct {
 	Machine       string     `json:"machine"`
 	Job           string     `json:"job"`
@@ -175,8 +175,10 @@ type EngineJobRuns struct {
 }
 
 // Suspect is whether a run that ended with exit, its mean load mean on cores
-// cores, is load-suspect: red, with the load above the cores. An unread
-// mean or core count is never suspect (R5).
+// cores, is load-suspect: the load above the cores, and an exit that load can
+// cause, timed out (124, as timeout ends) or killed (137). Any other red, as a
+// compile error, is the command's own whatever the load was. An unread mean or
+// core count is never suspect (R5).
 func Suspect(exit int, mean *float64, cores int) bool {
-	return exit != 0 && mean != nil && cores > 0 && *mean > float64(cores)
+	return (exit == 124 || exit == 137) && mean != nil && cores > 0 && *mean > float64(cores)
 }

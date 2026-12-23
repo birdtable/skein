@@ -27,7 +27,7 @@ func TestAWatchRoundReadsNoRunLog(t *testing.T) { //nolint:paralleltest // seria
 	if g := reportGather(ctx, fl.Roster, st, true, now.Add(-24*time.Hour), now); len(g.logsErr) == 0 {
 		t.Fatalf("the report's gather read no run log: logs %v, unread %v", g.logs, g.logsErr)
 	}
-	if g := watchGather(ctx, fl.Roster, st, true, now); g.logs != nil || g.logsErr != nil {
+	if g := watchGather(ctx, fl.Roster, st, true, time.Time{}, now); g.logs != nil || g.logsErr != nil {
 		t.Errorf("the watch's gather read the run logs: %v, %v", g.logs, g.logsErr)
 	}
 }

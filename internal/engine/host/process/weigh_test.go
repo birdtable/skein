@@ -25,7 +25,7 @@ func TestAFleetOwnedLaterIsWeighedAtOnce(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		f.weighing(ctx, Config{Weigh: func(fleet string) error { weighed <- fleet; return nil }})
+		f.weighing(ctx, Config{Weigh: func(_ context.Context, fleet string) error { weighed <- fleet; return nil }})
 	}()
 	defer func() { cancel(); <-done }()
 	if _, err := f.Own(spec.Fleet{Name: "acme", File: roster(t, "skein.toml")}); err != nil {

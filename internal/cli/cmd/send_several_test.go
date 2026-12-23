@@ -223,8 +223,8 @@ func TestADryHeldSaysAStaleNoteWouldBeDropped(t *testing.T) { //nolint:parallelt
 	}
 }
 
-// A dry send --held lists every note held, oldest first, marks the caller's
-// own alone, says what keeps the agent down and how to start it, and ends 0
+// A dry send --held lists every note held, oldest first, marks those the
+// caller may take back, a lead's own and an agent's but no person's, says what keeps the agent down and how to start it, and ends 0
 // with the notes as they were. The delivery itself leaves the stop standing.
 //
 // What it costs when this fails: a lead reads "nothing held" of an agent with
@@ -232,7 +232,7 @@ func TestADryHeldSaysAStaleNoteWouldBeDropped(t *testing.T) { //nolint:parallelt
 // stopped.
 func TestADryHeldListsEveryNoteAndMarksTheCallersOwn(t *testing.T) {
 	p := stopped(t, "builder-1")
-	for i, from := range []string{"hub", "builder-3"} {
+	for i, from := range []string{"hub", "builder-3", "operator"} {
 		n := inbox.Note{ID: "send-000" + from, At: fleetNow().Add(time.Duration(i-5) * time.Minute), From: from, Text: "from " + from}
 		if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder-1", n); err != nil {
 			t.Fatal(err)
@@ -245,7 +245,7 @@ func TestADryHeldListsEveryNoteAndMarksTheCallersOwn(t *testing.T) {
 	}
 	dryRun(t, true)
 	out, code := held()
-	says(t, "the list", out, "from hub, yours to --withdraw from hub", "from builder-3 from builder-3", "2 notes held for builder-1, 1 of which hub may withdraw", "held down by skein agent stop builder-1", "fleet start starts it again")
+	says(t, "the list", out, "from hub, yours to --withdraw from hub", "from builder-3, yours to --withdraw from builder-3", "from operator from operator", "3 notes held for builder-1, 2 of which hub may withdraw", "held down by skein agent stop builder-1", "fleet start starts it again")
 	if code != 0 || strings.Index(out, "send-000hub") > strings.Index(out, "send-000builder-3") {
 		t.Errorf("the list: exit %d, want 0 with the oldest first:\n%s", code, out)
 	}
@@ -253,7 +253,7 @@ func TestADryHeldListsEveryNoteAndMarksTheCallersOwn(t *testing.T) {
 	if out, code := held(); code != ending.Code(ending.Refused) || !strings.Contains(out, "fleet start starts it again") {
 		t.Errorf("the delivery to a stopped agent: exit %d, want refused:\n%s", code, out)
 	}
-	if got := heldTexts(t, "builder-1"); got != "from hub|from builder-3" || len(p.starts()) != 0 {
+	if got := heldTexts(t, "builder-1"); got != "from hub|from builder-3|from operator" || len(p.starts()) != 0 {
 		t.Errorf("held after: %q, starts %v", got, p.starts())
 	}
 }

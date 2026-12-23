@@ -198,7 +198,7 @@ func TestAWatchRoundHandsBackWhenAStallComesDue(t *testing.T) { //nolint:paralle
 		t.Fatal(err)
 	}
 	st, code := ReadStatus(t.Context(), envDirs(t), f.Path())
-	_, found, err := watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now.Add(-20*time.Minute), nil)
+	_, found, err := watchRound(t.Context(), f, roundStatus{report: st, ok: code == 0}, &nfake.Fake{}, now.Add(-20*time.Minute), nil)
 	silences := func(g fleet) []spec.Clocked {
 		return slices.DeleteFunc(g.clocks, func(c spec.Clocked) bool { return c.Rule != spec.ClockSilence })
 	}
@@ -208,7 +208,7 @@ func TestAWatchRoundHandsBackWhenAStallComesDue(t *testing.T) { //nolint:paralle
 	if !found.heard["hub"].Equal(now.Add(-30 * time.Minute)) {
 		t.Errorf("the hub was last heard at %s, want 30 minutes ago", found.heard["hub"])
 	}
-	_, found, _ = watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now, nil)
+	_, found, _ = watchRound(t.Context(), f, roundStatus{report: st, ok: code == 0}, &nfake.Fake{}, now, nil)
 	if due := silences(found); len(due) != 0 {
 		t.Errorf("a silence already found comes due again: %+v", due)
 	}

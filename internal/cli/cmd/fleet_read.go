@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -64,11 +65,40 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	}
 	r.fl.report = rep
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: loop.PartOf(rep.hooksUnread, besideContexts(rep.Unread))}
+	job, jobEnded := r.jobsOf()
 	for _, a := range named {
-		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
+		out.Agents = append(out.Agents, loop.Seen{Job: job(a.Name), JobEnded: jobEnded(a.Name), Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
 			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince, Busy: a.busy})
 	}
 	return out
+}
+
+// jobsOf is, by agent, why a skein job keeps it from being idle ("" for none), and when
+// its last one let its slot go. Where a job's slots could not be read, an agent not seen
+// in another may hold one (R5).
+func (r reading) jobsOf() (job func(agent string) string, ended func(agent string) time.Time) {
+	job, ended = func(string) string { return "" }, func(string) time.Time { return time.Time{} }
+	slots := machineOf(r.fl.Tree.Machine).JobSlots()
+	if len(slots) == 0 {
+		return job, ended
+	}
+	held, _, unread := jobs.AgentsHolding(r.fl.Dirs, r.fl.Roster.Project, slots)
+	job = func(agent string) string {
+		switch {
+		case held[agent] > 0:
+			return "it holds or waits for a skein job's slot"
+		case len(unread) > 0:
+			return "whether it holds a skein job's slot was not read"
+		}
+		return ""
+	}
+	if x, ok := r.fl.folds(); ok {
+		return job, x.JobEnded
+	}
+	if lines, _, err := r.fl.readLedger(); err == nil {
+		ended = func(agent string) time.Time { return ledger.JobEnded(lines, agent) }
+	}
+	return job, ended
 }
 
 // merged is the status before this read with each agent of now, the ones
