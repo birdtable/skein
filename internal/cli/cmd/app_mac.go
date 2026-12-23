@@ -102,16 +102,16 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 // engineWords is the running Engine in one line: each fleet whose queue
 // stopped, and since when it is up where none did.
 func engineWords(got engine.Looked, now time.Time) string {
-	says := "up"
+	says := []string{"up"}
 	for _, f := range got.Fleets {
 		if at, err := time.Parse(time.RFC3339, f.QueueStoppedAt); err == nil {
-			says += " · " + f.Name + "'s queue stopped at " + clockWords(at, now)
+			says = append(says, f.Name+"'s queue stopped at "+clockWords(at, now))
 		}
 	}
-	if says == "up" {
+	if len(says) == 1 {
 		return "up since " + clockWords(got.Run().StartedAt, now)
 	}
-	return says
+	return strings.Join(says, " · ")
 }
 
 // clockWords is at by the clock, with its day where that is not now's.
