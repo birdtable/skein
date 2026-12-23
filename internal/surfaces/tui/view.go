@@ -393,11 +393,30 @@ func (m *Model) fleetKeys() []widgets.Key {
 	return out
 }
 
+// fleetsKeys is Fleets' own keys, with find where there is a fleet to find.
+func (m *Model) fleetsKeys(find widgets.Key) []widgets.Key {
+	mac, open := widgets.Key{Cap: "m", Words: "this computer"}, widgets.Key{Cap: "↵", Words: wordOpen}
+	if m.canStartEngine() {
+		open.Words = names.Last(names.Start)
+	}
+	var made []widgets.Key
+	if m.maker != nil {
+		made = []widgets.Key{{Cap: "n", Words: "new fleet"}}
+	}
+	if len(m.world.Fleets) > 0 {
+		return append([]widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "←→", Words: "fleet", Least: true}, open, find, mac}, made...)
+	}
+	if m.canStartEngine() || m.onNew() || m.onAdd() {
+		made = append([]widgets.Key{open}, made...)
+	}
+	return append(made, mac)
+}
+
 // barKeys is the key bar's keys for the screen on show: only keys that work
 // there, the screen's own first, then quit and help.
 func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
-	find, mac := widgets.Key{Cap: "/", Words: "find"}, widgets.Key{Cap: "m", Words: "this computer"}
+	find := widgets.Key{Cap: "/", Words: "find"}
 	switch {
 	case m.help:
 		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
@@ -427,25 +446,8 @@ func (m *Model) barKeys() []widgets.Key {
 		out = append(out, m.agentKeys()...)
 	case m.screen == ScreenFleet:
 		out = append(append(out, m.fleetKeys()...), find)
-	case len(m.world.Fleets) > 0:
-		open := widgets.Key{Cap: "↵", Words: wordOpen}
-		if m.canStartEngine() {
-			open.Words = names.Last(names.Start)
-		}
-		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, open, find, mac)
-		if m.maker != nil {
-			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
-		}
 	default:
-		if m.canStartEngine() {
-			out = append(out, widgets.Key{Cap: "↵", Words: names.Last(names.Start)})
-		} else if m.onNew() || m.onAdd() {
-			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
-		}
-		if m.maker != nil {
-			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
-		}
-		out = append(out, mac)
+		out = append(out, m.fleetsKeys(find)...)
 	}
 	for _, b := range keys.For(keys.All) {
 		if b.Foot && (!m.help || b.Action != keys.ToggleHelp) { // esc closes the help

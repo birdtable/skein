@@ -35,23 +35,31 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	}
 	fill(w, h)
 	for i := range w.Fleets {
-		f := &w.Fleets[i]
-		f.Runs = runsOf(agents[f.Name])
-		if f.Read && (f.Running == 0 && f.Off > 0 || f.Queued > 0) {
-			// holds unread: the row offers the start, whose own end says who is paused
-			if holds, err := holdsOf(s.d, f.Name).ReadStoppedIn(ctx); err == nil {
-				if f.Running == 0 && f.Off > 0 {
-					f.OnlyPaused = onlyPaused(agents[f.Name], holds)
-				}
-				f.Waits = leadsOff(agents[f.Name], holds, h.NeedsYou, f.Name)
-			}
-		}
+		w.Fleets[i].Runs = runsOf(agents[w.Fleets[i].Name])
+		s.off(ctx, &w.Fleets[i], agents[w.Fleets[i].Name], h.NeedsYou)
 	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
 			keepsOf(w, ks, s.handed(ctx))
 		}
 	}
+}
+
+// off says which of f's agents a person paused or stopped, where a start of
+// the fleet has any to act on.
+func (s *appSource) off(ctx context.Context, f *tui.Fleet, agents []api.Agent, needs []api.NeedsYou) {
+	idle := f.Running == 0 && f.Off > 0
+	if !f.Read || !idle && f.Queued == 0 {
+		return
+	}
+	holds, err := holdsOf(s.d, f.Name).ReadStoppedIn(ctx)
+	if err != nil {
+		return // holds unread: the row offers the start, whose own end says who is paused
+	}
+	if idle {
+		f.OnlyPaused = onlyPaused(agents, holds)
+	}
+	f.Waits = leadsOff(agents, holds, needs, f.Name)
 }
 
 // onlyPaused is how many of agents, none of which runs, are paused, where a
