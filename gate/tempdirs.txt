@@ -105,7 +105,7 @@
 4 internal/adapters/service/contract_test.go
 3 internal/adapters/service/plist_test.go
 6 internal/adapters/service/service_test.go
-5 internal/adapters/service/systemd_test.go
+4 internal/adapters/service/systemd_test.go
 1 internal/adapters/service/unit_golden_test.go
 1 internal/adapters/template/fake/fake_test.go
 1 internal/app/bound/bound_test.go

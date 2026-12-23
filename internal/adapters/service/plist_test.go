@@ -6,10 +6,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The plist runs the Engine, skein-engine with no argument, at login and
@@ -57,18 +61,18 @@ func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
 // them, keeps setup's own folders after, and ends on launchd's default.
 func TestTheLaunchdPathReachesTheTools(t *testing.T) {
 	t.Parallel()
-	manages(t)
 	tm, cl, bare := t.TempDir(), t.TempDir(), t.TempDir()
-	for _, f := range []string{filepath.Join(tm, "tmux"), filepath.Join(cl, "claude")} {
+	for _, f := range []string{filepath.Join(tm, proc.LocalFileName("tmux")), filepath.Join(cl, proc.LocalFileName("claude"))} {
 		if err := os.WriteFile(f, []byte("#!/bin/sh\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	_ = os.WriteFile(filepath.Join(bare, "claude"), nil, 0o600)
 	path := strings.Join([]string{bare, "relative", cl, tm}, string(filepath.ListSeparator))
-	got := filepath.SplitList(Host{}.UnitPath("/opt/skein/bin/skein", path, "claude"))
-	want := []string{"/opt/skein/bin", tm, cl, bare, "/usr/bin", "/bin", "/usr/sbin", "/sbin"}
-	if strings.Join(got, ":") != strings.Join(want, ":") {
+	bin := isolate.TempDir(t)
+	got := filepath.SplitList(Host{}.UnitPath(filepath.Join(bin, "skein"), path, "claude"))
+	want := []string{bin, tm, cl, bare, "/usr/bin", "/bin", "/usr/sbin", "/sbin"}
+	if !slices.Equal(got, want) {
 		t.Errorf("%v\nwant %v", got, want)
 	}
 }
