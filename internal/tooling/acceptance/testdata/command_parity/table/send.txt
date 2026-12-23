@@ -6,7 +6,7 @@ exit   5
   machine cap 0 reached (none counted)
   held: builder is queued, delivered on its next start
 
-  refused    builder is queued 1st: the note held for it waits in its inbox, and skein up --apply --watch wakes it when room frees
+  needs you  the note is posted and waits in builder's inbox, so don't send it again; builder is not woken: builder is queued 1st: the note held for it waits in its inbox, and skein up --apply --watch wakes it when room frees
 --- stderr
 --- ledger
 {"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"sent","reason":"a note from operator, 6 characters","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}
