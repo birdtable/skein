@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func startSaid(t *testing.T, code int, e ui.Ending, warnings []string, acts ...s
 		g.answers = append(g.answers, spec.EngineApplied{Actions: acts[:i+1]})
 	}
 	closes := spec.EngineAction{Action: closingMark + e.Word(), Outcome: spec.EngineActionDone, Reason: closingReason(e)}
-	g.answers = append(g.answers, spec.EngineApplied{Code: code, Actions: append(acts[:len(acts):len(acts)], closes)})
+	g.answers = append(g.answers, spec.EngineApplied{Code: code, Actions: append(slices.Clip(acts), closes)})
 	fl := &crew{}
 	fl.Roster = &formation.Formation{Project: "acme"}
 	fl.Agents = []plan.Agent{{Name: "hub"}, {Name: "steward", Parent: "hub"}, {Name: "e2e", Parent: "hub"}}
