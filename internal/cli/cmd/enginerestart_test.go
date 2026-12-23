@@ -22,7 +22,7 @@ import (
 // purpose reads as coming back.
 func TestAnEngineRestartLeavesItsMarkBeforeTheStop(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and the mark
 	newProject(t, asleepRoster)
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	d := envDirs(t)
 	d.State = isolate.TempDir(t) // there, so the lock in it is read as free
 	for name, c := range map[string]struct {

@@ -97,6 +97,7 @@ type fakeEngineUnit struct {
 	job      spec.ServiceJob
 	stateErr error
 	startErr error
+	offErr   error // what Install and Enable return
 	starts   int
 	door     *fakeDoor
 	manager  spec.ServiceManager
@@ -126,14 +127,14 @@ func (f *fakeEngineUnit) UnitHolds(string, []byte) bool { return !f.differs }
 
 func (f *fakeEngineUnit) Install(context.Context, spec.ServiceUnit) error {
 	f.wrote += "install "
-	return nil
+	return f.offErr
 }
 
 func (f *fakeEngineUnit) Manager() spec.ServiceManager { return f.manager }
 
 func (f *fakeEngineUnit) Enable(context.Context, spec.ServiceUnit) error {
 	f.wrote = "enable"
-	return nil
+	return f.offErr
 }
 
 func (f *fakeEngineUnit) Disable(context.Context, string) error {
@@ -170,8 +171,8 @@ func engineHere(t *testing.T, door *fakeDoor, unit *fakeEngineUnit) {
 // What it costs when this fails: a person's start runs its own round with
 // the Engine down, beside the worker's rounds, or waits on an Engine
 // nothing started.
-func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
-	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, loginServiceHere and con.DryRun()
+	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	run := func(t *testing.T, door *fakeDoor, unit *fakeEngineUnit, dry bool) (string, spec.EngineDoor, error) {
 		t.Helper()
@@ -248,8 +249,8 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 //
 // What it costs when this fails: a person turns start at login on, reads that
 // it is off, and turns it on again.
-func TestAStartBeforeTheNextLoginSaysStartAtLoginIsOn(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
-	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+func TestAStartBeforeTheNextLoginSaysStartAtLoginIsOn(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, loginServiceHere and con.DryRun()
+	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	door, unit := &fakeDoor{}, &fakeEngineUnit{job: spec.ServiceJob{Enabled: true}}
 	ran := programHere(t, door, nil)

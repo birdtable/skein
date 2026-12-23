@@ -33,14 +33,14 @@ func TestACommandReadsNoFoldersOfItsOwn(t *testing.T) { //nolint:paralleltest //
 		return was()
 	}
 	d := envDirs(t)
-	out, code := capture(t, func() int { return Plan(d, PlanOptions{File: "../../formation/testdata/acme.toml"}) })
+	out, code := capture(t, func() int { return Plan(d, PlanOptions{File: "../../app/rostertree/testdata/acme.toml"}) })
 	if reads != 0 {
 		t.Errorf("plan, handed its folders, read them %d times more (exit %d):\n%s", reads, code, out)
 	}
-	if _, code := ReadStatus(t.Context(), d, "../../formation/testdata/acme.toml"); reads != 0 {
+	if _, code := ReadStatus(t.Context(), d, "../../app/rostertree/testdata/acme.toml"); reads != 0 {
 		t.Errorf("status, handed its folders, read them %d times more (exit %d)", reads, code)
 	}
-	file := "../../formation/testdata/acme.toml"
+	file := "../../app/rostertree/testdata/acme.toml"
 	if out, code := capture(t, func() int { return ConfigShow(d, ConfigOptions{File: file, Agent: "hub"}) }); reads != 0 {
 		t.Errorf("config show, handed its folders, read them %d times more (exit %d):\n%s", reads, code, out)
 	}

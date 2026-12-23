@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
 	"github.com/birdtable/skein/internal/kernel/spec/configfake"
@@ -32,7 +32,7 @@ func TestMain(m *testing.M) {
 	machine.Wire()               // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	inbox.Use(inbox.NewMemory()) // the notes held in this process, as the binary holds them in the Engine's table (wire_inbox.go)
 	bound.Use(bindings.Rows)     // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)
-	config.Use(configs.Rows)
+	configrecord.Use(configs.Rows)
 	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER"), testkit.SelfOnPath("skein"))
 	if err != nil {
 		panic(err) // the isolation could not be made or taken down

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -56,7 +57,7 @@ func NotBuilt(command string) int {
 // load reads the formation file under d, or says what is wrong with it, every line,
 // and ends not ready (4): there is no roster to run on until it loads.
 func load(d paths.Dirs, path string) (*formation.Formation, int) {
-	f, err := formation.Load(d, path)
+	f, err := rostertree.LoadRoster(d, path)
 	if err != nil {
 		return nil, ending.As(ending.NotReady, ui.Die("%s", loadMessage(d, err)))
 	}
@@ -68,7 +69,7 @@ func load(d paths.Dirs, path string) (*formation.Formation, int) {
 // that name it from where skein runs.
 func loadMessage(d paths.Dirs, err error) string {
 	msg := err.Error()
-	var nr *formation.NoRosterError
+	var nr *rostertree.NoRosterError
 	if !errors.As(err, &nr) {
 		return msg
 	}

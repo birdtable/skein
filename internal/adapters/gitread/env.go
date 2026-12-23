@@ -7,6 +7,7 @@ package gitread
 import (
 	"context"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -39,8 +40,8 @@ func lookup(ctx context.Context, name string) (string, bool) {
 // gitFor is gitOf the home WithEnv's env names, else the one of the environment
 // ctx carries.
 func gitFor(ctx context.Context) (*gitrun.Git, error) {
-	if env, ok := ctx.Value(envKey{}).(map[string]string); ok && env["HOME"] != "" {
-		return gitOf(env["HOME"])
+	if env, ok := ctx.Value(envKey{}).(map[string]string); ok && env[appdirs.HomeVar] != "" {
+		return gitOf(env[appdirs.HomeVar])
 	}
 	e, err := environ.From(ctx)
 	if err != nil {

@@ -12,7 +12,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -30,7 +31,7 @@ func reachRoster(ctx context.Context, d paths.Dirs, file string) (warnings, acts
 	if err != nil {
 		return nil, nil
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d}) // a roster that is not there does not load
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d}) // a roster that is not there does not load
 	if err != nil {
 		return nil, nil
 	}
@@ -151,7 +152,7 @@ func printLayouts(ls []DoctorLayout) {
 
 // loadedRoster is the roster at file with this machine's config, in d, or nil
 // when there is none or it does not load.
-func loadedRoster(d paths.Dirs, file string) *config.Tree {
+func loadedRoster(d paths.Dirs, file string) *roster.Tree {
 	if file == "" {
 		return nil
 	}
@@ -159,7 +160,7 @@ func loadedRoster(d paths.Dirs, file string) *config.Tree {
 	if err != nil {
 		return nil
 	}
-	if t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d}); err == nil {
+	if t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d}); err == nil {
 		return t
 	}
 	return nil
@@ -198,7 +199,7 @@ func placeRoster(ctx context.Context, d paths.Dirs, file string, found account.F
 	if err != nil {
 		return []string{"the roster's homes: " + err.Error()}
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil {
 		return []string{"the roster's homes: " + doctor.FailedFile(err, file, mp) + " does not load: " + doctor.FirstLine(err.Error())}
 	}

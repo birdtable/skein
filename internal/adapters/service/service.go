@@ -68,9 +68,36 @@ func (h Host) linux() bool { return h.Kind == spec.ManagerSystemd }
 // user: dev.skein.engine to launchd, skein-engine.service to systemd.
 func (h Host) EngineLabel() string {
 	if h.linux() {
-		return spec.EngineSystemdUnit
+		return labelOf(spec.EngineProgram)
 	}
 	return spec.EngineLaunchAgent
+}
+
+// named is name's unit as go-proc/service makes it for this system: what
+// its manager addresses it by and, where the manager reads units from
+// files, its file. What it runs is a path every system calls a full one,
+// and is no unit's.
+func named(name string) (gp.Plan, error) {
+	root, err := filepath.Abs(string(filepath.Separator))
+	if err != nil {
+		return gp.Plan{}, err
+	}
+	return gp.Description{Name: name, Argv: []string{root}}.Plan()
+}
+
+// labelOf is what this system's manager addresses name's unit by, name
+// itself where go-proc/service makes none.
+func labelOf(name string) string {
+	p, err := named(name)
+	if err != nil {
+		return name
+	}
+	return p.Name
+}
+
+// nameOf is label without what this system's manager adds to a unit's name.
+func nameOf(label string) string {
+	return strings.TrimSuffix(label, strings.TrimPrefix(labelOf(spec.EngineProgram), spec.EngineProgram))
 }
 
 // Label is project's own watch unit from before the Engine, as the system
@@ -79,26 +106,23 @@ func (h Host) EngineLabel() string {
 // instance). It is read only to find one and remove it.
 func (h Host) Label(project string) string {
 	if h.linux() {
-		return "skein-watch-" + project + ".service"
+		return labelOf("skein-watch-" + project)
 	}
 	return "dev.skein." + project
 }
 
-// UnitFile is label's unit in the first folder the system reads at login,
-// ~/Library/LaunchAgents or ~/.config/systemd/user: go-proc/service writes
-// nowhere else.
+// UnitFile is the file go-proc/service writes label's unit to, in the first
+// folder the system reads at login. A label it makes no unit of, or a
+// manager that keeps its units in no file, has none.
 func (h Host) UnitFile(label string) (string, error) {
-	dirs, err := gp.Folders()
+	p, err := named(nameOf(label))
 	if err != nil {
 		return "", err
 	}
-	if len(dirs) == 0 {
+	if len(p.Files) == 0 || p.Files[0].Path == "" {
 		return "", gp.ErrAbsent
 	}
-	if h.linux() {
-		return filepath.Join(dirs[0], label), nil
-	}
-	return filepath.Join(dirs[0], label+".plist"), nil
+	return p.Files[0].Path, nil
 }
 
 // Units are the labels of every unit file in the user's unit folder, by
@@ -132,31 +156,26 @@ func (h Host) Units() ([]string, error) {
 // Unit is u's unit file as the system reads it, as go-proc/service renders
 // it, nil for one it refuses. On Linux it starts with skein's marker line.
 func (h Host) Unit(u spec.ServiceUnit) []byte {
-	p, err := unitPlan(u)
+	p, err := h.unitPlan(u)
 	if err != nil || len(p.Files) == 0 {
 		return nil
 	}
 	return []byte(p.Files[0].Body)
 }
 
-// restartPause is how long the system waits before it runs a unit that
-// died again, where the machine sets none: one that cannot start retries
-// once a minute.
-const restartPause = time.Minute
-
 // description is u as go-proc/service's Description: skein with u.Args in
 // u.Dir, its output appended to u.Log, at login and again whenever it exits
 // non-zero or dies, after u.Restart's pause. The Engine exits 0 only when
 // it is stopped on purpose (^C, or the manager's SIGTERM), so a stopped
 // Engine stays stopped. With u.Restart.Off a unit that died stays stopped
-// until the next login. On Linux the Name is the label without .service,
-// which go-proc/service adds.
+// until the next login. The Name is the label without what
+// go-proc/service adds to it here.
 func description(u spec.ServiceUnit) gp.Description {
 	d := gp.Description{
-		Name: strings.TrimSuffix(u.Label, ".service"),
+		Name: nameOf(u.Label),
 		Argv: append([]string{u.Skein}, u.Args...),
 		Dir:  u.Dir, Log: u.Log,
-		Restart: gp.RestartOnFailure, RestartDelay: restartPause,
+		Restart: gp.RestartOnFailure, RestartDelay: spec.ServicePause,
 		Priority: gp.PriorityInteractive, // an unset ProcessType gets launchd's light resource limits, which put the Engine below the builds
 	}
 	keys := slices.Sorted(maps.Keys(u.Env))
@@ -174,12 +193,12 @@ func description(u spec.ServiceUnit) gp.Description {
 
 // unitPlan is u's plan as go-proc/service renders it here, a systemd unit
 // with skein's marker line first.
-func unitPlan(u spec.ServiceUnit) (gp.Plan, error) {
+func (h Host) unitPlan(u spec.ServiceUnit) (gp.Plan, error) {
 	p, err := description(u).Plan()
 	if err != nil {
 		return gp.Plan{}, err
 	}
-	if strings.HasSuffix(p.Name, ".service") && len(p.Files) > 0 {
+	if h.linux() && len(p.Files) > 0 {
 		p.Files[0].Body = unitMarker + "\n" + p.Files[0].Body
 	}
 	return p, nil
@@ -266,15 +285,30 @@ func (h Host) withUnit(ctx context.Context, u spec.ServiceUnit, do act) error {
 	if err := h.ours(u.Label); err != nil {
 		return err
 	}
-	p, err := unitPlan(u)
+	p, err := h.unitPlan(u)
 	if err != nil {
 		return err
 	}
 	if err := logFolder(u.Log); err != nil {
 		return err
 	}
-	return do(ctx, p, h.runner(u.Label))
+	return switchedOff(do(ctx, p, h.runner(u.Label)))
 }
+
+// switchedOff is err, matching spec.ErrServiceSwitchedOff too where
+// go-proc/service says the unit is on the system's list of switched-off
+// ones. Its words stay go-proc's, which name the command to run.
+func switchedOff(err error) error {
+	if errors.Is(err, gp.ErrOnDisabledList) {
+		return offError{err}
+	}
+	return err
+}
+
+// offError is what switchedOff adds spec's name to.
+type offError struct{ error }
+
+func (e offError) Unwrap() []error { return []error{e.error, spec.ErrServiceSwitchedOff} }
 
 // withLabel does do with the plan that names label alone.
 func (h Host) withLabel(ctx context.Context, label string, do act) error {
@@ -300,9 +334,10 @@ func logFolder(log string) error {
 	return ownersLog(log)
 }
 
-// ownersLog makes the regular file at log the owner's alone, as an older
-// unit's log, made by the system under its umask, is not. A missing log is
-// go-proc/service's to make; anything else at the path it refuses by name.
+// ownersLog makes the regular file at log the owner's alone, as
+// go-proc/service makes a new one: an older unit's log, made by the system
+// under its umask, is not, and it takes no such log. A missing log is its to
+// make; anything else at the path it refuses by name.
 func ownersLog(log string) error {
 	fi, err := os.Lstat(log)
 	switch {
@@ -310,10 +345,10 @@ func ownersLog(log string) error {
 		return nil
 	case err != nil:
 		return fmt.Errorf("the unit's log: %w", err)
-	case !fi.Mode().IsRegular() || fi.Mode().Perm()&0o077 == 0:
+	case !fi.Mode().IsRegular():
 		return nil
 	}
-	if err := os.Chmod(log, fi.Mode().Perm()&0o700); err != nil {
+	if err := os.Chmod(log, 0o600); err != nil {
 		return fmt.Errorf("the unit's log, made the owner's alone: %w", err)
 	}
 	return nil

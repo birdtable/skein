@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -24,7 +24,7 @@ import (
 // count records the send.
 type SendRate struct {
 	Project, From, To string
-	Tree              *config.Tree
+	Tree              *roster.Tree
 	At                time.Time
 	Sends             spec.SendLog
 	DryRun            bool
@@ -48,7 +48,7 @@ func (s SendRate) Count(ctx context.Context) RateVerdict {
 	if s.DryRun || s.From == "" || s.From == formation.Operator || s.To == "" {
 		return RateVerdict{}
 	}
-	e := config.Effective{}
+	e := roster.Effective{}
 	if s.Tree != nil {
 		if r, err := s.Tree.Resolve(s.From); err == nil {
 			e = r

@@ -26,30 +26,6 @@ type Finding struct {
 	Nearest string
 }
 
-// String is the finding in the words formation's own check prints.
-func (f Finding) String() string {
-	if f.Want == "" {
-		msg := f.Path + " is not a key skein knows"
-		if f.Nearest != "" {
-			msg += ". Did you mean " + f.Nearest + "?"
-		}
-		return msg
-	}
-	return f.Path + ": " + article(f.Got) + " given for " + article(f.Want)
-}
-
-// article puts "a" or "an" before a kind's word, and nothing before the
-// file's own text, which Got quotes.
-func article(word string) string {
-	switch {
-	case word == "" || word[0] == '"':
-		return word
-	case strings.ContainsRune("aeiou", rune(word[0])):
-		return "an " + word
-	}
-	return "a " + word
-}
-
 // ErrBindTarget is Bind's answer for a target that is not a pointer to a
 // struct: the caller's mistake, never the file's.
 var ErrBindTarget = errors.New("spec: Bind wants a non-nil pointer to a struct")

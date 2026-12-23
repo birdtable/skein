@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -21,6 +22,15 @@ func drives(t *testing.T, m spec.ServiceManager) {
 	t.Helper()
 	if here := manager(); here != m {
 		t.Skipf("go-proc/service drives %q here, not %s", here, m) //nolint:forbidigo // tests.admission.5: a unit of another system is neither rendered nor run here
+	}
+}
+
+// manages skips where go-proc/service drives no login service: there is no
+// unit there, nor a folder of them.
+func manages(t *testing.T) {
+	t.Helper()
+	if manager() == spec.ManagerNone {
+		t.Skip("skein drives no login service here") //nolint:forbidigo // tests.admission.5: there is no unit here to read or write
 	}
 }
 
@@ -188,7 +198,7 @@ func TestTheRunnerNeverRunsTheMachinesToolInATest(t *testing.T) {
 
 // A log an older unit left readable by others is made the owner's alone
 // before the install, which go-proc/service otherwise refuses; one already
-// the owner's is left, and a missing one is go-proc/service's to make.
+// the owner's is as it was, and a missing one is go-proc/service's to make.
 //
 // What it costs when this fails: the first engine enable after an
 // upgrade refuses the Engine's unit over a log the system wrote at 0644.
@@ -200,7 +210,7 @@ func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 	}
 	for _, c := range []struct {
 		mode, want os.FileMode
-	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o400}} {
+	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o600}} {
 		log := filepath.Join(dir, strconv.FormatUint(uint64(c.mode), 8)+".log")
 		if err := os.WriteFile(log, []byte("x\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -211,8 +221,45 @@ func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 		if err := ownersLog(log); err != nil {
 			t.Errorf("%o: %v", c.mode, err)
 		}
-		if fi, err := os.Stat(log); err != nil || fi.Mode().Perm() != c.want {
-			t.Errorf("%o: the log is %v, want %o (%v)", c.mode, fi.Mode().Perm(), c.want, err)
+		// What this system makes of the wanted mode: not each keeps all of it.
+		like := log + ".want"
+		f, err := os.Create(like)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(like, c.want); err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.Stat(like)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.Stat(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g, w := got.Mode(), want.Mode(); g != w {
+			t.Errorf("%o: the log is %v, want %v", c.mode, g, w)
+		}
+	}
+}
+
+// A start through the unit is waited for longer than the unit's own pause
+// and the Engine's start together, whatever pause the machine sets, and
+// whether the unit the system holds is from before it was set.
+//
+// What it costs when this fails: a restart says the Engine is down while
+// the system is only sitting out the pause.
+func TestAStartIsWaitedForPastTheUnitsPause(t *testing.T) {
+	t.Parallel()
+	older := description(spec.ServiceUnit{}).RestartDelay
+	for _, r := range []spec.ServiceRestart{{}, {Pause: 5 * time.Second}, {Pause: 5 * time.Minute}, {Off: true}} {
+		pause := max(older, description(spec.ServiceUnit{Restart: r}).RestartDelay)
+		if wait := r.StartWait(); older == 0 || wait < pause+spec.EngineStartWait {
+			t.Errorf("%+v: a start is waited for %s, and the unit's pause %s and a start of %s take longer", r, wait, pause, spec.EngineStartWait)
 		}
 	}
 }

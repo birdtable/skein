@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -79,7 +79,7 @@ func readContract(d paths.Dirs, file string, now time.Time, unread []string) ([]
 	if err != nil {
 		return out, unread
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	t, err := rostertree.Load(rostertree.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil || t.Formation == nil {
 		return out, unread // placeRoster says it does not load
 	}

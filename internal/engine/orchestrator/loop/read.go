@@ -140,7 +140,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.observeStates(ctx, &w, h, listErr)
 	c.finish(ctx, &w, h)
 	c.observeEnds(&c.World, h)
-	c.observeCrash(&c.World, h)
+	c.keepEnds(c.observeCrash(&c.World, h))
 	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads, git's status of a folder, are bounded
 	c.ReadAt = c.now()
 	c.KeepRead()

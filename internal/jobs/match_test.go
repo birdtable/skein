@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A command that takes its slot itself, as machine.toml's own names it, needs
@@ -19,8 +19,8 @@ import (
 // for another, as B-681 found for make verify.
 func TestACommandOwnNamesNeedsNoWrapperAndMayHaveNone(t *testing.T) {
 	t.Parallel()
-	jobs := func(own ...string) map[string]machine.Job {
-		return map[string]machine.Job{
+	jobs := func(own ...string) map[string]roster.Job {
+		return map[string]roster.Job{
 			"check":      {Slots: 2, Commands: []string{"Bash(npm run *)"}},
 			"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run verify*)"}, Own: own},
 		}
@@ -70,7 +70,7 @@ func TestACommandOwnNamesNeedsNoWrapperAndMayHaveNone(t *testing.T) {
 // sh -c for its -modfile= word.
 func TestTheHooksAnswerRunsWithoutAShell(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{
+	jobs := map[string]roster.Job{
 		"heavy-test": {Slots: 1, Commands: []string{"Bash(node *)", "Bash(npm run gate*)"}},
 		"build":      {Slots: 2, Commands: []string{"Bash(go build *)"}},
 	}
@@ -126,7 +126,7 @@ func reasonOf(out []byte, ok bool) (string, bool) {
 // written earlier in it is lost, and the caller rewrites the lot by hand.
 func TestARefusedCompoundCommandNamesThePartToWrapAndItsForm(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{"tests": {Slots: 2, Commands: []string{"Bash(go test *)"}}}
+	jobs := map[string]roster.Job{"tests": {Slots: 2, Commands: []string{"Bash(go test *)"}}}
 	const (
 		heredoc = "cat > internal/a/a_test.go <<'EOF'\npackage a\n\nfunc TestA(t *testing.T) {}\nEOF\n"
 		part    = "go test -run TestA ./internal/a/"
@@ -167,7 +167,7 @@ func TestARefusedCompoundCommandNamesThePartToWrapAndItsForm(t *testing.T) {
 // slot held, as on 10 Dec.
 func TestAPushIsHeldByAJobThatNamesIt(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{"push": {Slots: 1, Cores: 4, Commands: []string{"Bash(git push)", "Bash(git push *)"}}}
+	jobs := map[string]roster.Job{"push": {Slots: 1, Cores: 4, Commands: []string{"Bash(git push)", "Bash(git push *)"}}}
 	for _, cmd := range []string{
 		"git push origin skein/x",
 		"GOMAXPROCS=4 git push -u origin HEAD:refs/heads/skein/x",

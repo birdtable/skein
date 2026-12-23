@@ -88,3 +88,35 @@ func TestCrashReadsTheEndOfARunANoteFollowed(t *testing.T) {
 		}
 	}
 }
+
+// A look that could not read the events settles nothing, however often it is
+// made: only looks that read them and found no end, some minutes apart, say
+// there is none.
+//
+// What it costs when this fails: an agent that had ended before a reboot is
+// restarted as a crash, for good, since one read of its events failed.
+func TestAnUnreadEndIsNeverKeptAsNone(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	boot := now.Add(-time.Hour)
+	unread, none := spec.SpoolRead{Unread: []string{"no answer"}}, spec.SpoolRead{}
+	var kept map[string]observe.RunEnd
+	for i, c := range []struct {
+		spool spec.SpoolRead
+		want  spec.Tri
+		asks  int
+	}{{unread, spec.Unread, 1}, {none, spec.No, 1}, {unread, spec.Unread, 1}, {none, spec.No, 1}, {unread, spec.No, 0}} {
+		asks := 0
+		w := plan.World{Observed: map[string]plan.Observed{"hub": {Dead: true}}}
+		kept = observe.Crash(&w, observe.Crashes{
+			Boot:  func() (*time.Time, []string) { return &boot, nil },
+			Log:   func() (observe.RunLog, error) { return runs{now.Add(-2 * time.Hour)}, nil },
+			Spool: func(time.Time) (spec.SpoolRead, error) { asks++; return c.spool, nil },
+			Kept:  kept,
+			Now:   now.Add(time.Duration(i) * 6 * time.Minute),
+		})
+		if got := w.Observed["hub"].EndSeen; got != c.want || asks != c.asks {
+			t.Errorf("look %d: the end reads %v after %d asks, want %v after %d", i, got, asks, c.want, c.asks)
+		}
+	}
+}

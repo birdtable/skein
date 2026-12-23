@@ -25,8 +25,7 @@ func planted(t *testing.T, mode os.FileMode) (string, <-chan []byte) {
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	addr := filepath.Join(folder, spec.EngineSocketName)
-	l := listening(t, addr)
+	addr, l := answering(t, folder)
 	if err := os.WriteFile(filepath.Join(folder, spec.EngineSocketRecord), []byte(addr), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -89,9 +88,10 @@ func TestAPlantedSocketIsRefusedAndToldNothing(t *testing.T) {
 	}
 }
 
-// With the lock held, a socket whose folder others can reach, one another
+// With the lock held, a socket in a folder others can reach, one another
 // account answers, and one a process other than the lock's answers are each
-// refused; the engine's own is kept.
+// refused; the engine's own is kept. An address that is in no folder, a
+// pipe's name, has none for others to reach.
 //
 // What it costs when this fails: the hook believes a socket another account
 // could have made, or refuses the engine itself.
@@ -126,7 +126,7 @@ func TestOnlyTheEnginesSocketIsKept(t *testing.T) {
 				t.Fatal(err)
 			}
 			conn, err := p.Local(t.Context(), addr)
-			if !tc.kept {
+			if inNoFolder := name == "an open folder" && listen.IsPipe(addr); !tc.kept && !inNoFolder {
 				refused(t, dialErr(addr, err))
 				return
 			}

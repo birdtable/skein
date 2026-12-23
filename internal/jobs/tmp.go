@@ -7,23 +7,25 @@ import (
 	"io"
 	"maps"
 	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/kernel/names"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Run is one skein job's run: the job's name and the command.
 type Run struct {
 	Job  string
 	Argv []string
-	// Root is where the run's TMPDIR is made; "" is ShortRoot.
+	// Root is where the run's TMPDIR is made; "" is tempRoot's.
 	Root string
 	// Out is where the host's own lines go: skein job's, beside the
 	// command's stderr
@@ -46,28 +48,27 @@ type Run struct {
 	Signals *Signals
 }
 
-// ShortRoot is where a run's TMPDIR is made: a short path, so a socket a
-// tool makes under it stays inside the system's limit on a socket's path
-// (104 bytes on macOS). A folder in an agent's scratch is about 80 bytes
-// before the tool's own name, and tsx's IPC socket failed with EINVAL
-// there. Where it is not a folder, the run's is made under the
-// TMPDIR skein job was given. A system where it names no one folder, a
-// path its own rules read against the drive the process happens to be on,
-// has no such limit to keep inside and no short root: TempRoot.
-const ShortRoot = "/tmp"
+// runRoom is how many bytes below its root a run's temp folder needs so that
+// a socket a tool makes in it still fits a socket's address: the folder's own
+// name (skj- and ten digits), a separator, and 49 for the tool's, as tsx's
+// tsx-<uid>/<pid>.pipe, which failed with EINVAL in an agent's scratch.
+const runRoom = 64
 
-// TempRoot is where a run's temp folder is made where the Run names no
-// root: ShortRoot where that is an absolute path on this system, and the
-// temp folder this process was given where it is not.
-func TempRoot() string { return tempRoot(filepath.IsAbs, os.TempDir) }
-
-// tempRoot is TempRoot by the system's own reading of a path, isAbs, and
-// its own temp folder, temp.
-func tempRoot(isAbs func(string) bool, temp func() string) string {
-	if isAbs(ShortRoot) {
-		return ShortRoot
+// tempRoot is where a run's temp folder is made where the Run names no root:
+// short's answer, go-files' ShortTemp, this account's own folder for skein,
+// which is short enough on every system. Where short refuses, as it does a
+// temp folder on a disk mounted nosuid, it is the temp folder this process was
+// given, temp's, and out is told why: a tool's socket may not fit there.
+func tempRoot(short func(app string, room int, who ...trust.Who) (string, error), temp func() string, out io.Writer) string {
+	root, err := short(names.Tool, runRoom)
+	if err == nil {
+		return root
 	}
-	return temp()
+	root = temp()
+	if out != nil {
+		_, _ = fmt.Fprintf(out, "skein: the run's temp folder is made in %s, as given: %v\n", root, err) //nolint:errcheck // a stderr that fails has no one to tell
+	}
+	return root
 }
 
 // Hold runs run.Argv through host with a TMPDIR of the run's own: a
@@ -83,9 +84,9 @@ func tempRoot(isAbs func(string) bool, temp func() string) string {
 func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree string) error) (int, error) {
 	root := run.Root
 	if root == "" {
-		root = TempRoot()
+		root = tempRoot(appdirs.ShortTemp, os.TempDir, run.Out)
 	}
-	dir, err := machine.MakeTempUnder(root, "skj-")
+	dir, err := makeTempUnder(root, "skj-")
 	if err != nil {
 		return 1, fmt.Errorf("the run's TMPDIR: %w", err)
 	}
@@ -93,11 +94,11 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	// process's environment, so the temp folder set here is the command's
 	restoreTemp, err := setTemp(dir)
 	if err != nil {
-		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), machine.RemoveTemp(dir))
+		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), removeTemp(dir))
 	}
 	restoreCores, err := setEnv(run.Cores, run.Held.mark(), run.Env)
 	if err != nil {
-		return 1, errors.Join(err, machine.RemoveTemp(dir))
+		return 1, errors.Join(err, removeTemp(dir))
 	}
 	unwatch := func() {}
 	if run.Held != nil {
@@ -116,7 +117,7 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if restore := restoreTemp(); restore != nil {
 		err = errors.Join(err, fmt.Errorf("TMPDIR was not set back: %w", restore))
 	}
-	if rerr := machine.RemoveTemp(dir); rerr != nil {
+	if rerr := removeTemp(dir); rerr != nil {
 		err = errors.Join(err, fmt.Errorf("the run's TMPDIR %s was not removed: %w", dir, rerr))
 	}
 	return code, err
@@ -228,7 +229,7 @@ func expand(v string, get func(string) string) string {
 // CoreWarnings are what is wrong with c's jobs' cores on this machine:
 // slots x cores past its cores less the reserve. Said by check, never a
 // refusal, as its other [jobs] lines are.
-func CoreWarnings(c machine.Config) []string {
+func CoreWarnings(c roster.Machine) []string {
 	var out []string
 	for _, err := range c.CoreErrors(runtime.NumCPU()) {
 		out = append(out, err.Error())

@@ -29,6 +29,9 @@ const (
 	KeyApprovals        = "approvals"
 )
 
+// wantBool is what a key holding a bool wants.
+const wantBool = "true or false"
+
 // LevelKeys are the keys a level may hold; any other is a finding.
 func LevelKeys() []string {
 	return []string{KeyApprove, KeyProve, KeyCommit, KeyIndependentCheck, KeyReviewBudget, KeyEarnedAfter, KeyDropOn, KeyApprovals}

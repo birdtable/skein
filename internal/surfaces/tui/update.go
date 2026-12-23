@@ -291,6 +291,10 @@ func (m *Model) openOnFleets() tea.Cmd {
 		m.openNewFleet()
 		return nil
 	}
+	if m.onAdd() {
+		m.openAddFleet()
+		return nil
+	}
 	if n, ok := m.needPicked(); ok && m.hasScreen(n) {
 		return m.openAgentIn(n.Fleet, n.Agent)
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -43,12 +43,12 @@ func TestSkeinSendMeetsTheNoteLimit(t *testing.T) {
 func toolCountsAgainstCommand(t *testing.T) {
 	t.Parallel()
 	w := newMsgWorld(t)
-	for i := range config.DefaultMessageMax / 2 {
+	for i := range roster.DefaultMessageMax / 2 {
 		if why := hooks.Messages(send("nobody", "ack "+strconv.Itoa(i)), w.d); why != "" {
 			t.Fatalf("message %d was denied: %q", i, why)
 		}
 	}
-	for i := config.DefaultMessageMax / 2; i < config.DefaultMessageMax; i++ {
+	for i := roster.DefaultMessageMax / 2; i < roster.DefaultMessageMax; i++ {
 		if v := rateOf(t, w, "nobody").Count(t.Context()); v != (hooks.RateVerdict{}) {
 			t.Fatalf("note %d under the limit: %+v", i, v)
 		}
@@ -57,7 +57,7 @@ func toolCountsAgainstCommand(t *testing.T) {
 	if !v.Held || v.Refused != "" || !strings.HasPrefix(v.Said, "held for nobody: you are past message_max") {
 		t.Fatalf("the seventh note: %+v", v)
 	}
-	for i := config.DefaultMessageMax + 1; i < config.DefaultMessageCeiling; i++ {
+	for i := roster.DefaultMessageMax + 1; i < roster.DefaultMessageCeiling; i++ {
 		if v := rateOf(t, w, "nobody").Count(t.Context()); !v.Held {
 			t.Fatalf("note %d, past the limit and under the ceiling: %+v", i+1, v)
 		}
@@ -71,7 +71,7 @@ func toolCountsAgainstCommand(t *testing.T) {
 func commandCountsAgainstTool(t *testing.T) {
 	t.Parallel()
 	w := newMsgWorld(t)
-	for range config.DefaultMessageMax {
+	for range roster.DefaultMessageMax {
 		rateOf(t, w, "nobody").Count(t.Context())
 	}
 	if why := hooks.Messages(send("nobody", "one more"), w.d); !strings.HasPrefix(why, "batch it: one message per checkpoint") {
@@ -99,7 +99,7 @@ func heldIsTheLedgersLine(t *testing.T) {
 func notCounted(t *testing.T) {
 	t.Parallel()
 	w := newMsgWorld(t)
-	for range config.DefaultMessageCeiling + 1 {
+	for range roster.DefaultMessageCeiling + 1 {
 		person, dry := rateOf(t, w, "nobody"), rateOf(t, w, "nobody")
 		person.From, dry.DryRun = formation.Operator, true
 		if v := person.Count(t.Context()); v != (hooks.RateVerdict{}) {

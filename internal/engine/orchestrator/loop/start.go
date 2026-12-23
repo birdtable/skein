@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -59,7 +59,7 @@ type Starter interface {
 }
 
 // Spec writes a's settings and MCP files and returns its start's spec: the
-// launch line, from config.Effective alone.
+// launch line, from roster.Effective alone.
 func (c *Crew) Spec(ctx context.Context, a plan.Agent, prompt string) (spec.StartSpec, error) {
 	f, e := c.Roster, a.Effective
 	at, err := c.Start.Ready(ctx, a)
@@ -74,7 +74,7 @@ func (c *Crew) Spec(ctx context.Context, a plan.Agent, prompt string) (spec.Star
 	env := map[string]string{}
 	maps.Copy(env, e.Env)
 	maps.Copy(env, map[string]string{"SKEIN_FLEET": f.Project, "SKEIN_PROJECT": f.Project, "SKEIN_AGENT": a.Name, "SKEIN_KIND": a.Kind,
-		"SKEIN_START_ID": startID, config.EnvVar: e.Hash, spec.EnvCores: strconv.Itoa(spec.SessionCores)})
+		"SKEIN_START_ID": startID, roster.ConfigEnv: e.Hash, spec.EnvCores: strconv.Itoa(spec.SessionCores)})
 	maps.Copy(env, c.Start.Env(e.SubagentModel))
 	if at.Cache != "" {
 		env[spec.EnvCache] = at.Cache
@@ -100,7 +100,7 @@ func (c *Crew) Spec(ctx context.Context, a plan.Agent, prompt string) (spec.Star
 		return spec.StartSpec{}, fmt.Errorf("which config home it runs in: %w", err)
 	}
 	s.Home, s.Account, s.AccountBy = l.Home, l.Label, l.By
-	s.PastAccountDialog = e.AccountDialogOr() == config.AccountDialogResume
+	s.PastAccountDialog = e.AccountDialogOr() == roster.AccountDialogResume
 	if !l.Default {
 		s.ConfigDir = l.Dir
 	}

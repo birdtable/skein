@@ -10,7 +10,7 @@ import (
 	"time"
 
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -51,7 +51,7 @@ func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *test
 	d := envDirs(t)
 
 	roster, clone := staleRoster(t)
-	f, err := formation.Parse(roster, []byte(stuckRosterBody))
+	f, err := rostertree.ParseRoster(roster, []byte(stuckRosterBody))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *test
 	fs := first[0]
 	line := fs.Line(at.Add(2 * time.Minute))
 	at0 := realOf(t, clone)
-	for _, want := range []string{"roster clone not fast-forwarded for 2m: " + at0 + " stays behind origin/main: plan/milestones.tsv is not tracked, and the incoming commits write there; the merge waits on plan/milestones.tsv: commit, move or undo what is there, then git -C " + at0 + " merge --ff-only origin/main applies them"} {
+	for _, want := range []string{"roster clone not fast-forwarded for 2m: " + at0 + " stays behind origin/main: plan/milestones.tsv is not tracked, and the incoming commits write there; the merge waits on plan/milestones.tsv: commit, move or undo what is there, then git -C " + at0 + " merge --ff-only --no-overwrite-ignore origin/main applies them"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("the note %q, want %q", line, want)
 		}

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -93,7 +93,7 @@ func TestTheNoteNamesThePathTheMergeWaitsOn(t *testing.T) { //nolint:paralleltes
 			if c.setup != "" {
 				gitAs(t, clone, strings.Fields(c.setup)...)
 			}
-			f, err := formation.Parse(roster, []byte(stuckRosterBody))
+			f, err := rostertree.ParseRoster(roster, []byte(stuckRosterBody))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -103,7 +103,7 @@ func TestTheNoteNamesThePathTheMergeWaitsOn(t *testing.T) { //nolint:paralleltes
 			for i := range rosterStuckRounds {
 				told = k.note(rosterStepOf(t.Context(), envDirs(t), f, plan.BySkein), f, time.Date(2026, 12, 13, 10, i, 0, 0, time.UTC))
 			}
-			if len(told) != 1 || !strings.Contains(told[0].Detail, "; the merge waits on "+c.mine+": ") || !strings.Contains(told[0].Detail, " merge --ff-only origin/main applies them") {
+			if len(told) != 1 || !strings.Contains(told[0].Detail, "; the merge waits on "+c.mine+": ") || !strings.Contains(told[0].Detail, " merge --ff-only --no-overwrite-ignore origin/main applies them") {
 				t.Errorf("the note: %+v", told)
 			}
 			if got := readAs(filepath.Join(clone, c.mine)); got != "mine\n" || gitAs(t, clone, "rev-parse", "HEAD") != head {

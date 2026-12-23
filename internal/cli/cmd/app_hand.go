@@ -74,7 +74,7 @@ func makerFor(d paths.Dirs, run ranSelf) tui.FleetMaker {
 	if ui.Run.DryRun {
 		return nil
 	}
-	return initfleet.Maker{Home: d.Home, Free: func(name, roster string) error { return freeInApp(d, name, roster) }, Ready: func(ctx context.Context, roster string) error {
+	return initfleet.Maker{Home: d.Home, Free: func(name, roster string) error { return freeInApp(d, name, resolved(roster)) }, Ready: func(ctx context.Context, roster string) error {
 		did := appHand{run: run}.Run(ctx, names.Argv(names.Init, roster))
 		if !did.OK {
 			return errors.New(did.Says)
@@ -184,7 +184,7 @@ func (s *appSource) openAgents(ctx context.Context) ([]tui.OpenAgent, error) {
 	if err != nil {
 		return nil, err
 	}
-	projects, err := s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	projects, err := s.projects()
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +317,7 @@ func (h appHand) fleet(ctx context.Context, fleet string) (*formation.Formation,
 	if err != nil {
 		return nil, nil, err
 	}
-	projects, err := h.s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	projects, err := h.s.projects()
 	if err != nil {
 		return nil, nil, err
 	}

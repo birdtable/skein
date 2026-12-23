@@ -24,8 +24,8 @@ internal/app/factfeed
 internal/app/lifecycle
 internal/app/runrecord
 internal/cli/cmd
-internal/config
 internal/app/capture
+internal/app/rostertree
 internal/engine/host/door
 internal/app/statusread
 internal/engine/host/process

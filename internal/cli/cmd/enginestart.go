@@ -13,18 +13,17 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// EngineStart starts the Engine's registered unit, waits up to
-// spec.EngineStartWait for its socket to answer, and lists every fleet it
-// resumes with its roster's agents.
+// EngineStart starts the Engine's registered unit, waits for its socket to
+// answer (awaitUnit), and lists every fleet it resumes with its roster's
+// agents.
 func EngineStart(ctx context.Context, d paths.Dirs) int {
 	return engineStart(ctx, d, os.Getenv("SKEIN_AGENT")) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
@@ -65,7 +64,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 // read it.
 func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 	l := launchd()
-	if !launchdHere || l == nil {
+	if !loginServiceHere || l == nil {
 		return "", spec.ServiceJob{}, 0
 	}
 	label := l.EngineLabel()
@@ -94,8 +93,11 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 			return ending.As(ending.Failed, ui.Die("could not start %s: %v", label, err))
 		}
 	}
-	if err := door.Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
-		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err)))
+	switch err := awaitUnit(ctx, d, door, label, aloud{}); {
+	case errors.Is(err, spec.ErrEngineRestarting):
+		return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error()).Because(engineCause(err))))
+	case err != nil:
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%v", err)))
 	}
 	return ui.End(ui.Done("the Engine is up" + now() + sayResumed(ctx, d, "resumed")))
 }
@@ -134,7 +136,7 @@ func sayFleet(d paths.Dirs, verb, name, file string) {
 // agentNames is the agents the roster at file declares by name; the agents
 // of a roster that can't be read are unread (R9).
 func agentNames(d paths.Dirs, file string) string {
-	f, err := formation.Load(d, file)
+	f, err := rostertree.LoadRoster(d, file)
 	switch {
 	case err != nil:
 		return "its agents are unread: its skein.toml can't be read"

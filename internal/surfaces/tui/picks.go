@@ -3,14 +3,14 @@ package tui
 // A pick is one row of Fleets that a person can select: a need, by its index
 // in the world's needs, or a fleet, by its index in its fleets; the other is
 // -1, and both are for the row that starts the Engine and, where makes is set,
-// the one that makes a new fleet.
+// the one that makes a new fleet, or adds the one a folder has already.
 type pick struct {
 	need, fleet int
-	makes       bool
+	makes, adds bool
 }
 
 // picks is Fleets' rows that select, in order: the Engine's start while it is
-// down, what needs you, the fleets, then the new fleet.
+// down, what needs you, the fleets, then the new fleet and the one to add.
 func (m *Model) picks() []pick {
 	out := make([]pick, 0, 1+len(m.world.Needs)+len(m.world.Fleets))
 	if m.engineRow() == 1 {
@@ -23,12 +23,12 @@ func (m *Model) picks() []pick {
 		out = append(out, pick{need: -1, fleet: i})
 	}
 	if m.offersNew() {
-		out = append(out, pick{need: -1, fleet: -1, makes: true})
+		out = append(out, pick{need: -1, fleet: -1, makes: true}, pick{need: -1, fleet: -1, adds: true})
 	}
 	return out
 }
 
-// offersNew is whether Fleets has the row that makes a new fleet: under the
+// offersNew is whether Fleets has the rows that make a new fleet and add one: under the
 // fleets it lists, or where it has read that there are none.
 func (m *Model) offersNew() bool {
 	return m.maker != nil && m.world.Unread == "" && (len(m.world.Fleets) > 0 || m.world.Counted || m.src == nil)
@@ -40,6 +40,12 @@ func (m *Model) onNew() bool {
 	return m.screen == ScreenFleets && m.sel < len(ps) && ps[m.sel].makes
 }
 
+// onAdd is whether the row that adds a fleet is selected.
+func (m *Model) onAdd() bool {
+	ps := m.picks()
+	return m.screen == ScreenFleets && m.sel < len(ps) && ps[m.sel].adds
+}
+
 // keyOf is p by name, so a selection outlives a reading that moves it.
 func (m *Model) keyOf(p pick) string {
 	switch {
@@ -49,6 +55,8 @@ func (m *Model) keyOf(p pick) string {
 		return "fleet " + m.world.Fleets[p.fleet].Name
 	case p.makes:
 		return "new"
+	case p.adds:
+		return "add"
 	}
 	return "engine"
 }

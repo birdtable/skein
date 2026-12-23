@@ -17,7 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -29,14 +30,34 @@ import (
 
 // readyMachine takes each step the machine still needs for t's fleet, a line
 // each, and only says them in a dry run. It returns what is left for a person.
-func readyMachine(d paths.Dirs, t *config.Tree) ([]string, error) {
+func readyMachine(d paths.Dirs, t *roster.Tree) ([]string, error) {
 	if err := ensurePlugin(d); err != nil {
 		return nil, fmt.Errorf("could not write skein's plugin: %w", err)
+	}
+	floor := func() []string { return floorSteps(plan.RosterFloor(t, floorSystem(), writesFloor(d))) } // it prints, so after the register line
+	if at := noEngineAt(d); at != "" {
+		return append([]string{fmt.Sprintf("put a release's %s at %s: %s is not there, so %s is not registered yet, and %s does it then",
+			engine.Program, ui.Name(at), engine.Program, t.Formation.Project, names.Expand(names.Tool+" {up}"))}, floor()...), nil
 	}
 	if err := registerFor(d, t.Formation); err != nil {
 		return nil, fmt.Errorf("could not register %s: %w", t.Formation.Project, err)
 	}
-	return floorSteps(plan.RosterFloor(t, floorSystem(), writesFloor(d))), nil
+	return floor(), nil
+}
+
+// noEngineAt is where the Engine's program belongs on a machine that has
+// none, as after go install, and "" where it is there or an Engine answers.
+// The Engine keeps the registry, so with none no fleet is registered and no
+// name can be looked up: fleet start does both once there is one.
+func noEngineAt(d paths.Dirs) string {
+	at, err := engineProgram()
+	if !errors.Is(err, engine.ErrNoProgram) {
+		return ""
+	}
+	if _, err := registry.Read(d); !errors.Is(err, spec.ErrEngineDown) {
+		return ""
+	}
+	return at
 }
 
 // readyForStart is readyMachine for a person's fleet start, which also takes
@@ -63,8 +84,12 @@ func readyForStart(ctx context.Context, fl *crew) error {
 // nameFree is nil where the fleet at file may take the name project, asked
 // before anything is written: another fleet's name is refused, and so is one
 // the registry could not be read for (R5). A dry run with the Engine down
-// goes on, and its register line says the registry was not read.
+// goes on, and its register line says the registry was not read. On a machine
+// with no Engine's program there is no registry to ask (noEngineAt).
 func nameFree(d paths.Dirs, project, file string) error {
+	if noEngineAt(d) != "" {
+		return nil
+	}
 	look := registry.LookupToWrite
 	if con.DryRun() {
 		look = registry.Lookup
@@ -124,7 +149,7 @@ func nameTaken(e registry.Entry, file string) error {
 // longer has at every login. Only a unit that runs skein is one, one that
 // can't be read is left, and a failure is said and stops no start.
 func dropOldUnit(ctx context.Context, project string) {
-	if !launchdHere {
+	if !loginServiceHere {
 		return
 	}
 	l := launchd()

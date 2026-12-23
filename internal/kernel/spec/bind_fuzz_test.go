@@ -22,8 +22,8 @@ func FuzzBind(f *testing.F) {
 			t.Fatalf("Bind error %v on a pointer to a struct", err)
 		}
 		for _, x := range found {
-			if x.Path == "" || x.String() == "" {
-				t.Fatalf("finding %+v has no path or no words", x)
+			if x.Path == "" || x.Want != "" && x.Got == "" {
+				t.Fatalf("finding %+v has no path, or a kind wanted and none given", x)
 			}
 		}
 	})

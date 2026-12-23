@@ -9,6 +9,7 @@ import (
 	"time"
 
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -49,7 +50,7 @@ builder = { kind = "builder", repo = "me/tidy" }
 // mapped as machine.toml's [clones] maps them.
 func sharedRoster(t *testing.T, file, body string, clones map[string]string) *formation.Formation {
 	t.Helper()
-	f, err := formation.Parse(file, []byte(body))
+	f, err := rostertree.ParseRoster(file, []byte(body))
 	if err != nil {
 		t.Fatal(err)
 	}

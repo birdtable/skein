@@ -2,8 +2,15 @@ package spec
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrServiceSwitchedOff is Install's and Enable's refusal of a unit the
+// system holds switched off, as launchd does a label after launchctl
+// disable. Its message holds the command that switches the unit back on,
+// which only a person runs.
+var ErrServiceSwitchedOff = errors.New("the system holds the unit switched off")
 
 // A Service is the host that brings the Engine back after a reboot and
 // keeps it running: launchd's user domain on macOS, systemd's user manager
@@ -117,4 +124,17 @@ type ServiceUnit struct {
 type ServiceRestart struct {
 	Off   bool
 	Pause time.Duration
+}
+
+// ServicePause is the pause before a unit is started again where the
+// machine sets none: one that cannot start retries once a minute.
+const ServicePause = time.Minute
+
+// StartWait is how long a command waits for the Engine once it has the
+// login service start it: the service may sit out the unit's pause first,
+// and the Engine is then given its own start. The pause is never taken for
+// less than ServicePause, since the unit the service holds may be from
+// before the machine set a shorter one.
+func (r ServiceRestart) StartWait() time.Duration {
+	return max(r.Pause, ServicePause) + EngineStartWait
 }

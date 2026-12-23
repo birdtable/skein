@@ -1,7 +1,7 @@
 package cmd
 
 // What plan, up, start, run and stop share: the roster resolved through
-// config.Effective (never formation.Agent's settings), what the
+// roster.Effective (never formation.Agent's settings), what the
 // launcher holds and what Claude says of each session, counted into the
 // World the planner reads, R4's guards in order, and the start's files.
 
@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
@@ -146,8 +146,8 @@ func rosterFolder(dirs paths.Dirs, f *formation.Formation) func(string) string {
 // or a kind names, as one Mux, keeping their records under d's
 // state folder. The launchers are each command's own, since a launcher may
 // keep what one command read; which one each agent and kind names is the
-// tree's, resolved once (config.Tree.Launchers).
-func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
+// tree's, resolved once (roster.Tree.Launchers).
+func projectLaunchers(d paths.Dirs, t *roster.Tree) (spec.Launcher, error) {
 	f := t.Formation
 	if d.State == "" {
 		return nil, errors.New("skein's state folder is not known, where the launchers keep their records")

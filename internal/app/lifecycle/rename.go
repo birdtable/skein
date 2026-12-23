@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -16,7 +16,7 @@ func RenameAgent(ctx context.Context, d paths.Dirs, project, old, newName string
 	if err := bound.RenameAgent(ctx, d, project, old, newName); err != nil {
 		return err
 	}
-	if err := config.MoveAgent(ctx, d, project, old, newName); err != nil {
+	if err := configrecord.MoveAgent(ctx, d, project, old, newName); err != nil {
 		return fmt.Errorf("its folder moved, and the configs its starts kept did not: %w", err)
 	}
 	return nil

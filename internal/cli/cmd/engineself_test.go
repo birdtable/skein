@@ -88,6 +88,28 @@ func TestAnEngineThatCantBeBroughtUpRefuses(t *testing.T) { //nolint:paralleltes
 	}
 }
 
+// An Engine whose unit may still start it past the wait is restarting to
+// the command that waited: it says no start by hand, which would run beside
+// the unit's.
+//
+// What it costs when this fails: a person starts a second Engine, or goes
+// back a release, while the first is about to come up.
+func TestAnEngineItsUnitMayStillStartIsRestarting(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and loginServiceHere
+	swap(t, &loginServiceHere, true)
+	door := &waitDoor{fakeDoor: &fakeDoor{}, never: true}
+	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
+	engineHere(t, door.fakeDoor, unit)
+	var err error
+	out, _ := capture(t, func() int {
+		err = BringUp(t.Context(), paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}, door)
+		return 0
+	})
+	if !errors.Is(err, spec.ErrEngineRestarting) || strings.Contains(err.Error(), "Start it:") || unit.starts != 1 {
+		t.Errorf("%d starts: %v", unit.starts, err)
+	}
+	says(t, "the wait", out, "waiting for dev.skein.engine")
+}
+
 // A Command handed while the Engine is down starts the Engine, then is
 // handed again and done by its worker, once.
 //
@@ -160,7 +182,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 	})
 	t.Run("doctor", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{})
-		swap(t, &launchdHere, true)
+		swap(t, &loginServiceHere, true)
 		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "start at login is off: skein engine enable turns it on") {
 			t.Errorf("doctor with an Engine and no unit: %q", w)
 		}

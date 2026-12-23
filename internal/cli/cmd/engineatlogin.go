@@ -24,7 +24,7 @@ import (
 // could be read. A machine with no login service never does.
 func startsAtLogin(ctx context.Context) (bool, error) {
 	l := launchd()
-	if !launchdHere || l == nil {
+	if !loginServiceHere || l == nil {
 		return false, nil
 	}
 	job, err := l.State(ctx, l.EngineLabel())
@@ -102,7 +102,7 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 		return ending.As(ending.Refused, ui.End(ui.Refused("start at login was not changed: "+who+" is an agent, and only a person runs the Engine")))
 	}
 	l := launchd()
-	if !launchdHere || l == nil {
+	if !loginServiceHere || l == nil {
 		if !on {
 			return ui.End(ui.Done("start at login is already off"))
 		}

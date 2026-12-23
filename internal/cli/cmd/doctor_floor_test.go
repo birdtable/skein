@@ -22,8 +22,8 @@ import (
 // What it costs when this fails: a person installs a floor that turns bypass
 // off under a roster that runs in it, or none at all, since nothing says
 // where it goes.
-func TestDoctorPrintsTheFloorForAPersonToInstall(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere and systemdHere, and newProject sets the environment
-	swap(t, &launchdHere, true)
+func TestDoctorPrintsTheFloorForAPersonToInstall(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere and systemdHere, and newProject sets the environment
+	swap(t, &loginServiceHere, true)
 	swap(t, &systemdHere, false)
 	f := rosterFloor(envDirs(t), newProject(t, fmt.Sprintf(twoAgents, 2)).file)
 	if f == nil || f.Path != claude.ManagedPath("darwin") || len(f.Bypass) > 0 {

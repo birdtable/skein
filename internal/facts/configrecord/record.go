@@ -1,7 +1,7 @@
 // Package configrecord is the configuration version a start keeps (11.3,
 // 12.2 config_versions): schema 2, its parts, its id, the roster's and
 // template's ids and the roster's commit beside the effective config, kept
-// under the 16-hex id as a row of the fleet's database (config.KeepVersion).
+// under the 16-hex id as a row of the fleet's database (KeepVersion).
 // A record under another id, or of another schema, is refused.
 package configrecord
 
@@ -59,7 +59,7 @@ type Config struct {
 	RosterCommit string `json:"rosterCommit,omitempty"`
 	// Parts are the version's parts, kept in their canonical order.
 	Parts []Part `json:"parts,omitempty"`
-	// Effective is the effective config as internal/config writes it.
+	// Effective is the effective config as domain/roster writes it (Effective.Encode).
 	Effective json.RawMessage `json:"effective"`
 }
 

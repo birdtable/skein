@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -374,7 +375,7 @@ func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
-	f, err := formation.Parse("skein.toml", []byte(soloRoster))
+	f, err := rostertree.ParseRoster("skein.toml", []byte(soloRoster))
 	if err != nil {
 		t.Fatal(err)
 	}

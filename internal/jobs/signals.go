@@ -15,9 +15,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // ErrNotConfined is a run refused, its command not started, because its
@@ -40,7 +40,7 @@ const noBlock = "skein confines a job's signals on macOS and Linux only"
 // with no block, where the run is open, as it is on a host that gives none
 // (spec.ErrNoBlockHere). The error, which matches ErrNotConfined, is a block
 // that can't be set here.
-func SignalsOf(name string, j machine.Job, b kspec.SignalBlock) (*Signals, error) {
+func SignalsOf(name string, j roster.Job, b kspec.SignalBlock) (*Signals, error) {
 	s := &Signals{job: name}
 	switch {
 	case j.SignalsOutside:
@@ -83,7 +83,11 @@ func (s *Signals) run(ctx context.Context, host kspec.JobHost, run Run, dir stri
 	case len(argv) == 0:
 		return 0, errors.New("no command to run")
 	}
-	program, err := machine.Program(argv[0])
+	m, err := kspec.WiredJobMachine()
+	if err != nil {
+		return 127, err
+	}
+	program, err := m.Program(argv[0])
 	if err != nil {
 		return 127, err
 	}
@@ -121,7 +125,7 @@ func OpenMark(h Holder) string {
 
 // OutsideJobs is check's, doctor's and skein job's line for each job of js
 // with signals_outside = true, by name.
-func OutsideJobs(js map[string]machine.Job) []string {
+func OutsideJobs(js map[string]roster.Job) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(js)) {
 		if js[name].SignalsOutside {

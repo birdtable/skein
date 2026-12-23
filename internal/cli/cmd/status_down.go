@@ -44,7 +44,7 @@ func endStatus(ctx context.Context, d paths.Dirs, needed bool, noList, unread st
 // printEngineDown says that the installed Engine is down, when it was last
 // up, how it stopped and the end of its log, and the line that starts it.
 func printEngineDown(ctx context.Context, d paths.Dirs) {
-	if !launchdHere || EngineDoor == nil || EngineTraces == nil {
+	if !loginServiceHere || EngineDoor == nil || EngineTraces == nil {
 		return
 	}
 	s, down := engine.Down(ctx, EngineDoor(d.State), launchd(), EngineTraces(d.State))

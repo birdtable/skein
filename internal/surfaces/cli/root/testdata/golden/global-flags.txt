@@ -3,6 +3,7 @@
 --file                                          The fleet's skein.toml (env: SKEIN_FILE) (skein.toml)
 --fleet                                         A registered fleet, wherever this runs (env: SKEIN_FLEET)
 -h --help                                       Help for skein
+--json                                          Answer in the machine-readable form
 --no-color                                      Print no color (env: NO_COLOR)
 --no-input                                      Ask nothing
 --plain                                         Print as into a pipe: no color, no lines fitted to the terminal

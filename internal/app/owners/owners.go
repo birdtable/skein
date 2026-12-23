@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -120,7 +120,7 @@ func (b *Book) roster(project string) (*formation.Formation, error) {
 	} else {
 		// no machine level: who an agent reports to is the project's, and
 		// its agent and kind files', never the machine's
-		t, err := config.Load(config.Paths{Roster: file, Dirs: b.d})
+		t, err := rostertree.Load(rostertree.Paths{Roster: file, Dirs: b.d})
 		if err != nil {
 			l.err = fmt.Errorf("%s does not load: %w", file, err)
 		} else {

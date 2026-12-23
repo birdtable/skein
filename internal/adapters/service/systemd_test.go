@@ -78,14 +78,14 @@ func TestAUnitTakesTheMachinesRestart(t *testing.T) {
 // cannot remove a project's unit from before the Engine.
 func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 	t.Parallel()
-	h := Host{Kind: spec.ManagerSystemd}
-	if got, old := h.EngineLabel(), h.Label("acme"); got != "skein-engine.service" || old != "skein-watch-acme.service" {
-		t.Errorf("the labels: %s, %s", got, old)
-	}
 	if !written([]byte(watchMarker + "\n[Unit]\n")) {
 		t.Error("a project's watch unit from before the Engine is not skein's")
 	}
 	drives(t, spec.ManagerSystemd)
+	h := Host{Kind: spec.ManagerSystemd}
+	if got, old := h.EngineLabel(), h.Label("acme"); got != "skein-engine.service" || old != "skein-watch-acme.service" {
+		t.Errorf("the labels: %s, %s", got, old)
+	}
 	b := h.Unit(unitFor())
 	golden := filepath.Join("testdata", "skein-engine.service")
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
@@ -118,9 +118,8 @@ func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 //
 // What it costs when this fails: skein overwrites or deletes a unit a
 // person wrote by hand.
-func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", "")
+func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) { //nolint:paralleltest // serial: the test process has one unit folder
+	manages(t)
 	h := Host{Kind: spec.ManagerSystemd, Run: func(context.Context, []string) ([]byte, int, error) {
 		t.Error("the tool ran for a unit that is not skein's")
 		return nil, 0, nil
@@ -129,13 +128,8 @@ func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	mine := []byte("[Service]\nExecStart=/usr/local/bin/my-watch\n")
-	if err := os.WriteFile(path, mine, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	putUnits(t, mine, path)
 	ctx := context.Background()
 	for name, err := range map[string]error{"install": h.Install(ctx, unitFor()), "remove": h.Remove(ctx, unitFor().Label)} {
 		if err == nil || !strings.Contains(err.Error(), path+" is not skein's") {

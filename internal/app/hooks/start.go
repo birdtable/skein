@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -48,10 +49,7 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 // holdsAwake is whether machine.toml's hold_awake keeps the machine awake
 // while a session works: the machine file the tree read says so, and no
 // machine.toml holds nothing.
-func holdsAwake(m spec.MachineFile) bool {
-	a, ok := m.(interface{ Awake() bool })
-	return ok && a.Awake()
-}
+func holdsAwake(m *roster.Machine) bool { return roster.MachineOf(m).Awake() }
 
 // holdAwake is the session's hold on idle sleep, as its start's source
 // leaves it: a /clear or a compaction keeps the process whose own start made

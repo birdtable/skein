@@ -13,14 +13,14 @@ import (
 
 	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/clock"
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/watch"
@@ -43,14 +43,14 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// The roster's tree is a trigger too: a cap raised in skein.toml,
 	// machine.toml or a kind's file starts what it queued, with nothing
 	// else happening. Each round leaves the print of the tree it read.
-	var printed atomic.Pointer[config.Fingerprint]
+	var printed atomic.Pointer[fingerprint.Print]
 	printed.Store(fl.treePrint())
 	// one timer for each rule on a clock and each agent, set again by every
 	// round, so by the first from the record (fleetwatch_timers.go)
 	clocks := newClocks(ctx, fl)
 	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, clocks.heard), clocks.timers.Trigger, plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
-		if floor, err := machine.ParseSize(m.Available); err == nil {
+		if floor, err := roster.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
 		}
 	}
@@ -286,7 +286,7 @@ func safetyEvery(fl *crew) time.Duration {
 
 // treePrint is the print of the tree fl was read from, nil where it has no
 // tree.
-func (fl *crew) treePrint() *config.Fingerprint {
+func (fl *crew) treePrint() *fingerprint.Print {
 	if fl.Tree == nil {
 		return nil
 	}

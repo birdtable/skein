@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -112,7 +112,7 @@ type AgentStatus struct {
 	ContextRise *spec.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
 	// Config is a running agent's config at its start against the roster
 	// now, with the fields that changed; absent for an agent not running.
-	Config *config.Drift `json:"config,omitempty"`
+	Config *roster.Drift `json:"config,omitempty"`
 	Engine *EngineAgent  `json:"engine,omitempty"` // skein-engine's row, beside State (status_engine.go)
 	// Adopted is a session adopt bound that still runs where it was
 	// started: none of skein's hooks are in it, so it has no ask guard and

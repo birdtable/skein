@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -18,13 +19,25 @@ import (
 // Superset agent has its hooks and its binding as a tmux one does.
 
 // inherited are the variables a session takes from the environment its start
-// carries, its fleet's where the Engine starts it, set or unset, as it would from a tmux server skein started:
-// where claude and skein are found, and skein's folders, so its hooks write
-// where skein reads. The temporary folder is the agent's own, in the
-// command. The terminal is the person's
-// login shell, whose values for these are its own.
+// carries, its fleet's where the Engine starts it, set or unset, as it would
+// from a tmux server skein started: where claude and skein are found, and each
+// that moves a folder skein keeps on this system, so its hooks write where skein
+// reads. The home, the run folder and the temporary folder are not among them:
+// an Engine that has no such variable would take the login's from the session.
+// The temporary folder is the agent's own, in the command. The terminal is the
+// person's login shell, whose values for these are its own.
 func inherited() []string {
-	return []string{"PATH", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"}
+	out := []string{"PATH"}
+	from, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		return out // a system with no such folders has nothing that moves them
+	}
+	for _, k := range []string{from.Cache, from.Config, from.Data, from.State} {
+		if k != "" && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // line is c as the one shell line --command takes: exec, so the terminal

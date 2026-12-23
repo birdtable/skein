@@ -146,8 +146,7 @@ func overCap(root *os.Root, path, name string, limit int64, err error) error {
 }
 
 // fixLine is fix as shell lines joined by " && ", "" when no command makes
-// it; a step only an administrator can make says so, as root for chmod and
-// chown's, as an administrator for Windows's icacls.
+// it; a step only an administrator can make, root among them, says so.
 func fixLine(fix trust.Fix) string {
 	steps, ok := fix.Commands()
 	if !ok {
@@ -160,11 +159,8 @@ func fixLine(fix trust.Fix) string {
 			words = append(words, shellescape.Quote(w))
 		}
 		line := strings.Join(words, " ")
-		switch {
-		case s.Admin && s.Argv[0] == "icacls":
+		if s.Admin {
 			line += " (as an administrator)"
-		case s.Admin:
-			line += " (as root)"
 		}
 		lines = append(lines, line)
 	}

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -82,7 +82,7 @@ func grow(t *testing.T, fake *fakeLife) (string, string) {
 // hashOf is the agent's config hash as the tree at roster resolves it.
 func hashOf(t *testing.T, roster, agent string) string {
 	t.Helper()
-	tr, err := config.Load(config.Paths{Roster: roster})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: roster})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 	}
 	// An old single-file roster is split first.
 	old := filepath.Join(t.TempDir(), "skein.toml")
-	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
+	b, _ := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	_ = os.WriteFile(old, b, 0o600)
 	if out, code := capture(t, func() int { return Team(TeamOptions{File: old, Team: "x"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("old roster: exit %d:\n%s", code, out)
@@ -345,7 +345,7 @@ func TestRemoveRefusesWhatWouldBreakTheTree(t *testing.T) {
 		}
 	}
 	old := filepath.Join(t.TempDir(), "skein.toml")
-	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
+	b, _ := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	_ = os.WriteFile(old, b, 0o600)
 	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: old, Name: "builder-2"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("old roster: exit %d:\n%s", code, out)

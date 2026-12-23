@@ -8,9 +8,9 @@ import (
 	"time"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -140,7 +140,7 @@ func TestALaunchCountsTheRoomAsARoundDoes(t *testing.T) {
 	ctx := context.Background()
 	agents := []plan.Agent{
 		{Name: "hub", Kind: "lead", Team: "core"}, {Name: "builder-1", Kind: "builder", Team: "core"},
-		{Name: "builder-2", Kind: "builder", Team: "core", Effective: config.Effective{Limits: config.Limits{KindMax: 2}}}, {Name: "fixer", Kind: "fixer", Team: "data"},
+		{Name: "builder-2", Kind: "builder", Team: "core", Effective: roster.Effective{Limits: roster.Limits{KindMax: 2}}}, {Name: "fixer", Kind: "fixer", Team: "data"},
 	}
 	l := fakelauncher.New()
 	for _, name := range []string{"hub", "builder-1", "builder-2", "fixer"} {

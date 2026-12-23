@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -40,7 +40,7 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
-	tests := jobs.Queue{Name: "tests", Rule: machine.Job{Slots: 3}, Status: jobs.Status{
+	tests := jobs.Queue{Name: "tests", Rule: roster.Job{Slots: 3}, Status: jobs.Status{
 		Holders: []jobs.Holder{
 			{Slot: 0, Project: "shop", Agent: "api-lead", Command: "task check", Since: ago(3), Unconfined: "signals_outside"},
 			{Slot: 1, Project: "acme", Agent: "builder-1", Command: "go test ./...", Since: ago(72), Progress: ago(60)},
@@ -48,7 +48,7 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 		},
 		Waiting: []jobs.Holder{{Slot: -1, Project: "acme", Agent: "builder-2", Command: "task check", Since: ago(2)}, {Slot: -1, PID: 4120, Command: "make", Since: ago(1)}},
 	}}
-	build := jobs.Queue{Name: "build", Rule: machine.Job{Slots: 2}, Status: jobs.Status{Free: 2}}
+	build := jobs.Queue{Name: "build", Rule: roster.Job{Slots: 2}, Status: jobs.Status{Free: 2}}
 	if got, want := slotsWords([]jobs.Queue{tests, build}), "tests is full, 2 waiting · the others have room"; got != want {
 		t.Errorf("the row says %q, want %q", got, want)
 	}

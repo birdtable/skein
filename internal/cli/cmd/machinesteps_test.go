@@ -79,9 +79,9 @@ func exitOf(err error) int {
 //
 // What it costs when this fails: a login keeps running a command skein no
 // longer has, or a start takes the Engine's own unit away.
-func TestAStartRemovesItsFleetsOldWatchUnitAlone(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
+func TestAStartRemovesItsFleetsOldWatchUnitAlone(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere, skeinPath and con.DryRun()
 	newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	onlyTheFake(t)
 	bin := aBinary(t)
 	runsAs(t, bin)

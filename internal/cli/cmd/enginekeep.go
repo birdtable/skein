@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -94,7 +95,10 @@ func loadUnit(ctx context.Context, d paths.Dirs, l spec.Service, unit spec.Servi
 	}
 	con.Change("load %s  at login, and now", unit.Label)
 	con.Info("%s", con.Note(loginItemLine()))
-	if err := l.Install(ctx, unit); err != nil {
+	if err := l.Install(ctx, unit); errors.Is(err, spec.ErrServiceSwitchedOff) {
+		// The Engine runs without its unit, so this fails no one.
+		con.Info("%s", con.Attn(fmt.Sprintf("%s is not loaded: %v. Where no Engine runs, %s engine start runs one.", unit.Label, err, names.Tool)))
+	} else if err != nil {
 		return ui.Die("could not load %s: %v", unit.Label, err)
 	}
 	return 0

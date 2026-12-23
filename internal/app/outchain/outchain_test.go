@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -45,7 +46,7 @@ func load(t *testing.T) *formation.Formation {
 	if err := os.WriteFile(p, []byte(roster), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f, err := formation.Parse(p, []byte(roster))
+	f, err := rostertree.ParseRoster(p, []byte(roster))
 	if err != nil {
 		t.Fatal(err)
 	}

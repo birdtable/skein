@@ -9,8 +9,9 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// Fleets ends on a row that makes a new fleet, which ↵ opens; where there is
-// no fleet it is the one row, selected. An app that makes none has no row, and
+// Fleets ends on a row that makes a new fleet and one that adds a fleet that is
+// there, which ↵ opens; where there is no fleet they are its only rows, the
+// first selected. An app that makes none has no row, and
 // neither has one that could not read which fleets there are.
 //
 // What it costs when this fails: a person with no fleet meets a list of nothing
@@ -20,14 +21,14 @@ func TestFleetsEndsOnTheNewFleetRow(t *testing.T) {
 	model := func(w World) *Model { return New(widgets.Look{Plain: true}).Showing(w) }
 	m := model(fourFleets()).Making(&fakeMaker{dir: "/src/shop"})
 	s := uitest.ModelScreen(m)
-	f := uitest.Run(s, 80, 24, "down", "down", "down", "down", "down").Frame
+	f := uitest.Run(s, 80, 24, "down", "down", "down", "down").Frame
 	uitest.Golden(t, "fleets-new-80", f)
 	has(t, f, "▌› + New fleet …", "$ skein fleet init")
 	if uitest.Run(s, 80, 24, "enter"); m.Screen() != ScreenNewFleet {
 		t.Errorf("↵ on it opens %v:\n%s", m.Screen(), m.View())
 	}
 	none := uitest.Run(uitest.ModelScreen(model(World{Counted: true}).Making(&fakeMaker{dir: "/src/shop"})), 80, 24).Frame
-	has(t, none, "skein knows no fleet yet.", "▌› + New fleet …", "↵  open")
+	has(t, none, "skein knows no fleet yet.", "▌› + New fleet …", "+ Add a fleet …   one that already has a skein.toml", "↵  open")
 	for name, m := range map[string]*Model{
 		"an app that makes none": model(fourFleets()),
 		"fleets unread":          model(World{Counted: true, Unread: "the disk said no"}).Making(&fakeMaker{dir: "/src/shop"}),

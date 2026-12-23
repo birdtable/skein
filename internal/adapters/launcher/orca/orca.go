@@ -31,7 +31,8 @@ type Launcher struct {
 	// Records is skein's state folder. Each terminal skein made has a record
 	// at <Records>/<project>/orca/<agent>.json.
 	Records string
-	// Env reads skein's own environment; nil is os.Getenv.
+	// Env reads the environment a session inherits; nil is the one the
+	// start's context carries.
 	Env func(string) string
 	// Procs is the process table; nil is the one the build wired.
 	Procs func() (spec.Processes, error)
@@ -90,7 +91,7 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 	if d == 0 {
 		d = here()
 	}
-	text, err := l.script(d, c)
+	text, err := l.script(ctx, d, c)
 	if err != nil {
 		return spec.Handle{}, fmt.Errorf("the session's command for Orca: %w", err)
 	}

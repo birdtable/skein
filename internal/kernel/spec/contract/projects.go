@@ -3,6 +3,7 @@ package contract
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -20,8 +21,10 @@ func Projects(t *testing.T, factory func(*testing.T) spec.ProjectRows) {
 	t.Helper()
 	p, ctx := factory(t), t.Context()
 	at := time.Date(2026, 12, 9, 5, 0, 0, 0, time.UTC)
-	acme := spec.ProjectEntry{Name: fleet, File: "/srv/acme/skein.toml", Registered: at}
-	tidy := spec.ProjectEntry{Name: tidyName, File: "/srv/tidy/skein.toml", Registered: at}
+	home := t.TempDir()
+	roster := func(folder string) string { return filepath.Join(home, folder, "skein.toml") }
+	acme := spec.ProjectEntry{Name: fleet, File: roster(fleet), Registered: at}
+	tidy := spec.ProjectEntry{Name: tidyName, File: roster(tidyName), Registered: at}
 	read := func(want ...spec.ProjectEntry) {
 		t.Helper()
 		got, err := p.Projects(ctx)
@@ -39,7 +42,7 @@ func Projects(t *testing.T, factory func(*testing.T) spec.ProjectRows) {
 		}
 	}
 	read(acme, tidy)
-	moved := spec.ProjectEntry{Name: tidyName, File: "/srv/elsewhere/skein.toml", Registered: at.Add(time.Hour)}
+	moved := spec.ProjectEntry{Name: tidyName, File: roster("elsewhere"), Registered: at.Add(time.Hour)}
 	if err := p.PutProject(ctx, moved); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +54,7 @@ func Projects(t *testing.T, factory func(*testing.T) spec.ProjectRows) {
 		t.Errorf("forgetting acme: %v, %v", gone, err)
 	}
 	read(moved)
-	for _, bad := range []spec.ProjectEntry{{File: "/srv/x/skein.toml", Registered: at}, {Name: "x", File: "skein.toml", Registered: at}} {
+	for _, bad := range []spec.ProjectEntry{{File: roster("x"), Registered: at}, {Name: "x", File: "skein.toml", Registered: at}} {
 		if err := p.PutProject(ctx, bad); !errors.Is(err, spec.ErrRefusedRow) {
 			t.Errorf("project %+v: %v, want ErrRefusedRow", bad, err)
 		}
@@ -74,7 +77,7 @@ func (k *Kept) PutProject(_ context.Context, e spec.ProjectEntry) error {
 	if k.Down != nil {
 		return k.Down
 	}
-	if e.Name == "" || !strings.HasPrefix(e.File, "/") {
+	if e.Name == "" || !filepath.IsAbs(e.File) {
 		return spec.ErrRefusedRow
 	}
 	if i := slices.IndexFunc(k.projects, func(o spec.ProjectEntry) bool { return o.Name == e.Name }); i >= 0 {

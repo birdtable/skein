@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -19,7 +19,7 @@ type Crew struct {
 	// Dirs is skein's folders, read once at the command's start.
 	Dirs paths.Dirs
 	// Tree is the project's effective config, and Roster its skein.toml.
-	Tree   *config.Tree
+	Tree   *roster.Tree
 	Roster *formation.Formation
 	// Launcher is the project's launchers as one.
 	Launcher spec.Launcher

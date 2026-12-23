@@ -12,7 +12,8 @@ import (
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/app/initfleet"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -46,15 +47,15 @@ func Init(ctx context.Context, o InitOptions) int {
 		}
 	}
 	// the run's folders, read once here at its start; unread, the reads below fail by name
-	d, _ := FoldersOrUnread()                                                      //nolint:contextcheck // the registry bounds its own wait on the Engine
-	t, kind, err := treeOr(d, p.Toml, func(c config.Paths) (*config.Tree, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine
+	d, _ := FoldersOrUnread()                                                          //nolint:contextcheck // the registry bounds its own wait on the Engine
+	t, kind, err := treeOr(d, p.Toml, func(c rostertree.Paths) (*roster.Tree, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine
 		c.Source = p.Body // not written yet, so a dry run says the steps the real one takes
-		return config.Load(c)
+		return rostertree.Load(c)
 	})
 	if err != nil {
 		return ending.As(kind, ui.Die("%v", err))
 	}
-	if err := nameFree(d, t.Formation.Project, rosterPath(t.Formation)); err != nil {
+	if err := nameFree(d, t.Formation.Project, rosterPath(t.Formation)); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
 		return ui.End(ui.Refused(err.Error()))
 	}
 	con.Change("write %s  %s", formation.FileName, p.What)
@@ -155,6 +156,3 @@ func teamChoices() []look.Choice {
 	}
 	return choices
 }
-
-// writeNew writes a file that must not be there yet.
-func writeNew(path string, b []byte) error { return initfleet.WriteNew(path, b) }

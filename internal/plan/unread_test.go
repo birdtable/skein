@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -32,7 +32,7 @@ func TestTheUnreadWordsNameTheAgeAndTheKey(t *testing.T) {
 		if c.key != "" {
 			src += "standdown_unread_after = \"" + c.key + "\"\n"
 		}
-		f, err := formation.Parse("skein.toml", []byte(src+"\n[[agent]]\nname = \"builder\"\nrole = \"builder\"\nrepo = \"acme/shop\"\nworktree = \"builder\"\n"))
+		f, err := rostertree.ParseRoster("skein.toml", []byte(src+"\n[[agent]]\nname = \"builder\"\nrole = \"builder\"\nrepo = \"acme/shop\"\nworktree = \"builder\"\n"))
 		if err != nil {
 			t.Fatal(err)
 		}

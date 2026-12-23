@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -74,7 +74,7 @@ type Agent struct {
 	Name, Kind, Team, Parent string
 	// Index is its place in the roster, the queue's last tiebreak.
 	Index     int
-	Effective config.Effective
+	Effective domainroster.Effective
 	// OnDemand is an agent only skein start starts, or a note held for it
 	// wakes.
 	OnDemand bool

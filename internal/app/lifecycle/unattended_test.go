@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/phase"
@@ -25,7 +26,7 @@ func TestAWatchRoundReadsWhetherNobodyWatches(t *testing.T) {
 		"[states.night]\nroles = [\"*\"]\nunattended = true\ntell = [\"approval\"]\n" +
 		"[states.day]\nroles = [\"*\"]\n" +
 		"\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
-	f, err := formation.Parse("skein.toml", []byte(roster))
+	f, err := rostertree.ParseRoster("skein.toml", []byte(roster))
 	if err != nil {
 		t.Fatal(err)
 	}

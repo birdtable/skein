@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -33,7 +33,7 @@ func TestADenyRuleRefusalSaysWhy(t *testing.T) { //nolint:paralleltest // serial
 	said := func(cmd string) string {
 		x := newFixture(t, "builder-2", "building")
 		x.d.Load = func(string) (*Project, error) {
-			tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
+			tr, err := rostertree.Load(rostertree.Paths{Roster: filepath.Join(dir, "skein.toml"), Machine: "testdata/machine.toml"})
 			if err != nil {
 				return nil, err
 			}

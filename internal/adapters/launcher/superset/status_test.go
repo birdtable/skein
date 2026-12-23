@@ -65,10 +65,6 @@ const hookLine = `[ -n "$SUPERSET_HOME_DIR" ] && [ -x "$SUPERSET_HOME_DIR/hooks/
 func TestSupersetIsToldTheStateAndNeverTheSession(t *testing.T) {
 	t.Parallel()
 	home, _ := supersetHome(t)
-	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2", "")
-	if err != nil {
-		t.Fatal(err)
-	}
 	for name, c := range map[string]struct {
 		in   string
 		want []string
@@ -88,6 +84,11 @@ func TestSupersetIsToldTheStateAndNeverTheSession(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			// an agent of its own: where ln copies, a second start finds a login that is no link
+			script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2", "")
+			if err != nil {
+				t.Fatal(err)
+			}
 			in := filepath.Join(isolate.TempDir(t), "event.json")
 			if err := os.WriteFile(in, []byte(c.in), 0o600); err != nil {
 				t.Fatal(err)

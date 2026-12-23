@@ -1,12 +1,17 @@
 package cmd
 
 import (
+	"cmp"
 	"errors"
+	"io/fs"
 	"os"
+	"path/filepath"
 
 	look "github.com/birdtable/go-console/ui"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/projectscope"
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -22,9 +27,9 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 	if project == "" {
 		return file, 0
 	}
-	s, err := registry.Resolve(registry.Ask{Project: project, Dirs: d})
+	s, err := projectscope.Resolve(projectscope.Ask{Project: project, Dirs: d})
 	switch {
-	case errors.Is(err, registry.ErrUnknownProject):
+	case errors.Is(err, projectscope.ErrUnknownProject):
 		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". "+names.Tool+" "+names.Fleets+" lists the fleets that are")))
 	case err != nil:
 		return "", unreadRegistry("--fleet "+project, err)
@@ -45,7 +50,7 @@ func unreadRegistry(asked string, err error) int {
 
 // isFleets is whether file is the skein.toml of the project called name.
 func isFleets(d paths.Dirs, file, name string) bool {
-	f, err := formation.Load(d, file)
+	f, err := rostertree.LoadRoster(d, file)
 	return err == nil && f.Project == name
 }
 
@@ -60,8 +65,8 @@ type RosterAsk struct {
 
 // ResolveRoster is the skein.toml a command runs on, first match wins
 // (#184): --file, --fleet, SKEIN_FILE, SKEIN_FLEET,
-// SKEIN_PROJECT, the folder's
-// skein.toml, the one project the registry holds. None of them is a file
+// SKEIN_PROJECT, the folder's skein.toml or the first in the folders above it
+// (RosterHere), the one project the registry holds. None of them is a file
 // the load then says is missing, with the lines that would have named one.
 // The registry is read once. Where it can't be, a SKEIN_FLEET or, with none,
 // a SKEIN_PROJECT that is not the folder's own fleet ends the command.
@@ -75,9 +80,10 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	if f := os.Getenv("SKEIN_FILE"); f != "" {
 		return f, 0
 	}
+	here := RosterHere(d, a.File)
 	entries, err := registry.Read(d)
 	if err != nil {
-		if v := fleetVarSet(); v.value != "" && !a.Spare && !isFleets(d, a.File, v.value) {
+		if v := fleetVarSet(); v.value != "" && !a.Spare && !isFleets(d, cmp.Or(here, a.File), v.value) {
 			return "", unreadRegistry(v.name+"="+v.value, err)
 		}
 		entries = nil
@@ -87,8 +93,11 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 			return e.File, 0
 		}
 	}
-	if _, err := os.Stat(a.File); err == nil {
-		return a.File, 0
+	if here != "" {
+		if here != a.File && !a.Spare {
+			ui.Aside("no " + roster.FileName + " in this folder: using " + here)
+		}
+		return here, 0
 	}
 	if len(entries) > 1 && a.Pick && CanAsk() {
 		return pickProject(entries, a.File), 0
@@ -98,6 +107,22 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	}
 	ui.Aside("fleet " + entries[0].Name + ", the only one registered")
 	return entries[0].File, 0
+}
+
+// RosterHere is the skein.toml of the folder a command runs in: file, the
+// folder's own, or else the first in the folders above, by its full path, as
+// git finds a repo from inside it (projectscope.WalkUp, which stops at the home
+// folder). It is "" where there is none. One in the folder that can't be read
+// is still the folder's, so the load says so and no other fleet is taken.
+func RosterHere(d paths.Dirs, file string) string {
+	if _, err := os.Stat(file); !errors.Is(err, fs.ErrNotExist) {
+		return file
+	}
+	cwd, err := os.Getwd()
+	if err != nil || file != roster.FileName {
+		return ""
+	}
+	return projectscope.WalkUp(filepath.Dir(cwd), d.Home)
 }
 
 // A fleetVar is a variable that names a fleet, and what it is set to.

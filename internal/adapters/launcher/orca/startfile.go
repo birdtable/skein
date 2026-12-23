@@ -8,6 +8,7 @@ package orca
 // of an agent.
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -20,9 +21,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-shell/shell"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -38,20 +41,22 @@ const orcaPrefix = "ORCA_"
 // skein removed first, exits with, its program not run.
 const notRemoved = 97
 
-// inherited are the variables a session takes from skein's own environment,
-// as it would from a tmux server skein started: where claude and skein are
-// found, and what skein's folders come from, the home and LOCALAPPDATA on
-// Windows and the home and XDG's elsewhere. Orca may have been started with
-// others, and the session's hooks would then look for another Engine.
-func inherited() []string {
-	return []string{"PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME"}
-}
+// inherited are the variables a session takes from the environment its start
+// carries, its fleet's where the Engine starts it, as it would from a tmux server skein started: where claude and skein are
+// found, and each that moves a folder of skein's on this system. Orca may have
+// been started with others, and the session's hooks would then look for
+// another Engine.
+func inherited() []string { return append([]string{"PATH"}, appdirs.Vars()...) }
+
+// cmdProgram is the shell Orca is told to run a start file with, where this
+// system has it.
+const cmdProgram = "cmd.exe"
 
 // here is the shell a start file is written for on this system: cmd where
-// paths are Windows', whose shell Orca lets a call choose, and sh elsewhere.
+// there is one, whose shell Orca lets a call choose, and sh elsewhere.
 func here() shell.Dialect {
-	if os.PathSeparator == '\\' {
-		return shell.Cmd
+	if d, err := shell.ProgramDialect(shell.LocalSystem(), cmdProgram); err == nil && d == shell.Cmd {
+		return d
 	}
 	return shell.POSIX
 }
@@ -61,13 +66,17 @@ const cmdLine = 8191
 
 var varName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// environment is what c's session is given: skein's own of inherited, then
+// environment is what c's session is given: the start's own of inherited, then
 // c's. A value no line of a file carries, or one that reads as a secret, is
 // refused by its name alone.
-func (l *Launcher) environment(c spec.Command) (map[string]string, error) {
+func (l *Launcher) environment(ctx context.Context, c spec.Command) (map[string]string, error) {
 	get := l.Env
 	if get == nil {
-		get = os.Getenv //nolint:forbidigo // the default reader of skein's own environment, nil in a test
+		e, err := environ.From(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("the environment the session starts in: %w", err)
+		}
+		get = e.Get
 	}
 	env := map[string]string{}
 	for _, k := range inherited() {
@@ -90,8 +99,8 @@ func (l *Launcher) environment(c spec.Command) (map[string]string, error) {
 }
 
 // script is c as a start file for d.
-func (l *Launcher) script(d shell.Dialect, c spec.Command) (string, error) {
-	env, err := l.environment(c)
+func (l *Launcher) script(ctx context.Context, d shell.Dialect, c spec.Command) (string, error) {
+	env, err := l.environment(ctx, c)
 	if err != nil {
 		return "", err
 	}
@@ -244,7 +253,7 @@ func (l *Launcher) write(project, agent string, d shell.Dialect, text string) (f
 func (f startFile) run(d shell.Dialect) ([]string, error) {
 	if d == shell.Cmd {
 		line, err := shell.Quote(d, []string{f.path})
-		return []string{"--shell", "cmd.exe", "--command", line}, err
+		return []string{"--shell", cmdProgram, "--command", line}, err
 	}
 	line, err := shell.Quote(d, []string{"exec", "/bin/sh", f.path})
 	return []string{"--command", line}, err

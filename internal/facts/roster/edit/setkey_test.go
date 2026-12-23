@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -30,12 +30,12 @@ func TestSetKey(t *testing.T) {
 	if err := os.WriteFile(path, src, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.Stat(path)
+	before, err := os.Stat(path) // 0600, or what the system calls it
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	c, err := SetKey(roster, read.Kind, "builder", "model", "opus", config.CheckSetting)
+	c, err := SetKey(roster, read.Kind, "builder", "model", "opus", domainroster.CheckSetting)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,10 +67,10 @@ func TestSetKey(t *testing.T) {
 
 	// A value the key table refuses is refused in its words, and nothing
 	// is written.
-	_, err = SetKey(roster, read.Kind, "builder", "effort", "loud", config.CheckSetting)
+	_, err = SetKey(roster, read.Kind, "builder", "effort", "loud", domainroster.CheckSetting)
 	var r *Refused
-	if !errors.As(err, &r) || r.Key != "effort" || r.Reason != config.CheckSetting("effort", "loud") || r.Reason == "" {
-		t.Errorf("effort = loud: %v, want refused with the key table's reason %q", err, config.CheckSetting("effort", "loud"))
+	if !errors.As(err, &r) || r.Key != "effort" || r.Reason != domainroster.CheckSetting("effort", "loud") || r.Reason == "" {
+		t.Errorf("effort = loud: %v, want refused with the key table's reason %q", err, domainroster.CheckSetting("effort", "loud"))
 	}
 	if after, _ := os.ReadFile(path); !bytes.Equal(after, want) {
 		t.Errorf("a refused value changed the file:\n%s", after)
@@ -78,7 +78,7 @@ func TestSetKey(t *testing.T) {
 
 	// A key the file does not hold is added, and an agent with no file of
 	// its own gets one.
-	c, err = SetKey(roster, read.Agent, "builder-2", "model", "opus", config.CheckSetting)
+	c, err = SetKey(roster, read.Agent, "builder-2", "model", "opus", domainroster.CheckSetting)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestSetKey(t *testing.T) {
 	}
 
 	for _, bad := range []struct{ level, name string }{{read.Project, "builder"}, {read.Kind, "../builder"}, {read.Agent, ""}} {
-		if _, err := SetKey(roster, bad.level, bad.name, "model", "opus", config.CheckSetting); err == nil {
+		if _, err := SetKey(roster, bad.level, bad.name, "model", "opus", domainroster.CheckSetting); err == nil {
 			t.Errorf("%s %q: set, want refused", bad.level, bad.name)
 		}
 	}

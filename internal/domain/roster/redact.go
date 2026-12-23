@@ -116,7 +116,7 @@ type KeyRow struct {
 	Proposed                           bool
 }
 
-// ProposedKeys are the keys the roster has beyond internal/config's table,
+// ProposedKeys are the keys the roster has beyond the key table,
 // each marked proposed, in the order they were added.
 func ProposedKeys() []KeyRow {
 	return []KeyRow{{

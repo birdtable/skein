@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/registry"
@@ -30,9 +31,9 @@ func TestTheLiveUpdateReadsARosterAgainOnlyWhenItChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	reads := 0
-	cfg.Projects = func() ([]registry.Project, error) {
+	cfg.Projects = func() ([]projectscope.Project, error) {
 		reads++
-		return []registry.Project{registry.Open(cfg.Dirs, registry.Entry{Name: "acme", File: roster})}, nil
+		return []projectscope.Project{projectscope.Open(cfg.Dirs, registry.Entry{Name: "acme", File: roster})}, nil
 	}
 	r := read.New(cfg)
 	r.Signatures()

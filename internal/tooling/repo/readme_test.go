@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 )
 
 // personal are phrasings that make a page read as one person's notes: who
@@ -67,7 +67,7 @@ func TestTheREADMEsRosterPassesCheck(t *testing.T) {
 		t.Fatal("the README shows no roster, so this checked nothing")
 	}
 	for _, m := range blocks {
-		if _, err := formation.Parse("README.md", m[1]); err != nil {
+		if _, err := rostertree.ParseRoster("README.md", m[1]); err != nil {
 			t.Errorf("the README's roster fails check: %v", err)
 		}
 	}

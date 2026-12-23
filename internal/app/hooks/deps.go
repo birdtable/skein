@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -21,7 +21,7 @@ import (
 
 // A Project is one project's config as a hook reads it.
 type Project struct {
-	Tree *config.Tree
+	Tree *roster.Tree
 }
 
 // A Watcher is a file skein delivers through: the brief names its path in

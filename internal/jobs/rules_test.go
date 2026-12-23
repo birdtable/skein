@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // One matcher for Bash(...) rules, the heavy-job hook's and
@@ -51,7 +51,7 @@ func TestARuleIsAnchoredAtTheProgramOfEachCommand(t *testing.T) {
 	}
 	// a wrapper or an assignment the reader takes off leaves the program first
 	for _, cmd := range []string{"env GOFLAGS=x go test -race ./...", "FOO=1 go test -race ./...", "timeout 600 go test -race ./...", "cd x && go test -race ./... | tail"} {
-		if got, _ := Match(map[string]machine.Job{"heavy-test": {Commands: []string{"Bash(*go test*-race*)"}}}, cmd); got != "heavy-test" {
+		if got, _ := Match(map[string]roster.Job{"heavy-test": {Commands: []string{"Bash(*go test*-race*)"}}}, cmd); got != "heavy-test" {
 			t.Errorf("%q: %q", cmd, got)
 		}
 	}
@@ -69,7 +69,7 @@ func TestARuleIsAnchoredAtTheProgramOfEachCommand(t *testing.T) {
 // and agents learn to encode their text to get past the hook.
 func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{
+	jobs := map[string]roster.Job{
 		"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*)", "Bash(npx vitest run*)", "Bash(make *)", "Bash(*testing*)"}, Own: []string{"Bash(make verify)"}},
 	}
 	held := func(cmd string) bool {
@@ -133,7 +133,7 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 // or the agent is told its shell "needs" a slot and not why.
 func TestAShellTheHookCannotReadIsHeldAndSaidSo(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{
+	jobs := map[string]roster.Job{
 		"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*)"}},
 		"fuzz":       {Slots: 4, Commands: []string{"Bash(make fuzz*)"}},
 	}
@@ -160,7 +160,7 @@ func TestAShellTheHookCannotReadIsHeldAndSaidSo(t *testing.T) {
 // no use for.
 func TestAnUnreadableLineIsMatchedWithoutItsHeredocs(t *testing.T) {
 	t.Parallel()
-	jobs := map[string]machine.Job{
+	jobs := map[string]roster.Job{
 		"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*./...*)", "Bash(*task* verify*)"}},
 	}
 	decide := func(cmd string) (string, bool) {

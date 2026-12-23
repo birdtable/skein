@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/go-proc/proc"
 )
 
 // plistProgram is the program the launchd agent at path runs: the first of
@@ -59,7 +61,7 @@ func (Host) UnitPath(skein, path string, programs ...string) string {
 	add(filepath.Dir(skein))
 	for _, p := range append([]string{"tmux"}, programs...) { // the Engine's own launcher
 		for _, d := range filepath.SplitList(path) {
-			if fi, err := os.Stat(filepath.Join(d, p)); err == nil && fi.Mode().IsRegular() && fi.Mode()&0o111 != 0 {
+			if hit, err := proc.OnPath(p, d); err == nil && hit.Program+hit.Script != "" {
 				add(d)
 				break
 			}
@@ -68,8 +70,11 @@ func (Host) UnitPath(skein, path string, programs ...string) string {
 	for _, d := range filepath.SplitList(path) {
 		add(d)
 	}
-	for _, d := range filepath.SplitList(launchdDefaultPath) {
-		add(d)
+	// launchd's own folders, whole on the system that reads the plist.
+	for d := range strings.SplitSeq(launchdDefaultPath, ":") {
+		if !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
 	}
 	return strings.Join(dirs, string(filepath.ListSeparator))
 }

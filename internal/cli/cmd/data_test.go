@@ -65,7 +65,7 @@ func TestDataSaysTheRecordsHealth(t *testing.T) {
 	data("the store broken", ending.Code(ending.Failed), "the store is broken")
 
 	backups.held = nil
-	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
 	engineHere(t, &fakeDoor{}, unit)
 	t.Setenv("SKEIN_AGENT", "builder-2")

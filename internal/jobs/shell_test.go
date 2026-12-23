@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -68,7 +68,7 @@ func TestOnlyAFullPathToAnShLikeShellIsTaken(t *testing.T) {
 // and nothing a person reads says so, nor why each run starts slower.
 func TestDoctorAndTheListingSayWhichRunsGoThroughTheShell(t *testing.T) {
 	t.Parallel()
-	lines := ShellJobs(map[string]machine.Job{"tests": {}, "build": {Shell: true}, "heavy-test": {Shell: true}})
+	lines := ShellJobs(map[string]roster.Job{"tests": {}, "build": {Shell: true}, "heavy-test": {Shell: true}})
 	if len(lines) != 2 || !strings.HasPrefix(lines[0], "build: shell = true") || !strings.HasPrefix(lines[1], "heavy-test: shell = true") || !strings.Contains(lines[0], "pays the shell's start") {
 		t.Errorf("doctor's lines: %q", lines)
 	}

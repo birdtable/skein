@@ -27,7 +27,12 @@ func TestADocKnowsTheTablesAHeaderOpened(t *testing.T) {
 			t.Errorf("%s: header %v, want %v", path, ok && v.Table != nil && v.Table.Header, want)
 		}
 	}
-	if _, err := Doc("skein.toml", "project", []byte("cap = 1\ncap = 2\n")); err == nil || err.Error() != "skein.toml:2: key cap is already defined" {
+	for path, want := range map[string]bool{"a": false, "teams": false, "teams.core": false, "teams.core.runs": true, "agent.0": false} {
+		if v, _ := d.Lookup(path); v.Table == nil || v.Table.Inline != want {
+			t.Errorf("%s: %+v, want inline %v", path, v.Table, want)
+		}
+	}
+	if _, err := Doc("skein.toml", "project", []byte("cap = 1\ncap = 2\n")); err == nil || err.Error() != "skein.toml:2: key cap is already defined, and a key is set once" {
 		t.Errorf("a syntax error: %v", err)
 	}
 }

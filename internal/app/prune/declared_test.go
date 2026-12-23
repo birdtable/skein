@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -14,7 +14,7 @@ import (
 // agent's, an orphan prune may take.
 func TestAnInstanceOfAKindFileIsDeclared(t *testing.T) {
 	t.Parallel()
-	f, err := formation.Load(paths.Dirs{}, filepath.Join("..", "..", "formation", "testdata", "acme.toml"))
+	f, err := rostertree.LoadRoster(paths.Dirs{}, filepath.Join("..", "..", "app", "rostertree", "testdata", "acme.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

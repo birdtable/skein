@@ -17,6 +17,7 @@ import (
 //
 //	SKEIN_FAKE_LAUNCHCTL_DIR    the jobs, and calls.log, every call
 //	bootstrap gui/<uid> <path>  loads <path>'s Label, pid 4242; 17 when loaded
+//	print-disabled gui/<uid>    the list of disabled labels, which holds none
 //	bootout gui/<uid>/<label>   unloads it; 113 when nothing has
 //	bootout gui/<uid> <path>    unloads <path>'s Label, the same way
 //	print gui/<uid>/<label>     its path and pid, and with no pid its state
@@ -57,6 +58,8 @@ func launchctl(s sys, args []string) (int, bool) {
 		return c.print()
 	case "kickstart":
 		return c.kickstart()
+	case "print-disabled":
+		return say(c.out, 0, "disabled services = {\n}")
 	}
 	return say(s.errOut, 64, "fake launchctl: no such call: %s", strings.Join(args, " "))
 }

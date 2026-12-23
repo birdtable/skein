@@ -71,13 +71,13 @@ func Park(ctx context.Context, o ParkOptions) int {
 		return code
 	}
 	o.says("pause %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
-	if code, ended := parkHanded(parent, fl, a.Name, o.Quiet, o.Wait); ended {
+	if code, ended := parkHanded(parent, fl, o); ended {
 		if code == 0 && !con.DryRun() { // a dry run says it before its last line
 			fl.letGo(parent, []string{a.Name})
 		}
 		return code
 	}
-	if refused, err := fl.ParkAtPrompt(ctx, a, callerOf(ctx), fl.read, within); err != nil {
+	if refused, err := fl.ParkAtPrompt(ctx, a, callerOf(ctx), o.For, fl.read, within); err != nil {
 		if unheld, ok := errors.AsType[loop.NotHeld](err); ok {
 			return ending.As(ending.Failed, ui.Die("%v", unheld))
 		}

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,6 +29,32 @@ func listening(t *testing.T, addr string) *net.UnixListener {
 	return l
 }
 
+// address is where an Engine whose sockets are in folder listens, as
+// go-socket names it on this system.
+func address(t *testing.T, folder string) string {
+	t.Helper()
+	addr, err := listen.Local(folder, spec.EngineSocketName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return addr
+}
+
+// answering is a listener at address(folder), as the Engine's door is made,
+// closed when the test ends.
+func answering(t *testing.T, folder string) (string, net.Listener) {
+	t.Helper()
+	addr := address(t, folder)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	l, err := listen.Listen(ctx, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	return addr, l
+}
+
 // notRunning holds err to ErrNotRunning.
 func notRunning(t *testing.T, what string, err error) {
 	t.Helper()
@@ -36,16 +63,16 @@ func notRunning(t *testing.T, what string, err error) {
 	}
 }
 
-// No file at the path is not running.
+// Nothing at the address is not running.
 //
 // What it costs when this fails: a person's command on a machine where the
 // Engine never ran says it could not read the Engine, not that it is down.
 func TestNoFileIsNotRunning(t *testing.T) {
 	t.Parallel()
-	_, err := Dial{}.Local(t.Context(), filepath.Join(testkit.ShortDir(t), "engine.sock"))
-	notRunning(t, "no file", err)
+	_, err := Dial{}.Local(t.Context(), address(t, testkit.ShortDir(t)))
+	notRunning(t, "nothing there", err)
 	if !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("no file: %v, want its not-exist kept", err)
+		t.Errorf("nothing there: %v, want its not-exist kept", err)
 	}
 }
 

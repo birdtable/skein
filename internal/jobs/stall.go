@@ -13,10 +13,11 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Every is how often a held run's tree is sampled: one read of the process
@@ -160,7 +161,7 @@ func (q Queue) StallNote(h Holder, now time.Time) string {
 // the queues of all, machine.toml's [jobs], with its slots in d's state
 // folder. Slots that can't be read give none: AgentsHolding names them
 // unread.
-func StalledRuns(d paths.Dirs, project string, all map[string]machine.Job, now time.Time) []kspec.StalledSlot {
+func StalledRuns(d paths.Dirs, project string, all map[string]roster.Job, now time.Time) []kspec.StalledSlot {
 	out, _, _ := StalledRead(d, project, all, now)
 	return out
 }
@@ -169,7 +170,7 @@ func StalledRuns(d paths.Dirs, project string, all map[string]machine.Job, now t
 // holders too, with the holders it could not read, which
 // may be project's, are not known to stall and are never said stalled
 // (#396), and why the slots themselves were not read, "" when they were.
-func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
+func StalledRead(d paths.Dirs, project string, all map[string]roster.Job, now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
 	qs, err := Queues(d, all)
 	if err != nil {
 		return nil, nil, err.Error()
@@ -198,13 +199,13 @@ func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now t
 // which is nothing unread; one that does not read is why the slots were not.
 func StalledNow(d paths.Dirs) func(time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
 	return func(now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
-		mf, err := machine.ConfigPath(d)
+		mf, err := d.MachineFile()
 		if err != nil {
 			return nil, nil, "machine.toml: " + err.Error()
 		}
-		c, err := machine.ReadConfig(mf)
+		c, err := rostertree.ReadMachine(mf)
 		switch {
-		case errors.Is(err, machine.ErrNoConfig):
+		case errors.Is(err, kspec.ErrNoMachineFile):
 			return nil, nil, ""
 		case err != nil:
 			return nil, nil, "machine.toml: " + err.Error()

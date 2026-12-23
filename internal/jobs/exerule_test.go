@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/gate"
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A job's rule holds a Windows program whether the rule or the line writes
@@ -67,9 +67,9 @@ func TestARuleHoldsAProgramInAnyCaseAndFreesItAsWritten(t *testing.T) {
 			t.Errorf("%s on %q: held %v, freed %v, want %v and %v", c.rule, c.line, held, freed, c.held, c.freed)
 		}
 	}
-	j := machine.Job{Slots: 1, Commands: []string{"Bash(go test *)"}, Except: []string{"Bash(go test -run *)"},
+	j := roster.Job{Slots: 1, Commands: []string{"Bash(go test *)"}, Except: []string{"Bash(go test -run *)"},
 		Proves: map[string][]string{"tests": {"Bash(go test *)"}}}
-	all := map[string]machine.Job{"heavy-test": j}
+	all := map[string]roster.Job{"heavy-test": j}
 	for line, want := range map[string]int{"GO test ./...": 1, "go test -run X": 0, "GO test -run X": 1, "GO test ./Shop && (": 1} {
 		if got := Needs(all, line); len(got) != want {
 			t.Errorf("%q needs %v, want %d", line, got, want)

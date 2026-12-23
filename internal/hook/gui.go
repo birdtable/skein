@@ -6,7 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -88,7 +90,7 @@ func guiGuard(in spec.Event, perr error, d Deps) guiVerdict {
 
 // defaultGUI is the rule machine.toml's defaults make.
 func defaultGUI() guard.GUIRule {
-	return guard.GUIRule{On: true, Tools: machine.GUITools(), Commands: machine.GUICommands(), Idle: machine.GUIIdle}
+	return guard.GUIRule{On: true, Tools: roster.GUITools(), Commands: roster.GUICommands(), Idle: roster.GUIIdle}
 }
 
 // guiRule is machine.toml's [guards.gui] as the guard reads it: off when
@@ -98,7 +100,7 @@ func guiRule(d Deps) (guard.GUIRule, error) {
 	if err != nil {
 		return guard.GUIRule{}, err
 	}
-	c, err := machine.ReadConfig(p)
+	c, err := rostertree.ReadMachine(p)
 	if errors.Is(err, machine.ErrNoConfig) {
 		return guard.GUIRule{}, nil
 	}

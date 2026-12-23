@@ -8,13 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -53,10 +53,10 @@ func (e *ExitError) Error() string {
 // ExitCode is the status it exited with.
 func (e *ExitError) ExitCode() int { return e.Status }
 
-// path is the orca to run: SKEIN_ORCA when it is set, which must be an
-// absolute path, or orca on PATH. Under go test only SKEIN_ORCA runs.
-func path() (string, error) {
-	if p := os.Getenv("SKEIN_ORCA"); p != "" {
+// path is the orca to run in e: SKEIN_ORCA when it is set, which must be an
+// absolute path, or orca on e's PATH. Under go test only SKEIN_ORCA runs.
+func path(e environ.Env) (string, error) {
+	if p := e.Get("SKEIN_ORCA"); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", fmt.Errorf("SKEIN_ORCA=%q is not an absolute path", p)
 		}
@@ -65,14 +65,20 @@ func path() (string, error) {
 	if testing.Testing() {
 		return "", ErrOrcaInTest
 	}
-	p, err := exec.LookPath(program)
+	return onPath(e)
+}
+
+// onPath is orca on e's PATH.
+func onPath(e environ.Env) (string, error) {
+	p, err := e.LookPath(program, func() (string, error) { return exec.LookPath(program) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoOrca, err)
 	}
 	return p, nil
 }
 
-// Exec is the Runner that runs orca, under Timeout. What orca printed comes
+// Exec is the Runner that runs orca in the environment ctx carries, under
+// Timeout. What orca printed comes
 // back with the error of one that exited non-zero: Orca says why on stdout.
 //
 // It stays on os/exec, not go-proc's Run, as Superset's does: Run ends every
@@ -82,7 +88,11 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != program {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotOrca)
 	}
-	p, err := path()
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
+	p, err := path(e)
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +101,7 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	c := exec.CommandContext(ctx, p, argv[1:]...) //nolint:gosec // argv, of the one program this runner runs
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
+	c.Env, c.Dir = e.List(), e.Dir()
 	c.WaitDelay = time.Second
 	runcost.Started(runcost.Name(program, argv[1:]...))
 	defer runcost.Trace(program + " " + strings.Join(argv[1:min(len(argv), 3)], " "))()

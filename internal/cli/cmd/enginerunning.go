@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -16,7 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -25,7 +25,7 @@ import (
 // another project, refuses the stop: what it runs can't be read. One whose
 // file can't be read is counted without it (readBlind).
 func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, int) {
-	projects, err := registry.Registered(d)
+	projects, err := projectscope.Registered(d)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("the Engine was not stopped: the fleets on this machine could not be read: %v", err))
 	}
@@ -37,7 +37,7 @@ func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, 
 	for _, p := range projects {
 		switch {
 		case seen[p.File]:
-		case p.Status != registry.OK && p.Status != registry.Unreadable:
+		case p.Status != projectscope.OK && p.Status != projectscope.Unreadable:
 			return nil, stillRuns("what " + p.Name + " runs is unread: its file does not open: " + p.File +
 				". Mend it, or where the fleet is gone " + names.Expand(names.Tool+" {forget} "+p.Name+"") + " drops it")
 		default:
@@ -158,7 +158,7 @@ func agentsFirst(ctx context.Context, d paths.Dirs, o EngineStopOptions, owned [
 	if o.Park && o.WithAgents {
 		return ending.As(ending.Usage, ui.Die("engine stop takes --pause-first or --with-agents, not both"))
 	}
-	fleets, code := machineFleets(d, owned) //nolint:contextcheck // the registry reads files under no context
+	fleets, code := machineFleets(d, owned)
 	if code != 0 {
 		return code
 	}

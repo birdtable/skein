@@ -16,13 +16,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/app/prune"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -58,7 +57,7 @@ func Remove(o RemoveOptions) int {
 	a, ok := f.Agent(o.Name)
 	if !ok {
 		msg := fmt.Sprintf("%s is not an agent in %s", o.Name, t.Formation.Name())
-		if s := config.Nearest(o.Name, t.Agents()); s != "" {
+		if s := nearest.Name(o.Name, t.Agents()); s != "" {
 			msg += ". Did you mean " + s + "?"
 		}
 		return ending.As(ending.Usage, ui.Die("%s", msg))
@@ -124,7 +123,7 @@ func Remove(o RemoveOptions) int {
 			return code
 		}
 	}
-	if err := write.File(o.File, next, write.KeepMode()); err != nil {
+	if err := edit.Save(o.File, next); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
 	clearAccountBy(ctx, d, f.Project, a.Name)
@@ -147,7 +146,7 @@ func Remove(o RemoveOptions) int {
 // removedOrphans are what t's launchers made for agent, once after, the
 // roster without it, no longer declares it. One that can't be read is said
 // and none is archived.
-func removedOrphans(ctx context.Context, d paths.Dirs, t, after *config.Tree, agent string) []spec.Orphan {
+func removedOrphans(ctx context.Context, d paths.Dirs, t, after *roster.Tree, agent string) []spec.Orphan {
 	found, _, err := orphansOf(ctx, d, t, declaredIn(after))
 	if err != nil {
 		con.Info("%s", con.Attn(fmt.Sprintf("%s's workspace could not be read, so it is left: %v", agent, err)))
@@ -250,19 +249,19 @@ func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([
 
 // leftBehind is what of t's agent remove leaves where it is: its own config
 // files. Its worktree is retire's (remove_retire.go).
-func leftBehind(tree *config.Tree, t Target) []string {
+func leftBehind(tree *roster.Tree, t Target) []string {
 	var out []string
 	for _, ext := range []string{".toml", ".md"} {
-		p := filepath.Join(tree.Dir(), config.AgentsDir, t.Agent.Name+ext)
+		p := filepath.Join(tree.Dir(), formation.AgentsDir, t.Agent.Name+ext)
 		if _, err := os.Stat(p); err == nil {
-			out = append(out, config.AgentsDir+"/"+t.Agent.Name+ext)
+			out = append(out, formation.AgentsDir+"/"+t.Agent.Name+ext)
 		}
 	}
-	kind := filepath.Join(tree.Dir(), config.KindsDir, t.Agent.Role+".toml")
+	kind := filepath.Join(tree.Dir(), formation.KindsDir, t.Agent.Role+".toml")
 	if _, err := os.Stat(kind); err == nil && len(tree.Formation.Agents) > 0 && !slices.ContainsFunc(tree.Formation.Agents, func(b formation.Agent) bool {
 		return b.Name != t.Agent.Name && b.Role == t.Agent.Role
 	}) {
-		out = append(out, config.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
+		out = append(out, formation.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
 	}
 	return out
 }

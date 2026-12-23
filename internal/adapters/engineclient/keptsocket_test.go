@@ -3,7 +3,6 @@ package engineclient
 import (
 	"net"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -37,18 +36,15 @@ func (c counted) Accept() (net.Conn, error) {
 // fast as the round asks.
 func TestCallsToOneSocketShareAConnection(t *testing.T) {
 	t.Parallel()
-	state, sockets := testkit.ShortDir(t), testkit.ShortDir(t)
-	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", filepath.Join(sockets, door.Name))
-	if err != nil {
-		t.Skipf("this system has no Unix socket: %v", err) //nolint:forbidigo // Windows has no Unix socket
-	}
+	state := testkit.ShortDir(t)
+	addr, l := answering(t, testkit.ShortDir(t))
 	var opened atomic.Int32
 	srv := &http.Server{ReadHeaderTimeout: time.Minute, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"contract":` + strconv.Itoa(spec.DoorVersion) + `}`))
 	})}
 	go func() { _ = srv.Serve(counted{l, &opened}) }()
 	t.Cleanup(func() { _ = srv.Close() })
-	if err := door.Record(state, l.Addr().String()); err != nil {
+	if err := door.Record(state, addr); err != nil {
 		t.Fatal(err)
 	}
 	c := At(state)

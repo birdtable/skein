@@ -11,8 +11,8 @@ import (
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -78,7 +78,7 @@ func (x *applied) deps() Deps {
 			}
 			return spec.StartSpec{Project: "acme", Agent: a.Name, Kind: a.Kind, Dir: "/w/" + a.Name}, nil
 		},
-		Record: func(_ context.Context, _ paths.Dirs, e config.Effective, flags ...string) error {
+		Record: func(_ context.Context, _ paths.Dirs, e roster.Effective, flags ...string) error {
 			x.record = append(x.record, e.Agent)
 			if x.flags == nil {
 				x.flags = map[string][]string{}
@@ -103,7 +103,7 @@ func TestApplyDoesThePlanAndLogsIt(t *testing.T) {
 	x := &applied{l: fakelauncher.New()}
 	dead := x.l.Hold("acme", "b1")
 	agents := []Agent{agent("hub", "lead", "", "", 0, 0), agent("b1", "builder", "", "", 1, 0), agent("broken", "builder", "", "", 2, 0), agent("late", "builder", "", "", 3, 0)}
-	inst := Agent{Name: "scout-1a2b", Kind: "scout", Instance: true, Effective: config.Effective{Kind: "scout"}, Why: "https://github.com/acme/skein/issues/14"}
+	inst := Agent{Name: "scout-1a2b", Kind: "scout", Instance: true, Effective: roster.Effective{Kind: "scout"}, Why: "https://github.com/acme/skein/issues/14"}
 	obs := map[string]Observed{"b1": {Dead: true, Handle: dead, Session: "11111111-1111-4111-8111-111111111111"}}
 	p := Plan{Project: "acme", Actions: []Action{
 		{Do: Start, Agent: "hub", Reason: "declared, not running"},
@@ -177,7 +177,7 @@ func TestEachStepOfAStartCanFailAndSaysWhich(t *testing.T) {
 	}{
 		"close": {Action{Do: Restart, Then: Start, Agent: "b"}, func(_ *Deps, l *fakelauncher.Launcher) { l.Fail["close"] = boom }, "closing its dead pane"},
 		"record": {Action{Do: Start, Agent: "b"}, func(d *Deps, _ *fakelauncher.Launcher) {
-			d.Record = func(context.Context, paths.Dirs, config.Effective, ...string) error { return boom }
+			d.Record = func(context.Context, paths.Dirs, roster.Effective, ...string) error { return boom }
 		}, "recording its config"},
 		"id":      {Action{Do: Start, Agent: "b"}, func(d *Deps, _ *fakelauncher.Launcher) { d.NewID = func() (string, error) { return "", boom } }, "boom"},
 		"runtime": {Action{Do: Start, Agent: "b"}, func(d *Deps, _ *fakelauncher.Launcher) { d.NewID = func() (string, error) { return "not-a-uuid", nil } }, "not a UUID"},

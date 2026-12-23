@@ -6,7 +6,7 @@ package edit
 // npikall/toml-edit, which changes only the bytes an edit names:
 // everything else in the file, comments and layout, stays as the person
 // wrote it. Each edit returns the file whole; the caller parses it before it
-// writes (formation.Parse), so an edit that went wrong is a refusal, never a
+// writes (rostertree.ParseRoster), so an edit that went wrong is a refusal, never a
 // broken roster. This file holds what they share; line_entries.go,
 // line_teams.go and line_rename.go hold the edits.
 

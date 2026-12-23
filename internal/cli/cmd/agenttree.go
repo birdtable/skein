@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -61,7 +61,7 @@ func noTeam(f *formation.Formation, team string) string {
 		return ""
 	}
 	why := f.Project + " has no team " + strconv.Quote(team)
-	if near := config.Nearest(team, slices.Sorted(maps.Keys(f.Teams))); near != "" {
+	if near := nearest.Name(team, slices.Sorted(maps.Keys(f.Teams))); near != "" {
 		return why + ". Did you mean " + near + "?"
 	}
 	return why + ": " + names.Tool + " " + names.Team + " lists them"

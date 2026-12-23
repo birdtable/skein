@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -18,7 +18,7 @@ import (
 // opens the fleet beside the rounds, and a stream swapped for the open
 // would take their lines too, or be left closed by an open beside it.
 func openFleetQuiet(ctx context.Context, d paths.Dirs, file string) (*crew, int, error) {
-	t, kind, err := treeOr(d, file, config.LoadKept) //nolint:contextcheck // as openFleetIn's
+	t, kind, err := treeOr(d, file, rostertree.LoadKept) //nolint:contextcheck // as openFleetIn's
 	if err != nil {
 		return nil, ending.Code(kind), err
 	}

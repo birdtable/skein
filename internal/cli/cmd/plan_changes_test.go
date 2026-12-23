@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/startconfig"
 )
 
 // TestPlanPrintsARunningAgentsChangedModel drives the changed-model printer through
@@ -30,7 +30,7 @@ func TestPlanPrintsARunningAgentsChangedModel(t *testing.T) { //nolint:parallelt
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := config.Record(t.Context(), envDirs(t), now); err != nil {
+	if err := startconfig.Record(t.Context(), envDirs(t), now); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
@@ -39,7 +39,7 @@ func TestPlanPrintsARunningAgentsChangedModel(t *testing.T) { //nolint:parallelt
 	}
 	was := now
 	was.Model, was.Hash = "vendor-a", "0123456789ab"
-	if err := config.Record(t.Context(), envDirs(t), was); err != nil {
+	if err := startconfig.Record(t.Context(), envDirs(t), was); err != nil {
 		t.Fatal(err)
 	}
 	out, code = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })

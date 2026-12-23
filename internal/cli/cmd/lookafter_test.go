@@ -29,7 +29,7 @@ func ownedHere(t *testing.T) (*project, *fakeDoor) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	door := doneDoor()
 	engineHere(t, door, &fakeEngineUnit{})
-	swap(t, &launchdHere, false)
+	swap(t, &loginServiceHere, false)
 	runsAs(t, aBinary(t))
 	return p, door
 }

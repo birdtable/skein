@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -259,7 +260,7 @@ func (m *Model) page() *MacPage {
 // open on it. A page whose row can no longer be read says so.
 func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 	if m.macPage == "" {
-		return macTitle, "", m.macRows()
+		return macTitle, m.world.total(), m.macRows()
 	}
 	title = macTitle + " › " + m.macPage
 	if m.macSub != "" {
@@ -267,7 +268,7 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 	}
 	p := m.page()
 	if p == nil {
-		return title, "", m.unreadRows()
+		return title, m.world.total(), m.unreadRows()
 	}
 	rows = m.pageRows(p)
 	if !m.pageOn() {
@@ -275,7 +276,7 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 			rows[i].Sel = false // out of sight, it would move the page to itself
 		}
 	}
-	return title, p.Edge, rows[m.pageTop():]
+	return title, cmp.Or(p.Edge, m.world.total()), rows[m.pageTop():]
 }
 
 // pageOver is how many lines of the page open are past the screen's end, 0 or

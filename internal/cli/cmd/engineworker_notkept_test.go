@@ -70,8 +70,8 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	}
 	t.Setenv(engineFleetVar, "acme") // the Engine started it
 	// a caller's environment, as its command hands it on, with no
-	// XDG_CACHE_HOME; the worker was started by one that had it
-	t.Setenv("XDG_CACHE_HOME", "")
+	// SKEIN_TMUX_TIMEOUT; the worker was started by one that had it
+	t.Setenv("SKEIN_TMUX_TIMEOUT", "")
 	callers := func(tmux string) map[string]string {
 		env := launchdEnv(envDirs(t))
 		env["TMUX_TMPDIR"] = tmux
@@ -79,7 +79,7 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	}
 	one, none := callers("/one"), callers("")
 	t.Setenv("TMUX_TMPDIR", "/the/worker's")
-	t.Setenv("XDG_CACHE_HOME", "/the/worker's")
+	t.Setenv("SKEIN_TMUX_TIMEOUT", "30s")
 	var ran, process, commits []string
 	forge := &runlog.FakeForge{}
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
@@ -90,8 +90,8 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 			t.Error(err)
 		}
 		v, set := e.Lookup("TMUX_TMPDIR")
-		_, cache := e.Lookup("XDG_CACHE_HOME")
-		ran = append(ran, fmt.Sprint(v, " ", set, " ", cache))
+		_, timeout := e.Lookup("SKEIN_TMUX_TIMEOUT")
+		ran = append(ran, fmt.Sprint(v, " ", set, " ", timeout))
 		process = append(process, os.Getenv("TMUX_TMPDIR"))
 		commits = append(commits, nowSent(ctx, t, forge, runs))
 		return 0
@@ -129,7 +129,7 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 		t.Logf("it wrote:\n%s", out)
 	}
 	if want := []string{"/one true false", " false false", "/the/worker's true true"}; !slices.Equal(ran, want) {
-		t.Errorf("the Commands ran with TMUX_TMPDIR, whether it was set and whether XDG_CACHE_HOME was: %q, want %q: each its caller's alone, and one that carries none the worker's", ran, want)
+		t.Errorf("the Commands ran with TMUX_TMPDIR, whether it was set and whether SKEIN_TMUX_TIMEOUT was: %q, want %q: each its caller's alone, and one that carries none the worker's", ran, want)
 	}
 	if want := []string{"/the/worker's", "/the/worker's", "/the/worker's"}; !slices.Equal(process, want) {
 		t.Errorf("the process had TMUX_TMPDIR %q while the Commands ran, want its own: another fleet's work beside a Command reads it", process)

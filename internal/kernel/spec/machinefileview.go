@@ -4,7 +4,7 @@ import "errors"
 
 // MachineFileView is machine.toml as the view is handed it: its cap, its
 // [profiles] and its [accounts] homes, read by the machine file's reader
-// (internal/machine), so the view imports no Host code. A machine with no
+// (rostertree.ReadMachineView), so the view imports no Host code. A machine with no
 // machine.toml is ErrNoMachineFile.
 type MachineFileView struct {
 	Cap      *int

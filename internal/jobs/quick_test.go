@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A job's quick rules are its quick runs, less those a quick_except names,
@@ -15,7 +15,7 @@ import (
 // machine, or a quick one queues for minutes.
 func TestQuickIsWhatTheJobsRulesName(t *testing.T) {
 	t.Parallel()
-	j := machine.Job{QuickPackages: 3, Quick: []string{"Bash(npm test -- *)", "Bash(cargo test *)"}, QuickExcept: []string{"Bash(npm *--all*)", "Bash(cargo test)"}}
+	j := roster.Job{QuickPackages: 3, Quick: []string{"Bash(npm test -- *)", "Bash(cargo test *)"}, QuickExcept: []string{"Bash(npm *--all*)", "Bash(cargo test)"}}
 	for _, c := range []struct {
 		argv []string
 		want bool
@@ -43,7 +43,7 @@ func TestQuickIsWhatTheJobsRulesName(t *testing.T) {
 // machine, or a quick one queues for minutes.
 func TestQuickPackagesIsAFewPackagesOfGoTest(t *testing.T) {
 	t.Parallel()
-	j := machine.Job{QuickPackages: 3}
+	j := roster.Job{QuickPackages: 3}
 	for _, c := range []struct {
 		cmd  string
 		want bool
@@ -68,7 +68,7 @@ func TestQuickPackagesIsAFewPackagesOfGoTest(t *testing.T) {
 			t.Errorf("Quick(%q) = %v, want %v", c.cmd, got, c.want)
 		}
 	}
-	if Quick(machine.Job{}, strings.Fields("go test ./a")) {
+	if Quick(roster.Job{}, strings.Fields("go test ./a")) {
 		t.Error("a job with no quick and no quick_packages has a quick run")
 	}
 }

@@ -17,6 +17,7 @@ type ParkOptions struct {
 	File, Name string
 	Quiet      bool
 	Wait       time.Duration
+	For        string // plan.EngineStop for a park a stop of the Engine makes first
 }
 
 // says is the park's plan line, left out where o is quiet.

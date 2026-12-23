@@ -7,7 +7,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -27,7 +27,7 @@ import (
 // or a brief reads the disk and git itself again, past the layers.
 func TestGatherReadsThroughDeps(t *testing.T) {
 	t.Parallel()
-	tr, err := config.Load(config.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestGatherReadsThroughDeps(t *testing.T) {
 // today's brief.
 func TestTheBriefIsCappedAtMaxChars(t *testing.T) {
 	t.Parallel()
-	tr, err := config.Load(config.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
+	tr, err := rostertree.Load(rostertree.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,7 +58,7 @@ func empty(t *testing.T, dir string) {
 //
 // What it costs when this fails: a person is told the name is taken with a
 // skein.toml already in their repo, which the next init then finds there.
-func TestATakenNameIsRefusedBeforeAWrite(t *testing.T) { //nolint:paralleltest // serial: the folders are the environment's, and it swaps registry.Up
+func TestATakenNameIsRefusedBeforeAWrite(t *testing.T) { //nolint:paralleltest // serial: the folders are the environment's, and it swaps registry.Up and Runnable
 	freshMachine(t)
 	dryRun(t, false)
 	d := envDirs(t)
@@ -90,6 +90,7 @@ func TestATakenNameIsRefusedBeforeAWrite(t *testing.T) { //nolint:paralleltest /
 
 	rows.Down = fmt.Errorf("no answer: %w", spec.ErrEngineDown)
 	refused(t, "the Engine is down")
+	swap(t, &Runnable, func(string) bool { return true }) // the Engine's program is here, and doesn't start
 	swap(t, &registry.Up, func(context.Context, paths.Dirs) error { return errors.New("it can't start here") })
 	out, code = capture(t, func() int { return Init(t.Context(), InitOptions{Dir: dir, Team: 1, Pin: initfleet.DefaultPin}) })
 	if code == 0 {
@@ -104,6 +105,55 @@ func TestATakenNameIsRefusedBeforeAWrite(t *testing.T) { //nolint:paralleltest /
 	}
 	says(t, "fleet init once the Engine is up", out, "is registered already")
 	empty(t, dir)
+}
+
+// On a machine with skein alone, as go install leaves it, fleet init writes the
+// roster and ends well: it says the Engine's program is missing, where it goes
+// and that fleet start registers the fleet, which a start then does. Its dry run
+// says the same step, and never that the fleet would be registered.
+//
+// What it costs when this fails: a person's first command writes their
+// skein.toml and ends red, and a script takes the fleet for not made.
+func TestInitWithNoEnginesProgramWritesTheRoster(t *testing.T) { //nolint:paralleltest // serial: the folders are the environment's, and it swaps registry.Up and Runnable
+	freshMachine(t)
+	d := envDirs(t)
+	rows := projectfake.Wire(t, d.State)
+	rows.Down = fmt.Errorf("no answer: %w", spec.ErrEngineDown)
+	swap(t, &registry.Up, func(context.Context, paths.Dirs) error {
+		t.Error("a start of an Engine that is not there was tried")
+		return spec.ErrEngineDown
+	})
+	swap(t, &Runnable, func(string) bool { return false })
+	dir := newFolder(t)
+	run := func(dry bool) string {
+		t.Helper()
+		dryRun(t, dry)
+		out, code := capture(t, func() int { return Init(t.Context(), InitOptions{Dir: dir, Team: 1, Pin: initfleet.DefaultPin}) })
+		if code != 0 {
+			t.Errorf("exit %d (dry %v):\n%s", code, dry, out)
+		}
+		says(t, "fleet init with no Engine's program", out, "skein-engine is not there", "acme is not registered yet", "skein fleet start does it then")
+		if strings.Contains(out, "register   ") {
+			t.Errorf("it says it registers acme (dry %v):\n%s", dry, out)
+		}
+		return out
+	}
+	run(true)
+	empty(t, dir)
+	says(t, "fleet init with no Engine's program", run(false), "wrote skein.toml", "needs you")
+
+	Runnable = func(string) bool { return true }
+	rows.Down = nil
+	fl, code := startFleet(t.Context(), filepath.Join(dir, formation.FileName))
+	if code != 0 {
+		t.Fatalf("the fleet init wrote does not load: exit %d", code)
+	}
+	if out, code := capture(t, func() int { return exitOf(readyForStart(t.Context(), fl)) }); code != 0 {
+		t.Fatalf("a start with the Engine there: exit %d:\n%s", code, out)
+	}
+	if e, ok, err := registry.Lookup(d, "acme"); !ok || err != nil || e.File != rosterPath(fl.Roster) {
+		t.Errorf("a start registered %+v, %v, %v", e, ok, err)
+	}
 }
 
 // oldUnits is a login service of units, each by its label with the program it
@@ -146,7 +196,7 @@ func (o *oldUnits) Remove(_ context.Context, label string) error {
 func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment, and it swaps the login service
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	d := envDirs(t)
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	dryRun(t, false)
 	unit := "dev.skein.acme"
 	units := &oldUnits{runs: map[string]string{unit: "/opt/skein/bin/skein"}}
@@ -190,7 +240,7 @@ func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:parall
 // init, is not told the floor is missing.
 func TestAStartsDryRunSaysTheFloorAsInitDoes(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment, and it swaps the system and the dry run
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
+	swap(t, &loginServiceHere, true)
 	swap(t, &systemdHere, false)
 	swap(t, &launchd, func() spec.Service { return &oldUnits{} })
 	fl, code := startFleet(t.Context(), p.file)

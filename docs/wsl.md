@@ -129,8 +129,8 @@ already at the name is never joined; a hook asks it only once the pipe's owner r
 account and the Engine's lock is held, which is what the socket's private folder and its mode
 are on Unix.
 
-**`skein job` uses the temp folder Windows gives.** There is no `/tmp` and no limit on a
-socket's path to stay under, so a run's own folder is made in `%TEMP%`, and `TMPDIR`, `TMP`
+**`skein job` uses the temp folder Windows gives.** A run's own folder is made in
+`%TEMP%\skein`, and `TMPDIR`, `TMP`
 and `TEMP` all name it for the run.
 
 **Claude's Bash tool is Git Bash.** The folder of skein's `gh` shim is put on that shell's

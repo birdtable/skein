@@ -21,9 +21,11 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -53,7 +55,7 @@ func madeMachine(string) machine.Info {
 	used, swap, free, load := int64(16<<30), int64(0), int64(48<<30), 1.0
 	boot := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	return machine.Info{RAM: 64 << 30, Cores: 8, Used: &used, Swap: &swap, Available: &free,
-		Pressure: machine.PressureNormal, Load: &load, Boot: &boot, Disk: roomyDisk, WSL: spec.No}
+		Pressure: roster.PressureNormal, Load: &load, Boot: &boot, Disk: roomyDisk, WSL: spec.No}
 }
 
 // bindings are the agents' bindings the tests' program keeps, a fleet's
@@ -93,6 +95,7 @@ func TestMain(m *testing.M) {
 	account.Wire()                       // and the switcher and the bindings the view reads
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
+	projectscope.Wire()                  // and its projects opened, which the view serves
 	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)
 	read.Wired = read.Host{Machine: madeMachine, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
 		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)
@@ -122,7 +125,7 @@ func TestMain(m *testing.M) {
 	gitread.SetTimeout(2 * time.Minute)
 	// the agent or lander this runs under is not the one under test
 	bound.Use(bindings.Rows) // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)
-	config.Use(configs.Rows)
+	configrecord.Use(configs.Rows)
 	code, err := testkit.Main(tests(func() int {
 		// the tests run in child processes side by side, each with its own env and globals
 		flag.Parse() // Shard reads the run's flags, and m.Run parses them once

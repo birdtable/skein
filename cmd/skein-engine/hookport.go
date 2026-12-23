@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/hookask"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/hookport"
 	"github.com/birdtable/skein/internal/facts/hooktoken"
@@ -68,7 +69,7 @@ func httpHookPort(d paths.Dirs) int {
 	if err != nil {
 		return 0
 	}
-	c, err := machine.ReadConfig(path)
+	c, err := rostertree.ReadMachine(path)
 	if err != nil {
 		return 0
 	}

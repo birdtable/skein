@@ -11,15 +11,15 @@ import (
 	"os"
 	"slices"
 
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
 // Enter is the run that takes the person at the terminal into agent's session.
 func (h appHand) Enter(ctx context.Context, fleet, agent string) tui.ExecCommand {
 	return &enter{open: func(took *bool) int {
-		projects, err := h.s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
-		at := slices.IndexFunc(projects, func(p registry.Project) bool { return p.Name == fleet })
+		projects, err := h.s.projects()
+		at := slices.IndexFunc(projects, func(p projectscope.Project) bool { return p.Name == fleet })
 		if err != nil || at < 0 {
 			con.Log("%s", con.Note(fleet+"'s skein.toml wasn't found"))
 			return 1

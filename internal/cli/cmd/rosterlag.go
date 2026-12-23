@@ -158,7 +158,7 @@ func lagLine(clone string, l gitread.Lag, why0 string) string {
 		if edits := l.Edits(); edits != "" {
 			state = edits + ", which the incoming commits do not touch"
 		}
-		why = fmt.Sprintf("%s, and the watch fast-forwards it at its next round, or git -C %s merge --ff-only origin/%s applies them now", state, clone, l.Default)
+		why = fmt.Sprintf("%s, and the watch fast-forwards it at its next round, or git -C %s merge --ff-only --no-overwrite-ignore origin/%s applies them now", state, clone, l.Default)
 	}
 	return fmt.Sprintf("roster is %s behind origin/%s, not applied: %s (%s)", plural(l.Behind, "commit", "commits"), l.Default, why, newest(l.Commits))
 }
