@@ -78,7 +78,7 @@ exit 1
 --- stdout
 --- stderr
 error: $ROOT/nowhere/skein.toml does not exist: name a roster that does with --file, or run skein from a fleet folder
-       skein knows no fleet yet: skein init makes one
+       skein knows no fleet yet: skein fleet init makes one
 reason: failed · retry: no
 === 12. a file over the size cap (skein.toml)
 exit 1

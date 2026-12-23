@@ -87,7 +87,7 @@ func TestSkeinRunsFromAnyFolderOnANamedProject(t *testing.T) {
 	}
 
 	// A project it does not hold is named, and an unregistered --fleet is a usage error.
-	if r := from(map[string]string{"SKEIN_FLEET": "ghost"}, "fleet", "show"); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "SKEIN_FLEET=ghost is not a registered project") {
+	if r := from(map[string]string{"SKEIN_FLEET": "ghost"}, "fleet", "show"); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "SKEIN_FLEET=ghost is not a registered fleet") {
 		t.Errorf("unknown env: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := from(nil, "fleet", "show", "--fleet", "ghost"); r.Code != ending.Code(ending.Usage) {

@@ -101,7 +101,7 @@ func readsEnvRows() []flagRow {
 			flagRow{name: c.name + " SKEIN_FILE names the roster", engine: c.name == "fleet report" || c.name == "fleet usage", args: args, flags: []string{c.flag},
 				files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: readsExit(c.name), stdout: []string{c.word}},
 			flagRow{name: c.name + " SKEIN_FLEET of no project, and no roster, is " + word, args: args, flags: []string{c.flag},
-				env: map[string]string{"SKEIN_FLEET": "ghost"}, code: noRoster, stderr: []string{"SKEIN_FLEET=ghost is not a registered project"}})
+				env: map[string]string{"SKEIN_FLEET": "ghost"}, code: noRoster, stderr: []string{"SKEIN_FLEET=ghost is not a registered fleet"}})
 	}
 	rows = append(rows,
 		flagRow{name: "version ignores SKEIN_FLEET", args: []string{"version", "--json"}, flags: []string{"--json"},
@@ -145,7 +145,7 @@ func TestCheckReadsTheRostersVariables(t *testing.T) {
 		{name: "check SKEIN_FILE names the roster", args: []string{"fleet", "check"},
 			files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, stdout: []string{"ok  1 agent"}},
 		{name: "check SKEIN_FLEET of no project, and no roster, is failed", args: []string{"fleet", "check"},
-			env: map[string]string{"SKEIN_FLEET": "ghost"}, code: ending.Code(ending.Failed), stderr: []string{"SKEIN_FLEET=ghost is not a registered project"}},
+			env: map[string]string{"SKEIN_FLEET": "ghost"}, code: ending.Code(ending.Failed), stderr: []string{"SKEIN_FLEET=ghost is not a registered fleet"}},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			t.Parallel()

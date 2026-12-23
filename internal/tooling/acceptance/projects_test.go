@@ -25,7 +25,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	from := func(args ...string) clitest.Result { return clitest.RunIn(t, away, env, args...) }
-	if r := from("fleet", "list"); r.Code != ending.Code(ending.NeedsYou) || !strings.Contains(r.Out(), "skein knows no project yet") {
+	if r := from("fleet", "list"); r.Code != ending.Code(ending.NeedsYou) || !strings.Contains(r.Out(), "skein knows no fleet yet") {
 		t.Errorf("none: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
