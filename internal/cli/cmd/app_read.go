@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/app/rostertree"
@@ -36,6 +37,7 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	fill(w, h)
 	for i := range w.Fleets {
 		w.Fleets[i].Runs, w.Fleets[i].DownNames = runsOf(agents[w.Fleets[i].Name])
+		w.Fleets[i].Members = membersOf(agents[w.Fleets[i].Name])
 		s.fell(ctx, &w.Fleets[i])
 		s.off(ctx, &w.Fleets[i], agents[w.Fleets[i].Name], h.NeedsYou)
 	}
@@ -44,6 +46,18 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 			keepsOf(w, ks, s.handed(ctx))
 		}
 	}
+}
+
+// membersOf is the declared ones of agents as the tree draws them, which says
+// nothing of when skein last started one.
+func membersOf(agents []api.Agent) []tui.Member {
+	var out []tui.Member
+	for _, a := range agents {
+		if a.Kind == declaredKind {
+			out = append(out, memberOf(a, time.Time{}))
+		}
+	}
+	return out
 }
 
 // fell puts in f when its one agent that is down ended, by the Engine's row of

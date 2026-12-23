@@ -192,7 +192,19 @@ func (m *Model) onAgent() (branch, bool) {
 func (m *Model) openAgents(fleet string) tea.Cmd {
 	m.screen, m.fleet, m.agents = ScreenAgents, fleet, treeView{folds: map[string]bool{}}
 	m.roster = Roster{Fleet: fleet}
+	m.oneReading()
 	return m.readRoster()
+}
+
+// oneReading puts the tree on the reading that the counts over it are of: its
+// agents stand where the world's do, whichever of the two was read last. A world
+// that did not read the fleet's agents changes nothing.
+func (m *Model) oneReading() {
+	f, ok := m.world.find(m.fleet)
+	if m.screen != ScreenAgents && m.screen != ScreenAgent || !ok || !f.Read || len(f.Members) == 0 || m.roster.Fleet != f.Name {
+		return
+	}
+	m.roster.Members, m.roster.Read, m.roster.Why = f.Members, true, ""
 }
 
 // moveAgent moves the tree's selection one row.

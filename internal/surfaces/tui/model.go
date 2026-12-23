@@ -160,6 +160,7 @@ func (m *Model) see(w World) {
 	on, _ := m.overKept()
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen, m.slow, m.engine.of = w, true, false, ""
+	m.oneReading()
 	m.keepWarnings()
 	m.dropRunning()
 	m.dropFailed()

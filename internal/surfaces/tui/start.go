@@ -60,6 +60,7 @@ func (m *Model) readRoster() tea.Cmd {
 func (m *Model) seeRoster(r Roster) {
 	if (m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent) && r.Fleet == m.fleet {
 		m.roster = r
+		m.oneReading()
 		return
 	}
 	if m.screen != ScreenStart || r.Fleet != m.fleet {

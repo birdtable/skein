@@ -131,6 +131,9 @@ type Fleet struct {
 	Read        bool
 	Why, Detail string
 	Log         bool // it keeps a run log
+	// Members is every agent it declares, from the reading its counts are of, so
+	// that the tree and the counts say the same; nil where that reading had none.
+	Members []Member
 	// Runs is each of the Running agents, in the roster's order.
 	Runs []AtWork
 	// Warnings is the settings warnings the fleet's files carry, each named
