@@ -165,10 +165,11 @@ func (p Plan) Apply() error {
 	return nil
 }
 
-// Dir is the project's folder: o.Dir, or the current one.
+// Dir is the project's folder by its full path: o.Dir, or the current one. A
+// folder given as "." has a name only that way (ProjectOf).
 func Dir(o Options) (string, error) {
 	if o.Dir != "" {
-		return o.Dir, nil
+		return filepath.Abs(o.Dir)
 	}
 	return starterfile.Cwd()
 }

@@ -27,6 +27,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -56,7 +57,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	t.Helper()
 	dir := t.TempDir()
 	t.Chdir(dir)
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR"} {
+	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR", "SKEIN_FAKE_SYSTEMCTL_DIR"} {
 		t.Setenv(k, t.TempDir())
 	}
 	if roster != "" {
@@ -122,6 +123,25 @@ func TestACommandActsWithNoQuestion(t *testing.T) { //nolint:paralleltest // ser
 		if qs, wrote := asked(t, false, "", append(slices.Clone(line), c.more...)...); len(qs) != 0 || wrote != c.wrote {
 			t.Errorf("SKEIN_AGENT=%q init %v: asked %v, wrote %v, want %v", c.agent, c.more, qs, wrote, c.wrote)
 		}
+	}
+}
+
+// With no flag the new fleet is named for the folder it is made in, and its
+// repo is me/ and that name.
+//
+// What it costs when this fails: the first command a new person types is
+// refused for a name they were never asked for.
+func TestAFleetIsNamedForItsFolder(t *testing.T) {
+	dir := filepath.Join(isolate.TempDir(t), "acme-site")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	t.Setenv("SKEIN_AGENT", "")
+	out, errOut, code := runStreams(t, []string{"fleet", "init"})
+	b, err := os.ReadFile("skein.toml")
+	if code != 0 || err != nil || !strings.Contains(string(b), `fleet    = "acme-site"`) || !strings.Contains(string(b), `repo = "me/acme-site"`) {
+		t.Errorf("exit %d, %v, wrote:\n%s\n%s%s", code, err, b, out, errOut)
 	}
 }
 
@@ -256,6 +276,7 @@ func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))
+	t.Setenv("SKEIN_SYSTEMCTL", standin.Place(t, dir, "systemctl"))
 	besideEngine(t, dir) // engine start's plan needs the Engine's program
 	was := cmd.EngineBackups
 	t.Cleanup(func() { cmd.EngineBackups = was })
@@ -411,7 +432,7 @@ func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
 		if !want {
 			continue // data restore would go on to wake an Engine
 		}
-		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine", "--from", t.TempDir(), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
+		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
 			t.Errorf("data restore --json %s: exit %d, want its --yes refused beside the plan's form\n%s", flag, code, errOut)
 		}
 	}
