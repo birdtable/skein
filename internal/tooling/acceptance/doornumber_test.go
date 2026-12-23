@@ -25,6 +25,16 @@ import (
 // (spec.doorBuilt), as a release that raises the door does.
 const doorBuilt = "github.com/birdtable/skein/internal/kernel/spec.doorBuilt"
 
+// doorMachine is a machine with no Engine, for a case that starts one of
+// another door number: a state folder of its own and the service manager's fakes.
+func doorMachine(t *testing.T) (string, map[string]string) {
+	t.Helper()
+	dir, env, _ := unkeptFleetMachine(t)
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
+	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
+	return dir, env
+}
+
 // A skein of door N+1 against a skein-engine of N, and a skein of N against
 // a skein-engine of N+1, each two programs built at their numbers and
 // running: a person's skein engine start ends failed with the door's own
@@ -52,10 +62,8 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			dir, env, _ := unkeptFleetMachine(t)
-			env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
-			launchctl, systemctl := isolate.TempDir(t), isolate.TempDir(t)
-			env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = launchctl, systemctl
+			dir, env := doorMachine(t)
+			launchctl, systemctl := env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"]
 			writtenFleet(t, dir, "tidy", "me/tidy") // no Engine but the one the case starts at its own number
 			folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 			pushed(t, folder)
@@ -135,9 +143,7 @@ func TestAPersonsRestartEndsAnEngineOfAnotherDoor(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			dir, env, _ := unkeptFleetMachine(t)
-			env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
-			env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
+			dir, env := doorMachine(t)
 			other, otherWorker := enginetest.Program, skeinProgram
 			ours, oursEngine := skeinProgram.X(doorBuilt, next), enginetest.Program.X(doorBuilt, next)
 			if c.engineNext {

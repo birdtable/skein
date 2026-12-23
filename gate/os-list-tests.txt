@@ -176,7 +176,7 @@
 1 internal/cli/cmd/enginerestart_test.go
 1 internal/cli/cmd/engineself_test.go
 1 internal/cli/cmd/enginestart_test.go
-2 internal/cli/cmd/enginestop_test.go
+1 internal/cli/cmd/enginestop_test.go
 4 internal/cli/cmd/enginewake_test.go
 6 internal/cli/cmd/engineworker_notkept_test.go
 7 internal/cli/cmd/fleet_helpers_test.go
