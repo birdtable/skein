@@ -85,9 +85,9 @@ func clockWords(at, now time.Time) string {
 // row it gave no answer for is left out. While it takes in what was kept as it was down, that is said first.
 func enginePage(got engine.Looked, waits eventsWaiting, log *tui.MacPage, now time.Time) *tui.MacPage {
 	run := got.Run()
-	lines := []tui.MacLine{{Start: true}}
+	lines, edge := []tui.MacLine{{Start: true}}, "running since "+clockWords(run.StartedAt, now)
 	if says := waits.catchingUp(run, now); says != "" {
-		lines = append(lines, tui.MacLine{Text: says}, tui.MacLine{})
+		lines, edge = append(lines, tui.MacLine{Text: says}, tui.MacLine{}), "catching up"
 	}
 	row := func(name, says string) {
 		lines = append(lines, tui.MacLine{Text: fmt.Sprintf("%-17s%s", name, says)})
@@ -129,7 +129,7 @@ func enginePage(got engine.Looked, waits eventsWaiting, log *tui.MacPage, now ti
 			lines = append(lines, tui.MacLine{Text: ownJobName(j.Name) + "   " + ownJobWords(j, now), Dim: j.Unread != ""})
 		}
 	}
-	return &tui.MacPage{Edge: "running since " + clockWords(run.StartedAt, now), Lines: lines, Typed: names.Tool + " " + names.Engine}
+	return &tui.MacPage{Edge: edge, Lines: lines, Typed: names.Tool + " " + names.Engine}
 }
 
 // ownJobName is one of the Engine's own jobs in plain words, "writer acme" as

@@ -6,7 +6,6 @@ package cmd
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
@@ -43,24 +42,31 @@ func (e eventsWaiting) says(now time.Time) string {
 		return "unread: " + e.unread
 	case e.n == 0:
 		return "none"
+	case e.n == 1:
+		return "1, " + e.age(now) + " old"
 	}
-	return strconv.Itoa(e.n) + ", the oldest " + agoWords(now.Sub(e.oldest))
+	return commas(e.n) + ", the oldest " + e.age(now)
+}
+
+// age is how long the oldest has waited, never 0 min.
+func (e eventsWaiting) age(now time.Time) string {
+	if d := now.Sub(e.oldest); d >= time.Minute {
+		return agoWords(d)
+	}
+	return "under 1 min"
 }
 
 // catchingUp is what the page says first while events kept as the Engine was
-// down still wait: how long it was down, how many and since when, and that
-// each is kept. It is "" once they are in, and for an Engine that knows of no
-// time down.
+// down still wait: how many and since when, and that each is kept. It is ""
+// once they are in, and for an Engine that knows of no time down.
 func (e eventsWaiting) catchingUp(run spec.EngineOwnRun, now time.Time) string {
-	if e.unread != "" || e.n == 0 || run.Gap == nil || !e.oldest.Before(run.Gap.To) {
+	switch {
+	case e.unread != "" || e.n == 0 || run.Gap == nil || !e.oldest.Before(run.Gap.To):
 		return ""
+	case e.n == 1:
+		return "Catching up: 1 event waits, " + e.age(now) + " old. It isn't lost: skein keeps it until it's taken in."
 	}
-	are := " events wait"
-	if e.n == 1 {
-		are = " event waits"
-	}
-	return "Catching up after " + agoWords(run.Gap.To.Sub(run.Gap.From)) + " down: " + strconv.Itoa(e.n) + are +
-		", the oldest " + agoWords(now.Sub(e.oldest)) + ". None is lost."
+	return "Catching up: " + commas(e.n) + " events wait, the oldest " + e.age(now) + ". None is lost: skein keeps each until it's taken in."
 }
 
 // logLine is the row that opens the log's page.
@@ -87,6 +93,8 @@ func (s *appSource) engineLog(ctx context.Context) *tui.MacPage {
 		page.Lines = append(page.Lines, tui.MacLine{Text: "unread: " + account.Pathless(err), Dim: true})
 	case len(tail.Lines) == 0:
 		page.Lines = append(page.Lines, tui.MacLine{Text: "It has written nothing yet.", Dim: true})
+	case len(tail.Lines) == 1:
+		page.Edge = "1 line"
 	default:
 		page.Edge = "its last " + plural(len(tail.Lines), "line", "lines")
 	}
