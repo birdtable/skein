@@ -59,10 +59,7 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 	runcost.Started(runcost.Name("tmux", argv[1:]...))
 	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 
-	tree, err := startBrokenAway(proc.Start, proc.Detached{
-		Path: path, Args: argv[1:], Dir: e.Dir(), Env: environLess(e, unset), Output: capture,
-		Breakaway: true, Priority: proc.PriorityReset,
-	})
+	tree, err := startBrokenAway(proc.Start, serverTree(path, argv[1:], e.Dir(), environLess(e, unset), capture))
 	if err != nil {
 		return nil, fmt.Errorf("%q: %w", argv, err)
 	}
@@ -133,6 +130,15 @@ func printed(capture io.ReadSeeker, argv []string, maxOut int) ([]byte, error) {
 		return nil, fmt.Errorf("%q: printed more than %d bytes", argv, maxOut)
 	}
 	return out, nil
+}
+
+// serverTree is how startServer starts the server: Breakaway takes it out of
+// the worker's job, and AllowBreakaway lets a run a session starts with skein
+// job --detach leave the server's in turn, without which every one started
+// from an agent's shell on Windows is refused. skein keeps no hold on the
+// server's tree that a process leaving it could escape.
+func serverTree(path string, args []string, dir string, env []string, out *os.File) proc.Detached {
+	return proc.Detached{Path: path, Args: args, Dir: dir, Env: env, Output: out, Breakaway: true, AllowBreakaway: true, Priority: proc.PriorityReset}
 }
 
 // startBrokenAway starts d through start and keeps it out of the caller's job
