@@ -97,6 +97,7 @@ type fakeEngineUnit struct {
 	job      spec.ServiceJob
 	stateErr error
 	startErr error
+	offErr   error // what Install and Enable return
 	starts   int
 	door     *fakeDoor
 	manager  spec.ServiceManager
@@ -126,14 +127,14 @@ func (f *fakeEngineUnit) UnitHolds(string, []byte) bool { return !f.differs }
 
 func (f *fakeEngineUnit) Install(context.Context, spec.ServiceUnit) error {
 	f.wrote += "install "
-	return nil
+	return f.offErr
 }
 
 func (f *fakeEngineUnit) Manager() spec.ServiceManager { return f.manager }
 
 func (f *fakeEngineUnit) Enable(context.Context, spec.ServiceUnit) error {
 	f.wrote = "enable"
-	return nil
+	return f.offErr
 }
 
 func (f *fakeEngineUnit) Disable(context.Context, string) error {

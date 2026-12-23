@@ -273,8 +273,23 @@ func (h Host) withUnit(ctx context.Context, u spec.ServiceUnit, do act) error {
 	if err := logFolder(u.Log); err != nil {
 		return err
 	}
-	return do(ctx, p, h.runner(u.Label))
+	return switchedOff(do(ctx, p, h.runner(u.Label)))
 }
+
+// switchedOff is err, matching spec.ErrServiceSwitchedOff too where
+// go-proc/service says the unit is on the system's list of switched-off
+// ones. Its words stay go-proc's, which name the command to run.
+func switchedOff(err error) error {
+	if errors.Is(err, gp.ErrOnDisabledList) {
+		return offError{err}
+	}
+	return err
+}
+
+// offError is what switchedOff adds spec's name to.
+type offError struct{ error }
+
+func (e offError) Unwrap() []error { return []error{e.error, spec.ErrServiceSwitchedOff} }
 
 // withLabel does do with the plan that names label alone.
 func (h Host) withLabel(ctx context.Context, label string, do act) error {

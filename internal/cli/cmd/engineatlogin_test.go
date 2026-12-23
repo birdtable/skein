@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -140,5 +141,32 @@ func TestEngineLogsFollowPrintsOnlyWhatIsNew(t *testing.T) {
 		if got := after(c.shown, c.now); !slices.Equal(got, c.want) {
 			t.Errorf("after %v, %v is %q, want %q", c.shown, c.now, got, c.want)
 		}
+	}
+}
+
+// A unit the system holds switched off fails no load, since the Engine runs
+// without its unit, and says what to run; asked to start at login, skein
+// says it did not.
+//
+// What it costs when this fails: a fleet's setup fails over a login unit,
+// or a person is told start at login is on while the system never loads it.
+func TestASwitchedOffUnitIsSaid(t *testing.T) { //nolint:paralleltest // serial: it swaps launchd and con.DryRun()
+	off := fmt.Errorf("run launchctl enable gui/501/dev.skein.engine: %w", spec.ErrServiceSwitchedOff)
+	unit := &fakeEngineUnit{offErr: off, manager: spec.ManagerLaunchd}
+	door := &fakeDoor{err: spec.ErrEngineDown}
+	engineHere(t, door, unit)
+	programHere(t, door, nil)
+	swap(t, &launchdHere, true)
+	dryRun(t, false)
+	d := paths.Dirs{State: t.TempDir(), Config: t.TempDir()}
+	out, code := capture(t, func() int {
+		return loadUnit(t.Context(), d, unit, spec.ServiceUnit{Label: unit.EngineLabel()}, false)
+	})
+	if code != 0 || !strings.Contains(out, "launchctl enable") || !strings.Contains(out, "engine start") {
+		t.Errorf("load: exit %d:\n%s", code, out)
+	}
+	out, code = capture(t, func() int { return engineAtLogin(t.Context(), d, "", true) })
+	if code != ending.Code(ending.Failed) || !strings.Contains(out, "launchctl enable") {
+		t.Errorf("enable: exit %d:\n%s", code, out)
 	}
 }
