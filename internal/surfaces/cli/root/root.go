@@ -588,6 +588,8 @@ func rosterless(c *cobra.Command) bool {
 		return given(flagFleet)
 	case names.Proven:
 		return given("hosted") || given("tier")
+	case names.Agent, names.Agent + " " + names.List:
+		return given(flagAllFleets)
 	}
 	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, "completion")
 }

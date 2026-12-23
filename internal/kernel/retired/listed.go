@@ -8,7 +8,7 @@ import (
 )
 
 // valued are the flags of a noun's list that take the next word.
-var valued = []string{fleetFlag, projectFlag, "--file", "--format"} //nolint:gochecknoglobals // read only
+var valued = []string{fleetFlag, projectFlag, "--file", "--format", "--team"} //nolint:gochecknoglobals // read only
 
 // Listed is words, one command, under each old name of the list it asks for:
 // "skein status --json" for "skein agent --json". It is empty for any other
