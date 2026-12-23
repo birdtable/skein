@@ -124,8 +124,7 @@ const renames = "## Names 0.6 changed"
 
 // oldNames is each line of p that types a command or a flag kernel/retired
 // holds, as "path:line: what to type". A page's own list of the renames is
-// left out, and so is a change note's old name beside today's. SKEIN_PROJECT
-// is in every session of this release, so the program and its docs still say it.
+// left out, and so is a change note's old name beside today's.
 func oldNames(p passage) []string {
 	as := p.path
 	if shipsStrings(p.path) || path.Ext(p.path) == ".svg" {
@@ -145,13 +144,19 @@ func oldNames(p passage) []string {
 			continue
 		}
 		f.Names = slices.DeleteFunc(f.Names, func(n retired.Name) bool {
-			return n.Kind == retired.Env || strings.HasPrefix(p.path, ".changes/") && saysTodays(lines[f.Line-1], n)
+			return stillSaid(n) || strings.HasPrefix(p.path, ".changes/") && saysTodays(lines[f.Line-1], n)
 		})
 		if len(f.Names) > 0 {
 			out = append(out, p.path+":"+strconv.Itoa(p.line+f.Line-1)+": "+f.Says())
 		}
 	}
 	return out
+}
+
+// stillSaid is whether n is the one old name the program and its docs still
+// say: every session of this release carries SKEIN_PROJECT.
+func stillSaid(n retired.Name) bool {
+	return n.Kind == retired.Env && n.Old == "SKEIN_PROJECT"
 }
 
 // saysTodays is whether line types what replaced n, or the line n is refused
@@ -197,6 +202,9 @@ func TestARetiredCommandIsFound(t *testing.T) {
 		if got := strings.Join(oldNames(passage{c.path, 7, c.text}), "|"); got != c.want {
 			t.Errorf("%s %q: %q, want %q", c.path, c.text, got, c.want)
 		}
+	}
+	if next := (retired.Name{Kind: retired.Env, Old: "SKEIN_FILE", New: "SKEIN_ROSTER"}); stillSaid(next) {
+		t.Errorf("%s would pass unsaid: SKEIN_PROJECT alone is still carried", next.Old)
 	}
 }
 
