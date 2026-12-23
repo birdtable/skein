@@ -1,0 +1,24 @@
+ :● skein
+  Fleets  ╎  acme   shop
+╭─ This computer › Engine ─────────────────────────────── running since 09:02 ─╮
+│   Started          by a command                                              │
+│                                                                              │
+│   Its log                                                                    │
+│▌› Restart          agents keep running, their tool calls wait for it         │
+│   Stop             not while agents run: 6 do                                │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  restart   q  quit   ?  help          $ skein engine

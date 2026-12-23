@@ -236,8 +236,15 @@ func (m *Model) open() tea.Cmd {
 		if m.onStop() {
 			return m.openStop()
 		}
+		if m.onPick(pickRestart) {
+			return m.restartEngine()
+		}
+		if to := m.macOpensOn(); to != "" {
+			m.openSub(to)
+			return nil
+		}
 		if on := m.macPageOn(); on != "" {
-			m.macPage, m.macTop = on, 0
+			m.macPage, m.macTop, m.macPick = on, 0, ""
 		} else if on := m.macStartsOn(); on != "" {
 			return m.startToRead(on)
 		}

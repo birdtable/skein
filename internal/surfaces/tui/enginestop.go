@@ -473,7 +473,7 @@ func (m *Model) stopScopes() []keys.Scope {
 // onStop is whether ↵ on the page open opens the stop: a person's app, on the
 // page's Stop row.
 func (m *Model) onStop() bool {
-	return m.hand != nil && m.ctx != nil && m.src != nil && m.engineRow() == 0 && m.pageOn()
+	return m.src != nil && m.onPick(pickStop)
 }
 
 // pageOn is whether the row of the page open that selects is in sight.
