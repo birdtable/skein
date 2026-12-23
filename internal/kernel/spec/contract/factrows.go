@@ -48,15 +48,17 @@ func FactRows(t *testing.T, factory func(*testing.T) spec.FactRows) {
 		{"a sweep that did not see the file leaves it held no more", func(t *testing.T, r spec.FactRows) {
 			t.Helper()
 			putFacts(t, r, []spec.FactNote{factNote(0, factEnd)}, nil)
-			putFacts(t, r, nil, []spec.FactSweep{{Machine: queuedOn, Under: []string{"/srv/acme/.claude"}, At: time.Now().Add(time.Hour)}})
+			putFacts(t, r, nil, []spec.FactSweep{{Machine: queuedOn, Under: []string{factHome}, At: time.Now().Add(time.Hour)}})
 			heldAt(t, r, factRead(), -1)
 		}},
 	})
 }
 
-// The suite's file, where its note ends, and how its parser reads.
+// The suite's file under its config home, which nothing opens, where its
+// note ends, and how its parser reads.
 const (
-	factPath = "/srv/acme/.claude/projects/acme/s.jsonl"
+	factHome = "testdata/acme/.claude"
+	factPath = factHome + "/projects/acme/s.jsonl"
 	factEnd  = 120
 )
 

@@ -63,10 +63,7 @@ internal/adapters/service/plist.go path-sbin 1 - stays: the standard folders a u
 internal/adapters/service/plist.go path-usr 1 - stays: the standard folders a unit's PATH ends with, for a system tool a short PATH leaves out
 internal/adapters/service/retry.go name-launchd 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/adapters/service/retry.go prog-launchctl 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go code-mode 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go code-octal 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go end-plist 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go end-service 3 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
+internal/adapters/service/service.go end-plist 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/adapters/service/service.go prog-launchctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/adapters/service/service.go prog-systemctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
 internal/app/doctor/hostfacts/hostfacts.go path-etc 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
@@ -122,9 +119,6 @@ internal/jobs/tmp.go path-tmp 1 - a platform library gives the temp folders' roo
 internal/kernel/retired/deny.go end-exe 1 - go-proc's proc says which program a file name means
 internal/kernel/retired/listed.go end-exe 1 - go-proc's proc says which program a file name means
 internal/kernel/runcost/runcost.go end-exe 1 - go-proc's proc says which program a file name means
-internal/kernel/spec/contract/factrows.go path-srv 2 - the made-up path moves under testdata
-internal/kernel/spec/contract/projects.go path-srv 4 - the made-up path moves under testdata
-internal/kernel/spec/enginenames.go end-service 1 - go-proc's service takes one name and makes each system's
 internal/kernel/spec/localaddr.go code-share 1 - go-socket's listen.IsPipe takes its place, in v0.9.5
 internal/kernel/spec/service.go name-launchd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/kernel/spec/service.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is

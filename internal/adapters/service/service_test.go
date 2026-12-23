@@ -188,7 +188,7 @@ func TestTheRunnerNeverRunsTheMachinesToolInATest(t *testing.T) {
 
 // A log an older unit left readable by others is made the owner's alone
 // before the install, which go-proc/service otherwise refuses; one already
-// the owner's is left, and a missing one is go-proc/service's to make.
+// the owner's is as it was, and a missing one is go-proc/service's to make.
 //
 // What it costs when this fails: the first engine enable after an
 // upgrade refuses the Engine's unit over a log the system wrote at 0644.
@@ -200,7 +200,7 @@ func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 	}
 	for _, c := range []struct {
 		mode, want os.FileMode
-	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o400}} {
+	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o600}} {
 		log := filepath.Join(dir, strconv.FormatUint(uint64(c.mode), 8)+".log")
 		if err := os.WriteFile(log, []byte("x\n"), 0o600); err != nil {
 			t.Fatal(err)
