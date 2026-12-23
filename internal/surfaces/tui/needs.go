@@ -20,7 +20,8 @@ type Need struct {
 }
 
 // What ↵ does about a need: go into the agent's session, to answer what it
-// asks there or to talk to it, open its screen, or open the Start screen on it.
+// asks there or to talk to it, open the Start screen on it, or open the
+// agent's own screen, where a stalled one is nudged.
 const (
 	VerbAnswer = "answer"
 	VerbTalk   = "talk"

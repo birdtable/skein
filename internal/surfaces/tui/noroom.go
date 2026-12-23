@@ -123,11 +123,14 @@ type step struct {
 
 // lineOf is the command that does verb to name in the fleet on show: what is
 // shown is what is run.
-func (m *Model) lineOf(command, name string) []string {
+func (m *Model) lineOf(command, name string) []string { return m.lineIn(m.fleet, command, name) }
+
+// lineIn is lineOf for an agent of fleet, on show or not.
+func (m *Model) lineIn(fleet, command, name string) []string {
 	line := names.Argv(command, name)
 	// in the fleet's own folder skein names that fleet already
-	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
-		line = append(line, "--fleet", m.fleet)
+	if f, ok := m.world.find(fleet); !ok || !f.Here {
+		line = append(line, "--fleet", fleet)
 	}
 	return line
 }

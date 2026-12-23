@@ -68,16 +68,17 @@ func TestTheAppReadsAnAgentsStanding(t *testing.T) {
 	snap := api.Snapshot{Agents: agents, NeedsYou: []api.NeedsYou{
 		{Agent: "web-1", Kind: "stalled", Headline: "its check job has stalled", What: "No CPU time for 22m."},
 		{Agent: "hub", Kind: "question", Headline: "waits"},
+		{Agent: "web-lead", Kind: "guard at its limit", What: "the cap is full"},
 	}}
 	read := func(i int) tui.AgentRead {
 		var out tui.AgentRead
 		readOf(&out, agents[i], snap)
 		return out
 	}
-	if hub := read(0); hub.Kind != "orchestrator" || hub.Place != "leads every team" || hub.Context == nil || *hub.Context != 76 || hub.Account != "work" || hub.Stalled != "" || !hub.Read {
+	if hub := read(0); hub.Kind != "orchestrator" || hub.Place != "leads every team" || hub.Context == nil || *hub.Context != 76 || hub.Account != "work" || hub.Stalled != "" || hub.Needs != "" || !hub.Read {
 		t.Errorf("hub reads as %+v", hub)
 	}
-	if lead := read(1); lead.Place != "leads 1 agent" || lead.Context != nil || lead.Account != "" {
+	if lead := read(1); lead.Place != "leads 1 agent" || lead.Context != nil || lead.Account != "" || lead.Needs != "the cap is full" {
 		t.Errorf("web-lead reads as %+v", lead)
 	}
 	if one := read(2); one.Place != "reports to web-lead" || one.Stalled != "its check job has stalled. No CPU time for 22m." {

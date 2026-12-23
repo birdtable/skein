@@ -86,36 +86,55 @@ func TestANeedRowWithNoHandShowsTheCommandOnly(t *testing.T) {
 	}
 }
 
-// A stalled agent's row opens its screen, where it can be nudged or paused,
-// and ↵ on any agent's need of Fleets goes straight there, esc back to Fleets.
+// ↵ on a need of Fleets goes straight to its agent's screen, whatever the need
+// is, with the command that shows the agent beside the keys, and esc comes back
+// to it. On an overview a question still goes into the session, and a stalled
+// agent opens its screen, where it is nudged. A need of nobody the fleet
+// declares opens the fleet on it, as it did.
 //
-// What it costs when this fails: a person is taken into a session that hangs,
-// or stops a screen short of the agent they picked.
+// What it costs when this fails: a person who picks the agent that waits on
+// them has to find it again on the next screen.
 func TestANeedOpensItsAgentsScreen(t *testing.T) {
 	t.Parallel()
 	w := threeNeeds()
-	w.Needs = []Need{{Fleet: "shop", Agent: "hub", Reason: "stalled", Verb: VerbOpen}}
-	m := handModel(&enteringHand{}).Opening(&oneAgent{}).Showing(w)
-	uitest.Run(uitest.ModelScreen(m), 100, 24)
-	m.openFleet("shop")
-	m.actOnNeed(w.Needs[0].key())
-	if frame := m.View(); !strings.Contains(frame, "↵  open") {
-		t.Errorf("the key bar does not name open:\n%s", frame)
+	w.Fleets[1].Names, w.Fleets[2].Names = []string{"hub", "builder-2"}, []string{"lead"}
+	for i := range w.Needs {
+		w.Needs[i].Verb = VerbAnswer
+		if w.Needs[i].Agent == "builder-2" {
+			w.Needs[i].Verb = VerbOpen
+		}
 	}
-	pressed(m)
-	if m.Screen() != ScreenAgent {
-		t.Errorf("↵ on a stalled agent is on screen %d, not the agent's", m.Screen())
-	}
-
-	w.Needs[0].Verb = VerbAnswer
-	m = fleetsModel(w).Opening(&oneAgent{}).Acting(&enteringHand{})
+	h := &enteringHand{}
+	m := fleetsModel(w).Reading(t.Context(), nil).Opening(&oneAgent{}).Acting(h)
 	s := uitest.ModelScreen(m)
-	uitest.Run(s, 100, 24, "enter")
-	if m.Screen() != ScreenAgent {
-		t.Errorf("↵ on a need of Fleets is on screen %d, not the agent's", m.Screen())
+	uitest.Run(s, 100, 24, "down")
+	has(t, m.View(), "▌› shop/lead", "$ skein agent show lead --fleet shop")
+	if cmd := pressed(m); m.Screen() != ScreenAgent || m.Fleet() != "shop" || m.one.name != "lead" || cmd == nil || len(h.entered) != 0 {
+		t.Fatalf("↵ on shop/lead's need opens %v on %q of %q", m.Screen(), m.one.name, m.Fleet())
 	}
 	uitest.Run(s, 100, 24, "esc")
-	if m.Screen() != ScreenFleets {
-		t.Errorf("esc from it is on screen %d, not Fleets", m.Screen())
+	if m.Screen() != ScreenFleets || !strings.Contains(m.View(), "▌› shop/lead") {
+		t.Errorf("esc is not back on the need:\n%s", m.View())
+	}
+
+	m.openFleet("acme")
+	m.actOnNeed(w.needsOf("acme")[1].key())
+	has(t, m.View(), "▌› builder-2", "↵  open", "skein agent show builder-2")
+	pressed(m)
+	if m.Screen() != ScreenAgent || m.one.name != "builder-2" || len(h.entered) != 0 {
+		t.Errorf("↵ on a stalled agent opens %v on %q and enters %q", m.Screen(), m.one.name, h.entered)
+	}
+	uitest.Run(s, 100, 24, "esc", "up")
+	has(t, m.View(), "▌› hub", "↵  answer", "skein agent attach hub")
+	pressed(m)
+	if m.Screen() != ScreenFleet || !slices.Equal(h.entered, []string{"acme/hub"}) {
+		t.Errorf("↵ on a question opens %v and enters %q", m.Screen(), h.entered)
+	}
+
+	w.Fleets[2].Names = nil
+	m = fleetsModel(w).Reading(t.Context(), nil).Opening(&oneAgent{}).Acting(h)
+	uitest.Run(uitest.ModelScreen(m), 100, 24, "down", "enter")
+	if m.Screen() != ScreenFleet || m.Fleet() != "shop" {
+		t.Errorf("a need of nobody shop declares opens %v of %q", m.Screen(), m.Fleet())
 	}
 }

@@ -119,6 +119,8 @@ func TestAnAgentsScreenOffersWhatReachesIt(t *testing.T) {
 		{"stalled", hubAt(WaitNone, func(r *AgentRead) { r.Stalled = "its check job has stalled" }), []string{"Nudge it …", "Its log …", "Pause"}, []string{"its check job has stalled", "a note; hub reads it when it next stops"}},
 		{"stalled in a dialog", hubAt(WaitDialog, func(r *AgentRead) { r.Stalled, r.Holds = "its check job has stalled", "a question" }), []string{"Answer in its session"}, nil},
 		{"state unread", hubAt(WaitUnread, func(r *AgentRead) { r.Status = StatusUnread }), []string{"Its log …"}, []string{"unread"}},
+		{"held at a limit", hubAt(WaitUnread, func(r *AgentRead) { r.Status, r.Needs = StatusQueued, "the cap is full" }), []string{"Start it …", "Its log …"}, []string{"the cap is full", "needs you"}},
+		{"refused its stand-down", hubAt(WaitPrompt, func(r *AgentRead) { r.Needs = "it has unsaved work" }), []string{"Reply here …", "Talk to it in its session", "Its log …", "Pause", "Stop"}, []string{"it has unsaved work", "needs you"}},
 		{"down", hubAt(WaitUnread, func(r *AgentRead) { r.Status = StatusDown }), []string{"Start it …", "Its log …"}, []string{"down"}},
 		{"its question unread", hubAt(WaitNone, func(r *AgentRead) { r.QuestionWhy = "the Engine is down" }), []string{"Talk to it in its session", "Its log …", "Stop"}, []string{"Whether it asked you something is unread: the Engine is down"}},
 		{"little read", hubAt(WaitNone, func(r *AgentRead) { r.Up, r.Context, r.Account = nil, nil, "" }), []string{"Talk to it in its session", "Its log …", "Stop"}, []string{"up since unread · its context unread · its account unread"}},

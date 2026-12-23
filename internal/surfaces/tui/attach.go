@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -35,6 +36,31 @@ func (m *Model) needAt() (Need, bool) {
 	return ns[at], true
 }
 
+// needPicked is the need selected on Fleets, false for none.
+func (m *Model) needPicked() (Need, bool) {
+	ps := m.picks()
+	if m.screen != ScreenFleets || m.sel >= len(ps) || ps[m.sel].need < 0 {
+		return Need{}, false
+	}
+	return m.world.Needs[ps[m.sel].need], true
+}
+
+// hasScreen is whether n is an agent's with a screen of its own here: one its
+// fleet declares, where the app can read it.
+func (m *Model) hasScreen(n Need) bool {
+	f, ok := m.world.find(n.Fleet)
+	return ok && m.agentSrc != nil && slices.Contains(f.Names, n.Agent)
+}
+
+// verbOf is n's verb here: an agent with no screen of its own to open is
+// talked to.
+func (m *Model) verbOf(n Need) string {
+	if n.Verb == VerbOpen && !m.hasScreen(n) {
+		return VerbTalk
+	}
+	return n.Verb
+}
+
 // needVerb is what ↵ does on the overview's selected need, "" for nothing: one
 // that goes into a session only where this app can take a person there.
 func (m *Model) needVerb() string {
@@ -42,28 +68,30 @@ func (m *Model) needVerb() string {
 	if !ok {
 		return ""
 	}
-	_, can := m.hand.(Enterer)
-	switch {
-	case n.Verb == VerbOpen && m.agentSrc == nil,
-		!can && (n.Verb == VerbAnswer || n.Verb == VerbTalk):
+	verb := m.verbOf(n)
+	if _, can := m.hand.(Enterer); !can && (verb == VerbAnswer || verb == VerbTalk) {
 		return ""
 	}
-	return n.Verb
+	return verb
 }
 
-// needTyped is the command a person types for the overview's selected need,
-// "" where the need has none of its own.
+// needTyped is the command a person types for the selected need, on the
+// overview or on Fleets, "" where the need has none of its own.
 func (m *Model) needTyped() string {
+	if n, ok := m.needPicked(); ok && m.hasScreen(n) {
+		return asTyped(m.lineIn(n.Fleet, names.Show, n.Agent))
+	}
 	n, ok := m.needAt()
-	if !ok || n.Verb != VerbAnswer && n.Verb != VerbTalk {
+	if !ok {
 		return ""
 	}
-	line := names.Argv(names.Open, n.Agent)
-	// in the fleet's own folder skein names that fleet already
-	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
-		line = append(line, "--fleet", m.fleet)
+	switch m.verbOf(n) {
+	case VerbAnswer, VerbTalk:
+		return asTyped(m.lineIn(n.Fleet, names.Open, n.Agent))
+	case VerbOpen:
+		return asTyped(m.lineIn(n.Fleet, names.Show, n.Agent))
 	}
-	return asTyped(line)
+	return ""
 }
 
 // openNeed is ↵ on a need of the overview.
@@ -75,7 +103,7 @@ func (m *Model) openNeed() tea.Cmd {
 		m.pickNext = n.Agent
 		return cmd
 	case VerbOpen:
-		return m.openAgent(n.Agent)
+		return m.openNeedsAgent(n)
 	case VerbAnswer, VerbTalk:
 		in, ok := m.hand.(Enterer)
 		if !ok {
@@ -87,15 +115,13 @@ func (m *Model) openNeed() tea.Cmd {
 	return nil
 }
 
-// openNeedsAgent is ↵ on a need of Fleets: straight on to its agent's screen,
-// which esc leaves for Fleets. A need of no agent has no verb, and stays on
-// its fleet's overview.
-func (m *Model) openNeedsAgent() tea.Cmd {
-	n, ok := m.needAt()
-	if !ok || n.Verb == "" || m.agentSrc == nil {
-		return nil
+// openNeedsAgent is n's agent on its own screen, which esc leaves for the one
+// that listed n.
+func (m *Model) openNeedsAgent(n Need) tea.Cmd {
+	if m.screen == ScreenFleet {
+		m.leave(m.fleet) // its overview named its warnings
 	}
-	cmd := m.openAgent(n.Agent)
-	m.one.from = ScreenFleets
-	return cmd
+	m.sawRun()
+	m.fleet = n.Fleet
+	return m.openAgent(n.Agent)
 }

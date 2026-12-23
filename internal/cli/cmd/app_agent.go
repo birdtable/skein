@@ -84,10 +84,24 @@ func readOf(out *tui.AgentRead, x api.Agent, snap api.Snapshot) {
 		out.Context = &full
 	}
 	for _, n := range snap.NeedsYou {
-		if n.Agent == x.Name && n.Kind == string(contract.NeedStalled) {
-			out.Stalled = n.Headline + ". " + n.What
+		if n.Agent != x.Name {
+			continue
+		}
+		switch contract.Need(n.Kind) { //nolint:exhaustive // what holds it in a dialog is its state's to say
+		case contract.NeedStalled:
+			out.Stalled = needSays(n)
+		case contract.NeedGuard, contract.NeedStandDown:
+			out.Needs = needSays(n)
 		}
 	}
+}
+
+// needSays is n whole: its headline, then what it says of it.
+func needSays(n api.NeedsYou) string {
+	if n.Headline == "" || n.What == "" || n.Headline == n.What {
+		return cmp.Or(n.Headline, n.What)
+	}
+	return n.Headline + ". " + n.What
 }
 
 // placeOf is who x leads, or whom it reports to where it leads none.

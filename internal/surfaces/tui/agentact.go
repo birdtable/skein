@@ -214,9 +214,7 @@ func (m *Model) enter() tea.Cmd {
 func (m *Model) byHand() string { return "In another terminal, run " + asTyped(m.enterLine()) + "." }
 
 // enterLine is the command that takes a person into the agent on show.
-func (m *Model) enterLine() []string {
-	return m.lineOf(names.Open, m.one.name)
-}
+func (m *Model) enterLine() []string { return m.lineOf(names.Open, m.one.name) }
 
 // agentSaid takes what an agent's screen asked for: the agent as read, its
 // log, or how an act on it ended.
@@ -277,7 +275,7 @@ func (m *Model) agentTyped() string {
 	case row.act == actEnter:
 		return asTyped(m.enterLine())
 	}
-	return asTyped(names.Argv(names.Send, m.one.name))
+	return asTyped(m.lineOf(names.Send, m.one.name))
 }
 
 // agentScopes is the keys an agent's screen takes.

@@ -225,8 +225,9 @@ func (m *Model) move(a keys.Action) {
 	}
 }
 
-// open is ↵: on Fleets the selected row's fleet, on the need itself for a need, or This computer for a need
-// of no fleet; on an overview the screen its selected action opens; on Start it
+// open is ↵: on Fleets the selected row's fleet, for a need its agent's own
+// screen, or its row on the fleet's where it has none, or This computer for a
+// need of no fleet; on an overview the screen its selected action opens; on Start it
 // starts the agent picked, and where a guard holds that, what the row says.
 func (m *Model) open() tea.Cmd {
 	switch m.screen {
@@ -238,13 +239,13 @@ func (m *Model) open() tea.Cmd {
 			m.openNewFleet()
 			return nil
 		}
+		if n, ok := m.needPicked(); ok && m.hasScreen(n) {
+			return m.openNeedsAgent(n)
+		}
 		if f, ok := m.selected(); ok {
-			on, need := m.selKey(), m.picks()[m.sel].need >= 0
+			on := m.selKey()
 			m.openFleet(f.Name)
 			m.actOnNeed(on)
-			if need {
-				return m.openNeedsAgent()
-			}
 		} else if len(m.picks()) > 0 {
 			return m.openMac()
 		}

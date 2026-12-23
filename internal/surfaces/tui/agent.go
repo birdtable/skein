@@ -34,7 +34,8 @@ const (
 // An AgentRead is one agent as its screen reads it. Place is who it leads or
 // reports to. Holds is the dialog it is held at. Question is the question skein
 // kept for a person, still open, Ask the key its answer names, and QuestionWhy
-// why that was not read. Stalled is what of its has stalled. In is the
+// why that was not read. Stalled is what of its has stalled, and Needs what else
+// of it needs a person: a start held at a limit, a stand-down it refused. In is the
 // launcher that holds its session, Back the keys that come back from there,
 // "" where it opens in a window of its own, and NoWay why skein can't take a
 // person in. A part nil or "" was not read.
@@ -47,7 +48,7 @@ type AgentRead struct {
 	Question, Ask            string
 	Asked                    *time.Time
 	QuestionWhy              string
-	Stalled                  string
+	Stalled, Needs           string
 	Up                       *time.Time
 	Context                  *int // how full its context is, in percent
 	Account                  string
@@ -180,32 +181,32 @@ func (m *Model) agentRows() []agentRow {
 		return nil
 	}
 	reads := "a note; " + r.Name + " reads it when it next stops"
-	enter := agentRow{actEnter, "Talk to it in its session", r.way(), "go there"}
+	enter := agentRow{actEnter, "Talk to it in its session", r.way(), VerbTalk}
 	log := agentRow{actLog, "Its log …", "the last 20 lines", "show"}
 	pause := agentRow{actPause, "Pause", "closes it; work and conversation kept", names.Last(names.Park)}
 	switch {
 	case r.Status == StatusUnread:
 		return []agentRow{log}
 	case r.Status != StatusRunning:
-		return []agentRow{{actStart, "Start it …", "shows what it would meet", names.Last(names.Start) + " …"}, log}
+		return []agentRow{{actStart, "Start it …", "shows what it would meet", VerbStart}, log}
 	case r.Wait == WaitDialog:
-		enter.label, enter.verb = "Answer in its session", "answer"
+		enter.label, enter.verb = "Answer in its session", VerbAnswer
 		return []agentRow{enter}
 	case r.Stalled != "":
-		return []agentRow{{actNudge, "Nudge it …", reads, "write"}, log, pause}
+		return []agentRow{{actNudge, "Nudge it …", reads, "nudge"}, log, pause}
 	}
 	var out []agentRow
 	if r.Wait == WaitPrompt || r.Question != "" {
 		out = append(out, agentRow{actReply, "Reply here …", reads, "reply"})
 	}
 	if r.Question != "" {
-		enter.label, enter.verb = "Answer in its session", "answer"
+		enter.label, enter.verb = "Answer in its session", VerbAnswer
 	}
 	out = append(out, enter, log)
 	if r.Wait == WaitPrompt {
 		out = append(out, pause) // a pause never cuts a turn, so it is not offered in one
 	}
-	return append(out, agentRow{actStop, "Stop", "stands it down, clean, pushed", names.Last(names.Stop)})
+	return append(out, agentRow{actStop, "Stop", "closes it once its work is saved", names.Last(names.Stop)})
 }
 
 // way is how a person gets to r's session and back.
@@ -251,7 +252,7 @@ func (m *Model) agentEdge() string {
 		return wordReading
 	case !r.Read:
 		return wordUnread
-	case r.Status == StatusRunning && (r.Wait == WaitDialog || r.Question != "" || r.Stalled != ""):
+	case r.Status == StatusRunning && (r.Wait == WaitDialog || r.Question != "" || r.Stalled != ""), r.Needs != "":
 		return "needs you"
 	}
 	return map[Status]string{StatusRunning: wordRunning, StatusDown: wordDown, StatusQueued: wordQueued, StatusOff: wordOff, StatusHeld: wordOff, StatusUnread: wordUnread}[r.Status]
@@ -330,6 +331,9 @@ func (r AgentRead) words() []string {
 	}
 	if r.Stalled != "" {
 		out = append(out, r.Stalled)
+	}
+	if r.Needs != "" {
+		out = append(out, r.Needs)
 	}
 	if r.Question != "" {
 		out = append(out, "asks: “"+r.Question+"”"+ago(r.Asked))
