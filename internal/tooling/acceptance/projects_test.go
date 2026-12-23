@@ -11,8 +11,8 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// #185. skein projects lists what skein knows and marks a roster that is
-// gone; add and forget change nothing without --apply; doctor names a dead
+// #185. skein fleet list lists what skein knows and marks a roster that is
+// gone; init and remove change nothing without --apply; doctor names a dead
 // project; and a bare skein in no project's folder lists them below its help.
 //
 // What it costs when this fails: a project whose folder was deleted stays in
@@ -25,26 +25,23 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	from := func(args ...string) clitest.Result { return clitest.RunIn(t, away, env, args...) }
-	if r := from("projects"); r.Code != ending.Code(ending.NeedsYou) || !strings.Contains(r.Out(), "skein knows no project yet") {
+	if r := from("fleet", "list"); r.Code != ending.Code(ending.NeedsYou) || !strings.Contains(r.Out(), "skein knows no project yet") {
 		t.Errorf("none: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
-	if r := from("projects", "add", "tidy", roster); !strings.Contains(r.Out(), "would register") {
+	if r := from("fleet", "init", dir); !strings.Contains(r.Out(), "would register") {
 		t.Errorf("dry add: exit %d:\n%s", r.Code, r.Out())
 	}
 	if es := enginetest.Registered(t, env); len(es) != 0 {
 		t.Fatalf("a dry add wrote %+v", es)
 	}
-	if r := from("projects", "add", "other", roster, "--apply"); r.Code == 0 {
-		t.Errorf("a roster registered under a name it does not hold: exit %d:\n%s", r.Code, r.Out())
-	}
-	if r := from("projects", "add", "tidy", roster, "--apply"); r.Code != 0 {
+	if r := from("fleet", "init", dir, "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := from("projects"); r.Code != 0 || !strings.Contains(r.Out(), "tidy") || !strings.Contains(r.Out(), "ok") || !strings.Contains(r.Out(), roster) {
+	if r := from("fleet", "list"); r.Code != 0 || !strings.Contains(r.Out(), "tidy") || !strings.Contains(r.Out(), "ok") || !strings.Contains(r.Out(), roster) {
 		t.Errorf("list: exit %d:\n%s", r.Code, r.Out())
 	}
 
@@ -60,22 +57,22 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if err := os.Remove(roster); err != nil {
 		t.Fatal(err)
 	}
-	if r := from("projects"); !strings.Contains(r.Out(), "missing") || !strings.Contains(r.Out(), "projects forget") {
+	if r := from("fleet", "list"); !strings.Contains(r.Out(), "missing") || !strings.Contains(r.Out(), "fleet remove") {
 		t.Errorf("a missing roster: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := from("doctor"); !strings.Contains(r.Out(), "project tidy is missing") {
 		t.Errorf("doctor does not name the dead project:\n%s", r.Out())
 	}
-	if r := from("projects", "forget", "tidy"); !strings.Contains(r.Out(), "forget tidy") {
+	if r := from("fleet", "remove", "tidy"); !strings.Contains(r.Out(), "forget tidy") {
 		t.Errorf("dry forget: exit %d:\n%s", r.Code, r.Out())
 	}
 	if es := enginetest.Registered(t, env); len(es) != 1 {
 		t.Fatalf("a dry forget wrote %+v", es)
 	}
-	if r := from("projects", "forget", "tidy", "--apply"); r.Code != 0 {
+	if r := from("fleet", "remove", "tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("forget: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := from("projects", "forget", "tidy", "--apply"); r.Code != ending.Code(ending.Usage) {
+	if r := from("fleet", "remove", "tidy", "--apply"); r.Code != ending.Code(ending.Usage) {
 		t.Errorf("forgetting a project twice: exit %d:\n%s", r.Code, r.Out())
 	}
 }

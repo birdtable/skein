@@ -105,12 +105,12 @@ func (r *slowReader) ContextOf(_ []string, q spec.ContextAsk, _ time.Time) spec.
 	return spec.ContextReading{Agent: q.Agent, Context: new(1)}
 }
 
-// statusWaits is how long skein status waits for the Engine's answer
+// statusWaits is how long skein agent waits for the Engine's answer
 // (statusread.EngineDeadline), past which it says the Engine unread.
 const statusWaits = 2 * time.Second
 
 // While a round's read of the contexts is slow, the door still answers the
-// read skein status asks (the fleet's agents) and "are you up", each
+// read skein agent asks (the fleet's agents) and "are you up", each
 // within the time status waits; the slow read answers once its reader
 // does. The Engine's worker asks for the contexts through this same
 // socket, so its round holds no other caller.

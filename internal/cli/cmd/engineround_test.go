@@ -51,7 +51,7 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 	if code != 0 || len(door.sent) != 2 || len(p.starts()) != 1 {
 		t.Fatalf("up: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	for i, command := range []string{lifeLift, names.Up} {
+	for i, command := range []string{lifeLift, names.VerbUp} {
 		if c := door.sent[i]; c.Command != command || c.Caller != "" || c.Fleet != "acme" {
 			t.Errorf("sent %+v, want %s's", c, command)
 		}
@@ -143,7 +143,7 @@ func TestReleaseGoesThroughTheEngineAsItsCaller(t *testing.T) {
 	if len(door.sent) != 2 {
 		t.Fatalf("release: %d Commands sent, want up's and its own\n%s", len(door.sent), out)
 	}
-	if c := door.sent[1]; c.Command != names.Release || c.Caller != "builder" || c.Args["agent"] != "builder" {
+	if c := door.sent[1]; c.Command != names.VerbRelease || c.Caller != "builder" || c.Args["agent"] != "builder" {
 		t.Errorf("sent %+v", c)
 	}
 	if code != 0 {
@@ -176,7 +176,7 @@ func TestSendsWakeGoesThroughTheEngine(t *testing.T) { //nolint:paralleltest // 
 	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
 		t.Fatalf("send: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	if c := door.sent[0]; c.Command != names.Release || c.Args["agent"] != "builder" {
+	if c := door.sent[0]; c.Command != names.VerbRelease || c.Args["agent"] != "builder" {
 		t.Errorf("sent %+v", c)
 	}
 }

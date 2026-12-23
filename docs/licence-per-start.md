@@ -1,6 +1,6 @@
-# A licence per start: which account a project or a command runs on
+# A licence per start: which account a fleet or a command runs on
 
-**A licence is a named account, and a start says which account it runs on. The project sets
+**A licence is a named account, and a start says which account it runs on. The fleet sets
 the default, a command can override it for the starts it makes, and the conversation
 follows. Every layer above the runtime sees a label; only the runtime adapter knows that a
 label is a folder. A move a person pins carries the conversation, and one skein makes on
@@ -10,9 +10,9 @@ its own starts fresh with the brief.**
 
 | ask | state |
 |---|---|
-| a licence per project | built: `account` in `[defaults]`, a kind's file or an agent's file, with the home named in `machine.toml`'s `[accounts] homes`. An account in cswap's rotation can't be pinned, because it has no home of its own (`accounts.Choose`) |
+| a licence per fleet | built: `account` in `[defaults]`, a kind's file or an agent's file, with the home named in `machine.toml`'s `[accounts] homes`. An account in cswap's rotation can't be pinned, because it has no home of its own (`accounts.Choose`) |
 | no felt difference | built as far as it can be: `--settings`, `--plugin-dir` and `--mcp-config` are per agent and outside the home, trust and the mode acceptance are written to the chosen home, and the resume rule reads the home the binding started in. What is left is what skein can't remove, said in the plan |
-| an override on the command | built: `--account` on `start`, `run` and `up` |
+| an override on the command | built: `--account` on `skein agent start`, `skein agent run` and `skein fleet start` |
 
 ## Which licence wins
 
@@ -24,14 +24,14 @@ The first one set decides:
 2. `agents/<name>.toml`, then `kinds/<kind>.toml`, then `[defaults]` in `skein.toml`.
 3. Nothing, or `auto`: whichever account cswap has active.
 
-`skein up --account work` covers that `up`'s starts only, each written to its queued ledger
+`skein fleet start --account work` covers that `skein fleet start`'s starts only, each written to its queued ledger
 line as `--fresh` is. `up --account` with `--watch` is refused, as `--past-limit` is: the
-watch runs in the Engine's worker, which takes no flags. An agent a lead starts later, or an instance from `run`, follows the
+watch runs in the Engine, which takes no flags. An agent a lead starts later, or an instance from `skein agent run`, follows the
 roster, since a lead can't use the flag. A plain start, with no `--account`, keeps an account an earlier command set, until a
-completed `stop` or `remove` makes the roster's the one again (`ClearAccountBy`, which
-rewrites `account_by` to `roster` and never deletes the binding). `park` and the idle sleep
+completed `skein agent stop` or `skein agent remove` makes the roster's the one again (`ClearAccountBy`, which
+rewrites `account_by` to `roster` and never deletes the binding). `skein agent pause` and the idle sleep
 keep it, since the conversation and the worktree stay and the next start resumes them. A
-whole project on a licence for good is a line in the project. An adopted hub runs outside this, since skein never chose its account.
+whole fleet on a licence for good is a line in the fleet. An adopted hub runs outside this, since skein never chose its account.
 
 ![From a pin to a licence](licence-per-start-figures/pin-to-licence.svg)
 
@@ -45,7 +45,7 @@ Black packages decide, outlined ones change, and the rest are not touched.
 |---|---|---|
 | L5 | `surfaces/cli` | parses `--account` and passes the word on |
 | L4 | `app/lifecycle`, `app/observe`, `app/apply` | gathers the roster, the override, the accounts and the binding as values, then acts on the answer |
-| L3 | `domain/roster` | merges agent, kind and project into one pin |
+| L3 | `domain/roster` | merges agent, kind and fleet into one pin |
 | L3 | `domain/reconcile` | applies the override, resolves the label, says resume, move or fresh, with the reason |
 | L3 | `domain/guard` | checks the chosen account (R4), from a `Reading` |
 | L3 | `domain/authority` | refuses `--account` from an agent |
@@ -74,7 +74,7 @@ the start runs on is not the one the binding says wrote the session, Claude woul
 to resume another account's session before the brief reaches it. `account_dialog` decides:
 `fresh`, the default, starts it fresh with its brief; `resume` resumes the conversation past the
 dialog with Claude's own switch, `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` on the resume (Claude
-2.1.339 and later; an older Claude has no such dialog); and `report` resumes into the dialog,
+2.1.339 and later; an older Claude has no such dialog); and `skein fleet report` resumes into the dialog,
 and the agent's lead is told through its inbox as the session opens, naming the agent, its kind
 and both accounts. An agent with no lead has the line on the ledger instead. Both accounts are
 cswap's labels, the binding's from `SKEIN_ACCOUNT` at its start. An unread one is no change:
@@ -88,18 +88,18 @@ unset, and that one is the fresh branch above unless `account_resume` is set. Wh
 it names the binding's own path.
 
 An agent that runs is never moved by `--account`: the plan leaves it and says so, and a park
-then a start moves it (R3). A changed project pin already acts at a clean stand-down, through
+then a start moves it (R3). A changed fleet pin already acts at a clean stand-down, through
 the rollout (`team.go`), and takes the same rule.
 
 ## Past a limit
 
 A start is held while a window is at the reserve, 95% by default, and the only way past is
-`[guards] account = false`, which is off for the whole machine and stays off. `--past-limit` on `start` and `up` lifts that one hold for that command's starts.
+`[guards] account = false`, which is off for the whole machine and stays off. `--past-limit` on `skein agent start` and `skein fleet start` lifts that one hold for that command's starts.
 Usage that can't be read still refuses (R5). It is on
-`start`, `run` and `up`. It is a person's: an agent (`SKEIN_AGENT` set) is refused it with
+`skein agent start`, `skein agent run` and `skein fleet start`. It is a person's: an agent (`SKEIN_AGENT` set) is refused it with
 exit 5. Nothing stores it, so `up --past-limit` covers its first round only, a start held in
-the queue is released with `skein start NAME --past-limit --apply`, and with `--watch` it
-is refused, since the Engine's worker takes no flags. The plan says `past it by --past-limit`, the start's ledger line
+the queue is released with `skein agent start NAME --past-limit --apply`, and with `--watch` it
+is refused, since the Engine takes no flags. The plan says `past it by --past-limit`, the start's ledger line
 carries `past_limit`, and where the flag would change nothing the plan says `--past-limit
 lifted nothing`. Claude still stops at the real limit, so being
 wrong costs a wait, not work. R4's wording changes with it.
@@ -129,7 +129,7 @@ purpose.
 | R8, R10 | fit: only the runtime names the variable and the flag, and both are Claude's own |
 | R4 | changes: a person may lift the limit's hold for one command |
 | `account_resume` | a person's pinned move resumes, skein's own stays fresh unless it is set |
-| `account_dialog` | an account changed inside one home starts fresh with its brief, with `resume` resumes past Claude's dialog by its own switch, or with `report` resumes into Claude's dialog and the lead is told |
+| `account_dialog` | an account changed inside one home starts fresh with its brief, with `resume` resumes past Claude's dialog by its own switch, or with `skein fleet report` resumes into Claude's dialog and the lead is told |
 
 ## Decisions
 

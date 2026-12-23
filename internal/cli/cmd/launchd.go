@@ -104,43 +104,6 @@ func watchRefusal(d paths.Dirs) string {
 		self, installed, from, hostName(), installed)
 }
 
-// DownOptions are down's flags.
-type DownOptions struct{ File string }
-
-// Down takes the project off the Engine's list, whose worker ends at the
-// Engine's next reading of it. It never stops the Engine or touches its unit, with a
-// fleet left or none. It stops no agent: stop --all stands them down.
-func Down(d paths.Dirs, o DownOptions) int {
-	t, code := loadTree(d, o.File)
-	if t == nil {
-		return code
-	}
-	if !launchdHere {
-		return downHere(d, t.Formation.Project)
-	}
-	project := t.Formation.Project
-	ctx := context.Background()
-	list, err := fleets(d)
-	var found engine.Found
-	if err == nil {
-		found, err = engine.Find(ctx, list, project)
-	}
-	if code, refused := downRefused(ctx, project, err, systemdHere); refused {
-		return code
-	}
-	if !found.Handed {
-		return ui.End(ui.Done(project + " is not handed to the Engine"))
-	}
-	con.Change("take %s off the Engine  its watch ends; the agents run on", project)
-	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing taken off", applyLine(names.Expand(names.Tool+" {down} --apply"))))
-	}
-	if _, err := list.Take(ctx, project); err != nil {
-		return ui.Die("could not take %s off the Engine: %v", project, err)
-	}
-	return ui.End(ui.Done(project + "'s watch is down; " + names.Expand(names.Tool+" {up} --apply --watch") + " brings it back"))
-}
-
 // watchWarnings is doctor's word on the roster at file's watch: its fleet
 // not handed to the Engine, or the Engine not loaded or not running, while
 // the roster has agents.
@@ -161,7 +124,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	}
 	project, l := t.Formation.Project, launchd()
 	doc := engine.Doctor{Engine: l.EngineLabel(), Project: project, Folder: filepath.Dir(file), Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: engine.LogsSay(d.State, project), Setup: names.Expand(names.Tool + " {setup} --apply")}
+		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: engine.LogsSay(d.State, project), Setup: names.Expand(names.Tool + " {init} --apply")}
 	list, err := fleets(d)
 	if err == nil {
 		doc.Found, err = engine.Find(ctx, list, project)

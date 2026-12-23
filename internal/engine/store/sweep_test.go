@@ -228,7 +228,7 @@ func TestSweepKeepsDetailWithoutTotals(t *testing.T) {
 // A sweep's lines on the ledger keep its chain whole: the detail is not the
 // chain, and the swept lines chain on after the lines before them.
 //
-// What it costs when this fails: skein verify fails on every database the
+// What it costs when this fails: skein fleet history --check fails on every database the
 // Engine has swept.
 func TestVerifyPassesAfterSweep(t *testing.T) {
 	t.Parallel()

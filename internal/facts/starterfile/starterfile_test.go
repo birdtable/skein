@@ -17,7 +17,7 @@ import (
 // disk by the reader every command uses as the roster it was made for: its
 // project, its cap and its agents, each in its repo.
 //
-// What it costs when this fails: skein init says it wrote a roster, and the
+// What it costs when this fails: skein fleet init says it wrote a roster, and the
 // next command can't read it or starts other agents than it named.
 func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 	t.Parallel()
@@ -62,7 +62,7 @@ func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 
 // A file that is there is refused as there, and keeps every byte.
 //
-// What it costs when this fails: a second skein init writes a starter over
+// What it costs when this fails: a second skein fleet init writes a starter over
 // the roster a person wrote.
 func TestAFileThatIsThereIsNeverWrittenOver(t *testing.T) {
 	t.Parallel()
@@ -111,7 +111,7 @@ func TestWhatIsThereIsToldFromWhatCantBeRead(t *testing.T) {
 // The folder a new fleet goes in, where none is named, is the one the
 // command runs in.
 //
-// What it costs when this fails: skein init writes its files in a folder the
+// What it costs when this fails: skein fleet init writes its files in a folder the
 // person is not in.
 func TestTheFolderIsTheOneTheCommandRunsIn(t *testing.T) { //nolint:paralleltest // moves the process to another folder
 	dir := isolate.TempDir(t)

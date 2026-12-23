@@ -89,6 +89,6 @@ type UsageRows interface { //nolint:iface // port: the store implements it and t
 
 // EngineUsage is the same read through skein-engine's socket: a socket that
 // does not answer is ErrEngineDown.
-type EngineUsage interface { //nolint:iface // port: the engine's client implements it and skein usage calls it, outside this package
+type EngineUsage interface { //nolint:iface // port: the engine's client implements it and skein fleet usage calls it, outside this package
 	Usage(ctx context.Context, q UsageAsk) (FleetUsage, error)
 }

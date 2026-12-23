@@ -104,13 +104,13 @@ func leftOpen(fl *crew) []string {
 func engineStopLine(again bool, o EngineStopOptions) string {
 	switch {
 	case again:
-		return names.Expand(names.Tool + " engine {restart} --apply")
+		return names.Expand(names.Tool + " {restart} --apply")
 	case o.WithAgents:
-		return names.Expand(names.Tool + " engine {stop} --with-agents --apply")
+		return names.Expand(names.Tool + " engine stop --with-agents --apply")
 	case o.Park:
-		return names.Expand(names.Tool + " engine {stop} --park-first --apply")
+		return names.Expand(names.Tool + " engine stop --park-first --apply")
 	}
-	return names.Expand(names.Tool + " engine {stop} --apply")
+	return names.Expand(names.Tool + " engine stop --apply")
 }
 
 // noneParked is what a stop that asked to park first adds where the Engine

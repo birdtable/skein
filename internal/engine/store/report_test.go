@@ -116,7 +116,7 @@ func TestTheReportReadSumsEverySession(t *testing.T) {
 // holds no path names none, and the report says so.
 //
 // What it costs when this fails: every session the intake wrote reads
-// "names no transcript" in skein report --check, and the night can never
+// "names no transcript" in skein fleet report --check, and the night can never
 // be judged.
 func TestTheReportNamesTheTranscriptItsSourceHolds(t *testing.T) {
 	t.Parallel()

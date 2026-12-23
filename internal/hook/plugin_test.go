@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/domain/brief"
+	"github.com/birdtable/skein/internal/kernel/names"
 )
 
 // The plugin's spec, what the runtime's adapter writes the plugin from
@@ -133,20 +134,21 @@ func TestThePluginCarriesTheTeamSkill(t *testing.T) {
 		if len(f) < 2 || f[0] != "skein" {
 			continue
 		}
-		verbs[f[1]] = true
-		if f[1] != "status" && !strings.HasSuffix(cmd, " --apply") {
+		at := names.Typed(f[1:])
+		verbs[at] = true
+		if at != names.Status && !strings.HasSuffix(cmd, " --apply") {
 			t.Errorf("%q changes something and does not end in --apply", cmd)
 		}
 	}
-	for _, v := range []string{"status", "park", "stop", "send", "start"} {
+	for _, v := range []string{names.Status, names.Park, names.Stop, names.Send, names.Start} {
 		if !verbs[v] {
-			t.Errorf("the skill does not say how to %s an agent", v)
+			t.Errorf("the skill does not name skein %s", v)
 		}
 	}
 }
 
 // The dispatch skill ships beside standdown, the same in every project, and
-// names a dispatch's steps in order: the issue, skein send --apply, the run
+// names a dispatch's steps in order: the issue, skein agent send --apply, the run
 // log line. Its commands ask a person about nothing, and it names
 // no project.
 func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
@@ -155,7 +157,7 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 		t.Fatalf("the plugin does not carry the dispatch skill:\n%s", got)
 	}
 	last := -1
-	for _, step := range []string{"gh issue list", "gh issue create", "skein send <agent> <issue url> --apply", "DISPATCH (<your name>)"} {
+	for _, step := range []string{"gh issue list", "gh issue create", "skein agent send <agent> <issue url> --apply", "DISPATCH (<your name>)"} {
 		i := strings.Index(got, step)
 		if i < 0 || i < last {
 			t.Errorf("step %q is missing or out of order", step)

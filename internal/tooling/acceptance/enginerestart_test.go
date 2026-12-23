@@ -27,12 +27,12 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 	t.Parallel()
 	_, env, run := unkeptFleetMachine(t)
 	stop := enginetest.Start(t, isolate.TempDir(t), env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 	pushed(t, folder)
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "SKEIN_ROSTER": rosterOf(t, env, "tidy"), "SKEIN_SEND_WAIT": "0", "CLAUDE_PID": ""}
@@ -44,7 +44,7 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 			defer close(done)
 			bash = clitest.RunStdin(t, folder, agent, ls, "hook", "claude", "PreToolUse", "gate")
 		}()
-		send = clitest.RunIn(t, folder, agent, "send", "builder", "the review is yours", "--apply")
+		send = clitest.RunIn(t, folder, agent, "agent", "send", "builder", "the review is yours", "--apply")
 		<-done
 		return bash, send
 	}

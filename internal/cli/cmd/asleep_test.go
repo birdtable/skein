@@ -275,7 +275,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 //
 // What it costs when this fails: an agent that stood down clean and pushed
 // stays open, "running, idle", holding a seat a queued one waits for,
-// until a second skein stop.
+// until a second skein agent stop.
 func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	p := newAsleepProject(t)
 	dir := p.worktree(t, "builder")
@@ -523,7 +523,7 @@ reports_to = "hub"
 	}
 }
 
-// skein start NAME on a full cap names the agent that makes room, and
+// skein agent start NAME on a full cap names the agent that makes room, and
 // --apply parks it; a dry run parks nothing; a park the launcher refuses is
 // said, and the start stays queued, refused.
 //

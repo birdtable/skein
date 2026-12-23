@@ -15,7 +15,7 @@ import (
 func TestDoctorSaysNoGuardIsMissingWhereTheRuntimeHoldsThemAll(t *testing.T) {
 	t.Parallel()
 	_, _, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	r := run("doctor")

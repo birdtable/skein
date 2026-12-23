@@ -229,7 +229,8 @@ func (s *appSource) diskRow() tui.MacRow {
 	if d.Free == nil {
 		return tui.MacRow{Name: "Disk", Unread: d.Unread}
 	}
-	return tui.MacRow{Name: "Disk", Text: fmt.Sprintf("%.0f GiB free", float64(*d.Free)/(1<<30))}
+	free := fmt.Sprintf("%.0f GiB free", float64(*d.Free)/(1<<30))
+	return tui.MacRow{Name: "Disk", Text: free, Page: s.diskPage(free)}
 }
 
 // slotsRow is the machine's job slots, from their files, in one line, and its
@@ -453,7 +454,7 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 	if f == nil {
 		return tui.MacRow{Name: name, Text: "none: no fleet's agents take one"}
 	}
-	checks, setup := names.Tool+" "+names.Doctor, names.Tool+" "+names.Setup+" --apply"
+	checks, setup := names.Tool+" "+names.Doctor, names.Tool+" "+names.Init+" --apply"
 	lines := []tui.MacLine{
 		{Text: "A settings file Claude reads before any other. It holds for every Claude session on this computer, skein's or not:"},
 		{Text: "· only the hooks in managed settings run"},

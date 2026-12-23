@@ -14,7 +14,7 @@ import (
 // A throwaway starts in a folder of its own, under the project's agents
 // folder, and never in the folder the roster lives in.
 //
-// What it costs when this fails: a reviewer started with skein run works in
+// What it costs when this fails: a reviewer started with skein agent run works in
 // the operator's clone of the roster, beside whatever the operator has open
 // there, and its stop is refused over files it never touched.
 func TestAThrowawayStartsInAFolderOfItsOwn(t *testing.T) {

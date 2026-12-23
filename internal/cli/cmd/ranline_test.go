@@ -7,16 +7,16 @@ import "testing"
 // needs quoting, and nothing typed at all (#207).
 //
 // What it costs when this fails: the suggested line is not runnable as
-// printed, and `skein park --project acme` parks nothing.
+// printed, and `skein agent pause --fleet acme` parks nothing.
 func TestTheSuggestedLinesAreTheCommandAsTyped(t *testing.T) {
 	for _, c := range []struct {
 		args       []string
 		with, bare string
 	}{
-		{nil, "status --project acme", "status"},
-		{[]string{"park", "boss", "--apply"}, "park boss --apply --project acme", "park boss --apply"},
-		{[]string{"send", "boss", "hello there"}, "send boss 'hello there' --project acme", "send boss 'hello there'"},
-		{[]string{"send", "boss", "--", "--odd"}, "send boss --project acme -- --odd", "send boss -- --odd"},
+		{nil, "fleet show --fleet acme", "fleet show"},
+		{[]string{"agent", "pause", "boss", "--apply"}, "agent pause boss --apply --fleet acme", "agent pause boss --apply"},
+		{[]string{"agent", "send", "boss", "hello there"}, "agent send boss 'hello there' --fleet acme", "agent send boss 'hello there'"},
+		{[]string{"agent", "send", "boss", "--", "--odd"}, "agent send boss --fleet acme -- --odd", "agent send boss -- --odd"},
 	} {
 		with, bare := ranLine(c.args, "acme")
 		if with != c.with || bare != c.bare {

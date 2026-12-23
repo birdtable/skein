@@ -44,7 +44,7 @@ func TestRunHandsEachTryToTheWorker(t *testing.T) { //nolint:paralleltest // ser
 	if done, _, handed, err := tryRun(t, started); !done || !handed || err != nil {
 		t.Errorf("a start: done %v, handed %v, %v", done, handed, err)
 	}
-	if c := started.sent[0]; c.Command != names.Run || c.Args["name"] != "builder-2" || c.Args["kind"] != "builder" || c.Args["task"] != "#7" {
+	if c := started.sent[0]; c.Command != names.VerbRun || c.Args["name"] != "builder-2" || c.Args["kind"] != "builder" || c.Args["task"] != "#7" {
 		t.Errorf("sent %+v, want run of builder as builder-2 with its task", c)
 	}
 	held := answer(spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "refused builder-2", Outcome: spec.EngineActionRefused, Reason: "the cap: 4 of 4"}}})

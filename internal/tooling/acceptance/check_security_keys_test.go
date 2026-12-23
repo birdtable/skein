@@ -53,7 +53,7 @@ func TestCheckSecurityKeys(t *testing.T) {
 	}
 }
 
-// checkRoster runs skein check over roster, written to a temp folder, on a
+// checkRoster runs skein fleet check over roster, written to a temp folder, on a
 // machine of its own.
 func checkRoster(t *testing.T, roster string) clitest.Result {
 	t.Helper()
@@ -63,5 +63,5 @@ func checkRoster(t *testing.T, roster string) clitest.Result {
 		t.Fatal(err)
 	}
 	env := map[string]string{"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir()}
-	return clitest.Run(t, env, "check", "--file", p)
+	return clitest.Run(t, env, "fleet", "check", "--file", p)
 }

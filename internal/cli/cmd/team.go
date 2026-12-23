@@ -290,7 +290,7 @@ func (r restarter) restart(ctx context.Context, f *formation.Formation, moves []
 	if len(refused) == 0 {
 		return ""
 	}
-	return strings.Join(refused, "; ") + ". " + names.Expand(names.Tool+" {config} diff <agent>") + " says who runs an old config"
+	return strings.Join(refused, "; ") + ". " + names.Expand(names.Tool+" {diff} <agent>") + " says who runs an old config"
 }
 
 // restartWrites are the writes in a config home each of moves' restarts

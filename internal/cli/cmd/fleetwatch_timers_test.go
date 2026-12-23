@@ -358,7 +358,7 @@ func TestAPlantedMissIsOneInTheEnginesJSON(t *testing.T) { //nolint:paralleltest
 // An agent the audit doubts that leaves the roster before its second look
 // takes its timer with it.
 //
-// What it costs when this fails: skein remove or rename at the wrong minute
+// What it costs when this fails: skein agent remove or rename at the wrong minute
 // has the worker run one round after another for as long as it lives.
 func TestADoubtedAgentThatLeavesTheRosterWakesNoRound(t *testing.T) { //nolint:paralleltest // serial: it swaps the Engine's stream
 	swap(t, &EngineStream, func(string) spec.EngineStream { return plantedStream{} })

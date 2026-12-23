@@ -1,19 +1,17 @@
 package cmd
 
 // restore: a fleet's database, or with --machine the machine's, put back from its newest backup, by
-// skein-engine, which alone has it open. A dry run until --apply (R1),
-// naming the backup, its age and what was written since. Only a person
-// applies it: the lines written since leave the record.
+// skein-engine, which alone has it open. It names the backup, its age and
+// what was written since, and goes on once the backup's name is given (R1).
+// Only a person restores: the lines written since leave the record.
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/ledgercheck"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -25,17 +23,15 @@ var EngineRestores func(state string) spec.EngineRestores //nolint:gochecknoglob
 
 // RestoreOptions are restore's arguments: File is the roster, From the
 // folder of the backups, "" for machine.toml's [backup] to, and Backup the
-// one the plan named, "" for whichever is newest. Machine is the machine's
-// database in place of the fleet's, with no roster read. Asks is data
-// restore's: it asks for the backup's name, which Yes gives in advance,
-// Preview says the plan alone, JSON in its machine-readable form, and Backup
-// may name an older backup.
+// one to restore, "" for the newest. Machine is the machine's database in
+// place of the fleet's, with no roster read. The backup's name is asked for:
+// Yes gives it in advance, Preview says the plan alone, and JSON says it in
+// its machine-readable form.
 type RestoreOptions struct {
 	File    string
 	From    string
 	Backup  string
 	Machine bool
-	Asks    bool
 	Yes     bool
 	Preview bool
 	JSON    bool
@@ -45,14 +41,12 @@ type RestoreOptions struct {
 // "" for the machine's, its name among the backups, and what it is called.
 type restoreTarget struct{ name, database, of string }
 
-// Restore plans the restore of the database from its newest backup, and with
-// --apply has the engine make it, then checks a fleet's ledger chain. The
+// Restore plans the restore of the database from a backup, and once its name
+// is given has the engine make it, then checks a fleet's ledger chain. The
 // machine's database holds no ledger.
 func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
-	if o.Asks || !con.DryRun() {
-		if code := refuseFlagForAgent(ctx, "a restore"); code != 0 {
-			return code
-		}
+	if code := refuseFlagForAgent(ctx, "a restore"); code != 0 {
+		return code
 	}
 	t := restoreTarget{database: machineDatabase, of: "the machine's database"}
 	if !o.Machine {
@@ -69,22 +63,7 @@ func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
 	if EngineBackups == nil || EngineRestores == nil || EngineLedger == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is restored"))
 	}
-	if o.Asks {
-		return dataRestore(ctx, d, t, folder, o)
-	}
-	found, err := ledgercheck.Newest(ctx, EngineBackups(d.State), t.database, t.of, folder, o.Backup)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("%v", err))
-	}
-	sayRestore(t, found, linesSince(ctx, d, t, found))
-	if con.DryRun() {
-		line := names.Expand(names.Tool+" {restore} --apply --from ") + strconv.Quote(folder) + " --backup " + strconv.Quote(found.Path)
-		if o.Machine {
-			line += " --machine"
-		}
-		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(line)))
-	}
-	return restored(ctx, d, t, found.Path)
+	return askedRestore(ctx, d, t, folder, o)
 }
 
 // written is what was written to a database since a backup of it: the

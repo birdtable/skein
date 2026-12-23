@@ -37,7 +37,7 @@ func Init(o InitOptions) int {
 		case initfleet.FailRead:
 			return ui.Die("could not read %s: %v", ui.Name(fail.Path), fail.Cause)
 		case initfleet.FailTeam:
-			return ending.As(ending.Usage, ui.Die("--team %d: a team here is 1 to %d agents, a lead and the rest under it", fail.Team, formation.MaxTeam))
+			return ending.As(ending.Usage, ui.Die("--agents %d: a team here is 1 to %d agents, a lead and the rest under it", fail.Team, formation.MaxTeam))
 		case initfleet.FailCheck:
 			return ending.As(ending.Usage, ui.Die("init writes no skein.toml that fails its own check: %v", fail.Cause))
 		}
@@ -64,9 +64,9 @@ func Init(o InitOptions) int {
 
 // init's flags, as AskInit names the ones it answered.
 const (
-	initProject = "project"
+	initProject = "name"
 	initRepo    = "repo"
-	initTeam    = "team"
+	initTeam    = "agents"
 )
 
 // AskInit is init's wizard, asked through a: at a terminal, the project's name, its

@@ -65,8 +65,7 @@ func TestOneAgentsRunSaysItsResult(t *testing.T) {
 		{names.Park, 5, reasons.CauseRefused, ui.ResultRefused},
 		{names.Send, 0, "", ui.ResultSent},
 		{names.Send, 5, reasons.CauseRefused, ui.ResultRefused},
-		{names.Release, 0, "", ui.ResultSent},
-		{names.Release, 4, reasons.CauseNotReady, ui.ResultRefused},
+		{names.Send, 4, reasons.CauseNotReady, ui.ResultRefused},
 	} {
 		got := resultFor(asking{verb: c.verb}, c.code, c.run)
 		if got != c.want || !slices.Contains(ui.Results(), got) {
@@ -89,16 +88,16 @@ func TestOneAgentsRunSaysItsResult(t *testing.T) {
 // a note it took back was sent.
 func TestARunNamesTheAgentItIsOf(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	for line, want := range map[string]string{
-		"stop hub":                      "hub",
-		"stop hub builder-2":            "",
-		"stop --all":                    "",
-		"park hub":                      "hub",
-		"send hub hello":                "hub",
-		"send hub --body-file brief.md": "hub",
-		"send hub --held":               "",
-		"send hub --withdraw send-1a":   "",
-		"run builder":                   "",
-		"down":                          "",
+		"agent stop hub":                      "hub",
+		"agent stop hub builder-2":            "",
+		"agent pause hub":                     "hub",
+		"agent send hub hello":                "hub",
+		"agent send hub --body-file brief.md": "hub",
+		"agent send hub --held":               "",
+		"agent send hub --held --apply":       "hub",
+		"agent send hub --withdraw send-1a":   "",
+		"agent run builder":                   "",
+		"fleet stop":                          "",
 	} {
 		c, rest, err := newRoot("dev", "").Find(strings.Fields(line))
 		if err != nil {
@@ -187,8 +186,8 @@ func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:parallelt
 // stdout, and fails on that and not on the line skein would have told it of.
 func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for _, line := range []string{
-		"park hub --nope --json", "park --json --nope hub", "park --json", "send hub --json=true", "up --json --nope",
-		"start a b c --json --account", "run --json --apply",
+		"agent pause hub --nope --json", "agent pause --json --nope hub", "agent pause --json", "agent send hub --json=true", "fleet start --json --nope",
+		"agent start a b c --json --account", "agent run --json --apply",
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
 		var d agentDoc
@@ -200,7 +199,7 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 			t.Errorf("%s: exit %d answered %+v\nstderr:\n%s", line, code, d, errOut)
 		}
 	}
-	for _, line := range []string{"park", "park --nope", "send -- --json", "status --json --nope"} {
+	for _, line := range []string{"agent pause", "agent pause --nope", "agent send -- --json", "agent --json --nope"} {
 		if out, _, code := runStreams(t, strings.Fields(line)); code != 2 || out != "" {
 			t.Errorf("%s: exit %d, stdout %q, want usage and nothing on stdout", line, code, out)
 		}
@@ -215,7 +214,7 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 // lines, or the exit code says one thing and the object another.
 func TestAnAgentsVerbAnswersOnStdoutAlone(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for _, apply := range []string{"--apply=true", "--apply=false"} {
-		out, errOut, code := runStreams(t, []string{"park", "hub", apply, "--json", "--file", "no-such-roster.toml"})
+		out, errOut, code := runStreams(t, []string{"agent", "pause", "hub", apply, "--json", "--file", "no-such-roster.toml"})
 		var d agentDoc
 		if err := json.Unmarshal([]byte(out), &d); err != nil {
 			t.Fatalf("stdout is no one object: %v\n%s\nstderr:\n%s", err, out, errOut)

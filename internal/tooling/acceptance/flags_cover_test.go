@@ -15,43 +15,61 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// firstHalfCommands are the commands whose every flag a row names: the ones that
-// change what runs, and the root's own flags beside them, and prune, which deletes, and tui,
-// verify, log, warm and data, which came after the pending list closed and so are owed their rows.
-var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start", "run", "stop", "park", "send", "release", "assign", "open", "prune", "tui", "verify", "log", "warm", "data"} //nolint:gochecknoglobals // a fixed list the tests read
+// firstHalfCommands are the commands whose every flag a row names, each by all that is typed for it:
+// the ones that change what runs, and the root's own flags beside them, and prune, which deletes, and
+// fleet history, log, warm and data, which came after the pending list closed and so are owed their rows.
+var firstHalfCommands = []string{"fleet init", "fleet start", "fleet stop", "fleet history", "agent start", "agent run", "agent stop", "agent pause", "agent send", "agent attach", "assign", "prune", "log", "warm", "data"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).
-var pendingFlagCommands = []string{"status", "ps", "usage", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version", "backup", "restore", "export", "engine"} //nolint:gochecknoglobals // a fixed list the tests read
+var pendingFlagCommands = slices.Clone(pendingAtV06) //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingRowsAllowed are the pending commands that hold rows already
-// (readsFlagRows), and stay pending until every flag of theirs is held: a list that only shrinks.
-// Another pending command that gains a row is told to leave the pending list.
-var pendingRowsAllowed = []string{"check", "config", "hook", "report", "status", "usage", "version"}
+// (readsFlagRows, and doctor's --capacity), and stay pending until every flag of theirs is held: a list
+// that only shrinks. Another pending command that gains a row is told to leave the pending list.
+var pendingRowsAllowed = []string{"agent", "agent show", "agent diff", "doctor", "fleet check", "fleet report", "fleet show", "fleet usage", "hook", "version"} //nolint:gochecknoglobals // a fixed list the tests read
 
-// pendingAtV06 is the pending list as it began: a command may leave it, and none may join.
-var pendingAtV06 = []string{"status", "ps", "usage", "view", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version", "backup", "restore", "export", "engine"} //nolint:gochecknoglobals // a fixed list the tests read
+// pendingAtV06 is the pending list as it began, by the names 0.6 gave: a command may leave it, and none
+// may join. The verbs under a noun are named one by one since then, so log now and job's are in it,
+// whose flags the list by first word never read.
+var pendingAtV06 = []string{ //nolint:gochecknoglobals // a fixed list the tests read
+	"agent", "agent add", "agent brief", "agent diff", "agent import", "agent remove", "agent rename", "agent show",
+	"fleet", "fleet check", "fleet list", "fleet remove", "fleet report", "fleet show", "fleet usage",
+	"team", "team update", "kind", "kind show", "data backup", "data export", "data restore",
+	"engine", "engine disable", "engine enable", "engine logs", "engine restart", "engine start", "engine status", "engine stop",
+	"job", "job history", "job stop", "job wait", "log now", "doctor", "hook", "proven", "version",
+}
 
-// helpCommands are the commands skein --help lists, under COMMANDS and MORE, by name.
+// commandOf is the command args run, by all that is typed for it: a noun and its verb, or one word.
+func commandOf(args []string) string {
+	if len(args) > 1 {
+		if two := args[0] + " " + args[1]; slices.Contains(firstHalfCommands, two) || slices.Contains(pendingAtV06, two) {
+			return two
+		}
+	}
+	return args[0]
+}
+
+// helpCommands are the commands skein's help lists: those of skein --help, under COMMANDS and MORE,
+// and the verbs each of them lists in its own.
 func helpCommands(t *testing.T) []string {
 	t.Helper()
-	r := clitest.Run(t, nil, "--help")
-	if r.Code != 0 {
-		t.Fatalf("skein --help: exit %d:\n%s", r.Code, r.Out())
+	listed := func(args ...string) []string {
+		r := clitest.Run(t, nil, append(args, "--help")...)
+		if r.Code != 0 {
+			t.Fatalf("skein %v --help: exit %d:\n%s", args, r.Code, r.Out())
+		}
+		var out []string
+		for _, c := range subcommands(r.Stdout) {
+			out = append(out, c[0])
+		}
+		return out
 	}
 	var out []string
-	in := false
-	for _, line := range strings.Split(r.Stdout, "\n") {
-		switch strings.TrimSpace(line) {
-		case "COMMANDS", "MORE":
-			in = true
-			continue
-		case "FLAGS", "USAGE":
-			in = false
-			continue
-		}
-		if f := strings.Fields(line); in && len(f) > 0 && strings.HasPrefix(line, "    ") {
-			out = append(out, f[0])
+	for _, noun := range listed() {
+		out = append(out, noun)
+		for _, verb := range listed(noun) {
+			out = append(out, noun+" "+verb)
 		}
 	}
 	slices.Sort(out)
@@ -60,7 +78,7 @@ func helpCommands(t *testing.T) []string {
 
 // The pending list names exactly the second-half commands: every command skein's help
 // lists is a first-half one, owed a row for each flag, or on the pending list, and none is both;
-// ps, status's alias, is pending with it; and the list only shrinks from the one it began as, so a
+// and the list only shrinks from the one it began as, so a
 // first-half command, or a new one, cannot join it.
 //
 // What it costs when this fails: a new command ships with flags no row holds and nothing says so,
@@ -75,19 +93,19 @@ func TestThePendingListIsTheSecondHalf(t *testing.T) {
 			t.Errorf("%s joined the pending list, which only shrinks: give its flags rows", c)
 		}
 	}
-	for _, c := range helpCommands(t) {
+	listed := helpCommands(t)
+	if len(listed) < 40 {
+		t.Fatalf("skein's help lists %d commands, so this proves little: %v", len(listed), listed)
+	}
+	for _, c := range listed {
 		if !slices.Contains(firstHalfCommands, c) && !slices.Contains(pendingFlagCommands, c) {
 			t.Errorf("skein %s is in skein --help, and is neither a first-half command nor pending: give its flags rows", c)
 		}
 	}
 	for _, c := range firstHalfCommands {
-		if r := clitest.Run(t, nil, c, "--help"); r.Code != 0 {
+		if r := clitest.Run(t, nil, append(strings.Fields(c), "--help")...); r.Code != 0 {
 			t.Errorf("skein %s --help: exit %d, and it is a first-half command", c, r.Code)
 		}
-	}
-	ps, status := clitest.Run(t, nil, "ps", "--help"), clitest.Run(t, nil, "status", "--help")
-	if ps.Code != 0 || ps.Stdout != status.Stdout {
-		t.Errorf("ps is pending as status's alias, and skein ps --help is not status's: exit %d:\n%s", ps.Code, ps.Out())
 	}
 }
 
@@ -99,7 +117,7 @@ func allFlagRows() []flagRow {
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are
 // held once, for the root, not owed again by each command.
-var rootFlags = []string{"--file", "--project", "--fleet", "--dry-run", "--quiet", "--plain", "--no-color", "--no-input", "--debug", "--version"} //nolint:gochecknoglobals // a fixed list the tests read
+var rootFlags = []string{"--file", "--fleet", "--dry-run", "--quiet", "--plain", "--no-color", "--no-input", "--debug", "--version"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // heldBy names, for a first-half command's flag no flagRow names, the test that holds it: an
 // ordinary test whose body runs the command with the flag, or a helper of its rows that a Test
@@ -107,31 +125,30 @@ var rootFlags = []string{"--file", "--project", "--fleet", "--dry-run", "--quiet
 // helper finds the Test that calls it, so an entry cannot claim a test that does not run the flag.
 // "" is the root.
 var heldBy = map[string]map[string]string{
-	"": {"--file": "TestTheRosterIsChosenInTheOrderTheCodeSays", "--project": "TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69"},
-	"start": {
+	"": {"--file": "TestTheRosterIsChosenInTheOrderTheCodeSays", "--fleet": "TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69"},
+	"agent start": {
 		"--account": "TestAccountFlagPutsAStartOnThatHome", "--apply": "TestAStartIsListedWithItsHomeThenStartedByApply",
 		"--branch": "TestStartRefusesWhatItCannotDoWithTheCodeThatSaysSo", "--fresh": "TestFreshStartsANewSessionThoughAConversationExists",
 		"--json": "TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt", "--past-limit": "TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo",
 	},
-	"run": {
+	"agent run": {
 		"--account": "TestAnAgentMayNotGivePastLimitOrAccount", "--apply": "TestRunStartsAnInstanceOfAKindToldItsTask",
 		"--past-limit": "TestAnAgentMayNotGivePastLimitOrAccount", "--wait": "TestRunWithNoRoomIsRefusedAtOnceOrExpires",
 	},
-	"park":    {"--apply": "TestASupersetFleetStartsAndStops"},
-	"release": {"--apply": "TestANoteSentToASleepingAgentWakesIt"},
-	"down":    {"--apply": "TestDownAppliedLeavesTheEngineAndStopsNoAgent"},
-	"stop":    {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
-	"prune":   {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply", "--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply", "--yes": "TestPruneDeletesAnOrphanOnlyOnApply"},
-	"data":    {"--json": "TestABackupIsRestoredByTheCommands"},
-	"warm":    {"--apply": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply", "--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
-	"send":    {"--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
+	"agent pause": {"--apply": "TestASupersetFleetStartsAndStops"},
+	"fleet stop":  {"--apply": "stopAllLeavesFirst", "--wait": "stopAllLeavesFirst"},
+	"agent stop":  {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
+	"prune":       {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply", "--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply", "--yes": "TestPruneDeletesAnOrphanOnlyOnApply"},
+	"data":        {"--json": "TestABackupIsRestoredByTheCommands"},
+	"warm":        {"--apply": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply", "--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
+	"agent send":  {"--held": "TestANoteSentToASleepingAgentWakesIt", "--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
 }
 
 // knownUnheld are the first-half flags no row and no test holds, each with why. The list
 // only shrinks: knownUnheldMax is how long it may be.
 var knownUnheld = map[string]string{
-	"run --branch": "run refuses it, and no row holds the refusal",
-	"init --pin":   "no row or test runs init with --pin",
+	"agent run --branch": "run refuses it, and no row holds the refusal",
+	"fleet init --pin":   "no row or test runs init with --pin",
 }
 
 const knownUnheldMax = 2
@@ -207,7 +224,7 @@ func unheldFlags(t *testing.T, rows []flagRow, held map[string]map[string]string
 	inRows := map[string]bool{}
 	for _, r := range rows {
 		for _, f := range r.flags {
-			inRows[r.args[0]+" "+f] = true
+			inRows[commandOf(r.args)+" "+f] = true
 			if slices.Contains(rootFlags, f) {
 				inRows[" "+f] = true
 			}
@@ -224,7 +241,7 @@ func unheldFlags(t *testing.T, rows []flagRow, held map[string]map[string]string
 				wrong = append(wrong, fmt.Sprintf("heldBy names %s for %s %s, a helper no Test function calls", test, cmd, flag))
 			case !slices.Contains(body, flag) && !slices.Contains(body, strings.TrimPrefix(flag, "--")):
 				wrong = append(wrong, fmt.Sprintf("heldBy names %s for %s %s, and its body never names %s", test, cmd, flag, flag))
-			case cmd != "" && !slices.Contains(body, cmd):
+			case slices.ContainsFunc(strings.Fields(cmd), func(w string) bool { return !slices.Contains(body, w) }):
 				wrong = append(wrong, fmt.Sprintf("heldBy names %s for %s %s, and its body never runs %s", test, cmd, flag, cmd))
 			}
 		}
@@ -240,14 +257,15 @@ func unheldFlags(t *testing.T, rows []flagRow, held map[string]map[string]string
 		}
 	}
 	for _, c := range firstHalfCommands {
-		for _, f := range helpFlags(t, c) {
+		for _, f := range helpFlags(t, strings.Fields(c)...) {
 			if !slices.Contains(rootFlags, f) && !isHeld(c, f) {
 				unheld = append(unheld, c+" "+f)
 			}
 		}
 	}
 	for k := range known {
-		cmd, flag, _ := strings.Cut(k, " ")
+		at := strings.LastIndex(k, " ")
+		cmd, flag := k[:at], k[at+1:]
 		if inRows[cmd+" "+flag] || held[cmd][flag] != "" {
 			wrong = append(wrong, fmt.Sprintf("knownUnheld names %s, and it is held now: take it off the list", k))
 		}
@@ -263,7 +281,7 @@ func unheldFlags(t *testing.T, rows []flagRow, held map[string]map[string]string
 // shrinks. And a pending command that gains a row is told to leave the pending list.
 //
 // What it costs when this fails: a flag a refactor moves keeps its help line and loses what it
-// did, and nothing reds, as up --watch-binary and send --body-file were held only by their help.
+// did, and nothing reds, as fleet start --watch-binary and agent send --body-file were held only by their help.
 func TestEveryFirstHalfFlagIsHeld(t *testing.T) {
 	t.Parallel()
 	unheld, wrong := unheldFlags(t, allFlagRows(), heldBy, knownUnheld)
@@ -277,8 +295,8 @@ func TestEveryFirstHalfFlagIsHeld(t *testing.T) {
 		t.Errorf("knownUnheld holds %d, and it may hold at most %d: it only shrinks", len(knownUnheld), knownUnheldMax)
 	}
 	for _, r := range allFlagRows() {
-		if slices.Contains(pendingFlagCommands, r.args[0]) && !slices.Contains(pendingRowsAllowed, r.args[0]) {
-			t.Errorf("%s has a row (%q) and is on the pending list: take it off, and give each of its flags a row", r.args[0], r.name)
+		if c := commandOf(r.args); slices.Contains(pendingFlagCommands, c) && !slices.Contains(pendingRowsAllowed, c) {
+			t.Errorf("%s has a row (%q) and is on the pending list: take it off, and give each of its flags a row", c, r.name)
 		}
 	}
 }

@@ -29,7 +29,7 @@ func TestLookSaysTheProcessesAndWhoAsksTheDoor(t *testing.T) {
 			{Role: spec.ProcessLoop, PID: 100, Fleet: "acme"},
 		},
 		Routes: []spec.EngineRoute{
-			{Route: "POST /usage", Asker: "skein status", Calls: 40, CallsMinute: 12, MeanMS: 3.14, MaxMS: 40, P50MS: 2, P99MS: 38.5},
+			{Route: "POST /usage", Asker: "skein agent", Calls: 40, CallsMinute: 12, MeanMS: 3.14, MaxMS: 40, P50MS: 2, P99MS: 38.5},
 			{Route: "POST /usage", Asker: "skein hook claude", Calls: 2, CallsMinute: 0, MeanMS: 1, MaxMS: 2, P50MS: 1, P99MS: 2},
 		}}
 	got, err := Look(t.Context(), looks{run: run}, func() time.Time { return now })
@@ -43,7 +43,7 @@ func TestLookSaysTheProcessesAndWhoAsksTheDoor(t *testing.T) {
 		"  child skein        pid 300    footprint unread · RSS unread\n",
 		"    unread: footprint: not permitted",
 		"  loop acme          in the Engine, its memory in the Engine's\n",
-		"Door calls\n  POST /usage                  skein status               12 a minute (40 in all) · mean 3.1 ms, median 2.0 ms, p99 38.5 ms, longest 40.0 ms",
+		"Door calls\n  POST /usage                  skein agent                12 a minute (40 in all) · mean 3.1 ms, median 2.0 ms, p99 38.5 ms, longest 40.0 ms",
 		"  POST /usage                  skein hook claude          0 a minute (2 in all) · mean 1.0 ms, median 1.0 ms, p99 2.0 ms, longest 2.0 ms",
 	} {
 		if !strings.Contains(said, w) {

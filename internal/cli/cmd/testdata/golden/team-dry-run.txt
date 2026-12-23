@@ -6,4 +6,4 @@
 warning: 2 agents and cap 1 in skein.toml: the rest wait their turn, or raise the cap with --cap 2
 
   needs you  dry run, nothing written
-    skein team core --apply
+    skein team update core --apply

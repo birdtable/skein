@@ -41,7 +41,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := declared(fl, o.Name); code != 0 {
 		return code
 	}
-	if code := mayAct(ctx, fl, names.Park, o.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.VerbPark, o.Name); code != 0 {
 		return code
 	}
 	parent, within := ctx, o.within()

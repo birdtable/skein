@@ -47,12 +47,12 @@ func TestAFleetStopAsksOnceAndClosesThroughTheWorker(t *testing.T) { //nolint:pa
 	if code != 0 || len(clean.sent) != 2 || !strings.Contains(out, "1 stood down clean, 0 refused, 1 not running") {
 		t.Fatalf("a clean fleet stop: exit %d, %d sent\n%s", code, len(clean.sent), out)
 	}
-	if ask, cl := clean.sent[0], clean.sent[1]; ask.Command != names.Stop || ask.Args[argAgents] != "builder,hub" || ask.Args["by"] != names.Stop+" --all" ||
+	if ask, cl := clean.sent[0], clean.sent[1]; ask.Command != names.VerbStop || ask.Args[argAgents] != "builder,hub" || ask.Args["by"] != names.VerbStop+" --all" ||
 		cl.Args[argStep] != stepClose || cl.Args["agent"] != "hub" || cl.Args["asked"] != asked {
 		t.Errorf("sent the ask %+v and the close %+v", ask.Args, cl.Args)
 	}
 	out, code = stop(door(func() (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }))
-	if code != 4 || !strings.Contains(out, "the Engine took its close and has not said it is done") || !strings.Contains(out, "skein stop --all --apply") {
+	if code != 4 || !strings.Contains(out, "the Engine took its close and has not said it is done") || !strings.Contains(out, "skein fleet stop --apply") {
 		t.Errorf("an unanswered close: exit %d, want 4 with the line to type\n%s", code, out)
 	}
 	out, code = stop(door(func() (spec.EngineApplied, bool) {
@@ -90,8 +90,8 @@ func TestTheWorkersFleetAskSaysEachAgent(t *testing.T) { //nolint:paralleltest /
 	p.session(t, map[string]string{"hub": "idle"})
 	var got spec.EngineApplied
 	capture(t, func() int {
-		got = doCommand(context.Background(), p.file, spec.EngineCommand{Fleet: "acme", Command: names.Stop,
-			Args: map[string]string{argStep: stepAsk, argAgents: "builder,hub", "by": names.Stop + " --all"}})
+		got = doCommand(context.Background(), p.file, spec.EngineCommand{Fleet: "acme", Command: names.VerbStop,
+			Args: map[string]string{argStep: stepAsk, argAgents: "builder,hub", "by": names.VerbStop + " --all"}})
 		return 0
 	})
 	reasons := map[string]string{}

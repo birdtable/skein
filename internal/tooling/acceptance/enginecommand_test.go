@@ -56,13 +56,13 @@ func TestEngineStopIsACommandTheRunningEngineApplies(t *testing.T) {
 func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
@@ -83,7 +83,7 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
 		t.Fatalf("the worker's round started no session for builder:\n%s", c)
 	}
-	r := run("park", "builder", "--apply")
+	r := run("agent", "pause", "builder", "--apply")
 	if r.Code != 0 || !strings.Contains(r.Out(), "the Engine's worker applied it") || strings.Contains(r.Out(), "itself") {
 		t.Fatalf("park builder --apply: exit %d, want the Engine's worker to park it:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}

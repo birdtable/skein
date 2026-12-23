@@ -139,11 +139,11 @@ func commandDoor(ctx context.Context, fl *crew) spec.EngineDoor {
 // commandRuns is each command the worker takes, run from its Command's
 // args against the roster at file.
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
-	names.Start: startFromArgs,
-	names.Release: func(ctx context.Context, file string, args map[string]string) int {
+	names.VerbStart: startFromArgs,
+	names.VerbRelease: func(ctx context.Context, file string, args map[string]string) int {
 		return releaseIn(ctx, ReleaseOptions{File: file, Name: args[argAgent]})
 	},
-	names.Up: func(ctx context.Context, file string, args map[string]string) int {
+	names.VerbUp: func(ctx context.Context, file string, args map[string]string) int {
 		d, code := readFolders(ctx)
 		if code != 0 {
 			return code
@@ -151,7 +151,7 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
 		return upIn(ctx, d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
-	names.Run: runFromArgs, names.Park: parkFromArgs, logNowCommand: logNowFromArgs, names.Stop: stopFromArgs, lifeLift: liftFromArgs,
+	names.VerbRun: runFromArgs, names.VerbPark: parkFromArgs, logNowCommand: logNowFromArgs, names.VerbStop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
 		return lifeRun(ctx, lifeStandDown, file, args)
 	},

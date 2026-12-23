@@ -229,7 +229,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	defer cancel()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
 	engine, client := engineUp(ctx, t, engineProgram, dir, env)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
@@ -237,7 +237,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	for i := 2; i <= silentAgents; i++ {
 		name := fmt.Sprintf("builder-%d", i)
 		pushed(t, filepath.Join(agents, name))
-		if r := run("add", name, "--kind", "builder", "--apply"); r.Code != 0 {
+		if r := run("agent", "add", name, "--kind", "builder", "--apply"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 	}
@@ -247,10 +247,10 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
 		t.Fatalf("the roster init wrote, its cap not raised (%v):\n%s", err, b)
 	}
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("started %d", silentAgents)) {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("started %d", silentAgents)) {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {

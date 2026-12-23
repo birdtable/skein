@@ -58,7 +58,7 @@ func probes(d paths.Dirs) func(fleet string) ([]spec.Probe, error) {
 	}
 }
 
-// wakes is a probe's wake: `skein release` for the agent, as a person runs
+// wakes is a probe's wake: `skein agent send --held` for the agent, as a person runs
 // it, so the start it makes is inside every guard on a start. It runs with
 // the fleet's environment and without fleetVar: it is not the fleet's
 // worker, and hands what it applies to the Engine as any command does.
@@ -66,6 +66,6 @@ func wakes(program string, environ []string) func(context.Context, spec.EngineFl
 	return func(ctx context.Context, f spec.EngineFleet, agent string) error {
 		env := engine.WorkerEnv(environ, spec.Fleet{Name: f.Name, File: f.File, Env: f.Env}, fleetVar)
 		env = slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, fleetVar+"=") })
-		return worker.Command(ctx, program, filepath.Dir(f.File), []string{names.Release, agent, "--file", f.File, "--apply"}, env)
+		return worker.Command(ctx, program, filepath.Dir(f.File), names.Argv(names.Send, agent, "--held", "--file", f.File, "--apply"), env)
 	}
 }

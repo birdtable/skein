@@ -61,7 +61,7 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 	}
 	golden(t, "plan-two-agents.txt", scrub(out, stateRoot(t)...))
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "would write") || !strings.Contains(out, "skein up --apply") {
+	if code != 0 || !strings.Contains(out, "would start      hub") || !strings.Contains(out, "would write") || !strings.Contains(out, "skein fleet start --apply") {
 		t.Fatalf("up: exit %d\n%s", code, out)
 	}
 	if s := p.starts(); len(s) != 0 {
@@ -158,7 +158,7 @@ b = { kind = "builder", repo = "me/acme" }
 		says string
 	}{
 		{StartOptions{File: p.file, Name: "nobody"}, ending.Code(ending.Usage), "declares no agent called nobody"},
-		{StartOptions{File: p.file, Name: "builder"}, ending.Code(ending.Usage), "builder is a kind: skein run builder"},
+		{StartOptions{File: p.file, Name: "builder"}, ending.Code(ending.Usage), "builder is a kind: skein agent run builder"},
 		{StartOptions{File: p.file, Name: "a", Branch: "x"}, ending.Code(ending.Failed), "waits for skein to make worktrees"},
 	} {
 		if out, code := capture(t, func() int { return Start(c.o) }); code != c.code || !strings.Contains(out, c.says) {
@@ -404,8 +404,8 @@ builder = { kind = "builder", repo = "me/acme" }
 // running when refused.
 func holdSaid(t *testing.T, out, name string, down bool) {
 	t.Helper()
-	isDown := strings.Contains(out, "held "+name+" down: a running watch leaves it down until skein up --apply\n")
-	isUp := strings.Contains(out, name+" is not closed, and is held: once it ends, a running watch leaves it down until skein up --apply")
+	isDown := strings.Contains(out, "held "+name+" down: a running watch leaves it down until skein fleet start --apply\n")
+	isUp := strings.Contains(out, name+" is not closed, and is held: once it ends, a running watch leaves it down until skein fleet start --apply")
 	if isDown != down || isUp == down {
 		t.Errorf("%s's hold, down %v:\n%s", name, down, out)
 	}
@@ -448,7 +448,7 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	// B-330: the hold is said per outcome: hub down, builder still running
-	if !strings.Contains(out, "held hub down: a running watch leaves it down until skein up --apply\n") ||
+	if !strings.Contains(out, "held hub down: a running watch leaves it down until skein fleet start --apply\n") ||
 		!strings.Contains(out, "builder is not closed, and is held: once it ends") || strings.Contains(out, "held builder, hub") {
 		t.Errorf("the holds:\n%s", out)
 	}
@@ -897,7 +897,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Errorf("a dead pane's stop: exit %d\n%s", code, out)
 	}
 	// G-200: the stop holds it down until up --apply releases it
-	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein stop at") {
+	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein agent stop at") {
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
 	held := holdsOf(envDirs(t), "acme")
@@ -1130,7 +1130,7 @@ func TestAnAgentInBypassKeepsSkeinsGuards(t *testing.T) {
 // filled), so the ledger alone reads it stopped unexpectedly. While the
 // process its binding names runs, up leaves it and says why; once that
 // process has ended, up still leaves it, since it belongs to whoever
-// adopted it, and only skein start hub starts it again.
+// adopted it, and only skein agent start hub starts it again.
 //
 // What it costs when this fails: the watch resumes the operator's live hub
 // conversation in a second process.
@@ -1173,7 +1173,7 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 	}
 	out, _ := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub", JSON: true}) })
 	if !strings.Contains(out, `"reason": "adopted, not running; fresh: its session `) {
-		t.Errorf("skein start hub does not start it:\n%s", out)
+		t.Errorf("skein agent start hub does not start it:\n%s", out)
 	}
 }
 
@@ -1454,7 +1454,7 @@ func TestStopTakesSeveralNamesAndChecksEachOnItsOwn(t *testing.T) {
 	}
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Names: []string{"hub", "builder"}}) })
-	if code != 0 || !strings.Contains(out, "skein stop hub builder --apply") {
+	if code != 0 || !strings.Contains(out, "skein agent stop hub builder --apply") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	dryRun(t, false)

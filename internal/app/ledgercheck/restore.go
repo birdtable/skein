@@ -15,7 +15,7 @@ import (
 // name, or of that path, whether or not it is the newest. Newest answers for
 // no name.
 func Named(ctx context.Context, engine spec.EngineBackups, database, of, folder, named string) (spec.DatabaseBackup, error) {
-	last, err := Newest(ctx, engine, database, of, folder, "")
+	last, err := Newest(ctx, engine, database, of, folder)
 	if err != nil || named == "" || named == last.Path || named == filepath.Base(last.Path) {
 		return last, err
 	}
@@ -28,10 +28,9 @@ func Named(ctx context.Context, engine spec.EngineBackups, database, of, folder,
 	return spec.DatabaseBackup{Database: database, Path: path, Taken: taken}, nil
 }
 
-// Newest is the backup a restore is made from: database's newest in folder,
-// which must be named where named is not "". of is what the database is
+// Newest is database's newest backup in folder. of is what the database is
 // called, as the error says it.
-func Newest(ctx context.Context, engine spec.EngineBackups, database, of, folder, named string) (spec.DatabaseBackup, error) {
+func Newest(ctx context.Context, engine spec.EngineBackups, database, of, folder string) (spec.DatabaseBackup, error) {
 	var none spec.DatabaseBackup
 	last, err := engine.Last(ctx, folder)
 	if errors.Is(err, spec.ErrEngineDown) {
@@ -48,8 +47,6 @@ func Newest(ctx context.Context, engine spec.EngineBackups, database, of, folder
 		return none, fmt.Errorf("the backups of %s could not be read: %s", of, last[i].Error)
 	case last[i].Path == "":
 		return none, fmt.Errorf("no backup of %s is in %s", of, folder)
-	case named != "" && named != last[i].Path:
-		return none, fmt.Errorf("%s is not the newest backup of %s any more: read the plan again", named, of)
 	}
 	return last[i], nil
 }

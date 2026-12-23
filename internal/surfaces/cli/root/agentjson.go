@@ -20,10 +20,10 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// agentVerbs are the commands that act on agents, whose --json answers what
+// agentVerbs are the commands that act on agents, by path, whose --json answers what
 // came of each.
 func agentVerbs() []string {
-	return []string{names.Up, names.Start, names.Run, names.Stop, names.Down, names.Park, names.Send, names.Release}
+	return []string{names.Up, names.Start, names.Run, names.Stop, names.Down, names.Park, names.Send}
 }
 
 // An asking is a run that answers once it ends (on), an agent's verb with
@@ -41,8 +41,8 @@ var answering asking //nolint:gochecknoglobals // one run's, as ui.Ended is
 // wireAgentJSON gives each agent's verb under root its --json, where it has
 // none, and the answer of a run with it.
 func wireAgentJSON(root *cobra.Command) {
-	for _, c := range root.Commands() {
-		if slices.Contains(agentVerbs(), c.Name()) && c.RunE != nil {
+	for _, verb := range agentVerbs() {
+		if c, _, err := root.Find(names.Argv(verb)); err == nil && c.RunE != nil {
 			agentJSON(c)
 		}
 	}
@@ -67,7 +67,7 @@ func agentJSON(c *cobra.Command) {
 		}
 		// the command's own --json is its plan's, a dry run's: off for the apply
 		_ = c.Flags().Set("json", "false") //nolint:errcheck // a bool flag takes "false"
-		answering = asking{on: true, dry: dry, verb: c.Name(), named: namedBy(c, args)}
+		answering = asking{on: true, dry: dry, verb: pathOf(c), named: namedBy(c, args)}
 		var err error
 		_, errOut := cmd.Console().Passthrough()
 		cmd.Console().Capture(errOut, func() { err = run(c, args) })
@@ -99,19 +99,17 @@ func misread(root *cobra.Command, args []string) asking {
 	if !slices.Contains(rest, dashJSON) && !slices.Contains(rest, dashJSON+"=true") {
 		return asking{}
 	}
-	return asking{on: true, verb: c.Name(), lines: !slices.Contains(agentVerbs(), c.Name())}
+	return asking{on: true, verb: pathOf(c), lines: !slices.Contains(agentVerbs(), pathOf(c))}
 }
 
 // namedBy is the one agent c's run with args is of, and "" for none: run
-// names a kind, and a send that lists or takes back notes sends nothing.
+// names a kind, and a send that takes back notes sends nothing.
 func namedBy(c *cobra.Command, args []string) string {
-	if len(args) != 1 && c.Name() != names.Send || c.Name() == names.Run {
+	if len(args) == 0 || len(args) > 1 && pathOf(c) != names.Send || pathOf(c) == names.Run {
 		return ""
 	}
-	for _, f := range []string{"held", "withdraw"} {
-		if c.Flags().Changed(f) {
-			return ""
-		}
+	if c.Flags().Changed("withdraw") || c.Flags().Changed("held") && !c.Flags().Changed("apply") {
+		return ""
 	}
 	return args[0]
 }
@@ -175,7 +173,7 @@ func resultFor(a asking, code int, run reasons.Token) string {
 		if ok {
 			return ui.ResultParked
 		}
-	case names.Send, names.Release:
+	case names.Send:
 		if ok {
 			return ui.ResultSent
 		}

@@ -314,7 +314,7 @@ func (g *given) HoldNote(ctx context.Context, n spec.HeldNote) error {
 // fleet's database first, so its hold waits as long as an Engine write
 // may; a hook's waits rowsWait, inside its budget (R9).
 //
-// What it costs when this fails: skein send on a loaded machine says it
+// What it costs when this fails: skein agent send on a loaded machine says it
 // could not post to the inbox while the Engine is up and committing, or a
 // hook outlives its budget waiting on one.
 func TestACommandsNoteWaitsAsLongAsAnEngineWriteAndAHooksDoesNot(t *testing.T) {

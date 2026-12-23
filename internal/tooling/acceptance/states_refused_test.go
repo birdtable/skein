@@ -39,7 +39,7 @@ func TestPhasesTableIsRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		env := map[string]string{"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir()}
-		return clitest.Run(t, env, "check", "--file", file), file
+		return clitest.Run(t, env, "fleet", "check", "--file", file), file
 	}
 	for _, c := range []struct {
 		name, roster, says string

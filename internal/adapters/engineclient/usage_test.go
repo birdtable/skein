@@ -16,7 +16,7 @@ import (
 // windows with it, and the rows come back; a fleet it does not own is
 // ErrEngineNotOwned.
 //
-// What it costs when this fails: skein usage sums another window than the
+// What it costs when this fails: skein fleet usage sums another window than the
 // roster sets, or reads a fleet that is not the engine's as one that spent
 // nothing.
 func TestTheClientReadsAFleetsUsage(t *testing.T) {

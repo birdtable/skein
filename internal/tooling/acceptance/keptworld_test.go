@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -30,23 +31,24 @@ import (
 func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	t.Parallel()
 	run, _, kept := keptFleet(t)
-	r := run("send", "agent07", "the tests are green")
+	r := run("agent", "send", "agent07", "the tests are green")
 	if !strings.Contains(r.Out(), "what runs, as the Engine's worker read it") {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
 	}
 	fromKept := withoutAge(r.Out())
-	r = run("status")
+	r = run("fleet", "show")
 	if strings.Contains(r.Out(), "scratch and tmp: not read") || !strings.Contains(r.Out(), "weighed") {
 		t.Errorf("status did not say the agents' folders as the Engine weighed them:\n%s", r.Out())
 	}
 	if !strings.Contains(firstLine(r.Stdout), "the fleet, as the Engine read it") {
 		t.Errorf("status did not say first that it answered from the Engine's reading:\n%s", r.Out())
 	}
-	if r := run("status", "--json"); !strings.Contains(r.Stdout, `"reading": {`) || strings.Contains(r.Stdout, "as the Engine read it") {
+	if r := run("fleet", "show", "--json"); !strings.Contains(r.Stdout, `"reading": {`) || strings.Contains(r.Stdout, "as the Engine read it") {
 		t.Errorf("status --json carries no reading it answered from, or says its line among the JSON: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("down", "--apply"); r.Code != 0 {
-		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
+	// no hook answers the stand-down, so an agent that runs is left running
+	if r := run("fleet", "stop", "--apply", "--wait", "1s"); r.Code != 0 && r.Code != ending.Code(ending.Refused) {
+		t.Fatalf("fleet stop --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	// with no worker the reading ages: past spec.ReadingStaleAfter status
@@ -54,7 +56,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	each := time.NewTicker(time.Second)
 	defer each.Stop()
 	for end := time.Now().Add(30 * time.Second); ; <-each.C {
-		r := run("status")
+		r := run("fleet", "show")
 		if strings.Contains(firstLine(r.Stdout), "old, past 15s: read live") {
 			break
 		}
@@ -65,13 +67,13 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	// past the 2 minutes the Engine's agent rows can vouch for a world
 	// (loop.KeptStill), however long the case took to get here
 	stale(t, kept, 3*time.Minute)
-	if r := run("send", "agent07", "the tests are green"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
+	if r := run("agent", "send", "agent07", "the tests are green"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
 		t.Errorf("a send with the world kept 3 minutes ago planned\n%s\nwant it read live:\n%s", r.Out(), fromKept)
 	}
 	if err := os.Remove(kept); err != nil {
 		t.Fatal(err)
 	}
-	r = run("send", "agent07", "the tests are green")
+	r = run("agent", "send", "agent07", "the tests are green")
 	if strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
 		t.Errorf("a send with no world kept planned\n%s\nwant it read live and planned as from the kept world:\n%s", r.Out(), fromKept)
 	}
@@ -124,7 +126,7 @@ func firstLine(s string) string {
 func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]string, string) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -153,7 +155,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 		}
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	cache := filepath.Join(env["XDG_CACHE_HOME"], "skein", "tidy") // skein's cache folder, the case's own

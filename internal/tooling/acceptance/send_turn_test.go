@@ -16,7 +16,7 @@ import (
 // Both end 0, and neither names a second command.
 //
 // What it costs when this fails: a note sent while a round or another send
-// holds the turn is left queued, and someone runs skein release by hand,
+// holds the turn is left queued, and someone runs skein agent send by --held hand,
 // or nobody does and the agent never reads it.
 func TestASendUnderAHeldTurnWaitsAndDelivers(t *testing.T) {
 	t.Parallel()
@@ -27,7 +27,7 @@ func TestASendUnderAHeldTurnWaitsAndDelivers(t *testing.T) {
 	var wg sync.WaitGroup
 	got := make([]clitest.Result, 2)
 	for i, text := range []string{"the first", "the second"} {
-		wg.Go(func() { got[i] = run("send", "builder", text, "--apply") }) // whichever reads first holds the turn
+		wg.Go(func() { got[i] = run("agent", "send", "builder", text, "--apply") }) // whichever reads first holds the turn
 	}
 	wg.Wait()
 	for i, r := range got {

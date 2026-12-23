@@ -5,4 +5,4 @@
   left as they are, for a person to delete when nothing needs them: kinds/lead.toml, which no agent is of now
 
   needs you  dry run, nothing written
-    skein remove lead --apply
+    skein agent remove lead --apply

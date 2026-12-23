@@ -80,11 +80,11 @@ func says(t *testing.T, what, out string, wants ...string) {
 //
 // What it costs when this fails: a command that is not built exits 0 and looks as if it did something (R1).
 func TestACommandNotBuiltRefuses(t *testing.T) {
-	out, code := capture(t, func() int { return NotBuilt("start") })
+	out, code := capture(t, func() int { return NotBuilt("agent start") })
 	if code != 1 {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "start", out, "refused", "skein start is not built")
+	says(t, "start", out, "refused", "skein agent start is not built")
 }
 
 // init is a dry run until --apply (R1), writes a starter that passes its own
@@ -97,7 +97,7 @@ func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Init(o) })
-	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "skein init --apply")
+	says(t, "init", out, "would write", "skein.toml", filepath.FromSlash("docs/runs/2026-10-21.md"), "skein fleet init --apply")
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}

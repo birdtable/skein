@@ -114,7 +114,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 		t.Errorf("Find with no list = %+v, %v", found, err)
 	}
 
-	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Folder: "/srv/acme", Up: "skein up --apply --watch",
+	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Folder: "/srv/acme", Up: "skein fleet start --apply --watch",
 		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein-engine", From: "PATH"}
 	for _, c := range []struct {
 		job  spec.ServiceJob
@@ -134,14 +134,14 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /tmp/candidate/skein-engine, not /usr/local/bin/skein-engine beside the installed skein") {
 		t.Errorf("another skein: %q", w)
 	}
-	d.Program, d.Skein, d.Setup = "/usr/local/bin/skein", "/usr/local/bin/skein", "skein setup --apply"
+	d.Program, d.Skein, d.Setup = "/usr/local/bin/skein", "/usr/local/bin/skein", "skein fleet init --apply"
 	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /usr/local/bin/skein, the installed skein, as engine run did") ||
-		!strings.HasSuffix(w[len(w)-1], "skein setup --apply moves it to /usr/local/bin/skein-engine") {
+		!strings.HasSuffix(w[len(w)-1], "skein fleet init --apply moves it to /usr/local/bin/skein-engine") {
 		t.Errorf("the unit of engine run: %q", w)
 	}
 	d.Program = "/tmp/candidate/skein-engine"
 	d.Handed = false
-	if w := d.Warnings(); w[len(w)-1] != "the Engine isn't keeping acme: nothing restarts its agents or brings them back after a reboot. In /srv/acme, run: skein up --apply --watch" {
+	if w := d.Warnings(); w[len(w)-1] != "the Engine isn't keeping acme: nothing restarts its agents or brings them back after a reboot. In /srv/acme, run: skein fleet start --apply --watch" {
 		t.Errorf("not handed: %q", w)
 	}
 }

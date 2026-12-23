@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -77,7 +78,11 @@ func unknownCommand(c *cobra.Command, args []string) error {
 		return nil
 	}
 	msg := fmt.Sprintf("unknown command %q for %q", args[0], c.CommandPath())
-	if s := closeTo(c, args[0]); len(s) > 0 {
+	s := closeTo(c, args[0])
+	if len(s) == 0 && !c.HasParent() {
+		s = elsewhere(c, args[0])
+	}
+	if len(s) > 0 {
 		msg += ". Did you mean " + strings.Join(s, " or ") + "?"
 	}
 	return errors.New(msg)
@@ -100,6 +105,33 @@ func closeTo(c *cobra.Command, typed string) []string {
 			return s.Name() == name && slices.ContainsFunc(s.SuggestFor, func(own string) bool { return strings.EqualFold(own, typed) })
 		})
 	})
+}
+
+// elsewhere is what typed may stand for where root has no command near it: a
+// noun's verb typed without its noun, and today's form of an old name typed
+// wrong.
+func elsewhere(root *cobra.Command, typed string) []string {
+	if typed == "" {
+		return nil
+	}
+	near := func(name string) bool {
+		return name == strings.ToLower(typed) || nearest.Name(strings.ToLower(typed), []string{name}) != ""
+	}
+	var out []string
+	for _, noun := range root.Commands() {
+		for _, verb := range noun.Commands() {
+			if noun.IsAvailableCommand() && verb.IsAvailableCommand() && (near(verb.Name()) || slices.Contains(verb.SuggestFor, strings.ToLower(typed))) {
+				out = append(out, pathOf(verb))
+			}
+		}
+	}
+	for _, r := range retired.All() {
+		if r.Kind == retired.Command && r.New != "" && near(r.Old) {
+			out = append(out, r.New)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // terminal is what the process's streams can do, read once a run: a test
@@ -197,7 +229,7 @@ func Execute(stamped, commit string) int {
 // then, and naming SIGTERM would take syscall, which no folder imports.
 func keepInterrupt() { signal.Reset() }
 
-// wantsBanner is the hello: a run with no command, help, init and setup draw
+// wantsBanner is the hello: a run with no command, help and fleet init draw
 // the banner (version draws its own). Every other command's answer comes
 // first: one that keeps running (view, run --wait, tui, wait)
 // opens with its own line (runningLine, in internal/cli/cmd), an everyday
@@ -211,7 +243,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 		return true
 	}
 	c, rest, err := tree.Find(args)
-	if err != nil || c.Parent() != tree || (c.Name() != names.Init && c.Name() != names.Setup) {
+	if err != nil || pathOf(c) != names.Init {
 		return false
 	}
 	for _, a := range rest {
@@ -302,8 +334,8 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
-  skein {status} --tree   every agent and its state
-  skein {up} --apply      start what is missing or crashed
+  skein {status}                 every agent and its state
+  skein {up} --apply   start what is missing or crashed
 
 `) + exitLine(),
 		SilenceUsage:  true,
@@ -324,7 +356,7 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 		// this folder's fleet is the roster named or the one here: never
 		// the only one registered, which is not this folder's
 		here := ""
-		if rosterFile == rosterAsk.File || c.Flags().Changed("project") || c.Flags().Changed(flagFleet) {
+		if rosterFile == rosterAsk.File || c.Flags().Changed(flagFleet) {
 			here = rosterFile
 		}
 		return exitErr(cmd.App(here))
@@ -337,28 +369,28 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 		return next.Execute()
 	}
 	// Before any command reads or writes: the hook is the runtime's, and
-	// answers root itself (cmd.Hook). hook floor is a person's, and reads the
-	// roster --file names as every other command does.
+	// answers root itself (cmd.Hook).
 	root.PersistentPreRunE = func(c *cobra.Command, args []string) error {
 		keepInterrupt()
-		for p := c; p != nil; p = p.Parent() {
-			if p.Parent() == root && p.Name() == names.Hook && c.Name() != names.Floor {
-				if is(c, flagDryRun) {
-					return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")
-				}
-				return nil
+		if isUnder(c, names.Hook) {
+			if is(c, flagDryRun) {
+				return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")
 			}
+			return nil
 		}
 		if code := cmd.RefuseRoot(); code != 0 {
 			return exitErr(code)
 		}
+		if err := refuseFlags(c); err != nil {
+			return err
+		}
 		if err := checkGlobals(c, args); err != nil {
 			return err
 		}
-		if c == root && !cmd.CanAsk() && !c.Flags().Changed("project") && !c.Flags().Changed(flagFleet) {
+		if c == root && !cmd.CanAsk() && !c.Flags().Changed(flagFleet) {
 			// bare skein off a terminal prints its help and reads no
 			// roster: no "project x, the only one registered" a script
-			// could take for an answer. A --fleet or --project named is
+			// could take for an answer. A --fleet named is
 			// still looked up, so one skein doesn't know is refused.
 			return nil
 		}
@@ -507,7 +539,7 @@ func applyArgs(c *cobra.Command, args []string) []string {
 			return
 		}
 		switch v := f.Value.String(); {
-		case f.Value.Type() == "bool" && v == "true":
+		case f.Value.Type() == "bool" && v == given:
 			words = append(words, "--"+f.Name)
 		case f.Value.Type() == "bool":
 			words = append(words, "--"+f.Name+"="+v)
@@ -531,18 +563,18 @@ var (
 	picked    bool
 )
 
-// resolveRoster sets rosterFile for c, by ResolveRoster's order. A command
-// whose own --project means something else (init, view) leaves it to --file.
+// resolveRoster sets rosterFile for c, by ResolveRoster's order.
 func resolveRoster(c *cobra.Command) error {
-	project, err := fleetNamed(c)
-	if err != nil {
-		return err
-	}
 	file, err := c.Flags().GetString("file")
 	if err != nil || file == "" {
-		file = "skein.toml"
+		file = rosterName
 	}
-	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project, Spare: rosterless(c)}
+	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: fleetNamed(c), Spare: rosterless(c)}
+	if !rosterAsk.FileSet && rosterAsk.Project == "" && !rosterAsk.Spare && personsProject() {
+		if n, ok := retired.Find(retired.Env, "SKEIN_PROJECT"); ok {
+			return refuseName(n, pathOf(c), asksJSON(c))
+		}
+	}
 	picked = false
 	d, _ := cmd.FoldersOrUnread() // unread, so is the registry, and ResolveRoster says what that stops
 	if waitsForRestart(c) {
@@ -564,7 +596,7 @@ func resolveRoster(c *cobra.Command) error {
 // them is what brings it back.
 func waitsForRestart(c *cobra.Command) bool {
 	_, writes := c.Annotations[annotationApplyUsage]
-	return writes && c.Parent().Name() != names.Engine
+	return writes && !isUnder(c, names.Engine)
 }
 
 // rosterless is whether c runs on no roster, so a registry that can't be
@@ -575,21 +607,17 @@ func rosterless(c *cobra.Command) bool {
 		return true // the help, or the app, which opens on every fleet
 	}
 	given := func(flag string) bool { f := c.Flags().Lookup(flag); return f != nil && f.Changed }
-	top := c
-	for top.Parent() != c.Root() {
-		top = top.Parent()
-	}
-	switch top.Name() {
-	case names.Engine, names.Init, names.Projects, names.Job, names.Forge, names.Confine, names.Export, names.Backup, names.TUI, names.Version, "help", "completion":
+	switch path := pathOf(c); path {
+	case names.Init, names.Forget, names.Fleet, names.Fleets, names.Forge, names.Confine, names.Backup, names.Data, names.Version, "help", "completion":
 		return true
 	case names.Restore:
-		return given("machine")
-	case names.Data:
-		return c.Name() == names.Data || c.Name() == names.Backup || given("machine") || given(flagFleet) || given("project")
+		return given("machine") || given(flagFleet)
+	case names.Export:
+		return given(flagFleet)
 	case names.Proven:
 		return given("hosted") || given("tier")
 	}
-	return false
+	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, "completion")
 }
 
 // file is the roster every command shares: --file, --fleet and the rest of
@@ -609,7 +637,7 @@ func file(*cobra.Command) string {
 		}
 	}
 	if rosterFile == "" {
-		return "skein.toml"
+		return rosterName
 	}
 	return rosterFile
 }

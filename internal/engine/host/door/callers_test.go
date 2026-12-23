@@ -24,12 +24,12 @@ func TestTheDoorKnowsWhoCalls(t *testing.T) {
 		asker, mark, path string
 		counts            bool
 	}{
-		{"skein status", "", FleetsPath, true},
+		{"skein agent", "", FleetsPath, true},
 		{"", "", FleetsPath, true},
 		{spec.EngineProgram, "its own", FleetsPath, false},
 		{spec.EngineProgram, "", FleetsPath, true},
 		{spec.EngineProgram, "another's", FleetsPath, true},
-		{"skein status", "", UpPath, false},
+		{"skein agent", "", UpPath, false},
 	} {
 		calls := newCallers(func() time.Time { return at })
 		calls.own = func(h http.Header) bool { return h.Get(spec.EngineOwnHeader) == "its own" }
@@ -70,8 +70,8 @@ func TestAHeldDoorKeepsCallsWaiting(t *testing.T) {
 		asker, method string
 		holds         bool
 	}{
-		{"skein send", http.MethodPost, false},
-		{"skein status", http.MethodGet, false},
+		{"skein agent send", http.MethodPost, false},
+		{"skein agent", http.MethodGet, false},
 		{spec.EngineProgram, http.MethodPost, false},
 		{spec.EngineProgram, http.MethodGet, true},
 	} {
@@ -83,7 +83,7 @@ func TestAHeldDoorKeepsCallsWaiting(t *testing.T) {
 		})
 	}
 	calls := newCallers(func() time.Time { return at })
-	call(calls, "skein send", http.MethodPost, func() {})
+	call(calls, "skein agent send", http.MethodPost, func() {})
 	if calls.hold() {
 		t.Error("held though a call ended since the last look")
 	}
@@ -93,7 +93,7 @@ func TestAHeldDoorKeepsCallsWaiting(t *testing.T) {
 			t.Fatal("not held with no call open")
 		}
 		ran, code := false, make(chan int, 1)
-		go func() { code <- call(calls, "skein send", http.MethodPost, func() { ran = true }) }()
+		go func() { code <- call(calls, "skein agent send", http.MethodPost, func() { ran = true }) }()
 		select {
 		case <-code:
 			t.Fatal("a call was answered while the door was held")

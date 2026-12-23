@@ -52,17 +52,17 @@ func TestAdoptionStep1(t *testing.T) {
 	t.Parallel()
 	_, env, run := fleetMachine(t)
 	sent := edgesSent(t, env)
-	if r := run("init", "--project", "tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder"))
 	pushed(t, filepath.Join(agents, "scout"))
 	var outs []string
-	for _, args := range [][]string{{"setup", "--apply"}, {"up", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "init", "--apply"}, {"fleet", "start", "--apply"}} {
 		r := run(args...)
 		outs = append(outs, r.Out())
 		if r.Code != 0 {

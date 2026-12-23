@@ -59,7 +59,7 @@ func anchorsOf(rows ...spec.AnchorRow) func(string) spec.EngineAnchors {
 	return func(string) spec.EngineAnchors { return &anchorDoor{rows: rows} }
 }
 
-// skein verify lists each anchor and gap under its chain, and ends failed
+// skein fleet history --check lists each anchor and gap under its chain, and ends failed
 // where the chain no longer holds a line it was anchored at.
 //
 // What it costs when this fails: a chain rewritten since it was anchored
@@ -106,7 +106,7 @@ func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // seri
 	}
 }
 
-// skein verify says each machine's chain whole with its head and ends 0,
+// skein fleet history --check says each machine's chain whole with its head and ends 0,
 // names the line that breaks one and ends failed, and ends not ready, in
 // words, when the Engine is not there.
 //

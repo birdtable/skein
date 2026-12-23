@@ -265,7 +265,7 @@ func TestASlowStatusIsTriedAgainAndSaysItWasSlow(t *testing.T) {
 // A linked worktree moves with its branch and its work, and a folder that
 // is not a worktree is an error.
 //
-// What it costs when this fails: skein rename leaves an agent's worktree
+// What it costs when this fails: skein agent rename leaves an agent's worktree
 // under the name it gave up, or loses what was in it.
 func TestAWorktreeMovesWithItsBranch(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {

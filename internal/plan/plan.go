@@ -349,7 +349,7 @@ const (
 
 // AdoptedDown is what plan and status say of an adopted agent that does not
 // run: its person ended it, or it ended, and it is theirs.
-const AdoptedDown = "adopted, not running: left to whoever adopted it; skein start starts it"
+const AdoptedDown = "adopted, not running: left to whoever adopted it; skein agent start starts it"
 
 // A World is everything Make reads.
 type World struct {
@@ -875,14 +875,14 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case o.Dead && o.Closed && (a.Asleep || a.OnDemand):
 		// Closed once, and the launcher still lists it: a second close
 		// ends nothing and writes a line every round (#417).
-		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left down until skein start"
+		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left down until skein agent start"
 	case o.Dead && a.Asleep:
 		// It stood down and its process ended: the pane goes, and it sleeps.
 		act.Do, act.Reason = Sleep, "asleep, and "+LeavesDown
 	case o.Dead && a.OnDemand:
 		// Only skein start starts it, so a round never does, however it
 		// ended: /exit or a kill.
-		act.Do, act.Reason = Sleep, "on-demand, and "+LeavesDown+"; skein start starts it"
+		act.Do, act.Reason = Sleep, "on-demand, and "+LeavesDown+"; skein agent start starts it"
 		if w.BootUnread != "" {
 			act.Reason += "; boot time unread, so a crash is not told from an exit: " + w.BootUnread
 		}
@@ -905,7 +905,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case a.OnDemand && a.Parked:
 		act.Do, act.Reason = Leave, ParkedNote
 	case a.OnDemand:
-		act.Do, act.Reason = Leave, "on-demand: skein start starts it, or a note sent to it"
+		act.Do, act.Reason = Leave, "on-demand: skein agent start starts it, or a note sent to it"
 	case a.Parked:
 		// Its conversation and its worktree were both kept for this: the
 		// rule resumes it unless a fresh reason holds.
@@ -962,7 +962,7 @@ func (w World) bound(act Action, a Agent, o Observed, now time.Time) (bounded Ac
 	}
 	if n >= w.Sweep.Max {
 		act.Do, act.Then, act.Bounded, act.Since = Leave, "", true, &last
-		act.Reason = fmt.Sprintf("%s %d starts in %s, the last at %s; skein start starts it", RestartHeld, n, w.Sweep.Window, last.UTC().Format("15:04Z"))
+		act.Reason = fmt.Sprintf("%s %d starts in %s, the last at %s; skein agent start starts it", RestartHeld, n, w.Sweep.Window, last.UTC().Format("15:04Z"))
 		return act, time.Time{}
 	}
 	if n < 2 {

@@ -92,7 +92,7 @@ func sshOrigin(t *testing.T, hits *atomic.Int32) string {
 func plantedFetch(t *testing.T, key, origin string, hits *atomic.Int32) {
 	t.Helper()
 	_, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	mark := filepath.Join(t.TempDir(), "ran")
@@ -130,7 +130,7 @@ func plantedFetch(t *testing.T, key, origin string, hits *atomic.Int32) {
 	before := hits.Load()
 
 	maps.Copy(env, planted)
-	r := run("plan")
+	r := run("fleet", "start", "-n")
 	if b, _ := os.ReadFile(mark); len(b) != 0 {
 		t.Errorf("skein's fetch ran the %s its environment named:\n%s\n%s", key, b, r.Out())
 	}

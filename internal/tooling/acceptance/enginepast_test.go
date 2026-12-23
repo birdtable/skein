@@ -42,8 +42,8 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 		not  []string
 	}{
 		{[]string{"help"}, []string{"Engine started", "isn't running", "does not answer", "unread"}}, // help lists skein engine, so it may name it
-		{[]string{"status"}, []string{"Engine", "skein-engine", "unread"}},
-		{[]string{"status", "--json"}, []string{"Engine", "skein-engine", "unread"}},
+		{[]string{"fleet", "show"}, []string{"Engine", "skein-engine", "unread"}},
+		{[]string{"fleet", "show", "--json"}, []string{"Engine", "skein-engine", "unread"}},
 	} {
 		r, name := run(c.line...), strings.Join(c.line, " ")
 		if r.Code != 0 {
@@ -74,7 +74,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 	if r := run("engine", "stop", "--apply"); r.Code != 0 {
 		t.Fatalf("engine stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("start", "builder", "--apply")
+	r = run("agent", "start", "builder", "--apply")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || !strings.Contains(r.Out(), "Engine started (") {
 		t.Errorf("a person's start: exit %d, want the Engine's start and its time said:\n%s", r.Code, r.Out())

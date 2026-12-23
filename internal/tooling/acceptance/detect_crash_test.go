@@ -27,7 +27,7 @@ func TestADeadPaneAfterAHostRebootIsARestartNotASleep(t *testing.T) {
 	t.Parallel()
 	unreadBootReadsNoCrash(t)
 	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	writeFile(t, filepath.Join(dir, "skein.toml"), `project = "tidy"
@@ -43,10 +43,10 @@ restart = false
 `)
 	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 	pushed(t, wt)
-	if r := run("setup", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	downByItself(t, env, "builder", wt)
@@ -64,10 +64,10 @@ restart = false
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("plan"); !strings.Contains(r.Out(), "a crash, not an exit") {
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "a crash, not an exit") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "a crash, not an exit") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "a crash, not an exit") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 }

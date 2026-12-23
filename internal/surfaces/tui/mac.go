@@ -44,6 +44,12 @@ type MacPage struct {
 	Lines []MacLine
 	Typed string
 	AtEnd bool // it opens at its end, the newest line of a log
+	// Slow reads the lines after Lines, once each time the page is opened,
+	// since they take long. Nil reads none.
+	Slow func(ctx context.Context) []MacLine
+	// Meanwhile is what stands in their place until they are read: "reading…"
+	// where it is empty.
+	Meanwhile []MacLine
 }
 
 // A MacLine is one line of a page: Head heads a group, Attn is drawn in the
@@ -112,7 +118,11 @@ func (m *Model) seeMac(msg macMsg) tea.Cmd {
 	if m.screen != ScreenMac || msg.opening != m.macOpening {
 		return nil
 	}
-	return tea.Tick(readEvery, func(time.Time) tea.Msg { return macTickMsg{opening: msg.opening} })
+	again := tea.Tick(readEvery, func(time.Time) tea.Msg { return macTickMsg{opening: msg.opening} })
+	if _, read := m.macSlow[m.macPage]; !read && m.engine.reads != "" && m.engine.reads == m.macPage {
+		return tea.Batch(again, m.readSlow()) // the page was opened before its rows could be read
+	}
+	return again
 }
 
 // macShown is This computer's rows as they are drawn: as read, the Engine's by
@@ -331,7 +341,7 @@ func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
 func (m *Model) pageLayout(p *MacPage) (rows []widgets.PanelRow, at []pageChoice) {
 	rows = m.readRows()
 	on := m.pickedOn(p)
-	for _, l := range p.Lines {
+	for _, l := range slices.Concat(p.Lines, m.slowLines(p)) {
 		name := m.pick(l)
 		sel := name != "" && name == on
 		if l.Start {

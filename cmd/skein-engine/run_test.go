@@ -102,7 +102,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	getenv := func(k string) string { return env[k] }
 
 	var refused bytes.Buffer
-	if code := run(t.Context(), []string{"up"}, getenv, &refused, noLoop); code != 2 || !strings.Contains(refused.String(), "takes no arguments") {
+	if code := run(t.Context(), []string{"fleet", "start"}, getenv, &refused, noLoop); code != 2 || !strings.Contains(refused.String(), "takes no arguments") {
 		t.Errorf("an argument: %d %q", code, refused.String())
 	}
 

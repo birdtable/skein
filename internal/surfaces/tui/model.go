@@ -24,7 +24,8 @@ type Screen int
 // The screens: Fleets, every fleet skein knows, one fleet's overview, This
 // computer: the Engine, the accounts, the disk and the job slots, the Start
 // screen, which picks one of a fleet's agents to start, the new-fleet steps,
-// one start from ↵ to its end, with what holds it, and the Engine's stop.
+// one start from ↵ to its end, with what holds it, the Engine's stop, and one
+// fleet's agents as a tree.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
@@ -33,56 +34,60 @@ const (
 	ScreenNewFleet
 	ScreenStarting
 	ScreenStop
+	ScreenAgents
 )
 
 // Model is the root model. It holds the world, the screen on show, the
 // terminal's size and the error line, and is driven as go-console's uitest
 // drives a model: Update returns only a command, and View the frame as text.
 type Model struct {
-	look          widgets.Look
-	src           Source
-	ctx           context.Context // what every reading of src is under
-	world         World
-	screen        Screen
-	width, height int
-	err           string
-	help          bool   // the help overlay is open
-	sel           int    // the selected row of the screen's rows that act
-	placed        bool   // the selection is the person's, or was put on a world with its counts
-	act           int    // the selected row of the overview: its needs, then its actions
-	seen          bool   // a world was read: until then the Engine is not named
-	fleet         string // the fleet on show on ScreenFleet, ScreenStart and ScreenStarting
-	openHere      bool   // the first world opens on this folder's fleet
-	told          bool   // Fleets said what a fleet is, and the person has moved on
-	finding       bool   // the filter over every fleet's agents is open
-	query         string
-	hit           int                 // the selected hit of the filter
-	opened        *Hit                // the agent the person opened from the filter
-	openedRuns    bool                // the start screen read it as running, so its fleet says so
-	pickNext      string              // the agent the start screen opens on, once read
-	warned        map[string][]string // each fleet's warnings a person has seen
-	macSrc        MacSource
-	macRead       []MacRow // the This computer screen, as last read
-	macSel        string   // the row of This computer selected, by name
-	macPage       string   // the row whose page is open, "" for the rows
-	macTop        int      // how many lines of that page are scrolled past
-	macSub        string   // the page opened from that page, "" for none
-	macPick       string   // what is chosen on that page, "" for its first
-	macOpening    int      // counts the times This computer was opened
-	rosterSrc     RosterSource
-	roster        Roster      // the Start screen's fleet, as read
-	filter        string      // what was typed on the Start screen
-	pickSel       int         // the selected row of the Start screen's agents, -1 for none
-	maker         FleetMaker  // makes a new fleet; nil, n does nothing
-	nf            newFleet    // the new-fleet steps, while they are on show
-	made          []madeFleet // the fleets written since the app opened
-	hand          Hand        // starts and pauses agents; nil, the app shows the line and runs nothing
-	engine        engineStart // the Engine's start, asked for from an overview
-	run           starting    // the start asked for, from ↵ to its end
-	stop          stopping    // the Engine's stop asked for, from ↵ to its end
-	looks         Looks       // reads and moves the last look; empty, the app says nothing of it
-	quitting      bool        // q was pressed: the program is on its way out
-	since         Since       // what happened in the fleet on show since then, as last read
+	look            widgets.Look
+	src             Source
+	ctx             context.Context // what every reading of src is under
+	world           World
+	screen          Screen
+	width, height   int
+	err             string
+	help            bool   // the help overlay is open
+	sel             int    // the selected row of the screen's rows that act
+	placed          bool   // the selection is the person's, or was put on a world with its counts
+	act             int    // the selected row of the overview: its needs, then its actions
+	seen            bool   // a world was read: until then the Engine is not named
+	fleet           string // the fleet on show on ScreenFleet, ScreenStart and ScreenStarting
+	openHere        bool   // the first world opens on this folder's fleet
+	told            bool   // Fleets said what a fleet is, and the person has moved on
+	finding         bool   // the filter over every fleet's agents is open
+	query           string
+	hit             int                 // the selected hit of the filter
+	opened          *Hit                // the agent the person opened from the filter
+	openedRuns      bool                // the start screen read it as running, so its fleet says so
+	pickNext        string              // the agent the start screen opens on, once read
+	warned          map[string][]string // each fleet's warnings a person has seen
+	macSrc          MacSource
+	macRead         []MacRow            // the This computer screen, as last read
+	macSel          string              // the row of This computer selected, by name
+	macPage         string              // the row whose page is open, "" for the rows
+	macTop          int                 // how many lines of that page are scrolled past
+	macSub          string              // the page opened from that page, "" for none
+	macSlow         map[string]slowRead // what each page read for itself, by its name
+	macPick         string              // what is chosen on that page, "" for its first
+	macOpening      int                 // counts the times This computer was opened
+	rosterSrc       RosterSource
+	roster          Roster      // the fleet of the Start and Agents screens, as read
+	agents          treeView    // what is selected and folded on the Agents screen
+	startedFromTree bool        // esc on the Start screen goes back to the Agents screen
+	filter          string      // what was typed on the Start screen
+	pickSel         int         // the selected row of the Start screen's agents, -1 for none
+	maker           FleetMaker  // makes a new fleet; nil, n does nothing
+	nf              newFleet    // the new-fleet steps, while they are on show
+	made            []madeFleet // the fleets written since the app opened
+	hand            Hand        // starts and pauses agents; nil, the app shows the line and runs nothing
+	engine          engineStart // the Engine's start, asked for from an overview
+	run             starting    // the start asked for, from ↵ to its end
+	stop            stopping    // the Engine's stop asked for, from ↵ to its end
+	looks           Looks       // reads and moves the last look; empty, the app says nothing of it
+	quitting        bool        // q was pressed: the program is on its way out
+	since           Since       // what happened in the fleet on show since then, as last read
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -151,7 +156,7 @@ func (m *Model) see(w World) {
 
 // Fleet is the fleet on show, "" on every other screen.
 func (m *Model) Fleet() string {
-	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting {
+	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents {
 		return m.fleet
 	}
 	return ""
@@ -161,7 +166,7 @@ func (m *Model) Fleet() string {
 // This computer and the new-fleet steps.
 func (m *Model) on() string {
 	switch m.screen {
-	case ScreenFleet, ScreenStart, ScreenStarting:
+	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents:
 		return m.fleet
 	case ScreenMac, ScreenNewFleet, ScreenStop:
 		return ""
@@ -209,8 +214,17 @@ func (m *Model) openFleet(name string) {
 	m.screen, m.fleet, m.act, m.engine.told, m.openedRuns = ScreenFleet, name, 0, "", false
 }
 
+// actOnNeed puts the overview's selection on the need key names, where it
+// lists it: a fleet with two opens on the one a person chose.
+func (m *Model) actOnNeed(key string) {
+	if at := slices.IndexFunc(m.world.needsOf(m.fleet), func(n Need) bool { return n.key() == key }); at >= 0 {
+		m.act, m.placed = m.topRow()+at, true
+	}
+}
+
 // back is Fleets, the selection on the fleet that was on show; from a page of
-// This computer it is This computer, on the row that opened it.
+// This computer it is This computer, on the row that opened it, and from a
+// fleet's agents its overview.
 func (m *Model) back() {
 	if m.screen == ScreenMac && m.macSub != "" {
 		m.macPick, m.macSub, m.macTop = m.macSub, "", 0
@@ -221,6 +235,10 @@ func (m *Model) back() {
 		if m.engine.reads != "" && !m.engine.doing {
 			m.engine = engineStart{} // said once
 		}
+		return
+	}
+	if m.screen == ScreenAgents {
+		m.screen = ScreenFleet
 		return
 	}
 	m.sawRun()
@@ -258,6 +276,13 @@ func (m *Model) screenScopes() []keys.Scope {
 		}
 		if m.acts() > 1 {
 			out = append(out, keys.Rows)
+		}
+		return out
+	}
+	if m.screen == ScreenAgents {
+		out := []keys.Scope{keys.Tree, keys.Rows, keys.Finds, keys.All}
+		if m.startsAgent() {
+			out = append(out, keys.Move)
 		}
 		return out
 	}

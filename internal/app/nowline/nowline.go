@@ -91,7 +91,7 @@ type Ask struct {
 
 // Digest is what a worker holds a line handed to it to: who and the text.
 func Digest(who, text string) string {
-	h := sha256.Sum256([]byte(names.Log + " now\x00" + who + "\x00" + text))
+	h := sha256.Sum256([]byte(names.VerbLog + " now\x00" + who + "\x00" + text))
 	return hex.EncodeToString(h[:8])
 }
 

@@ -46,18 +46,18 @@ func TestDoctorWarnsWhenRunsJsonlGrowsFasterThanAWatchWrites(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	ctx := context.Background()
 
-	plantRuns(t, 5000, ledger.Closed, "closed: its process had exited; left down until skein start", []string{"old-1"}, 3*time.Hour, now)
+	plantRuns(t, 5000, ledger.Closed, "closed: its process had exited; left down until skein agent start", []string{"old-1"}, 3*time.Hour, now)
 	plantRuns(t, 60, ledger.Watch, "the floor timer", nil, 20*time.Minute, now)
 	plantRuns(t, 5, ledger.Closed, "closed: stood down clean", []string{"hub"}, 10*time.Minute, now)
 	if w := strings.Join(ReadDoctor(ctx, clock, p.file).Warnings, "\n"); strings.Contains(w, "runs.jsonl") {
 		t.Errorf("a quiet watch and old lines are a warning:\n%s", w)
 	}
 
-	plantRuns(t, 700, ledger.Closed, "closed: its process had exited; left down until skein start", []string{"svc-0", "svc-1", "svc-2", "svc-3"}, 15*time.Minute, now)
+	plantRuns(t, 700, ledger.Closed, "closed: its process had exited; left down until skein agent start", []string{"svc-0", "svc-1", "svc-2", "svc-3"}, 15*time.Minute, now)
 	w := strings.Join(ReadDoctor(ctx, clock, p.file).Warnings, "\n")
 	for _, want := range []string{
 		"the ledger grew by 765 lines in the last hour",
-		"700 × closed: closed: its process had exited; left down until skein start",
+		"700 × closed: closed: its process had exited; left down until skein agent start",
 		"svc-0 175",
 		"60 × watch: the floor timer",
 	} {
@@ -101,7 +101,7 @@ func TestTheRunsLimitIsTheRostersAndTheReadingIsAlwaysInTheJSON(t *testing.T) {
 	}
 
 	high := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 2), "cap = 2\n", "cap = 2\nruns_warn_per_hour = 5000\n", 1))
-	plantRuns(t, 800, ledger.Closed, "closed: its process had exited; left down until skein start", []string{"hub"}, 5*time.Minute, now)
+	plantRuns(t, 800, ledger.Closed, "closed: its process had exited; left down until skein agent start", []string{"hub"}, 5*time.Minute, now)
 	if r = ReadDoctor(ctx, clock, high.file); r.Runs.Limit != 5000 || r.Runs.LastHour != 800 || strings.Contains(strings.Join(r.Warnings, "\n"), "runs.jsonl") {
 		t.Errorf("a roster limit of 5000: %+v, %v", r.Runs, r.Warnings)
 	}

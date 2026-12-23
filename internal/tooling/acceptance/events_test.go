@@ -57,7 +57,7 @@ func TestWhatAPersonDoesWakesARound(t *testing.T) {
 	const scout = `scout   = { kind = "builder", start = "on-demand", repo = "me/tidy" }`
 	f := eventFleet(t, asleep+"\n"+scout, noSafetyRound, nil)
 	since := f.wakes(t, "changed: helper sent", func() {
-		if r := f.run("send", "helper", "ticket 41 is yours", "--apply"); r.Code != 0 {
+		if r := f.run("agent", "send", "helper", "ticket 41 is yours", "--apply"); r.Code != 0 {
 			t.Fatalf("send helper: exit %d:\n%s", r.Code, r.Out())
 		}
 	})
@@ -65,7 +65,7 @@ func TestWhatAPersonDoesWakesARound(t *testing.T) {
 
 	f.quiet(t)
 	f.wakes(t, "changed: helper parked", func() {
-		if r := f.run("park", "helper", "--apply"); r.Code != 0 {
+		if r := f.run("agent", "pause", "helper", "--apply"); r.Code != 0 {
 			t.Fatalf("park helper: exit %d:\n%s", r.Code, r.Out())
 		}
 	})
@@ -153,7 +153,7 @@ func eventFleet(t *testing.T, more, sweep string, edit func(dir string)) eventsF
 		edit(dir)
 	}
 	for _, a := range []string{"builder", "lead"} {
-		if r := run("start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 			t.Fatalf("start %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}

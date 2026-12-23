@@ -30,7 +30,7 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 	}
 
 	hub, b2, lead := agent("hub", "lead", "", "", 0, 0), agent("builder-2", "builder", "", "", 0, 0), agent("shop-lead", "lead", "", "", 0, 0)
-	hub.Stopped, b2.Stopped = "held down by skein stop --all", "held down by skein stop --all"
+	hub.Stopped, b2.Stopped = "held down by skein fleet stop", "held down by skein fleet stop"
 	agents := []Agent{hub, b2, lead}
 	obs := map[string]Observed{"builder-2": {State: contract.StoppedUnexpectedly, Session: "s1", Conversation: spec.Yes}}
 	p := Make(context.Background(), World{Project: "acme", Agents: agents, Observed: obs}, guards(9), t0)
@@ -39,7 +39,7 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 		if a.Agent == "shop-lead" {
 			want = Start
 		}
-		if a.Do != want || (want == Leave && a.Reason != "held down by skein stop --all") {
+		if a.Do != want || (want == Leave && a.Reason != "held down by skein fleet stop") {
 			t.Errorf("%s: %s %q", a.Agent, a.Do, a.Reason)
 		}
 	}
@@ -66,7 +66,7 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 // stopped; LetGo, which undoes a park or a stand-down and follows a wake,
 // drops only an asleep or parked hold, never the stop.
 //
-// What it costs when this fails: a park during a stand-down turns skein stop
+// What it costs when this fails: a park during a stand-down turns skein agent stop
 // --all's hold into a park, and the watch starts the agent again on its next
 // held note, as it did.
 func TestAPersonsStopOutranksAParkAndAStandDown(t *testing.T) {

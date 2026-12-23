@@ -45,7 +45,7 @@ func TestARepositoryGitDidNotReadIsNotKeptAsNone(t *testing.T) { //nolint:parall
 // kept elsewhere, moves as any other does: neither has a main checkout for
 // git to run in, and gitrun reads such a git folder only where it is named.
 //
-// What it costs when this fails: skein rename refuses every agent whose
+// What it costs when this fails: skein agent rename refuses every agent whose
 // main clone is a bare one.
 func TestAWorktreeWithNoMainCheckoutMoves(t *testing.T) {
 	t.Parallel()

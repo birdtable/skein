@@ -41,9 +41,9 @@ func TestTheWorkersAnswerCarriesItsToken(t *testing.T) { //nolint:paralleltest /
 		reason string
 		want   reasons.Token
 	}{
-		{"started 0, 1 queued\nskein up --apply --watch\nqueued", reasons.CauseQueued},
+		{"started 0, 1 queued\nskein fleet start --apply --watch\nqueued", reasons.CauseQueued},
 		{"1 of 1 actions failed; each is in the ledger\n\nstart_failed", reasons.CauseStartFailed},
-		{"started 0, 1 queued\nskein up --apply --watch", ""},
+		{"started 0, 1 queued\nskein fleet start --apply --watch", ""},
 	} {
 		words := spec.EngineAction{Action: closingMark + "stopped at", Outcome: spec.EngineActionDone, Reason: c.reason}
 		if got, _, _ := causeOf(t, func() int { return applied(spec.EngineApplied{Actions: []spec.EngineAction{words}}) }); got != c.want {

@@ -131,7 +131,7 @@ func NotKept(project, folder, refusal string) string {
 // RestartEngine is the command a person types to stop the Engine and start
 // it again, as the skein installed on this host.
 func RestartEngine() string {
-	return names.Tool + " " + names.Engine + " " + names.Restart
+	return names.Tool + " " + names.EngineRestart
 }
 
 // DoorMismatch refuses a message across the Engine's door where skein-engine
@@ -145,7 +145,7 @@ func DoorMismatch(engine, skein string) string {
 // terminal it shows what it starts and asks. A command an agent types never
 // starts it.
 func StartEngine() string {
-	return names.Tool + " " + names.Engine + " " + names.Start
+	return names.Tool + " " + names.EngineStart
 }
 
 // NotUp is what a tool call says when skein's Engine is down, which refuses

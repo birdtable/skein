@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// skein usage's text: a line an agent with its ceiling, none where unset and
+// skein fleet usage's text: a line an agent with its ceiling, none where unset and
 // unread tokens as unread, never 0; the week's kinds name an unclassed tool,
 // and a cache share no call was read for is unread.
 //

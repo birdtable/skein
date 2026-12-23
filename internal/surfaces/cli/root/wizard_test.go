@@ -74,7 +74,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 	answers := map[string]string{"The project's name": "tidy", "The repo": "me/tidy-app", "How many agents?": "3"}
 
 	dir := t.TempDir()
-	qs := wizard(t, dir, answers, "init")
+	qs := wizard(t, dir, answers, "fleet", "init")
 	if want := []string{"The project's name", "The repo", "How many agents?", "apply"}; !slices.Equal(qs, want) {
 		t.Errorf("asked %v, want %v", qs, want)
 	}
@@ -89,15 +89,15 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 	}
 
 	dir = t.TempDir()
-	if qs := wizard(t, dir, answers, "init", "--project", "acme", "--team", "1"); !slices.Equal(qs, []string{"The repo", "apply"}) {
-		t.Errorf("with --project and --team: asked %v", qs)
+	if qs := wizard(t, dir, answers, "fleet", "init", "--name", "acme", "--agents", "1"); !slices.Equal(qs, []string{"The repo", "apply"}) {
+		t.Errorf("with --name and --agents: asked %v", qs)
 	}
 
 	dir = t.TempDir()
 	var backedOut []string
 	was := initAsker
 	initAsker = func() cmd.InitAsker { return backingOut{cmd.Console(), "The repo", &backedOut} }
-	qs = wizard(t, dir, answers, "init")
+	qs = wizard(t, dir, answers, "fleet", "init")
 	initAsker = was
 	if qs = append(qs, backedOut...); !slices.Equal(qs, []string{"The project's name", "The repo"}) {
 		t.Errorf("backing out at the repo: asked %v", qs)
@@ -117,7 +117,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 		}
 		got, ok := answers[title]
 		return got, ok
-	}, "init")
+	}, "fleet", "init")
 	if want := []string{"The project's name", "The project's name", "The repo", "How many agents?", "apply"}; !slices.Equal(qs, want) {
 		t.Errorf("a name the roster refuses: asked %v, want %v", qs, want)
 	}
@@ -127,7 +127,7 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 
 	t.Setenv("SKEIN_AGENT", "builder")
 	dir = t.TempDir()
-	if qs := wizard(t, dir, answers, "init"); len(qs) != 0 {
+	if qs := wizard(t, dir, answers, "fleet", "init"); len(qs) != 0 {
 		t.Errorf("in an agent's session: asked %v", qs)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); err == nil {

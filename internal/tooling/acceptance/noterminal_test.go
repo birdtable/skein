@@ -19,8 +19,8 @@ func TestWithNoTerminalSkeinAsksNothing(t *testing.T) {
 	if r := run(); r.Code != 0 || !strings.Contains(r.Stdout, "USAGE") || strings.Contains(r.Out(), "What would you like to do?") {
 		t.Errorf("bare skein: exit %d:\n%s", r.Code, r.Out())
 	}
-	r := run("init", "--project", "tidy", "--repo", "me/tidy")
-	if r.Code != 0 || strings.Contains(r.Out(), "Apply?") || !strings.Contains(r.Out(), "skein init --project tidy --repo me/tidy --apply") {
+	r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
+	if r.Code != 0 || strings.Contains(r.Out(), "Apply?") || !strings.Contains(r.Out(), "skein fleet init --fleet tidy --repo me/tidy --apply") {
 		t.Errorf("init's dry run: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); err == nil {

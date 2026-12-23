@@ -12,7 +12,7 @@ how a more specific level's value meets a more general one's.
 | ------- | -------------------- | ---------------------------------------------------------------------------- |
 | default | skein's own          | `remote_control` on. Every other unset key is left to Claude's own default.  |
 | machine | `machine.toml`       | Limits, denies and `env`, never a model. A person writes it.                 |
-| project | `skein.toml`         | `[defaults]` for every agent: model, allow, deny, plugins, account and more. |
+| fleet | `skein.toml`         | `[defaults]` for every agent: model, allow, deny, plugins, account and more. |
 | kind    | `kinds/<kind>.toml`  | What every agent of a kind shares, and the kind's own `max`.                 |
 | agent   | `agents/<name>.toml` | Any key the key table lets an agent set.                                     |
 
@@ -41,7 +41,7 @@ variable wins it.
 
 There is one per agent. Every value in it keeps its source: the level, the file and the
 line that set it. Its sha256 hash is recorded at every start, so a run can say which
-configuration it ran under. `skein config show` prints it, values and sources. Its notes
+configuration it ran under. `skein agent show` prints it, values and sources. Its notes
 say what a level asked for that it does not hold, and `notices to a person: none, by
 skein.toml` where the project's `[notify]` sets `operator = "none"`, a project key no agent
 merges.

@@ -24,7 +24,7 @@ type jsonForm struct {
 
 // actionVerbs are the words a plan's text opens an action's line with.
 func actionVerbs() []string {
-	return []string{"start", "resume", "restart", "sleep", "park", "queued", "wait", "refused", "blocked", "leave", "clone", "worktree", "include", "arm", "move"}
+	return []string{"agent", "start", "resume", "restart", "sleep", "park", "queued", "wait", "refused", "blocked", "leave", "clone", "worktree", "include", "arm", "move"}
 }
 
 // textActions is each line of text that names an action on one of agents: its verb and agent,
@@ -140,17 +140,17 @@ func movingFleet(t *testing.T) jsonFixture {
 	dir, _, run, _, agents := supersetFleetIn(t)
 	for _, a := range []string{"e2e", "hub"} {
 		pushed(t, filepath.Join(agents, a))
-		if r := run("add", a, "--kind", "builder", "--apply"); r.Code != 0 {
+		if r := run("agent", "add", a, "--kind", "builder", "--apply"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
 	roster := filepath.Join(dir, "skein.toml")
 	rewrite(t, roster, func(s string) string { return strings.Replace(s, "cap      = 1", "cap      = 3", 1) })
-	if r := run("up", "--apply"); r.Code != 0 {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"e2e", "hub"} {
-		if r := run("park", a, "--apply"); r.Code != 0 {
+		if r := run("agent", "pause", a, "--apply"); r.Code != 0 {
 			t.Fatalf("park %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
@@ -220,7 +220,7 @@ func TestAMovedCommandsJSONNamesWhatItsTextPrints(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			f := c.fleet(t)
-			for _, cmd := range [][]string{{"plan"}, {"up"}, {"start", f.start}} {
+			for _, cmd := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start"}, {"agent", "start", f.start}} {
 				row := c.name + "/" + cmd[0]
 				diffs := differences(t, f.run(cmd...), f.run(append(slices.Clone(cmd), "--json")...), f.agents)
 				known, isKnown := knownJSONGaps[row]

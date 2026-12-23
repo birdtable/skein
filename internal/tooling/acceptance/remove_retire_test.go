@@ -30,11 +30,11 @@ func TestRemoveRetiresOnlyACleanPushedWorktreeSkeinAdded(t *testing.T) {
 	t.Parallel()
 	mustLook(t, "git")
 	dir, env, run := grown(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"clean", "dirty", "ahead", "own"} {
-		if r := run("add", a, "--kind", "e2e", "--apply"); r.Code != 0 {
+		if r := run("agent", "add", a, "--kind", "e2e", "--apply"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
@@ -56,13 +56,13 @@ func TestRemoveRetiresOnlyACleanPushedWorktreeSkeinAdded(t *testing.T) {
 	gitAt(t, filepath.Join(agents, "ahead"), "add", "work.txt")
 	gitAt(t, filepath.Join(agents, "ahead"), "commit", "-q", "-m", "work")
 
-	if r := run("remove", "clean"); r.Code != 0 || !strings.Contains(r.Out(), "the worktree "+filepath.Join(agents, "clean")+"  skein added it, and it is clean and pushed") {
+	if r := run("agent", "remove", "clean"); r.Code != 0 || !strings.Contains(r.Out(), "the worktree "+filepath.Join(agents, "clean")+"  skein added it, and it is clean and pushed") {
 		t.Errorf("remove clean, the plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if !exists(filepath.Join(agents, "clean")) {
 		t.Fatal("the dry run removed the worktree (R1)")
 	}
-	if r := run("remove", "clean", "--apply"); r.Code != 0 {
+	if r := run("agent", "remove", "clean", "--apply"); r.Code != 0 {
 		t.Errorf("remove clean: exit %d:\n%s", r.Code, r.Out())
 	}
 	if exists(filepath.Join(agents, "clean")) || strings.Contains(gitAt(t, main, "worktree", "list"), filepath.Join(agents, "clean")) {
@@ -71,7 +71,7 @@ func TestRemoveRetiresOnlyACleanPushedWorktreeSkeinAdded(t *testing.T) {
 
 	for a, unsaved := range map[string]string{"dirty": "notes.txt", "ahead": "1 commit"} {
 		was, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-		r := run("remove", a, "--apply")
+		r := run("agent", "remove", a, "--apply")
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), unsaved) {
 			t.Errorf("remove %s: exit %d, want it refused naming %q:\n%s", a, r.Code, unsaved, r.Out())
 		}
@@ -86,7 +86,7 @@ func TestRemoveRetiresOnlyACleanPushedWorktreeSkeinAdded(t *testing.T) {
 		t.Error("the file not committed is gone")
 	}
 
-	r := run("remove", "own", "--apply")
+	r := run("agent", "remove", "own", "--apply")
 	if r.Code != 0 || !strings.Contains(r.Out(), "stays") || !strings.Contains(r.Out(), "no worktree of") {
 		t.Errorf("remove own: exit %d, want its folder kept and why:\n%s", r.Code, r.Out())
 	}

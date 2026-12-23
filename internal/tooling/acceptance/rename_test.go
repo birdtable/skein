@@ -25,10 +25,10 @@ func TestRenameMovesTheAgentAndEverythingThatNamesIt(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
 	origin(t, env, "me/acme")
-	run("init", "--project", "acme", "--repo", "me/acme", "--apply")
+	run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply")
 	for _, args := range [][]string{
-		{"add", "builder-2", "--kind", "builder", "--apply"},
-		{"add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},
+		{"agent", "add", "builder-2", "--kind", "builder", "--apply"},
+		{"agent", "add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},
 	} {
 		if r := run(args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
@@ -36,7 +36,7 @@ func TestRenameMovesTheAgentAndEverythingThatNamesIt(t *testing.T) {
 	}
 	roster, files, oldState := seedRename(t, dir, env)
 	was, _ := os.ReadFile(roster)
-	r := run("rename", "builder-2", "fixer-1")
+	r := run("agent", "rename", "builder-2", "fixer-1")
 	if r.Code != 0 || !strings.Contains(r.Out(), "dry run, nothing written") || !strings.Contains(r.Out(), "builder-2 to fixer-1 in skein.toml") {
 		t.Fatalf("dry run: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -53,7 +53,7 @@ func TestRenameMovesTheAgentAndEverythingThatNamesIt(t *testing.T) {
 	}
 
 	refusedRenames(t, run)
-	if r := run("rename", "builder-2", "fixer-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder-2 is now fixer-1") {
+	if r := run("agent", "rename", "builder-2", "fixer-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder-2 is now fixer-1") {
 		t.Fatalf("apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	renamed(t, run, roster, files, env)
@@ -111,13 +111,13 @@ func seedRename(t *testing.T, dir string, env map[string]string) (roster string,
 // refusedRenames are the lines rename turns away with a usage exit.
 func refusedRenames(t *testing.T, run func(args ...string) clitest.Result) {
 	t.Helper()
-	if r := run("rename", "builder-2", "e2e", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "e2e is an agent") {
+	if r := run("agent", "rename", "builder-2", "e2e", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "e2e is an agent") {
 		t.Errorf("a name in use: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("rename", "builder-2", "Fixer 1", "--apply"); r.Code != ending.Code(ending.Usage) {
+	if r := run("agent", "rename", "builder-2", "Fixer 1", "--apply"); r.Code != ending.Code(ending.Usage) {
 		t.Errorf("a name that is not one: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("rename", "nobody", "fixer-1", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "nobody is not an agent") {
+	if r := run("agent", "rename", "nobody", "fixer-1", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "nobody is not an agent") {
 		t.Errorf("an agent not there: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -166,12 +166,12 @@ func renamed(t *testing.T, run func(args ...string) clitest.Result, roster strin
 	if _, err := os.Stat(oldState); err == nil {
 		t.Error("the old state folder stayed")
 	}
-	if r := run("check"); r.Code != 0 {
+	if r := run("fleet", "check"); r.Code != 0 {
 		t.Errorf("check after the rename: exit %d:\n%s", r.Code, r.Out())
 	}
 	// plan ends failed when it has something to start, and that is no fault. The
 	// old name is looked for as a name, not inside a path that holds it.
-	if r := run("plan"); (r.Code != 0 && r.Code != ending.Code(ending.Failed)) || !strings.Contains(r.Out(), "fixer-1") || oldName.MatchString(r.Out()) {
+	if r := run("fleet", "start", "-n"); (r.Code != 0 && r.Code != ending.Code(ending.Failed)) || !strings.Contains(r.Out(), "fixer-1") || oldName.MatchString(r.Out()) {
 		t.Errorf("plan after the rename: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -184,15 +184,15 @@ func renamed(t *testing.T, run func(args ...string) clitest.Result, roster strin
 func TestRenameRefusesAWorktreeWithUnsavedWork(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	run("init", "--project", "acme", "--repo", "me/acme", "--apply")
-	run("add", "builder-2", "--kind", "builder", "--apply")
+	run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply")
+	run("agent", "add", "builder-2", "--kind", "builder", "--apply")
 	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "acme", "agents", "builder-2")
 	gitDir(t, wt)
 	if err := os.WriteFile(filepath.Join(wt, "notes.txt"), []byte("not saved"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	was, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	for _, args := range [][]string{{"rename", "builder-2", "fixer-1"}, {"rename", "builder-2", "fixer-1", "--apply"}} {
+	for _, args := range [][]string{{"agent", "rename", "builder-2", "fixer-1"}, {"agent", "rename", "builder-2", "fixer-1", "--apply"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 path not committed: notes.txt") {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())

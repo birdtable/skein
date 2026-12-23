@@ -44,7 +44,7 @@ func SetupBeside(l spec.Launcher, skein string, mark func(workspace.Setup) (undo
 			if err != nil {
 				return err
 			}
-			env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
+			env := map[string]string{"SKEIN_FLEET": s.Project, "SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
 			if err := b.Beside(ctx, h, s.Dir, env, []string{skein, names.Warm, "--apply", "--again"}); err != nil {
 				return errors.Join(err, undo())
 			}

@@ -53,6 +53,8 @@ const (
 	fleetStop  = "fleet stop"
 	agentShow  = "agent show"
 	agentDiff  = "agent diff"
+	agentStart = "agent start"
+	agentStop  = "agent stop"
 	fleetInit  = "fleet init"
 )
 
@@ -60,13 +62,15 @@ const (
 var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All, Find and Typed
 	// Commands: the noun-first map.
 	{Kind: Command, Old: "up", New: fleetStart},
-	{Kind: Command, Old: "down", New: fleetStop},
+	{Kind: Command, Old: "down", New: fleetStop, Note: "which stands every agent down too"},
 	{Kind: Command, Old: "plan", New: "fleet start -n"},
 	{Kind: Command, Old: "status", New: "agent", Note: "or skein fleet show for the overview"},
 	{Kind: Command, Old: "status --others", New: "agent --unmanaged"},
 	{Kind: Command, Old: "ps", New: "agent"},
-	{Kind: Command, Old: "start <name>", New: "agent start <name>"},
-	{Kind: Command, Old: "stop <name>", New: "agent stop <name>"},
+	{Kind: Command, Old: "start", New: agentStart, Note: "or skein fleet start for the whole fleet"},
+	{Kind: Command, Old: "start <name>", New: agentStart + " <name>"},
+	{Kind: Command, Old: "stop", New: agentStop, Note: "or skein fleet stop for the whole fleet"},
+	{Kind: Command, Old: "stop <name>", New: agentStop + " <name>"},
 	{Kind: Command, Old: "park", New: "agent pause"},
 	{Kind: Command, Old: "open", New: "agent attach"},
 	{Kind: Command, Old: "send", New: "agent send"},
@@ -76,7 +80,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 	{Kind: Command, Old: "add", New: "agent add"},
 	{Kind: Command, Old: "remove", New: "agent remove"},
 	{Kind: Command, Old: "rename", New: "agent rename"},
-	{Kind: Command, Old: "config", New: agentShow},
+	{Kind: Command, Old: "config", New: agentShow, Note: "or skein kind show of a kind"},
 	{Kind: Command, Old: "config show", New: agentShow},
 	{Kind: Command, Old: "config diff", New: agentDiff},
 	{Kind: Command, Old: "config --diff", New: agentDiff},
@@ -84,6 +88,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 	{Kind: Command, Old: "lead <name> --team", New: "team update --lead"},
 	{Kind: Command, Old: "team <team>", New: "team update <team> --lead"},
 	{Kind: Command, Old: "check", New: "fleet check"},
+	{Kind: Command, Old: "init", New: fleetInit},
 	{Kind: Command, Old: "setup", New: fleetInit},
 	{Kind: Command, Old: "projects", New: "fleet list"},
 	{Kind: Command, Old: "projects add", New: fleetInit},
@@ -92,7 +97,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 	{Kind: Command, Old: "usage", New: "fleet usage"},
 	{Kind: Command, Old: "ledger", New: "fleet history"},
 	{Kind: Command, Old: "verify", New: "fleet history --check"},
-	{Kind: Command, Old: "view", New: "web open"},
+	{Kind: Command, Old: "view", New: "", Note: "the web page is gone, and skein alone opens the app"},
 	{Kind: Command, Old: "tui", New: "", Note: "skein alone opens the app"},
 	{Kind: Command, Old: "backup", New: "data backup"},
 	{Kind: Command, Old: "restore", New: "data restore"},
@@ -101,13 +106,14 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 	// Flags: the approved names of the 0.6 command line's fixed meanings.
 	{Kind: Flag, Old: "--project", New: "--fleet"},
 	{Kind: Flag, Old: "--apply", New: "", Note: "a command acts, and -n previews", Warns: true},
-	{Kind: Flag, Old: "up --watch", New: fleetStart, Note: "the Engine runs the rounds"},
+	{Kind: Flag, Old: "up --watch", New: fleetStart + " --watch"},
+	{Kind: Flag, Old: "up --once", New: fleetStart, Note: "one round is what it makes"},
 	{Kind: Flag, Old: "up --watch-binary", New: "", Note: "a candidate binary never runs the rounds"},
-	{Kind: Flag, Old: "init --project", New: "init --name"},
-	{Kind: Flag, Old: "init --team", New: "init --agents"},
-	{Kind: Flag, Old: "export --name", New: "data export --to"},
+	{Kind: Flag, Old: "plan --capacity", New: "doctor --capacity"},
+	{Kind: Flag, Old: "init --project", New: "fleet init --name"},
+	{Kind: Flag, Old: "init --team", New: "fleet init --agents"},
+	{Kind: Flag, Old: "export --name", New: "", Note: "an export names its own folder, and skein data export --to says where that goes"},
 	{Kind: Flag, Old: "restore --machine", New: "data restore --machine"},
-	{Kind: Flag, Old: "engine worker --fleet", New: "", Note: "the Engine runs each fleet's rounds itself"},
 	{Kind: Flag, Old: "engine stop --park-first", New: "engine stop --with-agents"},
 	{Kind: Flag, Old: "start --all", New: fleetStart},
 	{Kind: Flag, Old: "stop --all", New: fleetStop},
@@ -152,6 +158,18 @@ func Typed(words []string) (Name, bool) {
 		}
 	}
 	return best, found
+}
+
+// TypedFlag is the first flag row whose command the typed words start with
+// and whose flag is among them: ["stop", "--all"] finds "stop --all". A flag
+// retired alone, whatever command takes it, is the command tree's to find.
+func TypedFlag(words []string) (Name, bool) {
+	for _, r := range rows {
+		if pat := strings.Fields(r.Old); r.Kind == Flag && len(pat) > 1 && matches(pat, words) {
+			return r, true
+		}
+	}
+	return Name{}, false
 }
 
 // matches is whether words start with pat, a flag of pat found anywhere

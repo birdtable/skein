@@ -20,7 +20,7 @@ import (
 // an agent and is not in this table is one a person can't read the write
 // of before it is made.
 //
-// What it costs when this fails: skein start NAME --apply writes the
+// What it costs when this fails: skein agent start NAME --apply writes the
 // person's ~/.claude.json, and the plan it showed said nothing of it.
 func TestEveryPathToAStartNamesTheTrustItWrites(t *testing.T) {
 	p := newProject(t, `project = "acme"

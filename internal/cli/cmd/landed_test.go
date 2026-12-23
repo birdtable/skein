@@ -28,7 +28,7 @@ func (g *growing) Applied(context.Context, string, time.Duration) (spec.EngineAp
 // refusal, a queue and the closing words for the end, where they are
 // counted.
 //
-// What it costs when this fails: skein start prints its agents' lines only
+// What it costs when this fails: skein agent start prints its agents' lines only
 // once the last one landed, or says hub started twice.
 func TestEachAgentsLineIsSaidAsItLands(t *testing.T) { //nolint:paralleltest // capture swaps the console
 	hub := spec.EngineAction{Action: "start hub", Outcome: spec.EngineActionDone}

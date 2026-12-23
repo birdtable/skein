@@ -14,7 +14,7 @@ import (
 )
 
 // The machine's events go in as one statement of many rows, all of them or
-// none, and read back in their order: a skein run's nine events are one
+// none, and read back in their order: a skein agent run's nine events are one
 // statement, read by their times as every reader orders them ("at", id),
 // an id put twice, in the batch or before it, keeps the row put first, and a
 // batch that one of its later statements fails leaves no row.
