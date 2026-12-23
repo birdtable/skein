@@ -126,7 +126,7 @@ func (m *Model) lineOf(verb, name string) []string {
 	line := []string{verb, name}
 	// in the fleet's own folder skein names that fleet already
 	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
-		line = append(line, "--project", m.fleet)
+		line = append(line, "--fleet", m.fleet)
 	}
 	return append(line, flagApply)
 }

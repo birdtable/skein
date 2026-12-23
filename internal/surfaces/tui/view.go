@@ -278,13 +278,13 @@ func (m *Model) typed() string {
 		if f, ok := m.world.find(m.fleet); ok && f.Here {
 			return "skein start " + m.picked()
 		}
-		return "skein start " + m.picked() + " --project " + m.fleet
+		return "skein start " + m.picked() + " --fleet " + m.fleet
 	case m.screen == ScreenAgents:
-		return "skein status --tree --project " + m.fleet
+		return "skein status --tree --fleet " + m.fleet
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
-		return "skein status --project " + m.fleet
+		return "skein status --fleet " + m.fleet
 	case ok:
-		return "skein status --project " + f.Name
+		return "skein status --fleet " + f.Name
 	}
 	return "skein projects"
 }

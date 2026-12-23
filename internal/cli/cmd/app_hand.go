@@ -213,7 +213,7 @@ func closingLine(out, errs string) string {
 // dry run, with the agents whose pause would make room for it.
 func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 	out := tui.Hold{Agent: agent, At: time.Now()}
-	stdout, errs, code, err := h.run(ctx, []string{names.Start, agent, "--project", fleet, "--json"}, time.Minute)
+	stdout, errs, code, err := h.run(ctx, []string{names.Start, agent, "--fleet", fleet, "--json"}, time.Minute)
 	if err != nil && code <= 0 {
 		out.Unread = err.Error()
 		return out
