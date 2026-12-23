@@ -908,10 +908,10 @@ tasks:
           CMD: >-
             {{range $t := splitArgs .TARGETS}}{{$o := splitList "/" $t}}{{$f := print $.OUT "/licences-" (index $o 0) "-" (index $o 1)}}: > {{$f}} && : > {{$f}}.files &&
             {{range $p := splitArgs $.PROGRAMS}}{{$q := splitList ":" $p}}{{$e := print "GOOS=" (index $o 0) " GOARCH=" (index $o 1) " " (index $q 0)}}{{$m := index $q 1}}{
-            {{$e}} {{$.GOLICENSES}} check {{$m}} --allowed_licenses={{$.ALLOWED}} --ignore github.com/birdtable ||
+            {{$e}} {{shellQuote (toSlash $.GOLICENSES)}} check {{$m}} --allowed_licenses={{$.ALLOWED}} --ignore github.com/birdtable ||
             { echo "licences: a module {{$m}} links on {{$t}} holds a licence off the list ({{$.ALLOWED}}), named above"; false; }; } &&
-            {{$e}} {{$.GOLICENSES}} report {{$m}} --ignore github.com/birdtable --template tools/notices.tpl >> {{$f}} &&
-            {{$e}} {{$.GOLICENSES}} report {{$m}} --ignore github.com/birdtable --template tools/notices-files.tpl >> {{$f}}.files &&
+            {{$e}} {{shellQuote (toSlash $.GOLICENSES)}} report {{$m}} --ignore github.com/birdtable --template tools/notices.tpl >> {{$f}} &&
+            {{$e}} {{shellQuote (toSlash $.GOLICENSES)}} report {{$m}} --ignore github.com/birdtable --template tools/notices-files.tpl >> {{$f}}.files &&
             {{end}}{{end}}{{.G}} notices {{.OUT}} {{.TARGETS}} --after=tools/notices-duckdb.txt
   goreleaser-bin:
     desc: GoReleaser at the version tools.yaml pins, in .tools/bin, checked by its sha256 (hatch tools)

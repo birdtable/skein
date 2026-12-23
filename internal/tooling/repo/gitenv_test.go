@@ -133,7 +133,7 @@ func TestTheGitHelpersLeaveTheHooksRepositoryAlone(t *testing.T) {
 func TestGitHelpersChild(t *testing.T) {
 	decoy, work := os.Getenv("DECOY_GIT_DIR"), os.Getenv("HELPER_WORK")
 	if decoy == "" || work == "" {
-		t.Skip("the child of TestTheGitHelpersLeaveTheHooksRepositoryAlone")
+		return // not the child: nothing to do, and a skip is red on windows-tests
 	}
 	t.Setenv("GIT_DIR", decoy)
 	env := func() []string { return testkit.Clean(os.Environ()) }
