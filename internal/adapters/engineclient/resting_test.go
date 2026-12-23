@@ -33,7 +33,7 @@ func TestARefusalAsItStopsIsDown(t *testing.T) {
 	}
 }
 
-// The Engine's words for a Command no worker takes open with the error's own,
+// The Engine's words for a Command no fleet's loop takes open with the error's own,
 // and the client says them once.
 //
 // What it costs when this fails: start, stop, park and send say the same

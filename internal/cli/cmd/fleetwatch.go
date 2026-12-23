@@ -123,7 +123,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			failing.round(ctx, fl, err)
 			rd.Fail(err)
 			rd.Waits(p.Waits())
-			rd.End()
+			rd.EndIn(ctx)
 		},
 		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, cmp.Or(fl.roundLimit, machineOf(fl.Tree.Machine).Engine.Rounds())), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()

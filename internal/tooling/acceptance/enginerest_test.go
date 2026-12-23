@@ -121,7 +121,7 @@ func (r resting) staysFor(t *testing.T, want string) {
 	case <-time.After(keptFor):
 	}
 	run, err := r.client.OwnRun(t.Context())
-	if err != nil || !strings.Contains(run.NeededBy, want) || run.RestsAt != nil {
+	if err != nil || !strings.Contains(run.NeededBy, want) || want == "" && run.NeededBy != "" || run.RestsAt != nil {
 		t.Errorf("why it stays up: %q, stops at %v (%v), want %q and no time", run.NeededBy, run.RestsAt, err, want)
 	}
 }
@@ -145,8 +145,9 @@ func TestAnEngineNothingNeedsStopsByItself(t *testing.T) {
 
 // Each thing that needs the Engine keeps it up past its grace, named: an
 // agent that runs, a start held for an account's reset, a timer that brings
-// an agent back, and a login unit's start, which never stops by itself. The
-// loop's rounds end before they begin, so none changes a row.
+// an agent back, and a login unit's start, which never stops by itself. Where
+// rows are seeded the loop's rounds end before they begin, so none changes one;
+// the login unit's has a round that finds nothing to do, and no other reason.
 //
 // What it costs when this fails: the Engine stops under an agent, whose
 // every tool call is then refused, or a start or a restart never comes.
@@ -171,8 +172,10 @@ func TestWhatNeedsTheEngineKeepsItUp(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			env := map[string]string{loopFaultEnv: "tidy=panic"}
-			maps.Copy(env, c.env)
+			env := maps.Clone(c.env)
+			if c.seed != nil {
+				env = map[string]string{loopFaultEnv: "tidy=panic"}
+			}
 			restingEngine(t, env, c.seed).staysFor(t, c.want)
 		})
 	}

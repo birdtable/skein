@@ -45,9 +45,10 @@ tree is clean and pushed, and says its lines are not recorded.
 `skein-engine` is one program per user, run by the login service: launchd on macOS
 (`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). `skein up --apply
 --watch` writes its unit, loads it and puts the fleet on its list. The Engine runs each listed
-fleet's rounds in its own process, a loop a fleet, with the PATH, HOME and config home of the
+fleet's rounds inside itself, a loop a fleet, with the PATH, HOME and config home of the
 shell that ran `up`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
-again while its fleet is listed. The loops run at the Engine's own priority and share its memory. `skein down --apply` takes the fleet off the list.
+again while its fleet is listed. No fleet has a process of its own: the loops run at the
+Engine's priority and in its memory. `skein down --apply` takes the fleet off the list.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein setup` and `skein up --apply --watch` say so by name.
