@@ -343,7 +343,7 @@ bounded fetch of its remote-tracking refs and `git show` of the default branch, 
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's
 main clone, `git worktree add` of an agent's folder under the project's agents folder, and
 the copy of the ignored files `.worktreeinclude` names into it, and `git merge --ff-only` of the roster's own clone to its origin's default branch,
-only when it is clean and behind, never while another git holds its index.lock, which it
+only when it is behind and nothing of its own, ignored files too, is where the commits write, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
 logged with the commits it applied, and `git worktree remove`, never forced, of
 an agent's folder skein added under the agents folder, on `skein remove --apply` once the

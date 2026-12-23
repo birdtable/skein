@@ -54,7 +54,7 @@ func markKeptGit(ctx context.Context, d paths.Dirs, f *formation.Formation, r *S
 	var lag, armed string
 	var g errgroup.Group
 	g.Go(step.Guard(ctx, func() error {
-		r.Roster, lag = rosterBehind(ctx, d, f, f.Path(), false)
+		r.Roster, lag = rosterStated(ctx, d, f)
 		if ctx.Err() != nil && r.Roster == "" {
 			lag = cut
 		}

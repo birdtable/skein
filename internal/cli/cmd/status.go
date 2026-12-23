@@ -57,7 +57,8 @@ type StatusReport struct {
 	// Tiers says that the roster names no tiers, so no train line proves a tree, and the line to add; "" elsewhere.
 	Tiers string `json:"tiers,omitempty"`
 	// Roster says the roster's clone is behind its origin, so what was pushed
-	// to it is not what runs; "" when it is in step or can't be told.
+	// to it is not what runs, or in step with a change of its own; "" when it
+	// is as origin has it or can't be told.
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	NotKept string `json:"notKept,omitempty"` // that the Engine does not keep the fleet while an agent runs or is queued, and why
