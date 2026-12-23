@@ -54,13 +54,16 @@ func Past(h *HookReading) (Derived, bool) {
 }
 
 // HookSays is the state a session's last hook event h says, hasTurn
-// whether the session has had a turn, and false where it says nothing.
+// whether the session has had a turn, and false where it says nothing. A tool
+// event after a session start says a turn is on.
 func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 	var d Derived
 	switch h.Kind {
 	case HookSessionStart, HookTurnEnd, HookTurnError:
 		d.State = Idle
 		switch {
+		case h.Kind == HookSessionStart && h.ToolAfter:
+			d.State = Working
 		case h.Kind == HookTurnEnd && h.backgroundWorks():
 			d.State, d.Note = Working, BackgroundNote(h.Background)
 		case hasTurn == spec.No:
