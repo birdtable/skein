@@ -1,0 +1,5 @@
+body: |-
+  - With an agent down since before the machine last restarted, `skein agent send` and the Engine
+    no longer read every event the fleet has had since then each time they look at what runs: they
+    read the ends of its sessions alone.
+time: 2026-12-23T20:30:00Z

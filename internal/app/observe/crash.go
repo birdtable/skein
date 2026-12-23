@@ -22,7 +22,7 @@ type RunLog interface {
 type Crashes struct {
 	Boot  func() (*time.Time, []string)
 	Log   func() (RunLog, error)
-	Spool func(from time.Time) (spec.SpoolRead, error) // from then to now
+	Spool func(from time.Time) (spec.SpoolRead, error) // the session ends from then to now
 }
 
 // Crash gives the plan what it needs to tell a host crash from an exit: the
