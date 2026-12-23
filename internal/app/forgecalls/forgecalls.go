@@ -231,7 +231,7 @@ func (d Deps) decide(ctx context.Context, who Caller, v hourshare.Verdict) error
 // record writes c, who's call, as a line in who's project's spool.
 func record(ctx context.Context, d Deps, who Caller, c spec.ForgeCall) error {
 	return d.append(ctx, spec.SpoolEvent{Project: who.Project, Agent: who.Agent, Kind: event.ForgeCall, Src: event.SrcForge,
-		Data: map[string]any{event.KeyForgeAPI: c.API, event.KeyForgeWrite: c.Write}})
+		Data: map[string]any{event.KeyForgeAPI: c.API, event.KeyForgeWrite: c.Write, event.KeyForgeCreate: c.Create}})
 }
 
 // append writes e, stamped with Now, through Append or the spool's own.
@@ -250,10 +250,11 @@ func (d Deps) append(ctx context.Context, e spec.SpoolEvent) error {
 
 // A Spend is one agent's calls of the forge's program over a stretch: its
 // REST and its GraphQL ones, which the forge meters each against a quota
-// of its own, and how many of them wrote.
+// of its own, how many of them wrote, and how many of those made something,
+// which it limits apart from both.
 type Spend struct {
-	Project, Agent       string
-	REST, GraphQL, Write int
+	Project, Agent               string
+	REST, GraphQL, Write, Create int
 }
 
 // Calls is every call s counts.
@@ -344,6 +345,9 @@ func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error)
 		if w, ok := e.Data[event.KeyForgeWrite].(bool); ok && w {
 			s.Write++
 		}
+		if c, ok := e.Data[event.KeyForgeCreate].(bool); ok && c {
+			s.Create++
+		}
 	}
 	out := make([]Spend, 0, len(by))
 	for _, s := range by {
@@ -356,4 +360,21 @@ func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error)
 		out = out[:n]
 	}
 	return out, err
+}
+
+// Fleets is what the agents of projects together called in the Window before
+// now, and why a project's calls were not all read, by project in its words.
+func Fleets(src Source, projects []string, now time.Time) (Spend, []string) {
+	var all Spend
+	var unread []string
+	for _, p := range projects {
+		spent, err := Spenders(src, p, now, 0)
+		if err != nil {
+			unread = append(unread, p+": "+err.Error())
+		}
+		for _, s := range spent {
+			all.REST, all.GraphQL, all.Write, all.Create = all.REST+s.REST, all.GraphQL+s.GraphQL, all.Write+s.Write, all.Create+s.Create
+		}
+	}
+	return all, unread
 }

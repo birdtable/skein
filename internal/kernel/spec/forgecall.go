@@ -21,6 +21,9 @@ type ForgeCall struct {
 	// Write is a call that changes something: a method other than GET, a
 	// field or an input.
 	Write bool
+	// Create is a write that makes something people see, a comment, an issue, a
+	// pull request: the forge limits those for a login apart from its hour's calls.
+	Create bool
 	// Watch is a call that asks the forge again and again until something
 	// changes: a watch, or an interval.
 	Watch bool

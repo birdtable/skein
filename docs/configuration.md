@@ -788,6 +788,11 @@ Unset, each is the value above. What asks GitHub nothing is never counted or ref
 `--version`. A refusal says when the agent's next call goes through, `skein fleet show` names an agent
 past its share, and its lead is told once.
 
+GitHub limits what a login makes (comments, issues, pull requests, reviews) apart from its hour's
+calls, so creates can be refused while both quotas show room. `skein doctor` counts the last hour's
+REST calls, GraphQL calls and creates of every fleet on the machine (`forge` in `--json`). It counts
+the `gh` calls of agents: a person's, skein's own and another machine's are not in it.
+
 ## `[sweep]`
 
 The fleet's loop in the Engine runs a round of the plan whenever something it reads
