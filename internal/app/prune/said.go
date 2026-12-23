@@ -1,6 +1,7 @@
 package prune
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -38,7 +39,7 @@ type Agents struct {
 func Said(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, a Agents) []string {
 	out := freeLine(r, limits, limitsErr)
 	if !a.Kept {
-		held, err := Measure(filepath.Join(a.Dirs.State, a.Project, "agents"), diskEntries)
+		held, err := Measure(context.Background(), filepath.Join(a.Dirs.State, a.Project, "agents"), diskEntries) //nolint:forbidigo // doctor's read, which has no context of its own
 		if err != nil {
 			return append(out, "scratch and tmp: not read: "+err.Error())
 		}

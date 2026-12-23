@@ -1,0 +1,3 @@
+body: |-
+  - An Engine told to end is gone within 40 seconds. Something it waited for could hold it for minutes, and `skein engine restart` then gave up while the old Engine was still ending. Past the limit it says in its log what it still waited for, and ends. A restart that finds the old Engine still ending now says so, and which command shows it.
+time: 2026-12-23T22:05:00Z

@@ -2,6 +2,7 @@ package prune
 
 import (
 	"cmp"
+	"context"
 	"path/filepath"
 	"slices"
 
@@ -31,8 +32,8 @@ const largest = 3
 
 // Measure is what each agent folder under agents holds in scratch and tmp,
 // biggest first, walking at most maxEntries entries an agent. It reads and
-// changes nothing.
-func Measure(agents string, maxEntries int) ([]Held, error) {
+// changes nothing. Once ctx ends it reads no further item.
+func Measure(ctx context.Context, agents string, maxEntries int) ([]Held, error) {
 	ents, err := agentdir.List(agents)
 	if err != nil {
 		return nil, err
@@ -42,7 +43,7 @@ func Measure(agents string, maxEntries int) ([]Held, error) {
 		if !e.Dir {
 			continue
 		}
-		h := measure(filepath.Join(agents, e.Name), maxEntries)
+		h := measure(ctx, filepath.Join(agents, e.Name), maxEntries)
 		h.Agent = e.Name
 		out = append(out, h)
 	}
@@ -50,7 +51,7 @@ func Measure(agents string, maxEntries int) ([]Held, error) {
 	return out, nil
 }
 
-func measure(dir string, left int) Held {
+func measure(ctx context.Context, dir string, left int) Held {
 	var h Held
 	missed := func(err error) { h.AtLeast, h.Unread = true, err.Error() }
 	for _, sub := range held() {
@@ -60,7 +61,7 @@ func measure(dir string, left int) Held {
 			continue
 		}
 		for _, e := range ents {
-			if left <= 0 {
+			if left <= 0 || ctx.Err() != nil {
 				h.AtLeast = true
 				break
 			}

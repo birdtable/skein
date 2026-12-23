@@ -17,14 +17,15 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// How long an Engine told to stop is waited for, past what it gives a worker
-// that is still ending.
-const engineStopWait = 10 * time.Second
+// engineStopWait is how long an Engine told to stop is waited for: longer than
+// it gives itself to end. A test shortens it.
+var engineStopWait = spec.EngineStopWait //nolint:gochecknoglobals // a test shortens it
 
 // What a down Engine does to an agent: its hook refuses an unanswered call.
 const toolCallsRefused = "every agent's tool call is refused"
@@ -108,7 +109,17 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	if again {
 		notBack = marksRestart(d.State)
 	}
-	if code := stopEngine(ctx, door, fleets, d.State); code != 0 {
+	code, err = stopEngine(ctx, door, fleets, d.State)
+	switch {
+	case again && errors.Is(err, engine.ErrStillEnding):
+		if label == "" {
+			notBack() // no login unit starts the new one
+		}
+		return oldStillEnding(err, label)
+	case err != nil:
+		notBack()
+		return ending.As(ending.Failed, ui.Die("%v", err))
+	case code != 0:
 		notBack()
 		return code
 	}
@@ -189,8 +200,22 @@ func saysStopped(ctx context.Context, stay string) int {
 	return ui.End(ui.Done("the Engine is stopped until " + until + stay))
 }
 
-// stopEngine stops the running Engine and says what it refused.
-func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, state string) int {
+// oldStillEnding is a restart whose old Engine, as err says, has not ended,
+// so nothing was started: what may start the new one, the unit label where
+// one is installed, and the commands that show and start it.
+func oldStillEnding(err error, label string) int {
+	starts := ""
+	if label != "" {
+		starts = ", or " + label + " starts it by itself"
+	}
+	return because(reasons.CauseEngineRestarting, ending.As(ending.NotReady, ui.Die(
+		"%v. The new one is not started: %s engine shows once the old one has ended, and %s %s starts the new one then%s",
+		err, names.Tool, names.Tool, names.EngineStart, starts)))
+}
+
+// stopEngine stops the running Engine and says what it refused, its code; an
+// Engine that could not be told, or has not ended, is the error, unsaid.
+func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, state string) (int, error) {
 	left := func() (spec.EngineStop, bool, error) { return spec.EngineStop{}, false, nil }
 	if EngineTraces != nil {
 		left = EngineTraces(state).LastStop
@@ -204,11 +229,11 @@ func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFl
 			refused = append(refused, act.Reason)
 		}
 	}
-	switch {
-	case err != nil:
-		return ending.As(ending.Failed, ui.Die("%v", err))
-	case a.Code != 0:
+	if err != nil {
+		return 0, err
+	}
+	if a.Code != 0 {
 		ui.End(ui.Refused("the Engine was not stopped: " + strings.Join(refused, "; ")))
 	}
-	return a.Code
+	return a.Code, nil
 }
