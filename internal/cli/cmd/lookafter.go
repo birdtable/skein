@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -69,9 +70,11 @@ func startHeld(ctx context.Context, fl *crew) int {
 }
 
 // asOwned is fl's fleet as the Engine is asked to own it, with this shell's
-// settings for its worker.
+// settings for its worker: what the shell has unset, its worker has too, and
+// not the Engine's own, or it would refuse this shell's next command as one
+// from another home (declined).
 func (fl *crew) asOwned() spec.Fleet {
-	return spec.Fleet{Name: fl.Roster.Project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}
+	return spec.Fleet{Name: fl.Roster.Project, File: rosterPath(fl.Roster), Env: engine.Unset(launchdEnv(fl.Dirs), carriedVars()...)}
 }
 
 // ownFailed ends a start whose fleet the Engine did not take on: what was

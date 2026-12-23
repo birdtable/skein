@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/reasons"
@@ -72,6 +73,25 @@ func TestAFleetStartHasTheEngineOwnTheFleet(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "")
 	if up(); handed(t)[0].Same(was) {
 		t.Error("a person's start from another shell left the fleet's old settings")
+	}
+}
+
+// The Engine's worker of a fleet runs without what the shell that started the
+// fleet has unset, though the Engine's own process has it set.
+//
+// What it costs when this fails: a person whose Engine was started in a shell
+// with another runtime home has every start refused, as from another home.
+func TestAFleetsWorkerLacksWhatItsStarterHasUnset(t *testing.T) {
+	homeVar := spec.Wired.Runtime("").Env.EnvSettings()[1]
+	p, _ := ownedHere(t)
+	dryRun(t, false)
+	t.Setenv(homeVar, "")
+	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || len(handed(t)) != 1 {
+		t.Fatalf("fleet start: exit %d, listed %v\n%s", code, handed(t), out)
+	}
+	env := engine.WorkerEnv([]string{homeVar + "=/the/engine's", "PATH=/bin"}, handed(t)[0], "SKEIN_ENGINE_FLEET")
+	if slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, homeVar+"=") }) {
+		t.Errorf("the worker has the Engine's own %s: %v", homeVar, env)
 	}
 }
 
