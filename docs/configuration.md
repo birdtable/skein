@@ -703,7 +703,7 @@ lives: `"6h"` unless set, at least `"1m"`, and `"off"` for never. It holds what
 the events said of each agent against Claude's own session list. One that
 differs is read again a minute later, alone, and if it still differs with no
 event between, that is one event missed: `skein engine` counts them by kind
-since the worker started (`audit` under `processes` in `--json`), and the
+since the loop started (`audit` under `processes` in `--json`), and the
 ledger keeps a line of each, `event missed`. An agent whose turn ended with
 background tasks still running is passed over, since Claude lists it as busy.
 

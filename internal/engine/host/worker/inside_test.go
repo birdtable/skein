@@ -200,8 +200,13 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 		t.Errorf("why a's loop ended was not said:\n%s", s)
 	}
 	close(hung) // the round left wakes beside the fleet's new loop
-	if err := <-acted; !errors.Is(err, step.ErrLeft) {
-		t.Errorf("an act of the round that was left, its fleet's next loop running: %v, want it refused", err)
+	select {
+	case err := <-acted:
+		if !errors.Is(err, step.ErrLeft) {
+			t.Errorf("an act of the round that was left, its fleet's next loop running: %v, want it refused", err)
+		}
+	case <-time.After(time.Minute):
+		t.Fatalf("the round that was left did not act within a minute of waking:\n%s", s)
 	}
 	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
 		t.Errorf("b's loop did not run on:\n%s", s)

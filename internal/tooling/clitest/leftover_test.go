@@ -14,11 +14,11 @@ import (
 )
 
 // A program that ends when interrupted and leaves a child running, as an
-// Engine that exited before its worker did, is ended by Stop with the child,
+// Engine that exited before a program it started did, is ended by Stop with the child,
 // and Stop names the child, which start's cleanup turns into a red test.
 //
-// What it costs when this fails: a test's Engine worker outlives the suite
-// and holds its memory for hours, with nothing red to say so.
+// What it costs when this fails: a program a test's Engine started outlives
+// the suite and holds its memory for hours, with nothing red to say so.
 func TestStopEndsAChildTheLeaderLeftAndNamesIt(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)

@@ -368,11 +368,11 @@ An Engine that runs is never unloaded or run again by it, whatever this shell's
 PATH or git: a changed unit or a newer binary is said, and {engine} restart,
 a person's, loads it. An agent's session is refused any load, unload or run
 again of the Engine. The Engine runs at every login and again if it dies, and
-runs each listed fleet's watch as a worker of its own, so a fault in one
-fleet's watch ends no other's, and a worker that ends runs again within ten
+runs each listed fleet's watch in a loop of its own, so a fault in one
+fleet's watch ends no other's, and a loop that ends runs again within ten
 seconds. The watch writes its lines to watch.log in the project's state
-folder, a new file at midnight and seven kept, and its process's own output,
-a crash trace, goes to watch.crash.log beside it. Run again, it hands the
+folder, a new file at midnight and seven kept, and a crash trace
+goes to watch.crash.log beside it. Run again, it hands the
 fleet over again when its file or settings changed, and leaves the rest
 alone (installing a new skein is then a person's {engine} restart). A project's own watch
 unit from before the Engine is removed as its fleet is handed over.

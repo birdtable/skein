@@ -342,20 +342,20 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 // ended.
 //
 // What it costs when this fails: each Command of such a fleet starts a
-// worker, seconds of the machine each, and ends the one still at the last.
+// loop, which opens the fleet and its database again, and ends the one still
+// at the last.
 func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
 	t.Parallel()
-	dir, tidy := isolate.TempDir(t), roster(t, "tidy.toml")
+	tidy := roster(t, "tidy.toml")
 	var minutes atomic.Int64
 	began := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	fl := NewFleets(func() time.Time { return began.Add(time.Duration(minutes.Load()) * time.Minute) })
 	s, list := newTold(), readList{&heldList{}, make(chan struct{}, 1)}
 	ctx, stop := context.WithCancel(t.Context())
 	ended := runWorkers(ctx, Config{List: list, Workers: spec.Workers{
-		Program: fake.Program(t, dir, "worker", fake.Sleep(time.Hour)),
-		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
-		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Every:   10 * time.Millisecond, Again: 10 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Loop:  func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil },
+		Env:   func(f spec.Fleet) []string { return []string{"SHELL_OF=" + f.Env["SHELL_OF"]} },
+		Every: 10 * time.Millisecond, Again: 10 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
 	}}, fl, func(string, string) {})
 	t.Cleanup(func() {
 		stop()
@@ -365,7 +365,7 @@ func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
 	})
 	one := func(when string) {
 		t.Helper()
-		if starts, ends := s.count("tidy's worker starts"), s.count("its worker ends"); starts > 1 || ends != 0 {
+		if starts, ends := s.count("tidy's worker starts"), s.count("its worker ends")+s.count("tidy's worker ended"); starts > 1 || ends != 0 {
 			t.Fatalf("%s: %d workers started and %d ended, want one started:\n%s", when, starts, ends, s)
 		}
 	}

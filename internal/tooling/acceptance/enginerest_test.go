@@ -143,11 +143,12 @@ func TestAnEngineNothingNeedsStopsByItself(t *testing.T) {
 	}
 }
 
-// Each thing that needs the Engine keeps it up past its grace, named: an
-// agent that runs, a start held for an account's reset, a timer that brings
-// an agent back, and a login unit's start, which never stops by itself. Where
-// rows are seeded the loop's rounds end before they begin, so none changes one;
-// the login unit's has a round that finds nothing to do, and no other reason.
+// Each thing that needs the Engine keeps it up past its grace, and is named
+// as why: an agent that runs, a start held for an account's reset, and a
+// timer that brings an agent back. Their rounds end before they begin, so
+// none changes a seeded row. A login unit's start keeps it up too, with
+// nothing named: that Engine never stops by itself, and its round finds
+// nothing to do.
 //
 // What it costs when this fails: the Engine stops under an agent, whose
 // every tool call is then refused, or a start or a restart never comes.

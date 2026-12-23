@@ -153,7 +153,7 @@ into an installed unit. A fleet's loop that ends is run again by the Engine afte
 `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
 Engine's log and by `skein status`, until a person hands its fleet over again with
-`skein up --apply --watch`, which counts its ends anew and leaves every other fleet's worker as
+`skein up --apply --watch`, which counts its ends anew and leaves every other fleet's loop as
 it is, or the Engine starts again. An agent's hand-over of a held fleet is refused.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
 reads (90 unless set, at least 1). `http_hook` has tool calls
@@ -188,7 +188,7 @@ What it costs, so you can choose:
   old one, so start the agents again after the Engine.
 
 **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set, at
-least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker, which the
+least `"1m"`) writes every goroutine's stack to the Engine's log and ends that fleet's loop, which the
 Engine runs again. The Engine asks its own door "are you up" every `door_every` (`"1m"`, at least
 `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
 Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
@@ -240,15 +240,15 @@ The line ends
 `cpu, bytes and processes are the whole Engine's` (`shared` in `--json`). A round that
 failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
 last rounds fail, status says so in a line of its own, `the fleet's rounds fail: the last 3, since
-<time>: <the last reason>` (`failing` in `--json`); the worker says a reason once, and again only
+<time>: <the last reason>` (`failing` in `--json`); the loop says a reason once, and again only
 when it changes, and from the third failed round in a row tells the roster's top agents once a
 spell, closing no other notice. `routes` is the door's calls by route and by asker, the
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
 **The loops' Go memory.** Every fleet's loop shares the Engine's Go heap, and skein sets no limit on it.
-`[engine]` `worker_memory`, `worker_gc` and `worker_profile` in machine.toml set a worker process a fleet
-no longer has, so a machine.toml that names one is refused by name: delete the key. `GOMEMLIMIT` and `GOGC`
+`[engine]` `worker_memory`, `worker_gc` and `worker_profile` in machine.toml set what no fleet
+has any more, so a machine.toml that names one is refused by name: delete the key. `GOMEMLIMIT` and `GOGC`
 in the Engine's environment are the Go runtime's own, for the whole Engine.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
@@ -281,14 +281,14 @@ hook timings yet, so the answer does not say 0.
 
 **What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
 state and its background jobs from its socket and prints the Engine's state in plain words: since when
-it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own worker, or that none has since the Engine started) or,
+it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own loop, or that none has since the Engine started) or,
 for a held fleet, when it stopped keeping it, after how many ends and the line that starts it again), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
 took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
-`hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a worker's with its last
+`hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a loop's with its last
 `rounds`) and `routes`, null where unread. With the Engine down it prints one line,
 `skein engine start`, and ends not ready (4). An agent reads it too, the hub
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is

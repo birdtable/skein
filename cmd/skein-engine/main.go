@@ -6,8 +6,8 @@
 // to the state folder's engine/socket, where every client reads it, answers
 // "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
-// with its database open and a loop in its own process, and lets them go, says
-// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// with its database open and a loop inside this process, and lets them go, says
+// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every loop
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
 // hook puts its events to it, all but those only the hook's own process

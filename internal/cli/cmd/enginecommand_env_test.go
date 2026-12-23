@@ -143,7 +143,7 @@ func TestAFoldersTrustIsReadInTheEnvironmentOfTheWorkThatAsks(t *testing.T) {
 
 // A Command that carries its caller's environment is still run by its
 // fleet's worker: work under it has no Engine's door for its fleet, in the
-// worker's own process as in a process of several fleets, and has one for
+// Engine's process, which holds several fleets, and has one for
 // another fleet's.
 //
 // What it costs when this fails: a command run inside a Command is handed to
