@@ -1,3 +1,0 @@
-body: |-
-  - The Engine is handed the folder variables your system reads: `LOCALAPPDATA` and `USERPROFILE` on Windows, where it was handed `HOME` and XDG names that move nothing there. An XDG variable that moves none of skein's folders, such as `XDG_SESSION_ID`, is no longer handed on.
-time: 2026-12-23T20:00:00Z

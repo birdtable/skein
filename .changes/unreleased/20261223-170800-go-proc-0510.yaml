@@ -1,3 +1,0 @@
-body: |-
-  - On macOS, if you upgrade and then put an older skein back while the Engine is still running, the Engine starts nothing for some runs until it restarts. Run `skein engine restart` after going back.
-time: 2026-12-23T17:08:00Z

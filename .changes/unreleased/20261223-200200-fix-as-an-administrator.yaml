@@ -1,3 +1,0 @@
-body: |-
-  - The fix for a config file another account can write says "(as an administrator)" on every system; on macOS and Linux it said "(as root)".
-time: 2026-12-23T20:02:00Z

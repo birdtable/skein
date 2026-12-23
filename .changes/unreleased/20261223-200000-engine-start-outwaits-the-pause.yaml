@@ -1,6 +1,0 @@
-body: |-
-  - `skein engine restart` and `skein engine start` no longer give up after 30 seconds while the
-    login service still pauses before it starts the Engine: they wait that pause out and 30 seconds
-    more, say after a few seconds what they wait for and until when, and past it say that the
-    Engine may still come up, not that it is down.
-time: 2026-12-23T20:00:00Z

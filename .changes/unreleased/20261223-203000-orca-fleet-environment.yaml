@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: an agent that skein's Engine starts in Orca gets its fleet's PATH and folders, and `orca` is looked up on that PATH. Both came from the Engine's own environment.
-time: 2026-12-23T20:30:00Z

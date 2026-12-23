@@ -9,6 +9,46 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.6.3 (23 December 2026)
+
+skein finds its fleet from any folder inside it, `--json` works on every command, and a mistake in any config file is told one way: the file, the line, the key and what was expected.
+
+Install `skein` and `skein-engine` together, then run `skein engine restart`.
+
+Coming from 0.5 or older, read "Before you update" in [v0.6.0's notes](https://github.com/birdtable/skein/blob/v0.6.3/.changes/v0.6.0.md) first: commands have new names, a command acts when you type it, and you need a backup made with the version you have.
+
+- A value of the wrong kind in machine.toml is told in the words skein.toml's is, "cap is a string here, an integer was expected", and every one in the file is told at once.
+- A number too big for skein to hold, under a machine.toml key skein does not know, is refused; it was only warned of.
+- The app says on every screen how many agents run, need you, are queued, off or down: a fleet's own screens for that fleet, and Fleets, Find and This computer for all of them together. The agents listed as running say there is nothing for you to do.
+- **`--json` is a flag of every command, and works before the command too.** `skein --json version` is `skein version --json`, and `skein --help` lists it once with the other flags every command takes. A command with no answer to give refuses it, exit 2, and says why: `skein log` and `skein help` among them.
+- **`skein fleet init` no longer ends in an error where `skein-engine` is missing**, as after `go install`, which gives `skein` alone. It writes `skein.toml`, says where `skein-engine` goes, and exits 0; the next `skein fleet start` registers the fleet.
+- After `skein engine stop --pause-first`, or the app's row that stops the Engine and its agents, one start of the fleet brings back the agents that stop paused, in the app and with `skein fleet start`. An agent paused for any other reason stays paused.
+- **skein finds its fleet from a subfolder.** In `acme/kinds`, a command, and `skein` on its own, takes `acme`'s `skein.toml` from the folder above, as git does, and the command says which file it took. `--file`, `--fleet` and `SKEIN_FLEET` still win, and the look upward stops at your home folder.
+- A machine.toml with a [runtimes.claude] table, as a later skein reads, is no longer refused: skein fleet check and skein doctor warn that they do not know it, and the rest of the file is in force.
+- The app says why a fleet's agents don't start by themselves: skein stopped trying after its loop failed, which it now says with nothing queued too, and while a start is still under way. An agent queued behind a lead you paused or stopped names that lead, and one paused to make room says for whom.
+- Start on an agent's own screen starts that agent, without asking for it again. A result line goes once it is out of date, the Engine's Stop row says it pauses the agents that run first, and nothing is said twice.
+- The app adds a fleet a folder has already: Fleets ends on "Add a fleet …", which asks for the folder, says what it does, and puts the fleet on skein's list without changing its skein.toml. A name another fleet here has is refused first.
+- New fleet's third step names skein's plugin and Claude's trust for the agents' folders, with the command that writes each.
+- **The `git merge` line for a roster clone that is behind keeps your ignored files.** skein prints it with `--no-overwrite-ignore` now, so where a new commit would write over a file git ignores, git refuses and names the file.
+- **`skein fleet start --help` names `engine enable`.** It printed `{engineenable}` where the command's name belongs.
+- On macOS, if you upgrade and then put an older skein back while the Engine is still running, the Engine starts nothing for some runs until it restarts. Run `skein engine restart` after going back.
+- On macOS, when the Engine's login item has been switched off with `launchctl disable`, setup
+  now says so and names the command that switches it back on, and carries on.
+- A key skein does not know and a value of the wrong kind are told one way in every config file: the file, the line, the key, what was expected, and the known key nearest a misspelt one. A key set twice and an agent's name skein can't use say what was expected too.
+- Every value machine.toml's checks refuse is told with its line, as skein.toml's are, so an invalid `keep_days` is found at once.
+- The Engine is handed the folder variables your system reads: `LOCALAPPDATA` and `USERPROFILE` on Windows, where it was handed `HOME` and XDG names that move nothing there. An XDG variable that moves none of skein's folders, such as `XDG_SESSION_ID`, is no longer handed on.
+- `skein engine restart` and `skein engine start` no longer give up after 30 seconds while the
+  login service still pauses before it starts the Engine: they wait that pause out and 30 seconds
+  more, say after a few seconds what they wait for and until when, and past it say that the
+  Engine may still come up, not that it is down.
+- A `skein job` run's temp folder is `skj-<random>` in your account's own temp folder for skein, `<temp>/skein-<uid>`, and under `/tmp` only where yours is too long for a socket. It was right in `/tmp`, which every account shares. Where that folder is refused, as on a disk mounted `nosuid`, the run uses the temp folder it was given and says why.
+- The fix for a config file another account can write says "(as an administrator)" on every system; on macOS and Linux it said "(as root)".
+- With an agent down since before the machine last restarted, `skein agent send` and each round of
+  the Engine no longer read every event the fleet has had since then. They look for the end of its
+  last session alone, and once that is known, or known to be missing, they do not look again, after
+  the Engine restarts too.
+- skein reads commands with go-shell v0.5.1.
+- Fixed: an agent that skein's Engine starts in Orca gets its fleet's PATH and folders, and `orca` is looked up on that PATH. Both came from the Engine's own environment.
 ## v0.6.2 (23 December 2026)
 
 Mends for v0.6.1. With long lists of deny rules v0.6.1 is slow, and an agent whose settings are very long does not start with it. If that is your fleet, this is the version to have.

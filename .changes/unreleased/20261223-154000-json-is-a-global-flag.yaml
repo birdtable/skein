@@ -1,3 +1,0 @@
-body: |-
-    - **`--json` is a flag of every command, and works before the command too.** `skein --json version` is `skein version --json`, and `skein --help` lists it once with the other flags every command takes. A command with no answer to give refuses it, exit 2, and says why: `skein log` and `skein help` among them.
-time: 2026-12-23T15:40:00Z

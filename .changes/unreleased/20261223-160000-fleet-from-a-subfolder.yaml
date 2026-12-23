@@ -1,3 +1,0 @@
-body: |-
-    - **skein finds its fleet from a subfolder.** In `acme/kinds`, a command, and `skein` on its own, takes `acme`'s `skein.toml` from the folder above, as git does, and the command says which file it took. `--file`, `--fleet` and `SKEIN_FLEET` still win, and the look upward stops at your home folder.
-time: 2026-12-23T16:00:00Z

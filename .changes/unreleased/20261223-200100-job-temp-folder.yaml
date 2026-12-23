@@ -1,3 +1,0 @@
-body: |-
-  - A `skein job` run's temp folder is `skj-<random>` in your account's own temp folder for skein, `<temp>/skein-<uid>`, and under `/tmp` only where yours is too long for a socket. It was right in `/tmp`, which every account shares. Where that folder is refused, as on a disk mounted `nosuid`, the run uses the temp folder it was given and says why.
-time: 2026-12-23T20:01:00Z
