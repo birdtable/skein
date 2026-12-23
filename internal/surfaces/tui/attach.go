@@ -99,8 +99,6 @@ func (m *Model) openAgentIn(fleet, name string) tea.Cmd {
 		m.sawDeed()
 		m.screen = m.one.from
 	}
-	if m.screen == ScreenFleet {
-	}
 	m.sawRun()
 	if m.screen != ScreenFleets && m.fleet != fleet {
 		m.openFleet(fleet)

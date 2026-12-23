@@ -14,6 +14,9 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if m.follows() {
 		return m.followRows(f)
 	}
+	if end := m.endOn(f); end != nil {
+		return m.startedOverview(f, end)
+	}
 	on, _ := m.overOn()
 	top := m.engineRows(on.kind == overTop && m.act == 0)
 	if s, ok := m.fleetStart(); ok {
@@ -68,6 +71,8 @@ func (m *Model) fleetKeys() []widgets.Key {
 	out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, {Cap: "←→", Words: "fleet"}}
 	if m.canStartEngine() {
 		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+	} else if p, _ := m.overOn(); p.endVerb() != "" {
+		out = append(out, widgets.Key{Cap: "↵", Words: p.endVerb()})
 	} else if _, ok := m.opens(); ok {
 		out = append(out, widgets.Key{Cap: "↵", Words: m.openVerb()})
 	} else if verb := m.needVerb(); verb != "" {

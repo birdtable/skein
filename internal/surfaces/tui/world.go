@@ -125,6 +125,7 @@ type Fleet struct {
 	Ends        int
 	StoppedAt   time.Time // when that was, zero where it was not said
 	DownNames   []string  // the Down agents, in the roster's order
+	DownAt      time.Time // when the one Down agent ended, zero where that was not read, or more are down
 	Waits       []LeadOff // of Queued, those behind a lead only a person starts
 	Unread      int       // whose state was not read, never folded into off (R5)
 	Read        bool

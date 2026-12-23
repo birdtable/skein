@@ -63,6 +63,7 @@ type Hold struct {
 type Did struct {
 	OK, Queued, Unsure bool
 	Says               string
+	Agents             []AgentDid // of a fleet's start: what came of each agent
 }
 
 // A Hand is what the app acts through. Hold reads what a start would meet and

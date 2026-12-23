@@ -243,3 +243,65 @@ func TestAFleetsStartUnderWayIsThePages(t *testing.T) {
 		t.Errorf("a start that ended is still under way:\n%s", f)
 	}
 }
+
+// startedPage is the page's fleet on its overview, its start just ended as
+// agents say, with what runs since.
+func startedPage(t *testing.T, w World, agents ...AgentDid) *Model {
+	t.Helper()
+	h := &enteringHand{recordingHand: recordingHand{dids: []Did{{OK: true, Says: "started", Agents: agents}}}}
+	src := &oneAgent{read: AgentRead{In: "Superset", Read: true}}
+	m := planned(pageApp(t, w).Acting(h).Opening(src).OpenHere(), Soon{Now: []string{"hub", "steward"}, Then: []Behind{{"e2e", "hub"}}})
+	m.Reading(t.Context(), func(context.Context, bool) World { return w })
+	m.Showing(pageWorld())
+	m.Update(m.readSoonNow(t))
+	if pressed(m) == nil {
+		t.Fatal("↵ does not start the fleet")
+	}
+	m.Update(engineMsg{of: "acme", did: h.dids[0]})
+	m.Update(worldMsg{world: w, counts: true})
+	m.Update(talkMsg{read: AgentRead{Fleet: "acme", Name: m.engine.end.talk, In: "Superset", Read: true}})
+	return m
+}
+
+// How a fleet's start ended is the agreed page's: all up, each by name, the one
+// that followed its lead among them, with the first one's session to open; and
+// one that failed, with why, its start to try again and its log.
+//
+// What it costs when this fails: a person is told that the fleet started, and
+// finds out by hours of silence which agent did not.
+func TestHowAFleetsStartEndedIsThePages(t *testing.T) {
+	t.Parallel()
+	w := pageWorld()
+	now := w.At
+	f := &w.Fleets[0]
+	f.Names, f.Keeps = []string{"hub", "steward", "e2e", "api-fixer-2"}, KeepsYes
+	f.Running, f.Queued, f.Off, f.Down = 3, 10, 14, 1
+	f.DownNames, f.DownAt = []string{"api-fixer-2"}, time.Date(2026, 12, 10, 10, 2, 0, 0, time.Local)
+	f.Runs = []AtWork{{"hub", "working", &now}, {"steward", "idle", &now}, {"e2e", "idle", &now}}
+	m := startedPage(t, w, AgentDid{Agent: "hub", Result: AgentResumed}, AgentDid{Agent: "steward", Result: AgentStarted}, AgentDid{Agent: "e2e"})
+	frame := pageDraws(m)
+	uitest.Golden(t, "started-80", frame) // the page's 1.4 but its Stop row
+	has(t, inLine(frame), "✓ Started hub (it resumed its conversation), steward and e2e. Crashes restart until you stop it.", "› Talk to hub Superset, tab hub")
+	if pressed(m); len(m.hand.(*enteringHand).entered) != 1 {
+		t.Error("↵ does not go into hub's session")
+	}
+
+	w = pageWorld()
+	f = &w.Fleets[0]
+	f.Names, f.NeedsYou, f.Running, f.Off, f.Queued, f.Down = []string{"hub", "steward", "e2e"}, 1, 1, 25, 1, 1
+	f.Runs = []AtWork{{"steward", "idle", &now}}
+	w.Needs = []Need{{Fleet: "acme", Agent: "hub", Reason: "didn't start", Verb: VerbOpen}}
+	m = startedPage(t, w, AgentDid{Agent: "hub", Result: AgentFailed, Why: "skein waited 30 s for the Engine, then gave up"}, AgentDid{Agent: "steward", Result: AgentStarted}, AgentDid{Agent: "e2e"})
+	frame = pageDraws(m)
+	uitest.Golden(t, "frame-1.3b-80", frame)
+	pageframe.Same(t, "1.3b", frame)
+	pageDraws(m, "down")
+	if pressed(m); m.Screen() != ScreenAgent || !m.one.logs || m.one.name != "hub" {
+		t.Error("hub's log does not open")
+	}
+	pageDraws(m, "esc", "esc")
+	m.act = 0
+	if pressed(m); m.Screen() != ScreenStarting || m.run.agent != "hub" {
+		t.Error("↵ does not try hub again")
+	}
+}

@@ -36,11 +36,29 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	fill(w, h)
 	for i := range w.Fleets {
 		w.Fleets[i].Runs, w.Fleets[i].DownNames = runsOf(agents[w.Fleets[i].Name])
+		s.fell(ctx, &w.Fleets[i])
 		s.off(ctx, &w.Fleets[i], agents[w.Fleets[i].Name], h.NeedsYou)
 	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
 			keepsOf(w, ks, s.handed(ctx))
+		}
+	}
+}
+
+// fell puts in f when its one agent that is down ended, by the Engine's row of
+// it: unread, it stays zero (R5).
+func (s *appSource) fell(ctx context.Context, f *tui.Fleet) {
+	if len(f.DownNames) != 1 || EngineReads == nil {
+		return
+	}
+	rows, err := EngineReads(s.d.State).AgentStates(ctx, f.Name)
+	if err != nil {
+		return
+	}
+	for _, r := range rows {
+		if r.Agent == f.DownNames[0] && r.State == spec.AgentStopped {
+			f.DownAt = r.Since
 		}
 	}
 }

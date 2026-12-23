@@ -109,7 +109,7 @@ func (m *Model) topLine() []string {
 // by s, sel where it is the selected one, with what else that does.
 func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
-	if m.engine.told != "" {
+	if m.engine.told != "" && m.endOn(f) == nil { // the end is said agent by agent
 		rows = m.wrap(m.engine.told, false)
 	}
 	if m.engine.doing {
@@ -137,18 +137,19 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 // until they are read, whether its queued agents start by themselves is
 // unread.
 func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
+	end := m.endedFor(msg)
 	switch {
 	case msg.did.Unsure:
 		m.engine = engineStart{told: "skein can't tell yet whether " + msg.of + " started: " + msg.did.Says}
 		return m.read(true)
-	case !msg.did.OK:
+	case !msg.did.OK && end == nil:
 		m.engine = engineStart{told: msg.of + " didn't start: " + msg.did.Says, failed: msg.of}
 		return m.read(true)
 	}
-	m.engine = engineStart{up: true, told: sentence(msg.did.Says), of: msg.of}
+	m.engine = engineStart{up: true, told: sentence(msg.did.Says), of: msg.of, end: end}
 	// up's own closing counts what that run started, and names who stays
 	// paused; it ends on these words only where it started one
-	if strings.HasSuffix(msg.did.Says, "; the roster runs") {
+	if end == nil && strings.HasSuffix(msg.did.Says, "; the roster runs") {
 		m.engine.told, m.engine.said = msg.of+" is running.", msg.of
 	}
 	m.world.Fleets = slices.Clone(m.world.Fleets)
@@ -156,6 +157,9 @@ func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
 		if m.world.Fleets[i].Name == msg.of {
 			m.world.Fleets[i].Keeps = KeepsUnread
 		}
+	}
+	if end != nil {
+		return tea.Batch(m.read(true), m.readTalk(end))
 	}
 	return m.read(true)
 }

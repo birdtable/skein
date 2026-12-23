@@ -8,10 +8,11 @@ import (
 // An overPick is one row of a fleet's overview that a person can select. kind
 // says what it is, and the field of that kind what it is about.
 type overPick struct {
-	kind overKind
-	need Need
-	run  string // the agent that runs
-	act  action
+	kind  overKind
+	need  Need
+	run   string // the agent that runs
+	act   action
+	group string // of overOthers, "" for them all
 }
 
 type overKind int
@@ -24,6 +25,9 @@ const (
 	overRun                    // an agent that runs
 	overOthers                 // the agents that don't run, in one row
 	overAct                    // an action
+	overTry                    // a start that failed, made again
+	overLog                    // that agent's log
+	overTalk                   // the session of an agent a start brought up
 )
 
 // overPicks is the rows of the overview on show that select, in the order they
@@ -37,17 +41,21 @@ func (m *Model) overPicks() []overPick {
 	if m.topRow() == 1 {
 		top = append(top, overPick{kind: overTop})
 	}
-	for _, n := range m.world.needsOf(f.Name) {
+	end, w := m.endOn(f), m.worldBut(f)
+	for _, n := range w.needsOf(f.Name) {
 		agents = append(agents, overPick{kind: overNeed, need: n})
 	}
-	for _, r := range m.world.quietRuns(f) {
+	for _, r := range w.quietRuns(f) {
 		agents = append(agents, overPick{kind: overRun, run: r.Agent})
 	}
-	if f.others() > 0 {
-		agents = append(agents, overPick{kind: overOthers})
+	for _, g := range m.otherGroups(f) {
+		agents = append(agents, overPick{kind: overOthers, group: g.key})
 	}
-	for _, a := range shownActions(f) {
+	for _, a := range m.actionsOf(f) {
 		acts = append(acts, overPick{kind: overAct, act: a})
+	}
+	if end != nil {
+		return slices.Concat(top, m.endPicks(f), acts, agents)
 	}
 	if m.queueStopped(f) {
 		return slices.Concat(top, []overPick{{kind: overEngine}}, acts, agents)
@@ -69,8 +77,14 @@ func (p overPick) key() string {
 	case overEngine:
 		return "engine"
 	case overOthers:
+	case overTry:
+		return "try " + p.run
+	case overLog:
+		return "log " + p.run
+	case overTalk:
+		return "talk " + p.run
 	}
-	return "others"
+	return "others" + p.group
 }
 
 // agent is the agent p is about, "" for none.
@@ -130,7 +144,7 @@ func (m *Model) opens() (Screen, bool) {
 		return ScreenMac, true
 	case overRun:
 		return ScreenAgent, m.hasScreen(Need{Fleet: m.fleet, Agent: p.run})
-	case overTop, overNeed:
+	case overTop, overNeed, overTry, overLog, overTalk:
 	}
 	return ScreenFleets, false
 }

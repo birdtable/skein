@@ -172,7 +172,7 @@ func (m *Model) see(w World) {
 		m.sel = at
 	}
 	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
-	if at := m.overFind(on); fresh {
+	if at := m.overFind(on); fresh || m.engine.end != nil && !m.engine.end.moved {
 		m.act = 0
 	} else if at >= 0 {
 		m.act = at
@@ -345,8 +345,9 @@ func (m *Model) screenScopes() []keys.Scope {
 
 // fleetScopes is the keys a fleet's own screen takes.
 func (m *Model) fleetScopes() []keys.Scope {
+	on, _ := m.overOn()
 	out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
-	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" {
+	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" || on.endVerb() != "" {
 		out = append(out, keys.Move)
 	}
 	if m.acts() > 1 {

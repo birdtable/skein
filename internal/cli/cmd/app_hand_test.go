@@ -12,6 +12,7 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/guard"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -118,7 +119,7 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 			return c.out, c.errs, c.code, c.err
 		}}
-		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); got != c.want {
+		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out+c.errs, got, c.want)
 		}
 	}
@@ -315,5 +316,36 @@ func TestAStopNamesTheAgentsItCantPause(t *testing.T) {
 		if got := h.Pausable(t.Context(), c.open); got.N != 1 || !slices.Equal(got.Left, c.want) || asked != c.asks {
 			t.Errorf("%d open, unread %v: %+v, asked %v, want %v left and asked %v", c.open, c.unread, got, asked, c.want, c.asks)
 		}
+	}
+}
+
+// A fleet's start run by the app comes to a result for each agent, from its own
+// --json answer, with why one failed from the ledger's lines since it began; its
+// closing words are the last line it said, not the program's reason line.
+//
+// What it costs when this fails: the app says that a fleet started and not
+// which of its agents didn't, or gives a reason from another day.
+func TestAFleetsStartSaysWhatCameOfEachAgent(t *testing.T) {
+	t.Parallel()
+	var ran []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		ran = args
+		return `{"fleet":"acme","agents":[{"name":"hub","result":"not_started","reason":"start_failed"},{"name":"steward","result":"started"},{"name":"web","result":"resumed"},{"name":"e2e","result":"queued"}]}`,
+			"  hub        failed\n  not all    1 of 2 started\nreason: start_failed \u00b7 retry: yes\n", 1, nil
+	}}
+	did := h.Run(t.Context(), []string{"fleet", "start"})
+	want := []tui.AgentDid{{Agent: "hub", Result: tui.AgentFailed}, {Agent: "steward", Result: tui.AgentStarted}, {Agent: "web", Result: tui.AgentResumed}, {Agent: "e2e"}}
+	if !slices.Equal(ran, []string{"fleet", "start", "--json"}) || !reflect.DeepEqual(did.Agents, want) || did.OK || strings.Contains(did.Says, "reason") {
+		t.Errorf("%q came to %+v, not %+v", ran, did, want)
+	}
+	began := time.Now()
+	whysOf(did.Agents, []ledger.Line{
+		{Agent: "hub", Action: ledger.FailedAction, Reason: "start: an old one", At: began.Add(-time.Hour)},
+		{Agent: "hub", Action: ledger.FailedAction, Reason: "start: no room on the disk\nat C", At: began.Add(time.Second)},
+		{Agent: "hub", Action: ledger.FailedAction, Reason: "letting its hold go: gone", At: began.Add(2 * time.Second)},
+		{Agent: "steward", Action: ledger.Refused, Reason: "not its", At: began.Add(time.Second)},
+	}, began)
+	if did.Agents[0].Why != "no room on the disk" || did.Agents[1].Why != "" {
+		t.Errorf("why they failed is %+v", did.Agents)
 	}
 }

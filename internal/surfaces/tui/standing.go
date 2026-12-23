@@ -56,6 +56,45 @@ func (f Fleet) othersSay() string {
 	return down
 }
 
+// An otherGroup is one row of the agents that don't run: which of them, "" for
+// all, its label and what is said of them.
+type otherGroup struct{ key, label, says string }
+
+// otherGroups is the rows of f's agents that don't run: one for them all, a row
+// each for those that wait, are off and are down once its start ended, and none
+// where that failed for one, whose own rows come first.
+func (m *Model) otherGroups(f Fleet) []otherGroup {
+	end := m.endOn(f)
+	switch {
+	case f.others() == 0, len(end.failed(f)) > 0:
+		return nil
+	case end == nil:
+		return []otherGroup{{label: f.othersLabel(), says: f.othersSay()}}
+	}
+	var out []otherGroup
+	add := func(n int, key, mark, says string) {
+		if n > 0 {
+			out = append(out, otherGroup{key, mark + strconv.Itoa(n) + " " + key + " …", says})
+		}
+	}
+	add(f.Queued, wordQueued, "", "start by themselves as their leads come up")
+	add(f.Off, wordOff, "", "stopped or paused; they start only when asked")
+	add(f.Down, wordDown, "✗ ", f.downSays())
+	return out
+}
+
+// downSays is who of f fell, and that skein did not start them again.
+func (f Fleet) downSays() string {
+	if len(f.DownNames) != f.Down {
+		return "not restarted"
+	}
+	who := some(f.DownNames)
+	if f.Down == 1 && !f.DownAt.IsZero() {
+		who += " exited " + f.DownAt.Local().Format("15:04")
+	}
+	return who + ", not restarted"
+}
+
 // quietRuns is f's agents that run and need nobody.
 func (w World) quietRuns(f Fleet) []AtWork {
 	needs := w.needsOf(f.Name)
@@ -84,7 +123,8 @@ func (w World) agentsAt(f Fleet) int {
 // don't run and need a person, then those that run, the ones that need a person
 // first, with why, and the rest in one row.
 func (m *Model) agentRowsOf(f Fleet) (needy, running []widgets.PanelRow) {
-	w, at := m.world, m.world.agentsAt(f)
+	w := m.worldBut(f)
+	at, groups, broken := w.agentsAt(f), m.otherGroups(f), len(m.endOn(f).failed(f)) > 0
 	on, _ := m.overOn()
 	sel := func(p overPick) bool { return on.key() == p.key() && on.kind == p.kind }
 	needs := func(ns []Need) []widgets.PanelRow {
@@ -112,13 +152,19 @@ func (m *Model) agentRowsOf(f Fleet) (needy, running []widgets.PanelRow) {
 	}
 	if len(running) > 0 {
 		head := "Running " + strconv.Itoa(f.Running)
+		if broken {
+			head = "Running"
+		}
 		if w.Engine == EngineDown {
 			head = "Open, waiting for the Engine: start it"
 		}
 		running = append([]widgets.PanelRow{{Text: head, Head: true}}, running...)
 	}
-	if f.others() > 0 {
-		running = append(running, widgets.PanelRow{Text: padTo(f.othersLabel(), at) + "   " + f.othersSay(), Sel: sel(overPick{kind: overOthers})})
+	if len(groups) > 0 && groups[0].key != "" {
+		running = append(running, widgets.PanelRow{Text: strings.TrimSuffix(f.othersLabel(), " …"), Head: true})
+	}
+	for _, g := range groups {
+		running = append(running, widgets.PanelRow{Text: padTo(g.label, at) + "   " + g.says, Sel: sel(overPick{kind: overOthers, group: g.key})})
 	}
 	return needy, running
 }

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -71,6 +72,21 @@ func agentsSays(f Fleet) string {
 	return strconv.Itoa(f.Agents) + ", by team"
 }
 
+// actionsOf is f's overview actions as its overview shows them now: only those
+// that start or stop while how its start ended is said, and none where an agent
+// failed to start, whose own rows come first.
+func (m *Model) actionsOf(f Fleet) []action {
+	all := shownActions(f)
+	end := m.endOn(f)
+	if end == nil {
+		return all
+	}
+	if len(end.failed(f)) > 0 {
+		return nil
+	}
+	return slices.DeleteFunc(all, func(a action) bool { return a.reads })
+}
+
 // shownActions is f's overview actions the overview shows, in order.
 func shownActions(f Fleet) []action {
 	var out []action
@@ -90,7 +106,7 @@ const saysAt = 18
 func (m *Model) actionRows(f Fleet, sel func(action) bool, width int) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	apart := false
-	for i, a := range shownActions(f) {
+	for i, a := range m.actionsOf(f) {
 		if a.reads && f.others() == 0 && !apart {
 			if apart = true; i > 0 {
 				rows = append(rows, widgets.PanelRow{})

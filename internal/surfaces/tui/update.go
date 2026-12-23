@@ -121,6 +121,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case runLogMsg:
 		m.seeRunLog(msg)
+	case talkMsg:
+		m.seeTalk(msg)
 	case engineMsg:
 		return m.startedEngine(msg)
 	case tickMsg:
@@ -234,6 +236,9 @@ func (m *Model) move(a keys.Action) {
 		m.run.sel = keys.Selection{Row: m.run.sel}.Move(a, m.runRows(), 1).Row
 	case ScreenFleet:
 		m.act, m.placed = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row, true
+		if m.engine.end != nil {
+			m.engine.end.moved = true
+		}
 	case ScreenFleets:
 		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
 	case ScreenMac:
@@ -266,6 +271,9 @@ func (m *Model) open() tea.Cmd {
 	case ScreenFleet:
 		if m.onEngine() {
 			return m.startEngine()
+		}
+		if cmd, ok := m.openEnd(); ok {
+			return cmd
 		}
 		if _, ok := m.needAt(); ok {
 			return m.openNeed()

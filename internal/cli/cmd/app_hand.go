@@ -115,7 +115,19 @@ func asAsked(args []string) []string {
 // never a plain no.
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	command := args[:min(2, len(args))] // a noun and its verb, the agent after them
-	out, errs, code, err := h.run(ctx, asAsked(args), actWithin)
+	line, began := asAsked(args), time.Now()
+	if startsAFleet(args) {
+		line = append(line, "--json")
+	}
+	out, errs, code, err := h.run(ctx, line, actWithin)
+	var agents []tui.AgentDid
+	if startsAFleet(args) {
+		if fleet, dids, ok := startAnswer(out); ok {
+			if agents, out, errs = dids, "", wordsOf(errs); h.s != nil {
+				whysOf(agents, startedWhys(h.s)(fleet, began), began)
+			}
+		}
+	}
 	if code < 0 || err != nil && code == 0 {
 		why := "it was ended"
 		if err != nil {
@@ -141,7 +153,7 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	if code == 0 && queued != "" {
 		return tui.Did{Queued: true, Says: queued}
 	}
-	return tui.Did{OK: code == 0, Says: says, Unsure: unsure}
+	return tui.Did{OK: code == 0, Says: says, Unsure: unsure, Agents: agents}
 }
 
 // Pausable is what the Engine's stop would pause first, from that stop's own
