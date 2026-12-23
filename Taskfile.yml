@@ -1420,9 +1420,9 @@ tasks:
     cmds:
       - '{{.CHILD}} os-files {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge os-files'
-  # The release's own link of the engine, in a drain: birdtable/ci's script that go-release runs an
-  # engine-command with (go-lib's checkout holds it), in release.yml's image, for the runner's arch.
-  # GOFLAGS and GOPROXY are the tests' settings (.github/ci/prepare.sh), which the release doesn't set.
+  # The release's own link of the engine, in a drain: birdtable/ci's engine-check.sh, which builds an
+  # engine target as go-release does (go-lib's checkout holds it), in release.yml's image, for the
+  # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.
   ci-engine-link:
     desc: test.yml's engine link (a go-lib extra-check) - skein-engine for this runner's arch, linked as the release links it, in release.yml's engine-image, and the size of its table of addresses
     dir: '{{.ROOT}}'
@@ -1431,10 +1431,9 @@ tasks:
       TASK: go tool -modfile=tools/task.mod task
     cmds:
       - >-
-        env -u GOFLAGS -u GOPROXY TARGET=linux_{{ARCH}} VERSION=0.0.0-check DRY_RUN=true CGO=false SYSTEM_PACKAGES=
-        WORKSPACE={{shellQuote .ROOT}} ENGINE_IMAGE={{shellQuote .IMAGE}}
+        env -u GOPROXY TARGET=linux_{{ARCH}} ENGINE_IMAGE={{shellQuote .IMAGE}}
         ENGINE_COMMAND='{{.TASK}} release-engine TARGET="$TARGET" && {{.TASK}} engine-table TARGET="$TARGET"'
-        bash "$RUNNER_TEMP/birdtable-ci/go-lib/release-container.sh"
+        bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"
   ci-licences:
     desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:

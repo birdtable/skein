@@ -230,8 +230,6 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/tooling/repo","test":"TestGitHelpersChild","system":"darwin","why":"the child of TestTheGitHelpersLeaveTheHooksRepositoryAlone"},
         {"package":"github.com/birdtable/skein/internal/tooling/repo","test":"TestGitHelpersChild","system":"linux","why":"the child of TestTheGitHelpersLeaveTheHooksRepositoryAlone"}]
       lint-task: ci-lint
-      # The ARM runner is ci-engine-link's: go-lib takes an extra check's system only from this list.
-      checks-os: '["ubuntu-latest", "ubuntu-24.04-arm"]'
       build-targets: '["darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "freebsd/amd64", "freebsd/arm64", "windows/amd64", "windows/arm64"]'
       # skein's own checks, each a task of the Taskfile that runs its gate member against CI_BASE: the
       # hook gate where its paths change, and the linked-TMPDIR and licences legs, which read
