@@ -83,12 +83,12 @@ func (r Repo) Words() string {
 	if r.Top != "" {
 		is = "in the git repo " + r.Top
 	}
-	origin := "its origin unread"
+	remote := "its origin unread"
 	switch {
 	case r.Origin != "":
-		origin = "origin " + r.Origin
+		remote = "origin " + r.Origin
 	case r.NoOrigin:
-		origin = "no origin"
+		remote = "no origin"
 	}
 	branch := r.Branch
 	if branch == "" {
@@ -104,7 +104,7 @@ func (r Repo) Words() string {
 	default:
 		tree = fmt.Sprintf("%d files changed", *r.Changed)
 	}
-	return is + " · " + origin + " · " + branch + ", " + tree
+	return is + " · " + remote + " · " + branch + ", " + tree
 }
 
 // A Tool is a program a fleet runs on, as it was looked for here.
