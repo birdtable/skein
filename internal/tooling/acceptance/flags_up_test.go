@@ -12,15 +12,15 @@ import (
 // opens one, so a row that starts to read the roster first reds on exit code.
 // The --json row is the one that looks for a roster, and there is none.
 var upFlagRows = []flagRow{
-	{name: "up --watch is fleet start", args: []string{"up", "--watch"},
+	{name: "up --watch is fleet start", args: []string{"up", "--watch"}, flags: []string{"--watch"},
 		code: ending.Code(ending.Usage), stdout: []string{"skein up --watch: now skein fleet start"}},
-	{name: "up --once is fleet start", args: []string{"up", "--once"},
+	{name: "up --once is fleet start", args: []string{"up", "--once"}, flags: []string{"--once"},
 		code: ending.Code(ending.Usage), stdout: []string{"skein up --once: now skein fleet start"}},
-	{name: "up --watch-binary is gone", args: []string{"up", "--watch-binary=this"},
+	{name: "up --watch-binary is gone", args: []string{"up", "--watch-binary=this"}, flags: []string{"--watch-binary"},
 		code: ending.Code(ending.Usage), stdout: []string{"skein up --watch-binary: gone in 0.6"}},
-	{name: "down is fleet stop", args: []string{"down"},
+	{name: "down is fleet stop", args: []string{"down"}, flags: []string{"down"},
 		code: ending.Code(ending.Usage), stdout: []string{"skein down: now skein fleet stop"}},
-	{name: "fleet start takes no --watch", args: []string{"fleet", "start", "--watch"},
+	{name: "fleet start takes no --watch", args: []string{"fleet", "start", "--watch"}, flags: []string{"--watch"},
 		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --watch"}},
 	{name: "up --account is a person's, not an agent's", args: []string{"fleet", "start", "--account", "work", "--dry-run"}, flags: []string{"--account"},
 		env: map[string]string{"SKEIN_AGENT": "builder-2"}, code: ending.Code(ending.Refused), stdout: []string{"--account is a person's to give, and builder-2 is an agent"}},

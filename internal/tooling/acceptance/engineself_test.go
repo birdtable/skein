@@ -97,7 +97,7 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine's worker applied it") {
 		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its worker, not the command:\n%s", r.Code, r.Out())
 	}
-	for _, want := range []string{"start at login is off: skein engine enable turns it on", "skein engine stop --apply stops it"} {
+	for _, want := range []string{"start at login is off: skein engine enable turns it on", "skein engine stop stops it"} {
 		if !strings.Contains(r.Out(), want) {
 			t.Errorf("the start lacks %q:\n%s", want, r.Out())
 		}

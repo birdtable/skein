@@ -125,9 +125,9 @@ func TestConfigSet(t *testing.T) {
 		t.Parallel()
 		needsSet(t)
 		file, was, run := setMachine(t)
-		r := run("config", "set", "builder-2", "model", "vendor-b")
-		if out := r.Out(); !strings.Contains(out, `model = "vendor-a"`) || !strings.Contains(out, `model = "vendor-b"`) || !strings.Contains(out, "--apply") {
-			t.Errorf("the dry run: exit %d, want the line it would change and the --apply line:\n%s", r.Code, out)
+		r := run("config", "set", "builder-2", "model", "vendor-b", "--dry-run")
+		if out := r.Out(); !strings.Contains(out, `model = "vendor-a"`) || !strings.Contains(out, `model = "vendor-b"`) || !strings.Contains(out, "dry run, nothing written") {
+			t.Errorf("the dry run: exit %d, want the line it would change and that nothing was written:\n%s", r.Code, out)
 		}
 		unchanged(t, file, was, "a dry run")
 	})

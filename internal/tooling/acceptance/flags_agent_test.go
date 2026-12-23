@@ -113,12 +113,12 @@ func runBefore(t *testing.T, args ...string) clitest.Result {
 }
 
 // With no terminal a dry run asks nothing: it prints no "Apply?", does not
-// wait, ends on its --apply line and exits at once; with --json, a form
+// wait, ends on what it left undone and exits at once; with --json, a form
 // a program reads, it prints no such line.
 //
 // What it costs when this fails: a script piping a command hangs on a question
 // nobody reads, or a program's JSON ends on a line of prose.
-func TestWithNoTerminalADryRunEndsOnItsApplyLine(t *testing.T) {
+func TestWithNoTerminalADryRunEndsOnWhatItLeftUndone(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ args []string }{
 		{[]string{"agent", "add", "e2e", "--kind", "e2e", "--dry-run"}}, {[]string{"agent", "remove", "other", "--dry-run"}}, {[]string{"agent", "rename", "other", "other2", "--dry-run"}},
@@ -128,16 +128,16 @@ func TestWithNoTerminalADryRunEndsOnItsApplyLine(t *testing.T) {
 			t.Parallel()
 			r := runBefore(t, c.args...)
 			last := lastLine(r.Stdout)
-			if strings.Contains(r.Out(), "Apply?") || !strings.Contains(last, "--apply") {
-				t.Errorf("%v: exit %d, want no Apply? and the last line the --apply line, got %q:\n%s", c.args, r.Code, last, r.Out())
+			if strings.Contains(r.Out(), "Apply?") || !strings.Contains(last, "dry run, nothing ") {
+				t.Errorf("%v: exit %d, want no Apply? and the last line what it left undone, got %q:\n%s", c.args, r.Code, last, r.Out())
 			}
 		})
 	}
 	for _, args := range [][]string{{"fleet", "start", "--json", "--dry-run"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
-			if r := runBefore(t, args...); strings.Contains(r.Out(), "Apply?") || strings.Contains(r.Stdout, "--apply") {
-				t.Errorf("%v: exit %d, want JSON with no --apply line and no Apply?:\n%s", args, r.Code, r.Out())
+			if r := runBefore(t, args...); strings.Contains(r.Out(), "Apply?") || strings.Contains(r.Stdout, "dry run, nothing ") {
+				t.Errorf("%v: exit %d, want JSON with no dry run line and no Apply?:\n%s", args, r.Code, r.Out())
 			}
 		})
 	}

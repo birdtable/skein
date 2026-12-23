@@ -89,9 +89,9 @@ var editsFlagRows = []flagRow{
 
 	{name: "remove says what it would remove and writes nothing", args: []string{"agent", "remove", "builder", "--file", "skein.toml", "--dry-run"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"would remove     builder from skein.toml"}},
-	{name: "remove --apply takes its line out", args: []string{"agent", "remove", "builder", "--yes"}, flags: []string{"--apply"}, files: roster(),
+	{name: "remove --yes takes its line out", args: []string{"agent", "remove", "builder", "--yes"}, flags: []string{"--yes"}, files: roster(),
 		stdout: []string{"removed builder; 0 agents are left in the roster"}, wrote: []string{"skein.toml"}},
-	{name: "remove of no agent ends usage", args: []string{"agent", "remove", "ghost", "--yes"}, flags: []string{"--apply"}, files: roster(),
+	{name: "remove of no agent ends usage", args: []string{"agent", "remove", "ghost", "--yes"}, flags: []string{"--yes"}, files: roster(),
 		code: ending.Code(ending.Usage), stderr: []string{"ghost is not an agent in skein.toml"}},
 
 	{name: "rename says what it would rename and writes nothing", args: []string{"agent", "rename", "builder", "maker", "--file", "skein.toml", "--dry-run"}, flags: []string{"--file"}, files: roster(),

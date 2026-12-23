@@ -63,7 +63,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("fleet", "stop", "--apply", "--wait", "20s")
 	done()
-	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down: a running watch leaves them down until skein fleet start --apply") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down: a running watch leaves them down until skein fleet start") {
 		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if owned := engineFleets(t, env); len(owned) != 0 {

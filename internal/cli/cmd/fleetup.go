@@ -25,10 +25,10 @@ import (
 
 // Up is the plan, and does it, or under --dry-run says it, and has the Engine own
 // the fleet, whose worker makes every round after this one.
-func Up(d paths.Dirs, o PlanOptions) int { return upIn(rootCtx(), d, o) }
+func Up(_ paths.Dirs, o PlanOptions) int { return upIn(rootCtx(), o) }
 
 // upIn is Up for the caller, and in the environment, ctx carries.
-func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's context and Dirs
+func upIn(ctx context.Context, o PlanOptions) int {
 	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}

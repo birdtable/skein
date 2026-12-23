@@ -2,7 +2,7 @@ action stop
 run    skein agent stop builder --apply
 exit   0
 --- stdout
-  held builder down: a running watch leaves it down until skein fleet start --apply
+  held builder down: a running watch leaves it down until skein fleet start
 
   done       builder is not running
 --- stderr

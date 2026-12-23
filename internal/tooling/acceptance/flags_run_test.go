@@ -33,7 +33,7 @@ func exitCodes() []int {
 
 // problems is what is wrong with a row before it runs: an empty name, args
 // or flags, a code the commands never exit with, a flag its args do not
-// carry, or a dry run (no --apply) that names files it writes.
+// carry, or a dry run that names files it writes.
 func (r flagRow) problems() []string {
 	var out []string
 	if r.name == "" {
@@ -53,7 +53,7 @@ func (r flagRow) problems() []string {
 	if !slices.Contains(exitCodes(), r.code) {
 		out = append(out, fmt.Sprintf("code %d is not one skein exits with (%v)", r.code, exitCodes()))
 	}
-	if !slices.Contains(r.args, "--apply") && len(r.wrote) > 0 {
+	if slices.Contains(r.args, "--dry-run") && len(r.wrote) > 0 {
 		out = append(out, fmt.Sprintf("a dry run names the files %v it writes; it writes none (R1)", r.wrote))
 	}
 	return out
@@ -229,7 +229,7 @@ func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 
 	runFlagRows(t, []flagRow{
 		ok,
-		{name: "a dry init writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run"}, flags: []string{"--project", "--repo"},
+		{name: "a dry init writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run"}, flags: []string{"--name", "--repo"},
 			files: map[string]string{"note.txt": "kept"}, stdout: []string{"dry run, nothing written"}},
 	})
 }

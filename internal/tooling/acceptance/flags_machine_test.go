@@ -49,7 +49,7 @@ var machineFlagRows = []flagRow{
 		code: ending.Code(ending.Usage), stderr: []string{"accepts at most 1 arg(s), received 2"}},
 	{name: "fleet remove of no project ends usage", args: []string{"fleet", "remove", "ghost", "--dry-run"}, flags: []string{"remove"},
 		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
-	{name: "fleet remove --apply of no project ends usage", args: []string{"fleet", "remove", "ghost", "--yes"}, flags: []string{"--apply"},
+	{name: "fleet remove --yes of no project ends usage", args: []string{"fleet", "remove", "ghost", "--yes"}, flags: []string{"--yes"},
 		code: ending.Code(ending.Usage), stdout: []string{"ghost is not a registered project"}},
 
 	{name: "job lists the slots, none without [jobs]", args: []string{"job"}, flags: []string{"job"},

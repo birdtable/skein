@@ -144,12 +144,8 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 		return releaseIn(ctx, ReleaseOptions{File: file, Name: args[argAgent]})
 	},
 	names.VerbUp: func(ctx context.Context, file string, args map[string]string) int {
-		d, code := readFolders(ctx)
-		if code != 0 {
-			return code
-		}
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
-		return upIn(ctx, d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
+		return upIn(ctx, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
 	names.VerbRun: runFromArgs, names.VerbPark: parkFromArgs, logNowCommand: logNowFromArgs, names.VerbStop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {

@@ -43,7 +43,7 @@ func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 	t.Parallel()
 	env, run, _ := startMachine(t)
 	r := run("agent", "start", "builder", "--dry-run")
-	for _, want := range []string{"would start      builder", "home default", "account unread", "dry run, nothing started", "start builder --apply"} {
+	for _, want := range []string{"would start      builder", "home default", "account unread", "dry run, nothing started"} {
 		if r.Code != 0 || !strings.Contains(r.Out(), want) {
 			t.Errorf("start builder: exit %d, no %q:\n%s", r.Code, want, r.Out())
 		}
