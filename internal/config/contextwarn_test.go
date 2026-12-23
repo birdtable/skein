@@ -18,10 +18,10 @@ func TestTheContextWarningsShareAndWindowAreCheckedAndDefaulted(t *testing.T) {
 		val  any
 		good bool
 	}{
-		{keyContextWarn, int64(80), true}, {keyContextWarn, int64(50), true}, {keyContextWarn, int64(95), true},
-		{keyContextWarn, int64(40), false}, {keyContextWarn, int64(100), false},
-		{keyContextWindow, "30m", true}, {keyContextWindow, "2h", true},
-		{keyContextWindow, "1m", false}, {keyContextWindow, "3h", false}, {keyContextWindow, "soon", false},
+		{"context_warn", int64(80), true}, {"context_warn", int64(50), true}, {"context_warn", int64(95), true},
+		{"context_warn", int64(40), false}, {"context_warn", int64(100), false},
+		{"context_window", "30m", true}, {"context_window", "2h", true},
+		{"context_window", "1m", false}, {"context_window", "3h", false}, {"context_window", "soon", false},
 	} {
 		if why := CheckSetting(c.key, c.val); (why == "") != c.good {
 			t.Errorf("%s = %v: %q", c.key, c.val, why)

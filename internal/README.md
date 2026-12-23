@@ -36,8 +36,8 @@ If you're looking for something, start here.
                  is read and written (below)
     formation/   skein.toml read from its file into domain/roster's types, which check every
                  field and the tree; it forwards the names the roster took from it
-    config/      an agent's settings from machine.toml, skein.toml, kinds/ and agents/,
-                 merged into one effective config with each value's file and line
+    config/      machine.toml, skein.toml, kinds/ and agents/ read from disk, each file once,
+                 for domain/roster to merge into one effective config
     domain/state/  the eleven states, derived from what the runtime read (the architecture design, L3)
     launcher/    the one interface to tmux and Superset, and a fake for the tests
     runtime/     the one interface to an agent CLI; claude/transcript/ reads its transcripts
@@ -162,10 +162,11 @@ same session.
 
     formation/   load.go (the file read), decode.go (its bytes, a Doc for roster.Build),
                  forward.go (domain/roster's names, as formation named them)
-    domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes)
-    config/      load.go (every file, each key checked), effective.go (the merge), crowd.go
-                 (check's warnings), suggest.go (the split), store.go (the hash and diff),
-                 starters/ (the starter kinds, in the binary)
+    domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes),
+                 keys.go (the settings' table), tree.go (config's files as one tree, each key checked),
+                 resolve.go (the merge), effective.go (its result and hash), diff.go, warnings.go (check's warnings)
+    config/      load.go (every file, read once), kept.go (a tree kept while its files stand),
+                 store.go (the config a start recorded), forward.go (domain/roster's names)
     domain/state/  binding.go (which session an agent is, and which home and account it runs on,
                  written by the SessionStart hook under $XDG_STATE_HOME/skein), holders.go (the live processes of a
                  session, by the spec.Liveness it is handed), state.go (the state table),

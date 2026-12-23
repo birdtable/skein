@@ -11,8 +11,9 @@
 // skein.md, kinds/<kind>.md, agents/<name>.md. It reads and changes nothing.
 package config
 
-// The key table lives in domain/roster (keys.go); these are the names this
-// package and its importers read it by, each going as its file moves there.
+// The key table (keys.go), the tree and its rules (tree.go, resolve.go) live in
+// domain/roster; these are the names this package and its importers read them
+// by, each going as its last reader moves there.
 
 import (
 	domainroster "github.com/birdtable/skein/internal/domain/roster" // a test of this package names a const roster
@@ -40,7 +41,14 @@ type (
 	// Field is the roster's Field.
 	Field = domainroster.Field
 
-	key = domainroster.Key
+	// Tree is the roster's Tree.
+	Tree = domainroster.Tree
+	// Warning is the roster's Warning.
+	Warning = domainroster.Warning
+	// Drift is the roster's Drift.
+	Drift = domainroster.Drift
+	// LauncherChoice is the roster's LauncherChoice.
+	LauncherChoice = domainroster.LauncherChoice
 )
 
 // Schema is domainroster.EffectiveSchema.
@@ -89,45 +97,6 @@ const (
 	DefaultContextWindow  = domainroster.DefaultContextWindow
 )
 
-const (
-	keyModel          = domainroster.KeyModel
-	keyMode           = domainroster.KeyMode
-	keyParkAfter      = domainroster.KeyParkAfter
-	keyIdleNotice     = domainroster.KeyIdleNotice
-	keyResumeMax      = domainroster.KeyResumeMax
-	keyContext        = domainroster.KeyContext
-	keyContextMax     = domainroster.KeyContextMax
-	keyContextWarn    = domainroster.KeyContextWarn
-	keyContextWindow  = domainroster.KeyContextWindow
-	keyMCP            = domainroster.KeyMCP
-	keyRemote         = domainroster.KeyRemote
-	keyStartPrompt    = domainroster.KeyStartPrompt
-	keyMax            = domainroster.KeyMax
-	keyWorktree       = domainroster.KeyWorktree
-	keySummary        = domainroster.KeySummary
-	keyRuntime        = domainroster.KeyRuntime
-	keyInbound        = domainroster.KeyInbound
-	keyMessageMax     = domainroster.KeyMessageMax
-	keyMessageWindow  = domainroster.KeyMessageWindow
-	keyMessageCeiling = domainroster.KeyMessageCeiling
-	keyLauncher       = domainroster.KeyLauncher
-	keyStart          = domainroster.KeyStart
-	keyAskMode        = domainroster.KeyAskMode
-	keyAccount        = domainroster.KeyAccount
-	keyAccountResume  = domainroster.KeyAccountResume
-	keyAccountDialog  = domainroster.KeyAccountDialog
-	keyChrome         = domainroster.KeyChrome
-	keyPlugins        = domainroster.KeyPlugins
-	keyPluginsEnabled = domainroster.KeyPluginsEnabled
-	keySkillsEnabled  = domainroster.KeySkillsEnabled
-	keyClaudeAISkills = domainroster.KeyClaudeAISkills
-	keyMCPStrict      = domainroster.KeyMCPStrict
-	keyEnv            = domainroster.KeyEnv
-	keyBudget         = domainroster.KeyBudget
-)
-
-func keyNamed(name string) (key, bool) { return domainroster.KeyNamed(name) }
-
 // CheckSetting is domainroster.CheckSetting.
 func CheckSetting(name string, value any) string { return domainroster.CheckSetting(name, value) }
 
@@ -146,5 +115,3 @@ func Thousands(n int) string { return domainroster.Thousands(n) }
 // Nearest is the known name closest to got, "" when none is close, as
 // every "Did you mean" of skein's says it.
 func Nearest(got string, known []string) string { return nearest.Name(got, known) }
-
-func suggest(got string, known []string) string { return nearest.Name(got, known) }

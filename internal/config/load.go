@@ -1,7 +1,7 @@
 package config
 
 // The reading half: every file of a project's config off the disk, once
-// each, into the Docs BuildTree makes a tree of. No rule is here.
+// each, into the Docs the roster's BuildTree makes a tree of. No rule is here.
 
 import (
 	"crypto/sha256"
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -57,7 +59,7 @@ type Paths struct {
 	// file at Roster, which names it: nil reads the file (team, remove).
 	Source []byte
 	// Dirs is skein's folders: machine.toml's [clones] for formation.Load,
-	// and the stored configs in the state folder (#3455).
+	// and the stored configs in the state folder.
 	Dirs paths.Dirs
 }
 
@@ -70,34 +72,34 @@ func Load(p Paths) (*Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	return BuildTree(d)
+	return domainroster.BuildTree(d)
 }
 
 // read is every file p's tree is built from, each read once, with the print
 // of every path read or looked for, taken as the read ends. A file's own
 // error is in its place; the error is the roster's, with which nothing else
 // can be judged.
-func read(p Paths) (Docs, error) {
+func read(p Paths) (domainroster.Docs, error) {
 	began := time.Now()
 	files, err := spec.WiredConfigFiles()
 	if err != nil {
-		return Docs{}, err
+		return domainroster.Docs{}, err
 	}
 	r := reader{files}
-	d := Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
+	d := domainroster.Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
 	if p.Source != nil {
 		d.Roster, err = formation.Parse(p.Roster, p.Source)
 	} else {
 		d.Roster, err = formation.Load(p.Dirs, p.Roster)
 	}
 	if err != nil {
-		return Docs{}, err
+		return domainroster.Docs{}, err
 	}
 	for _, name := range files.Starters() {
 		d.Starters = append(d.Starters, r.starter(name))
 	}
 	r.machine(&d, p.Machine)
-	d.Project = File{Path: p.Roster, Show: filepath.Base(p.Roster), Level: Project}
+	d.Project = domainroster.File{Path: p.Roster, Show: filepath.Base(p.Roster), Level: Project}
 	if p.Source != nil {
 		r.parse(&d.Project, p.Source, capped(d.Project.Show, int64(len(p.Source))))
 	} else {
@@ -106,7 +108,7 @@ func read(p Paths) (Docs, error) {
 	d.ProjectCard = r.cardAt(Project, ProjectMD, filepath.Join(d.Dir, ProjectMD))
 	d.Kinds = r.folder(d.Dir, KindsDir, Kind)
 	d.Agents = r.folder(d.Dir, AgentsDir, Agent)
-	d.Cards = map[string]Card{}
+	d.Cards = map[string]domainroster.Card{}
 	for _, a := range d.Roster.Agents {
 		if a.Card != "" {
 			d.Cards[a.Name] = r.card(Agent, a.Card, filepath.Join(d.Dir, a.Card))
@@ -121,7 +123,7 @@ type reader struct{ spec.ConfigFiles }
 
 // machine reads machine.toml at path into d, with the machine.md beside it:
 // neither where the file is not there.
-func (r reader) machine(d *Docs, path string) {
+func (r reader) machine(d *domainroster.Docs, path string) {
 	if path == "" {
 		return
 	}
@@ -132,7 +134,7 @@ func (r reader) machine(d *Docs, path string) {
 	if err == nil {
 		err = c.FloorsFit()
 	}
-	f := &File{Path: path, Show: machineShow, Level: Machine, Err: err}
+	f := &domainroster.File{Path: path, Show: machineShow, Level: Machine, Err: err}
 	d.MachineFile = f
 	if err != nil {
 		return
@@ -143,7 +145,7 @@ func (r reader) machine(d *Docs, path string) {
 }
 
 // file reads f from its path.
-func (r reader) file(f *File) {
+func (r reader) file(f *domainroster.File) {
 	st, err := os.Stat(f.Path)
 	if err == nil {
 		err = capped(f.Show, st.Size())
@@ -156,7 +158,7 @@ func (r reader) file(f *File) {
 }
 
 // parse makes b, f's bytes, its keys and their lines, or keeps err.
-func (r reader) parse(f *File, b []byte, err error) {
+func (r reader) parse(f *domainroster.File, b []byte, err error) {
 	if err != nil {
 		f.Err = err
 		return
@@ -174,8 +176,8 @@ func (r reader) parse(f *File, b []byte, err error) {
 }
 
 // starter is the starter kind called name, built into the binary.
-func (r reader) starter(name string) File {
-	f := File{Show: starterShow(name), Level: Kind, Name: name}
+func (r reader) starter(name string) domainroster.File {
+	f := domainroster.File{Show: starterShow(name), Level: Kind, Name: name, Starter: true}
 	b, _ := r.Starter(name) // its name is one Starters gave
 	r.parse(&f, b, nil)
 	if f.Err != nil {
@@ -186,12 +188,12 @@ func (r reader) starter(name string) File {
 
 // folder is what the roster repo's folder dir holds, by name: each .toml and
 // each .md. Anything else there is not skein's.
-func (r reader) folder(root, dir string, level Level) []Pair {
+func (r reader) folder(root, dir string, level Level) []domainroster.Pair {
 	des, err := os.ReadDir(filepath.Join(root, dir))
 	if err != nil {
 		return nil
 	}
-	by := map[string]*Pair{}
+	by := map[string]*domainroster.Pair{}
 	for _, de := range des {
 		ext := filepath.Ext(de.Name())
 		if de.IsDir() || (ext != extTOML && ext != extMD) {
@@ -200,7 +202,7 @@ func (r reader) folder(root, dir string, level Level) []Pair {
 		name := strings.TrimSuffix(de.Name(), ext)
 		p := by[name]
 		if p == nil {
-			p = &Pair{Name: name}
+			p = &domainroster.Pair{Name: name}
 			by[name] = p
 		}
 		path, show := filepath.Join(root, dir, de.Name()), dir+"/"+de.Name()
@@ -209,18 +211,18 @@ func (r reader) folder(root, dir string, level Level) []Pair {
 			p.Card = &c
 			continue
 		}
-		p.File = &File{Path: path, Show: show, Level: level, Name: name}
+		p.File = &domainroster.File{Path: path, Show: show, Level: level, Name: name}
 		r.file(p.File)
 	}
-	out := make([]Pair, 0, len(by))
-	for _, name := range sortedKeys(by) {
+	out := make([]domainroster.Pair, 0, len(by))
+	for _, name := range slices.Sorted(maps.Keys(by)) {
 		out = append(out, *by[name])
 	}
 	return out
 }
 
 // cardAt is the instruction file at path, nil where none is there.
-func (r reader) cardAt(level Level, show, path string) *Card {
+func (r reader) cardAt(level Level, show, path string) *domainroster.Card {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -230,8 +232,8 @@ func (r reader) cardAt(level Level, show, path string) *Card {
 
 // card is the instruction file at path with its contents' digest, Unread
 // where it can't be read.
-func (r reader) card(level Level, show, path string) Card {
-	c := Card{Level: level.String(), Path: show, File: path}
+func (r reader) card(level Level, show, path string) domainroster.Card {
+	c := domainroster.Card{Level: level.String(), Path: show, File: path}
 	b, err := r.Read(path, MaxFile)
 	if err != nil {
 		c.Unread = true
@@ -255,12 +257,12 @@ func capped(show string, size int64) error {
 // where formation reads its clones from and the machine.md beside it, there
 // or not, and the roster's folders, whose listing it read or in which it
 // looked for a file, so a file added or taken away there is a change.
-func watched(p Paths, d Docs) []string {
+func watched(p Paths, d domainroster.Docs) []string {
 	var out, cards []string
 	if d.MachineFile != nil {
 		out = append(out, d.MachineFile.Path)
 	}
-	for _, c := range []*Card{d.MachineCard, d.ProjectCard} {
+	for _, c := range []*domainroster.Card{d.MachineCard, d.ProjectCard} {
 		if c != nil {
 			cards = append(cards, c.File)
 		}
@@ -273,7 +275,7 @@ func watched(p Paths, d Docs) []string {
 			cards = append(cards, e.Card.File)
 		}
 	}
-	for _, a := range sortedKeys(d.Cards) {
+	for _, a := range slices.Sorted(maps.Keys(d.Cards)) {
 		cards = append(cards, d.Cards[a].File)
 	}
 	out = append(out, p.Roster, d.Dir, filepath.Join(d.Dir, KindsDir), filepath.Join(d.Dir, AgentsDir))

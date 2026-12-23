@@ -27,9 +27,9 @@ func TestTheMessageWindowAndCeilingAreSettings(t *testing.T) {
 		v    any
 		fine bool
 	}{
-		{keyMessageWindow, "10m", true}, {keyMessageWindow, "1h", true},
-		{keyMessageWindow, "0", false}, {keyMessageWindow, "never", false}, {keyMessageWindow, "soon", false},
-		{keyMessageCeiling, int64(40), true}, {keyMessageCeiling, int64(0), false},
+		{"message_window", "10m", true}, {"message_window", "1h", true},
+		{"message_window", "0", false}, {"message_window", "never", false}, {"message_window", "soon", false},
+		{"message_ceiling", int64(40), true}, {"message_ceiling", int64(0), false},
 	} {
 		if why := CheckSetting(c.key, c.v); (why == "") != c.fine {
 			t.Errorf("%s = %v: %q", c.key, c.v, why)

@@ -1565,7 +1565,7 @@ linters:
         linters: [goconst]
       # skein: the Go files past revive's file-length-limit (500 code lines) when it came in; a
       # file leaves this list once it is under, and no file joins it.
-      - path: ^(internal/adapters/gitread/remote\.go|internal/adapters/launcher/superset/superset\.go|internal/adapters/launcher/superset/superset_test\.go|internal/adapters/runtime/claude/transcript/transcript\.go|internal/cli/cmd/fleet_test\.go|internal/cli/cmd/launchd_test\.go|internal/config/load\.go|internal/domain/roster/roster\.go|internal/machine/file\.go|internal/machine/machine_test\.go|internal/plan/plan\.go|internal/report/report\.go|internal/surfaces/cli/root/commands\.go|internal/tooling/repo/ciworkflows_test\.go|internal/view/read/read_test\.go|internal/view/read/shapes\.go|schema/compat/sqlmodel\.go)$
+      - path: ^(internal/adapters/gitread/remote\.go|internal/adapters/launcher/superset/superset\.go|internal/adapters/launcher/superset/superset_test\.go|internal/adapters/runtime/claude/transcript/transcript\.go|internal/cli/cmd/fleet_test\.go|internal/cli/cmd/launchd_test\.go|internal/domain/roster/roster\.go|internal/machine/file\.go|internal/machine/machine_test\.go|internal/plan/plan\.go|internal/report/report\.go|internal/surfaces/cli/root/commands\.go|internal/tooling/repo/ciworkflows_test\.go|internal/view/read/read_test\.go|internal/view/read/shapes\.go|schema/compat/sqlmodel\.go)$
         text: "file-length-limit"
         linters: [revive]
 

@@ -1,4 +1,4 @@
-package config
+package roster_test
 
 import (
 	"os"
@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -25,20 +27,20 @@ func TestTheMachinesLauncherIsOverTheRosters(t *testing.T) {
 		"kinds/builder.toml":    "launcher = \"claude\"\n",
 		"agents/builder-3.toml": "launcher = \"superset\"\n",
 	}
-	roster := map[string]string{"hub": "superset", "builder-2": "claude", "builder-3": "superset"}
+	own := map[string]string{"hub": "superset", "builder-2": "claude", "builder-3": "superset"}
 	for _, c := range []struct {
 		name, machine string
 		agents        map[string]string
 		kind          string
 		names         []string
-		choice        LauncherChoice
+		choice        roster.LauncherChoice
 	}{
 		{"a local launcher", "[launcher]\nkind = \"tmux\"\n", map[string]string{"hub": "tmux", "builder-2": "tmux", "builder-3": "tmux"}, "tmux", []string{"tmux"},
-			LauncherChoice{Name: "tmux", From: "machine.toml:2", Over: "superset", OverFrom: "skein.toml:3"}},
-		{"none", "cap = 3\n", roster, "claude", []string{"superset", "claude"},
-			LauncherChoice{Name: "superset", From: "skein.toml:3", Also: []string{"claude"}}},
-		{"ssh", "[launcher]\nkind = \"ssh\"\nhost = \"box\"\n", roster, "claude", []string{"superset", "claude"},
-			LauncherChoice{Name: "superset", From: "skein.toml:3", Also: []string{"claude"}}},
+			roster.LauncherChoice{Name: "tmux", From: "machine.toml:2", Over: "superset", OverFrom: "skein.toml:3"}},
+		{"none", "cap = 3\n", own, "claude", []string{"superset", "claude"},
+			roster.LauncherChoice{Name: "superset", From: "skein.toml:3", Also: []string{"claude"}}},
+		{"ssh", "[launcher]\nkind = \"ssh\"\nhost = \"box\"\n", own, "claude", []string{"superset", "claude"},
+			roster.LauncherChoice{Name: "superset", From: "skein.toml:3", Also: []string{"claude"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -48,7 +50,7 @@ func TestTheMachinesLauncherIsOverTheRosters(t *testing.T) {
 			}
 			mf := filepath.Join(dir, "config", "machine.toml")
 			writeTo(t, mf, c.machine)
-			tr, err := Load(Paths{Roster: filepath.Join(dir, "repo", "skein.toml"), Machine: mf, Dirs: paths.Dirs{Config: filepath.Dir(mf)}})
+			tr, err := config.Load(config.Paths{Roster: filepath.Join(dir, "repo", "skein.toml"), Machine: mf, Dirs: paths.Dirs{Config: filepath.Dir(mf)}})
 			if err != nil {
 				t.Fatal(err)
 			}

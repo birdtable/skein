@@ -1,4 +1,4 @@
-package config
+package roster
 
 // What check warns about, on top of what it refuses: a file that has grown
 // crowded, and a value that sits in the wrong file. A warning never
@@ -10,8 +10,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // MaxLines is how many lines of keys a config file holds before check calls
@@ -73,7 +71,7 @@ func (t *Tree) Warnings() []Warning {
 
 // unknownKeys are the keys of every file read that skein does not know,
 // outside the security class: the roster's, machine.toml's and the
-// settings' in each, read past and told here (#1780).
+// settings' in each, read past and told here.
 func (t *Tree) unknownKeys() []Warning {
 	out := slices.Clone(t.unknown)
 	if t.project != nil {
@@ -103,11 +101,11 @@ func (t *Tree) noTiers() []Warning {
 	if t.Formation.Runs == nil {
 		at = "gate.land_requires"
 	}
-	return []Warning{{File: t.project.Show, Line: formation.LineOf(t.project.Lines, at), Msg: said}}
+	return []Warning{{File: t.project.Show, Line: LineOf(t.project.Lines, at), Msg: said}}
 }
 
 // pastMax is a machine.toml [git] status_timeout longer than a status read
-// takes, said once, so a longer one is not cut short silently (#3517).
+// takes, said once, so a longer one is not cut short silently.
 func (t *Tree) pastMax() []Warning {
 	if t.machine == nil || t.Machine == nil {
 		return nil
@@ -116,7 +114,7 @@ func (t *Tree) pastMax() []Warning {
 	if d <= longest {
 		return nil
 	}
-	return []Warning{{File: t.machine.Show, Line: formation.LineOf(t.machine.Lines, "git.status_timeout"),
+	return []Warning{{File: t.machine.Show, Line: LineOf(t.machine.Lines, "git.status_timeout"),
 		Msg: fmt.Sprintf("git.status_timeout is %s, and a git status read is ended at %s: it is read as %s", said, longest, longest)}}
 }
 
@@ -136,9 +134,9 @@ func (t *Tree) long() []Warning {
 		switch {
 		case s == t.project:
 			msg += fmt.Sprintf(": [defaults] is what every agent takes, and the rest belongs in its kind, %s/<kind>.toml", KindsDir)
-		case s.Level == Kind:
+		case s.Level == LevelKind:
 			msg += ": a kind this long is two kinds"
-		case s.Level == Machine:
+		case s.Level == LevelMachine:
 			msg += ": machine.toml holds this machine's limits only"
 		default:
 			msg += fmt.Sprintf(": what more than one agent shares belongs in its kind, %s/<kind>.toml", KindsDir)
@@ -154,8 +152,8 @@ func (t *Tree) repeats() []Warning {
 	var out []Warning
 	check := func(l layer, below []layer) {
 		for _, k := range sortedKeys(l) {
-			def, _ := keyNamed(k)
-			if def.Class == Ceiling || def.Class == Deny || def.Class == Accumulate {
+			def, _ := KeyNamed(k)
+			if def.Class == Strictest || def.Class == Deny || def.Class == Accumulate {
 				continue // unused, below, says when a ceiling or a deny does nothing
 			}
 			v, src, ok := merge(def, below)
@@ -194,8 +192,8 @@ func (t *Tree) unusedDefaults() []Warning {
 	var out []Warning
 	if len(t.Formation.Agents) > 0 {
 		for _, k := range sortedKeys(t.projectL) {
-			def, _ := keyNamed(k)
-			if def.Class != Scalar && def.Class != Grant {
+			def, _ := KeyNamed(k)
+			if def.Class != Override && def.Class != Grant {
 				continue
 			}
 			if t.everyAgentSets(k, func(string) bool { return true }, true) {
@@ -218,14 +216,14 @@ func (t *Tree) unusedKinds() []Warning {
 			continue // a starter costs nothing until an agent is of it
 		}
 		if len(of) == 0 {
-			if _, hasMax := k.layer[keyMax]; !hasMax && len(k.layer) > 0 {
+			if _, hasMax := k.layer[KeyMax]; !hasMax && len(k.layer) > 0 {
 				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no max for skein agent run, so nothing reads it", name)})
 			}
 			continue
 		}
 		for _, key := range sortedKeys(k.layer) {
-			def, _ := keyNamed(key)
-			if (def.Class == Scalar || def.Class == Grant) && !def.KindOnly() &&
+			def, _ := KeyNamed(key)
+			if (def.Class == Override || def.Class == Grant) && !def.KindOnly() &&
 				t.everyAgentSets(key, func(kind string) bool { return kind == name }, false) {
 				v := k.layer[key]
 				out = append(out, Warning{File: v.file, Line: v.line, Msg: fmt.Sprintf("%s is set but unused: every agent of kind %s sets its own", key, name)})
@@ -242,7 +240,7 @@ func (t *Tree) unusedCeilings() []Warning {
 	for _, ls := range t.chains() {
 		var tight *value
 		for _, l := range ls {
-			v, ok := l[keyContextMax]
+			v, ok := l[KeyContextMax]
 			if !ok {
 				continue
 			}
@@ -255,10 +253,13 @@ func (t *Tree) unusedCeilings() []Warning {
 		}
 	}
 	for _, name := range t.Agents() {
-		e, _ := t.Resolve(name)
+		e, err := t.Resolve(name)
+		if err != nil {
+			continue // no name of the tree's own is one Resolve lacks
+		}
 		for _, n := range e.Notes {
 			if strings.HasPrefix(n, "context ") {
-				src := e.Sources[keyContext][1]
+				src := e.Sources[KeyContext][1]
 				out = append(out, Warning{File: src.File, Line: src.Line, Msg: n})
 			}
 		}
@@ -266,34 +267,17 @@ func (t *Tree) unusedCeilings() []Warning {
 	return out
 }
 
+// alike is one value of a key, and the agents of a kind that each set it.
+type alike struct {
+	names []string
+	at    []value
+}
+
 // shared is one value two agents of a kind, or every agent, each set for
 // itself: it belongs in the kind, or in [defaults].
 func (t *Tree) shared() []Warning {
 	var out []Warning
-	type set struct {
-		v     any
-		names []string
-		at    []value
-	}
-	byKind := map[string]map[string]map[string]*set{} // kind, key, value
-	for _, a := range t.Formation.Agents {
-		for k, v := range t.agents[a.Name] {
-			m := byKind[a.Role]
-			if m == nil {
-				m = map[string]map[string]*set{}
-				byKind[a.Role] = m
-			}
-			if m[k] == nil {
-				m[k] = map[string]*set{}
-			}
-			id := show(v.v)
-			if m[k][id] == nil {
-				m[k][id] = &set{v: v.v}
-			}
-			m[k][id].names = append(m[k][id].names, a.Name)
-			m[k][id].at = append(m[k][id].at, v)
-		}
-	}
+	byKind := t.setAlike()
 	for _, kind := range sortedKeys(byKind) {
 		for _, k := range sortedKeys(byKind[kind]) {
 			for _, id := range sortedKeys(byKind[kind][k]) {
@@ -309,25 +293,52 @@ func (t *Tree) shared() []Warning {
 	return out
 }
 
+// setAlike is what the agents' own files set, by kind, by key and by the
+// value as TOML writes it.
+func (t *Tree) setAlike() map[string]map[string]map[string]*alike {
+	out := map[string]map[string]map[string]*alike{}
+	for _, a := range t.Formation.Agents {
+		for k, v := range t.agents[a.Name] {
+			if out[a.Role] == nil {
+				out[a.Role] = map[string]map[string]*alike{}
+			}
+			if out[a.Role][k] == nil {
+				out[a.Role][k] = map[string]*alike{}
+			}
+			id := show(v.v)
+			s := out[a.Role][k][id]
+			if s == nil {
+				s = &alike{}
+				out[a.Role][k][id] = s
+			}
+			s.names, s.at = append(s.names, a.Name), append(s.at, v)
+		}
+	}
+	return out
+}
+
 // prose is a long string in TOML: instructions are Markdown beside the
 // file, and the brief has to carry them inside Claude's hook cap.
 func (t *Tree) prose() []Warning {
 	var out []Warning
 	for _, a := range t.Formation.Agents {
-		if v, ok := t.agents[a.Name][keyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
+		if v, ok := t.agents[a.Name][KeyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
 			out = append(out, Warning{File: v.file, Line: v.line,
 				Msg: fmt.Sprintf("start_prompt is %d characters: instructions belong in %s/%s.md", len([]rune(v.str())), AgentsDir, a.Name)})
 		}
 	}
 	for _, name := range t.Kinds() {
-		if v, ok := t.kinds[name].layer[keyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
+		if v, ok := t.kinds[name].layer[KeyStartPrompt]; ok && len([]rune(v.str())) > MaxLine {
 			out = append(out, Warning{File: v.file, Line: v.line,
 				Msg: fmt.Sprintf("start_prompt is %d characters: instructions belong in %s/%s.md", len([]rune(v.str())), KindsDir, name)})
 		}
 	}
 	for _, name := range t.Agents() {
-		e, _ := t.Resolve(name)
-		total, big := 0, Instruction{}
+		e, err := t.Resolve(name)
+		if err != nil {
+			continue // no name of the tree's own is one Resolve lacks
+		}
+		total, big := 0, InstructionFile{}
 		for _, in := range e.Instructions {
 			total += in.Bytes
 			if in.Bytes > big.Bytes {
@@ -397,7 +408,7 @@ func (t *Tree) projectSettings() int {
 // a blank: a well-commented file is not a crowded one.
 func keyCount(src []byte) int {
 	n := 0
-	for _, line := range strings.Split(string(src), "\n") {
+	for line := range strings.SplitSeq(string(src), "\n") {
 		t := strings.TrimSpace(line)
 		if t != "" && t[0] != '#' {
 			n++

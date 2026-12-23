@@ -1,12 +1,13 @@
-package config
+package roster_test
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // Each crowding warning check gives, on the smallest tree that shows it,
@@ -16,8 +17,9 @@ import (
 // What it costs when this fails: the files grow back into one long file,
 // or a value nobody reads sits there looking like it does something.
 func TestCheckWarnsWhereAFileIsCrowded(t *testing.T) {
+	t.Parallel()
 	base := func() map[string]string {
-		return map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"}
+		return map[string]string{"skein.toml": smallRoster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"}
 	}
 	cases := []struct {
 		name  string
@@ -29,13 +31,13 @@ func TestCheckWarnsWhereAFileIsCrowded(t *testing.T) {
 			"kinds/builder.toml: 41 lines of keys, more than 40: a kind this long is two kinds", false},
 		{"comments and blanks are not crowding", map[string]string{"kinds/builder.toml": strings.Repeat("# note\n\n", 60) + "model = \"opus\"\n"},
 			"", true},
-		{"a kind repeating the project's default", map[string]string{"skein.toml": roster + "[defaults]\neffort = \"medium\"\n", "kinds/builder.toml": "effort = \"medium\"\n"},
+		{"a kind repeating the project's default", map[string]string{"skein.toml": smallRoster + "[defaults]\neffort = \"medium\"\n", "kinds/builder.toml": "effort = \"medium\"\n"},
 			`kinds/builder.toml:1: effort = "medium" is what skein.toml:11 already gives: remove it`, false},
 		{"an agent repeating its kind", map[string]string{"kinds/builder.toml": "model = \"sonnet\"\n", "agents/builder-2.toml": "model = \"sonnet\"\n"},
 			`agents/builder-2.toml:1: model = "sonnet" is what kinds/builder.toml:1 already gives: remove it`, false},
-		{"the project restating skein's own default", map[string]string{"skein.toml": roster + "[runtime.claude]\nremote_control = true\n"},
+		{"the project restating skein's own default", map[string]string{"skein.toml": smallRoster + "[runtime.claude]\nremote_control = true\n"},
 			`skein.toml:11: remote_control = true is what skein's default already gives: remove it`, false},
-		{"a default every agent sets for itself", map[string]string{"skein.toml": roster + "[defaults]\nmodel = \"opus\"\n", "kinds/builder.toml": "model = \"sonnet\"\n", "kinds/orchestrator.toml": "model = \"fable\"\n"},
+		{"a default every agent sets for itself", map[string]string{"skein.toml": smallRoster + "[defaults]\nmodel = \"opus\"\n", "kinds/builder.toml": "model = \"sonnet\"\n", "kinds/orchestrator.toml": "model = \"fable\"\n"},
 			"skein.toml:11: model is set but unused: every agent's kind or own file sets it", false},
 		{"a kind value every agent of it sets", map[string]string{"kinds/builder.toml": "effort = \"low\"\n", "agents/builder-2.toml": "effort = \"high\"\n", "agents/builder-3.toml": "effort = \"max\"\n"},
 			"kinds/builder.toml:1: effort is set but unused: every agent of kind builder sets its own", false},
@@ -57,17 +59,16 @@ func TestCheckWarnsWhereAFileIsCrowded(t *testing.T) {
 			"agents/builder-2.toml:1: start_prompt is 330 characters: instructions belong in agents/builder-2.md", false},
 		{"instructions past Claude's hook cap", map[string]string{"skein.md": strings.Repeat("x", 6000), "kinds/builder.md": strings.Repeat("y", 7000)},
 			"kinds/builder.md: builder-2's instructions are 13,000 characters together, more than the 10,000 the brief can carry", false},
-		{"a one-agent project is never told to split", map[string]string{"skein.toml": string(formation.Starter("tidy", "0.1", "me/tidy"))},
+		{"a one-agent project is never told to split", map[string]string{"skein.toml": string(roster.Starter("tidy", "0.1", "me/tidy"))},
 			"", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			files := base()
-			for k, v := range c.set {
-				files[k] = v
-			}
+			maps.Copy(files, c.set)
 			tr := mustTree(t, files)
-			ws := slices.DeleteFunc(tr.Warnings(), func(w Warning) bool { return w.Inert }) // an inert key is named until its release
+			ws := slices.DeleteFunc(tr.Warnings(), func(w roster.Warning) bool { return w.Inert }) // an inert key is named until its release
 			if c.quiet {
 				if len(ws) > 0 {
 					t.Errorf("warned: %v", ws)
@@ -102,6 +103,7 @@ func manyKeys(n int) string {
 // nobody reads its warnings, or a [defaults] that has grown into every
 // kind's settings goes quiet.
 func TestOnlyWhatCouldMoveCrowdsSkeinToml(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 8\n\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n\n")
 	b.WriteString("[states.building]\nroles = [\"*\"]\nrepos = [\"*\"]\n\n[states.paused]\nroles = [\"orchestrator\"]\nrepos = []\n\n")
@@ -124,19 +126,17 @@ func TestOnlyWhatCouldMoveCrowdsSkeinToml(t *testing.T) {
 		}
 	}
 	big := b.String()
-	if n != 22 || keyCount([]byte(big)) <= MaxLines {
-		t.Fatalf("the roster is %d agents in %d lines of keys: the case needs 22 in more than %d", n, keyCount([]byte(big)), MaxLines)
+	if lines := len(strings.FieldsFunc(big, func(r rune) bool { return r == '\n' })); n != 22 || lines <= roster.MaxLines {
+		t.Fatalf("the smallRoster is %d agents in %d lines of keys: the case needs 22 in more than %d", n, lines, roster.MaxLines)
 	}
 	kinds := map[string]string{"kinds/builder.toml": "model = \"sonnet\"\n", "kinds/lead.toml": "model = \"opus\"\n", "kinds/orchestrator.md": "x\n"}
 	with := func(skein string) map[string]string {
 		files := map[string]string{"skein.toml": skein}
-		for k, v := range kinds {
-			files[k] = v
-		}
+		maps.Copy(files, kinds)
 		return files
 	}
 	if ws := mustTree(t, with(big)).Warnings(); len(ws) > 0 {
-		t.Errorf("a big correct roster warned: %v", ws)
+		t.Errorf("a big correct smallRoster warned: %v", ws)
 	}
 
 	if tr := mustTree(t, with(strings.Replace(big, "[defaults]\n", "[defaults]\n"+manyKeys(40), 1))); !hasWarning(tr, "skein.toml: 43 lines of settings, more than 40: [defaults] is what every agent takes, and the rest belongs in its kind, kinds/<kind>.toml") {

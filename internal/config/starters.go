@@ -29,23 +29,6 @@ func Starter(name string) ([]byte, bool) {
 // starterShow is how config show names a starter: it is in no file.
 func starterShow(name string) string { return "skein's starter " + name }
 
-// takeStarters puts each starter kind in the tree, below any file.
-func (t *Tree) takeStarters() []error {
-	var errs []error
-	for i := range t.docs.Starters {
-		f := &t.docs.Starters[i]
-		if f.Err != nil {
-			errs = append(errs, f.Err)
-			continue
-		}
-		l, more := t.settings(f.Keys, f, "", blockSkip(f.Keys)...)
-		errs = append(errs, more...)
-		errs = append(errs, t.runtimeBlock(l, f)...)
-		t.kinds[f.Name] = &kindDef{name: f.Name, layer: l, file: f.Show, builtin: true}
-	}
-	return errs
-}
-
 // blankKind is the kinds/<kind>.toml add writes for a kind with no starter:
 // every key it may set, commented, so a person fills in only what differs.
 func blankKind(name string) []byte {
@@ -57,7 +40,7 @@ func blankKind(name string) []byte {
 			continue
 		}
 		to := &b
-		if isRuntimeKey(k.Name) {
+		if domainroster.IsRuntimeKey(k.Name) {
 			to = &block
 		}
 		fmt.Fprintf(to, "# %s =\n", k.Name)

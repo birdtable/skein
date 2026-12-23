@@ -1,4 +1,4 @@
-package config
+package roster_test
 
 import (
 	"strings"
@@ -17,7 +17,7 @@ func TestCheckWarnsOnADenyGlob(t *testing.T) {
 	t.Parallel()
 	glob := `Bash(git commit * -` + `n *)`
 	tr := mustTree(t, map[string]string{
-		"skein.toml":            roster,
+		"skein.toml":            smallRoster,
 		"kinds/orchestrator.md": "x\n",
 		"kinds/builder.toml":    "deny = [\"" + glob + "\", \"Bash(git push --force *)\"]\n",
 	})

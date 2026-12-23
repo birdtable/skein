@@ -1,4 +1,4 @@
-package config
+package roster
 
 // A kind file's budget = { ... } is read past here, as runtime blocks are:
 // [budgets] and a kind's budget are facts/roster/read's, read in the

@@ -22,7 +22,7 @@ builder = { kind = "builder", repo = "me/tidy" }
 // What it costs when this fails: a small project has to grow folders it
 // doesn't need, or check nags it to split one file.
 func TestASmallProjectIsOneShortFile(t *testing.T) {
-	if n := keyCount([]byte(solo)); n > 8 {
+	if n := keyLines([]byte(solo)); n > 8 {
 		t.Fatalf("the smallest roster is %d lines", n)
 	}
 	tr := mustTree(t, map[string]string{"skein.toml": solo})

@@ -1,8 +1,10 @@
-package config
+package roster_test
 
 import (
 	"fmt"
 	"testing"
+
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A runtime key set in [runtime.<name>] resolves at the project's, a kind's
@@ -15,7 +17,7 @@ import (
 func TestRuntimeKeys(t *testing.T) {
 	t.Parallel()
 	tr := mustTree(t, map[string]string{
-		"skein.toml":            roster + "[runtime.claude]\npermission_mode = \"plan\"\n",
+		"skein.toml":            smallRoster + "[runtime.claude]\npermission_mode = \"plan\"\n",
 		"kinds/orchestrator.md": "x\n",
 		"kinds/builder.toml":    "[runtime.claude]\npermission_mode = \"acceptEdits\"\n",
 		"agents/builder-3.toml": "[runtime.claude]\npermission_mode = \"dontAsk\"\n",
@@ -26,7 +28,7 @@ func TestRuntimeKeys(t *testing.T) {
 		"builder-3": "dontAsk agents/builder-3.toml:2",
 	} {
 		e := resolve(t, tr, name)
-		src := e.Sources[keyMode]
+		src := e.Sources[roster.KeyMode]
 		if len(src) != 1 || fmt.Sprintf("%s %s:%d", e.Mode, src[0].File, src[0].Line) != want {
 			t.Errorf("%s: %q from %v, want %s", name, e.Mode, src, want)
 		}

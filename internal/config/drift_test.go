@@ -12,8 +12,10 @@ import (
 // or no stored config is unread, never current.
 func TestDriftNamesTheChangedFields(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
-	tr := acme(t)
-	tr.docs.Dirs = d
+	tr, err := Load(Paths{Roster: "testdata/acme/skein.toml", Machine: "testdata/xdg/skein/machine.toml", Dirs: d})
+	if err != nil {
+		t.Fatal(err)
+	}
 	now, err := tr.Resolve("web-builder")
 	if err != nil {
 		t.Fatal(err)

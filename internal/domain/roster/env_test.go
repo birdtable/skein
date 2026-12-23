@@ -1,8 +1,10 @@
-package config
+package roster_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // env is a table merged by variable name: the narrowest level that sets a
@@ -13,9 +15,10 @@ import (
 // project's config does not name (the one the shell inherited), or a
 // variable a wider level set is lost when a narrower one sets another.
 func TestEnvMergesByNameAndTheNarrowestLevelWins(t *testing.T) {
+	t.Parallel()
 	tr := mustTree(t, map[string]string{
 		"machine.toml":          "[defaults.env]\nAWS_PROFILE = \"machine\"\nTZ = \"UTC\"\n",
-		"skein.toml":            roster + "[defaults.env]\nAWS_PROFILE = \"project\"\nREGION = \"eu-west-1\"\n",
+		"skein.toml":            smallRoster + "[defaults.env]\nAWS_PROFILE = \"project\"\nREGION = \"eu-west-1\"\n",
 		"kinds/builder.toml":    "[env]\nAWS_PROFILE = \"kind\"\nNPM_CONFIG = \"x\"\n",
 		"agents/builder-2.toml": "env = { AWS_PROFILE = \"agent\" }\n", "kinds/orchestrator.md": "x\n",
 	})
@@ -45,7 +48,7 @@ func TestEnvMergesByNameAndTheNarrowestLevelWins(t *testing.T) {
 		t.Errorf("builder-3: %v", e3.Env)
 	}
 	// the hash follows the env, so a change is drift and a restart
-	other := mustTree(t, map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"})
+	other := mustTree(t, map[string]string{"skein.toml": smallRoster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"})
 	if resolve(t, other, "builder-2").Hash == e.Hash {
 		t.Error("env is not in the hash")
 	}
@@ -54,10 +57,11 @@ func TestEnvMergesByNameAndTheNarrowestLevelWins(t *testing.T) {
 // A variable that changes, appears or goes is a named change in config
 // diff, whichever side has more variables.
 func TestEnvChangesAreNamedInTheDiff(t *testing.T) {
-	old := Effective{Env: map[string]string{"A": "1", "GONE": "x"}}
-	now := Effective{Env: map[string]string{"A": "2", "NEW": "y"}}
+	t.Parallel()
+	old := roster.Effective{Env: map[string]string{"A": "1", "GONE": "x"}}
+	now := roster.Effective{Env: map[string]string{"A": "2", "NEW": "y"}}
 	var got []string
-	for _, c := range Diff(old, now) {
+	for _, c := range roster.Diff(old, now) {
 		got = append(got, c.Field+":"+c.Old+">"+c.New)
 	}
 	if want := "env.A:1>2 env.NEW:>y env.GONE:x>"; strings.Join(got, " ") != want {
@@ -68,6 +72,7 @@ func TestEnvChangesAreNamedInTheDiff(t *testing.T) {
 // A variable skein sets itself, a name no shell takes, and a value that is
 // not a string are each refused where they are written.
 func TestEnvRefusesWhatSkeinSetsAndWhatNoShellTakes(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ body, want string }{
 		{"[env]\nSKEIN_AGENT = \"x\"\n", "SKEIN_AGENT is skein's own"},
 		{"[env]\nCLAUDE_CODE_SUBAGENT_MODEL = \"x\"\n", "subagent_model's"},
@@ -75,7 +80,7 @@ func TestEnvRefusesWhatSkeinSetsAndWhatNoShellTakes(t *testing.T) {
 		{"[env]\nN = 3\n", "is a table of strings, and N is not one"},
 		{"env = \"AWS_PROFILE=x\"\n", "is a table of strings"},
 	} {
-		_, err := tree(t, map[string]string{"skein.toml": roster, "kinds/builder.toml": c.body, "kinds/orchestrator.md": "x\n"})
+		_, err := tree(t, map[string]string{"skein.toml": smallRoster, "kinds/builder.toml": c.body, "kinds/orchestrator.md": "x\n"})
 		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "kinds/builder.toml:") {
 			t.Errorf("%q: %v, want %q at a line of the kind's file", c.body, err, c.want)
 		}

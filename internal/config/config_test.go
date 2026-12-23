@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	domainroster "github.com/birdtable/skein/internal/domain/roster" // roster is a const here
 )
 
 // tree writes files into a fresh roster repo and loads it. The key
@@ -72,6 +74,17 @@ func resolve(t *testing.T, tr *Tree, name string) Effective {
 	return e
 }
 
+// keyLines is how many lines of src are neither blank nor a comment.
+func keyLines(src []byte) int {
+	n := 0
+	for line := range strings.Lines(string(src)) {
+		if line = strings.TrimSpace(line); line != "" && line[0] != '#' {
+			n++
+		}
+	}
+	return n
+}
+
 // The example tree is what 004 shows: every file short, nothing check warns
 // about, and each agent's values from the level 004 says.
 //
@@ -79,9 +92,21 @@ func resolve(t *testing.T, tr *Tree, name string) Effective {
 // a value comes from somewhere the docs don't say.
 func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
 	tr := acme(t)
-	for _, s := range tr.files {
-		if n := keyCount(s.Raw); n > 25 {
-			t.Errorf("%s holds %d lines of keys: the example is meant to be a handful", s.Show, n)
+	files := []string{"testdata/xdg/skein/machine.toml"}
+	for _, in := range []string{"testdata/acme/*.toml", "testdata/acme/*/*.toml"} {
+		found, _ := filepath.Glob(in)
+		files = append(files, found...)
+	}
+	if len(files) < 7 {
+		t.Fatalf("the example is %v: want the machine's, the project's, each kind's and an agent's", files)
+	}
+	for _, p := range files {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := keyLines(b); n > 25 {
+			t.Errorf("%s holds %d lines of keys: the example is meant to be a handful", p, n)
 		}
 	}
 	if w := slices.DeleteFunc(tr.Warnings(), func(w Warning) bool { return w.Inert }); len(w) > 0 { // an inert key is named until its release
@@ -207,7 +232,7 @@ func TestAnAgentBlockHoldsNoSetting(t *testing.T) {
 // A name that is neither an agent nor a kind is refused with the nearest.
 func TestResolveRefusesAnUnknownName(t *testing.T) {
 	_, err := acme(t).Resolve("web-bulder")
-	if !errors.Is(err, ErrNoAgent) || !strings.Contains(err.Error(), "Did you mean web-builder?") {
+	if !errors.Is(err, domainroster.ErrNoAgent) || !strings.Contains(err.Error(), "Did you mean web-builder?") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -256,11 +281,11 @@ func TestStartIsAKindsOrAnAgentsOwn(t *testing.T) {
 		}
 	}
 	e := resolve(t, tr, "builder-2")
-	if e.Start != "on-demand" || len(e.Sources[keyStart]) == 0 || e.Sources[keyStart][0].File != "kinds/builder.toml" {
-		t.Errorf("builder-2's start is %q from %v, want on-demand from kinds/builder.toml", e.Start, e.Sources[keyStart])
+	if e.Start != "on-demand" || len(e.Sources["start"]) == 0 || e.Sources["start"][0].File != "kinds/builder.toml" {
+		t.Errorf("builder-2's start is %q from %v, want on-demand from kinds/builder.toml", e.Start, e.Sources["start"])
 	}
-	if e := resolve(t, tr, "builder-4"); e.Start != "auto" || e.Sources[keyStart][0].File != "skein.toml" {
-		t.Errorf("builder-4's start is %q from %v, want auto from skein.toml", e.Start, e.Sources[keyStart])
+	if e := resolve(t, tr, "builder-4"); e.Start != "auto" || e.Sources["start"][0].File != "skein.toml" {
+		t.Errorf("builder-4's start is %q from %v, want auto from skein.toml", e.Start, e.Sources["start"])
 	}
 	// start says what plan does, not how the session runs: it moves no hash
 	auto := mustTree(t, map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"})
@@ -288,8 +313,8 @@ func TestChromeIsAKindsSettingInTheHash(t *testing.T) {
 	tr := mustTree(t, files)
 	plain := mustTree(t, map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": ""})
 	e2, e3, hub := resolve(t, tr, "builder-2"), resolve(t, tr, "builder-3"), resolve(t, tr, "hub")
-	if e2.Chrome == nil || !*e2.Chrome || e2.Sources[keyChrome][0].File != "kinds/builder.toml" {
-		t.Errorf("builder-2's chrome: %v from %v", e2.Chrome, e2.Sources[keyChrome])
+	if e2.Chrome == nil || !*e2.Chrome || e2.Sources["chrome"][0].File != "kinds/builder.toml" {
+		t.Errorf("builder-2's chrome: %v from %v", e2.Chrome, e2.Sources["chrome"])
 	}
 	if e3.Chrome == nil || *e3.Chrome {
 		t.Errorf("builder-3's own false: %v", e3.Chrome)
@@ -302,7 +327,7 @@ func TestChromeIsAKindsSettingInTheHash(t *testing.T) {
 	}
 	var shown []string
 	for _, f := range Fields(e3) {
-		if f.Name == keyChrome {
+		if f.Name == "chrome" {
 			shown = append(shown, f.Value)
 		}
 	}
@@ -325,8 +350,8 @@ func TestAKindTakesItsServersBesideClaudesOwn(t *testing.T) {
 	if !hub.Strict() {
 		t.Error("hub, under the project's mcp = [], is not strict")
 	}
-	if b.Strict() || b.MCP == nil || b.Sources[keyMCPStrict][0].File != "kinds/builder.toml" {
-		t.Errorf("builder-2: strict %v, mcp %v, from %v", b.Strict(), b.MCP, b.Sources[keyMCPStrict])
+	if b.Strict() || b.MCP == nil || b.Sources["mcp_strict"][0].File != "kinds/builder.toml" {
+		t.Errorf("builder-2: strict %v, mcp %v, from %v", b.Strict(), b.MCP, b.Sources["mcp_strict"])
 	}
 	strict := mustTree(t, map[string]string{"skein.toml": r, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": "[runtime.claude]\nchrome = true\n"})
 	if s := resolve(t, strict, "builder-2"); !s.Strict() || s.Hash == b.Hash {
