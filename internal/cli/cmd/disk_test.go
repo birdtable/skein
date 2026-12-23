@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,13 +48,18 @@ func TestDoctorWarnsOfAnAgentPastTheScratchLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, warned := diskPast(d, "acme"); len(warned) != 0 {
+	warnings := func() []string {
+		var r DoctorReport
+		readDisk(d, "", "acme", &r)
+		return slices.DeleteFunc(r.Warnings, func(w string) bool { return !strings.Contains(w, "scratch and tmp hold") })
+	}
+	if warned := warnings(); len(warned) != 0 {
 		t.Errorf("no limit set: warned %q", warned)
 	}
 	if err := os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[guards]\nscratch_warn_files = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, warned := diskPast(d, "acme"); len(warned) != 1 || !strings.HasPrefix(warned[0], "builder-2's scratch and tmp hold more than 1 files and folders") {
+	if warned := warnings(); len(warned) != 1 || !strings.HasPrefix(warned[0], "builder-2's scratch and tmp hold more than 1 files and folders") {
 		t.Errorf("two files past a limit of one: warned %q", warned)
 	}
 }
