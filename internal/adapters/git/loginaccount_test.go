@@ -37,19 +37,19 @@ func accountLogin(t *testing.T, hooks bool) (url string, l *login) {
 	l = &login{home: home, helper: filepath.Join(home, "helper.log"), hook: filepath.Join(home, "hook.log")}
 	helper, hook := filepath.Join(home, "helper.sh"), filepath.Join(home, "hook.sh")
 	for p, body := range map[string]string{
-		helper: "#!/bin/sh\ncat >/dev/null\necho \"$1 $HOME\" >>" + l.helper + "\n[ \"$1\" = get ] && printf 'username=acme\\npassword=example\\n'\nexit 0\n",
-		hook:   "#!/bin/sh\necho ran >>" + l.hook + "\n",
+		helper: "#!/bin/sh\ncat >/dev/null\necho \"$1\" >>" + filepath.ToSlash(l.helper) + "\n[ \"$1\" = get ] && : >\"$HOME/asked.here\" && printf 'username=acme\\npassword=example\\n'\nexit 0\n",
+		hook:   "#!/bin/sh\necho ran >>" + filepath.ToSlash(l.hook) + "\n",
 	} {
 		if err := os.WriteFile(p, []byte(body), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	cfg := "[credential]\n\thelper = " + helper + "\n[http]\n\textraHeader = X-Account: leaked\n"
+	cfg := "[credential]\n\thelper = " + filepath.ToSlash(helper) + "\n[http]\n\textraHeader = X-Account: leaked\n"
 	for _, ev := range []string{"pre-push", "post-checkout", "reference-transaction"} {
 		if !hooks {
 			break
 		}
-		cfg += "[hook \"check-" + ev + "\"]\n\tcommand = " + hook + "\n\tevent = " + ev + "\n"
+		cfg += "[hook \"check-" + ev + "\"]\n\tcommand = " + filepath.ToSlash(hook) + "\n\tevent = " + ev + "\n"
 	}
 	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
@@ -94,8 +94,13 @@ func (l *login) check(t *testing.T, alone bool) {
 		t.Errorf("no request carried the account's login: its credential helper did not reach git")
 	}
 	b, err := os.ReadFile(l.helper)
-	if err != nil || !strings.Contains(string(b), "get "+l.home+"\n") {
-		t.Errorf("the account's helper was not asked in the account's home %s: %q %v", l.home, b, err)
+	if err != nil || !strings.Contains(string(b), "get\n") {
+		t.Errorf("the account's helper was not asked: %q %v", b, err)
+	}
+	// The helper leaves a file in the HOME it was given: a shell spells a
+	// folder its own way, so the two names are not compared.
+	if _, err := os.Stat(filepath.Join(l.home, "asked.here")); err != nil {
+		t.Errorf("the account's helper was not asked in the account's home: %v", err)
 	}
 	if b, err := os.ReadFile(l.hook); err == nil {
 		t.Errorf("a hook of the account's config ran:\n%s", b)
