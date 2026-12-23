@@ -119,7 +119,8 @@ that no backup is set.
 0002, common on Debian, would leave each file an agent makes writable by its group. So an agent's command starts through
 `umask g-w,o-w`, which only takes rights away: a stricter umask stays. A clone or a worktree skein makes itself
 still takes the umask skein runs under. `skein doctor` names each worktree, main clone and state folder its
-group or others can write, with one `chmod` line that mends them all.
+group or others can write, with one `chmod` line that mends them all. On macOS and Windows it reads each folder's
+access list too, and names who a list lets write, with no command, since `chmod` leaves a list as it is.
 
 **Folders to watch.** `skein doctor` names no tool's cache; `watch` under `[disk]` in machine.toml
 lists the absolute paths of the folders that fill this machine's disk (a Go build cache, a

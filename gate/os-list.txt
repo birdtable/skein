@@ -8,9 +8,6 @@
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
 Taskfile.yml build-exe 1 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
-internal/adapters/disk/disk.go code-mode 1 - go-files' trust and appdirs.Volume answer it
-internal/adapters/disk/disk.go code-octal 1 - go-files' trust and appdirs.Volume answer it
-internal/adapters/disk/disk.go code-separator 1 - go-files' trust and appdirs.Volume answer it
 internal/adapters/engineclient/asker.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/forge/github/github.go env-APPDATA 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/forge/github/github.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
