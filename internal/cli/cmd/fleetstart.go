@@ -118,23 +118,15 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 // queuedStart is start's answer for a start a guard holds, a: its queue
 // place and why, room, the room made for it, and the idle agents whose pause
 // would make more. It did what it could, exit 0: the start happens by itself.
+// A hold by a check that could not be read is no such wait: the start is
+// refused, failed, naming what was not read (R4).
 func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int {
 	lost := ""
 	if !con.DryRun() {
-		// why it waits, as up's round logs it, with any --fresh and --account it keeps
-		if err := ledger.AppendContext(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: callerOf(ctx), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
-			lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
-		} else if err != nil {
-			flags, then := "--fresh", "resumes"
-			if a.AccountPin != "" {
-				flags = "--account " + a.AccountPin
-				then = "follows the roster's account"
-				if a.Fresh {
-					flags, then = "--fresh --account "+a.AccountPin, "resumes on the roster's account"
-				}
-			}
-			lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
-		}
+		lost = logQueued(ctx, fl, a)
+	}
+	if !con.DryRun() && a.Code == ending.Code(ending.Failed) {
+		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room)).Because(reasons.CauseQueued)))
 	}
 	idle := idleRoom(fl, a)
 	is, when := a.QueuedAt(), "It starts by itself"
@@ -159,6 +151,26 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 		return dryRan("nothing started")
 	}
 	return because(reasons.CauseQueued, 0)
+}
+
+// logQueued writes a's queued line to the run log, and returns what its
+// start's line adds when the log could not take it, "" when it did.
+func logQueued(ctx context.Context, fl *crew, a plan.Action) (lost string) {
+	// why it waits, as up's round logs it, with any --fresh and --account it keeps
+	if err := ledger.AppendContext(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: callerOf(ctx), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
+		lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
+	} else if err != nil {
+		flags, then := "--fresh", "resumes"
+		if a.AccountPin != "" {
+			flags = "--account " + a.AccountPin
+			then = "follows the roster's account"
+			if a.Fresh {
+				flags, then = "--fresh --account "+a.AccountPin, "resumes on the roster's account"
+			}
+		}
+		lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
+	}
+	return lost
 }
 
 // frees is whether another agent's end makes room at the guard called name.

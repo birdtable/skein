@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: A typed `skein agent start` held because a check could not be read, such as a lost usage table, ends 1 and names what it could not read; only a start that waits for room ends 0.
+time: 2026-12-23T11:35:00.000000+00:00

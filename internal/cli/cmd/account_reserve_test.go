@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
 // switcherAt writes a cswap folder of three made-up accounts, all at week
@@ -72,6 +74,27 @@ func TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine(t *testing.T) {
 	}
 	if strings.Contains(out, "make room now") || strings.Contains(out, "when room frees") {
 		t.Errorf("a limit's hold has a room line:\n%s", out)
+	}
+}
+
+// R4: a start held because a check could not be read ends failed, naming
+// what was not read, and not 0 as a start waiting for room does.
+//
+// What it costs when this fails: a script reads exit 0 and takes a switcher
+// that lost its usage table for a start that only waits its turn.
+func TestAStartHeldByAnUnreadCheckFails(t *testing.T) {
+	now := time.Now()
+	sw := switcherAt(t, now, now.Add(24*time.Hour), 20)
+	if err := os.Remove(filepath.Join(sw, "cache", "usage.json")); err != nil {
+		t.Fatal(err)
+	}
+	p := newProject(t, reviewerRoster)
+	t.Setenv("SKEIN_CSWAP_DIR", sw)
+	p.worktree(t, "reviewer")
+	dryRun(t, false)
+	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "reviewer"}) })
+	if code != ending.Code(ending.Failed) || !strings.Contains(out, "cache/usage.json") {
+		t.Fatalf("start with no usage table: exit %d\n%s", code, out)
 	}
 }
 
