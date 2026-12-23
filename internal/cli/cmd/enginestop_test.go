@@ -100,7 +100,7 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 // engine stop is refused while an agent runs, naming it, whether or not
 // the Engine keeps its fleet; --with-agents off a terminal asks for --yes,
 // and a dry run names what it would stop. None of them stops anything. A
-// restart is not refused.
+// restart is not refused, and closes no agent.
 //
 // What it costs when this fails: the Engine goes while agents work, and
 // every tool call of theirs is refused.
@@ -110,25 +110,37 @@ func TestEngineStopIsRefusedWhileAgentsRun(t *testing.T) { //nolint:paralleltest
 	p.fake.Hold("acme", "builder")
 	p.session(t, map[string]string{"builder": "idle"})
 	noGates(t)
+	swap(t, &launchdHere, true)  // the unit is the fake's, whatever system this is
 	for _, c := range []struct { //nolint:paralleltest // serial, as the test
-		name string
-		o    EngineStopOptions
-		dry  bool
-		code int
-		say  string
+		name  string
+		again bool
+		o     EngineStopOptions
+		dry   bool
+		code  int
+		sent  int
+		say   string
 	}{
 		{name: "no flag", code: ending.Code(ending.Refused), say: "agents run: acme's builder"},
 		{name: "with agents, dry", o: EngineStopOptions{WithAgents: true}, dry: true, say: "acme's builder, then the Engine"},
 		{name: "with agents, no terminal", o: EngineStopOptions{WithAgents: true}, code: ending.Code(ending.Usage), say: "pass --yes"},
 		{name: "both", o: EngineStopOptions{Park: true, WithAgents: true}, code: ending.Code(ending.Usage), say: "not both"},
+		{name: "restart", again: true, sent: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
-			engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
+			unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
+			if c.again {
+				unit.job.Phase = spec.PhaseStopped // as the service reads it after the stop
+			}
+			engineHere(t, door, unit)
 			dryRun(t, c.dry)
-			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, c.o) })
-			if code != c.code || len(door.sent) != 0 || p.closes() != 0 || !strings.Contains(out, c.say) {
-				t.Errorf("exit %d, %d Commands, %d closes; want %d and none, saying %q:\n%s", code, len(door.sent), p.closes(), c.code, c.say, out)
+			d := envDirs(t)
+			if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
+				t.Fatal(err)
+			}
+			out, code := capture(t, func() int { return engineStop(t.Context(), d, "", c.again, c.o) })
+			if code != c.code || len(door.sent) != c.sent || p.closes() != 0 || !strings.Contains(out, c.say) {
+				t.Errorf("exit %d, %d Commands, %d closes; want %d, %d and none, saying %q:\n%s", code, len(door.sent), p.closes(), c.code, c.sent, c.say, out)
 			}
 		})
 	}

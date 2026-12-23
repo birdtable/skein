@@ -419,6 +419,21 @@ func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 	}
 }
 
+// skein engine's line in help says it is skein's background service and runs
+// while the agents do.
+//
+// What it costs when this fails: a person takes the Engine for something to
+// run and watch themselves.
+func TestTheEnginesHelpLine(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	engine, _, err := newRoot("", "").Find([]string{names.Engine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Engine: skein's background service; it runs while your agents do"; engine.Short != want {
+		t.Errorf("skein engine's help line is %q, want %q", engine.Short, want)
+	}
+}
+
 // Every command that takes --apply ends its dry run on its own line with
 // every flag it was given, --file too, quoted as a shell reads it back, and
 // --json, which --apply refuses, left out.
