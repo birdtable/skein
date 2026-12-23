@@ -236,7 +236,7 @@ func TestALeadActsOnlyOnTheAgentsUnderIt(t *testing.T) {
 	}
 	refused := "lead-a may %s only itself and the agents under it, and b1 is not one: lead-b, hub (a top agent, no reports_to) or a person may %s it"
 	for verb, run := range map[string]func() int{
-		"park":  func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "b1"}) },
+		"pause": func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "b1"}) },
 		"start": func() int { return Start(StartOptions{File: p.file, Name: "b1"}) },
 		"stop":  func() int { return Stop(StopOptions{File: p.file, Name: "b1"}) },
 	} {
