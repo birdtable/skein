@@ -5,6 +5,7 @@ package root
 
 import (
 	"errors"
+	"maps"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -28,6 +29,7 @@ func noun(c *cobra.Command, verbs ...*cobra.Command) *cobra.Command {
 	if c.Name() == names.Fleet {
 		list.Short = "The fleets on this computer"
 	}
+	list.Annotations = maps.Clone(c.Annotations) // its --json among them
 	c.Flags().VisitAll(func(f *pflag.Flag) { list.Flags().AddFlag(f) })
 	c.Args = verbOf
 	c.AddCommand(list)
@@ -98,7 +100,7 @@ It only reads.
 			return withDirs(func(d paths.Dirs) int { return cmd.Teams(d, listed(), asJSON) })
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &asJSON)
 	return noun(c, promoteCmd())
 }
 
@@ -116,7 +118,7 @@ starters. It only reads.
 			return withDirs(func(d paths.Dirs) int { return cmd.Kinds(d, listed(), asJSON) })
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &asJSON)
 	return noun(c, showCmd(true))
 }
 
@@ -188,7 +190,7 @@ func saysStates(c *cobra.Command, o *cmd.StatusOptions, from func(*cobra.Command
 		o.Above = countRows // after from, which may say the count line itself
 		return withDirs(func(d paths.Dirs) int { return cmd.Status(d, *o) })
 	}
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &o.JSON)
 	c.Flags().StringVar(&o.Format, "format", "", "The machine-readable shape, implying --json: "+strings.Join(cmd.Formats(), " or ")+" (default "+cmd.FormatSkein+")")
 }
 
@@ -292,7 +294,7 @@ yet.
 	}
 	c.Flags().BoolVar(&check, "check", false, "Check every machine's chain")
 	c.Flags().StringVar(&o.Machine, "machine", "", "Check only this machine's chain")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &o.JSON)
 	return c
 }
 
@@ -323,7 +325,7 @@ config home a start runs in and its account now. It only reads.
 			return exitErr(cmd.ConfigShow(d, o))
 		},
 	}
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &o.JSON)
 	return c
 }
 
@@ -369,11 +371,11 @@ skills_enabled in the runtime block of the agent's or its kind's file, and
   skein {floor} builder-2 --json`),
 		Args: cobra.ExactArgs(1),
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, "Emit the machine-readable form")
 	c.RunE = func(c *cobra.Command, a []string) error {
 		o := cmd.FloorOptions{File: file(c), Agent: a[0], JSON: asJSON}
 		return withDirs(func(d paths.Dirs) int { return cmd.Floor(d, o) })
 	}
+	ownJSON(c, &asJSON)
 	return c
 }
 

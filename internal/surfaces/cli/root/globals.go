@@ -30,7 +30,8 @@ const (
 	flagYes     = "yes"
 	flagDebug   = "debug"
 	flagVersion = "version"
-	dashJSON    = "--json" // as typed: a command's own flag, or the one runJSON gives it
+	flagJSON    = "json"
+	dashJSON    = "--" + flagJSON // as typed
 )
 
 // globalFlags gives root the flags every command takes, but for --help.
@@ -40,6 +41,7 @@ func globalFlags(root *cobra.Command) {
 	f.String(flagFleet, "", "A registered fleet, wherever this runs (env: SKEIN_FLEET)")
 	f.BoolP(flagDryRun, "n", false, "Say what would happen, and change nothing")
 	f.BoolP(flagQuiet, "q", false, "Leave out the lines on the way: a run that did it all says how it ended")
+	f.Bool(flagJSON, false, "Answer in the machine-readable form")
 	f.Bool(flagPlain, false, "Print as into a pipe: no color, no lines fitted to the terminal")
 	f.Bool(flagNoColor, false, "Print no color (env: NO_COLOR)")
 	f.Bool(flagNoInput, false, "Ask nothing")
@@ -118,9 +120,14 @@ func is(c *cobra.Command, name string) bool {
 // keeps the ones a command reads as it runs (ui.Run). A program that asks for
 // --json is asked nothing.
 func checkGlobals(c *cobra.Command, args []string) error {
-	ui.Run.Quiet, ui.Run.NoInput, ui.Run.DryRun = is(c, flagQuiet), is(c, flagNoInput) || is(c, "json"), is(c, flagDryRun)
+	ui.Run.Quiet, ui.Run.NoInput, ui.Run.DryRun = is(c, flagQuiet), is(c, flagNoInput) || is(c, flagJSON), is(c, flagDryRun)
+	if is(c, flagJSON) {
+		if err := refuseJSON(c); err != nil {
+			return err
+		}
+	}
 	switch {
-	case is(c, "json") && is(c, flagPlain):
+	case is(c, flagJSON) && is(c, flagPlain):
 		return errors.New("--json is a program's form and --plain a person's: give one of them")
 	case is(c, flagDryRun) && is(c, flagApply):
 		return errors.New("--dry-run changes nothing and --apply does it: give one of them")

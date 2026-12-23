@@ -61,8 +61,7 @@ type asking struct {
 
 var answering asking //nolint:gochecknoglobals // one run's, as ui.Ended is
 
-// wireAgentJSON gives each agent's verb under root its --json, where it has
-// none, and the answer of a run with it.
+// wireAgentJSON gives each agent's verb under root its answer to --json.
 func wireAgentJSON(root *cobra.Command) {
 	for _, verb := range agentVerbs() {
 		if c, _, err := root.Find(names.Argv(verb)); err == nil && c.RunE != nil {
@@ -75,11 +74,10 @@ func wireAgentJSON(root *cobra.Command) {
 // command runs as it does without --json, and the run's end prints agentDoc
 // on stdout (sayAnswer).
 func agentJSON(c *cobra.Command) {
-	c.Flags().Bool("json", false, "Emit what came of each agent in the machine-readable form, once the run ends")
 	answersJSON(c)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, args []string) error {
-		if !is(c, "json") {
+		if !is(c, flagJSON) {
 			return run(c, args)
 		}
 		answering = asking{on: true, dry: is(c, flagDryRun), verb: pathOf(c), named: namedBy(c, args)}

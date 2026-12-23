@@ -414,7 +414,7 @@ start needs is missing.
 			return exitErr(cmd.Doctor(o))
 		},
 	}
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &o.JSON)
 	c.Flags().StringVar(&capacity, "capacity", "", "Say how many agents fit on this machine.toml profile instead")
 	c.Flags().BoolVar(&edges, "edges", false, "List every linked adapter, whether the roster names it, and its outside calls from the record")
 	c.MarkFlagsMutuallyExclusive("edges", "capacity")
@@ -745,7 +745,7 @@ wait <id> reads how it ended from any later call.
 			return withDirs(func(d paths.Dirs) int { return cmd.Job(d, o) })
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
+	ownJSON(c, &asJSON)
 	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions and aliases apply")
 	c.Flags().BoolVar(&again, "again", false, "Run a command that proves a tier even on a tree the job history holds its proof of")
 	c.Flags().BoolVar(&detach, "detach", false, "Start the run in a session of its own and print its id, which skein job wait reads")
@@ -782,7 +782,7 @@ which may be 1 or 3 too.
 		},
 	}
 	c.Flags().DurationVar(&o.Timeout, "timeout", 0, "Wait no longer than this, such as 9m; 0 waits for as long as the run takes")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit how the run stands in the machine-readable form")
+	ownJSON(c, &o.JSON)
 	return c
 }
 
@@ -811,7 +811,7 @@ each run with waited_s and ran_s.
 	}
 	c.Flags().StringVar(&o.Since, "since", "", "Only the runs started since then: 18:00, 24h, or a date and time (default: every run kept)")
 	c.Flags().StringVar(&o.Agent, "agent", "", "Only this agent's runs")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the runs in the machine-readable form")
+	ownJSON(c, &o.JSON)
 	return c
 }
 
@@ -995,7 +995,7 @@ be read, which is never taken for clean.`),
 		},
 	}
 	c.Flags().StringVar(&o.Since, "since", "", "Where the report starts: 18:00, 12h, or a date and time (default when you last looked in the app, else 18:00)")
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &o.JSON)
 	c.Flags().BoolVar(&o.Check, "check", false, "Judge the night: exit 0 clean, 1 something open, 4 something unread")
 	return c
 }
@@ -1091,14 +1091,14 @@ func engineCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  look,
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
+	ownJSON(c, &asJSON)
 	status := &cobra.Command{
 		Use:   names.Last(names.EngineStatus),
 		Short: "Is it on, since when, and why",
 		Args:  cobra.NoArgs,
 		RunE:  look,
 	}
-	status.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
+	ownJSON(status, &asJSON)
 	c.AddCommand(status)
 	enable := engineVerb(names.EngineEnable, "Start the Engine at login; changes nothing now", cmd.EngineEnable)
 	c.AddCommand(enable)
@@ -1211,7 +1211,7 @@ agent's memory and CPU.
 			return withDirs(func(d paths.Dirs) int { return cmd.Usage(c.Context(), d, o) })
 		},
 	}
-	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &o.JSON)
 	return c
 }
 
@@ -1227,7 +1227,7 @@ func versionCmd(version, commit string) *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error { return exitErr(cmd.Version(version, commit, asJSON)) },
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, "Emit the machine-readable form")
+	ownJSON(c, &asJSON)
 	return c
 }
 

@@ -183,6 +183,9 @@ func Execute(stamped, commit string) int {
 	if line := cmd.Build(stamped, commit).String(); wantsBanner(tree, args) && !first.quiet && !cmd.Arrive(line) && !wantsHelp(tree, args) && len(args) > 0 {
 		cmd.Console().Log("%s", cmd.Console().Bold(names.Tool+"  "+line))
 	}
+	if first.json {
+		refuseGroupJSON(tree, args)
+	}
 	// help opens with a gap of its own, and the banner ends on one.
 	tree.SetOut(&oneGap{w: os.Stdout})
 	// skein's folders, read once for the run: the journal and the command
@@ -371,6 +374,9 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 			if is(c, flagDryRun) {
 				return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")
 			}
+			if is(c, flagJSON) {
+				return refuseJSON(c)
+			}
 			return nil
 		}
 		if code := cmd.RefuseRoot(); code != 0 {
@@ -512,7 +518,7 @@ func typedArgs(c *cobra.Command, args []string) []string {
 	}
 	c.Flags().Visit(func(f *pflag.Flag) {
 		switch f.Name {
-		case "json", "format", flagDryRun:
+		case flagJSON, "format", flagDryRun:
 			return
 		case flagApply:
 			if !byAgent() { // a person's line needs none, and an agent's is refused without
@@ -597,7 +603,7 @@ func forProgram(c *cobra.Command) bool {
 	if at := pathOf(c); is(c, flagPlain) && (at == names.Agent || at == names.Agent+" "+names.List) {
 		return true
 	}
-	for _, name := range []string{"json", "format"} {
+	for _, name := range []string{flagJSON, "format"} {
 		if f := c.Flags().Lookup(name); f != nil && f.Changed {
 			return true
 		}

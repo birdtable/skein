@@ -109,7 +109,7 @@ const flagParkFirst = "park-first"
 
 // asksJSON is whether c was given --json.
 func asksJSON(c *cobra.Command) bool {
-	f := c.Flags().Lookup("json")
+	f := c.Flags().Lookup(flagJSON)
 	return f != nil && f.Value.String() == given
 }
 
