@@ -16,7 +16,7 @@ func chainOf(n int, seed uint64, chain string) []Line {
 	r := rand.New(rand.NewPCG(seed, seed)) //nolint:gosec // a test's lines, not a secret
 	agents := []string{"hub", "builder-1", "builder-2", "fixer", ""}
 	actions := []string{Started, Resumed, Adopted, Queued, Refused, Blocked, Closed, Parked, Requested, Expired, Relinked, Unlinked, spec.LedgerDecision, Watch, Sent, spec.LedgerOutOfChain, NoteLeft, Dropped, WithYou,
-		spec.LedgerBudgetWarned, spec.LedgerProbeFailed, spec.LedgerProbeUnread, Missed}
+		spec.LedgerBudgetWarned, spec.LedgerProbeFailed, spec.LedgerProbeUnread, Missed, JobTaken}
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	out := make([]Line, n)
 	for i := range out {
@@ -34,6 +34,8 @@ func chainOf(n int, seed uint64, chain string) []Line {
 			}
 		case Relinked, Unlinked, Started, Resumed:
 			l.Account = fmt.Sprintf("acct-%d", r.IntN(3))
+		case JobTaken: // it names who took the slot, and no agent
+			l.Agent, l.By = "", l.Agent
 		}
 		out[i] = l
 	}
@@ -49,8 +51,8 @@ func answersAsWalks(t *testing.T, x *Index, lines []Line, when string) {
 		xran, xclean := x.Ended(a)
 		asked, fin := Ending(lines, a)
 		xasked, xfin := x.Ending(a)
-		got := fmt.Sprint(x.ClosedSince(a), x.FreshAsked(a), x.AccountAsked(a), xasked, xfin, x.RunsOf(a), xran, xclean, x.LastStart(a))
-		want := fmt.Sprint(ClosedSince(lines, a), FreshAsked(lines, a), AccountAsked(lines, a), asked, fin, RunsOf(lines, a), ran, clean, lastStart(lines, a))
+		got := fmt.Sprint(x.ClosedSince(a), x.FreshAsked(a), x.AccountAsked(a), xasked, xfin, x.RunsOf(a), xran, xclean, x.LastStart(a), x.JobEnded(a))
+		want := fmt.Sprint(ClosedSince(lines, a), FreshAsked(lines, a), AccountAsked(lines, a), asked, fin, RunsOf(lines, a), ran, clean, lastStart(lines, a), JobEnded(lines, a))
 		if got != want {
 			t.Fatalf("%s, %q: the index answers\n %s\nthe walks\n %s", when, a, got, want)
 		}

@@ -36,6 +36,16 @@ func focusesDue(p *Plan, w World, now time.Time) {
 	}
 }
 
+// idleFrom is when o's idle clock starts: as its session went idle, or as its last
+// skein job let its slot go where that is later, since a seat that waits for its own job
+// is not idle. Zero where the idle start is.
+func (o Observed) idleFrom() time.Time {
+	if !o.IdleSince.IsZero() && o.JobEnded.After(o.IdleSince) {
+		return o.JobEnded
+	}
+	return o.IdleSince
+}
+
 // sleepAt is when a comes to its idle_timeout, and false where no clock
 // stands it down (sleepy).
 func sleepAt(a Agent, o Observed) (time.Time, bool) {
@@ -43,7 +53,7 @@ func sleepAt(a Agent, o Observed) (time.Time, bool) {
 	if !ok || a.Adopted || a.Instance || a.Named || o.State != statecontract.Idle || o.IdleSince.IsZero() || o.StoodDownRefused || o.Limited {
 		return time.Time{}, false
 	}
-	return o.IdleSince.Add(limit), true
+	return o.idleFrom().Add(limit), true
 }
 
 // sleepsDue keeps in p when each agent left running at its prompt comes to
@@ -52,7 +62,7 @@ func sleepsDue(p *Plan, w World, byName map[string]Agent, now time.Time) {
 	live := lives(p, w, byName)
 	for _, act := range p.Actions {
 		a, o := byName[act.Agent], w.Observed[act.Agent]
-		if act.Do != Leave || !o.Held || o.Dead || a.Asleep || kept(a, live) != "" {
+		if act.Do != Leave || !o.Held || o.Dead || a.Asleep || kept(a, o, live) != "" {
 			continue
 		}
 		if at, ok := sleepAt(a, o); ok && at.After(now) {
