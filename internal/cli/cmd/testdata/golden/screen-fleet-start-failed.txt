@@ -1,6 +1,7 @@
 acme: starting the fleet, 3 agents
 
   hub       ✗ didn't start: skein waited 30 s for the Engine.
+              Trying again is safe.
   steward   ✓ started
   e2e       · queued: starts by itself once hub is up
 

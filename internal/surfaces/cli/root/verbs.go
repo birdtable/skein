@@ -47,6 +47,22 @@ func verbsBlock(root *cobra.Command) string {
 	return strings.Join(rows, "\n")
 }
 
+// saysOf is what help says of a verb beside its name, and opensLine the verbs
+// that begin a line of their noun's: what reads, what acts, then what edits.
+func saysOf(noun, verb string) string {
+	switch noun + " " + verb {
+	case names.Agent + " " + names.List:
+		return verb + " (the tree)"
+	case names.Team + " update":
+		return verb + " --lead"
+	}
+	return verb
+}
+
+func opensLine(noun, verb string) bool {
+	return noun == names.Agent && (verb == "start" || verb == "add") || noun == names.Fleet && verb == "report"
+}
+
 // wordsRow is name and the names of those of cs that are not hidden, in
 // verbOrder, on as many lines as they take.
 func wordsRow(name string, cs []*cobra.Command) string {
@@ -59,10 +75,11 @@ func wordsRow(name string, cs []*cobra.Command) string {
 	slices.SortStableFunc(words, func(a, z string) int { return cmp.Compare(verbRank(a), verbRank(z)) })
 	var done strings.Builder
 	line := name + strings.Repeat(" ", max(1, rowName-len(name)))
-	for i, w := range words {
+	for i, verb := range words {
+		w := saysOf(name, verb)
 		switch {
 		case i == 0:
-		case len([]rune(line+" · "+w)) > helpWidth:
+		case opensLine(name, verb), len([]rune(line+" · "+w)) > helpWidth:
 			done.WriteString(line + "\n")
 			line = strings.Repeat(" ", rowName)
 		default:
@@ -73,13 +90,11 @@ func wordsRow(name string, cs []*cobra.Command) string {
 	return done.String() + line
 }
 
-// actsBlock is what holds for every command: bare skein, a preview, the answer
+// actsBlock is what holds for every command: a preview, the answer
 // a program reads and a run with nobody to ask.
 func actsBlock() string {
-	return `At a terminal, skein on its own opens the app.
-An action acts; -n (--dry-run) previews it. --json is an answer's
-machine-readable form. Without a terminal, a command that would ask
-fails (exit 2) and names --yes.`
+	return `An action acts; -n/--dry-run previews. --json on every command.
+Without a terminal, a command that would ask fails (exit 2) naming --yes.`
 }
 
 // verbRank is v's place in verbOrder, after all of it where it is not there.

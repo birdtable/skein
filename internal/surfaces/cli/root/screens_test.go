@@ -58,7 +58,7 @@ func helpScreen(t *testing.T) {
 	os.Stdout, os.Stderr = so, se
 	_ = w.Close()
 	out := <-done
-	if code != 0 || !strings.Contains(out, "\x1b[") || !strings.Contains(out, "An action acts; -n (--dry-run) previews it") {
+	if code != 0 || !strings.Contains(out, "\x1b[") || !strings.Contains(out, "An action acts; -n/--dry-run previews") {
 		t.Fatalf("skein exited %d:\n%s", code, out)
 	}
 	screens.Keep(t, "skein", "skein", out)

@@ -72,7 +72,8 @@ func diff(page, got string, only ...string) string {
 
 // parts is a frame as what it says, in order, whatever its width: the brand
 // line, the tabs, the title, the edge, each row, the keys and the command. A
-// typed frame, which has no panel, is its lines.
+// typed frame, which has no panel, is its lines, each joined with those it goes
+// on in: a terminal breaks a long one where the page does not.
 func parts(frame string) []string {
 	lines := strings.Split(strings.ReplaceAll(frame, "\r\n", "\n"), "\n")
 	top, low := -1, -1
@@ -86,12 +87,7 @@ func parts(frame string) []string {
 	}
 	var out []string
 	if top < 0 || low < top {
-		for _, l := range lines {
-			if strings.TrimSpace(l) != "" {
-				out = append(out, fold(l))
-			}
-		}
-		return out
+		return typed(lines)
 	}
 	for i, l := range lines[:top] {
 		label := "above the panel"
@@ -112,6 +108,27 @@ func parts(frame string) []string {
 		}
 		keys, command, _ := strings.Cut(l, "$ ")
 		out = append(out, "keys: "+fold(keys), "command: "+fold(command))
+	}
+	return out
+}
+
+// typed is a typed frame's lines. One goes on in the next where that is one
+// column of words set in further than any line begins.
+func typed(lines []string) []string {
+	const further = 8
+	var out []string
+	open := false // the line before may go on
+	for _, l := range lines {
+		one := fold(l)
+		in := len(l) - len(strings.TrimLeft(l, " "))
+		switch {
+		case one == "":
+			open = false
+		case open && in >= further && !strings.Contains(one, " | ") && !strings.Contains(one, " · "):
+			out[len(out)-1] += " " + one
+		default:
+			out, open = append(out, one), true
+		}
 	}
 	return out
 }

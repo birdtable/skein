@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -97,6 +98,7 @@ func (s *startLines) landed(x spec.EngineAction) bool {
 	case x.Outcome == spec.EngineActionFailed:
 		s.fell = append(s.fell, x.Agent)
 		s.row(x.Agent, con.Bad("✗")+" didn't start: "+strings.TrimSuffix(x.Reason, ".")+".")
+		s.row("", "  Trying again is safe.") // as its reason line says it: retry: safe
 		return true
 	case x.Outcome != spec.EngineActionDone:
 		return false
@@ -143,5 +145,8 @@ func (s *startLines) end(e ui.Ending) {
 	}
 	con.Log("")
 	con.Log("%s", line)
+	if e.Reason() == reasons.CauseQueued { // the count says it, and nothing failed: no reason line
+		e = e.Because("")
+	}
 	ui.Ended.Store(&e) // the run log's word: the line above is the ending's
 }

@@ -1,8 +1,9 @@
 $ skein fleet start
-acme    2 running · 10 queued · 1 failed
+acme: starting the fleet, 13 agents
 
+  Engine     ✓ up · start at login: off (skein engine enable)
   hub        ✗ didn't start: skein waited 30 s for the Engine.
-               Nothing changed for hub, so trying again is safe.
+               Trying again is safe.
   steward    ✓ started
   e2e        · queued: starts by itself once hub is up
 

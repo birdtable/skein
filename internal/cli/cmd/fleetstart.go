@@ -96,7 +96,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	case a.Do == plan.Leave:
 		toldLeft(o.Name, a.Reason)
 		if state, runs := strings.CutPrefix(a.Reason, runningMark); runs {
-			con.Info("%s   already running, %s.  talk to it: %s", o.Name, stateWithIdle(fl, o.Name, state), con.Action(names.Tool+" "+names.Open+" "+o.Name))
+			con.Info("%s   already running, %s.  talk to it: %s", o.Name, stateFor(fl, o.Name, state), con.Action(names.Tool+" "+names.Open+" "+o.Name))
 			tellEnding(ctx, ui.Done(o.Name+" is already running, "+state)) // a round of the Engine's started it since the caller's plan
 			return own.after(ctx, fl, o.Name, 0)
 		}
@@ -174,11 +174,18 @@ func limitWords(fl *crew, a plan.Action) string {
 	return a.Reason
 }
 
-// stateWithIdle is state, with how long name has idled where it is idle and that
-// was read. A turn's start is not in the plan's world, so working says none.
-func stateWithIdle(fl *crew, name, state string) string {
-	at := fl.World.Observed[name].IdleSince
-	if state != string(contract.Idle) || at.IsZero() {
+// stateFor is state, with how long name has been in it where it is idle or
+// working and that was read: the plan's world holds an idle one's, and the
+// reading the count line took a working one's.
+func stateFor(fl *crew, name, state string) string {
+	at := time.Time{}
+	switch state {
+	case string(contract.Idle):
+		at = fl.World.Observed[name].IdleSince
+	case string(contract.Working):
+		at = countedWorking(fl.Dirs, fl.Roster.Project, name)
+	}
+	if at.IsZero() {
 		return state
 	}
 	return state + " " + agoWords(fl.Now().Sub(at))
@@ -219,7 +226,7 @@ func frees(name string) bool {
 type idleAgent struct{ name, says string }
 
 // idleRoom is the idle agents of fl whose pause makes room for a's start, the
-// longest idle first: any at the cap or the machine's limits, its team's at a
+// one idle the shortest first, as the page lists them: any at the cap or the machine's limits, its team's at a
 // share and its kind's at a kind's max; never its own lead, which it waits
 // for. None where its guard frees nothing.
 func idleRoom(fl *crew, a plan.Action) []idleAgent {
@@ -243,7 +250,7 @@ func idleRoom(fl *crew, a plan.Action) []idleAgent {
 		case since(y).IsZero() && !since(x).IsZero():
 			return -1
 		}
-		return since(x).Compare(since(y))
+		return since(y).Compare(since(x))
 	})
 	out := make([]idleAgent, 0, len(found))
 	for _, x := range found {

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,6 +17,17 @@ import (
 // Engine answers with acts, one more each time, and closes on e with code.
 func startSaid(t *testing.T, code int, e ui.Ending, warnings []string, acts ...spec.EngineAction) string {
 	t.Helper()
+	out, got := capture(t, func() int { return startPlays(t, 3, false, code, e, warnings, acts...) })
+	if got != code {
+		t.Errorf("exit %d, want %d", got, code)
+	}
+	return out
+}
+
+// startPlays says that start in a fleet of size agents, with the Engine's row
+// where engine is set, and gives its exit code.
+func startPlays(t *testing.T, size int, engine bool, code int, e ui.Ending, warnings []string, acts ...spec.EngineAction) int {
+	t.Helper()
 	was := ui.SwapOutcomes(nil)
 	t.Cleanup(func() { ui.SwapOutcomes(was) })
 	g := &growing{}
@@ -27,26 +39,26 @@ func startSaid(t *testing.T, code int, e ui.Ending, warnings []string, acts ...s
 	fl := &crew{}
 	fl.Roster = &formation.Formation{Project: "acme"}
 	fl.Agents = []plan.Agent{{Name: "hub"}, {Name: "steward", Parent: "hub"}, {Name: "e2e", Parent: "hub"}}
+	for i := len(fl.Agents); i < size; i++ {
+		fl.Agents = append(fl.Agents, plan.Agent{Name: "b-" + strconv.Itoa(i), Parent: "hub"})
+	}
 	p := plan.Plan{Project: "acme", Warnings: warnings, Actions: []plan.Action{
 		{Do: plan.Resume, Agent: "hub"}, {Do: plan.Start, Agent: "steward"}, {Do: plan.Wait, Agent: "e2e"},
 	}}
-	out, got := capture(t, func() int {
-		s := startingLines(fl, p)
-		d := sayingLanded(g, s)
-		for {
-			a, done, err := d.Applied(t.Context(), "c1", 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if done {
-				return s.endedAs(a)
-			}
-		}
-	})
-	if got != code {
-		t.Errorf("exit %d, want %d", got, code)
+	s := startingLines(fl, p)
+	if engine {
+		s.engine(t.Context())
 	}
-	return out
+	d := sayingLanded(g, s)
+	for {
+		a, done, err := d.Applied(t.Context(), "c1", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			return s.endedAs(a)
+		}
+	}
 }
 
 // did is the worker's line for what came of name's start.

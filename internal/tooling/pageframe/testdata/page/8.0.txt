@@ -1,24 +1,24 @@
 $ skein help
-:● skein  v0.5 · bare skein opens the app on the agent tree
+Bare skein opens the app.
 
 fleet      list · show · init · check · start · stop · remove
            report · history · usage
-team       list · show · update --lead
+team       list · update --lead
 agent      list (the tree) · show · brief · diff
            start · stop · pause · attach · send · run
-           add · update · remove · rename · import
+           add · remove · rename · import
 kind       list · show
 engine     status · start · stop · restart · enable · disable · logs
-This computer doctor · prune · data · web
-For agents runlog · ci notify · ci show · job
+This computer  doctor · prune · data · version · completion
+For agents     log · job
 
 An action acts; -n/--dry-run previews. --json on every command.
 Without a terminal, a command that would ask fails (exit 2) naming --yes.
 
-Exits: today's table, kept: 0 done (queued too: it starts by itself) ·
+Exits: 0 done (queued too: it starts by itself) ·
 1 failed, or a reading not taken · 2 usage · 3 busy · 4 not ready, the
 Engine among it · 5 refused, nothing touched
 
-Today's names refuse for one release, naming the new one:
+Names from before 0.6 refuse, naming the new one:
 skein up: now skein fleet start.  skein fleet check flags old names
 in the roster's skills and allow rules.

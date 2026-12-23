@@ -10,7 +10,6 @@ import (
 // example is that table's own row.
 func renamedBlock() string {
 	up, _ := retired.Find(retired.Command, names.VerbUp)
-	return names.Expand("A name 0.6 retired is refused, naming the new one: " + names.Tool + " " + up.Old + ` is now
-skein {up}. skein {check} finds old names in the roster's
-skills and allow rules.`)
+	return names.Expand("Names from before 0.6 refuse, naming the new one:\n" + names.Tool + " " + up.Old + `: now skein {up}.  skein {check} flags old names
+in the roster's skills and allow rules.`)
 }

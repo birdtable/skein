@@ -322,7 +322,7 @@ func errorPage(w io.Writer, err error) int {
 
 // exitLine is help's last line: skein's table of endings, code by code, as
 // docs/exit-codes.md has it in full.
-func exitLine() string { return "Exit codes, docs/exit-codes.md:\n" + ending.Summary() }
+func exitLine() string { return "Exits: " + ending.Summary() }
 
 // The groups help lists: what a person comes for, then the rest.
 const (
@@ -335,7 +335,7 @@ func newRoot(version, commit string) *cobra.Command {
 	root := &cobra.Command{
 		Use:           names.Tool,
 		Short:         "Agents that fly in formation: a fleet's AI coding agents declared in a roster, started from it and kept to it",
-		Long:          verbsMark + "\n\n" + actsBlock() + "\n\n" + exitLine() + "\n\n" + renamedBlock(),
+		Long:          "Bare skein opens the app.\n\n" + verbsMark + "\n\n" + actsBlock() + "\n\n" + exitLine() + "\n\n" + renamedBlock(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          unknownCommand,
@@ -611,7 +611,11 @@ func answerFirst(c *cobra.Command, d paths.Dirs) {
 	if rosterAsk.Spare || hiddenAt(c) || forProgram(c) || ui.Run.Quiet {
 		return
 	}
-	countRows += cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
+	ask := rosterAsk
+	if pathOf(c) == names.Start {
+		ask.Starts = c.Flags().Arg(0)
+	}
+	countRows += cmd.AnswerFirst(c.Context(), d, ask, rosterFile)
 }
 
 // forProgram is a run whose output a program reads: --json or --format, and the

@@ -62,7 +62,7 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 	}
 	p := slotsPage([]jobs.Queue{tests, build}, now)
 	at := 0
-	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h 0 min", "shop/api-lead   3 min (signals not confined)   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
+	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h", "shop/api-lead   3 min (signals not confined)   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
 		i := strings.Index(pageText(p), want)
 		if i < at {
 			t.Fatalf("%q is missing or out of order in:\n%s", want, pageText(p))

@@ -1,0 +1,4 @@
+$ skein agent start hub
+acme   6 running · 10 queued · 11 off · 1 down
+
+  hub   already running, working 12 min.  talk to it: skein agent attach hub
