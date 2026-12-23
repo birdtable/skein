@@ -19,7 +19,7 @@ import (
 // begunTurns are the turns begun since a worker's rounds last read their
 // agents, and its last whole reading, which each is put on.
 type begunTurns struct {
-	put func(spec.EngineReadingPut)
+	put func(context.Context, spec.EngineReadingPut)
 	// told holds one word that a turn began; those before it is taken are one.
 	told chan struct{}
 
@@ -32,10 +32,11 @@ type begunTurns struct {
 	began   map[string]time.Time
 }
 
-// newBegunTurns is fl's worker's, with no reading yet.
-func newBegunTurns(ctx context.Context, fl *crew) *begunTurns {
+// newBegunTurns are project's, with no reading yet. They outlive the crew
+// that opened with them (reread), so they hold none.
+func newBegunTurns(state, project string) *begunTurns {
 	return &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{},
-		put: func(m spec.EngineReadingPut) { putReading(ctx, fl, m) }}
+		put: func(ctx context.Context, m spec.EngineReadingPut) { putReading(ctx, state, project, m) }}
 }
 
 // heard takes a turn's start, and drops one whose turn or session has ended:
@@ -66,27 +67,27 @@ func (b *begunTurns) Trigger(ctx context.Context, _ chan<- plan.Event) {
 		case <-ctx.Done():
 			return
 		case <-b.told:
-			b.again()
+			b.again(ctx)
 		}
 	}
 }
 
 // again puts the last reading with the turns begun since, where there is one.
-func (b *begunTurns) again() {
+func (b *begunTurns) again(ctx context.Context) {
 	b.putting.Lock()
 	defer b.putting.Unlock()
 	b.mu.Lock()
 	m, any := b.marked()
 	b.mu.Unlock()
 	if any {
-		b.put(m)
+		b.put(ctx, m)
 	}
 }
 
 // whole puts m, a round's reading begun at from, which read the agents read
 // says. A turn begun after from may be in none of what it read, and an agent
 // it did not read is as an older round had it, so those turns stay.
-func (b *begunTurns) whole(m spec.EngineReadingPut, from time.Time, read func(agent string) bool) {
+func (b *begunTurns) whole(ctx context.Context, m spec.EngineReadingPut, from time.Time, read func(agent string) bool) {
 	b.putting.Lock()
 	defer b.putting.Unlock()
 	if m.Report != nil { // else it did not encode, and leaves the last as it was
@@ -100,7 +101,7 @@ func (b *begunTurns) whole(m spec.EngineReadingPut, from time.Time, read func(ag
 		m, _ = b.marked()
 		b.mu.Unlock()
 	}
-	b.put(m)
+	b.put(ctx, m)
 }
 
 // marked is the last reading with each agent whose turn began working, and

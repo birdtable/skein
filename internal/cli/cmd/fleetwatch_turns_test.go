@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -96,7 +97,7 @@ func TestATurnsStartStaysUntilItsAgentIsReadAgain(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var put []spec.EngineReadingPut
-		b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, put: func(m spec.EngineReadingPut) { put = append(put, m) }}
+		b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, put: func(_ context.Context, m spec.EngineReadingPut) { put = append(put, m) }}
 		report := func() StatusReport {
 			return StatusReport{Schema: 1, Project: "acme", Agents: []AgentStatus{
 				{Name: "a1", State: string(contract.Idle), Note: "with you"},
@@ -105,7 +106,7 @@ func TestATurnsStartStaysUntilItsAgentIsReadAgain(t *testing.T) {
 		round := func(from time.Time, of ...string) spec.EngineReadingPut {
 			t.Helper()
 			m := readings.Whole("acme", time.Now(), report(), map[string]int{"n": 1})
-			b.whole(m, from, func(a string) bool { return len(of) == 0 || slices.Contains(of, a) })
+			b.whole(t.Context(), m, from, func(a string) bool { return len(of) == 0 || slices.Contains(of, a) })
 			got := put[len(put)-1]
 			if !got.At.Equal(m.At) || string(got.World) != string(m.World) {
 				t.Errorf("put %s at %s, want the round's own world and time", got.World, got.At)
@@ -119,7 +120,7 @@ func TestATurnsStartStaysUntilItsAgentIsReadAgain(t *testing.T) {
 			}
 		}
 		b.heard(turn("a1", spec.SpoolTurnStart), time.Now())
-		b.again()
+		b.again(t.Context())
 		if len(put) != 0 {
 			t.Fatalf("a turn before the first reading put %+v", put)
 		}
@@ -129,7 +130,7 @@ func TestATurnsStartStaysUntilItsAgentIsReadAgain(t *testing.T) {
 		is("a round of a2 alone", round(time.Now(), "a2"), "a1")
 		is("a round that read a1 since", round(time.Now()))
 		b.heard(turn("a2", spec.SpoolTurnStart), time.Now())
-		b.again()
+		b.again(t.Context())
 		is("a waiting agent's turn", put[len(put)-1], "a2")
 		var r StatusReport
 		if err := json.Unmarshal(put[len(put)-1].Report, &r); err != nil {
@@ -155,12 +156,12 @@ func TestATurnsStartWaitsOnNoPut(t *testing.T) {
 	t.Parallel()
 	const limit = 10 * time.Second
 	hang, puts := make(chan struct{}), make(chan spec.EngineReadingPut, 200)
-	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, put: func(m spec.EngineReadingPut) { puts <- m; <-hang }}
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, put: func(_ context.Context, m spec.EngineReadingPut) { puts <- m; <-hang }}
 	r := StatusReport{Schema: 1, Project: "acme"}
 	for i := range 100 {
 		r.Agents = append(r.Agents, AgentStatus{Name: fmt.Sprintf("a%d", i), State: string(contract.Idle)})
 	}
-	go b.whole(readings.Whole("acme", time.Now(), r, struct{}{}), time.Now(), func(string) bool { return true })
+	go b.whole(t.Context(), readings.Whole("acme", time.Now(), r, struct{}{}), time.Now(), func(string) bool { return true })
 	go b.Trigger(t.Context(), make(chan plan.Event))
 	<-puts // the round's, which hangs
 	heard := make(chan struct{})

@@ -127,7 +127,7 @@ func movers(mark plan.Mark, now ledger.Taken) ([]string, bool) {
 func (fl *crew) keepReading(ctx context.Context, from time.Time) {
 	fl.KeepRead()
 	if world, ok := fl.Snapshot(fl.ReadAt, fl.Mark); ok {
-		fl.putWhole(ctx, readings.Whole(fl.Roster.Project, fl.ReadAt, fl.report, world), from)
+		fl.turns.whole(ctx, readings.Whole(fl.Roster.Project, fl.ReadAt, fl.report, world), from, fl.readNow)
 	}
 }
 

@@ -57,8 +57,7 @@ type workerClocks struct {
 
 // newClocks is fl's worker's timers, none set.
 func newClocks(ctx context.Context, fl *crew) *workerClocks {
-	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit(), turns: newBegunTurns(ctx, fl)}
-	fl.turns = c.turns
+	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit(), turns: fl.turns}
 	c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return time.Duration(c.after.Load()) }}
 	c.anchor = anchorsWith(ctx, func(at time.Time) { c.keepUp(fromAnchor, at) })
 	c.settings(fl)
