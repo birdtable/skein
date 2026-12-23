@@ -103,8 +103,8 @@ func TestFloorWrite(t *testing.T) {
 	if err != nil || string(got) != string(want) {
 		t.Errorf("the written file is not %s: %v\n%s", managedGolden, err, got)
 	}
-	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0o644 {
-		t.Errorf("the managed file is not 0644: %v %v", st.Mode(), err)
+	if !asKept(t, path, 0o644) {
+		t.Error("the managed file is not kept as 0644")
 	}
 	if err := WriteManaged("managed-settings.json", b); err == nil {
 		t.Error("a relative path was written")
@@ -120,17 +120,23 @@ func TestFloorWrite(t *testing.T) {
 	if err := os.Mkdir(locked, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// Where a folder keeps no mode, a folder standing at the file's own path
+	// refuses the write instead.
+	held := filepath.Join(locked, "managed-settings.json")
+	if err := os.Mkdir(held, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Chmod(locked, 0); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
-	err = WriteManaged(filepath.Join(locked, "managed-settings.json"), b)
+	err = WriteManaged(held, b)
 	if !errors.Is(err, spec.ErrUnwritable) || !strings.Contains(err.Error(), locked) || !strings.Contains(err.Error(), "admin") || strings.Contains(strings.ToLower(err.Error()), "sudo") {
 		t.Errorf("an unreadable folder: %v", err)
 	}
 	_ = os.Chmod(locked, 0o700)
-	if ents, _ := os.ReadDir(locked); len(ents) != 0 {
-		t.Errorf("the refused write left %d files behind", len(ents))
+	if ents, _ := os.ReadDir(locked); len(ents) != 1 {
+		t.Errorf("the refused write left %d files, want the one that was there", len(ents))
 	}
 }
 

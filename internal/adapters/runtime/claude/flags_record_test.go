@@ -35,7 +35,7 @@ func TestFlagsRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resume, err := (&Claude{}).Resume(spec.SessionRef{ID: s.SessionID, Transcript: "/state/homes/claude/projects/x/" + s.SessionID + ".jsonl"}, s)
+	resume, err := (&Claude{}).Resume(spec.SessionRef{ID: s.SessionID, Transcript: abs("/state/homes/claude/projects/x/" + s.SessionID + ".jsonl")}, s)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -47,11 +47,7 @@ func gitConfig(t *testing.T, kv ...string) {
 func TestTheGitLoginIsReadWithoutAskingAnyoneOrPrintingWhatItHolds(t *testing.T) {
 	// git's refusal names this folder in its first line, which is cut at
 	// 200 bytes, so it is one with a name as short as can be had
-	root, err := os.MkdirTemp("", "g")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(root) })
+	root := testkit.ShortDir(t)
 	gitIn(t, root, "init", "-q", "--bare", "-b", "main", filepath.Join(root, "me", "acme"))
 	gitConfig(t, "url."+filepath.ToSlash(root)+"/.insteadOf", "https://github.com/", "credential.helper", "osxkeychain")
 	ctx := context.Background()

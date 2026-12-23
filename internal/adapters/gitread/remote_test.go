@@ -144,7 +144,7 @@ func TestAGitPastItsTimeoutIsToldToStop(t *testing.T) {
 	git := fake.From(gitFake).Program(t, bin, "git", steps...)
 	// A new program's first start can take macOS a second to check: run it
 	// once, so the timeout below falls while the stand-in runs.
-	if err := exec.Command(git, "warm").Run(); err != nil { //nolint:noctx // a test's own stand-in
+	if err := exec.Command(git, "warm").Run(); err != nil { //nolint:noctx,gosec // a test's own stand-in
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))

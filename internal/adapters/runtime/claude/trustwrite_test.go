@@ -376,8 +376,8 @@ func TestAnAbsentFileIsMadeOnceAndARacerWhoMadeItFirstKeepsItsKeys(t *testing.T)
 	if err := Trust(h, "/a"); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 || trusted(t, h, "/a") != spec.Yes {
-		t.Errorf("an absent file made: %v %v", fi, err)
+	if !asKept(t, path, 0o600) || trusted(t, h, "/a") != spec.Yes {
+		t.Error("an absent file made: not there, not kept as 0600, or the folder is not trusted")
 	}
 }
 
