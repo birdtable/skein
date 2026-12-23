@@ -26,10 +26,10 @@ Download the archive for your system from the
 sit in the same folder on your `PATH`.
 
 ```bash
-curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.2/skein_0.6.2_darwin_arm64.tar.gz
-curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.2/checksums.txt
+curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.3/skein_0.6.3_darwin_arm64.tar.gz
+curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.3/checksums.txt
 shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux
-tar -xzf skein_0.6.2_darwin_arm64.tar.gz
+tar -xzf skein_0.6.3_darwin_arm64.tar.gz
 mv ./skein ./skein-engine ~/.local/bin/
 skein version
 ```
@@ -66,7 +66,7 @@ page](docs/roster.md) says what each key is.
 
 ```toml
 fleet    = "acme"
-skein    = "0.6.2"
+skein    = "0.6.3"
 launcher = "tmux"
 cap      = 2
 
