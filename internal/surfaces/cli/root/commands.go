@@ -18,8 +18,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/reasons"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // addCommands is a function so the tests can build the real tree.
@@ -458,20 +456,6 @@ const accountHelp = "Run on this account, a label or auto, in place of the roste
 // pastLimitHelp is --past-limit's help: a person's, for one command.
 const pastLimitHelp = "Start though the account is at its limit reserve (a person's flag, for this run only)"
 
-// startName is start's one name: none, or an empty one, is a usage error that
-// says so, since a name a script dropped must never start the whole fleet.
-func startName(c *cobra.Command, args []string) error {
-	switch {
-	case len(args) == 0:
-		ui.Cause.Store(reasons.CauseNoName)
-		return errors.New(c.CommandPath() + ": name an agent. The whole fleet is: " + names.Tool + " " + names.Up)
-	case strings.TrimSpace(args[0]) == "":
-		ui.Cause.Store(reasons.CauseNoName)
-		return errors.New(c.CommandPath() + ": the agent's name is empty. Name one.")
-	}
-	return cobra.ExactArgs(1)(c, args)
-}
-
 func startCmd() *cobra.Command {
 	var o cmd.StartOptions
 	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
@@ -485,7 +469,7 @@ other agents that are down stay off until skein {up} starts them.
   skein {start} builder
   skein {start} reviewer
   skein {start} --fleet acme -- builder`),
-		Args: startName,
+		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Name = file(c), a[0]
 			return exitErr(cmd.Start(o))

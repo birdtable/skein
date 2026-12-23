@@ -204,7 +204,7 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
 		want := string(reasons.CauseUsage)
-		if line == "agent pause --json" {
+		if line == "agent pause --json" || line == "agent send --json=true" {
 			want = string(reasons.CauseNoName)
 		}
 		var d agentDoc
