@@ -155,14 +155,18 @@ func fleetNamed(c *cobra.Command) string {
 // quietly is run, an applied one's where applied. Under --quiet its lines are
 // held back: one that did it all (0) says its closing words alone, and one
 // that fell short, or closed on no words, says every line, so nothing that
-// says why is lost.
+// says why is lost. Holding the lines back takes their changes off the
+// session, so they are kept for a --json answer first.
 func quietly(applied bool, run func() error) error {
 	if !applied || !ui.Run.Quiet {
 		return run()
 	}
 	var held bytes.Buffer
 	var err error
-	cmd.Console().Capture(&held, func() { err = run() })
+	cmd.Console().Capture(&held, func() {
+		err = run()
+		answering.changed = cmd.Console().Changes()
+	})
 	if e := ui.Ended.Load(); err == nil && e != nil {
 		e.Print()
 		return nil

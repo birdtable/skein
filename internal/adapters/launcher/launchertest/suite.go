@@ -49,6 +49,10 @@ type Case struct {
 	// launcher whose stand-in plays no restart, whose row is skipped.
 	Restart func(ctx context.Context) error
 	Tabs    func() (int, error)
+	// LeavesOutside is a launcher whose ListAll cannot tell a session skein
+	// did not start from a person's own terminal: the listall row checks
+	// that it leaves it out and that Outside names it.
+	LeavesOutside bool
 	// Skip is the rows this launcher's stand-in cannot serve, each with
 	// why, said as the row is skipped.
 	Skip map[string]string

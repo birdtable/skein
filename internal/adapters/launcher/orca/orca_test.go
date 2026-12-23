@@ -170,7 +170,9 @@ func TestContract(t *testing.T) { //nolint:paralleltest // serial: each case set
 			},
 			Restart: func(ctx context.Context) error { return restartOrca(ctx, l) },
 			Tabs:    func() (int, error) { return len(tabsIn(t, dir)), nil },
-			Skip:    map[string]string{"listall": "a terminal skein has no record of is a person's shell as often as a session, and Orca does not say which, so ListAll leaves it out and Outside names it"},
+			// a terminal skein has no record of is a person's shell as often
+			// as a session, and Orca does not say which
+			LeavesOutside: true,
 		}
 	})
 }

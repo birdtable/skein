@@ -61,30 +61,34 @@ func TestACommandWithNoJSONOfItsOwnAnswersItsRun(t *testing.T) { //nolint:parall
 }
 
 // An applied run's answer holds each change it made once, in order, and says
-// it was no dry run.
+// it was no dry run. Under --quiet too, where the lines are the closing words
+// alone.
 //
 // What it costs when this fails: a script reads that nothing changed after a
 // command that changed something.
-func TestAnAppliedRunsAnswerHoldsItsChanges(t *testing.T) { //nolint:paralleltest // it swaps the session, and answering is the run's
+func TestAnAppliedRunsAnswerHoldsItsChanges(t *testing.T) { //nolint:paralleltest // it swaps the session, and answering and ui.Run are the run's
 	useConsole(t, cmd.Console())
-	was, ended := answering, ui.Ended.Load()
-	t.Cleanup(func() { answering = was; ui.Ended.Store(ended) })
-	cmd.SetConsole(cmd.NewConsole(look.Out(new(nopWriter)), look.Err(new(nopWriter))))
-	c := acts(&cobra.Command{Use: "mend", RunE: func(*cobra.Command, []string) error {
-		cmd.Console().Change("mend hub  its folder")
-		cmd.Console().Change("mend builder  its folder")
-		ui.Done("2 mended").Print()
-		return nil
-	}})
-	runJSON(c)
-	root := &cobra.Command{Use: "skein"}
-	root.AddCommand(c)
-	root.SetArgs([]string{"mend", "--json"})
-	if err := root.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	d := runOf(answering, "acme", "", 0)
-	if d.DryRun || !slices.Equal(d.Changes, []string{"mend hub  its folder", "mend builder  its folder"}) || len(d.Lines) != 3 || !strings.Contains(d.Lines[2], "2 mended") {
-		t.Errorf("the answer is %+v", d)
+	was, ended, ran := answering, ui.Ended.Load(), ui.Run
+	t.Cleanup(func() { answering = was; ui.Ended.Store(ended); ui.Run = ran })
+	for quiet, lines := range map[bool]int{false: 3, true: 1} {
+		ui.Run.Quiet = quiet
+		cmd.SetConsole(cmd.NewConsole(look.Out(new(nopWriter)), look.Err(new(nopWriter))))
+		c := acts(&cobra.Command{Use: "mend", RunE: func(*cobra.Command, []string) error {
+			cmd.Console().Change("mend hub  its folder")
+			cmd.Console().Change("mend builder  its folder")
+			ui.Done("2 mended").Print()
+			return nil
+		}})
+		runJSON(c)
+		root := &cobra.Command{Use: "skein"}
+		root.AddCommand(c)
+		root.SetArgs([]string{"mend", "--json"})
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		d := runOf(answering, "acme", "", 0)
+		if d.DryRun || !slices.Equal(d.Changes, []string{"mend hub  its folder", "mend builder  its folder"}) || len(d.Lines) != lines || !strings.Contains(d.Lines[lines-1], "2 mended") {
+			t.Errorf("quiet %v: the answer is %+v", quiet, d)
+		}
 	}
 }

@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: `--quiet` with `--json` and `--apply` answered that nothing changed after a run that changed something. `changes` now lists each change, quiet or not.
+time: 2026-12-23T02:35:00.000000Z

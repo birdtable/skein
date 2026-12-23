@@ -193,6 +193,16 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 		return nil
 	}, a, b)
 	w.Grace = 20 * time.Millisecond
+	// No line is said as a round is kept, so the list's readings wake the
+	// wait for that.
+	read := make(chan struct{}, 1)
+	w.Fleets = func() ([]spec.Fleet, error) {
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		return []spec.Fleet{a, b}, nil
+	}
 	stop := inBackground(t, w)
 	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's worker starts") == 2 && s.has("b's worker starts") })
 	if !s.has("a's worker ended: the step ran past its limit and was left behind (a's round (the floor timer) ran past engine.round_limit, 20ms)") {
@@ -201,6 +211,16 @@ func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
 	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
 		t.Errorf("b's loop did not run on:\n%s", s)
 	}
+	// A loop not back within the grace is left behind, and may not have kept
+	// its round yet, so each round in time is kept before the stop.
+	until(t, s, read, "a's and b's rounds kept", func() bool {
+		for _, fleet := range []string{"a", "b"} {
+			if at, err := LastRound(state, fleet); err != nil || at.IsZero() {
+				return false
+			}
+		}
+		return true
+	})
 	stop()
 	if !strings.Contains(log.String(), "this fleet's loop ends") || !strings.Contains(log.String(), "inside_test.go") {
 		t.Errorf("the log holds no stacks:\n%s", log.String())

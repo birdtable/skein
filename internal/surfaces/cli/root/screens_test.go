@@ -10,6 +10,7 @@ import (
 
 	look "github.com/birdtable/go-console/ui"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/screens"
 )
 
@@ -104,8 +105,8 @@ func TestThePicturesTerminalIsNotTheCallers(t *testing.T) {
 func painted(t *testing.T, width int) {
 	t.Helper()
 	useConsole(t, cmd.Console()) // Execute sets the run's own, which goes after
-	was := terminal
-	t.Cleanup(func() { terminal = was })
+	was, ran := terminal, ui.Run
+	t.Cleanup(func() { terminal = was; ui.Run = ran }) // the run's own flags go too: a -q left on would quiet the next test
 	terminal = func() look.Terminal {
 		return look.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: width, Unicode: true}
 	}

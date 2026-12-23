@@ -67,7 +67,9 @@ func runJSON(c *cobra.Command) {
 		_, errOut := cmd.Console().Passthrough()
 		cmd.Console().Capture(io.MultiWriter(errOut, &said), func() {
 			err = run(c, args)
-			answering.changed = cmd.Console().Changes()
+			if answering.changed == nil { // a quiet run kept its own (quietly)
+				answering.changed = cmd.Console().Changes()
+			}
 		})
 		// one that acts and stopped before it did, at its question, changed nothing
 		answering.dry = answering.dry || c.Annotations[annotationActs] != "" && cmd.Console().DryRun()
