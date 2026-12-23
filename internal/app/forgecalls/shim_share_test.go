@@ -24,7 +24,7 @@ import (
 //
 // What it costs when this fails: an agent past its share loses its sign-in,
 // gh and git both, or is refused with no time to wait for.
-func TestAnAgentPastItsShareKeepsItsSignIn(t *testing.T) { //nolint:paralleltest // serial: sets SKEIN_GH and takes the process's stdout
+func TestAnAgentPastItsShareKeepsItsSignIn(t *testing.T) {
 	dir := isolate.TempDir(t)
 	routes, calls := filepath.Join(dir, "routes.json"), filepath.Join(dir, "calls")
 	if err := os.WriteFile(routes, []byte(`{"auth token":{"out":"made-up-token"},"auth git-credential get":{"out":"password=made-up-token"}}`), 0o600); err != nil {
@@ -48,11 +48,11 @@ func TestAnAgentPastItsShareKeepsItsSignIn(t *testing.T) { //nolint:paralleltest
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer out.Close() //nolint:errcheck // read back below, before this
-		was := os.Stdout
-		os.Stdout = out //nolint:reassign // the real gh writes to the process's own stdout
+		defer out.Close() // read back below, before this
+		was := os.Stdout  //nolint:forbidigo // the process's stdout, which the real gh writes to
+		os.Stdout = out   //nolint:forbidigo,reassign // as above
 		code, err := forgecalls.Run(context.Background(), d, who, args)
-		os.Stdout = was //nolint:reassign // put back
+		os.Stdout = was //nolint:forbidigo,reassign // put back
 		if err != nil {
 			t.Fatalf("%q: %v", args, err)
 		}
