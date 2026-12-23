@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/skein/internal/facts/roster/read"
 	tomledit "github.com/npikall/toml-edit"
 )
 
@@ -31,7 +32,7 @@ func AddTeam(src []byte, team string, share float64, lead string) ([]byte, error
 }
 
 // RemoveTeam is src without [teams.<team>]: its header, its keys, its
-// tables and the comments and blank lines above it.
+// tables and the comment that touches it from above.
 func RemoveTeam(src []byte, team string) ([]byte, error) {
 	d, err := tomledit.Parse(string(src))
 	if err != nil {
@@ -43,7 +44,16 @@ func RemoveTeam(src []byte, team string) ([]byte, error) {
 		}
 		return nil, err
 	}
-	return []byte(d.String()), nil
+	doc, err := read.Parse("", read.Project, src)
+	if err != nil {
+		return nil, err
+	}
+	out := []byte(d.String())
+	teams, _ := doc.Root.Get(teamsTable)
+	if t, _ := teams.Table.Get(team); t.Table != nil && t.Table.Header {
+		out = keepAbove(src, out, t.Table.Line)
+	}
+	return out, nil
 }
 
 // SetTop is src with the top-level key set to the bare value v, a number,

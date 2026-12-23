@@ -15,11 +15,11 @@ const MessageText = hooks.MessageText
 
 // preToolUse records the step and asks the guards and the job slot
 // (toolBefore). For a SendMessage it holds the rate, and holds a message to
-// a teammate that is down for skein to wake it.
-func preToolUse(in spec.Event, d Deps) {
-	answered, _ := toolBefore(in, d)
+// a teammate that is down for skein to wake it. It returns the exit status.
+func preToolUse(in spec.Event, d Deps) int {
+	code, answered, _ := toolBefore(in, d)
 	if answered || d.alone {
-		return // the messages' rate and held guards need the engine's counts; alone, they let it through
+		return code // the messages' rate and held guards need the engine's counts; alone, they let it through
 	}
 	app := d.Deps
 	if app.Alive == nil {
@@ -28,17 +28,31 @@ func preToolUse(in spec.Event, d Deps) {
 	if reason := hooks.Messages(in, app); reason != "" {
 		_ = d.reply(EvPreToolUse, spec.Reply{Deny: reason}) //nolint:errcheck // fails open
 	}
+	return code
 }
 
 // toolBefore is the plain PreToolUse entry's work on a step, which a closed
 // guard's entry does too for the tools it alone is asked about (the plain
 // entry's matcher leaves them out, so each call is asked once): it records
-// the step and asks, through hooks.ToolBefore, the kill guard, then a call
-// that drives the screen while nobody may use it (the GUI guard), then the
-// slot. It says whether the call is answered, which nothing after the slot
-// asks about, and whether it was denied, its deny written.
-func toolBefore(in spec.Event, d Deps) (answered, denied bool) {
+// the step and asks, through hooks.ToolBefore, a shell line's ends
+// (lineEndsDeny) and whether it can be read (unreadDeny), then the kill
+// guard, then a call that drives the screen while nobody may use it (the GUI
+// guard), then the slot. It says whether the call is answered, which nothing after the slot
+// asks about, and whether it was denied, its deny written; code is the exit
+// status, not 0 only for a refused line whose deny could not be written.
+func toolBefore(in spec.Event, d Deps) (code int, answered, denied bool) {
 	out, answered := hooks.ToolBefore(d.ctx(), in, d.Deps, func(in spec.Event) bool {
+		refused := func(guard, why, kept string) bool {
+			d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: guard, keyDecision: deny, keyReason: kept, keyTool: in.Tool})
+			code, denied = d.denyWith(why), true
+			return true
+		}
+		if why := lineEndsDeny(in); why != "" {
+			return refused("line-ends", why, why)
+		}
+		if why := unreadDeny(in); why != "" {
+			return refused("unread-line", why, unreadLine)
+		}
 		if in.Tool == ToolBash {
 			if why := killDenied(in.Command, d); why != "" {
 				d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: "kill", keyDecision: deny, keyReason: why, keyTool: in.Tool})
@@ -54,5 +68,5 @@ func toolBefore(in spec.Event, d Deps) (answered, denied bool) {
 		_, _ = d.Out.Write(append(out, '\n')) //nolint:errcheck // fails open
 		denied = true
 	}
-	return answered, denied
+	return code, answered, denied
 }

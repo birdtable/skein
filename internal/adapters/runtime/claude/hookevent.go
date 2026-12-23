@@ -97,6 +97,7 @@ func ParseEvent(raw []byte) (spec.Event, error) {
 	}
 	e.OtherAccount = p.Event == "StopFailure" && strings.HasPrefix(strings.TrimSpace(p.LastText), otherAccount)
 	e.Command, e.Target = toolReads(p.ToolInput)
+	e.CommandRead = commandRead(p.ToolInput)
 	e.Send = sendOf(p.ToolInput)
 	e.Result = resultOf(p.ToolResponse)
 	e.Output = outputOf(p.ToolResponse)
@@ -192,6 +193,16 @@ func toolReads(in json.RawMessage) (command, target string) {
 		}
 	}
 	return t.Command, ""
+}
+
+// commandRead is whether a tool input says its shell command as text, or, as
+// a Monitor on a socket does, that it runs none.
+func commandRead(in json.RawMessage) bool {
+	var t struct {
+		Command *string         `json:"command"`
+		WS      json.RawMessage `json:"ws"`
+	}
+	return json.Unmarshal(in, &t) == nil && (t.Command != nil || len(t.WS) > 0)
 }
 
 // sendOf is the tool input read as a SendMessage's.

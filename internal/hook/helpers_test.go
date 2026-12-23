@@ -92,8 +92,10 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 		Remote:    func(context.Context, string) (string, error) { return "", errors.New("no origin") },
 		Branch:    func(_ context.Context, dir string) string { return "skein/" + filepath.Base(dir) },
 		Watchers:  []Watcher{&Inbox{Dirs: dirs}},
-		Record:    func(_ paths.Dirs, e spec.SpoolEvent) error { x.events = append(x.events, x.takeIn(e)); return nil },
-		Bind:      func(_ paths.Dirs, b state.Binding) error { x.bindings = append(x.bindings, b); return nil },
+		// a fixture's pid is made up, and a process of this machine may have it
+		PIDStart: func(int) (string, error) { return "", proc.ErrGone },
+		Record:   func(_ paths.Dirs, e spec.SpoolEvent) error { x.events = append(x.events, x.takeIn(e)); return nil },
+		Bind:     func(_ paths.Dirs, b state.Binding) error { x.bindings = append(x.bindings, b); return nil },
 	}}
 	return x
 }
@@ -186,6 +188,10 @@ func quote(s string) string {
 			b.WriteRune(r)
 		case '\n':
 			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
 		default:
 			b.WriteRune(r)
 		}

@@ -49,10 +49,11 @@ func SetEntry(src []byte, name string, set map[string]string, unset ...string) (
 	return []byte(d.String()), nil
 }
 
-// RemoveEntry is src without name's [agents] line and the comments and blank
-// lines above it, which are the line's.
+// RemoveEntry is src without name's [agents] line and the comment that touches
+// it from above, which is the line's own.
 func RemoveEntry(src []byte, name string) ([]byte, error) {
-	if _, err := entryAt(src, name); err != nil {
+	e, err := entryAt(src, name)
+	if err != nil {
 		return nil, err
 	}
 	d, err := tomledit.Parse(string(src))
@@ -62,7 +63,7 @@ func RemoveEntry(src []byte, name string) ([]byte, error) {
 	if err := d.Delete(agentsTable, name); err != nil {
 		return nil, err
 	}
-	return []byte(d.String()), nil
+	return keepAbove(src, []byte(d.String()), e.line), nil
 }
 
 // EntryText is name's one line under [agents], trimmed, "" when it has none.

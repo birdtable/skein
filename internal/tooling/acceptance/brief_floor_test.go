@@ -52,8 +52,12 @@ func TestBriefFloor(t *testing.T) {
 		t.Fatal(err)
 	}
 	roots := []string{dir, env["XDG_CONFIG_HOME"], env["XDG_STATE_HOME"], env["XDG_DATA_HOME"], home}
-	none := func(string) bool { return false }
-	before := snapshot(t, none, roots...)
+	// fleet init started an Engine, which writes its own files beside the brief
+	engines := func(p string) bool {
+		rel, err := filepath.Rel(env["XDG_STATE_HOME"], p)
+		return err == nil && engineWrites(rel)
+	}
+	before := snapshot(t, engines, roots...)
 	r := run("agent", "brief", "builder")
 	out := r.Stdout
 	if r.Code != 0 {
@@ -81,7 +85,7 @@ func TestBriefFloor(t *testing.T) {
 	if m := regexp.MustCompile(`skein's brief +([0-9]+) +([0-9]+)`).FindStringSubmatch(out); m == nil || atoi(t, m[2]) >= atoi(t, m[1]) || atoi(t, m[2]) > 500 {
 		t.Errorf("max_chars 2000 did not cut the brief below its whole size, to at most 500 tokens:\n%s", out)
 	}
-	for p, sum := range snapshot(t, none, roots...) {
+	for p, sum := range snapshot(t, engines, roots...) {
 		if before[p] != sum {
 			t.Errorf("agent brief wrote %s", p)
 		}
