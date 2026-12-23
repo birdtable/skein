@@ -93,7 +93,7 @@ func TestProject(t *testing.T) {
 		t.Errorf("project is %q from the file, want acme", p)
 	}
 
-	src := []byte("project = \"planned\"\n")
+	src := []byte("fleet = \"planned\"\n")
 	got, _, err = ProjectFiles(Paths{Roster: roster, Source: src})
 	if err != nil {
 		t.Fatal(err)
@@ -139,8 +139,8 @@ func TestProjectNames(t *testing.T) {
 	}
 }
 
-// projectOf is the project key d holds.
+// projectOf is the fleet key d holds.
 func projectOf(d spec.Doc) string {
-	v, _ := d.Lookup("project")
+	v, _ := d.Lookup("fleet")
 	return v.Str
 }

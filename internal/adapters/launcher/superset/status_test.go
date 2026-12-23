@@ -33,12 +33,12 @@ func ranAs(t *testing.T, home, script, program string) string {
 }
 
 // supersetHome is a folder as Superset keeps one, whose hook prints what it is
-// told, and a superset command beside it that prints the folder it was given.
+// told, byte for byte (dash's echo reads the backslashes in it), and a superset command beside it that prints the folder it was given.
 func supersetHome(t *testing.T) (home, bin string) {
 	t.Helper()
 	home, bin = isolate.TempDir(t), isolate.TempDir(t)
 	for p, text := range map[string]string{
-		filepath.Join(home, "hooks", "notify.sh"): "#!/bin/sh\necho \"told terminal=$SUPERSET_TERMINAL_ID home=$SUPERSET_HOME_DIR arg=$1 $(cat)\"\n",
+		filepath.Join(home, "hooks", "notify.sh"): "#!/bin/sh\nprintf 'told terminal=%s home=%s arg=%s %s\\n' \"$SUPERSET_TERMINAL_ID\" \"$SUPERSET_HOME_DIR\" \"$1\" \"$(cat)\"\n",
 		filepath.Join(home, "hooks", "guard.sh"):  "#!/bin/sh\necho guarded\n",
 		filepath.Join(home, "config.json"):        "the login\n",
 		filepath.Join(bin, "superset"):            "#!/bin/sh\necho \"superset home=$SUPERSET_HOME_DIR args=$*\"\n",
