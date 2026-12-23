@@ -133,6 +133,7 @@ func writeNow(ctx context.Context, w *acting, r nowline.Runs, a nowline.Ask, fro
 		return ending.As(ending.Failed, closedTo(w, ui.Refused("no forge is wired in the Engine's worker, so "+r.Repo+"'s run log can't be written")))
 	}
 	a.At = logNowClock()
+	r.Say = warned
 	l, commit, err := nowline.Send(ctx, forge, r, a)
 	if fromFile {
 		// The worker's output is the Engine's log.

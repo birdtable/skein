@@ -13,7 +13,7 @@ import (
 // FastForward moves clone's checkout of branch to origin's, as git merge
 // --ff-only does and nothing more: no merge commit, nothing of the clone's
 // own changed (operator, 29 Oct, option A, #657). The caller has read the
-// clone clean and behind, and its config free of programs a checkout would
+// clone behind with nothing in the way, and its config free of programs a checkout would
 // run, just before (gitread.LagOf, and gitread.RefuseCheckoutConfig over
 // gitrun.Programs; a worktree add asks the same through Writer.Refuse),
 // and only the roster's clone is given. It never runs while another git

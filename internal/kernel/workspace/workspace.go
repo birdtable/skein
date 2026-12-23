@@ -118,7 +118,7 @@ type GitWrite interface {
 	// FastForward moves clone's checkout of branch to origin's, as git
 	// merge --ff-only does, once: ErrLocked while another git holds lock,
 	// the clone's index.lock, which it never removes: the roster's clone
-	// only, read clean and behind, as the operator ruled.
+	// only, read behind and with nothing of its own in the way.
 	FastForward(ctx context.Context, clone, branch, lock string) error
 	// UnflipBare sets clone's core.bare back to false, once: ErrLocked
 	// while another git holds lock, the clone's config.lock, which it

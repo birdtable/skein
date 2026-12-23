@@ -28,14 +28,18 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	}
 	l := sessions(ctx, homes)
 	unread = append(unread, l.Unread...)
+	if ctx.Err() != nil { // cut off (readLive): what is unread is the cut's, and no one is told
+		return StatusReport{}, nil, ending.Code(ending.Failed)
+	}
 	if len(homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, homes)) {
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
 	}
 	r := sr.report(ctx, f, l.Reads)
 	r.Unread = append(unread, r.withHooks(sr.markEngine(ctx, f, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), &r))...)
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(sr.dirs, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(sr.dirs, f)))
+	r.Tiers = f.NoTiers()
 	var unreadLag string
-	if r.Roster, unreadLag = rosterBehind(ctx, sr.dirs, f, f.Path(), false); unreadLag != "" {
+	if r.Roster, unreadLag = rosterStated(ctx, sr.dirs, f); unreadLag != "" {
 		r.Unread = append(r.Unread, rosterUnread(unreadLag))
 	}
 	blind(&r, l.NoList)

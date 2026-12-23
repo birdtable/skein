@@ -419,7 +419,7 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, quiet <-chan 
 // inside runs f's worker in this process to its end and is how it ended. A
 // panic's stack goes to out, the worker's crash log, where it has one. One
 // that has not returned Grace after its end is left behind, able to act no
-// more (step.Run); an act of it still in flight is waited for stuckWait
+// more (step.Run), and said; an act of it still in flight is waited for stuckWait
 // more, and past that quiet is closed once it has ended.
 func (c pool) inside(ctx context.Context, f spec.Fleet, out io.Writer) (why string, quiet <-chan struct{}) {
 	trace := func(p *step.Panic) {
@@ -439,6 +439,9 @@ func (c pool) inside(ctx context.Context, f spec.Fleet, out io.Writer) (why stri
 	}
 	if s, ok := errors.AsType[*step.Stuck](err); ok {
 		quiet = s.Quiet
+	}
+	if ctx.Err() != nil && errors.Is(err, step.ErrLeft) {
+		c.say("%s's worker had not returned %s after it was told to end, and is left behind", f.Name, c.Grace)
 	}
 	if err != nil {
 		return strings.ReplaceAll(err.Error(), "\n", "; "), quiet

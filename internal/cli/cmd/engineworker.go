@@ -78,6 +78,9 @@ func FleetLoop(ctx context.Context, f spec.Fleet) error {
 	if fl.planted, err = loop.PlantedFault(e.Get(loop.PlantedFaultEnv), fl.Roster.Project); err != nil {
 		return err
 	}
+	if fl.planted != nil {
+		fl.roundLimit = loop.PlantedLimit(e.Get(loop.PlantedFaultEnv), 0)
+	}
 	fl.restedAt = f.RestedAt
 	var cost *engine.Rounds
 	if LoopRounds != nil {

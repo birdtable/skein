@@ -25,8 +25,9 @@ tags        = ["bash:git push *", "bash:make deploy *"]
 allow_paths = ["docs/**", "**/*.md"]
 
 [runs]
-repo = "acme/hq"
-dir  = "docs/runs"
+repo  = "acme/hq"
+dir   = "docs/runs"
+tiers = ["race", "vuln=reused"]
 
 [teams.core]
 share = 0.25

@@ -35,12 +35,12 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/tidy" }
 // episode dated from its first round, and again for a new cause. The note
 // names the cause, the file in the way and the line that applies the
 // commits once it is gone. Here an untracked file sits where a pushed
-// commit adds the same path, so every fast-forward fails; then a changed
-// tracked file refuses it; then the clone is cleared and the next round
+// commit adds the same path, so no fast-forward is tried; then a changed
+// tracked file is in its way; then the clone is cleared and the next round
 // moves it, which ends the count. A reading that failed tries nothing and
 // leaves the count as it was.
 //
-// What it costs when this fails: a fast-forward fails every round for
+// What it costs when this fails: a clone stays behind every round for
 // hours, only a line in status says so, and the day's roster changes never
 // reach the fleets that read the clone.
 func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *testing.T) {
@@ -75,17 +75,17 @@ func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *test
 	}
 	for i := range 2 {
 		if fs := round(i); len(fs) != 0 {
-			t.Fatalf("round %d of a failing fast-forward told %+v", i+1, fs)
+			t.Fatalf("round %d of a clone left behind told %+v", i+1, fs)
 		}
 	}
 	first := round(2)
 	if len(first) != 1 {
-		t.Fatalf("the third round of a failing fast-forward: %+v", first)
+		t.Fatalf("the third round of a clone left behind: %+v", first)
 	}
 	fs := first[0]
 	line := fs.Line(at.Add(2 * time.Minute))
 	at0 := realOf(t, clone)
-	for _, want := range []string{"roster clone not fast-forwarded for 2m: " + at0 + " stays behind origin/main: the fast-forward failed: ", "would be overwritten by merge; in the way: plan/milestones.tsv: move or remove them, then git -C " + at0 + " merge --ff-only origin/main applies them"} {
+	for _, want := range []string{"roster clone not fast-forwarded for 2m: " + at0 + " stays behind origin/main: plan/milestones.tsv is not tracked, and the incoming commits write there; the merge waits on plan/milestones.tsv: commit, move or undo what is there, then git -C " + at0 + " merge --ff-only origin/main applies them"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("the note %q, want %q", line, want)
 		}

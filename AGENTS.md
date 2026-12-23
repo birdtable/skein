@@ -299,7 +299,7 @@ couldn't read, and while claude's session list can't be read nothing starts. A r
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
-session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
+session records when neither can be read, whichever launcher started the session; a record idle since the last hook event outranks events that still read working. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the TUI read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
@@ -343,7 +343,7 @@ bounded fetch of its remote-tracking refs and `git show` of the default branch, 
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's
 main clone, `git worktree add` of an agent's folder under the project's agents folder, and
 the copy of the ignored files `.worktreeinclude` names into it, and `git merge --ff-only` of the roster's own clone to its origin's default branch,
-only when it is clean and behind, never while another git holds its index.lock, which it
+only when it is behind and nothing of its own, ignored files too, is where the commits write, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
 logged with the commits it applied, and `git worktree remove`, never forced, of
 an agent's folder skein added under the agents folder, on `skein remove --apply` once the
@@ -372,7 +372,7 @@ where the Engine is slow over it; with no Engine at the port no program is there
 alone, and every tool call is refused.) Only the
 entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
 guards, gate and ask), saying what failed with its reason token, and any other event passes,
-a turn's end kept unsent too, so a turn that ends while the Engine is swapped does not read as
+a turn's end kept unsent too, one file a session, written over, so a turn that ends while the Engine is swapped does not read as
 working.
 A tool a closed guard holds (the shell tools, AskUserQuestion) runs that guard's entry alone,
 which records the step and asks the plain entry's guards first, so each tool call is asked once.
@@ -495,7 +495,8 @@ funny. The CLI can't.
                            and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for; access, one reading of an access a
-                           roster needs; layout, the words for how a Superset
+                           roster needs; forgelimit, until when the forge's shared limit is
+                           used up; layout, the words for how a Superset
                            workspace is laid out, shared by skein.toml's check and the
                            launcher
     internal/adapters/     L1: runtime/claude/,

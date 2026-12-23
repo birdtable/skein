@@ -54,13 +54,18 @@ type StatusReport struct {
 	Sync []string `json:"sync,omitempty"`
 	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed.
 	Unarmed []string `json:"unarmed,omitempty"`
+	// Tiers says that the roster names no tiers, so no train line proves a tree, and the line to add; "" elsewhere.
+	Tiers string `json:"tiers,omitempty"`
 	// Roster says the roster's clone is behind its origin, so what was pushed
-	// to it is not what runs; "" when it is in step or can't be told.
+	// to it is not what runs, or in step with a change of its own; "" when it
+	// is as origin has it or can't be told.
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	NotKept string `json:"notKept,omitempty"` // that the Engine does not keep the fleet while an agent runs or is queued, and why
 	RunLog  string `json:"runLog,omitempty"`  // the run-log lines held too long and why; "" while they go
-	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
+	// ForgeLimit is that GitHub's limit for the login is used up, and until when skein asks nothing; "" while it may.
+	ForgeLimit string `json:"forgeLimit,omitempty"`
+	Channel    string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
 	// Engine is whether the Engine starts at login and why it is up or down,
 	// "" where none ran here.
 	Engine string `json:"engine,omitempty"`

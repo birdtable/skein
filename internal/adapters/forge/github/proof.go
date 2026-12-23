@@ -31,7 +31,8 @@ const (
 // HostedProof is spec.TreeProofs': the newest unexpired proved-tree-<tree> artifact whose run
 // the forge records as repo's own proofWorkflow, from the merge queue or a pull request of a
 // drain branch in repo itself, completed with success, on a commit whose tree is tree.
-func (Reader) HostedProof(ctx context.Context, repo, tree string) (spec.HostedProof, bool, error) {
+func (r Reader) HostedProof(ctx context.Context, repo, tree string) (spec.HostedProof, bool, error) {
+	ctx = r.within(ctx)
 	if !repoRef.MatchString(repo) {
 		return spec.HostedProof{}, false, fmt.Errorf("%q is not a repo like owner/name", repo)
 	}

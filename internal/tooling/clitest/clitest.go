@@ -621,8 +621,11 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 }
 
 // stopWithin is how long Stop waits on an interrupted process before it ends
-// its tree.
-const stopWithin = 30 * time.Second
+// its tree: past the longest a skein-engine takes to end. That is 39 s where a
+// fleet's loop ignores its end: its grace of 30 s and 5 s for an act of it in
+// flight (internal/engine/host/worker), then 4 s for the databases
+// (internal/engine/host/process).
+const stopWithin = 50 * time.Second
 
 // Stop interrupts the process, as a person's ^C does, and waits for it, up
 // to stopWithin; past it the tree is ended whole.

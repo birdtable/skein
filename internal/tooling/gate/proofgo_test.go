@@ -94,7 +94,7 @@ func roundTrip(t *testing.T, name, line, tree string) {
 		t.Errorf("%s: runlog does not read %q as a verdict", name, line)
 		return
 	}
-	if got, ok := runlog.ProvenTree([]runlog.Verdict{v}, tree); !ok || got.Subject != "acme#1" {
+	if got, ok := runlog.ProvenTree([]runlog.Verdict{v}, tree, nil); !ok || got.Subject != "acme#1" {
 		t.Errorf("%s: runlog does not take %q as the proof of tree %s", name, line, tree)
 	}
 	order := -1

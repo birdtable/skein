@@ -286,11 +286,12 @@ func (s *Store) Query(ctx context.Context, name string, filter map[string]string
 		where = append(where, k+" = ?")
 		args = append(args, filter[k])
 	}
-	q := fmt.Sprintf("SELECT seq, %s FROM %s WHERE %s ORDER BY seq", //nolint:gosec // names from viewOf, values bound
+	q := fmt.Sprintf("SELECT seq, %s FROM %s WHERE %s", //nolint:gosec // names from viewOf, values bound
 		strings.Join(v.columns, ", "), v.table, strings.Join(where, " AND "))
 	if page.Limit > 0 {
-		q += " LIMIT " + strconv.Itoa(page.Limit+1) // one past the page says whether another follows
+		q += " QUALIFY row_number() OVER (ORDER BY seq) <= " + strconv.Itoa(page.Limit+1) // one past the page says whether another follows
 	}
+	q += " ORDER BY seq"
 	rs, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return spec.Rows{}, fmt.Errorf("query %q: %w", name, err)

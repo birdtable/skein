@@ -176,13 +176,39 @@ func PaintWord(word string) string { return Ending{word: word}.Paint(word) }
 // End prints e and returns the exit code it stands for, so a command's last
 // line can be `return ui.End(...)`: 0 for the three that got somewhere, 1 for
 // refused and failed.
-func End(e Ending) int { return EndOn(current(), e) }
+func End(e Ending) int {
+	said := e
+	if f := reword.Load(); f != nil {
+		said = (*f)(e)
+	}
+	said.printOn(current())
+	return e.code()
+}
+
+// reword is what End's words go through, where a run set it (Rewording).
+var reword atomic.Pointer[func(Ending) Ending] //nolint:gochecknoglobals // the one run's, as Ended is
+
+// Rewording is run with each ending End prints in it said as f gives it. The
+// exit code stays the ending's own: only the words are f's.
+func Rewording(f func(Ending) Ending, run func() int) int {
+	was := reword.Swap(&f)
+	defer reword.Store(was)
+	return run()
+}
+
+// Short is whether e did not get there: refused or failed.
+func (e Ending) Short() bool { return e.word == wordRefused || e.word == wordFailed }
+
+// code is the exit code e stands for.
+func (e Ending) code() int {
+	if e.Short() {
+		return 1
+	}
+	return 0
+}
 
 // EndOn is End through s, a fleet's own session.
 func EndOn(s *look.Session, e Ending) int {
 	e.printOn(s)
-	if e.word == wordRefused || e.word == wordFailed {
-		return 1
-	}
-	return 0
+	return e.code()
 }

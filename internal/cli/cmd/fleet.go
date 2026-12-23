@@ -79,6 +79,9 @@ type crew struct {
 	// planted is the fault a test plants in this fleet's rounds
 	// (loop.PlantedFault), nil for none.
 	planted func(context.Context)
+	// roundLimit is that fault's own limit for a round (loop.PlantedLimit),
+	// 0 for [engine] round_limit.
+	roundLimit time.Duration
 	// restedAt is when the Engine stopped by itself, where fl's worker is
 	// its first since, zero else (rested.go).
 	restedAt time.Time

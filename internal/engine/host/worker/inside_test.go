@@ -65,10 +65,11 @@ func TestAPanicInOneFleetsLoopInsideEndsNoOther(t *testing.T) {
 }
 
 // A loop that does not return once it is told to end is left behind after
-// its grace, and acts no more; the Engine's stop does not wait for it.
+// its grace, named, and acts no more; the Engine's stop does not wait for it.
 //
 // What it costs when this fails: a hung loop keeps the Engine from ending,
-// or starts an agent after its fleet was let go.
+// starts an agent after its fleet was let go, or is why a stop took its
+// grace and nothing says so.
 func TestALoopInsideThatDoesNotEndIsLeftAndActsNoMore(t *testing.T) {
 	t.Parallel()
 	s, hung, acted := newSaid(), make(chan struct{}), make(chan error, 1)
@@ -82,6 +83,9 @@ func TestALoopInsideThatDoesNotEndIsLeftAndActsNoMore(t *testing.T) {
 	until(t, s, nil, "a's loop", func() bool { return s.has("a's worker starts") })
 	stop()
 	close(hung)
+	if !s.has("a's worker had not returned 20ms after it was told to end, and is left behind") {
+		t.Errorf("the stop did not name the loop it left:\n%s", s)
+	}
 	if err := <-acted; !errors.Is(err, step.ErrLeft) {
 		t.Errorf("an act of a loop that was left: %v, want it refused", err)
 	}

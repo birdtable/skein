@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
 
@@ -45,7 +44,7 @@ func missing(names, want []string) []string {
 }
 
 // entries are the runs a hook, a person and e2e start by name: each takes
-// its slot itself (jobs.TaskSelfTaking) or none (jobs.TaskSlotFree).
+// its slot itself (checkTakers) or none.
 func entries() []string {
 	return []string{"pre-commit", "pre-push", "check", "verify", "release-mac", "run"}
 }
@@ -69,10 +68,6 @@ func TestTheGateHasItsTiersAndItsRunsByName(t *testing.T) {
 	t.Parallel()
 	if m := missing(tasks(t), append(tierTasks(), entries()...)); len(m) > 0 {
 		t.Errorf("the Taskfile has no task for %v", m)
-	}
-	// skein job's matcher names the Taskfile's runs that take their own slot: each is a task.
-	if m := missing(tasks(t), slices.Concat(jobs.TaskSelfTaking(), jobs.TaskSlotFree(), jobs.TaskHeavyTaking())); len(m) > 0 {
-		t.Errorf("internal/jobs names %v, which the Taskfile does not have", m)
 	}
 	// The control: a list without the release tier is caught.
 	if m := missing([]string{"tier-pre-commit", "tier-pre-push", "tier-verify"}, tierTasks()); !slices.Equal(m, []string{"tier-release"}) {
