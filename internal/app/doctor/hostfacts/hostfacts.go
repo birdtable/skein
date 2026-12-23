@@ -20,13 +20,14 @@ import (
 const WSLConfPath = "/etc/wsl.conf"
 
 // WSLInput is what doctor.WSL reads for the roster t under d: the state
-// folder, each agent's clone, and conf's text, read by read, or why not.
+// folder and each agent's clone, with what holds each as volume says, and conf's
+// text, read by read, or why not.
 // A file that is not there is "": WSL's systemd is off by default.
-func WSLInput(t *roster.Tree, d paths.Dirs, read func(string) ([]byte, error)) doctor.WSLInput {
-	in := doctor.WSLInput{State: d.State}
+func WSLInput(t *roster.Tree, d paths.Dirs, read func(string) ([]byte, error), volume func(string) spec.VolumeReading) doctor.WSLInput {
+	in := doctor.WSLInput{State: doctor.HeldFolder{Path: d.State, On: volume(d.State)}}
 	t.Formation.AgentClones(d, func(_, _, main, _ string) bool {
-		if !slices.Contains(in.Clones, main) {
-			in.Clones = append(in.Clones, main)
+		if !slices.ContainsFunc(in.Clones, func(c doctor.HeldFolder) bool { return c.Path == main }) {
+			in.Clones = append(in.Clones, doctor.HeldFolder{Path: main, On: volume(main)})
 		}
 		return true
 	})
@@ -53,6 +54,8 @@ type Machine struct {
 	WSL spec.Tri
 	// ReadConf reads WSL's config file.
 	ReadConf func(path string) ([]byte, error)
+	// Volume is what holds a folder.
+	Volume func(dir string) spec.VolumeReading
 }
 
 // Findings is a warning for each thing WSL makes wrong where m.WSL is Yes;
@@ -61,7 +64,7 @@ type Machine struct {
 func Findings(t *roster.Tree, d paths.Dirs, m Machine) (warnings, unread []string) {
 	switch m.WSL {
 	case spec.Yes:
-		found, not := doctor.WSL(WSLInput(t, d, m.ReadConf))
+		found, not := doctor.WSL(WSLInput(t, d, m.ReadConf, m.Volume))
 		for _, f := range found {
 			warnings = append(warnings, f.Text+"; "+f.Fix)
 		}

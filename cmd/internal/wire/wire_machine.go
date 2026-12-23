@@ -16,6 +16,7 @@ import (
 func wireMachine() {
 	cmd.UserLookup = machine.UserLookup
 	cmd.WSLConf = machine.ReadWSLConf
+	cmd.HostVolume = machine.Volume
 	cmd.RoomLocker = edges.WrapLocker(machine.Files{}, recorder) // the machine's turn on its room, a start's launch under it
 	hook.ReadScreen = machine.Screen
 	read.Wired.Machine = machine.Read // the view's figures of this machine

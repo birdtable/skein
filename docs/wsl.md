@@ -31,11 +31,17 @@ events do not arrive from it either.
 
 `skein doctor` checks this and warns, with the fix beside each warning:
 
-- `state folder is on a Windows drive (<path>): its locks are slow and unreliable, and it
-  has no inotify`. Set `XDG_STATE_HOME="$HOME/.local/state"` in `~/.profile`, with `HOME`
-  under `/home`, and start skein again.
-- `clone is on a Windows drive (<path>): git and its locks run slow there, and file events
-  do not arrive`. Clone it again under `~` and point `skein.toml` at the new folder.
+- `state folder is not on the distro's own disk but on <file system> (<path>), such as a
+  Windows drive or a network share: its locks are slow and unreliable, and it has no
+  inotify`. Set `XDG_STATE_HOME="$HOME/.local/state"` in `~/.profile`, with `HOME` under
+  `/home`, and start skein again.
+- `clone is not on the distro's own disk but on <file system> (<path>), such as a Windows
+  drive or a network share: git and its locks run slow there, and file events do not
+  arrive`. Clone it again under `~` and point `skein.toml` at the new folder.
+
+doctor asks the system what holds each folder, so a drive mounted anywhere is found. Where
+the system names a file system skein can't place, as WSL 1 does, doctor says that the
+folder was not read and warns of nothing.
 
 Nothing is refused: doctor warns, and a start goes ahead.
 

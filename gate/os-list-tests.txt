@@ -126,7 +126,7 @@
 1 internal/adapters/source/ciforge/runs_test.go
 2 internal/app/doctor/shared_test.go
 1 internal/app/doctor/ssh_test.go
-30 internal/app/doctor/wsl_test.go
+21 internal/app/doctor/wsl_test.go
 1 internal/app/edges/recorder_test.go
 1 internal/app/edges/wrap_factrows_test.go
 5 internal/app/edges/wrap_git_test.go

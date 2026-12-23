@@ -75,7 +75,6 @@ internal/app/doctor/wsl.go env-HOME 1 - stays: words for a person about one syst
 internal/app/doctor/wsl.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/app/doctor/wsl.go path-etc 2 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/app/doctor/wsl.go path-home 1 - stays: words for a person about one system, or another program's own script
-internal/app/doctor/wsl.go path-mnt 1 - go-files' trust and appdirs.Volume answer it
 internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about one system, or another program's own script
 internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script
 internal/app/engine/engine.go end-exe 1 - go-proc's proc says which program a file name means
