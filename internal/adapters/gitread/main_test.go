@@ -8,6 +8,9 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
+// gitFake is the stand-in git with the steps these tests add.
+const gitFake = "github.com/birdtable/skein/internal/adapters/gitread/testdata/gitfake"
+
 // testBudget is how long a short read may take in these tests: a read that
 // ran past DefaultTimeout at a load of 19 measured the machine, not the code.
 const testBudget = 2 * time.Minute

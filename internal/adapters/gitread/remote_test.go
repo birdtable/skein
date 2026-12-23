@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/birdtable/go-gitrun/gitrun"
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -130,23 +132,28 @@ func TestARemoteURLNamesItsRepo(t *testing.T) {
 // A git past its timeout is told to stop, not killed, so it takes its lock
 // files away: a fetch killed outright left a ref's .lock in the live
 // trial's clone. The stand-in git traps SIGTERM and says so; it
-// fails against the kill that exec.CommandContext sends by default.
+// fails against the kill that exec.CommandContext sends by default. Where
+// a system sends a process nothing it can catch, go-proc holds no grace and
+// the git is ended at once, which is what is held there.
 func TestAGitPastItsTimeoutIsToldToStop(t *testing.T) {
 	bin, mark := t.TempDir(), filepath.Join(t.TempDir(), "term")
-	fake := filepath.Join(bin, "git")
-	script := "#!/bin/sh\n[ \"$1\" = warm ] && exit 0\nfor a in \"$@\"; do\n\t[ \"$a\" = version ] && { echo 'git version 2.56.0'; exit 0; }\n\t[ \"$a\" = config ] && { printf 'local\\000core.repositoryformatversion\\n0\\000'; exit 0; }\ndone\ntrap 'echo term > " + mark + "; exit 143' TERM\nwhile :; do sleep 0.05; done\n"
-	if err := os.WriteFile(fake, []byte(script), 0o700); err != nil { //nolint:gosec // a test's own stand-in
-		t.Fatal(err)
-	}
+	steps := []fake.Step{fake.When("warm", fake.Exit(0))}
+	steps = append(steps, onArg("version", fake.Out("git version 2.56.0\n"))...)
+	steps = append(steps, onArg("config", fake.Out("local\x00core.repositoryformatversion\n0\x00"))...)
+	steps = append(steps, fake.Custom("trap", mark), fake.Sleep(600*time.Second))
+	git := fake.From(gitFake).Program(t, bin, "git", steps...)
 	// A new program's first start can take macOS a second to check: run it
 	// once, so the timeout below falls while the stand-in runs.
-	if err := exec.Command(fake, "warm").Run(); err != nil { //nolint:noctx // a test's own stand-in
+	if err := exec.Command(git, "warm").Run(); err != nil { //nolint:noctx,gosec // a test's own stand-in
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	v := gitrun.Verb{Name: "fetch", Args: words("fetch", "--quiet", "origin"), Max: maxRead, Writes: true, Deadline: MaxStatusTimeout}
-	if _, err := writeVerb(context.Background(), 300*time.Millisecond, t.TempDir(), v, nil); err == nil {
-		t.Fatal("a git past its timeout was not an error")
+	if _, err := writeVerb(context.Background(), 300*time.Millisecond, t.TempDir(), v, nil); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a git past its timeout: %v", err)
+	}
+	if _, err := proc.Holds(proc.Cmd{Path: git, Timeout: time.Second, MaxOutput: 1, Grace: time.Second}); errors.Is(err, proc.ErrNoGrace) {
+		return
 	}
 	if b, err := os.ReadFile(mark); err != nil || strings.TrimSpace(string(b)) != "term" { //nolint:gosec // the test's own file
 		t.Errorf("git was not told to stop (SIGTERM) at its timeout: %v", err)

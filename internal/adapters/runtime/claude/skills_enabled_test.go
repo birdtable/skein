@@ -3,7 +3,6 @@ package claude
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -95,10 +94,7 @@ func TestAStartsContextIsReadByPart(t *testing.T) {
 			t.Errorf("%s: %+v, want unread with why", name, p)
 		}
 	}
-	if err := os.Chmod(filepath.Join(home, "skills"), 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(home, "skills"), 0o700) })
+	shutOff(t, filepath.Join(home, "skills"))
 	if p := (startContext{}).StartContext(spec.SettingsSpec{Home: home})[1]; p.Read || p.Why == "" {
 		t.Errorf("a skills folder that can't be read: %+v, want unread", p)
 	}
