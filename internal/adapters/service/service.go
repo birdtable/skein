@@ -163,11 +163,6 @@ func (h Host) Unit(u spec.ServiceUnit) []byte {
 	return []byte(p.Files[0].Body)
 }
 
-// restartPause is how long the system waits before it runs a unit that
-// died again, where the machine sets none: one that cannot start retries
-// once a minute.
-const restartPause = time.Minute
-
 // description is u as go-proc/service's Description: skein with u.Args in
 // u.Dir, its output appended to u.Log, at login and again whenever it exits
 // non-zero or dies, after u.Restart's pause. The Engine exits 0 only when
@@ -180,7 +175,7 @@ func description(u spec.ServiceUnit) gp.Description {
 		Name: nameOf(u.Label),
 		Argv: append([]string{u.Skein}, u.Args...),
 		Dir:  u.Dir, Log: u.Log,
-		Restart: gp.RestartOnFailure, RestartDelay: restartPause,
+		Restart: gp.RestartOnFailure, RestartDelay: spec.ServicePause,
 		Priority: gp.PriorityInteractive, // an unset ProcessType gets launchd's light resource limits, which put the Engine below the builds
 	}
 	keys := slices.Sorted(maps.Keys(u.Env))

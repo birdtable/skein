@@ -48,12 +48,9 @@ func LookupToWrite(d paths.Dirs, name string) (Entry, bool, error) {
 	return Lookup(d, name)
 }
 
-// up is Up within its own wait.
-func up(d paths.Dirs) error {
-	ctx, cancel := bounded(spec.EngineStartWait * 2)
-	defer cancel()
-	return Up(ctx, d)
-}
+// up is Up, which bounds its own wait: how long depends on what starts the
+// Engine (spec.ServiceRestart.StartWait).
+func up(d paths.Dirs) error { return Up(rootCtx, d) }
 
 // Up starts the Engine of d's state folder and waits for its socket, as a
 // command's start does; the binary wires it (cmd/internal/wire/wire_engineclient.go).
