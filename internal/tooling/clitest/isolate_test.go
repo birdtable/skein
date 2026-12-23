@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/appdirs"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A runCase is one acceptance case as hold and caseHome see it: a name of
@@ -131,8 +133,9 @@ func TestTwoCasesGivenOneHomeAreToldItsName(t *testing.T) {
 func TestEachRunHasARunFolderOfItsOwn(t *testing.T) {
 	t.Parallel()
 	if appdirs.HomeVar != "HOME" {
-		if d := Dirs(t, map[string]string{"XDG_STATE_HOME": t.TempDir()}); d.Run == Dirs(t, map[string]string{"XDG_STATE_HOME": t.TempDir()}).Run {
-			t.Errorf("two cases' runs share the run folder %s", d.Run)
+		one, two := Dirs(t, map[string]string{"XDG_STATE_HOME": isolate.TempDir(t)}).Run, Dirs(t, map[string]string{"XDG_STATE_HOME": isolate.TempDir(t)}).Run
+		if one == "" || one == two {
+			t.Errorf("two cases' run folders: %q and %q, want one each", one, two)
 		}
 		return
 	}
