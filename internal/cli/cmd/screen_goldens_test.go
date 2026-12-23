@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -29,11 +29,11 @@ func TestGoldenFleetList(t *testing.T) { //nolint:paralleltest // serial: it swa
 		{Name: "shop", Read: true, Queued: 2, Keeps: tui.KeepsStopped, Ends: 5},
 	}
 	out, _ := capture(t, func() int {
-		sayFleets([]registry.Project{
-			{Name: "acme", File: "/code/acme/skein.toml", Status: registry.OK},
-			{Name: "gone", File: "/code/gone/skein.toml", Status: registry.Missing},
-			{Name: "ops", File: "/code/ops/skein.toml", Status: registry.OK},
-			{Name: "shop", File: "/code/shop/skein.toml", Status: registry.OK},
+		sayFleets([]projectscope.Project{
+			{Name: "acme", File: "/code/acme/skein.toml", Status: projectscope.OK},
+			{Name: "gone", File: "/code/gone/skein.toml", Status: projectscope.Missing},
+			{Name: "ops", File: "/code/ops/skein.toml", Status: projectscope.OK},
+			{Name: "shop", File: "/code/shop/skein.toml", Status: projectscope.OK},
 		}, tui.World{Fleets: read, Needs: []tui.Need{
 			{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer: answer in its session", Since: &long},
 			{Fleet: "acme", Agent: "builder-2", Reason: "waiting on a permission prompt: answer in its session", Since: &short},

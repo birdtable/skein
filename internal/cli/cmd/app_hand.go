@@ -184,7 +184,7 @@ func (s *appSource) openAgents(ctx context.Context) ([]tui.OpenAgent, error) {
 	if err != nil {
 		return nil, err
 	}
-	projects, err := s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	projects, err := s.projects()
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +317,7 @@ func (h appHand) fleet(ctx context.Context, fleet string) (*formation.Formation,
 	if err != nil {
 		return nil, nil, err
 	}
-	projects, err := h.s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	projects, err := h.s.projects()
 	if err != nil {
 		return nil, nil, err
 	}

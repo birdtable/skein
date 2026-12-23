@@ -25,12 +25,12 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -124,17 +124,17 @@ func Phase(_ context.Context, f *formation.Formation) spec.PhaseSight {
 
 // Projects are acme and tidy, both read, and a registered project whose
 // file is gone.
-func Projects() ([]registry.Project, error) {
-	var out []registry.Project
+func Projects() ([]projectscope.Project, error) {
+	var out []projectscope.Project
 	for _, name := range []string{"acme", "tidy"} {
 		file := filepath.Join(Root(), name, "skein.toml")
 		f, err := load(file)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, registry.Project{Name: name, File: file, Status: registry.OK, Formation: f})
+		out = append(out, projectscope.Project{Name: name, File: file, Status: projectscope.OK, Formation: f})
 	}
-	out = append(out, registry.Project{Name: "gone", File: "/nowhere/skein.toml", Status: registry.Missing,
+	out = append(out, projectscope.Project{Name: "gone", File: "/nowhere/skein.toml", Status: projectscope.Missing,
 		Err: errors.New("/nowhere/skein.toml is not there any more")})
 	return out, nil
 }

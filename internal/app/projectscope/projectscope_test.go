@@ -1,4 +1,4 @@
-package registry
+package projectscope
 
 import (
 	"errors"
@@ -11,6 +11,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
+	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 const roster = `project  = "%s"
@@ -56,11 +58,12 @@ func register(t *testing.T, d paths.Dirs, pairs ...string) {
 // What it costs when this fails: a project drops off the overview quietly,
 // the sidebar problem of 001.
 func TestEveryProjectStaysInTheOverview(t *testing.T) {
-	d := paths.Dirs{State: t.TempDir()}
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
 	if got, err := Projects(d); err != nil || len(got) != 0 {
 		t.Fatalf("no registry should be no projects: %v %v", got, err)
 	}
-	root := t.TempDir()
+	root := isolate.TempDir(t)
 	acme := write(t, filepath.Join(root, "acme"), "acme")
 	tidy := write(t, filepath.Join(root, "tidy"), "shop")
 	broken := filepath.Join(root, "broken", "skein.toml")
@@ -87,7 +90,7 @@ func TestEveryProjectStaysInTheOverview(t *testing.T) {
 			t.Errorf("%s is %s and says nothing of why", p.Name, p.Status)
 		}
 	}
-	if e, ok, err := Lookup(d, "acme"); err != nil || !ok || e.File != acme {
+	if e, ok, err := registry.Lookup(d, "acme"); err != nil || !ok || e.File != acme {
 		t.Errorf("lookup: %+v %v %v", e, ok, err)
 	}
 	// the view's home lists what the registry holds, and never a state
@@ -108,7 +111,7 @@ func TestEveryProjectStaysInTheOverview(t *testing.T) {
 
 func TestAnUnreadRegistryIsAnErrorNeverEmpty(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: t.TempDir()}
+	d := paths.Dirs{State: isolate.TempDir(t)}
 	projectfake.At(d.State).(*projectfake.Projects).Down = errors.New("the Engine does not answer")
 	if _, err := Projects(d); err == nil {
 		t.Error("a registry that was not read said no projects")
@@ -124,8 +127,9 @@ func TestAnUnreadRegistryIsAnErrorNeverEmpty(t *testing.T) {
 // What it costs when this fails: a command in an agent's worktree reads
 // another project, or a mistyped folder means every project.
 func TestTheScopeIsD19sOrder(t *testing.T) {
-	d := paths.Dirs{State: t.TempDir()}
-	root := t.TempDir()
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	root := isolate.TempDir(t)
 	acme := write(t, filepath.Join(root, "fleet"), "acme")
 	tidy := write(t, filepath.Join(root, "tidy"), "tidy")
 	register(t, d, "acme", acme, "tidy", tidy)
@@ -173,7 +177,8 @@ func TestTheScopeIsD19sOrder(t *testing.T) {
 // The walk stops at the home folder's parent, so a skein.toml above home is
 // never somebody's project by accident.
 func TestTheWalkStopsAboveHome(t *testing.T) {
-	root := t.TempDir()
+	t.Parallel()
+	root := isolate.TempDir(t)
 	write(t, root, "acme")
 	home := filepath.Join(root, "home", "me")
 	work := filepath.Join(home, "src")
@@ -183,7 +188,7 @@ func TestTheWalkStopsAboveHome(t *testing.T) {
 	if got := WalkUp(work, home); got != "" {
 		t.Errorf("walked past home to %s", got)
 	}
-	if got := WalkUp(work, filepath.Join(t.TempDir(), "x")); got != filepath.Join(root, "skein.toml") {
+	if got := WalkUp(work, filepath.Join(isolate.TempDir(t), "x")); got != filepath.Join(root, "skein.toml") {
 		t.Errorf("the walk found %q", got)
 	}
 	if WalkUp("", "") != "" {

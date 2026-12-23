@@ -442,7 +442,7 @@ funny. The CLI can't.
                            drawn by go-console
     internal/formation/    skein.toml and machine.toml read from their files; their types and checks are domain/roster's
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
-    internal/registry/     the fleets on the machine, read only
+    internal/registry/     the fleets on the machine: a name and a file each
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
                            kind's max, the phase, the machine cap, memory, the disk, the account
     internal/domain/words/ a missing access as one finding text, for doctor and the plan
@@ -517,6 +517,8 @@ funny. The CLI can't.
                            logins/, a roster's accesses as findings, A-1 and A-2;
                            prune/, which of the agents' folders may go and why: old scratch,
                            orphans, never unsaved work nor a live agent's;
+                           projectscope/, those fleets with their rosters open, and which
+                           one a command means;
                            rostertree/, a project's config files off the disk, once each, into
                            the one tree domain/roster resolves an agent's settings from
     internal/adapters/gitread/  a worktree's git status, read-only (R3, status)

@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/host/worker"
@@ -94,6 +95,7 @@ func TestMain(m *testing.M) {
 	account.Wire()                       // and the switcher and the bindings the view reads
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
+	projectscope.Wire()                  // and its projects opened, which the view serves
 	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)
 	read.Wired = read.Host{Machine: madeMachine, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
 		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)

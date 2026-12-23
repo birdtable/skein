@@ -197,7 +197,7 @@ var errNoWay = errors.New("its launcher only names the command that opens it")
 // wayIn is the launcher that takes a person into name's session, that session
 // and the launcher's name, or why none does.
 func (s *appSource) wayIn(ctx context.Context, fleet, name string) (spec.Attacher, spec.Handle, string, error) {
-	tree, err := s.treeOf(fleet) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	tree, err := s.treeOf(fleet)
 	if err != nil {
 		return nil, spec.Handle{}, "", err
 	}

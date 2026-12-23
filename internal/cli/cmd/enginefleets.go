@@ -9,9 +9,9 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // countFleet counts the agents of the registered project name; a test sets it.
@@ -25,7 +25,7 @@ func countFleets(ctx context.Context, d paths.Dirs, got *engine.Looked) {
 // tallyFleet is the count of name's agents, from the Engine's reading where
 // it is whole and young, else read live (readStatusKept).
 func tallyFleet(ctx context.Context, d paths.Dirs, name string) (contract.Count, error) {
-	projects, err := registry.Registered(d) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	projects, err := projectscope.Registered(d)
 	if err != nil {
 		return contract.Count{}, fmt.Errorf("the fleets on this machine could not be read: %w", err)
 	}
@@ -33,7 +33,7 @@ func tallyFleet(ctx context.Context, d paths.Dirs, name string) (contract.Count,
 		if p.Name != name {
 			continue
 		}
-		if p.Status != registry.OK {
+		if p.Status != projectscope.OK {
 			return contract.Count{}, errors.New("its file does not open: " + p.File)
 		}
 		st, _, code := readStatusKept(ctx, d, p.File)

@@ -22,13 +22,13 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor/hostfacts"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/logins"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -416,13 +416,13 @@ func printContract(found []DoctorContract) {
 // deadProjects adds a warning for each registered project whose roster can no
 // longer be run, with the line that drops it.
 func deadProjects(d paths.Dirs, r *DoctorReport) {
-	ps, err := registry.Projects(d)
+	ps, err := projectscope.Projects(d)
 	if err != nil {
 		r.Unread = append(r.Unread, "the list of fleets: "+err.Error())
 		return
 	}
 	for _, p := range ps {
-		if p.Status == registry.Missing || p.Status == registry.Unreadable || p.Status == registry.Renamed {
+		if p.Status == projectscope.Missing || p.Status == projectscope.Unreadable || p.Status == projectscope.Renamed {
 			r.Warnings = append(r.Warnings, fmt.Sprintf("fleet %s is %s: %v; skein fleet remove %s drops it", p.Name, p.Status, p.Err, p.Name))
 		}
 	}

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -45,8 +45,8 @@ func TestTheViewReadsStartAndSummaryFromTheConfigFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := readtest.Config(t)
-	cfg.Projects = func() ([]registry.Project, error) {
-		return []registry.Project{{Name: "tidy", File: file, Status: registry.OK, Formation: f}}, nil
+	cfg.Projects = func() ([]projectscope.Project, error) {
+		return []projectscope.Project{{Name: "tidy", File: file, Status: projectscope.OK, Formation: f}}, nil
 	}
 	s, err := read.New(cfg).Snapshot(context.Background(), "tidy", time.Time{})
 	if err != nil {

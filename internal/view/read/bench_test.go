@@ -12,8 +12,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -105,8 +105,8 @@ func benchConfig(tb testing.TB, n, days int) read.Config {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	cfg.Projects = func() ([]registry.Project, error) {
-		return []registry.Project{{Name: "acme", File: "bench.toml", Status: registry.OK, Formation: f}}, nil
+	cfg.Projects = func() ([]projectscope.Project, error) {
+		return []projectscope.Project{{Name: "acme", File: "bench.toml", Status: projectscope.OK, Formation: f}}, nil
 	}
 	cfg.Procs = func() (proc.Table, error) { return table, nil }
 	zero := 0

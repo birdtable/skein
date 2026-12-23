@@ -1,6 +1,7 @@
 package prune
 
 import (
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/registry"
 )
@@ -10,14 +11,14 @@ type registered struct{}
 
 // Projects is every registered project, its roster read.
 func (registered) Projects(d paths.Dirs) ([]Registered, error) {
-	ps, err := registry.Projects(d)
+	ps, err := projectscope.Projects(d)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Registered, 0, len(ps))
 	for _, p := range ps {
 		out = append(out, Registered{Name: p.Name, File: p.File, Status: p.Status,
-			Read: p.Status == registry.OK, Unreadable: p.Status == registry.Unreadable, Formation: p.Formation, Err: p.Err})
+			Read: p.Status == projectscope.OK, Unreadable: p.Status == projectscope.Unreadable, Formation: p.Formation, Err: p.Err})
 	}
 	return out, nil
 }

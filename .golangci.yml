@@ -1526,10 +1526,6 @@ linters:
       - path: (^|/)internal/phase/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
-      # registry -> formation
-      - path: (^|/)internal/registry/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/formation' is not allowed
       # standdown -> adapters/gitread
       - path: (^|/)internal/standdown/[^/]+\.go$
         linters: [depguard]

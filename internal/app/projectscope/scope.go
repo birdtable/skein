@@ -1,4 +1,4 @@
-package registry
+package projectscope
 
 // Which project a command means, first match wins: --project, then
 // --file, then SKEIN_PROJECT, then walking up to the first skein.toml, and
@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/registry"
 )
 
 // Ask is what the command was told.
@@ -55,7 +56,7 @@ var ErrUnknownProject = errors.New("not a registered fleet")
 // walk, since an agent's worktree outside the fleet repo is a read, not a typo.
 func Resolve(a Ask) (Scope, error) {
 	if a.Project != "" {
-		e, ok, err := Lookup(a.Dirs, a.Project)
+		e, ok, err := registry.Lookup(a.Dirs, a.Project)
 		if err != nil {
 			return Scope{}, err
 		}
@@ -73,7 +74,7 @@ func Resolve(a Ask) (Scope, error) {
 		return named(a.Dirs, ByFile, a.File)
 	}
 	if a.Env != "" {
-		if e, ok, err := Lookup(a.Dirs, a.Env); err == nil && ok {
+		if e, ok, err := registry.Lookup(a.Dirs, a.Env); err == nil && ok {
 			return Scope{How: ByEnv, Name: e.Name, File: e.File}, nil
 		}
 	}

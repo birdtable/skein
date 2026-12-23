@@ -16,13 +16,13 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
@@ -33,7 +33,7 @@ func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 	}
 	now := time.Now()
 	rows := []tui.MacRow{s.engineRow(ctx, now), s.accountsRow(ctx), s.diskRow(), s.slotsRow(now), s.dataRow(ctx, now)}
-	return append(rows, s.policyRows()...) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	return append(rows, s.policyRows()...)
 }
 
 // engineRow is since when the Engine runs, and its page; or what starts it
@@ -354,7 +354,7 @@ type modeFleet struct {
 }
 
 // modes reads every fleet's agents by permission mode, from their files.
-func (s *appSource) modes(ps []registry.Project) []modeFleet {
+func (s *appSource) modes(ps []projectscope.Project) []modeFleet {
 	mp, mErr := machine.ConfigPath(s.d)
 	out := make([]modeFleet, 0, len(ps))
 	for _, p := range ps {

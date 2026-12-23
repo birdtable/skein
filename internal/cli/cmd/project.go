@@ -6,6 +6,7 @@ import (
 
 	look "github.com/birdtable/go-console/ui"
 
+	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -22,9 +23,9 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 	if project == "" {
 		return file, 0
 	}
-	s, err := registry.Resolve(registry.Ask{Project: project, Dirs: d})
+	s, err := projectscope.Resolve(projectscope.Ask{Project: project, Dirs: d})
 	switch {
-	case errors.Is(err, registry.ErrUnknownProject):
+	case errors.Is(err, projectscope.ErrUnknownProject):
 		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". "+names.Tool+" "+names.Fleets+" lists the fleets that are")))
 	case err != nil:
 		return "", unreadRegistry("--fleet "+project, err)
