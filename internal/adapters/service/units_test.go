@@ -16,6 +16,7 @@ import (
 // What it costs when this fails: a unit skein wrote is never found to be
 // removed, or a file that is no unit is taken for one.
 func TestUnitsAreTheLabelsInTheUnitFolder(t *testing.T) {
+	manages(t)
 	home := isolate.TempDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))

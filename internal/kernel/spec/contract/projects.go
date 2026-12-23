@@ -77,7 +77,7 @@ func (k *Kept) PutProject(_ context.Context, e spec.ProjectEntry) error {
 	if k.Down != nil {
 		return k.Down
 	}
-	if e.Name == "" || !strings.HasPrefix(e.File, "/") {
+	if e.Name == "" || !filepath.IsAbs(e.File) {
 		return spec.ErrRefusedRow
 	}
 	if i := slices.IndexFunc(k.projects, func(o spec.ProjectEntry) bool { return o.Name == e.Name }); i >= 0 {
