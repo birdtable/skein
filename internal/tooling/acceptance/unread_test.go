@@ -101,13 +101,13 @@ func claudeGone(t *testing.T, run func(args ...string) clitest.Result) func() {
 			t.Error(err)
 		}
 	}
+	const unread = "claude's session list is unread"
 	var r clitest.Result
-	for end := time.Now().Add(40 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
-		if r = run("fleet", "show"); strings.Contains(r.Out(), "claude's session list is unread") {
-			return back
-		}
+	showUntil(func(args ...string) clitest.Result { r = run(args...); return r },
+		func(string) bool { return strings.Contains(r.Out(), unread) })
+	if !strings.Contains(r.Out(), unread) {
+		t.Errorf("claude is gone, and fleet show still says the list was read: exit %d:\n%s", r.Code, r.Out())
 	}
-	t.Errorf("40 s with no claude, and fleet show still says the list was read: exit %d:\n%s", r.Code, r.Out())
 	return back
 }
 
