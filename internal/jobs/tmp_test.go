@@ -40,7 +40,7 @@ func giveTemp(t *testing.T, dir string) {
 // What it costs when this fails: every killed run leaves its build and test
 // folders in the user temp folder, 14 GB of them on 25 Nov, and the disk
 // fills.
-func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
+func TestAKilledRunLeavesNoTempFolders(t *testing.T) { //nolint:paralleltest // serial: giveTemp sets this process's temp folder with t.Setenv
 	outer := isolate.TempDir(t)
 	giveTemp(t, outer)
 	root := isolate.TempDir(t)
@@ -101,7 +101,7 @@ func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
 //
 // What it costs when this fails: tsx stops with EINVAL under skein job, and
 // a fleet runs its Node gates outside the slot, past the load cap.
-func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) {
+func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) { //nolint:paralleltest // serial: giveTemp sets this process's temp folder with t.Setenv
 	long := filepath.Join(isolate.TempDir(t), strings.Repeat("d", 60))
 	if err := os.MkdirAll(long, 0o700); err != nil {
 		t.Fatal(err)

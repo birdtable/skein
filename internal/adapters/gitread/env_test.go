@@ -53,7 +53,7 @@ func TestAFetchTakesItsFleetsEnvironment(t *testing.T) {
 //
 // What it costs when this fails: a fleet's git runs with another account's
 // config and login, or is refused though the fleet named its home.
-func TestAFleetsGitTakesTheHomeHandedIn(t *testing.T) {
+func TestAFleetsGitTakesTheHomeHandedIn(t *testing.T) { //nolint:paralleltest // serial: MustBeCarried holds the whole process
 	defer environ.MustBeCarried()()
 	ctx := WithEnv(t.Context(), map[string]string{appdirs.HomeVar: isolate.TempDir(t)})
 	if _, err := gitFor(ctx); err != nil {
