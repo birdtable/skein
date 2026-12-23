@@ -39,7 +39,7 @@ func App(roster string) int {
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
 	// the fleets are read before the screen opens, so it opens on this
 	// folder's fleet and never on Fleets for a moment first
-	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).Looking(src.looks(agentEnv())).
+	return ShowApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).ReadingMac(src.mac).Picking(src.roster).Looking(src.looks(agentEnv())).
 		Making(makerFor(d.Home)).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 
@@ -64,6 +64,10 @@ func appLook() widgets.Look {
 	l.Mark = ui.Wordmark()
 	return l
 }
+
+// ShowApp is what App hands its model: the terminal, and in a test a stand-in
+// that reads the screen the app opens on.
+var ShowApp = runApp //nolint:gochecknoglobals // the one seam on the terminal, set only by a test
 
 // runApp runs m, an ending for each way it stops.
 func runApp(m *tui.Model) int {
@@ -114,7 +118,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		return w
 	}
 	for _, p := range projects {
-		f := tui.Fleet{Name: p.Name, Here: s.here(p.File), Dir: tilde(s.d.Home, filepath.Dir(p.File))}
+		f := tui.Fleet{Name: p.Name, Here: s.here(p.File), Dir: tilde(s.d, filepath.Dir(p.File))}
 		if p.Formation != nil {
 			f.Names = p.Formation.AgentNames()
 			f.Agents = len(f.Names)
@@ -246,13 +250,11 @@ func realPath(p string) string {
 	return p
 }
 
-// tilde is dir as a person writes it: ~ for the home.
-func tilde(home, dir string) string {
+// tilde is dir as a person writes it, ~ and forward slashes under the home
+// on every system, "" for the folder the app is in.
+func tilde(d paths.Dirs, dir string) string {
 	if dir == "." {
 		return ""
 	}
-	if rel, err := filepath.Rel(home, dir); home != "" && err == nil && !strings.HasPrefix(rel, "..") {
-		return filepath.Join("~", rel)
-	}
-	return dir
+	return d.Tilde(dir)
 }

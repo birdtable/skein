@@ -21,6 +21,9 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
+// engineOff is why a row only the Engine can read is unread while it is down.
+const engineOff = "the Engine isn't running"
+
 // dataRow is how much skein's databases take together and how old their
 // backup is, the oldest of each one's newest; and its page, a line each. The
 // Engine alone opens them, so with it down none of it is read.
@@ -29,7 +32,7 @@ func (s *appSource) dataRow(ctx context.Context, now time.Time) tui.MacRow {
 	rows, err := readSizes(s.d, now) //nolint:contextcheck // readSizes bounds its own wait
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return tui.MacRow{Name: name, Unread: "the Engine isn't running"}
+		return tui.MacRow{Name: name, Unread: engineOff}
 	case err != nil:
 		return tui.MacRow{Name: name, Unread: account.Pathless(err)}
 	}
