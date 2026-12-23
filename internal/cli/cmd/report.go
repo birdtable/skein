@@ -373,7 +373,7 @@ func (g *fleet) assessLeads(d paths.Dirs, f *formation.Formation, byName map[str
 				team = append(team, members[a.Name])
 			}
 		}
-		e, err := t.Resolve(agent.Name)
+		e, err := t.Peek(agent.Name)
 		if err != nil {
 			continue
 		}
