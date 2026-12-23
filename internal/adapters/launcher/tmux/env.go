@@ -21,7 +21,8 @@ const (
 // new session inherits the server's environment, not the client's; psmux,
 // the tmux of a machine with no env program, inherits the client's instead,
 // and sessionEnv takes these names out of tmux's environment there. An agent
-// given a config home of its own keeps it, set by -e.
+// given a config home of its own keeps it, set by -e. The session's umask is
+// the server's too, so the command runs narrowed (spec.Narrowed).
 func homeArgv(env map[string]string, argv []string) []string {
 	if len(argv) == 0 {
 		return argv
@@ -30,5 +31,5 @@ func homeArgv(env map[string]string, argv []string) []string {
 	if _, set := env[spec.ConfigDirVar]; !set {
 		pre = append(pre, "-u", spec.ConfigDirVar)
 	}
-	return append(pre, argv...)
+	return append(pre, spec.Narrowed(argv)...)
 }
