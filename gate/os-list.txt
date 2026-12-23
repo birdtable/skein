@@ -6,7 +6,7 @@
 # in the table brings its rows, and a file that moves takes its own. Nothing here is a permission;
 # A count of 0 is a place a person found and the check can't see: it allows nothing, and goes with it.
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
-Taskfile.yml build-exe 2 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
+Taskfile.yml build-exe 1 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
 internal/adapters/account/cswap/accounts.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
 internal/adapters/disk/disk.go code-mode 1 - go-files' trust and appdirs.Volume answer it
@@ -109,6 +109,7 @@ internal/cli/cmd/machinesteps.go value-launchdHere 1 - go-proc's service says wh
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
 internal/cli/cmd/status_down.go value-launchdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/watchhost.go value-systemdHere 4 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/domain/gate/dir/cd.go value-SystemWindows 1 - go-shell answers whether a path is from a root in its System
 internal/domain/gate/dir/dir.go value-SystemWindows 2 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/domain/gate/program.go end-exe 1 - go-proc's proc says which program a file name means
 internal/domain/gate/shell.go end-exe 1 - go-proc's proc says which program a file name means
@@ -133,9 +134,9 @@ internal/tooling/acceptance/enginetest/enginetest.go env-XDG 14 - go-testkit giv
 internal/tooling/acceptance/journey/journey.go env-HOME 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/acceptance/journey/journey.go env-XDG 4 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go env-APPDATA 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-HOME 5 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/tooling/clitest/clitest.go env-HOME 6 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-XDG 12 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/tooling/clitest/clitest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' names, which go-proc's service would give
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' names, which go-proc's service would give
 internal/tooling/gate/baseline.go path-private 1 - a platform library gives the temp folders' roots

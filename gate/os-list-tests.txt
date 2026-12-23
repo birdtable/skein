@@ -203,7 +203,7 @@
 2 internal/cli/cmd/rosterstuck_test.go
 2 internal/cli/cmd/runs_test.go
 1 internal/cli/cmd/screen_goldens_test.go
-5 internal/cli/cmd/screens_test.go
+7 internal/cli/cmd/screens_test.go
 1 internal/cli/cmd/setupboot_test.go
 1 internal/cli/cmd/status_down_test.go
 3 internal/cli/cmd/status_held_test.go
@@ -261,8 +261,8 @@
 2 internal/formation/repos_test.go
 2 internal/formation/setup_test.go
 7 internal/hook/bashdir_test.go
-3 internal/hook/brief_test.go
-1 internal/hook/events_test.go
+1 internal/hook/brief_test.go
+2 internal/hook/events_test.go
 1 internal/hook/focus_test.go
 2 internal/hook/guards_test.go
 1 internal/hook/gui_test.go
@@ -270,7 +270,7 @@
 12 internal/hook/held_test.go
 6 internal/hook/helpers_test.go
 2 internal/hook/network_test.go
-5 internal/hook/plugin_test.go
+6 internal/hook/plugin_test.go
 1 internal/hook/record_test.go
 10 internal/hook/roster_test.go
 1 internal/hook/wait_test.go
@@ -319,6 +319,7 @@
 12 internal/surfaces/cli/root/ask_test.go
 3 internal/surfaces/cli/root/job_test.go
 4 internal/surfaces/cli/root/main_test.go
+3 internal/surfaces/cli/root/runjson_test.go
 2 internal/surfaces/cli/root/runlog_test.go
 1 internal/surfaces/cli/root/screens_test.go
 3 internal/surfaces/cli/ui/nextstep_test.go
@@ -362,7 +363,7 @@
 1 internal/tooling/acceptance/events_test.go
 9 internal/tooling/acceptance/flags_down_test.go
 1 internal/tooling/acceptance/flags_init_test.go
-1 internal/tooling/acceptance/flags_park_test.go
+3 internal/tooling/acceptance/flags_park_test.go
 6 internal/tooling/acceptance/flags_plan_test.go
 1 internal/tooling/acceptance/flags_runcmd_test.go
 1 internal/tooling/acceptance/flags_send_test.go
@@ -390,7 +391,7 @@
 1 internal/tooling/acceptance/heldnote_test.go
 3 internal/tooling/acceptance/hookslow_test.go
 1 internal/tooling/acceptance/hookstate_test.go
-7 internal/tooling/acceptance/install_smoke_test.go
+8 internal/tooling/acceptance/install_smoke_test.go
 1 internal/tooling/acceptance/jobcatch_test.go
 3 internal/tooling/acceptance/jobquick_test.go
 6 internal/tooling/acceptance/jobshell_test.go
@@ -407,7 +408,6 @@
 1 internal/tooling/acceptance/orphans_test.go
 1 internal/tooling/acceptance/out_of_chain_test.go
 1 internal/tooling/acceptance/plan_config_change_test.go
-1 internal/tooling/acceptance/processend_test.go
 8 internal/tooling/acceptance/protected_paths_test.go
 4 internal/tooling/acceptance/prune_test.go
 1 internal/tooling/acceptance/remove_retire_test.go
@@ -428,7 +428,7 @@
 1 internal/tooling/acceptance/withyou_test.go
 1 internal/tooling/acceptance/woken_by_test.go
 10 internal/tooling/clitest/clitest_test.go
-10 internal/tooling/clitest/isolate_test.go
+14 internal/tooling/clitest/isolate_test.go
 3 internal/tooling/clitest/leftover_test.go
 5 internal/tooling/clitest/onthisos_test.go
 8 internal/tooling/clitest/run_test.go
@@ -448,7 +448,7 @@
 13 internal/tooling/gate/release_test.go
 1 internal/tooling/gate/releasedry_test.go
 6 internal/tooling/gate/taskfile_test.go
-4 internal/tooling/gate/tools_test.go
+2 internal/tooling/gate/tools_test.go
 8 internal/tooling/gate/weight_test.go
 3 internal/tooling/isolate/isolate_test.go
 1 internal/tooling/isolate/tempdir_test.go
@@ -462,7 +462,7 @@
 4 internal/tooling/repo/ledgerlock_test.go
 4 internal/tooling/repo/linkunit_test.go
 5 internal/tooling/repo/listener_test.go
-1 internal/tooling/repo/oneworker_test.go
+2 internal/tooling/repo/oneworker_test.go
 2 internal/tooling/repo/oscode_test.go
 4 internal/tooling/repo/release_stage_test.go
 1 internal/tooling/repo/release_test.go
