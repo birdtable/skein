@@ -27,11 +27,10 @@ import (
 
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -108,9 +107,9 @@ func Git(_ context.Context, dir string) (gitread.State, error) {
 }
 
 // Machine is a 64 GB machine of 10 cores with no swap in use.
-func Machine() machine.Info {
+func Machine() spec.MachineInfo {
 	var swap int64
-	return machine.Info{RAM: 64 << 30, Cores: 10, Swap: &swap, Pressure: "normal",
+	return spec.MachineInfo{RAM: 64 << 30, Cores: 10, Swap: &swap, Pressure: "normal",
 		Unread: []string{"memory in use: macOS gives it only through the Mach host calls"}}
 }
 
