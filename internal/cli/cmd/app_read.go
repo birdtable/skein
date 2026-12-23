@@ -26,7 +26,7 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		}
 		return
 	}
-	h, err := rd.Home(ctx)
+	h, agents, err := rd.HomeAndAgents(ctx)
 	if err != nil {
 		for i := range w.Fleets {
 			w.Fleets[i].Why = err.Error()
@@ -34,11 +34,25 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		return
 	}
 	fill(w, h)
+	for i := range w.Fleets {
+		w.Fleets[i].Runs = runsOf(agents[w.Fleets[i].Name])
+	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
 			keepsOf(w, ks, s.handed(ctx))
 		}
 	}
+}
+
+// runsOf is those of agents that run.
+func runsOf(agents []api.Agent) []tui.AtWork {
+	var out []tui.AtWork
+	for _, a := range agents {
+		if a.Standing() == api.StandingRunning {
+			out = append(out, tui.AtWork{Agent: a.Name, State: a.State, Since: a.Since})
+		}
+	}
+	return out
 }
 
 // keepsOf puts in each fleet of w whether skein starts its queued agents by
