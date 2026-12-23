@@ -81,7 +81,7 @@ After one, skein links each such agent again once it is idle at its prompt, in t
    2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its fleet.
    Before that version skein types the full name after it.
 2. The full name, `<project> · <agent>`, which only a start gives. Once the agent has been idle
-   30 seconds, a round of the Engine (or of `up --watch`) parks it and the next one
+   30 seconds, a round of the fleet's loop in the Engine parks it and the next one
    resumes its conversation. That shares the conversation with the new account, so skein does
    it only with `approve_moves` on, or `account_dialog = "resume"` in the roster, and only when
    the resume would pass every guard at that moment.
@@ -719,6 +719,17 @@ quotes the flag, or that has the same flag in a command chained after it. `skein
 each one and prints the `[rules]` table to put in its place: skein's gate matches a `[rules]` deny
 against each command's own words, so it catches the flag however it is spelled and nothing else.
 
+A deny rule on a skein command's name from before 0.6 still holds: skein adds the same rule on the
+names the command has now, in what Claude is started with, in the hook's answer and for a `[rules]`
+line. An allow rule gains nothing. `skein fleet check` names both, and `skein fleet start -n` each
+deny, with the file and line to change
+([commands.md](./commands.md#names-06-changed)). A deny whose `*` also holds a command 0.6 has, such as
+`Bash(skein *park*)`, stays, and what skein prints goes beside it; once it is there, check is quiet.
+One old name can be two commands now, or two old names one, and a deny then holds more than it
+did ([commands.md](./commands.md#names-06-changed) has the example). A deny of the old status command holds the list
+`skein agent` gives with any flags by skein's hook, and never `skein agent --json send`.
+Only `Bash` and `PowerShell` rules are read as commands.
+
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file
 (`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an
 agent of the roster runs in it) and the admin location it goes to. That file sets policy for
@@ -760,7 +771,7 @@ agent's settings; `skein fleet start -n` and `skein doctor` warn while it is mis
 
 ## `[sweep]`
 
-The Engine runs a round of the plan whenever something it reads
+The fleet's loop in the Engine runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
@@ -808,12 +819,12 @@ a silence, so a long build costs one read.
 
 A round acts on what the events said, so an event that never reached the
 Engine leaves an agent looking as it did before. machine.toml's `[engine]
-audit_read` is how often a fleet's worker checks for that while a session
+audit_read` is how often a fleet's loop checks for that while a session
 lives: `"6h"` unless set, at least `"1m"`, and `"off"` for never. It holds what
 the events said of each agent against Claude's own session list. One that
 differs is read again a minute later, alone, and if it still differs with no
 event between, that is one event missed: `skein engine` counts them by kind
-since the worker started (`audit` under `processes` in `--json`), and the
+since the loop started (`audit` under `processes` in `--json`), and the
 ledger keeps a line of each, `event missed`. An agent whose turn ended with
 background tasks still running is passed over, since Claude lists it as busy.
 

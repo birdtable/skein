@@ -21,7 +21,7 @@ package plan
 // Never parked, and never stood down for idle_timeout: an agent with a live
 // descendant (running, starting or queued under it), a top agent (one with
 // no reports_to), and an adopted one. Never a session that is not idle at its
-// prompt.
+// prompt, nor one whose own session record says busy.
 
 import (
 	"fmt"
@@ -162,7 +162,7 @@ func room(p *Plan, w World, byName map[string]Agent, now time.Time) {
 		case a.Parked && o.Held && !o.Dead:
 			landing = append(landing, i)
 			continue
-		case act.Do != Leave || !o.Held || o.Dead || o.State != contract.Idle || o.IdleSince.IsZero() ||
+		case act.Do != Leave || !o.Held || o.Dead || o.State != contract.Idle || o.IdleSince.IsZero() || o.Busy ||
 			a.Instance || a.Asleep || a.Parked || a.WithYou != "" || a.Effective.ParkAfter == formation.Never || kept(a, live) != "":
 			continue
 		}

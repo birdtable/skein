@@ -55,7 +55,7 @@ func TestALoopInTheEngineReadsAKilledAgentAtOnce(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
-	p, err := b.Env(loopsInsideEnv(t, home)...).Env("SKEIN_GH=/nonexistent/gh", "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
+	p, err := b.Env("SKEIN_GH=/nonexistent/gh", "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

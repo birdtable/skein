@@ -121,8 +121,8 @@ type Fleets struct {
 	// and need what the last ask of the rest found (rest.go).
 	tidying atomic.Bool
 	need    atomic.Pointer[need]
-	// lastRound is the last round a fleet's worker told, nil where the
-	// engine runs no worker.
+	// lastRound is a fleet's loop's last round, nil where the
+	// engine runs no loop.
 	lastRound func(fleet string) (spec.EngineRound, bool)
 
 	// stream is the owned fleets' commits, as each one's writer announces

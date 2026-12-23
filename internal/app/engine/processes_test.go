@@ -24,7 +24,7 @@ func TestLookSaysTheProcessesAndWhoAsksTheDoor(t *testing.T) {
 	run := spec.EngineOwnRun{StartedAt: now,
 		Processes: []spec.EngineProcess{
 			{Role: spec.ProcessEngine, PID: 100, RSS: n(2076 << 20), Footprint: n(402 << 20), GoHeapInuse: n(120 << 20), GoSys: n(300 << 20)},
-			{Role: spec.ProcessChild, PID: 200, Name: "skein", RSS: n(300 << 20), Footprint: n(90 << 20), GoHeapInuse: n(30 << 20), GoSys: n(60 << 20)},
+			{Role: spec.ProcessChild, PID: 200, Name: "skein", RSS: n(300 << 20), Footprint: n(90 << 20)},
 			{Role: spec.ProcessChild, PID: 300, Name: "skein", Unread: []string{"footprint: not permitted"}},
 			{Role: spec.ProcessLoop, PID: 100, Fleet: "acme"},
 		},
@@ -39,8 +39,8 @@ func TestLookSaysTheProcessesAndWhoAsksTheDoor(t *testing.T) {
 	said := strings.Join(got.Lines(), "\n")
 	for _, w := range []string{
 		"Processes\n  engine             pid 100    footprint 402 MiB · RSS 2.0 GiB · Go heap 120 MiB, 300 MiB from the system",
-		"  child skein        pid 200    footprint 90 MiB · RSS 300 MiB · Go heap 30 MiB, 60 MiB from the system",
-		"  child skein        pid 300    footprint unread · RSS unread · Go heap not told",
+		"  child skein        pid 200    footprint 90 MiB · RSS 300 MiB\n",
+		"  child skein        pid 300    footprint unread · RSS unread\n",
 		"    unread: footprint: not permitted",
 		"  loop acme          in the Engine, its memory in the Engine's\n",
 		"Door calls\n  POST /usage                  skein agent                12 a minute (40 in all) · mean 3.1 ms, median 2.0 ms, p99 38.5 ms, longest 40.0 ms",

@@ -117,8 +117,6 @@ func refuseFlags(c *cobra.Command) error {
 		old = "init --project"
 	case c.Flags().Changed(flagProject):
 		old = "--project"
-	case c.Flags().Changed(flagFleet) && pathOf(c) == names.EngineWorker:
-		old = "engine worker --fleet"
 	}
 	if n, ok := retired.Find(retired.Flag, old); ok {
 		return refuseName(n, pathOf(c), asksJSON(c))

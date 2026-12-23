@@ -800,6 +800,10 @@ func readKeyPaths(b []byte) keyPaths {
 	return out
 }
 
+// workerKeys are the keys that set a fleet's worker process, which is gone:
+// each is refused by name, so a limit a person set is never dropped unsaid.
+var workerKeys = []string{"engine.worker_memory", "engine.worker_gc", "engine.worker_profile"} //nolint:gochecknoglobals // a constant set
+
 // ParseConfig is machine.toml's bytes, read and checked. path is for the
 // errors only.
 func ParseConfig(path string, b []byte) (Config, error) {
@@ -819,6 +823,10 @@ func ParseConfig(path string, b []byte) (Config, error) {
 			row, _ := e.Position()
 			if strings.Join(k, ".") == "guards.account_threshold" {
 				errs = append(errs, fmt.Errorf("%s:%d: guards.account_threshold was removed in v0.1.3; use account_reserve, the share of a window at which every account is full (95 unless set), and delete the old key", path, row))
+				continue
+			}
+			if key := strings.Join(k, "."); slices.Contains(workerKeys, key) {
+				errs = append(errs, fmt.Errorf("%s:%d: %s was removed: a fleet's rounds run inside the Engine, with no worker process for it to set; delete the key", path, row, key))
 				continue
 			}
 			msg := strings.Join(k, ".") + " is not a key skein knows"

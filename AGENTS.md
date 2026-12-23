@@ -80,7 +80,7 @@ probe finds it at the first start, each session is marked, and its exit status i
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
     linked-TMPDIR run. It also holds the hook's p99 under 300 ms
-    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the Engine (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein` or `cmd/skein-hook`, and the small hook program's size and best start. It runs every
+    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the fleet's loop (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein` or `cmd/skein-hook`, and the small hook program's size and best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
     no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`).
   - `task release-mac`, the release tier: every member of every tier over every package, and every
@@ -206,7 +206,8 @@ label `ci:full`, given once to a change of `.github/`, packaging or OS-only code
 A draft runs no test, `ci:full` or not, and its `verdict` is red with `ci:full` (`draft: no test ran`).
 A drain's pull request (and one labelled `ci:full`) once it is not a draft runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
-modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree;
+its `ci-engine-link` links `skein-engine` on an arm64 runner in `release.yml`'s `engine-image`, as the release does, and says how many entries its table of addresses holds; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
 `gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
 `static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
@@ -295,7 +296,7 @@ is lost, and R3's stop hooks are a stand-down's, not a park's.
 **R4. Every start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory, the disk and the account, then no live holder of the session it resumes, then no failed
 setup step in its worktree**, in that order, with `review_cap` counted under the cap where it is set. A check that can't be read refuses the start and says what it
-couldn't read, and while claude's session list can't be read nothing starts. A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume. The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the Engine or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held. The fleet's room is read again there too, from the launcher's list: a start the cap, the team's share or its kind's max no longer fits launches nothing and is queued, saying so, whatever world its plan was made from (a send plans from the Engine's kept state). The machine cap and memory are read again there too, under the machine's turn (`<state>/_machine/room.lock`, waited for 30 s, else the start is queued as unread), which one start holds at a time across every fleet for its count and its claim, its row in the machine's room, and lets go before it launches: the claim holds the start's place until its session is listed and its memory for 2 minutes; a start that no longer fits is queued on that guard. A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it. Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `skein agent start`, `skein agent run` or `skein fleet start` (`skein fleet start`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other eight checks and an agent (refused, exit 5) are not lifted.
+couldn't read, and while claude's session list can't be read nothing starts. A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume. The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the fleet's loop launches nothing while the agent's session or its name is live in any process, skein's or not, and is held. The fleet's room is read again there too, from the launcher's list: a start the cap, the team's share or its kind's max no longer fits launches nothing and is queued, saying so, whatever world its plan was made from (a send plans from the Engine's kept state). The machine cap and memory are read again there too, under the machine's turn (`<state>/_machine/room.lock`, waited for 30 s, else the start is queued as unread), which one start holds at a time across every fleet for its count and its claim, its row in the machine's room, and lets go before it launches: the claim holds the start's place until its session is listed and its memory for 2 minutes; a start that no longer fits is queued on that guard. A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it. Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `skein agent start`, `skein agent run` or `skein fleet start` (`skein fleet start`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other eight checks and an agent (refused, exit 5) are not lifted.
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
@@ -352,7 +353,7 @@ a changed or untracked file, and no other folder is removed (R3),
 `git config --local core.bare false` of a fleet clone with a work tree that a repo's own hook or test wrote bare, a round's step, never while another git holds its config.lock, which it never removes,
 `internal/adapters/forge/github` (`gh`, spec.Forge: a ticket's state and a repo's default branch, read only, and one write:
 a NOW line's day log, a file in the run log's folder alone, sent whole to the default branch over the version
-it read and never forced, for `skein log now` as the Engine runs it; a path outside that folder is
+it read and never forced, for `skein log now` as the fleet's loop runs it; a path outside that folder is
 refused before gh runs, since an API write passes no hook),
 `internal/adapters/forge/github/shim` (an agent's own `gh`, run as the agent asked once skein counted the call, spec.ForgeCLI),
 `internal/adapters/hatch` (`hatch hook arm` and `hatch hook armed`, spec.HookArmer: a main clone's hooks armed
@@ -428,11 +429,11 @@ funny. The CLI can't.
                            socket's path in the state folder's engine/socket, where every
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
-                           with its database open through its one writer and a worker of
-                           its own (a loop in its process), kept in the
+                           with its database open through its one writer and a loop of
+                           its own in this process, kept in the
                            machine's database so a restart owns them again, and says which,
                            stops on a signal, or by itself once nothing has needed it for
-                           [engine] rest_after with no login unit installed, every worker
+                           [engine] rest_after with no login unit installed, every loop
                            ended and every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute

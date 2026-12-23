@@ -96,7 +96,7 @@ went. The person's lines go to stderr as well, and the exit code is the text for
 
 `changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is
 what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is
-empty where the command does not say its fleet. `config` alone, `hook`, `engine worker`,
+empty where the command does not say its fleet. `config` alone, `hook`,
 `tui` and the shell's completion take no `--json`.
 A line skein can't read, or flags that say two things, such as `--json` with `--plain`,
 end on usage: the object then has no changes, no lines and the reason `usage`.

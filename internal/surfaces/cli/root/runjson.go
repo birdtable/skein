@@ -30,7 +30,6 @@ func noAnswer() map[string]string {
 	return map[string]string{
 		names.Hook:             "its stdout is the runtime's",
 		names.Hook + " claude": "its stdout is the runtime's",
-		names.EngineWorker:     "the Engine reads its stdout",
 	}
 }
 

@@ -242,7 +242,7 @@ func AsService(t *testing.T, dir string, env map[string]string) (stop func()) {
 }
 
 // AsServiceOf is AsService with the skein-engine at program, for a case
-// whose Engine has a worker of the case's own beside it.
+// whose Engine has a skein of the case's own beside it.
 func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop func()) {
 	t.Helper()
 	p := clitest.StartOther(t, program, dir, env)

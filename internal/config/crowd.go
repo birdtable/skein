@@ -61,6 +61,7 @@ func (t *Tree) Warnings() []Warning {
 	out = append(out, t.unknownKeys()...)
 	out = append(out, t.denyGlobs()...)
 	out = append(out, t.noTiers()...)
+	out = append(out, t.RenamedDenies()...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].File != out[j].File {
 			return out[i].File < out[j].File

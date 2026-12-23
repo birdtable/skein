@@ -2,7 +2,7 @@
 
 The ledger is one line for every action skein took or refused, with its reason.
 skein-engine keeps it in each fleet's database, whether or not it owns the fleet, and a
-a command and a hook write and read it through the Engine's socket. It is the
+command and a hook write and read it through the Engine's socket. It is the
 one store skein cannot rebuild: the index, the views and the morning report can all be
 thrown away and read again from it. It cannot be read again from anything.
 

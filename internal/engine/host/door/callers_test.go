@@ -10,7 +10,7 @@ import (
 )
 
 // A call open, and one that ended, is a caller's; the Engine's own calls,
-// its workers' and its check of its door, and "are you up", which a menu
+// its loops' and its check of its door, and "are you up", which a menu
 // bar's icon asks, are no one's. The Engine's own are the ones it marked: a
 // call that names itself skein-engine and has no mark, or another's, as an old
 // Engine's client makes, is a caller's.
@@ -26,7 +26,6 @@ func TestTheDoorKnowsWhoCalls(t *testing.T) {
 	}{
 		{"skein agent", "", FleetsPath, true},
 		{"", "", FleetsPath, true},
-		{WorkerAsker, "", FleetsPath, false},
 		{spec.EngineProgram, "its own", FleetsPath, false},
 		{spec.EngineProgram, "", FleetsPath, true},
 		{spec.EngineProgram, "another's", FleetsPath, true},
@@ -50,9 +49,9 @@ func TestTheDoorKnowsWhoCalls(t *testing.T) {
 }
 
 // While the door is held a call waits, and then goes on or is told that the
-// Engine is down; a call open, a worker's write among them, or one ended
-// since the last look, refuses the hold, and a worker's wait for a Command
-// does not.
+// Engine is down; a call open, the Engine's own write among them, or one
+// ended since the last look, refuses the hold, and the Engine's own read does
+// not.
 //
 // What it costs when this fails: a start typed as the Engine stops is
 // written to a fleet nothing runs any more, and never happens.
@@ -62,6 +61,7 @@ func TestAHeldDoorKeepsCallsWaiting(t *testing.T) {
 	call := func(c *callers, asker, method string, during func()) int {
 		r := httptest.NewRequestWithContext(t.Context(), method, FleetsPath, nil)
 		r.Header.Set(spec.EngineAskerHeader, asker)
+		c.own = func(h http.Header) bool { return h.Get(spec.EngineAskerHeader) == spec.EngineProgram }
 		w := httptest.NewRecorder()
 		c.count(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { during() })).ServeHTTP(w, r)
 		return w.Code
@@ -72,8 +72,8 @@ func TestAHeldDoorKeepsCallsWaiting(t *testing.T) {
 	}{
 		{"skein agent send", http.MethodPost, false},
 		{"skein agent", http.MethodGet, false},
-		{WorkerAsker, http.MethodPost, false},
-		{WorkerAsker, http.MethodGet, true},
+		{spec.EngineProgram, http.MethodPost, false},
+		{spec.EngineProgram, http.MethodGet, true},
 	} {
 		calls := newCallers(func() time.Time { return at })
 		call(calls, c.asker, c.method, func() {
