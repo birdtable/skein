@@ -91,6 +91,7 @@ type starting struct {
 	hold         Hold
 	sel          int
 	doing        string   // "" while nothing runs
+	took         elapsed  // how long the start has run
 	told         []string // how each step ended
 	sent         bool     // the start went through: the roster says when it runs
 	retry        bool     // a step failed, so it can be tried again
@@ -181,12 +182,17 @@ func (m *Model) seeHold(msg holdMsg) tea.Cmd {
 
 // do runs s, saying so while it does.
 func (m *Model) do(s step) tea.Cmd {
-	m.run.doing = "Starting " + m.run.agent + "…"
-	if s.pause != "" {
-		m.run.doing = "Pausing " + s.pause + "…"
-	}
 	hand, ctx := m.hand, m.ctx
-	return func() tea.Msg { return didMsg{step: s, did: hand.Run(ctx, s.line)} }
+	run := func() tea.Msg { return didMsg{step: s, did: hand.Run(ctx, s.line)} }
+	if s.pause != "" {
+		m.run.doing, m.run.took = "Pausing "+s.pause+"…", elapsed{}
+		return run
+	}
+	m.run.doing = "Starting " + m.run.agent + "…"
+	if m.run.hold.Resumes {
+		m.run.doing = "Resuming " + m.run.agent + "…"
+	}
+	return tea.Batch(run, m.run.took.count())
 }
 
 // did takes how a step ended: a pause that did not is where the start ends,
@@ -352,7 +358,7 @@ func (m *Model) toldWords() []string {
 		out = append(out, t)
 	}
 	if m.run.doing != "" {
-		out = append(out, m.run.doing)
+		out = append(out, m.run.doing+m.run.took.words())
 	}
 	return out
 }

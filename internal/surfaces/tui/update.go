@@ -92,6 +92,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case engineMsg:
 		return m.startedEngine(msg)
+	case tickMsg:
+		return m.tick(msg)
 	case rosterMsg:
 		m.seeRoster(msg.roster)
 	case macMsg:
