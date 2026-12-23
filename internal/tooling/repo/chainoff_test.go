@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A boolName is one boolean key or flag, by its name and where it is declared.
@@ -33,15 +35,22 @@ type boolName struct{ name, at string }
 func TestTheChainHasNoOffSwitch(t *testing.T) {
 	t.Parallel()
 	r := root(t)
-	// Where the files' keys are declared, their structs and the config key
-	// table, and where every command's flags are.
-	keyDirs := []string{"internal/formation", "internal/machine", "internal/config"}
+	// Where the files' keys are declared, their structs, and where every
+	// command's flags are. The key table is read as the program reads it.
+	keyDirs := []string{"internal/domain/roster", "internal/machine"}
 	flagDirs := []string{"internal/surfaces/cli/root", "internal/cli/cmd", "cmd/skein", "cmd/internal/wire"}
 	// allowed is the keys and flags that may name the chain with a boolean: none, ever.
 	allowed := map[string]bool{}
-	var found []boolName
+	found := tableBools()
+	if len(found) == 0 {
+		t.Fatal("no boolean key in the key table: the test reads nothing of it")
+	}
 	for _, d := range keyDirs {
-		found = append(found, boolKeys(t, r, d)...)
+		keys := boolKeys(t, r, d)
+		if len(keys) == 0 {
+			t.Fatalf("no boolean key declared in %s: its structs moved, and the test reads nothing of them", d)
+		}
+		found = append(found, keys...)
 	}
 	for _, d := range flagDirs {
 		found = append(found, boolFlags(t, r, d)...)
@@ -133,21 +142,27 @@ func stringOf(e ast.Expr, consts map[string]string) (string, bool) {
 	return "", false
 }
 
+// tableBools are the boolean keys of the roster's key table.
+func tableBools() []boolName {
+	var out []boolName
+	for _, k := range roster.Keys() {
+		if k.Type == roster.TypeBool {
+			out = append(out, boolName{k.Name, "the key table"})
+		}
+	}
+	return out
+}
+
 // boolKeys are dir's boolean keys: each struct field a TOML file fills with
-// a bool, and each row of a key table whose typ is tBool.
+// a bool.
 func boolKeys(t *testing.T, r, dir string) []boolName {
 	t.Helper()
-	fset, files, consts := goFiles(t, r, dir)
+	fset, files, _ := goFiles(t, r, dir)
 	var out []boolName
 	for _, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
-			switch x := n.(type) {
-			case *ast.Field:
+			if x, ok := n.(*ast.Field); ok {
 				if name, ok := tomlBool(x); ok {
-					out = append(out, boolName{name, fset.Position(x.Pos()).String()})
-				}
-			case *ast.CompositeLit:
-				if name, ok := boolRow(x, consts); ok {
 					out = append(out, boolName{name, fset.Position(x.Pos()).String()})
 				}
 			}
@@ -176,27 +191,6 @@ func isBool(e ast.Expr) bool {
 	}
 	id, ok := e.(*ast.Ident)
 	return ok && id.Name == "bool"
-}
-
-// boolRow is the name of a key table's row whose typ is tBool.
-func boolRow(c *ast.CompositeLit, consts map[string]string) (string, bool) {
-	var name string
-	var named, isBoolRow bool
-	for _, el := range c.Elts {
-		kv, ok := el.(*ast.KeyValueExpr)
-		if !ok {
-			continue
-		}
-		switch k, _ := kv.Key.(*ast.Ident); {
-		case k == nil:
-		case k.Name == "name":
-			name, named = stringOf(kv.Value, consts)
-		case k.Name == "typ":
-			v, _ := kv.Value.(*ast.Ident)
-			isBoolRow = v != nil && v.Name == "tBool"
-		}
-	}
-	return name, named && isBoolRow
 }
 
 // flagNameArg is which argument of a call that declares a boolean flag is

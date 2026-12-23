@@ -13,6 +13,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -55,15 +56,15 @@ func blankKind(name string) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# The %s kind: what every %s agent runs with. Uncomment what differs from skein.toml's [defaults].\n", name, name)
 	var block strings.Builder
-	for _, k := range keys {
-		if !slices.Contains(k.levels, Kind) || slices.Equal(k.levels, kOnly) {
+	for _, k := range domainroster.Keys() {
+		if !slices.Contains(k.Levels, Kind) || k.KindOnly() {
 			continue
 		}
 		to := &b
-		if isRuntimeKey(k.name) {
+		if isRuntimeKey(k.Name) {
 			to = &block
 		}
-		fmt.Fprintf(to, "# %s =\n", k.name)
+		fmt.Fprintf(to, "# %s =\n", k.Name)
 	}
 	fmt.Fprintf(&b, "\n[runtime.%s]\n%s", formation.Runtimes[0], block.String())
 	return []byte(b.String())

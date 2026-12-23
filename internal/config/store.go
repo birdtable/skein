@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -278,7 +277,7 @@ func Unset(e Effective) []string {
 	var out []string
 	for _, f := range Fields(e) {
 		def, ok := keyNamed(f.Name)
-		if ok && e.Agent != "" && slices.Equal(def.levels, kOnly) && f.Name != keySummary {
+		if ok && e.Agent != "" && def.KindOnly() && f.Name != keySummary {
 			continue // a throwaway's own: no roster agent has one
 		}
 		if f.Name == keyLauncher || f.Name == keyStart || f.Name == keyMCPStrict || f.Name == keyAskMode {

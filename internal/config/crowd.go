@@ -155,7 +155,7 @@ func (t *Tree) repeats() []Warning {
 	check := func(l layer, below []layer) {
 		for _, k := range sortedKeys(l) {
 			def, _ := keyNamed(k)
-			if def.class == Ceiling || def.class == Deny || def.class == Accumulate {
+			if def.Class == Ceiling || def.Class == Deny || def.Class == Accumulate {
 				continue // unused, below, says when a ceiling or a deny does nothing
 			}
 			v, src, ok := merge(def, below)
@@ -195,7 +195,7 @@ func (t *Tree) unusedDefaults() []Warning {
 	if len(t.Formation.Agents) > 0 {
 		for _, k := range sortedKeys(t.projectL) {
 			def, _ := keyNamed(k)
-			if def.class != Scalar && def.class != Grant {
+			if def.Class != Scalar && def.Class != Grant {
 				continue
 			}
 			if t.everyAgentSets(k, func(string) bool { return true }, true) {
@@ -225,7 +225,7 @@ func (t *Tree) unusedKinds() []Warning {
 		}
 		for _, key := range sortedKeys(k.layer) {
 			def, _ := keyNamed(key)
-			if (def.class == Scalar || def.class == Grant) && !slices.Equal(def.levels, kOnly) &&
+			if (def.Class == Scalar || def.Class == Grant) && !def.KindOnly() &&
 				t.everyAgentSets(key, func(kind string) bool { return kind == name }, false) {
 				v := k.layer[key]
 				out = append(out, Warning{File: v.file, Line: v.line, Msg: fmt.Sprintf("%s is set but unused: every agent of kind %s sets its own", key, name)})

@@ -250,7 +250,7 @@ Claude's own default holds, and skein passes nothing.
 | `Sources`, `Notes`, `Unread` | each value's file and line; what a merge did; files not read | `skein agent show` |
 
 A start calls `config.Record(e)` before it launches, so `skein agent diff` can say what
-changed since. A new key is one row in `internal/config/keys.go` (its class, type and the
+changed since. A new key is one row in `internal/domain/roster/keys.go` (its class, type and the
 levels that may set it), one field here, and its row in `Fields`, which `config show` and
 `Diff` both read, so a field shown is a field compared. Copy the tests: a row in
 `precedence_test.go`, a case in `TestEveryUnknownOrMisplacedKeyIsRefused`, and `task goldens`.

@@ -15,6 +15,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
@@ -271,7 +272,7 @@ func (t *Tree) readProject(path string) []error {
 			t.cards[name] = card
 		}
 		for _, k := range sortedKeys(b) {
-			if slices.Contains(rosterKeys, k) {
+			if slices.Contains(domainroster.EntryKeys(), k) {
 				continue
 			}
 			at := formation.LineOf(s.lines, fmt.Sprintf("agent[%d].%s", i, k))
@@ -452,7 +453,7 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 			t.unknown = append(t.unknown, w)
 			continue
 		}
-		if !ok || !slices.Contains(def.levels, lv) {
+		if !ok || !slices.Contains(def.Levels, lv) {
 			errs = append(errs, fmt.Errorf("%s: %s", at, t.misplaced(k, def, ok, lv, owner)))
 			continue
 		}
@@ -465,10 +466,7 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 		}
 		var v any
 		if why == "" {
-			v, why = convert(def, raw)
-		}
-		if why == "" && def.check != nil {
-			why = def.check(v)
+			v, why = def.Value(raw)
 		}
 		if why != "" {
 			errs = append(errs, fmt.Errorf("%s: %s %s", at, k, why))
@@ -494,7 +492,7 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 // a newer skein still reads (#1780). warned is false for a known key, one
 // misplaced's other cases name, and one in the class, which is refused.
 func (t *Tree) unknownKey(k string, known bool, lv Level, s *source, prefix string, line int) (Warning, bool) {
-	if known || renamed[k] != "" || (lv == Agent && slices.Contains(rosterKeys, k)) {
+	if known || domainroster.RenamedKey(k) != "" || (lv == Agent && slices.Contains(domainroster.EntryKeys(), k)) {
 		return Warning{}, false
 	}
 	if keyclass.Refused(strings.Split(prefix+k, "."), nearKey(k, lv)) {
@@ -506,12 +504,13 @@ func (t *Tree) unknownKey(k string, known bool, lv Level, s *source, prefix stri
 // nearKey is the key k likely meant at level lv, "" for none: a setting,
 // or in a kind's or an agent's file one of the roster's keys.
 func nearKey(k string, lv Level) string {
-	names := make([]string, 0, len(keys)+len(rosterKeys))
+	keys := domainroster.Keys()
+	names := make([]string, 0, len(keys)+len(domainroster.EntryKeys()))
 	for _, d := range keys {
-		names = append(names, d.name)
+		names = append(names, d.Name)
 	}
 	if lv == Agent || lv == Kind {
-		names = append(names, rosterKeys...)
+		names = append(names, domainroster.EntryKeys()...)
 	}
 	return suggest(k, names)
 }
@@ -524,10 +523,10 @@ func (t *Tree) misplaced(k string, def key, known bool, lv Level, owner string) 
 		kindFile = KindsDir + "/" + a.Role + ".toml"
 	}
 	switch {
-	case !known && lv == Agent && slices.Contains(rosterKeys, k):
+	case !known && lv == Agent && slices.Contains(domainroster.EntryKeys(), k):
 		return fmt.Sprintf("%s is the roster's: set it on %s in %s [agents]", k, owner, t.rosterShow())
-	case !known && renamed[k] != "":
-		return fmt.Sprintf("%s is now %s, Claude's own crossSessionInbound by its name: rename it", k, renamed[k])
+	case !known && domainroster.RenamedKey(k) != "":
+		return fmt.Sprintf("%s is now %s, Claude's own crossSessionInbound by its name: rename it", k, domainroster.RenamedKey(k))
 	case !known:
 		msg := k + " is not a key skein knows"
 		if s := nearKey(k, lv); s != "" {
@@ -536,9 +535,9 @@ func (t *Tree) misplaced(k string, def key, known bool, lv Level, owner string) 
 		return msg
 	case lv == Machine:
 		return fmt.Sprintf("%s is not this machine's to set: machine.toml holds limits and denies. Set it in %s [defaults] or %s", k, t.rosterShow(), kindFile)
-	case slices.Equal(def.levels, kOnly) && lv == Agent && slices.Contains(rosterKeys, k):
+	case def.KindOnly() && lv == Agent && slices.Contains(domainroster.EntryKeys(), k):
 		return fmt.Sprintf("%s is the roster's: set it on %s in %s [agents]", k, owner, t.rosterShow())
-	case slices.Equal(def.levels, kOnly):
+	case def.KindOnly():
 		return fmt.Sprintf("%s is a kind's: set it in %s", k, kindFile)
 	}
 	return fmt.Sprintf("%s is not set at the %s level", k, lv)
@@ -549,54 +548,6 @@ func (t *Tree) rosterShow() string {
 		return t.project.show
 	}
 	return formation.FileName
-}
-
-// convert is v as def's type: TOML's int64 as int, an array as []string.
-func convert(def key, v any) (any, string) {
-	switch def.typ {
-	case tString:
-		if s, ok := v.(string); ok {
-			return s, ""
-		}
-		return nil, "is a string"
-	case tInt:
-		if n, ok := v.(int64); ok && n >= -1<<31 && n < 1<<31 {
-			return int(n), ""
-		}
-		return nil, "is a whole number"
-	case tBool:
-		if b, ok := v.(bool); ok {
-			return b, ""
-		}
-		return nil, "is true or false"
-	case tTable:
-		tbl, ok := v.(map[string]any)
-		if !ok {
-			return nil, "is a table of strings, like { NAME = \"value\" }"
-		}
-		out := make(map[string]string, len(tbl))
-		for name, e := range tbl {
-			s, ok := e.(string)
-			if !ok {
-				return nil, fmt.Sprintf("is a table of strings, and %s is not one", name)
-			}
-			out[name] = s
-		}
-		return out, ""
-	}
-	arr, ok := v.([]any)
-	if !ok {
-		return nil, "is a list of strings"
-	}
-	out := make([]string, 0, len(arr))
-	for _, e := range arr {
-		s, ok := e.(string)
-		if !ok || s == "" {
-			return nil, "is a list of strings, none empty"
-		}
-		out = append(out, s)
-	}
-	return out, ""
 }
 
 func table(m map[string]any, name string) map[string]any {

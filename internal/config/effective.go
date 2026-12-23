@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/formation"
 )
 
@@ -259,16 +260,16 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 		Record:       t.Formation.Record,
 	}
 	got := map[string]any{}
-	for _, def := range keys {
-		if def.typ == tTable {
+	for _, def := range domainroster.Keys() {
+		if def.Type == domainroster.TypeTable {
 			continue
 		}
 		v, src, ok := merge(def, t.levels(agent, kind))
 		if !ok {
 			continue
 		}
-		got[def.name] = v
-		e.Sources[def.name] = src
+		got[def.Name] = v
+		e.Sources[def.Name] = src
 	}
 	if src, ok := t.machineLauncher(); ok {
 		got[keyLauncher], e.Sources[keyLauncher] = t.Formation.Launcher, []Source{src}
@@ -446,12 +447,12 @@ func merge(def key, ls []layer) (any, []Source, bool) {
 	var src []Source
 	set := false
 	for _, l := range ls {
-		v, ok := l[def.name]
+		v, ok := l[def.Name]
 		if !ok {
 			continue
 		}
 		s := Source{Level: v.level.String(), File: v.file, Line: v.line}
-		switch def.class {
+		switch def.Class {
 		case Scalar, Grant:
 			out, src = owned(v.v), []Source{s}
 		case Ceiling:
@@ -468,10 +469,14 @@ func merge(def key, ls []layer) (any, []Source, bool) {
 				}
 			}
 			out, src = add, append(src, s)
+		case domainroster.Locked:
+			if !set { // the most general level that sets it holds
+				out, src = owned(v.v), []Source{s}
+			}
 		}
 		set = true
 	}
-	if l, ok := out.([]string); ok && def.class == Deny {
+	if l, ok := out.([]string); ok && def.Class == Deny {
 		slices.Sort(l)
 	}
 	return out, src, set
