@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-files/appdirs"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // svc is a host that holds the unit files units, each label's job in jobs,
@@ -194,9 +195,9 @@ func TestTheEnginesProgramIsThereOnlyWhenItRuns(t *testing.T) {
 // its unit does not.
 func TestTheFirstFolderWithAGitThatRunsIsGits(t *testing.T) {
 	t.Parallel()
-	one, two := "/opt/one/bin", "/opt/two/bin"
+	one, two := isolate.TempDir(t), isolate.TempDir(t)
 	runs := func(p string) bool { return p == filepath.Join(two, "git") || p == "git" }
-	path := strings.Join([]string{".", one, two, "/usr/bin"}, string(filepath.ListSeparator))
+	path := strings.Join([]string{".", one, two, filepath.Join(two, "after")}, string(filepath.ListSeparator))
 	if got := GitFolder(path, runs); got != two {
 		t.Errorf("GitFolder = %q, want %q", got, two)
 	}
