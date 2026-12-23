@@ -139,9 +139,6 @@ internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - go-testkit gives a chil
 internal/tooling/clitest/clitest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' names, which go-proc's service would give
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' names, which go-proc's service would give
-internal/tooling/gate/baseline.go path-private 1 - a platform library gives the temp folders' roots
-internal/tooling/gate/baseline.go path-tmp 1 - a platform library gives the temp folders' roots
-internal/tooling/gate/baseline.go path-var 1 - a platform library gives the temp folders' roots
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
 internal/tooling/gate/osreach.go path-dev 2 - stays: git's own words in a diff
 internal/tooling/hookbench/main.go env-HOME 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
