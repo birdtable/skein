@@ -66,14 +66,15 @@ func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
 	if err := os.MkdirAll(envDirs(t).Config, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(envDirs(t).Config, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = '"+filepath.Join(def, "gone")+"' }]\n[guards]\naccount = false\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(envDirs(t).Config, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = '"+filepath.Join(def, "gone")+"' }]\n[guards]\naccount = false\n[engine]\nworker_gc = 50\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, code = capture(t, func() int { return Doctor(DoctorOptions{}) })
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("a lost home: exit %d", code)
 	}
-	says(t, "doctor", out, "2.9.0", "untested", "spare", "not read", "(Claude's default)", "account guard")
+	says(t, "doctor", out, "2.9.0", "untested", "spare", "not read", "(Claude's default)", "account guard",
+		"machine.toml:6: engine.worker_gc does nothing any more")
 	if strings.Contains(out, filepath.Join(def, "gone")) {
 		t.Errorf("doctor printed a lost home's path:\n%s", out)
 	}

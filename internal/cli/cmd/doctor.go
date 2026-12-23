@@ -291,6 +291,9 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 		r.Machine = account.Pathless(cfgErr)
 		r.Unread = append(r.Unread, "machine.toml: "+r.Machine)
 	}
+	for _, u := range cfg.Unknown { // read past, as fleet check says of them
+		r.Warnings = append(r.Warnings, fmt.Sprintf("machine.toml:%d: %s", u.Line, u.Msg))
+	}
 	hostfacts.SSHInto(ctx, cfg.Launcher.SSH, SSHProbe, SSHNeeds, &r.SSH, &r.Unread)
 	on := cfg.Guards.AccountGuard()
 	r.Guard.Account = map[bool]string{true: "on", false: "off"}[on]
