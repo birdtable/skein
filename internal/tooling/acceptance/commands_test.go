@@ -131,7 +131,7 @@ func TestInitWritesOnlyWithApply(t *testing.T) {
 	before, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
 	r = clitest.RunIn(t, dir, nil, "fleet", "init", "--apply", "--name", "other")
 	after, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	if r.Code != 1 || string(before) != string(after) || !strings.Contains(r.Out(), "is there already") {
+	if r.Code != ending.Code(ending.Usage) || string(before) != string(after) || !strings.Contains(r.Out(), "is there already") {
 		t.Errorf("a second init: exit %d, changed %v:\n%s", r.Code, string(before) != string(after), r.Out())
 	}
 }

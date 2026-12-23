@@ -223,8 +223,9 @@ func blindEnd() int {
 // doctorLine is where a person looks when claude can't be read.
 var doctorLine = names.Expand(names.Tool+" {doctor}") + " checks claude"
 
-// Plan prints the plan and changes nothing: failed only when what runs could
-// not be read, so nothing is known to start.
+// Plan prints the plan, ends on what it left undone, as every dry run does,
+// and changes nothing: failed only when what runs could not be read, so
+// nothing is known to start.
 func Plan(d paths.Dirs, o PlanOptions) int {
 	fl, code := openFleet(d, o.File)
 	if fl == nil {
@@ -244,5 +245,5 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	if p.Blind() {
 		return blindEnd()
 	}
-	return 0
+	return dryRan("nothing started")
 }

@@ -181,6 +181,21 @@ b = { kind = "builder", repo = "me/acme" }
 	}
 }
 
+// The plan of a fleet, which skein fleet start --dry-run prints, ends on what
+// it left undone, as every dry run does, and starts nothing.
+//
+// What it costs when this fails: a person who previewed a start is left on a
+// warning, not told that nothing ran, and the README shows a line skein does
+// not print.
+func TestAFleetsPlanEndsOnWhatItLeftUndone(t *testing.T) {
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	dryRun(t, true)
+	out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 0 || !strings.HasSuffix(strings.TrimSpace(out), "done       dry run, nothing started") || len(p.starts()) != 0 {
+		t.Errorf("the plan: exit %d, %d started, want it to end on what it left undone:\n%s", code, len(p.starts()), out)
+	}
+}
+
 // The memory guard and the machine cap through the commands: machine.toml's
 // [memory] floor holds a start with the reading named, and its cap counts
 // another project's sessions.

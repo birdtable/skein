@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: `skein fleet start --dry-run` ends on `dry run, nothing started`, as every other dry run does. It stopped after the plan's last warning or note. With `--json` the line is on stderr, and stdout is the one object it was.
+time: 2026-12-23T09:35:00.000000Z
