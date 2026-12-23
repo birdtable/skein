@@ -67,13 +67,15 @@ func (c Client) Pending(ctx context.Context, fleet string, kept bool, wait time.
 	return m, true, contract(m.Contract)
 }
 
-// Landed says what the worker did so far with its Command id.
+// Landed says what the worker did so far with its Command id, as an act of
+// ctx's step: a step that was left says no more on the way, and Done, which
+// it owes, tells it all.
 func (c Client) Landed(ctx context.Context, id string, so []spec.EngineAction) error {
 	body, err := json.Marshal(spec.EngineLanded{Contract: spec.DoorVersion, ID: id, Actions: so})
 	if err != nil {
 		return err
 	}
-	return c.told(ctx, spec.EngineLandedPath, body)
+	return step.Act(ctx, func(ctx context.Context) error { return c.told(ctx, spec.EngineLandedPath, body) })
 }
 
 // Done says what the worker did with its Command, a.ID.
