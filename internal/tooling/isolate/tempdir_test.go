@@ -18,7 +18,8 @@ import (
 // a path through a link with one past it, and goes red on the Mac's proof
 // while every seat, whose TMPDIR is under no link, sees it green.
 func TestTempDirIsTheFolderPastTheLinkTMPDIRSitsUnder(t *testing.T) {
-	base, err := filepath.EvalSymlinks(t.TempDir())
+	raw := t.TempDir()
+	base, err := filepath.EvalSymlinks(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,9 +34,9 @@ func TestTempDirIsTheFolderPastTheLinkTMPDIRSitsUnder(t *testing.T) {
 		// Set before this subtest's first temp folder. Which variables name the
 		// temp folder differs by system, so each one holding it now moves, and
 		// TMPDIR too, which Unix reads and need not have set.
-		was := os.TempDir()
+		was := filepath.Dir(filepath.Dir(raw)) // the temp folder raw is in
 		for _, kv := range os.Environ() {
-			if name, v, _ := strings.Cut(kv, "="); name != "" && v == was {
+			if name, v, _ := strings.Cut(kv, "="); name != "" && filepath.Clean(v) == was {
 				t.Setenv(name, link)
 			}
 		}
