@@ -148,12 +148,9 @@ internal/tooling/hookbench/main.go env-HOME 1 - go-testkit gives a child an envi
 internal/tooling/hookbench/main.go env-XDG 2 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/isolate/home.go env-HOME 1 - stays: the one place a test's home is set, for every system
 internal/tooling/isolate/home.go env-USERPROFILE 1 - stays: the one place a test's home is set, for every system
-internal/tooling/isolate/program.go import-syscall 1 - go-testkit's WriteProgram takes its place
 internal/tooling/readtest/readtest.go env-XDG 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/readtest/readtest.go name-launchd 1 - the made-up process takes a name of no system's
 internal/tooling/standin/claude.go env-HOME 1 - stays: the stand-in reads its folders as the program does
 internal/tooling/standin/codex.go env-HOME 1 - stays: the stand-in reads its folders as the program does
-internal/tooling/standin/hatch.go import-signal 1 - go-proc's proc.StopContext takes its place
 internal/tooling/standin/orca.go path-bin 1 - stays: the stand-in prints or runs what the program does
 internal/tooling/standin/standin.go prog-launchctl 1 - stays: the stand-in is that program
 internal/tooling/standin/standin.go prog-systemctl 1 - stays: the stand-in is that program

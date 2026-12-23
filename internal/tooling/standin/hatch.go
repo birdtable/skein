@@ -1,12 +1,14 @@
 package standin
 
 import (
+	"context"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/go-proc/proc"
 )
 
 // hatchRefuses are the git variables the hatch stand-in refuses to run under:
@@ -66,10 +68,11 @@ func hatchEnds(s sys, variable, when, words string) (int, bool) {
 	return code, true
 }
 
-// hatchWaitsOnAChild is a hatch that an interrupt does not end, with a child
+// hatchWaitsOnAChild is a hatch that no stop signal ends, with a child
 // of its own: what a stop must end whole.
 func hatchWaitsOnAChild(s sys, pidFile string) (int, bool) {
-	signal.Ignore(os.Interrupt)
+	_, stop := proc.StopContext(context.Background()) // a stop signal ends the context, which nobody reads, and not this process
+	defer stop()
 	self, err := os.Executable()
 	if err != nil {
 		return failed(s, err)
