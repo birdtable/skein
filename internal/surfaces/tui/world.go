@@ -5,8 +5,10 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
@@ -262,25 +264,10 @@ func (w World) running(f Fleet) string {
 	case !f.Read:
 		return wordUnread
 	}
-	s := strconv.Itoa(f.Running) + " running"
+	s := contract.Count{Running: f.Running, Queued: f.Queued, Off: f.Off, Down: f.Down, Unread: f.Unread, NeedsYou: f.NeedsYou}.Line()
 	if w.Engine == EngineDown && f.Running > 0 {
-		s = strconv.Itoa(f.Running) + " open, tool calls refused"
-	}
-	switch {
-	case f.Running == 0 && f.NeedsYou == 0 && f.Unread == 0:
-		s = "nothing running"
-	case f.NeedsYou == 1:
-		s += " (1 needs you)"
-	case f.NeedsYou > 1:
-		s += " (" + strconv.Itoa(f.NeedsYou) + " need you)"
-	}
-	for _, part := range []struct {
-		n    int
-		word string
-	}{{f.Queued, wordQueued}, {f.Off, wordOff}, {f.Down, wordDown}, {f.Unread, wordUnread}} {
-		if part.n > 0 {
-			s += " · " + strconv.Itoa(part.n) + " " + part.word
-		}
+		n := strconv.Itoa(f.Running)
+		s = n + " open, tool calls refused" + strings.TrimPrefix(s, n+" running")
 	}
 	return s
 }

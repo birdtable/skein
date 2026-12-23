@@ -83,3 +83,21 @@ func TestTallyIsTheCountLine(t *testing.T) {
 		t.Errorf("with the Engine up, %d need you, want 3", n)
 	}
 }
+
+// A count line says every group that has an agent and leaves out the rest.
+//
+// What it costs when this fails: a queued or crashed agent shows nowhere.
+func TestCountLine(t *testing.T) {
+	t.Parallel()
+	for want, c := range map[string]Count{
+		"6 running (2 need you) · 10 queued · 11 off · 1 down": {Running: 6, NeedsYou: 2, Queued: 10, Off: 11, Down: 1},
+		"nothing running":                    {},
+		"nothing running · 2 off":            {Off: 2},
+		"0 running (1 needs you) · 1 queued": {NeedsYou: 1, Queued: 1},
+		"0 running · 3 unread":               {Unread: 3},
+	} {
+		if got := c.Line(); got != want {
+			t.Errorf("%+v says %q, not %q", c, got, want)
+		}
+	}
+}

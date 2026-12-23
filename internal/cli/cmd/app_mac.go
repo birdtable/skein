@@ -52,6 +52,7 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 			return r
 		}
 		readAtLogin(ctx, &got)
+		countFleets(ctx, s.d, &got)
 		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, now)
 	case tui.EngineNeverRan, tui.EngineDown:
 		// what needs it, and so whether that is a fault, the app says
@@ -76,8 +77,8 @@ func clockWords(at, now time.Time) string {
 	return at.Format("2 Jan 15:04")
 }
 
-// enginePage is what Engine opens: how it started and what keeps it up, the
-// fleets it keeps, when it was last down, whether it starts at login, off
+// enginePage is what Engine opens: how it started and what keeps it up, each
+// fleet's count line, when it was last down, whether it starts at login, off
 // being no fault, the row that stops it, and the jobs it does for itself, which take no job slot. A
 // row it gave no answer for is left out.
 func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
@@ -97,14 +98,10 @@ func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
 	case run.NeededBy != "":
 		row("Stays up because", run.NeededBy)
 	}
-	var kept []string
+	label := "Fleets"
 	for _, f := range got.Fleets {
-		if f.Kept {
-			kept = append(kept, f.Name)
-		}
-	}
-	if len(kept) > 0 {
-		row("Fleets", strings.Join(kept, ", "))
+		row(label, f.Name+"  "+f.Says())
+		label = ""
 	}
 	if g := run.Gap; g != nil {
 		row("Last down", clockWords(g.From, now)+"–"+clockWords(g.To, now)+", "+agoWords(g.To.Sub(g.From)))
@@ -440,7 +437,7 @@ func modeLines(fleets []modeFleet) []tui.MacLine {
 			lines = append(lines, tui.MacLine{Text: f.name + "   unread: " + f.unread, Dim: true})
 		}
 	}
-	return append(lines, tui.MacLine{Text: "permission_mode in a fleet's files sets it. An agent's next start takes it.", Dim: true})
+	return append(lines, tui.MacLine{Text: "Whether agents ask before they act. Set permission_mode in the fleet's files; an agent's next start takes it.", Dim: true})
 }
 
 // floorRow is who puts the policy floor in place, and its page: what it holds
@@ -484,7 +481,11 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 func (s *appSource) policyRows() []tui.MacRow {
 	ps, err := s.projects()
 	if err != nil {
-		return []tui.MacRow{{Name: "Policy floor", Unread: cause(err)}, {Name: "Permissions", Unread: cause(err)}}
+		why := cause(err)
+		if errors.Is(err, spec.ErrEngineDown) {
+			why = engineOff
+		}
+		return []tui.MacRow{{Name: "Policy floor", Unread: why}, {Name: "Permissions", Unread: why}}
 	}
 	fleets := s.modes(ps)
 	bypass := 0

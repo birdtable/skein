@@ -238,6 +238,8 @@ func (m *Model) open() tea.Cmd {
 		}
 		if on := m.macPageOn(); on != "" {
 			m.macPage, m.macTop = on, 0
+		} else if on := m.macStartsOn(); on != "" {
+			return m.startToRead(on)
 		}
 	case ScreenNewFleet:
 	}

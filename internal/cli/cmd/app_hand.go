@@ -49,6 +49,8 @@ func runSelf(ctx context.Context, args []string, within time.Duration) (stdout, 
 type appHand struct {
 	s   *appSource
 	run ranSelf
+	// open is the agents open in every fleet, for the names a stop leaves out.
+	open func(ctx context.Context) ([]tui.OpenAgent, error)
 }
 
 // handFor is the app's hand, for a person alone: in an agent's session, and
@@ -58,7 +60,7 @@ func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
 	if agent != "" || ui.Run.DryRun {
 		return nil
 	}
-	return appHand{s: s, run: run}
+	return appHand{s: s, run: run, open: s.openAgents}
 }
 
 // makerFor is what the app makes a new fleet with, for a person whose home is
@@ -109,8 +111,10 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 }
 
 // Pausable is what the Engine's stop would pause first, from that stop's own
-// dry run: the parks it lists, or why it would make none.
-func (h appHand) Pausable(ctx context.Context) tui.Pausable {
+// dry run: the parks it lists, or why it would make none. Where they are fewer
+// than the open agents, those it lists no park of are read by name: a fleet
+// never handed to the Engine is none of the stop's.
+func (h appHand) Pausable(ctx context.Context, open int) tui.Pausable {
 	out, errs, code, err := h.run(ctx, []string{names.Engine, names.Stop, "--park-first"}, time.Minute)
 	if err != nil && code <= 0 {
 		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
@@ -122,13 +126,57 @@ func (h appHand) Pausable(ctx context.Context) tui.Pausable {
 		}
 		return tui.Pausable{Why: says}
 	}
-	n := 0
+	parks := map[tui.OpenAgent]bool{}
 	for l := range strings.Lines(out) {
-		if f := strings.Fields(l); len(f) > 2 && f[0] == "would" && f[1] == names.Park {
-			n++
+		if f := strings.Fields(l); len(f) > 3 && f[0] == "would" && f[1] == names.Park {
+			fleet, _, _ := strings.Cut(f[3], "'s")
+			parks[tui.OpenAgent{Name: f[2], Fleet: fleet}] = true
 		}
 	}
-	return tui.Pausable{N: n}
+	can := tui.Pausable{N: len(parks)}
+	if can.N >= open || h.open == nil {
+		return can
+	}
+	if all, err := h.open(ctx); err == nil { // unread, the count alone is said
+		can.Left = slices.DeleteFunc(all, func(a tui.OpenAgent) bool { return parks[a] })
+	}
+	return can
+}
+
+// openAgents is every agent with a session open, by its fleet, or an error
+// where one fleet's can't be read: a list with some left out reads as all.
+func (s *appSource) openAgents(ctx context.Context) ([]tui.OpenAgent, error) {
+	rd, err := s.reader()
+	if err != nil {
+		return nil, err
+	}
+	projects, err := s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	if err != nil {
+		return nil, err
+	}
+	var out []tui.OpenAgent
+	for _, p := range projects {
+		if p.Formation == nil {
+			continue
+		}
+		snap, err := rd.Snapshot(ctx, p.Name, time.Time{})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, openOf(p.Name, snap.Agents)...)
+	}
+	return out, nil
+}
+
+// openOf is fleet's declared agents that are open, as the counts take them.
+func openOf(fleet string, agents []api.Agent) []tui.OpenAgent {
+	var out []tui.OpenAgent
+	for _, a := range agents {
+		if g, _ := contract.GroupOf(contract.State(a.State)); a.Kind == "declared" && g == contract.GroupRunning {
+			out = append(out, tui.OpenAgent{Name: a.Name, Fleet: fleet})
+		}
+	}
+	return out
 }
 
 // failedWith is the last failure a command said on stderr, "" for none: what

@@ -212,6 +212,9 @@ func (m *Model) openFleet(name string) {
 func (m *Model) back() {
 	if m.screen == ScreenMac && m.macPage != "" {
 		m.macSel, m.macPage = m.macPage, ""
+		if m.engine.reads != "" && !m.engine.doing {
+			m.engine = engineStart{} // said once
+		}
 		return
 	}
 	m.sawRun()

@@ -25,6 +25,9 @@ const helperEnv = "SKEIN_TUI_PTY_HELPER"
 // kill -INT from outside does, for TestPtyLeavesTheTerminalAsFound.
 const signalEnv = "SKEIN_TUI_PTY_SIGNAL"
 
+// noSignal is what that child prints where the system cannot send it one.
+const noSignal = "SKEIN-NOSIGNAL"
+
 // bindings are the agents' bindings the tests' program keeps, a fleet's
 // table each state folder.
 //
@@ -41,7 +44,10 @@ func TestMain(m *testing.M) {
 			// outside would, and a timer leaves the app's loop free
 			time.AfterFunc(3*time.Second, func() {
 				if err := standin.Note(os.Getpid()).Signal(os.Interrupt); err != nil {
-					panic(err) // no interrupt was sent, so the test would wait for nothing
+					// no interrupt was sent, so the test would wait for nothing: it
+					// reads this and skips the case
+					os.Stdout.WriteString(noSignal + " " + err.Error() + "\n") //nolint:forbidigo // cli.errors.3: the pty child, whose standard output the test reads
+					os.Exit(3)
 				}
 			})
 		}

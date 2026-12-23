@@ -27,12 +27,14 @@ const (
 
 // A Member is one of a fleet's declared agents as the Start screen reads it:
 // who it reports to ("" at the top), where it stands, whether only a start or
-// a note starts it, and its newest call read, nil where none was.
+// a note starts it, its newest call read and when skein last started it, each
+// nil where none was read.
 type Member struct {
 	Name, Lead string
 	Status     Status
 	OnDemand   bool
 	Last       *time.Time
+	Started    *time.Time
 }
 
 // A Roster is one fleet's agents and its cap, read when the Start screen opens.
@@ -228,22 +230,26 @@ func matching(cs []candidate, filter string) []candidate {
 }
 
 // defaultPick is the row the Start screen opens on: the agent that went down
-// most lately, else the one whose newest call is the latest, else the first.
+// with the newest call, else the one last started, else the first.
 func defaultPick(cs []candidate) int {
 	pick, down := 0, false
 	var at time.Time
 	for i, c := range cs {
 		isDown := c.Status == StatusDown
+		when := c.Started
+		if isDown {
+			when = c.Last
+		}
 		switch {
 		case down && !isDown:
 			continue
 		case isDown && !down:
 			pick, down, at = i, true, time.Time{}
-			if c.Last != nil {
-				at = *c.Last
+			if when != nil {
+				at = *when
 			}
-		case c.Last != nil && c.Last.After(at):
-			pick, at = i, *c.Last
+		case when != nil && when.After(at):
+			pick, at = i, *when
 		}
 	}
 	return pick
