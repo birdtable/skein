@@ -51,20 +51,43 @@ func upIn(ctx context.Context, o PlanOptions) int {
 		}
 		defer fl.round(ctx)()
 	}
-	p, code := upPlan(ctx, fl)
+	code, moved := upOnce(ctx, fl, o, false)
+	if moved {
+		// the round of a fleet the Engine owns starts who waits, so a start
+		// typed beside it plans what that round is already doing
+		con.Info("%s", con.Note("the fleet moved since this plan, so nothing of it was applied; planned once more:"))
+		code, _ = upOnce(ctx, fl, o, true)
+	}
+	return code
+}
+
+// upOnce is one plan of up's, and its apply. moved is whether the Engine's
+// worker found the fleet moved from it, so nothing was applied and nothing is
+// said. again is the plan after that one: read live, since the world the
+// first was planned from is what the fleet moved from, and refused where the
+// fleet moved once more. It lifts no stop, as the worker's plan does not
+// (Handed): up lifted those there were, so one made in between holds.
+func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int, moved bool) {
+	planned := upPlan
+	if again {
+		planned, fl.Handed = planFor, true
+	}
+	p, code := planned(ctx, fl)
 	if code != 0 {
-		return code
+		return code, false
 	}
 	if con.DryRun() {
 		toldPlan(p)
 	}
-	end = runcost.Trace("step up moves")
+	end := runcost.Trace("step up moves")
 	moves := fl.moves(ctx)
 	end()
 	printPlan(p)
-	fl.sayAfter(ctx)
+	if !again {
+		fl.sayAfter(ctx)
+	}
 	if err := pluginFor(fl, p); err != nil {
-		return ui.Die("could not write skein's plugin: %v", err)
+		return ui.Die("could not write skein's plugin: %v", err), false
 	}
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
@@ -72,22 +95,29 @@ func upIn(ctx context.Context, o PlanOptions) int {
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 		}
 		code := blindEnd()
-		return cmp.Or(ownFleet(ctx, fl), code)
+		return cmp.Or(ownFleet(ctx, fl), code), false
 	}
 	if con.DryRun() {
-		return dryRan("nothing started")
+		return dryRan("nothing started"), false
 	}
-	code = handOrApply(ctx, fl, names.VerbUp, upArgs(o), withMoves(p, moves), func() int {
+	c := spec.EngineCommand{Command: names.VerbUp, Args: upArgs(o), Caller: agentEnv()}
+	code, from := handPlan(ctx, fl, c, withMoves(p, moves), func() int {
 		// The idle agents' old workspaces go first, so a start makes the new one.
 		for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
 			con.Info("%s", con.Attn(why))
 		}
 		return applyPlan(ctx, fl, p, nil)
 	})
-	if untaken(code) {
-		return code
+	switch {
+	case from != nil && !again:
+		return 0, true
+	case from != nil:
+		code = endedAs(*from)
 	}
-	return cmp.Or(ownFleet(ctx, fl), code)
+	if untaken(code) {
+		return code, false
+	}
+	return cmp.Or(ownFleet(ctx, fl), code), false
 }
 
 // upPlan is up's plan. One the Engine's worker will apply is planned from

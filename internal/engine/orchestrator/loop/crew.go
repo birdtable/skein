@@ -56,7 +56,8 @@ type Crew struct {
 	// the crew read the phase, so a releasing crew's first read is fresh.
 	Releases, PhaseRead bool
 	// Handed is another's up applied here, by the Engine's worker: it lifts
-	// no hold, so a stop made since the hand-off stands.
+	// no hold, so a stop made since the hand-off stands. An up that plans
+	// once more, since the fleet moved, sets it for that plan.
 	Handed bool
 	// Taken is, by agent, how far into its inbox the notes its start
 	// carries go, taken once the launch succeeds.
