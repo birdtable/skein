@@ -192,6 +192,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
 		Abandon: endNow,
+		Log:     errw,
 		Folder:  door.Dir(sockets),
 		Record: func(addr string) error {
 			if err := door.Record(d.State, addr); err != nil {
@@ -233,7 +234,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Compact:        compactRule(d),
 		Compacted:      ledger.CompactedLine,
 		IdleClose:      idleClose,
-		Weigh:          func(fleet string) error { return prune.Weigh(d, fleet, time.Now()) },
+		Weigh:          func(ctx context.Context, fleet string) error { return prune.Weigh(ctx, d, fleet, time.Now()) },
 		Notes:          inbox.Bodies{Dirs: d},
 		Registered: func(fleet string) (bool, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine
 			_, ok, err := registry.Lookup(d, fleet)

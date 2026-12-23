@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"sync"
 	"time"
@@ -81,7 +82,7 @@ type Config struct {
 	IdleClose time.Duration
 	// Weigh, when not nil, weighs an owned fleet's agents' scratch and tmp
 	// and keeps it for status (weigh.go); nil weighs nothing.
-	Weigh func(fleet string) error
+	Weigh func(ctx context.Context, fleet string) error
 	Notes spec.NoteBodies
 	// JobHistoryKeep, when not nil, is how long skein job's runs are kept,
 	// read at each run written, so a change takes no restart; nil keeps
@@ -199,14 +200,20 @@ type Config struct {
 	// closeLimit when zero, and Abandon, when not nil, ends the process
 	// where they have not returned by then (endlimit.go).
 	CloseLimit time.Duration
-	Abandon    func()
+	// EndLimit is how long the whole end has, spec.EngineEndLimit when zero.
+	// Past it Abandon ends the process, every goroutine's stack in Log
+	// first (endwhole.go).
+	EndLimit time.Duration
+	Log      io.Writer
+	Abandon  func()
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
 // fleet c.List names, opens the door in c.Folder, runs a worker for each
 // fleet owned, and answers on the door until ctx ends; then
 // it ends every worker, closes the door, each owned fleet's
-// database and the machine's, and lets the lock go. It returns nil after a
+// database and the machine's, and lets the lock go, all within c.EndLimit
+// (endwhole.go). It returns nil after a
 // clean stop, ErrRunning when another engine holds the lock, before
 // anything opens, and the refusal when the workers can't run,
 // the machine's database or the list can't be read, or the door could not
@@ -234,6 +241,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	ctx, end := context.WithCancelCause(ctx)
 	defer end(nil) // after its stop is recorded, which reads the cause
+	left, told, over := &awaited{}, make(chan error, 1), make(chan struct{})
+	defer close(over) // once all that follows has ended
+	go left.limited(ctx, c, told, over)
 	fl := NewFleets(now)
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
@@ -247,14 +257,19 @@ func Run(ctx context.Context, c Config) (err error) {
 	reached := make(chan struct{})
 	go leaveHeld(ctx, c, fl, closeDatabases, reached)
 	defer func() {
+		defer left.begins("the databases' close")()
 		close(reached) // endCloses has its own limit
 		err = errors.Join(err, endCloses(c, fl, closeDatabases))
 	}()
 	if c.HandRows != nil {
 		c.HandRows(fl.Ledger)
 	}
-	seen, stopped := fl.recordsRun(ctx, c, now)
-	defer func() { stopped(err) }() // before the databases close
+	seen, stopped, leaves := fl.recordsRun(ctx, c, now)
+	left.leavesBy(leaves)
+	defer func() { // before the databases close
+		defer left.begins("the record of its stop")()
+		stopped(err)
+	}()
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
@@ -262,7 +277,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)
-	defer func() { endClock(); <-clocked }() // before the databases close
+	defer func() { // before the databases close
+		defer left.begins("the clock")()
+		endClock()
+		<-clocked
+	}()
 	var opts []door.Option
 	if c.Lock != "" { // held since Run began, so a killed engine's socket is this one's to replace
 		opts = append(opts, door.Alone())
@@ -283,54 +302,34 @@ func Run(ctx context.Context, c Config) (err error) {
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
 	fl.tellsKept(d.Kept)
-	ended := runWorkers(wctx, c, fl, d.Ended)
-	scheduled := make(chan struct{})
-	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
-	swept := make(chan struct{})
-	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
-	probed := make(chan struct{})
-	go func() { defer close(probed); fl.probing(wctx, c, now) }() // probe.go
-	measured := make(chan struct{})
-	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
-	idled := make(chan struct{})
-	go func() { defer close(idled); fl.idling(wctx, c, now) }() // idle.go
-	weighed := make(chan struct{})
-	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
-	taken := make(chan struct{})
-	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	ended := make(chan error, 1)
+	left.beside("the fleets' loops", func() { ended <- <-runWorkers(wctx, c, fl, d.Ended) })
+	left.beside("the scheduled backup", func() { fl.scheduled(wctx, c, now) })
+	left.beside("the sweep of old rows", func() { fl.sweeping(wctx, c, now) })                // sweep.go
+	left.beside("the probes", func() { fl.probing(wctx, c, now) })                            // probe.go
+	left.beside("the reading of the databases' sizes", func() { fl.measuring(wctx, c, now) }) // sizes.go
+	left.beside("the close of unused databases", func() { fl.idling(wctx, c, now) })          // idle.go
+	left.beside("the weighing of the agents' folders", func() { fl.weighing(wctx, c) })       // weigh.go
+	left.beside("the take-in of unsent events", func() { fl.takeIn(wctx, c) })                // unsent.go
 	if c.Workers.Loop != nil {
 		fl.lastRound = c.LastRound
 	}
-	told := make(chan struct{})
-	go func() { defer close(told); fl.tellingOnce(wctx, c, now) }() // toldonce.go
-	rested := make(chan struct{})
-	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
-	exited := make(chan struct{})
-	go func() { defer close(exited); fl.watchExits(wctx, c, now) }() // exits.go
-	ported := make(chan struct{})
-	go func() {
-		defer close(ported)
-		serveHooks(wctx, fl)
-	}()
+	left.beside("the notices told once", func() { fl.tellingOnce(wctx, c, now) })                            // toldonce.go
+	left.beside("the check of what needs the engine", func() { fl.restsWhenUnneeded(wctx, c, now, d, end) }) // rest.go
+	left.beside("the watch on processes' ends", func() { fl.watchExits(wctx, c, now) })                      // exits.go
+	left.beside("the hooks' port", func() { serveHooks(wctx, fl) })
 	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	// a person's stop ends the run as a signal does, its workers with it: the
 	// door would wait out each worker's open call before they were told
 	d.Taken(func() { end(errStopTaken) })
 	d.Own(c.OwnCall)
+	closed := left.begins("the door")
 	err = d.Serve(ctx)
+	told <- err
+	closed()
 	fl.stream.stop()
 	endWorkers()
-	<-scheduled
-	<-swept
-	<-probed
-	<-measured
-	<-weighed
-	<-idled
-	<-taken
-	<-told
-	<-rested
-	<-exited
-	<-ported
+	left.wait()
 	return errors.Join(err, <-ended)
 }
 

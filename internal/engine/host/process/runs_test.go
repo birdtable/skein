@@ -39,7 +39,7 @@ func TestAStartAndItsStopAreKept(t *testing.T) {
 			f.machine = kept
 			ctx, end := context.WithCancelCause(t.Context())
 			defer end(nil)
-			seen, stopped := f.recordsRun(ctx, Config{Machine: "box"}, func() time.Time { return now })
+			seen, stopped, _ := f.recordsRun(ctx, Config{Machine: "box"}, func() time.Time { return now })
 			want := spec.EngineRun{Machine: "box", StartedAt: at, StartedBy: spec.EngineStartedByHand, LastSeenAt: at}
 			one := func() {
 				t.Helper()

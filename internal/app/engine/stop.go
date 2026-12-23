@@ -14,6 +14,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// ErrStillEnding is an Engine that took the stop, answers no more and holds
+// its lock past the wait: no new one can start until its process is gone.
+var ErrStillEnding = errors.New("the Engine is still ending")
+
 // Stop hands a running Engine the machine's stop Command for the fleets the
 // person was shown, and waits up to wait for it to say what it did and then
 // for its socket to take no more calls and its process to give up the lock
@@ -61,9 +65,9 @@ func Stop(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, s
 		switch {
 		case time.Since(began) <= most:
 		case down && len(s.Ending) > 0:
-			return a, fmt.Errorf("the Engine took the stop and is still ending %s after %s: process %d holds its lock %s", WorkersOf(s.Ending), most, h.By, path)
+			return a, fmt.Errorf("%w: it took the stop and is still ending %s after %s: process %d holds its lock %s", ErrStillEnding, WorkersOf(s.Ending), most, h.By, path)
 		case down:
-			return a, fmt.Errorf("process %d still holds the Engine's lock %s, %s after the Engine took the stop", h.By, path, most)
+			return a, fmt.Errorf("%w: process %d still holds its lock %s, %s after it took the stop", ErrStillEnding, h.By, path, most)
 		default:
 			return a, fmt.Errorf("the Engine still answers %s after it took the stop", most)
 		}
