@@ -337,14 +337,14 @@ tasks:
     cmds: ['{{.G}} judge fmt secrets names merge-subjects']
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, os-words, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build]
     cmds:
       - '{{if .PROVEN}}echo {{shellQuote (print "pre-push: " .PROVEN "; the check is skipped")}}{{end}}'
       - {task: summary, vars: {TIER: pre-push, WALL: '{{if not .FULL}}{{.BUDGETS}}{{end}}'}}
   tier-verify:
     desc: The verify tier's members, then their summary
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, os-words, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls]
     cmds: [{task: summary, vars: {TIER: verify}}]
   tier-release:
@@ -352,7 +352,7 @@ tasks:
     preconditions:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, os-words, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls, fuzz, secrets-history,
            smoke-install, licences]
     cmds: [{task: summary, vars: {TIER: release}}]
@@ -541,6 +541,20 @@ tasks:
           CMD: >-
             {{if not .FULL}}[ -n "$(git diff -U0 --no-renames {{.BASE}}...HEAD -- '*.go' gate/exemptions.yaml go.mod go.sum | {{.GATE}} osreach)" ] || { echo "os-files: no Go file added or removed, no build constraint changed"; exit 0; };{{end}}
             {{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows
+  os-words:
+    desc: No Go file names what a system alone knows, a folder, a program, a variable or a name of its own, past its row in gate/os-list.txt or its test file's count, and both only fall (arch.ports.24)
+    # The lists are held to the ones at the fork point; a fork point from before them holds none.
+    vars:
+      FORK: {sh: 'git merge-base {{.BASE}} HEAD'}
+    cmds:
+      - task: member
+        vars:
+          ID: os-words
+          CMD: >-
+            d={{.OUT}}/os-words-base; rm -rf "$d"; mkdir -p "$d/gate";
+            l=$(git ls-tree --name-only {{.FORK}} gate/os-words.txt gate/os-list.txt gate/os-list-tests.txt) || exit 1;
+            for f in $l; do git show {{.FORK}}:"$f" > "$d/$f" || exit 1; done;
+            git ls-files '*.go' | {{.GATE}} oswords "$d"
   budget-rise:
     desc: A limit in gate/budgets.yaml that rose carries its reason in the change file
     vars:

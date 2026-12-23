@@ -33,6 +33,7 @@ members:
   - {id: new-tests, tier: pre-push, kind: tests, run: new-tests, cost: 10, os: [darwin, linux, windows], net: false, compiles: true}
   - {id: tempdirs, tier: pre-push, kind: scan, run: tempdirs, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: os-files, tier: pre-push, kind: scan, run: os-files, cost: 3, os: [darwin, linux, windows], net: false, compiles: true}
+  - {id: os-words, tier: pre-push, kind: scan, run: os-words, cost: 2, os: [darwin, linux, windows], net: false}
   - {id: secrets, tier: pre-push, kind: scan, run: secrets, cost: 10, os: [darwin, linux, windows], net: false}
   - {id: lint, tier: pre-push, kind: lint, run: lint, cost: 30, weight: 2, os: [darwin, linux, windows], net: false, proof: go, compiles: true}
   - {id: tests, tier: pre-push, kind: tests, run: tests, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}

@@ -80,7 +80,7 @@ func TestALightPushLeavesOnlyTheCompilersToHostedCI(t *testing.T) {
 		t.Errorf("a light push leaves %v to hosted CI (unread %q), want %v", w.hosted, w.unread, want)
 	}
 	want := []string{"markers", "fmt", "secrets-staged", "armed", "names", "merge-subjects", "register-placeholder", "golden-ticket", "budget-rise",
-		"tempdirs", "secrets", "actionlint"}
+		"tempdirs", "os-words", "secrets", "actionlint"}
 	if got := lightMembers(ms, w); !slices.Equal(got, want) {
 		t.Errorf("a light push runs %v, want %v", got, want)
 	}

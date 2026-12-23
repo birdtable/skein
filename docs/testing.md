@@ -230,6 +230,39 @@ A test that means to run under a link, like a folder guard's, keeps its bare cal
 says `link`. What the scan can't see: a path from the HOME and state folders `testkit.Main` sets,
 and a literal `"/tmp"`.
 
+## What a system alone knows
+
+A system's own folders, programs, environment variables and name belong to a platform library, in
+product code and in tests (arch.ports.24). `/etc`, `launchctl`, `LOCALAPPDATA` or `linux` written in
+skein is a fact skein has to keep right by itself, on systems the writer may not have.
+
+`gate oswords` reads every tracked Go file on every branch push. It parses each file, so a comment
+is not a hit, and a word split over a `+` is read whole, through constants too. Three files hold it:
+- `gate/os-words.txt` is the table: each word, how it matches, why it is there and what to use instead. It grows.
+- `gate/os-list.txt` has a row for each product and tooling file and word, with its count and what removes it. It only falls.
+- `gate/os-list-tests.txt` has one count for each test file, of all the words together. It only falls too.
+
+A count is exact. Above it is red, naming the line and what to use. Below it is red until you lower
+the row. Both lists are also held to the ones at the fork point, so a branch can't add a row for
+itself. These may still bring one:
+- **A new word in the table** brings the rows for what is there today.
+- **A file that moved** takes its rows along, never more than it had. The old path must be gone.
+- **A file that was split** shares its count with the new file in the same folder. The two together may not rise.
+- **A new test file** is allowed none, except for a word the table lists as waiting, today XDG's variables.
+
+Two rows of the table are for tests alone:
+- **HOME set without USERPROFILE.** Windows reads the second. `isolate.Home(t, dir)` sets both.
+- **A path compared with text written with `/`.** Turn the path over with `filepath.ToSlash` first.
+
+`filepath.Separator` is a hit only where it is compared with a fixed character, since that asks which
+system this is. Splitting, joining and trimming a path with it are fine. The check follows it one
+step into a function it is given to, and no further.
+
+In a test, take `clitest`'s environment for a run of skein, `enginetest` for one with an Engine, and
+put a path or a line that is only read under `testdata`, which the scan skips. After a merge, `git
+ls-files '*.go' | go run ./internal/tooling/gate oswords -write` counts both lists again. It leaves
+a new row for you to word.
+
 ## Adding a member
 
 1. Add its line to `gate/members.yaml`: its id, tier, kind, task, cost, systems, network, and
