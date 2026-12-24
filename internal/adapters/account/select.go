@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/account/cswap"
+	"github.com/birdtable/skein/internal/kernel/folder"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -73,7 +74,7 @@ func Discover(d paths.Dirs, r Report, extra []Extra, def spec.Home) []Home { //n
 	}
 	if r.Dir != "" {
 		profiles := filepath.Join(r.Dir, cswap.SessionsDir)
-		entries, err := os.ReadDir(profiles)
+		entries, err := folder.Entries(profiles)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:

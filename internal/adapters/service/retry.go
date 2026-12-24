@@ -40,7 +40,7 @@ func (h Host) pause(ctx context.Context, d time.Duration) error {
 func (h Host) runner(label string) gp.Runner {
 	return func(ctx context.Context, argv []string) ([]byte, int, error) {
 		out, code, err := h.Run(ctx, argv)
-		if len(argv) < 3 || argv[0] != "launchctl" || argv[1] != "bootstrap" {
+		if len(argv) < 3 || argv[0] != gp.ManagerLaunchd.Tool() || argv[1] != "bootstrap" {
 			return out, code, err
 		}
 		for _, wait := range bootstrapBackoff {
@@ -62,14 +62,14 @@ func (h Host) runner(label string) gp.Runner {
 // held says in a line what launchd holds under label in session after a
 // bootstrap that never took.
 func (h Host) held(ctx context.Context, session, label string) string {
-	_, code, err := h.Run(ctx, []string{"launchctl", "print", session + "/" + label})
+	_, code, err := h.Run(ctx, []string{gp.ManagerLaunchd.Tool(), "print", session + "/" + label})
 	switch {
 	case err != nil:
 		return fmt.Sprintf("what launchd holds under %s could not be read: %v", label, err)
 	case code == 0:
-		return fmt.Sprintf("launchd still holds %s: the old one has not gone, so nothing new was loaded; run skein engine start once it has", label)
+		return fmt.Sprintf("%s still holds %s: the old one has not gone, so nothing new was loaded; run skein engine start once it has", gp.ManagerLaunchd, label)
 	case code == 113:
-		return fmt.Sprintf("launchd holds no %s: nothing runs it; run skein engine start", label)
+		return fmt.Sprintf("%s holds no %s: nothing runs it; run skein engine start", gp.ManagerLaunchd, label)
 	}
 	return fmt.Sprintf("what launchd holds under %s could not be read: launchctl print exited %d", label, code)
 }

@@ -8,10 +8,8 @@
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
 Taskfile.yml build-exe 1 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
-internal/adapters/engineclient/asker.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/forge/github/github.go env-APPDATA 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/adapters/forge/github/github.go env-XDG 1 - go-files' appdirs gives the names of the variables that move a folder here
-internal/adapters/forge/github/shim/shim.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/git/git.go code-mode 1 - stays: a copy keeps the file's own permission
 internal/adapters/gitread/hooks.go code-separator 0 - asked of platform 24 Dec: go-gitrun to say which interpreters Git for Windows's sh finds itself; until then interpreterFound compares the separator, which the check can't see handed on twice
 internal/adapters/launcher/orca/startfile.go end-cmd 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
@@ -19,13 +17,11 @@ internal/adapters/launcher/orca/startfile.go end-exe 1 - stays: the script skein
 internal/adapters/launcher/orca/startfile.go path-bin 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go path-dev 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go prog-cmd 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
-internal/adapters/launcher/orca/tabs.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/launcher/orca/tabs.go name-wsl 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/adapters/launcher/superset/status.go path-bin 3 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - go-proc says whether a child's umask can be narrowed here
 internal/adapters/machine/screen.go prog-ioreg 1 - go-proc says whether a person is at the screen
-internal/adapters/proc/args.go end-exe 1 - go-proc's proc says which program a file name means
 internal/adapters/runtime/claude/floor.go code-drive 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go name-darwin 1 - stays: Claude Code's documented managed settings folders, one for each system
 internal/adapters/runtime/claude/floor.go name-linux 1 - stays: Claude Code's documented managed settings folders, one for each system
@@ -33,20 +29,14 @@ internal/adapters/runtime/claude/floor.go name-windows 1 - stays: Claude Code's 
 internal/adapters/runtime/claude/floor.go path-etc 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-library 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/trustwrite.go code-mode 1 - stays: asks whether it is a link
-internal/adapters/service/plist.go path-bin 1 - stays: the standard folders a unit's PATH ends with, for a system tool a short PATH leaves out
-internal/adapters/service/plist.go path-sbin 1 - stays: the standard folders a unit's PATH ends with, for a system tool a short PATH leaves out
-internal/adapters/service/plist.go path-usr 1 - stays: the standard folders a unit's PATH ends with, for a system tool a short PATH leaves out
-internal/adapters/service/retry.go name-launchd 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/retry.go prog-launchctl 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go prog-launchctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go prog-systemctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
+internal/adapters/service/plist.go path-bin 1 - asked of platform: the PATH a manager gives a unit that sets none
+internal/adapters/service/plist.go path-sbin 1 - asked of platform: the PATH a manager gives a unit that sets none
+internal/adapters/service/plist.go path-usr 1 - asked of platform: the PATH a manager gives a unit that sets none
 internal/app/doctor/ssh.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go env-HOME 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go name-systemd 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go path-home 1 - stays: words for a person about one system, or another program's own script
-internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about one system, or another program's own script
-internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script
 internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one system, or another program's own script
 internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer handed in is given
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
@@ -56,17 +46,12 @@ internal/cli/cmd/doctor_floor.go name-linux 1 - go-proc's service says what the 
 internal/cli/cmd/doctor_floor.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/launchd.go value-ManagerSystemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/launchd.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/machinesteps.go end-exe 1 - go-proc's proc says which program a file name means
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
 internal/cli/cmd/watchhost.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/domain/gate/dir/dir.go value-SystemWindows 1 - go-shell says how a .. behind a link is read in its System
-internal/domain/gate/program.go end-exe 1 - go-proc's proc says which program a file name means
-internal/domain/gate/shell.go end-exe 1 - go-proc's proc says which program a file name means
 internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/jobs/shell.go env-SHELL 2 - asked of platform 24 Dec: go-shell to give the caller's login shell
-internal/kernel/retired/deny.go end-exe 1 - go-proc's proc says which program a file name means
-internal/kernel/retired/listed.go end-exe 1 - go-proc's proc says which program a file name means
-internal/kernel/runcost/runcost.go end-exe 1 - go-proc's proc says which program a file name means
+internal/kernel/retired/deny.go end-exe 1 - asked of platform: a Windows program's name read on every system, as a guard under WSL needs, without the system's name; the gate and listed.go take it from here
 internal/kernel/spec/service.go name-launchd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/kernel/spec/service.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script

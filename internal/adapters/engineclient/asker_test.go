@@ -1,6 +1,10 @@
 package engineclient
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/birdtable/go-proc/proc"
+)
 
 // A call names the command that makes it, by its words alone: never a flag
 // or what a person typed after them, where a secret would travel.
@@ -20,7 +24,7 @@ func TestAnAskerIsNamedByItsCommandsWordsAlone(t *testing.T) {
 		{[]string{"skein", "--version"}, "skein"},
 		{[]string{"skein", "agent", "start", "builder-2", "--apply"}, "skein agent start"},
 		{[]string{"skein", "job", "heavy-test", "--", "go", "test"}, "skein job heavy-test"},
-		{[]string{"skein.exe", "fleet", "start", "-n"}, "skein fleet start"},
+		{[]string{proc.LocalFileName("skein"), "fleet", "start", "-n"}, "skein fleet start"},
 		{[]string{"skein", "agent", "builder-2"}, "skein agent"},
 		{[]string{"skein", "park", "builder-2"}, "skein park"},
 		{nil, ""},

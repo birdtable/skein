@@ -39,7 +39,7 @@
 6 internal/adapters/dirs/group_test.go
 2 internal/adapters/dirs/sockets_test.go
 5 internal/adapters/disk/disk_test.go
-2 internal/adapters/engineclient/asker_test.go
+1 internal/adapters/engineclient/asker_test.go
 1 internal/adapters/engineclient/contexts_test.go
 1 internal/adapters/engineclient/facts_test.go
 6 internal/adapters/engineclient/proven_test.go
@@ -47,7 +47,7 @@
 1 internal/adapters/export/otlp/post_test.go
 2 internal/adapters/forge/github/github_test.go
 6 internal/adapters/forge/github/run_test.go
-11 internal/adapters/forge/github/shim/shim_test.go
+2 internal/adapters/forge/github/shim/shim_test.go
 1 internal/adapters/git/accounthooks_test.go
 2 internal/adapters/git/fleetenv_test.go
 5 internal/adapters/git/git_test.go
@@ -71,7 +71,7 @@
 1 internal/adapters/identity/osuser/osuser_test.go
 2 internal/adapters/launcher/orca/orca_test.go
 6 internal/adapters/launcher/orca/startfile_test.go
-12 internal/adapters/launcher/orca/tabs_test.go
+1 internal/adapters/launcher/orca/tabs_test.go
 1 internal/adapters/launcher/ssh/contract_test.go
 4 internal/adapters/launcher/ssh/launcher_test.go
 4 internal/adapters/launcher/ssh/quote_fuzz_test.go
@@ -91,7 +91,7 @@
 5 internal/adapters/machine/screen_test.go
 29 internal/adapters/machine/trusted_test.go
 1 internal/adapters/machine/wsl_test.go
-18 internal/adapters/proc/args_test.go
+7 internal/adapters/proc/args_test.go
 3 internal/adapters/proc/detached_test.go
 4 internal/adapters/proc/engine_test.go
 4 internal/adapters/proc/self_test.go
