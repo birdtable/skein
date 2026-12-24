@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -90,20 +91,50 @@ func realTool(ctx context.Context, argv []string) ([]byte, int, error) {
 	return out, 0, err
 }
 
+// toolCalls is what the service's tool was asked and said, a call made again
+// at once with the same answer kept once: a wait asks it ten times a second.
+type toolCalls struct{ said []string }
+
+// callsKept is how many of the calls a failed test says, and callMost how
+// much of one's answer.
+const (
+	callsKept = 30
+	callMost  = 6 << 10
+)
+
+// run is realTool, its call kept.
+func (c *toolCalls) run(ctx context.Context, argv []string) ([]byte, int, error) {
+	out, code, err := realTool(ctx, argv)
+	said := strings.TrimSpace(string(out))
+	if len(said) > callMost {
+		said = said[:callMost] + "\n(cut)"
+	}
+	said = fmt.Sprintf("%s: exit %d, %v\n%s", strings.Join(argv, " "), code, err, said)
+	if len(c.said) == 0 || c.said[len(c.said)-1] != said {
+		c.said = append(c.said, said)
+	}
+	c.said = c.said[max(0, len(c.said)-callsKept):]
+	return out, code, err
+}
+
 // liveEngine is a real Engine under the computer's own login service.
 type liveEngine struct {
-	unit ownUnit
-	d    paths.Dirs
-	door spec.EngineDoor
+	unit  ownUnit
+	d     paths.Dirs
+	door  spec.EngineDoor
+	calls *toolCalls
 }
 
 // upWithin is how long an Engine a person starts or restarts has to answer:
-// far under the unit's pause, spec.ServicePause, which neither may wait out.
-// firstWithin is the login's own start, whose program the system has never
-// run and may look over first.
+// half the unit's pause, spec.ServicePause, which neither may wait out, so a
+// slow computer is not read as one that did. toolCallWaits is how long an
+// agent's tool call waits for it, and a start past that is said.
+// firstWithin is the login's own start, inside the 30 s the first restart is
+// to fall in.
 const (
-	upWithin    = 10 * time.Second
-	firstWithin = 25 * time.Second
+	upWithin      = spec.ServicePause / 2
+	toolCallWaits = 10 * time.Second
+	firstWithin   = 25 * time.Second
 )
 
 // limited is a context of t's that ends after d: the time a step is given.
@@ -116,15 +147,19 @@ func limited(t *testing.T, d time.Duration) context.Context {
 
 // up waits until the unit runs a process that is not before and its Engine
 // answers, and is that process. An Engine that is not up as limit ends, which
-// began with the step, fails t.
-func (e liveEngine) up(limit context.Context, t *testing.T, step string, before int) int {
+// began with the step at began, fails t.
+func (e liveEngine) up(limit context.Context, t *testing.T, step string, began time.Time, before int) int {
 	t.Helper()
-	began, last := time.Now(), "it was never looked at"
+	last := "it was never looked at"
 	for limit.Err() == nil {
 		job, stateErr := e.unit.State(limit, e.unit.label)
 		doorErr := e.door.Up(limit)
 		if stateErr == nil && doorErr == nil && job.PID != 0 && job.PID != before {
-			t.Logf("%s: the Engine is up as process %d, %s after the command ended", step, job.PID, time.Since(began).Round(time.Millisecond))
+			took := time.Since(began).Round(time.Millisecond)
+			t.Logf("%s: the Engine is up as process %d, %s after the step began", step, job.PID, took)
+			if took > toolCallWaits {
+				t.Logf("%s: that is past the %s a tool call waits for it", step, toolCallWaits)
+			}
 			return job.PID
 		}
 		if limit.Err() == nil { // a look the limit cut says nothing of the unit
@@ -176,6 +211,62 @@ func (e liveEngine) remove(ctx context.Context) error {
 	return nil
 }
 
+// says logs what a failed step left: the unit's file, what the service's tool
+// was asked and answered, the unit's state asked once more among it, and the
+// Engine's log, its last stop and what it wrote as it died. Each run of the
+// test costs a hosted computer ten minutes.
+func (e liveEngine) says(ctx context.Context, t *testing.T) {
+	t.Helper()
+	if file, err := e.unit.UnitFile(e.unit.label); err != nil {
+		t.Logf("the unit's file has no path: %v", err)
+	} else {
+		logFile(t, "the unit's file", file)
+	}
+	job, err := e.unit.State(ctx, e.unit.label)
+	t.Logf("the unit now: %+v (%v); the Engine's socket: %v", job, err, e.door.Up(ctx))
+	if e.unit.Ways().TellsNoName { // of such a manager State asks a few properties alone
+		if argv, err := e.toolStatus(); err != nil {
+			t.Log(err)
+		} else if _, _, err := e.calls.run(ctx, argv); err != nil {
+			t.Logf("the unit's status could not be read: %v", err)
+		}
+	}
+	t.Logf("the login service's tool, its last %d calls, the newest last:\n%s", len(e.calls.said), strings.Join(e.calls.said, "\n--\n"))
+
+	left := engineclient.TracesAt(e.d.State)
+	lines, err := left.LogTail(200)
+	t.Logf("the Engine's log (%v):\n%s", err, strings.Join(lines, "\n"))
+	stop, ran, err := left.LastStop()
+	t.Logf("the Engine's last stop: %+v, one was kept: %t (%v)", stop, ran, err)
+	logFile(t, "what the Engine wrote beside its log", filepath.Join(left.Dir, spec.EnginePanicFile))
+}
+
+// toolStatus is the call that has the tool tell a person of the unit, with
+// what the service logged of it, where State asks for less than that.
+func (e liveEngine) toolStatus() ([]string, error) {
+	if len(e.calls.said) == 0 {
+		return nil, errors.New("the login service's tool was never asked")
+	}
+	tool, _, _ := strings.Cut(e.calls.said[len(e.calls.said)-1], " ")
+	return []string{tool, "--user", "status", "--no-pager", "--full", "--lines=50", e.unit.label}, nil
+}
+
+// logFile logs the file at path, called what, or why it was not read.
+func logFile(t *testing.T, what, path string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Clean(path))
+	t.Logf("%s, %s (%v):\n%s", what, path, err, b)
+}
+
+// asTyped has the commands act, as the command line has them do without
+// --dry-run: a session that nothing set is dry, and changes nothing.
+func asTyped(t *testing.T) {
+	t.Helper()
+	was := cmd.Console().DryRun()
+	cmd.Console().SetDryRun(false)
+	t.Cleanup(func() { cmd.Console().SetDryRun(was) })
+}
+
 // folders is skein's folders as the environment has them now.
 func folders(t *testing.T) paths.Dirs {
 	t.Helper()
@@ -190,7 +281,7 @@ func folders(t *testing.T) paths.Dirs {
 // computer's own login service, under a label, folders and a state of the
 // test's own. Only its unit's file is in a folder of the account's, the one
 // the service reads. The unit is dropped as t ends, failed or not.
-func newLiveEngine(t *testing.T, host service.Host) liveEngine {
+func newLiveEngine(t *testing.T, host service.Host, calls *toolCalls) liveEngine {
 	t.Helper()
 	from, err := appdirs.Sources(appdirs.XDG)
 	if err != nil {
@@ -201,10 +292,14 @@ func newLiveEngine(t *testing.T, host service.Host) liveEngine {
 	own := map[string]string{from.Config: os.Getenv(from.Config), appdirs.HomeVar: os.Getenv(appdirs.HomeVar)}
 	d := folders(t)
 	program := enginetest.Program.Install(t, isolate.TempDir(t), spec.EngineProgram)
+	// the system may look a program over before its first run: here, and not in the time a start has
+	if out, err := exec.CommandContext(t.Context(), program, "--version").CombinedOutput(); err != nil { //nolint:gosec // G204: the program this test built
+		t.Fatalf("the Engine's program does not run: %v\n%s", err, out)
+	}
 	for _, k := range []string{appdirs.HomeVar, from.Config} { // go-proc/service finds the unit folder by these
 		t.Setenv(k, theRun.person[k])
 	}
-	e := liveEngine{d: d, door: engineclient.At(d.State),
+	e := liveEngine{d: d, door: engineclient.At(d.State), calls: calls,
 		unit: ownUnit{Host: host, label: host.Label("live-" + strings.ToLower(rand.Text()[:10])), env: own}}
 	was, beside := cmd.Service, cmd.EngineBeside
 	cmd.UseService(e.unit)
@@ -218,14 +313,19 @@ func newLiveEngine(t *testing.T, host service.Host) liveEngine {
 			t.Errorf("the test's unit is not gone: %v", err)
 		}
 	})
+	t.Cleanup(func() { // before the unit is dropped
+		if t.Failed() {
+			e.says(context.WithoutCancel(t.Context()), t)
+		}
+	})
 	return e
 }
 
 // A real Engine, built from this tree, under the computer's own login service
 // and through skein's own commands: enabled and run as a login runs it, it is
 // up; restarted within 30 s of its start, and again after 30 s, each time
-// another process answers within 10 s; stopped, it stays stopped past the
-// unit's pause; started, it is up; and disabled, it does not start at login
+// another process answers in half the unit's pause; stopped, it stays stopped
+// past that pause; started, it is up; and disabled, it does not start at login
 // and goes on running, and once its unit is dropped nothing of it is left.
 // The unit has a name of the test's own, and the Engine its own folders.
 //
@@ -240,6 +340,7 @@ func newLiveEngine(t *testing.T, host service.Host) liveEngine {
 // the unit's pause and every agent's tool calls refused, or an Engine a
 // person stopped starts itself again, and each test is green.
 func TestARealLoginServiceRunsRestartsAndStopsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it sets the environment and swaps the commands' login service
+	asTyped(t)
 	host := service.New()
 	if host.Manager() == spec.ManagerNone {
 		if code := cmd.EngineEnable(t.Context(), folders(t)); code != ending.Code(ending.Refused) {
@@ -250,36 +351,37 @@ func TestARealLoginServiceRunsRestartsAndStopsTheEngine(t *testing.T) { //nolint
 	if !theRun.hunt {
 		t.Skip("it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow on a computer GitHub hosts") //nolint:forbidigo // tests.admission.5: never on a person's computer
 	}
-	host.Run = realTool
+	calls := &toolCalls{}
+	host.Run = calls.run
 	if _, err := host.State(t.Context(), host.Label("live-none")); errors.Is(err, spec.ErrNoLoginService) {
 		t.Skipf("no login service answers here: %v", err) //nolint:forbidigo // tests.admission.5: go-proc/service says none runs for this account
 	} else if err != nil {
 		t.Fatalf("whether a login service answers could not be read: %v", err)
 	}
-	e := newLiveEngine(t, host)
+	e := newLiveEngine(t, host, calls)
 	ctx := t.Context()
 
 	ran(t, "enable", cmd.EngineEnable(ctx, e.d))
 	if job, err := e.unit.State(ctx, e.unit.label); err != nil || !job.Enabled || job.PID != 0 {
 		t.Fatalf("enabled, the unit is %+v, %v: want it to start at login and not to run", job, err)
 	}
-	first, early := limited(t, firstWithin), limited(t, 30*time.Second)
+	first, early, began := limited(t, firstWithin), limited(t, 30*time.Second), time.Now()
 	if err := e.unit.Start(ctx, e.unit.label); err != nil { // as the login does: launchd loads the unit then, and not at engine enable
 		t.Fatalf("the login's start of the unit: %v", err)
 	}
-	pid := e.up(first, t, "the login's start", 0)
+	pid := e.up(first, t, "the login's start", began, 0)
 
 	if early.Err() != nil {
 		t.Fatal("the first restart comes 30s after the start or later, so it would hold nothing")
 	}
-	limit, late := limited(t, upWithin), limited(t, 35*time.Second)
+	limit, began := limited(t, upWithin), time.Now()
 	ran(t, "a restart within 30s", cmd.EngineRestart(ctx, e.d))
-	pid = e.up(limit, t, "a restart within 30s of the start", pid)
+	pid = e.up(limit, t, "a restart within 30s of the start", began, pid)
 
-	<-late.Done()
-	limit = limited(t, upWithin)
+	wait(t, 31*time.Second) // from when it is up, so a slow restart takes none of it
+	limit, began = limited(t, upWithin), time.Now()
 	ran(t, "a later restart", cmd.EngineRestart(ctx, e.d))
-	pid = e.up(limit, t, "a restart after 30s", pid)
+	pid = e.up(limit, t, "a restart after 30s", began, pid)
 
 	ran(t, "stop", cmd.EngineStop(ctx, e.d, cmd.EngineStopOptions{}))
 	looks := 0
@@ -292,9 +394,9 @@ func TestARealLoginServiceRunsRestartsAndStopsTheEngine(t *testing.T) { //nolint
 	}
 	t.Logf("stopped, it was down in each of %d looks", looks)
 
-	limit = limited(t, upWithin)
+	limit, began = limited(t, upWithin), time.Now()
 	ran(t, "start", cmd.EngineStart(ctx, e.d))
-	pid = e.up(limit, t, "a start after a stop", pid)
+	pid = e.up(limit, t, "a start after a stop", began, pid)
 
 	ran(t, "disable", cmd.EngineDisable(ctx, e.d))
 	if job, err := e.unit.State(ctx, e.unit.label); err != nil || job.Enabled || job.PID != pid {
