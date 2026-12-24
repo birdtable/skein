@@ -1247,7 +1247,7 @@ tasks:
     vars: *tools
     cmds: ['{{.HATCH}} hook arm']
   install:
-    desc: Put ./skein on PATH ($GOBIN, or ~/go/bin), replaced in one rename
+    desc: Put ./skein on PATH ($GOBIN, or ~/go/bin), replaced by rename, a running one moved aside where needed
     deps: [build]
     cmds: ['{{.GATE}} install skein{{exeExt}} {{shellQuote (default (print .HOME "/go/bin") .GOBIN)}}']
   goldens:

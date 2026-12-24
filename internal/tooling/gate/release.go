@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	filewrite "github.com/birdtable/go-files/write" // the package's tests have a write of their own
 )
 
 // The release task's reads of the tree, and the install's rename: what scripts/release and scripts/install did with find, grep, cp
@@ -150,6 +152,9 @@ func clearNone(root string, e *lines) int {
 // the old file or the new one, never neither, and never half a file: a copy
 // in place was run half-written and killed, and a remove then copy left a
 // moment with none, where every push gate refused (scripts/install).
+// Windows refuses that rename over a running program. There write.Swap moves
+// the old one aside and the new one in: still never half a file, but between
+// its two moves the name holds none.
 func install(src, dir string, o, e *lines) int {
 	name := filepath.Base(src)
 	err := os.MkdirAll(dir, 0o750) //nolint:gosec // the install folder, $GOBIN or ~/go/bin, as the Taskfile names it
@@ -178,7 +183,7 @@ func install(src, dir string, o, e *lines) int {
 		err = os.Chmod(tmp.Name(), 0o755) //nolint:gosec // a program every account on PATH runs
 	}
 	if err == nil {
-		err = os.Rename(tmp.Name(), filepath.Join(dir, name)) //nolint:gosec // into the install folder the Taskfile names
+		err = replace(tmp.Name(), filepath.Join(dir, name))
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name()) //nolint:errcheck,gosec // the temp file in the install folder; the rename's error is the one to tell
@@ -187,4 +192,23 @@ func install(src, dir string, o, e *lines) int {
 	}
 	o.f("install: %s\n", filepath.Join(dir, name))
 	return 0
+}
+
+// replace renames from over to, and where that is refused swaps them, keeping
+// the old file beside them under from's name, which no other install takes.
+// One kept by an earlier install goes once it has ended, at a later one.
+func replace(from, to string) error {
+	kept := filepath.Join(filepath.Dir(to), "."+filepath.Base(to)+".")
+	old, _ := filepath.Glob(kept + "*.old") //nolint:errcheck // the pattern is the program's name, well formed
+	for _, p := range old {
+		_ = os.Remove(p) //nolint:errcheck,gosec // our own kept files; one still running refuses, and waits
+	}
+	err := os.Rename(from, to) //nolint:gosec // into the install folder the Taskfile names
+	if err == nil {
+		return nil
+	}
+	if serr := filewrite.Swap(to, from, from+".old", filewrite.NoSync()); serr != nil {
+		return errors.Join(err, serr)
+	}
+	return nil
 }

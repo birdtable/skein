@@ -3,12 +3,16 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -404,6 +408,53 @@ func TestInstallReplacesTheBinaryInOneRename(t *testing.T) {
 	}
 	if es, _ := os.ReadDir(dir); len(es) != 1 {
 		t.Errorf("install left %d files in the folder, want the binary alone", len(es))
+	}
+}
+
+// Test: install replaces a program that is running, as a hook or the Engine keeps skein
+// running while it is installed again, and again while the first one still runs.
+//
+// What it costs when this fails: skein cannot be installed while it runs.
+func TestInstallReplacesARunningProgram(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	running := fake.Program(t, dir, "skein", fake.Sleep(time.Minute))
+	name := filepath.Base(running)
+	next := fake.Program(t, isolate.TempDir(t), "skein", fake.Sleep(time.Minute))
+	last := isolate.TempDir(t)
+	write(t, last, name, "new\n")
+	ctx, stop := context.WithCancel(t.Context())
+	var started []*exec.Cmd
+	end := func() {
+		stop()
+		for _, c := range started {
+			_ = c.Wait()
+		}
+		started = nil
+	}
+	defer end()
+	var o bytes.Buffer
+	// each program is installed over while every one before it still runs
+	for _, src := range []string{next, filepath.Join(last, name)} {
+		c := exec.CommandContext(ctx, running) //nolint:gosec // the stand-in just installed
+		c.Env = testkit.Clean(os.Environ())
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		started = append(started, c)
+		if got := install(src, dir, &lines{w: &o}, &lines{w: &o}); got != 0 {
+			t.Fatalf("install over a running program: exit %d\n%s", got, o.String())
+		}
+		if textOf(t, running) != textOf(t, src) {
+			t.Errorf("the installed binary is not %s", src)
+		}
+	}
+	end()
+	if got := install(filepath.Join(last, name), dir, &lines{w: &o}, &lines{w: &o}); got != 0 {
+		t.Fatalf("install once they ended: exit %d\n%s", got, o.String())
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "."+name+".*")); len(left) != 0 {
+		t.Errorf("install left %v once the programs it replaced had ended", left)
 	}
 }
 
