@@ -405,7 +405,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 	t.Parallel()
 	dir, env, run, ss, agents := supersetFleetIn(t)
 	// A workspace a person made with skein's tag and name is never skein's.
-	byHand := exec.Command(env["SKEIN_SUPERSET"], "workspaces", "create", "--local", "--project", "p", "--name", "tidy-builder-1", "--tag", "skein:tidy", "--checkout", "local", "--json") //nolint:gosec // the test's own fake
+	byHand := exec.CommandContext(t.Context(), env["SKEIN_SUPERSET"], "workspaces", "create", "--local", "--project", "p", "--name", "tidy-builder-1", "--tag", "skein:tidy", "--checkout", "local", "--json") //nolint:gosec // the test's own fake
 	byHand.Env = append(testkit.Clean(os.Environ()), "SKEIN_FAKE_SUPERSET_DIR="+env["SKEIN_FAKE_SUPERSET_DIR"])
 	if out, err := byHand.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
