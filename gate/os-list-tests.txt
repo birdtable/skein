@@ -381,7 +381,7 @@
 1 internal/tooling/acceptance/jobstop_test.go
 1 internal/tooling/acceptance/json_exit_test.go
 3 internal/tooling/acceptance/keptworld_test.go
-33 internal/tooling/acceptance/launchd_test.go
+32 internal/tooling/acceptance/launchd_test.go
 2 internal/tooling/acceptance/lookafter_test.go
 2 internal/tooling/acceptance/neutral_keys_test.go
 2 internal/tooling/acceptance/newer_database_test.go
