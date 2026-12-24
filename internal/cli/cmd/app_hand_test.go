@@ -382,9 +382,10 @@ func TestAFleetsStopSaysWhoStayedUpAndWhy(t *testing.T) {
 	work := workOf([]api.Agent{
 		{Name: "hub", Kind: declaredKind, State: string(states.Idle), Git: &api.Worktree{Dirty: &two}},
 		{Name: "web", Kind: declaredKind, State: string(states.Idle)},
-		{Name: "e2e", Kind: declaredKind, State: string(states.NotStarted)},
+		{Name: "e2e", Kind: declaredKind, State: string(states.Exited), Git: &api.Worktree{Unpushed: &two}},
+		{Name: "steward", Kind: declaredKind, State: string(states.Unknown)},
 	})
-	if !reflect.DeepEqual(work, []tui.Work{{Agent: "hub", Dirty: &two}, {Agent: "web"}}) {
+	if !reflect.DeepEqual(work, []tui.Work{{Agent: "hub", Dirty: &two}, {Agent: "web"}, {Agent: "e2e", Unpushed: &two, Down: true}}) {
 		t.Errorf("the work read is %+v", work)
 	}
 }

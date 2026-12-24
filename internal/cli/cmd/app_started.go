@@ -117,7 +117,7 @@ func startedWhys(s *appSource) func(fleet string, began time.Time) []ledger.Line
 	}
 }
 
-// work is what of the work of fleet's running agents is not saved, as their
+// work is what of the work of fleet's agents is not saved, as their
 // worktrees read: none where the fleet could not be read, so that each is unread.
 func (s *appSource) work(ctx context.Context, fleet string) []tui.Work {
 	rd, err := s.reader()
@@ -131,14 +131,16 @@ func (s *appSource) work(ctx context.Context, fleet string) []tui.Work {
 	return workOf(snap.Agents)
 }
 
-// workOf is that of agents, those that run alone.
+// workOf is that of agents, one that runs told from one that is down. One whose
+// state was not read is left out, as neither.
 func workOf(agents []api.Agent) []tui.Work {
 	var out []tui.Work
 	for _, a := range agents {
-		if a.Kind != declaredKind || a.Standing() != api.StandingRunning {
+		stands := a.Standing()
+		if a.Kind != declaredKind || stands == api.StandingUnread {
 			continue
 		}
-		w := tui.Work{Agent: a.Name}
+		w := tui.Work{Agent: a.Name, Down: stands != api.StandingRunning}
 		if a.Git != nil {
 			w.Dirty, w.Unpushed = a.Git.Dirty, a.Git.Unpushed
 		}

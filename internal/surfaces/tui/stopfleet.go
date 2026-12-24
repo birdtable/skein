@@ -4,6 +4,7 @@ package tui
 // down, and how it ended, with what to do about one that stayed up.
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -21,40 +22,54 @@ import (
 // What the screens say of an agent's work, in one place.
 const (
 	workSaved    = "clean, pushed"
-	workClean    = "clean" // it has nowhere to push to
+	workClean    = "clean" // whether it is pushed was not read
 	workUnknown  = "stood down"
 	allSaved     = "Everything was clean and pushed."
+	allCommitted = "Nothing was left uncommitted." // what was pushed was not read
 	downSaved    = " stood down, clean and pushed."
+	downClean    = " stood down, with nothing uncommitted."
 	keepsRunning = "It keeps running, so nothing is lost."
 )
 
-// A Work is what of a running agent's work is not saved: files changed and
-// commits not pushed, nil where that was not read, or it has nowhere to push to.
+// workEvery is how long a reading of a fleet's work stands: an agent edits and
+// commits with no change of its state.
+const workEvery = 10 * time.Second
+
+// A Work is what of an agent's work is not saved: files changed and commits not
+// pushed, nil where that was not read. Down is whether it ran no more as it was
+// read, so that nothing it did came after.
 type Work struct {
 	Agent           string
 	Dirty, Unpushed *int
+	Down            bool
 }
 
-// saved is whether w was read with nothing unsaved.
-func (w Work) saved() bool { return w.Dirty != nil && !w.unsaved() }
+// saved is whether w was read with nothing unsaved: a push that was not read is
+// none (R5).
+func (w Work) saved() bool { return w.clean() && w.Unpushed != nil }
+
+// clean is whether w was read with no file changed, and no commit known to be
+// unpushed.
+func (w Work) clean() bool { return w.Dirty != nil && !w.unsaved() }
 
 // unsaved is whether w was read with something unsaved.
 func (w Work) unsaved() bool {
 	return w.Dirty != nil && *w.Dirty > 0 || w.Unpushed != nil && *w.Unpushed > 0
 }
 
-// says is how w reads once its agent stood down.
+// says is how w reads once its agent stood down: a reading from before that says
+// nothing of how it ended.
 func (w Work) says() string {
 	switch {
-	case !w.saved():
+	case !w.Down || !w.clean():
 		return workUnknown
-	case w.Unpushed == nil:
+	case !w.saved():
 		return workClean
 	}
 	return workSaved
 }
 
-// A WorkSource reads the work of fleet's running agents. The command wires it;
+// A WorkSource reads the work of fleet's agents, those that run and those down. The command wires it;
 // a test hands one in.
 type WorkSource func(ctx context.Context, fleet string) []Work
 
@@ -65,23 +80,31 @@ func (m *Model) Saving(src WorkSource) *Model {
 	return m
 }
 
-// workRead is the work of fleet's agents as read at key, which says who ran
-// then and in what state, so that it is read again only once that changed.
+// workRead is the work of fleet's agents as last read. key says who ran as that
+// read began and in what state, and at when it did; busy is while it runs, since
+// one read ends before the next begins. seq tells its answer from one asked for
+// before another fleet was on show.
 type workRead struct {
 	fleet, key string
+	asked      bool
+	busy       bool
+	at         time.Time
+	seq        int
 	of         map[string]Work
 }
 
 type workMsg struct {
-	fleet, key string
-	work       []Work
+	fleet string
+	seq   int
+	work  []Work
 }
 
-// readWork is the command that reads the work of the agents that run in the fleet on
-// show, nil where nothing changed since it was last read.
+// readWork is the command that reads the work of the agents of the fleet on
+// show, nil where none runs and none that a stop put down is yet to be read, and
+// where the last read still stands or has not ended.
 func (m *Model) readWork() tea.Cmd {
 	f, ok := m.world.find(m.fleet)
-	if m.screen != ScreenFleet || !ok || !f.Read || f.Running == 0 || m.workSrc == nil || m.ctx == nil {
+	if m.screen != ScreenFleet || !ok || !f.Read || f.Running == 0 && !m.downUnread(f) || m.workSrc == nil || m.ctx == nil {
 		return nil
 	}
 	var states strings.Builder
@@ -89,29 +112,40 @@ func (m *Model) readWork() tea.Cmd {
 		states.WriteString(r.Agent + ":" + r.State + " ")
 	}
 	key := states.String()
-	if m.work.fleet == f.Name && m.work.key == key {
+	if m.work.fleet != f.Name {
+		m.work = workRead{fleet: f.Name, seq: m.work.seq + 1}
+	}
+	if m.work.busy || m.work.asked && m.work.key == key && m.world.At.Sub(m.work.at) < workEvery {
 		return nil
 	}
-	if m.work.fleet != f.Name {
-		m.work = workRead{fleet: f.Name}
-	}
-	m.work.key = key
-	src, parent := m.workSrc, m.ctx
+	m.work.asked, m.work.busy, m.work.key, m.work.at = true, true, key, m.world.At
+	src, parent, seq := m.workSrc, m.ctx, m.work.seq
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, readFor)
 		defer cancel()
-		return workMsg{fleet: f.Name, key: key, work: src(ctx, f.Name)}
+		return workMsg{fleet: f.Name, seq: seq, work: src(ctx, f.Name)}
 	}
 }
 
-// seeWork takes msg where its fleet is still the one read. What was read of an
-// agent that runs no more is kept.
+// downUnread is whether an agent that f's stop put down is yet to be read as it
+// was left.
+func (m *Model) downUnread(f Fleet) bool {
+	s := m.stopOn(f)
+	return s != nil && slices.ContainsFunc(s.ran, func(a string) bool { return !f.runs(a) && !m.work.of[a].Down })
+}
+
+// seeWork takes msg where it answers the read that is under way. An agent it
+// does not name is unread from then on, but one read once it was down.
 func (m *Model) seeWork(msg workMsg) {
-	if msg.fleet != m.work.fleet {
+	if msg.fleet != m.work.fleet || msg.seq != m.work.seq {
 		return
 	}
-	of := map[string]Work{}
-	maps.Copy(of, m.work.of)
+	m.work.busy = false
+	of := maps.Clone(m.work.of)
+	maps.DeleteFunc(of, func(_ string, w Work) bool { return !w.Down })
+	if of == nil {
+		of = map[string]Work{}
+	}
 	for _, w := range msg.work {
 		of[w.Agent] = w
 	}
@@ -119,15 +153,17 @@ func (m *Model) seeWork(msg workMsg) {
 }
 
 // stopSays is what a stop of f would do, as far as its agents' work was read:
-// one not read is never said to have none unsaved (R5).
+// one not read, or whose pushes were not, is never said to have none unsaved (R5).
 func (m *Model) stopSays(f Fleet) string {
 	unsaved, unread := 0, max(f.Running-len(f.Runs), 0)
 	for _, r := range f.Runs {
 		switch w, ok := m.work.of[r.Agent]; {
-		case !ok || m.work.fleet != f.Name || w.Dirty == nil:
+		case !ok || m.work.fleet != f.Name || w.Down:
 			unread++
 		case w.unsaved():
 			unsaved++
+		case !w.saved():
+			unread++
 		}
 	}
 	says := "stands " + strconv.Itoa(f.Running-unsaved) + " down"
@@ -177,6 +213,7 @@ func (m *Model) stopFleet() tea.Cmd {
 	for _, r := range f.Runs {
 		m.standsDown.ran = append(m.standsDown.ran, r.Agent)
 	}
+	maps.DeleteFunc(m.work.of, func(_ string, w Work) bool { return w.Down }) // as an earlier stop left it
 	line := names.Argv(names.Down)
 	if !f.Here { // in the fleet's own folder skein names that fleet already
 		line = append(line, "--fleet", f.Name)
@@ -245,7 +282,7 @@ func (m *Model) dropStop() {
 }
 
 // standDownRows is f's overview while it stops: each agent that ran, down once
-// it runs no more, as its work was last read.
+// it runs no more, with its work where that was read since.
 func (m *Model) standDownRows(f Fleet, s *fleetStop) []widgets.PanelRow {
 	width := 0
 	for _, a := range s.ran {
@@ -293,8 +330,8 @@ func (m *Model) stoppedRows(s *fleetStop) []widgets.PanelRow {
 		return m.says(s.told, false)
 	}
 	says := "Stopped at " + s.at.Format("15:04") + "."
-	if m.allSaved(s) {
-		says += " " + allSaved
+	if left := m.leftBy(s, allSaved, allCommitted); left != "" {
+		says += " " + left
 	}
 	rows := m.marked(markDone, says)
 	if on := m.soon.soon.AtLogin; m.soon.ok && m.soon.fleet == s.fleet && on != nil && !*on && m.world.open() == 0 && m.world.Engine == EngineUp {
@@ -303,18 +340,27 @@ func (m *Model) stoppedRows(s *fleetStop) []widgets.PanelRow {
 	return rows
 }
 
-// allSaved is whether the work of every agent that s put down was read with
-// nothing unsaved.
-func (m *Model) allSaved(s *fleetStop) bool {
-	n := 0
+// leftBy is what the work of every agent that s put down came to, read once each
+// was down: saved where all of it is, clean where no file is changed and a push
+// was not read, and "" for any other, or for one not read.
+func (m *Model) leftBy(s *fleetStop, saved, clean string) string {
+	says := ""
 	for _, a := range s.agents {
-		if a.Result == AgentDown && slices.Contains(s.ran, a.Agent) {
-			if n++; !m.work.of[a.Agent].saved() {
-				return false
+		if a.Result != AgentDown || !slices.Contains(s.ran, a.Agent) {
+			continue
+		}
+		switch m.work.of[a.Agent].says() {
+		case workUnknown:
+			return ""
+		case workClean:
+			says = clean
+		case workSaved:
+			if says == "" {
+				says = saved
 			}
 		}
 	}
-	return n > 0
+	return says
 }
 
 // keptRows is f's overview where a stop left agents running: who stood down, who
@@ -328,11 +374,8 @@ func (m *Model) keptRows(f Fleet, s *fleetStop, kept []AgentDid) []widgets.Panel
 		}
 	}
 	if down > 0 {
-		line := strconv.Itoa(down) + " stood down."
-		if m.allSaved(s) {
-			line = strconv.Itoa(down) + downSaved
-		}
-		says = append(says, m.marked(markDone, line)...)
+		left := cmp.Or(m.leftBy(s, downSaved, downClean), " stood down.")
+		says = append(says, m.marked(markDone, strconv.Itoa(down)+left)...)
 	}
 	for _, a := range kept {
 		why := a.Why
