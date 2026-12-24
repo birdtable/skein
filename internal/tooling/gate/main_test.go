@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -26,6 +27,11 @@ func TestMain(m *testing.M) {
 	if as := filepath.Base(os.Args[0]); as == "skein" || as == proc.LocalFileName("skein") {
 		_, _ = os.Stderr.WriteString(noSkein + "\n") //nolint:forbidigo // the stand-in's own stderr, before any test runs
 		os.Exit(1)
+	} else if as == proc.LocalFileName(heldTool) {
+		_, _ = os.Stdout.WriteString("up\n")    //nolint:forbidigo // the stand-in's own stdout, before any test runs
+		_, _ = io.Copy(io.Discard, os.Stdin)    // it runs until its stdin ends
+		_, _ = os.Stdout.WriteString("ended\n") //nolint:forbidigo // as above
+		os.Exit(0)
 	}
 	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	code, err := testkit.Main(tests(func() int {
@@ -41,6 +47,9 @@ func TestMain(m *testing.M) {
 	}
 	os.Exit(code)
 }
+
+// heldTool is the name under which this test binary is a tool that runs until its stdin ends.
+const heldTool = "held-tool"
 
 // noSkein is what this test binary says under the name skein, where testkit.SelfOnPath links it. The
 // Taskfile asks that name for the machine's jobs (skein job --json), and testkit only makes the link:
