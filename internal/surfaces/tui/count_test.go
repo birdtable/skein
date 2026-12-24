@@ -13,7 +13,8 @@ import (
 // stop for every fleet together. Fleets says of each fleet what runs, needs you
 // and is down, and leaves what waits and is off to its own screen. A fleet not read is counted apart,
 // and an Engine that is down is one thing that needs you, however many fleets
-// it is down for.
+// it is down for. An agent's screen is as the agreed design page draws it,
+// with no count of the fleet's.
 //
 // What it costs when this fails: a person deep in one screen no longer sees
 // that an agent went down or asks for them, or reads "nothing running" of a
@@ -36,7 +37,6 @@ func TestEveryScreenCountsItsAgents(t *testing.T) {
 		{"This computer", func(m *Model) { m.screen = ScreenMac }, "acme  2   shop  1"}, // no count, as its page: the tabs say who needs a person
 		{"the Engine's stop", func(m *Model) { m.screen = ScreenStop }, all},
 		{"the overview", func(m *Model) { m.openFleet("acme") }, acme},
-		{"an agent's screen", func(m *Model) { m.openAgentIn("acme", "hub") }, acme},
 	} {
 		m := fleetsModel(w)
 		c.open(m)

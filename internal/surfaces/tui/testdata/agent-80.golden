@@ -1,15 +1,15 @@
  :● skein  v0.5.0
   Fleets  │ [acme]  shop  +2
 ╭─ hub ──────────────────────────────────────────────────────────── needs you ─╮
-│   acme: 6 running                                                            │
+│                                                                              │
 │   hub · orchestrator · leads every team                                      │
 │   asks: “Merge drain 51 now? e2e proved it at 927b3916.”   31 min ago        │
 │                                                                              │
 │▌› Reply here …            a note; hub reads it when it next stops            │
-│   Answer in its session   Superset, in its own window                        │
+│   Answer in its session   Superset, tab hub                                  │
 │   Its log …               the last 20 lines                                  │
 │   Pause                   closes it; work and conversation kept              │
-│   Stop                    closes it once its work is saved                   │
+│   Stop                    stands it down, clean, pushed                      │
 │                                                                              │
 │   up since unread · its context 76% full · on account-4                      │
 │                                                                              │

@@ -41,3 +41,18 @@ func AttacherOf(l Launcher, h Handle) (Attacher, bool) {
 	}
 	return RoleOf[Attacher](l)
 }
+
+// A Shower is an Attacher that shows a session in a window of its own and can
+// name where in it: "workspace acme-hub, tab hub". "" where it can't.
+type Shower interface {
+	Shown(h Handle) string
+}
+
+// ShownAt is where in's own window shows h, "" for an Attacher that is no
+// Shower.
+func ShownAt(in Attacher, h Handle) string {
+	if s, ok := in.(Shower); ok {
+		return s.Shown(h)
+	}
+	return ""
+}

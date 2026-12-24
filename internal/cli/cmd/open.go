@@ -8,6 +8,7 @@ import (
 	"context"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -78,7 +79,7 @@ func Open(ctx context.Context, o OpenOptions) int {
 	why := ""
 	if CanAsk() && !ui.Run.DryRun {
 		if in := takesIn(held, t.Handle, by); in != nil {
-			code := attach(ctx, in, *t.Handle, a.Name, openLine(c))
+			code := attach(ctx, in, *t.Handle, a.Name, openLine(c), o.Took != nil)
 			if o.Took != nil {
 				*o.Took = code == 0
 			}
@@ -105,20 +106,52 @@ func takesIn(held spec.Launcher, h *spec.Handle, by string) spec.Attacher {
 }
 
 // attach takes the person at this terminal into h, agent's session, through in.
-// line is what they run by hand where that fails.
-func attach(ctx context.Context, in spec.Attacher, h spec.Handle, agent, line string) int {
-	back := in.Back(ctx, h)
-	if back != "" {
-		con.Log("%s", con.Note(agent+" runs in "+h.Launcher+". "+back+" brings you back, and leaves it running."))
+// line is what they run by hand where that fails; app is whether the app waits
+// for them.
+func attach(ctx context.Context, in spec.Attacher, h spec.Handle, agent, line string, app bool) int {
+	back, place := in.Back(ctx, h), ""
+	if back == "" {
+		place = spec.ShownAt(in, h)
+	}
+	before, after := takenIn(h.Launcher, agent, place, back, app)
+	if before != "" {
+		con.Log("%s", con.Note(before))
 	}
 	t := spec.Terminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr} //nolint:forbidigo // the person's own terminal, handed to the launcher's program whole
 	if err := in.Attach(ctx, h, t); err != nil {
 		return ending.As(ending.Failed, ui.Die("%s did not take you to %s: %v. To try it yourself: %s", h.Launcher, agent, err, line))
 	}
-	if back == "" {
-		con.Log("%s", con.Note(agent+" is open in "+h.Launcher+"'s own window."))
+	if after != "" {
+		con.Log("%s", con.Note(after))
 	}
 	return 0
+}
+
+// tmuxLauncher is tmux's name as a handle holds it.
+const tmuxLauncher = "tmux"
+
+// takenIn is what a person is told before they are taken into agent's session
+// in launcher, and after, where there is more to tell. place is where a window
+// of the launcher's own shows it, "" where it was not named; back the keys that
+// come back, "" for such a window; app whether skein's app waits for them.
+func takenIn(launcher, agent, place, back string, app bool) (before, after string) {
+	stays := ""
+	if app {
+		stays = names.Tool + " stays open where you left it."
+	}
+	switch {
+	case place != "":
+		return names.Tool + " brings " + launcherName(launcher) + " forward:\n  " + place, stays
+	case back == "":
+		return "", agent + " is open in " + launcher + "'s own window."
+	case app && launcher == tmuxLauncher:
+		keys := back
+		if !strings.Contains(keys, "(") {
+			keys = strings.NewReplacer("ctrl+", "ctrl-", ", then ", " ").Replace(keys)
+		}
+		return "Under tmux, " + names.Tool + " attaches to " + agent + "'s session; " + keys + " returns to " + names.Tool + ".", stays
+	}
+	return agent + " runs in " + launcher + ". " + back + " brings you back, and leaves it running.", ""
 }
 
 // heldHandle is the project's launchers, their records under sr's folders,

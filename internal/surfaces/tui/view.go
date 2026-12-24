@@ -68,7 +68,7 @@ func (m *Model) View() string {
 		title, edge, rows = f.Name+" › Agents", m.treeEdge(f), m.treeRows()
 	}
 	if m.screen == ScreenAgent {
-		title, edge, rows = m.agentTitle(), m.agentEdge(), m.counted(m.agentPanel(m.height-frameRows-1))
+		title, edge, rows = m.agentTitle(), m.agentEdge(), append([]widgets.PanelRow{{}}, m.agentPanel(m.height-frameRows-1)...)
 	}
 	if m.screen == ScreenStarting {
 		title, edge, rows = m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -15,18 +16,37 @@ import (
 var _ spec.Attacher = (*Launcher)(nil)
 
 // Back is tmux's prefix, then d, which detaches. Inside a tmux client Attach
-// switches it to the session, and prefix, then L, is the session before. A
-// prefix that can't be read is said as tmux's own, with that word.
+// switches it to the session, and the key is the one that goes back to the
+// session before. A prefix that can't be read is said as tmux's own, with that
+// word.
 func (l *Launcher) Back(ctx context.Context, _ spec.Handle) string {
 	key := "d"
 	if inside(ctx) {
-		key = "L"
+		key = l.lastKey(ctx)
 	}
 	out, err := l.Run(ctx, []string{tmuxProgram, "show-options", "-gqv", "prefix"})
 	if prefix := keyName(strings.TrimSpace(string(out))); err == nil && prefix != "" {
 		return prefix + ", then " + key
 	}
 	return "tmux's prefix (ctrl+b unless you changed it), then " + key
+}
+
+// lastKey is the key that, after the prefix, takes a tmux client back: the one
+// bound to switch-client -l, L in tmux. A tmux that binds none to it, as psmux,
+// has s, which lists the sessions. Keys that can't be read are said as tmux's
+// own.
+func (l *Launcher) lastKey(ctx context.Context) string {
+	out, err := l.Run(ctx, []string{tmuxProgram, "list-keys", "-T", "prefix"})
+	if err != nil || strings.TrimSpace(string(out)) == "" {
+		return "L"
+	}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		f := strings.Fields(line)
+		if i := slices.Index(f, "prefix"); i >= 0 && len(f) == i+4 && f[i+2] == "switch-client" && f[i+3] == "-l" {
+			return keyName(f[i+1])
+		}
+	}
+	return "s"
 }
 
 // keyName is a tmux key as a person reads it: C-b is ctrl+b, M-a is alt+a.
@@ -77,6 +97,12 @@ func (l *Launcher) Attach(ctx context.Context, h spec.Handle, t spec.Terminal) e
 		return fmt.Errorf("tmux %s exited %d", verb, ee.ExitCode())
 	case err != nil:
 		return fmt.Errorf("tmux %s: %w", verb, err)
+	}
+	if verb == "switch-client" {
+		// What was said before the switch is covered at once, so the way back
+		// is said again in the session's status line. A tmux that can't show it
+		// has still switched.
+		_, _ = l.Run(ctx, []string{tmuxProgram, "display-message", "-d", "10000", l.Back(ctx, h) + " goes back"}) //nolint:errcheck // the switch stands
 	}
 	return nil
 }
