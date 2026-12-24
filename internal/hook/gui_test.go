@@ -1,7 +1,6 @@
 package hook
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +25,12 @@ func guiFixture(t *testing.T, toml string, screen spec.Screen) (*fixture, *int) 
 		}
 	}
 	reads := 0
-	x.d.Screen = func(context.Context) spec.Screen { reads++; return screen }
+	x.d.Screen = func(within time.Duration) spec.Screen {
+		if reads++; within != time.Minute {
+			t.Errorf("the input was asked for within %s, want the rule's minute", within)
+		}
+		return screen
+	}
 	return x, &reads
 }
 
@@ -47,14 +51,14 @@ func guiReason(x *fixture, want string) bool {
 	return len(g) == 1 && strings.Contains(g[0].Str("reason"), want)
 }
 
-// screenOf is a screen read as locked or not, idle for idle.
-func screenOf(locked bool, idle time.Duration) spec.Screen {
-	return spec.Screen{Locked: &locked, Idle: &idle}
+// screenOf is a screen read as locked or not, and used by a person or not.
+func screenOf(locked, input bool) spec.Screen {
+	return spec.Screen{Locked: &locked, Input: &input}
 }
 
 // The GUI guard's gate through the hook: the plant GUI call, a click by cliclick, is
-// held while the screen is locked and while a person typed under the
-// rule's idle ago, passes when idle and unlocked, and in measure mode passes
+// held while the screen is locked and while a person typed within the
+// rule's idle, passes when neither is so, and in measure mode passes
 // and is recorded as measured, the spool's count per agent. A call the rule
 // does not name reads no screen, and a machine with no [guards.gui] holds
 // nothing.
@@ -70,11 +74,11 @@ func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:pa
 		screen               spec.Screen
 		denied               bool
 	}{
-		{"locked", hold, deny, screenOf(true, time.Hour), true},
-		{"a person typed 5s ago", hold, deny, screenOf(false, 5*time.Second), true},
-		{"idle and unlocked", hold, allow, screenOf(false, 90*time.Second), false},
-		{"no app activated, idle and unlocked", hold, deny, screenOf(false, 90*time.Second), true},
-		{"measure, locked", "[guards.gui]\nmode = \"measure\"\n", measured, screenOf(true, time.Hour), false},
+		{"locked", hold, deny, screenOf(true, false), true},
+		{"a person typed", hold, deny, screenOf(false, true), true},
+		{"no input, unlocked", hold, allow, screenOf(false, false), false},
+		{"no app activated, no input, unlocked", hold, deny, screenOf(false, false), true},
+		{"measure, locked", "[guards.gui]\nmode = \"measure\"\n", measured, screenOf(true, false), false},
 	} {
 		x, reads := guiFixture(t, tc.toml, tc.screen)
 		line := click
@@ -96,7 +100,7 @@ func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:pa
 		"no [guards.gui]": {"[guards]\naccount_reserve = 90\n", click},
 		"no machine.toml": {"", click},
 	} {
-		x, reads := guiFixture(t, tc.toml, screenOf(true, 0))
+		x, reads := guiFixture(t, tc.toml, screenOf(true, true))
 		if x.run("PreToolUse", "", tc.payload); x.out.Len() != 0 || len(guiDecisions(x)) != 0 || *reads != 0 {
 			t.Errorf("%s: held, recorded or read the screen: %s %+v %d", name, x.out.String(), x.events, *reads)
 		}
@@ -108,7 +112,7 @@ func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:pa
 // let the call through, since it runs in the entry that only records, and say why where it is recorded; the ask guard,
 // closed, still refuses on the mismatch.
 //
-// What it costs when this fails: a Linux box, with no ioreg, holds every
+// What it costs when this fails: a Linux box, where no screen is read, holds every
 // click, or a broken machine.toml stops every agent's shell.
 func TestTheGUIGuardFailsOpen(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	click := bash(aimedClick)
@@ -116,8 +120,8 @@ func TestTheGUIGuardFailsOpen(t *testing.T) { //nolint:paralleltest // serial: n
 	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "machine.toml could not be read") {
 		t.Errorf("broken machine.toml: %s %+v", x.out.String(), x.events)
 	}
-	x, _ = guiFixture(t, "[guards.gui]\n", spec.Screen{Unread: []string{"the lock: ioreg is not on PATH"}})
-	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "ioreg is not on PATH") {
+	x, _ = guiFixture(t, "[guards.gui]\n", spec.Screen{Unread: []string{"the lock: no console session"}})
+	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "no console session") {
 		t.Errorf("unread screen: %s %+v", x.out.String(), x.events)
 	}
 	x, _ = guiFixture(t, "[guards.gui]\n", spec.Screen{})
@@ -125,7 +129,7 @@ func TestTheGUIGuardFailsOpen(t *testing.T) { //nolint:paralleltest // serial: n
 	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "no reader") {
 		t.Errorf("no reader: %s %+v", x.out.String(), x.events)
 	}
-	x, _ = guiFixture(t, "[guards.gui]\n", screenOf(true, 0))
+	x, _ = guiFixture(t, "[guards.gui]\n", screenOf(true, true))
 	x.d.Env.Contract = "0"
 	if code := x.run("PreToolUse", "", click); code != 0 || denied(t, x) != "" {
 		t.Errorf("a mismatch refused an open guard's call: %s", x.out.String())

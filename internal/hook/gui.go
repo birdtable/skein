@@ -1,10 +1,8 @@
 package hook
 
 import (
-	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard"
@@ -21,11 +19,6 @@ const measured = "measure"
 // PreToolUse entry that records every step, as the kill and job guards do,
 // so it starts no process of its own on the calls it lets through.
 const GuardGUI = "gui"
-
-// screenBudget bounds the screen's read so the guard ends inside the
-// recording entry's own timeout; past it the screen is unread and the call
-// goes through (R9).
-const screenBudget = time.Second
 
 // guiHeld runs the GUI guard on a step and reports whether it denied it: a
 // hold is recorded and replied, a measure is recorded, and a call the rule
@@ -76,9 +69,7 @@ func guiGuard(in spec.Event, perr error, d Deps) guiVerdict {
 	}
 	if g.Rule.On {
 		if drives, _ := g.Rule.Drives(in.Tool, in.Command); drives && d.Screen != nil {
-			ctx, cancel := context.WithTimeout(d.ctx(), screenBudget)
-			g.Screen = d.Screen(ctx)
-			cancel()
+			g.Screen = d.Screen(g.Rule.Idle)
 		} else if drives {
 			g.Screen = spec.Screen{Unread: []string{"the screen: no reader"}}
 		}
