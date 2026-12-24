@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"slices"
+
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -14,5 +16,5 @@ func checkMachine(m *roster.Machine, named func(agent string) bool) {
 	con.Log("%s", mc.KeepingRule())
 	said, warn := jobs.Catching(mc.Jobs)
 	printEach(con.Note, "jobs  ", append(said, jobs.OutsideJobs(mc.Jobs)...))
-	printEach(con.Attn, "warning: ", ui.Fold(append(append(warn, jobs.CoreWarnings(mc)...), jobs.ProbeWarnings(mc, named)...)))
+	printEach(con.Attn, "warning: ", ui.Fold(slices.Concat(warn, jobs.IgnoredEnv(mc.Jobs), jobs.CoreWarnings(mc), jobs.ProbeWarnings(mc, named))))
 }

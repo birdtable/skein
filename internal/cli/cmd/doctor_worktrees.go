@@ -41,7 +41,7 @@ func readWorktrees(ctx context.Context, d paths.Dirs, file string, r *DoctorRepo
 	}
 	js := machineOf(t.Machine).Jobs
 	lines, warn := jobs.Catching(js)
-	r.Jobs, r.Warnings = slices.Concat(r.Jobs, lines, jobs.ShellJobs(js), jobs.OutsideJobs(js)), slices.Concat(r.Warnings, warn, jobs.OwnMissing(d, js, time.Now()))
+	r.Jobs, r.Warnings = slices.Concat(r.Jobs, lines, jobs.ShellJobs(js), jobs.OutsideJobs(js)), slices.Concat(r.Warnings, warn, jobs.IgnoredEnv(js), jobs.OwnMissing(d, js, time.Now()))
 	if w := jobs.BlockWarning(spec.Wired.SignalBlock()); w != "" && len(js) > 0 {
 		r.Warnings = append(r.Warnings, w)
 	}
