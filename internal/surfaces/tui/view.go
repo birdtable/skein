@@ -95,16 +95,6 @@ func (m *Model) View() string {
 	return strings.Join(append(out, foot), "\n")
 }
 
-// counted is rows under the count line of the fleet on show, for a screen whose
-// top edge says something else of it.
-func (m *Model) counted(rows []widgets.PanelRow) []widgets.PanelRow {
-	f, ok := m.world.find(m.fleet)
-	if !ok {
-		return append([]widgets.PanelRow{{}}, rows...)
-	}
-	return append([]widgets.PanelRow{{Text: f.Name + ": " + m.world.edge(f), Dim: true}}, rows...)
-}
-
 // The key bar's caps and words more than one screen shows.
 const (
 	capEsc     = "esc" // the key that leaves a screen
