@@ -31,6 +31,13 @@ func TestAShellIsKnownByAnyNameToTheJobs(t *testing.T) {
 		"BASH --version":                     false,
 		"cat run.sh | bashful":               false,
 		"cat run.sh | busybox.exe grep -c x": false,
+		"cat run.sh | bash --rcfile f":       true,
+		"cat run.sh | bash -i --rcfile f":    true,
+		"cat run.sh | bash +s a":             true,
+		"cat run.sh | zsh +s a":              true,
+		"cat run.sh | bash -eo pipefail":     true,
+		"cat run.sh | bash -s -- --version":  true,
+		"cat run.sh | bash -eo pipefail a":   false,
 	} {
 		if got := Needs(js, line); (len(got) == 1 && got[0].Unseen) != unseen || (len(got) > 0) != unseen {
 			t.Errorf("%q needs %+v, want an unseen script's slot %v", line, got, unseen)

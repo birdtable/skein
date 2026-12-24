@@ -7,7 +7,7 @@ package jobs
 
 import (
 	"regexp"
-	"strings"
+	"slices"
 
 	"github.com/birdtable/go-shell/shell"
 
@@ -15,52 +15,22 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 )
 
-// unseenShell is whether words, one simple command, is a shell that reads
-// its script from its standard input: no -c, and either -s, no operand, or
-// an operand that names standard input. A script file's name is none, and
+// unseenShell is whether words, one simple command, is a shell that reads its
+// script from its standard input, or may. go-shell knows each shell's options
+// and the names of that input on every system: it gives a here-string's command
+// in the place of a shell that reads it. A script file's name reads none, and
 // --version and --help run nothing.
 func unseenShell(words []string) bool {
-	name, words := gate.Shell(words)
-	if name == "" {
+	name, args := gate.Shell(words)
+	if name == "" || (len(args) > 0 && (args[0] == "--version" || args[0] == "--help")) {
 		return false
 	}
-	i, stdin := 0, false
-	for ; i < len(words); i++ {
-		w := words[i]
-		if w == "--" || w == "-" {
-			i++
-			break
-		}
-		if len(w) < 2 || (w[0] != '-' && w[0] != '+') {
-			break
-		}
-		switch {
-		case w == "--version" || w == "--help":
-			return false
-		case w == "--rcfile" || w == "--init-file" || w == "--emulate":
-			i++
-		case strings.HasPrefix(w, "--"):
-		case w[0] == '-' && strings.Contains(w, "c"):
-			return false
-		default:
-			stdin = stdin || (w[0] == '-' && strings.Contains(w, "s"))
-			i += strings.Count(w, "o") + strings.Count(w, "O")
-		}
-	}
-	return stdin || i >= len(words) || namesInput(words[i])
-}
-
-// namesInput is whether word, a shell's first operand, names its standard
-// input. go-shell knows the names on every system: a shell given one reads
-// a here-string as its script, so the here-string's command comes back in
-// the shell's place.
-func namesInput(word string) bool {
-	line, err := shell.Quote(shell.POSIX, []string{"sh", "--", word})
+	line, err := shell.Quote(shell.POSIX, words)
 	if err != nil {
 		return false // no line carries it
 	}
 	cmds, err := gate.Commands(line + " <<<:")
-	return err == nil && len(cmds) == 1 && len(cmds[0]) == 1 && cmds[0][0] == ":"
+	return err != nil || slices.ContainsFunc(cmds, func(c []string) bool { return len(c) == 1 && c[0] == ":" })
 }
 
 // lookup is `command -v name`, which runs nothing: go-shell takes command
