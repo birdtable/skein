@@ -69,8 +69,9 @@ func TestBrailleIsDrawnAsItsDots(t *testing.T) {
 // What it costs when this fails: a reader on a dark page has a white window with
 // words they can't read, or keys with no caps.
 func TestAScreenOfTheAppIsDrawnOnItsGround(t *testing.T) {
+	t.Parallel()
 	frame := "\x1b[38;2;34;211;238mhub\x1b[m \x1b[2mnote\x1b[m word \x1b[7m q \x1b[27m quit"
-	dark := string(onDark.window("skein", parse(frame, onDark.colours)))
+	dark := string(onDark().window("skein", parse(frame, onDark().colours)))
 	for _, want := range []string{
 		`rx="10" fill="#1e1e1e"`, `fill="#22d3ee">hub</text>`, `fill="#8b9099">note</text>`, `fill="#d4d4d4">word</text>`,
 		`height="21.00" fill="#d4d4d4"/>`, `fill="#1e1e1e">q</text>`, `fill="#d4d4d4">quit</text>`,
@@ -79,7 +80,7 @@ func TestAScreenOfTheAppIsDrawnOnItsGround(t *testing.T) {
 			t.Errorf("the dark picture lacks %s:\n%s", want, dark)
 		}
 	}
-	if pale := string(onLight.window("skein", parse(frame, onLight.colours))); !strings.Contains(pale, `fill="#ffffff">q</text>`) || !strings.Contains(pale, `height="21.00" fill="#1e1e1e"/>`) {
+	if pale := string(onLight().window("skein", parse(frame, onLight().colours))); !strings.Contains(pale, `fill="#ffffff">q</text>`) || !strings.Contains(pale, `height="21.00" fill="#1e1e1e"/>`) {
 		t.Errorf("the light picture's key has no cap:\n%s", pale)
 	}
 }

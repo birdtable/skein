@@ -44,9 +44,9 @@ func Keep(t testing.TB, name, title, out string) {
 // <name>-light.svg. The README shows the reader's own.
 func KeepApp(t testing.TB, name, title string, dark bool, frame string) {
 	t.Helper()
-	g := onLight
+	g := onLight()
 	if dark {
-		g = onDark
+		g = onDark()
 	}
 	keep(t, name+"-"+g.name, title, g.window(title, parse(frame, g.colours)))
 }
@@ -105,11 +105,15 @@ type ground struct {
 	colours      map[string]string
 }
 
-// The two grounds: Rook's light one, and a dark terminal's.
-var (
-	onLight = ground{name: "light", fill: "#ffffff", chrome: "#edebe7", ink: ink, dim: dim, colours: light}
-	onDark  = ground{name: "dark", fill: "#1e1e1e", chrome: "#2d2d2d", ink: "#d4d4d4", dim: "#8b9099"}
-)
+// onLight is Rook's light ground.
+func onLight() ground {
+	return ground{name: "light", fill: "#ffffff", chrome: "#edebe7", ink: ink, dim: dim, colours: light}
+}
+
+// onDark is a dark terminal's ground.
+func onDark() ground {
+	return ground{name: "dark", fill: "#1e1e1e", chrome: "#2d2d2d", ink: "#d4d4d4", dim: "#8b9099"}
+}
 
 // light is each colour Rook and fang paint for a dark ground, as its
 // light-ground half (ui/style.go and ui/theme.go hold the pairs).
@@ -290,7 +294,7 @@ var blocks = map[rune][4]float64{
 // SVG is out, what a command printed, as a window with title in its bar and
 // the command at a prompt above what it printed.
 func SVG(title, out string) []byte {
-	return onLight.window(title, append([][]span{{{text: "$", st: style{fg: dim}}, {at: 2, text: title}}, nil}, parse(out, light)...))
+	return onLight().window(title, append([][]span{{{text: "$", st: style{fg: dim}}, {at: 2, text: title}}, nil}, parse(out, light)...))
 }
 
 // window is lines as a window on g, with title in its bar.
