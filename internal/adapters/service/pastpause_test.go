@@ -70,7 +70,7 @@ func TestAUnitIsStoppedThenStarted(t *testing.T) {
 //
 // What it costs when this fails: skein engine restart within a minute of the
 // Engine's start leaves it down for the rest of that minute.
-func TestAUnitLaunchdHoldsBackRunsAtOnce(t *testing.T) { //nolint:paralleltest // serial: fakeLaunchctl sets the environment
+func TestAUnitLaunchdHoldsBackRunsAtOnce(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
 	dir := fakeLaunchctl(t)
