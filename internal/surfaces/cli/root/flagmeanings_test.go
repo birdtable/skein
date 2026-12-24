@@ -62,6 +62,7 @@ func flagMeanings() map[string]flagMeaning {
 		"edges":       {"bool", "list the linked adapters", []string{names.Doctor}},
 		"effort":      {"string", "an agent's effort", []string{names.Add}},
 		"follow":      {"bool", "print each new line until interrupted", []string{names.EngineLogs}},
+		"for":         {"duration", "give up waiting after this long; what is waited for goes on", []string{names.CIWait}},
 		"format":      {"string", "the machine-readable shape", []string{names.Agent, names.Agent + " list", names.Overview}},
 		"fresh":       {"bool", "a new session, not a resumed one", []string{names.Start}},
 		"from":        {"string", "the folder to read from", []string{names.Restore}},

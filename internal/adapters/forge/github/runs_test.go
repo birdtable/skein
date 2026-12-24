@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The CI runs of a repo made since a time, and one run by its id, are read
@@ -68,6 +69,41 @@ func TestRuns(t *testing.T) { //nolint:paralleltest // serial: the fake gh is na
 		}
 	}
 	if _, err := (Reader{}).Runs(ctx, "not a repo", since); err == nil {
+		t.Error("a repo that is none was read")
+	}
+}
+
+// One page of a repo's runs is one call, cut to what a run is read from, and
+// asked again by its version, whose unchanged answer is the page read before.
+// A page may hold fewer runs than the repo has; one with no count, or with a
+// run that says no status, is an error.
+//
+// What it costs when this fails: skein ci wait spends a counted call a turn
+// for a list that did not change, or reads a broken answer as no runs.
+func TestRunListIsOnePageAskedAgainByItsVersion(t *testing.T) { //nolint:paralleltest // serial: routed sets SKEIN_GH
+	from, to := time.Date(2026, 12, 24, 4, 40, 0, 0, time.UTC), time.Date(2026, 12, 24, 4, 50, 0, 0, time.UTC)
+	newest := "api repos/acme/shop/actions/runs?per_page=100 --jq " + listShape
+	between := "api repos/acme/shop/actions/runs?per_page=100&created=2026-12-24T04:40:00Z..2026-12-24T04:50:00Z --jq " + listShape
+	node := `{"id":7,"name":"test","status":"in_progress","created_at":"2026-12-24T04:40:00Z"}`
+	asked := routed(t, map[string]ghAnswer{
+		newest:                               {Head: "HTTP/2.0 200 OK\nEtag: \"a1\"\n", Out: `{"total_count":900,"workflow_runs":[` + node + `]}`},
+		between:                              {Out: `{"workflow_runs":[]}`},
+		newest + " -H If-None-Match: \"a1\"": {Head: "HTTP/2.0 304 Not Modified\n", Err: "unexpected end of JSON input", Code: 1},
+	})
+	r := New(isolate.TempDir(t))
+	for range 2 {
+		got, err := r.RunList(t.Context(), "acme/shop", time.Time{}, time.Time{})
+		if err != nil || len(got) != 1 || got[0].ID != "7" || got[0].Done() {
+			t.Fatalf("%+v %v", got, err)
+		}
+	}
+	if got, err := r.RunList(t.Context(), "acme/shop", from, to); err == nil || got != nil {
+		t.Errorf("a page with no count read as %+v %v", got, err)
+	}
+	if got := asked(); len(got) != 3 || !strings.Contains(got[1], "If-None-Match") {
+		t.Errorf("gh was asked\n%s", strings.Join(got, "\n"))
+	}
+	if _, err := r.RunList(t.Context(), "not a repo", from, to); err == nil {
 		t.Error("a repo that is none was read")
 	}
 }

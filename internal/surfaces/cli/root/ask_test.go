@@ -355,7 +355,7 @@ var reads = func() map[string]bool {
 	for _, path := range []string{
 		"skein", // bare, it opens the app
 		"agent", "agent attach", "agent brief", "agent diff", "agent list", "agent show",
-		"completion bash", "completion fish", "completion powershell", "completion zsh", "confine",
+		"ci wait", "completion bash", "completion fish", "completion powershell", "completion zsh", "confine",
 		"data", "doctor", "engine", "engine logs", "engine status",
 		"fleet", "fleet check", "fleet history", "fleet list", "fleet report", "fleet show", "fleet usage",
 		"forge", "help", "hook", "hook claude", "job", "job history", "job wait",

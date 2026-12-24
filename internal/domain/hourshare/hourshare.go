@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -39,7 +40,8 @@ type Verdict struct{ Code, Why string }
 func Of(c spec.ForgeCall, used, share int, next time.Time) Verdict {
 	switch {
 	case c.Watch:
-		return Verdict{Poll, "it watches, asking the forge again and again, and every fleet here shares one quota an hour: read it once, and again when you next need it"}
+		return Verdict{Poll, "it watches, asking the forge again and again, and every fleet here shares one quota an hour: to wait for CI runs, " +
+			names.Tool + " " + names.CIWait + " <owner/repo> <run-id>…; anything else, read it once, and again when you next need it"}
 	case share > 0 && used >= share:
 		wait := "wait"
 		if !next.IsZero() {

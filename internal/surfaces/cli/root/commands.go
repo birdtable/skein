@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -34,9 +35,9 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupAgents
 		root.AddCommand(c)
 	}
-	// hidden, since a program calls each: an agent's forge command, a runtime's
-	// hook, the push hook's question and skein job's own step
-	for _, c := range []*cobra.Command{hookCmd(), provenCmd(), forgeCmd(), confineCmd()} {
+	// hidden, since a program calls each: an agent's forge command and its wait
+	// for CI, a runtime's hook, the push hook's question and skein job's own step
+	for _, c := range []*cobra.Command{hookCmd(), provenCmd(), forgeCmd(), ciCmd(), confineCmd()} {
 		c.Hidden = true
 		root.AddCommand(c)
 	}
@@ -1026,6 +1027,38 @@ func forgeCmd() *cobra.Command {
 			return exitErr(cmd.Forge(cmd.ForgeOptions{Args: args})) // its folders unread, the call still runs (R9)
 		},
 	}
+}
+
+// ciCmd is what an agent asks of a repo's CI: hidden, since a person has the
+// forge's own page.
+func ciCmd() *cobra.Command {
+	var o cmd.CIWaitOptions
+	wait := &cobra.Command{
+		Use:   names.Last(names.CIWait) + " <owner/repo> <run-id>…",
+		Short: "Wait for CI runs, a line as each ends",
+		Long: names.Expand(`Asks GitHub every 3 minutes how the runs stand, all of them in one call, and
+prints a line as each ends. A list that has not changed costs nothing of the
+hourly calls every fleet here shares, so use this and not gh run watch.
+
+Exits 0 when every run ended green, 1 when all ended and one is not green
+(skipped and cancelled are not), 3 when --for is over first, with the line
+that goes on waiting, and 4 when a run can't be read at all. A red run among
+others still going when time is up exits 1.
+
+Run it in the background: a wait can outlast one call of your shell.
+
+  skein {ciwait} acme/shop 7012345678
+  skein {ciwait} acme/shop 7012345678 7012345679 --for 1h`),
+		Args: cobra.MinimumNArgs(2),
+		RunE: func(c *cobra.Command, a []string) error {
+			o.Repo, o.IDs = a[0], a[1:]
+			return exitErr(cmd.CIWait(c.Context(), o))
+		},
+	}
+	wait.Flags().DurationVar(&o.For, "for", 40*time.Minute, "Wait no longer than this, such as 1h; the runs go on")
+	c := &cobra.Command{Use: names.CI, Short: "What an agent asks of a repo's CI runs", Hidden: true}
+	c.AddCommand(wait)
+	return c
 }
 
 // confineCmd is the step skein job starts a command through: hidden, since
