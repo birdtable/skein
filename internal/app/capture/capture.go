@@ -75,6 +75,12 @@ type Feed struct {
 	// lastFull when the last pass listed them all (quick.go).
 	kept     map[string]*listing
 	lastFull time.Time
+	// whole is each file the record held to its end before the cache was
+	// ever given it, as it was then: the cache is given it once it changes
+	whole map[string]stamp
+	// given is each file the cache was given: what became of its notes is
+	// the cache's to learn
+	given map[string]bool
 	// keys is each file's device and inode, by its path, as the last full
 	// pass read them
 	keys map[string][2]uint64
@@ -106,7 +112,7 @@ func (f *Feed) Progress() Progress {
 // New is a Feed of o. Its feeder lives as long as the Feed and ctx's values.
 func New(ctx context.Context, o Options) *Feed {
 	o.Machine = cmp.Or(o.Machine, event.LocalMachine())
-	f := &Feed{o: o, owner: map[string]string{}, read: map[string]stamp{}}
+	f := &Feed{o: o, owner: map[string]string{}, read: map[string]stamp{}, whole: map[string]stamp{}, given: map[string]bool{}}
 	f.feeder = factfeed.New(ctx, factfeed.Options{Rows: o.Rows, Fleets: func() []string { return []string{o.Project} },
 		Resolve: f.resolve, Machine: o.Machine, After: o.After,
 		Read: spec.FactRead{Format: o.Reader.CheckpointVersion(), Steps: o.Reader.MaxSteps(), Messages: o.Reader.MaxMessages()}})
@@ -161,7 +167,7 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 		files, out = f.quick(agents, now)
 	}
 	bound := f.o.Bound()
-	failed, later := f.feedAll(files, bound, full)
+	failed, later := f.feedAll(ctx, files, bound, full)
 	// the put is held to the bound too: a record that does not answer does not hold the round
 	putCtx, cancel := context.WithTimeout(ctx, max(bound, time.Second))
 	defer cancel()
@@ -251,8 +257,10 @@ func (f *Feed) list(agents []Agent) ([]entry, []string) {
 // feedAll gives the cache each file until the bound, and says the files it could not read and how
 // many changed ones the bound left. The cache decides what is new in a file and learns from the
 // feeder which notes the record refused, so in a full pass a file that did not change is still
-// given to it; between full passes only one that changed is.
-func (f *Feed) feedAll(files []entry, bound time.Duration, all bool) (failed []string, later int) {
+// given to it; between full passes only one that changed is. A file the cache was never given is
+// first asked of the record (held): one held to its end is not the cache's until it changes, so a
+// worker just started asks for no history of a transcript that gained nothing.
+func (f *Feed) feedAll(ctx context.Context, files []entry, bound time.Duration, all bool) (failed []string, later int) {
 	end := f.o.Now().Add(bound)
 	for _, e := range files {
 		if !all && !e.changed {
@@ -264,7 +272,11 @@ func (f *Feed) feedAll(files []entry, bound time.Duration, all bool) (failed []s
 			}
 			continue
 		}
-		if _, err := f.cache.Read(e.Path); err != nil {
+		held, err := f.held(ctx, e)
+		if err == nil && !held {
+			_, err = f.cache.Read(e.Path)
+		}
+		if err != nil {
 			failed = append(failed, fmt.Sprintf("%s (%v)", e.Path, err))
 			continue
 		}
@@ -273,6 +285,34 @@ func (f *Feed) feedAll(files []entry, bound time.Duration, all bool) (failed []s
 		f.mu.Unlock()
 	}
 	return failed, later
+}
+
+// held is whether the record holds e to its end and the cache was never given it: asked of the
+// record once, and again only when e changed since. A file it is not is the cache's from here on.
+func (f *Feed) held(ctx context.Context, e entry) (bool, error) {
+	at := stamp{e.Mod, e.Size}
+	f.mu.Lock()
+	given, was := f.given[e.Path], f.whole[e.Path]
+	f.mu.Unlock()
+	if given || was == at {
+		return !given, nil
+	}
+	id, err := f.o.Reader.Identify(e.Path)
+	whole := false
+	if err == nil && id.Size == e.Size { // one written since its listing is read, and says what fails
+		if whole, err = f.feeder.Whole(ctx, id); err != nil {
+			return false, fmt.Errorf("the index: %w", err)
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if whole {
+		f.whole[e.Path] = at
+	} else {
+		delete(f.whole, e.Path)
+		f.given[e.Path] = true
+	}
+	return whole, nil
 }
 
 // ids are the files' keys, whole where every one has one, each device and

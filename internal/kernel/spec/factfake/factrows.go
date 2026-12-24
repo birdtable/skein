@@ -51,6 +51,9 @@ func (f *FactRows) FactsHeld(_ context.Context, project string, id transcriptfac
 	if h == nil || !id.Matches(h.id.HeadLen, h.id.HeadSum[:]) || h.offset > id.Size || h.state == nil || h.format != read.Format {
 		return transcriptfact.Held{}, false, nil
 	}
+	if read.AsksWhereOnly() {
+		return transcriptfact.Held{Offset: h.offset}, true, nil
+	}
 	held := transcriptfact.Held{State: h.state, Offset: h.offset}
 	if id.Kind == "" || id.Kind == transcriptfact.SourceTranscript {
 		held.Past = transcriptfact.Fold(h.facts, read.Steps, read.Messages)

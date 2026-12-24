@@ -21,10 +21,20 @@ type FactNote struct {
 
 // A FactRead is how a parser goes on from a file's rows: its checkpoint
 // Format, a checkpoint of another being none, and how many of the file's
-// newest Steps and Messages its Past holds, all of them for 0.
+// newest Steps and Messages its Past holds, all of them for 0. Both under 0
+// is WhereOnly.
 type FactRead struct {
 	Format, Steps, Messages int
 }
+
+// WhereOnly is r asking only where the record holds the file: the answer's
+// Held has its Offset, and may have no State and no Past. It is what a
+// feeder asks of a file it may have nothing to read of, since a Past is
+// read from every table the file has rows in.
+func (r FactRead) WhereOnly() FactRead { return FactRead{Format: r.Format, Steps: -1, Messages: -1} }
+
+// AsksWhereOnly is whether r is a WhereOnly.
+func (r FactRead) AsksWhereOnly() bool { return r.Steps < 0 && r.Messages < 0 }
 
 // A FactSweep is a walk on Machine of the folders Under that listed them
 // whole at At: every live source of Machine under them not in Seen is one
@@ -52,8 +62,8 @@ type FactRound struct {
 
 // FactRows is a fleet's record as the feeders of its files write it.
 // FactsHeld is where the record stopped reading a file, the parser's state
-// there and what its rows hold before it, as read says, false when it holds
-// no state to go on from. PutFacts writes the notes and the sweeps in one transaction:
+// there and what its rows hold before it, as read says (the offset alone
+// for a FactRead.WhereOnly), false when it holds no state to go on from. PutFacts writes the notes and the sweeps in one transaction:
 // each note moves its file from where the record holds it, so the same
 // notes put again change nothing, and a note from past there is refused;
 // a sweep marks each source it finds gone and drops its checkpoint, never a

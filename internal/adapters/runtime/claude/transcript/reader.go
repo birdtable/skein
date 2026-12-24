@@ -92,7 +92,21 @@ func (Reader) CleanupDays(home string) int { return CleanupDays(home) }
 // own: the device and inode go-files reads from the open file, and its
 // size.
 func (Reader) FileID(path string) (transcriptfact.FileID, error) {
-	f, err := os.Open(path) //nolint:gosec // a transcript, by the path its folder listing gave
+	return fileOf(path, func(k fileid.ID, _ *os.File, size int64) (transcriptfact.FileID, error) {
+		return transcriptfact.FileID{Dev: k.Dev, Ino: k.Ino, Size: size}, nil
+	})
+}
+
+// Identify is spec.TranscriptReader's: the file at path with its head digested.
+func (Reader) Identify(path string) (transcriptfact.FileID, error) {
+	return fileOf(path, func(k fileid.ID, f *os.File, size int64) (transcriptfact.FileID, error) {
+		return transcriptfact.Identify(k.Dev, k.Ino, f, size)
+	})
+}
+
+// fileOf is what id makes of the file at path, open, its key and its size.
+func fileOf(path string, id func(fileid.ID, *os.File, int64) (transcriptfact.FileID, error)) (transcriptfact.FileID, error) {
+	f, st, err := open(path)
 	if err != nil {
 		return transcriptfact.FileID{}, err
 	}
@@ -101,9 +115,5 @@ func (Reader) FileID(path string) (transcriptfact.FileID, error) {
 	if err != nil {
 		return transcriptfact.FileID{}, err
 	}
-	st, err := f.Stat()
-	if err != nil {
-		return transcriptfact.FileID{}, err
-	}
-	return transcriptfact.FileID{Dev: k.Dev, Ino: k.Ino, Size: st.Size()}, nil
+	return id(k, f, st.Size())
 }
