@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-testkit"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -41,7 +43,7 @@ func TestNotesAreTakenOnce(t *testing.T) {
 		t.Error(w)
 	}
 	p, _ := Path(d, "acme", "hub")
-	if st, _ := os.Stat(p); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(p); testkit.KeepsModes(t) && st.Mode().Perm() != 0o600 {
 		t.Error(st.Mode())
 	}
 	if err := Post(t.Context(), d, "Bad", "x", Note{}); err == nil {
