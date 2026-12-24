@@ -98,9 +98,17 @@ const heldWord = "held: "
 // WithoutHeld is note without what WithRunningHeld, WithHeld and WithWaiting
 // added to it.
 func WithoutHeld(note string) string {
-	return strings.Join(slices.DeleteFunc(strings.Split(note, "; "), func(part string) bool {
-		return strings.HasPrefix(part, heldWord) || runningHeld.MatchString(part) || waiting.MatchString(part)
-	}), "; ")
+	return strings.Join(slices.DeleteFunc(strings.Split(note, "; "), saysHeld), "; ")
+}
+
+// HeldIn is the parts of note that WithoutHeld leaves out, each by itself.
+func HeldIn(note string) []string {
+	return slices.DeleteFunc(strings.Split(note, "; "), func(part string) bool { return !saysHeld(part) })
+}
+
+// saysHeld is whether a part of an agent's note is of the notes sent to it.
+func saysHeld(part string) bool {
+	return strings.HasPrefix(part, heldWord) || runningHeld.MatchString(part) || waiting.MatchString(part)
 }
 
 // HeldPhrase is the notes held for an agent as a sender is told of them:

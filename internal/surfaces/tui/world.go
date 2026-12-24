@@ -124,6 +124,7 @@ type Fleet struct {
 	Keeps       Keeps
 	Ends        int
 	StoppedAt   time.Time // when that was, zero where it was not said
+	Held        []string  // the notes that wait for its agents, each with who for, where none runs
 	DownNames   []string  // the Down agents, in the roster's order
 	DownAt      time.Time // when the one Down agent ended, zero where that was not read, or more are down
 	Waits       []LeadOff // of Queued, those behind a lead only a person starts

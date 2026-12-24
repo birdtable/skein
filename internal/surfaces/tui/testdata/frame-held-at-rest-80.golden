@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ Overview ───────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│ None of acme's 28 agents is running.                                         │
+│ hub   held: send-1 from operator, held 2h5m                                  │
+│                                                                              │
+│▌› Start acme                                                                 │
+│   Start one agent …                                                          │
+│                                                                              │
+│   Agents …          28, by team                                              │
+│   Settings …        skein.toml · 2 warnings                                  │
+│   Run log …         today's                                                  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ←→  fleet   ↵  start   /  find   q  quit    $ skein fleet start

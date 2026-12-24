@@ -38,6 +38,9 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		w.Fleets[i].Members = membersOf(agents[w.Fleets[i].Name])
 		s.fell(ctx, &w.Fleets[i])
 		s.off(ctx, &w.Fleets[i], agents[w.Fleets[i].Name], h.NeedsYou)
+		if f := &w.Fleets[i]; f.Read && f.Running == 0 {
+			f.Held = restNotesOf(s.d, f.Name, agents[f.Name], fleetNow())
+		}
 	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
