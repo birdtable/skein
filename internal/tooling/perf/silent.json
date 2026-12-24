@@ -1,6 +1,14 @@
 {
   "cpu_core_pct": {
-    "engine": {"limit": 0.46, "target": 0.1}
+    "engine": {
+      "limit_by_cpu": {
+        "AMD EPYC 7763 64-Core Processor": 0.59,
+        "AMD EPYC 9V45 96-Core Processor": 0.34,
+        "AMD EPYC 9V74 80-Core Processor": 0.46,
+        "Intel(R) Xeon(R) 6975P-C": 0.43
+      },
+      "target": 0.1
+    }
   },
   "wakeups_per_s": {
     "engine": {"limit": 55}

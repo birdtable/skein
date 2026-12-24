@@ -121,8 +121,12 @@ Linux runner's numbers: a run on another system prints beside them and says noth
 
 Each side runs on a runner of its own, and GitHub hands out more than one kind of CPU. The table
 says which (`runner CPU:`), and the diff shows the line only where the two sides differ. Read it before
-you compare `cpu_core_pct` across the sides, or with a limit set on another run: a slower CPU reads as a
-dearer Engine. Wake-ups are a count, which moves less with the machine.
+you compare `cpu_core_pct` across the sides: a slower CPU reads as a dearer Engine. So that figure's
+limit is by CPU model (`limit_by_cpu`), named as that line names it: the highest hosted reading of
+main on the model, plus a quarter at most. On a model with no limit the table prints the figure and says `not
+held`, naming the CPU, and the run is not red for it: add the model once a run on main has read it. A
+CPU that could not be read is red. Wake-ups are a count, which moves less with the machine, and like
+every other figure they have one limit on any CPU.
 
 The same run then builds a regression into skein-engine
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where

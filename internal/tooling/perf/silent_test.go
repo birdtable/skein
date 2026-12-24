@@ -78,6 +78,90 @@ func TestTheSilentJudgeHoldsEachFigureToItsLimit(t *testing.T) {
 	}
 }
 
+// The Engine's CPU is held to the limit of the CPU the run is on: a reading
+// that passes on a slow model is red on a fast one, by each model's own limit
+// in silent.json. The other figures' limits are the same on any CPU.
+//
+// What it costs when this fails: an Engine that costs a quarter more passes on
+// a fast runner, or a slow runner reds a change that cost nothing.
+func TestTheCPULimitIsTheRunnersOwn(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadSilentLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	byCPU := limits[SilentCPU]["engine"].ByCPU
+	if len(byCPU) < 2 {
+		t.Fatalf("silent.json holds the Engine's CPU on %d models: %v", len(byCPU), byCPU)
+	}
+	for cpu, most := range byCPU {
+		on := limits.On(cpu)
+		at := func(v float64) []string {
+			return CheckSilent([]Figure{{Name: SilentCPU, Of: "engine", Value: v, Read: true}}, SilentLimits{SilentCPU: on[SilentCPU]})
+		}
+		if got := at(most); len(got) != 0 {
+			t.Errorf("%s: a reading at its limit failed: %q", cpu, got)
+		}
+		want := fmt.Sprintf("engine cpu_core_pct: %s %% of a core, over its limit of %s", figureNum(most+0.01), figureNum(most))
+		if got := at(most + 0.01); len(got) != 1 || got[0] != want {
+			t.Errorf("%s: a reading over its limit: %q, want %q", cpu, got, want)
+		}
+		if l := on[SilentWakeups]["engine"].Limit; l == nil || *l != *limits[SilentWakeups]["engine"].Limit {
+			t.Errorf("%s: the wake-ups' limit is %v, want the one every CPU has", cpu, l)
+		}
+	}
+}
+
+// On a CPU with no limit the figure is printed, the table says it is not held
+// and names the CPU, and nothing is red for that alone; every other figure is
+// held as on any. A CPU nobody could read is red, since every limit by CPU
+// would hold nothing from then on.
+//
+// What it costs when this fails: a run on a new kind of runner is green as if
+// it had held the Engine's CPU, or red for the machine it was given.
+func TestACPUWithNoLimitIsSaidNotHeld(t *testing.T) {
+	t.Parallel()
+	limits := SilentLimits{
+		SilentCPU:     {"engine": {ByCPU: map[string]float64{"Acme One": 0.4}, Target: new(0.1)}},
+		SilentWakeups: {"engine": {Limit: new(55.0)}},
+	}
+	figs := []Figure{{Name: SilentCPU, Of: "engine", Value: 3, Read: true}, {Name: SilentWakeups, Of: "engine", Value: 60, Read: true}}
+
+	on := limits.On("Acme Two")
+	const why = "(not held: no limit for the runner's CPU, Acme Two)"
+	if table := SilentTable("a run", figs, on); strings.Count(table, why) != 1 || !strings.Contains(table, " 3 ") {
+		t.Errorf("the table does not give the figure and say %q once:\n%s", why, table)
+	}
+	if got := CheckSilent(figs, on); len(got) != 1 || !strings.HasPrefix(got[0], "engine wakeups_per_s: 60 ") {
+		t.Errorf("on a CPU with no limit: %q, want the wake-ups' alone", got)
+	}
+	if table := SilentTable("a run", figs, limits.On("Acme One")); strings.Contains(table, notHeldCell) {
+		t.Errorf("a CPU with a limit is said not held:\n%s", table)
+	}
+
+	const unread = "engine cpu_core_pct: the runner's CPU was not read, and the limit is by CPU"
+	for name, l := range map[string]SilentLimits{"a CPU not read": limits.On(""), "a run that never said its CPU": limits} {
+		if got := CheckSilent(figs[:1], SilentLimits{SilentCPU: l[SilentCPU]}); len(got) != 1 || got[0] != unread {
+			t.Errorf("%s: %q, want %q", name, got, unread)
+		}
+	}
+}
+
+// The CPU's model is lscpu's first model name, as the hosted run's own line
+// takes it, and none where lscpu names none.
+//
+// What it costs when this fails: no runner has a limit, and every run says so.
+func TestTheRunnersCPUIsTheModelLscpuNames(t *testing.T) {
+	t.Parallel()
+	const said = "Architecture:             x86_64\n  CPU op-mode(s):         32-bit, 64-bit\nVendor ID:                AuthenticAMD\n" +
+		"  BIOS Model name:        virt  CPU @ 2.0GHz\n  Model name:             AMD EPYC 7763 64-Core Processor\n    CPU family:           25\n"
+	for out, want := range map[string]string{said: "AMD EPYC 7763 64-Core Processor", "Architecture: aarch64\n": "", "": ""} {
+		if got := RunnerCPU(out); got != want {
+			t.Errorf("of %q: %q, want %q", out, got, want)
+		}
+	}
+}
+
 // The silent limits read from the file beside them, and each names a
 // figure the run measures and a process it reads: a limit of a misspelled
 // figure would hold nothing.
@@ -99,6 +183,14 @@ func TestTheSilentLimitsNameWhatTheRunMeasures(t *testing.T) {
 		for of, lim := range by {
 			if !silentOf(figure, of) {
 				t.Errorf("silent.json holds %s of %q, which the run does not read", figure, of)
+			}
+			if lim.Limit != nil && lim.ByCPU != nil {
+				t.Errorf("silent.json holds %s of %s to one limit and to limits by CPU: %+v", figure, of, lim)
+			}
+			for cpu, most := range lim.ByCPU {
+				if cpu != strings.TrimSpace(cpu) || cpu == "" || most <= 0 {
+					t.Errorf("silent.json holds %s of %s to %v on the CPU %q, which no run's line names, or which holds nothing", figure, of, most, cpu)
+				}
 			}
 			if lim.Limit != nil && *lim.Limit < 0 || lim.Target != nil && *lim.Target < 0 {
 				t.Errorf("silent.json holds %s of %s below 0: %+v", figure, of, lim)
@@ -127,7 +219,7 @@ func TestEverySilentFigureHasALimit(t *testing.T) {
 			read = []string{anyTable}
 		}
 		for _, of := range read {
-			if limits[u.figure][of].Limit == nil {
+			if l := limits[u.figure][of]; l.Limit == nil && len(l.ByCPU) == 0 {
 				t.Errorf("silent.json holds no limit for %s of %s", u.figure, of)
 			}
 		}
