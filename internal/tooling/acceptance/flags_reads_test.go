@@ -189,7 +189,13 @@ func TestStatusDrawsNoTreeAndListsNoOthersUnlessAsked(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "context unread of") {
 		t.Fatalf("status: exit %d, want 0 and the table:\n%s", r.Code, r.Out())
 	}
-	for _, w := range []string{"operator", "`- builder", "no session here that skein did not start"} {
+	// the tree's top line is the operator alone; a warning may say the word too
+	for l := range strings.SplitSeq(r.Out(), "\n") {
+		if strings.TrimSpace(l) == "operator" {
+			t.Errorf("status without its tree draws the tree's top line:\n%s", r.Out())
+		}
+	}
+	for _, w := range []string{"`- builder", "no session here that skein did not start"} {
 		if strings.Contains(r.Out(), w) {
 			t.Errorf("status without its tree or --unmanaged prints %q:\n%s", w, r.Out())
 		}

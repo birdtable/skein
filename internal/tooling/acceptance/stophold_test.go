@@ -37,6 +37,8 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
+	// the hold's words for a fleet's stop, up to its time
+	const stoodDownByAPerson = "the fleet was stood down by a person at "
 	starts := func() int { return strings.Count(calls(t, env), "new-session") }
 	// the lead starts first and the two under it once it is at its prompt:
 	// an up a round, at most three
@@ -74,7 +76,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	// a person's plan counts the lead as the start up makes, and the
 	// two behind it wait their turn
-	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "1 to start, 2 queued") || strings.Count(r.Out(), "held down by skein fleet stop") != 1 {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "1 to start, 2 queued") || strings.Count(r.Out(), stoodDownByAPerson) != 1 {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 
@@ -86,7 +88,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	since := func() string { return log()[was:] }
 	until("a round with the other two held", func() bool {
-		return strings.Count(since(), "held down by skein fleet stop") >= 2
+		return strings.Count(since(), stoodDownByAPerson) >= 2
 	})
 	if n := starts(); n != 4 {
 		t.Fatalf("%d sessions started in all, not the three and the lead again:\n%s\n%s", n, log(), calls(t, env))
@@ -104,7 +106,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if n := starts(); n != 6 {
 		t.Errorf("%d sessions started in all, not the three and the three again:\n%s", n, calls(t, env))
 	}
-	if r := run("fleet", "start", "-n"); strings.Contains(r.Out(), "held down by skein agent stop") {
+	if r := run("fleet", "start", "-n"); strings.Contains(r.Out(), stoodDownByAPerson) {
 		t.Errorf("the holds outlived up --apply:\n%s", r.Out())
 	}
 }
