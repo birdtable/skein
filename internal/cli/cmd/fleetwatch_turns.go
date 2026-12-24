@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/readings"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -77,9 +78,9 @@ func (b *begunTurns) again(ctx context.Context) {
 	b.putting.Lock()
 	defer b.putting.Unlock()
 	b.mu.Lock()
-	m, any := b.marked()
+	m, changed := b.marked()
 	b.mu.Unlock()
-	if any {
+	if changed {
 		b.put(ctx, m)
 	}
 }
@@ -129,10 +130,6 @@ func (b *begunTurns) marked() (_ spec.EngineReadingPut, changed bool) {
 	if !changed {
 		return m, false
 	}
-	report, err := json.Marshal(r)
-	if err != nil {
-		return m, false
-	}
-	m.Report = report
-	return m, true
+	m, err := readings.Again(m, r)
+	return m, err == nil
 }
