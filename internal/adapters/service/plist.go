@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-proc/proc"
+	gp "github.com/birdtable/go-proc/service"
 )
 
 // plistProgram is the program the launchd agent at path runs: the first of
@@ -44,9 +45,6 @@ func (Host) UnitHolds(path string, body []byte) bool {
 	return err == nil && bytes.Equal(have, body)
 }
 
-// launchdDefaultPath is the PATH launchd gives an agent that sets none.
-const launchdDefaultPath = "/usr/bin:/bin:/usr/sbin:/sbin"
-
 // UnitPath is the PATH for the launchd agent: skein's folder, then the
 // folders where path finds tmux and each of programs, then path's own
 // absolute folders, then launchd's default, each once. The Engine's tmux
@@ -71,9 +69,11 @@ func (Host) UnitPath(skein, path string, programs ...string) string {
 		add(d)
 	}
 	// launchd's own folders, whole on the system that reads the plist.
-	for d := range strings.SplitSeq(launchdDefaultPath, ":") {
-		if !slices.Contains(dirs, d) {
-			dirs = append(dirs, d)
+	if own, ok := gp.ManagerLaunchd.DefaultPATH(); ok {
+		for d := range strings.SplitSeq(own, ":") {
+			if !slices.Contains(dirs, d) {
+				dirs = append(dirs, d)
+			}
 		}
 	}
 	return strings.Join(dirs, string(filepath.ListSeparator))
