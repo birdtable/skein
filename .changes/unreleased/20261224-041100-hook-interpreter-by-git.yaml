@@ -1,0 +1,4 @@
+body: |-
+  - On Windows, whether git brings the program a repo's hook names is read from git's own folders, where a list of four names
+    stood in. When git's folders can't be read and the PATH doesn't hold the program, the start says so and calls it unread.
+time: 2026-12-24T04:11:00Z
