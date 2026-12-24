@@ -1,0 +1,3 @@
+body: |-
+  - Changed: a fleet's start says under an agent's line what failed beside its start, as telling its lead or keeping its session id, and names an agent it could not pause to make room.
+time: 2026-12-24T06:00:00Z

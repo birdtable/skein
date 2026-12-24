@@ -102,21 +102,34 @@ func TestAFleetStartSaysEachStartThenTheCount(t *testing.T) { //nolint:parallelt
 	}
 }
 
-// An agent has one line in a fleet's start, its start's own: a step beside the
-// start that failed, as arming its repo's hooks, is none of it, and holds
-// nobody back. A folder not made is its start's failure, since nothing else
-// says that the start did not go.
+// An agent has one row in a fleet's start, its start's own: a step beside the
+// start that failed, as arming its repo's hooks, is said under it, whichever
+// came first, and holds nobody back. An agent with no row there, as one not
+// paused to make room, is named. A folder not made is its start's failure,
+// since nothing else says that the start did not go.
 //
 // What it costs when this fails: a person reads that an agent didn't start, and
-// on the next line that it did.
+// on the next line that it did, or never learns that its lead was not told.
 func TestAFailedStepBesideAStartIsNotItsLine(t *testing.T) { //nolint:paralleltest // capture swaps the console
 	failed := func(why string) spec.EngineAction { return did("failed", "hub", spec.EngineActionFailed, why) }
 	started := did("started", "hub", spec.EngineActionDone, "declared, not running")
 	waits := did("queued", "e2e", spec.EngineActionRefused, "hub is not up")
-	for _, why := range []string{"arm: me/tidy's default branch: no such file", "telling lead it started: no answer", "keeping its session id s1: disk full"} {
-		out := startSaid(t, 0, heldEnding(1, 1), nil, failed(why), started, waits)
-		if strings.Count(out, "hub  ") != 1 || !strings.Contains(out, "✓ started") || strings.Contains(out, "didn't start") || strings.Contains(out, "e2e") {
-			t.Errorf("%q beside a start that took says:\n%s", why, out)
+	for why, said := range map[string]string{
+		"arm: no such file":                    "arming its repo's push hooks: no such file",
+		"telling lead it started: no answer":   "telling lead it started: no answer",
+		"keeping its session id s1: disk full": "keeping its session id s1: disk full",
+	} {
+		for order, acts := range map[string][]spec.EngineAction{"before": {failed(why), started, waits}, "after": {started, failed(why), waits}} {
+			out := startSaid(t, 0, heldEnding(1, 1), nil, acts...)
+			if !strings.Contains(out, "\n  hub       ✓ started\n              not done: "+said+"\n") || strings.Count(out, "hub  ") != 1 || strings.Contains(out, "didn't start") || strings.Contains(out, "e2e") {
+				t.Errorf("%q %s a start that took says:\n%s", why, order, out)
+			}
+		}
+	}
+	steward := did("started", "steward", spec.EngineActionDone, "")
+	for order, acts := range map[string][]spec.EngineAction{"first": {failed("park: it is busy"), steward}, "last": {steward, failed("park: it is busy")}} {
+		if out := startSaid(t, 0, heldEnding(1, 0), nil, acts...); strings.Count(out, "\n  hub       · not done: pausing it to make room: it is busy\n") != 1 {
+			t.Errorf("a pause that failed %s says:\n%s", order, out)
 		}
 	}
 	for _, why := range []string{"worktree: the folder is there", "clone: no access", "include: disk full"} {
