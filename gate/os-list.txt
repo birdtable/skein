@@ -30,9 +30,6 @@ internal/adapters/runtime/claude/floor.go name-windows 1 - asked of platform 24 
 internal/adapters/runtime/claude/floor.go path-etc 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-library 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/trustwrite.go code-mode 1 - stays: asks whether it is a link
-internal/adapters/service/plist.go path-bin 1 - asked of platform: the PATH a manager gives a unit that sets none
-internal/adapters/service/plist.go path-sbin 1 - asked of platform: the PATH a manager gives a unit that sets none
-internal/adapters/service/plist.go path-usr 1 - asked of platform: the PATH a manager gives a unit that sets none
 internal/app/doctor/ssh.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go env-HOME 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go name-systemd 1 - stays: words for a person about one system, or another program's own script
