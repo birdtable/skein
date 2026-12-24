@@ -155,6 +155,24 @@ func TestWhatIsAskedByItsVersion(t *testing.T) {
 	}
 }
 
+// gh lays an answer out for a terminal, so a read printed to one is gh's own
+// to print: where the caller says the output is one, or the environment does.
+//
+// What it costs when this fails: a person at an agent's terminal reads the
+// answer with no colour, or a colour asked for is lost.
+func TestAReadToATerminalIsGhsToPrint(t *testing.T) {
+	t.Setenv("GH_FORCE_TTY", "")
+	t.Setenv("CLICOLOR_FORCE", "")
+	at := func(is bool) CLI { return CLI{Terminal: func() bool { return is }} }
+	if (CLI{}).toATerminal() || at(false).toATerminal() || !at(true).toATerminal() {
+		t.Error("a read is laid out for a terminal by something else than its caller's word")
+	}
+	t.Setenv("CLICOLOR_FORCE", "1")
+	if !at(false).toATerminal() {
+		t.Error("a forced colour is not gh's to print")
+	}
+}
+
 // The reads kept are keptReads at most, and gh's own cache is no part of
 // what a read is kept by.
 //

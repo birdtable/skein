@@ -1,10 +1,13 @@
 package wire
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/forge/github/shim"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // skein started through its shim's link runs as skein forge, and by any
@@ -32,5 +35,26 @@ func TestTheShimsLinkIsKnownByAnySpellingOfItsSuffix(t *testing.T) {
 	}
 	if got := AsShim(nil); got != nil {
 		t.Errorf("no args: %q", got)
+	}
+}
+
+// A file is no terminal, and neither is the null device, which a check of a
+// file's mode takes for one.
+//
+// What it costs when this fails: an agent's repeated gh api read, printed to
+// a pipe or a file, is never asked by its version, and each one spends a call.
+func TestAFileIsNoTerminal(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{filepath.Join(isolate.TempDir(t), "out"), os.DevNull} {
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if isTerminal(f) {
+			t.Errorf("%s reads as a terminal", name)
+		}
+		if err := f.Close(); err != nil {
+			t.Error(err)
+		}
 	}
 }

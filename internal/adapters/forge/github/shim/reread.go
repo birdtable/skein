@@ -93,9 +93,7 @@ func (c CLI) toATerminal() bool {
 	if os.Getenv("GH_FORCE_TTY") != "" || os.Getenv("CLICOLOR_FORCE") != "" { //nolint:forbidigo // the agent's own environment, as its gh reads it
 		return true
 	}
-	out, _ := c.streams()
-	i, err := out.Stat()
-	return err == nil && i.Mode()&os.ModeCharDevice != 0
+	return c.Terminal != nil && c.Terminal()
 }
 
 // streams are where gh's own stdout and stderr go.

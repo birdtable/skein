@@ -51,6 +51,9 @@ type CLI struct {
 	// Kept is the folder where reads are kept to be asked again by their
 	// version (reread.go), "" for none.
 	Kept string
+	// Terminal is whether this process prints to a terminal, asked as a read
+	// is about to be kept; nil for one that never does.
+	Terminal func() bool
 	// out and errOut are where a kept read is printed, nil for this
 	// process's own streams: a test's.
 	out, errOut *os.File
