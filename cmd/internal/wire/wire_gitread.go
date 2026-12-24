@@ -9,10 +9,13 @@ import (
 	"context"
 	"path/filepath"
 
+	"github.com/birdtable/go-gitrun/gitenv"
+
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/app/jobtake"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/view/read"
@@ -26,12 +29,16 @@ func refuseCheckout(ctx context.Context, clone string) error {
 
 func wireGitread() {
 	cmd.GitRead = edges.WrapGit(gitread.DefaultBranch{}, recorder)
-	d, _ := readDirs() //nolint:errcheck // a home not read reads no global config
+	d, _ := readDirs() //nolint:errcheck // no folders read: nothing is kept
+	home := ""         // none reads no global config
+	if own, err := environ.Own(); err == nil {
+		home, _ = gitenv.HomeOf(own.List()) //nolint:errcheck // the home is "" with every error
+	}
 	if d.Cache != "" {
 		gitread.KeepIn(filepath.Join(d.Cache, "_machine", "git"), cmd.Build(program.Version, program.Commit).String()) // a command finds what the last one of its release read of a clone
 	}
-	spec.RegisterHooks(edges.WrapHooks(gitread.HookPort{Home: d.Home, Path: program.Getenv("PATH")}, recorder))
-	spec.Wired.SetHookReads(gitread.ArmReads{Home: d.Home})
+	spec.RegisterHooks(edges.WrapHooks(gitread.HookPort{Home: home, Path: program.Getenv("PATH")}, recorder))
+	spec.Wired.SetHookReads(gitread.ArmReads{Home: home})
 	phase.Wire() // a project's phase, read from its remote, as the view reads it
 	read.Wired.Git, read.Wired.Branches = gitread.Read, gitread.DefaultBranch{}
 	jobtake.CleanTree = edges.WrapCleanTree(gitread.CleanTree, recorder) // the tree a job's run proves a tier of
