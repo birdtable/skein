@@ -31,8 +31,8 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	})
 	r.Tiers = f.NoTiers()
 	statusStep("the notes held", func() { markHeld(f, r) })
-	statusStep("the stops", func() {
-		if err := markAsleep(f, r); err != nil { //nolint:contextcheck // reads the stop files, as readStatus's same call does
+	statusStep("the stops", func() { //nolint:contextcheck // reads the stop files, as readStatus's same call does
+		if err := markAsleep(f, r); err != nil {
 			r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
 		}
 	})

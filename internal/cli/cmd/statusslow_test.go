@@ -203,10 +203,21 @@ func TestAStatusAnswersInTimeOnAFullProcessor(t *testing.T) { //nolint:parallelt
 	} {
 		swap(t, &EngineReadings, func(string) ReadingRows { return agedReadings{readings, c.age} })
 		synctest.Test(t, func(t *testing.T) {
-			began := time.Now()
-			r, line, code := readStatusKept(context.Background(), d, p.file)
-			if took := time.Since(began); took > answerWithin {
-				t.Errorf("%s: status took %s, want %s at most", c.name, took, answerWithin)
+			var r StatusReport
+			var line []string
+			var code int
+			answered := make(chan struct{})
+			go func() {
+				defer close(answered)
+				r, line, code = readStatusKept(context.Background(), d, p.file)
+			}()
+			<-time.After(answerWithin)
+			synctest.Wait()
+			select {
+			case <-answered:
+			default:
+				t.Errorf("%s: status has no report after %s", c.name, answerWithin)
+				<-answered
 			}
 			if code != 0 || r.Reading == nil || len(r.Agents) == 0 || !slices.Equal(line, []string{c.says}) {
 				t.Errorf("%s: exit %d, reading %+v, %d agents, %q, want %q", c.name, code, r.Reading, len(r.Agents), line, c.says)
