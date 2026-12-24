@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
+	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -138,6 +140,70 @@ func TestAStoppedAgentsTrustIsAskedOncePerTTL(t *testing.T) {
 	for dir, n := range asked {
 		if n != 1 {
 			t.Errorf("%s's trust was asked %d times in three reads of the home", dir, n)
+		}
+	}
+}
+
+// A worktree's status read while its agent ran never answers for that agent
+// once it is down: what it committed or changed as it ended is read. The
+// status read once it was down answers the polls after it, until it runs again.
+//
+// What it costs when this fails: a stop says that all is committed and pushed
+// from a status seconds older than the agent's last commit (R5).
+func TestADownAgentsWorktreeIsReadOnceItIsDown(t *testing.T) {
+	cfg := readtest.Config(t)
+	cfg.ProcTTL, cfg.GitTTL = 0, time.Hour
+	if err := ledger.Append(cfg.Dirs, ledger.Line{Project: "acme", Agent: "hub", Action: ledger.Started, At: readtest.Now.Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	var down atomic.Bool
+	var unpushed, reads atomic.Int32
+	cfg.Procs = func() (proc.Table, error) {
+		table := readtest.Table()
+		if down.Load() {
+			delete(table, 4101) // hub's
+		}
+		return table, nil
+	}
+	cfg.Git = func(ctx context.Context, dir string) (gitread.State, error) {
+		if dir != readtest.Folder("hub") {
+			return readtest.Git(ctx, dir)
+		}
+		reads.Add(1)
+		dirty, n := 0, int(unpushed.Load())
+		return gitread.State{Branch: "main", Dirty: &dirty, Unpushed: &n}, nil
+	}
+	r := read.New(cfg)
+	defer r.Close()
+	for _, c := range []struct {
+		when     string
+		down     bool
+		unpushed int32 // what git would say now
+		want     int
+		reads    int32
+	}{
+		{"it runs", false, 0, 0, 1},
+		{"it runs still", false, 1, 0, 1},
+		{"it went down with a commit not pushed", true, 1, 1, 2},
+		{"it is down still", true, 1, 1, 2},
+		{"it runs again", false, 0, 0, 3},
+		{"it went down again", true, 2, 2, 4},
+	} {
+		down.Store(c.down)
+		unpushed.Store(c.unpushed)
+		s, err := r.Snapshot(bg, "acme", time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hub := agents(t, s)["hub"]
+		if runs := hub.Standing() == api.StandingRunning; runs == c.down || hub.Standing() == api.StandingUnread {
+			t.Fatalf("%s: hub is %s (%s)", c.when, hub.State, hub.Why)
+		}
+		if hub.Git == nil || hub.Git.Unpushed == nil {
+			t.Fatalf("%s: hub's worktree is unread: %+v", c.when, s.Unread)
+		}
+		if got := *hub.Git.Unpushed; got != c.want || reads.Load() != c.reads {
+			t.Errorf("%s: %d not pushed after %d reads, want %d after %d", c.when, got, reads.Load(), c.want, c.reads)
 		}
 	}
 }

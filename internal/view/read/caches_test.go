@@ -44,7 +44,7 @@ func TestCachesAreBounded(t *testing.T) {
 		GitTTL:    time.Minute, HomeGitTTL: time.Minute,
 	})
 	feed := map[string]func(i int){
-		"git":    func(i int) { _, _ = r.worktree(ctx, fmt.Sprintf("/work/wt-%d", i), time.Minute) },
+		"git":    func(i int) { _, _ = r.worktree(ctx, fmt.Sprintf("/work/wt-%d", i), false, time.Minute) },
 		"trust":  func(i int) { r.untrusted(ctx, fmt.Sprintf("/work/wt-%d", i)) },
 		"phases": func(i int) { _, _, _ = r.phase(ctx, &formation.Formation{Project: fmt.Sprintf("acme-%d", i)}) },
 	}

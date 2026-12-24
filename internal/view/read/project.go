@@ -88,6 +88,7 @@ type agent struct {
 
 	git    *spec.Worktree
 	gitErr error
+	down   bool // read as down before its worktree was read
 }
 
 // gather reads f's agents as w sees the machine, with the transcripts
@@ -162,7 +163,8 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 // that a machine's scanner checks, and one per core starved the agents.
 const gitReaders = 3
 
-// readGit reads every agent's worktree, a few at a time.
+// readGit reads every agent's worktree, a few at a time, once each one's state
+// is read: a down agent's is never the one read while it ran.
 func (p *project) readGit() {
 	next := make(chan *agent)
 	var wg sync.WaitGroup
@@ -171,7 +173,7 @@ func (p *project) readGit() {
 		go func() {
 			defer wg.Done()
 			for ag := range next {
-				st, err := p.w.r.worktree(p.w.ctx, ag.dir, p.w.r.cfg.GitTTL)
+				st, err := p.w.r.worktree(p.w.ctx, ag.dir, ag.down, p.w.r.cfg.GitTTL)
 				if err == nil {
 					ag.git = &st
 				} else {
@@ -182,6 +184,8 @@ func (p *project) readGit() {
 	}
 	for _, ag := range p.agents {
 		if ag.dirErr == nil {
+			d := p.derive(ag)
+			ag.down = d.State != contract.Unknown && !d.State.Running()
 			next <- ag
 		}
 	}
