@@ -12,7 +12,7 @@ import (
 
 // FastForward moves clone's checkout of branch to origin's, as git merge
 // --ff-only does and nothing more: no merge commit, nothing of the clone's
-// own changed (operator, 29 Oct, option A, #657). The caller has read the
+// own changed, an ignored file neither (operator, 29 Oct, option A, #657). The caller has read the
 // clone behind with nothing in the way, and its config free of programs a checkout would
 // run, just before (gitread.LagOf, and gitread.RefuseCheckoutConfig over
 // gitrun.Programs; a worktree add asks the same through Writer.Refuse),
@@ -58,5 +58,5 @@ func FastForwardArgv(clone, branch string) ([]string, error) {
 	case branch == "" || strings.HasPrefix(branch, "-") || strings.Contains(branch, "..") || strings.ContainsAny(branch, " \t\n~^:?*[\\"):
 		return nil, fmt.Errorf("%q is not a branch name", branch)
 	}
-	return append(start(), "-C", clone, "merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch), nil
+	return append(start(), "-C", clone, "merge", "--ff-only", "--no-overwrite-ignore", "--quiet", "refs/remotes/origin/"+branch), nil
 }
