@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -267,8 +266,7 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 			c.Agents[i].Relinking = h.By == plan.BySkein && h.For == plan.RelinkHold
 			c.Agents[i] = c.Counted(ctx, c.Agents[i])
 		case ok:
-			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
-				names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), again)
+			c.Agents[i].Stopped = plan.HeldBy(h) + ": " + again
 			// up lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be.
 			c.Agents[i].Releases = releases

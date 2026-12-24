@@ -120,7 +120,7 @@ func leadsOff(agents []api.Agent, holds map[string]plan.Stop, needs []api.NeedsY
 	var out []tui.LeadOff
 	for _, lead := range agents {
 		how := map[string]string{plan.Parked: "paused", "": "stopped"}[holds[lead.Name].Reason]
-		if h, held := holds[lead.Name]; !held || how == "" || h.For != "" || h.By == plan.BySkein ||
+		if h, held := holds[lead.Name]; !held || how == "" || h.Reason != "" && h.For != "" || h.By == plan.BySkein ||
 			lead.Kind != declaredKind || lead.Standing() == api.StandingRunning || lead.Standing() == api.StandingQueued {
 			continue
 		}

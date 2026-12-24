@@ -96,8 +96,12 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 		if !ok || contract.State(a.State).Running() || a.State == string(contract.Unknown) {
 			continue
 		}
+		said := plan.HoldNote(h, a.Name)
+		if since := a.downSince(); h.For == plan.WasOff && since != "" {
+			said += "; " + since // a fleet's stop found it off: since when is the row's
+		}
 		// the hold's words replace the note, never the notes it holds
-		a.Note = lifecycle.WithHeld(plan.HoldNote(h, a.Name), lifecycle.HeldFor(r.dirs, f.Project, a.Name, fleetNow()))
+		a.Note = lifecycle.WithHeld(said, lifecycle.HeldFor(r.dirs, f.Project, a.Name, fleetNow()))
 	}
 	return nil
 }

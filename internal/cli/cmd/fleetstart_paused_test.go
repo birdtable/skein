@@ -139,6 +139,7 @@ func TestTheAppNamesTheLeadThatKeepsAgentsQueued(t *testing.T) {
 	}{
 		"paused by a person":         {contract.NotStarted, map[string]plan.Stop{"lead": {By: "park", Reason: plan.Parked}}, nil, []tui.LeadOff{{Lead: "lead", How: "paused", N: 2}}},
 		"stopped by a person":        {contract.Held, map[string]plan.Stop{"lead": {By: "stop"}}, nil, []tui.LeadOff{{Lead: "lead", How: "stopped", N: 2}}},
+		"stood down with the fleet":  {contract.Held, map[string]plan.Stop{"lead": {By: "stop --all", For: plan.StoodDownBy}}, nil, []tui.LeadOff{{Lead: "lead", How: "stopped", N: 2}}},
 		"one held by a guard":        {contract.Held, map[string]plan.Stop{"lead": {By: "stop"}}, guard, []tui.LeadOff{{Lead: "lead", How: "stopped", N: 1}}},
 		"paused by a round for room": {contract.NotStarted, map[string]plan.Stop{"lead": {By: plan.BySkein, Reason: plan.Parked, For: "made room: x"}}, nil, nil},
 		"asleep":                     {contract.NotStarted, map[string]plan.Stop{"lead": {By: plan.BySkein, Reason: plan.Asleep, For: plan.IdleTimeout}}, nil, nil},
