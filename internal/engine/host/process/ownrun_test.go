@@ -29,7 +29,7 @@ func TestTheEngineSaysItsOwnRun(t *testing.T) {
 			f := NewFleets(func() time.Time { return now })
 			f.machine, f.host = &machineDB{}, "box"
 			if tc.gap {
-				_, stopped := f.recordsRun(t.Context(), Config{Machine: "box"}, func() time.Time { return now })
+				_, stopped, _ := f.recordsRun(t.Context(), Config{Machine: "box"}, func() time.Time { return now })
 				now = at.Add(time.Hour)
 				stopped(nil)
 				now = at.Add(3 * time.Hour)

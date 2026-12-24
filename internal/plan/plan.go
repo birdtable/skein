@@ -311,6 +311,11 @@ type Observed struct {
 	// zero when it is not idle or that could not be read, which never
 	// sleeps it (R5).
 	IdleSince time.Time
+	// Job is why an agent at its prompt is not idle for a skein job: it holds
+	// or waits for a slot, or whether it does could not be read (R5). "" for
+	// none. JobEnded is when its last one let its slot go, zero for never.
+	Job      string    `json:"job,omitempty"`
+	JobEnded time.Time `json:"job_ended,omitzero"`
 	// Settled is an agent asked to stand down that has done it: at its
 	// prompt with the request delivered. StoodDownRefused is one whose
 	// last stand-down was refused over unsaved work since it went idle: it
@@ -1047,7 +1052,7 @@ func sleepy(a Agent, o Observed, now time.Time) (string, bool) {
 		return "", false
 	}
 	return fmt.Sprintf("idle %s, past its idle_timeout of %s: asks it to stand down, and holds it off until a note or a start wakes it",
-		now.Sub(o.IdleSince).Round(time.Minute), a.Effective.IdleTimeout), true
+		now.Sub(o.idleFrom()).Round(time.Minute), a.Effective.IdleTimeout), true
 }
 
 // order sorts the starts into the queue's order. An agent that was

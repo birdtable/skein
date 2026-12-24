@@ -21,8 +21,10 @@ import (
 // runs the five tiers again on a tree a proof already ran.
 func TestTheGoTierKeepsItsResultsUnderItsTree(t *testing.T) {
 	t.Parallel()
-	gate := filepath.Join(t.TempDir(), "gate")
-	if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", gate, "./internal/tooling/gate"); code != 0 {
+	// built into a folder, so go gives the program the system's own suffix
+	built := t.TempDir()
+	gate := filepath.Join(built, "gate")
+	if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", built+"/", "./internal/tooling/gate"); code != 0 {
 		t.Fatalf("go build the gate: exit %d\n%s", code, out)
 	}
 	dir := plantModule(t, []string{"flaky", "steady", "broken"})
@@ -170,10 +172,10 @@ func TestACompareKeysARedOnItsSubtestAndItsFailureText(t *testing.T) {
 		code := run(args, &b, &b)
 		return b.String(), code
 	}
-	known := "    parity_test.go:40: /tmp/TestParity123/001/out: golden differs, pid 4411 at 0xc000123 after 0.52s\n"
+	known := "    parity_test.go:40: " + filepath.Join(isolate.TempDir(t), "out") + ": golden differs, pid 4411 at 0xc000123 after 0.52s\n"
 	base := ran(tree, [2]string{"TestParity", known})
 
-	moved := "    parity_test.go:44: /private/var/folders/ab/T/TestParity987/002/out: golden differs, pid 902 at 0xc00fff0 after 3m2.1s\n"
+	moved := "    parity_test.go:44: " + filepath.Join(isolate.TempDir(t), "out") + ": golden differs, pid 902 at 0xc00fff0 after 3m2.1s\n"
 	if out, code := gate("compare", base, ran(other, [2]string{"TestParity", moved})); code != 0 || out != "" {
 		t.Errorf("the same failure, only its temporary path, pid, address, time and line moved: exit %d:\n%s", code, out)
 	}
@@ -205,7 +207,7 @@ func TestACompareKeysARedOnItsSubtestAndItsFailureText(t *testing.T) {
 }
 
 // TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion: the same failure on base and head,
-// run by seats whose TMPDIR sits outside /tmp and /var/folders and whose builds no tag reaches,
+// run by seats whose TMPDIR sits outside the system's temporary folders and whose builds no tag reaches,
 // keeps one digest, while a real change in its text still moves it.
 func TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion(t *testing.T) {
 	t.Parallel()
@@ -226,6 +228,30 @@ func TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion(t *testing.T) {
 	}
 	if head := failDigest(say(one, "v0.2.3", "golden differs"), one, ""); head == base {
 		t.Errorf("a tagged version is the failure's own text, not a stamp: digest %s on both", head)
+	}
+}
+
+// TestAFailureKeepsItsDigestAcrossTheSystemsTempFolders: a path below one of the system's own
+// temporary folders is no part of a failure, as go-files names them and with no TMPDIR given,
+// alone or at the end of a longer word; a path anywhere else is the failure's own.
+//
+// What it costs when this fails: a test red on main reads as the drain's own red, since each run
+// names another temporary folder.
+func TestAFailureKeepsItsDigestAcrossTheSystemsTempFolders(t *testing.T) {
+	t.Parallel()
+	in := func(dir string) string {
+		out := filepath.Join(dir, "out")
+		return "    repo_test.go:12: " + out + ": ran with --dir=" + out + ":" + out + ":40: no golden\n"
+	}
+	one, two := isolate.TempDir(t), isolate.TempDir(t)
+	if base, head := failDigest(in(one), "", ""), failDigest(in(two), "", ""); head != base {
+		t.Errorf("only the temporary folder moved: %q on head, %q on base", failText(in(two), "", ""), failText(in(one), "", ""))
+	}
+	if got := failText(in(one), "", ""); got != "    repo_test.go: <tmp>: ran with --dir=<tmp>:<tmp>:40: no golden\n" {
+		t.Errorf("the text round the folders: %q", got)
+	}
+	if failDigest(in("/home/someone/one"), "", "") == failDigest(in("/home/someone/two"), "", "") {
+		t.Error("two folders that are not temporary read as one")
 	}
 }
 

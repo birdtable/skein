@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-testkit/fake"
 )
 
 // Every git skein runs on a worktree carries --no-optional-locks, and
@@ -21,13 +23,7 @@ import (
 func TestEveryGitReadTakesNoOptionalLock(t *testing.T) {
 	bin := t.TempDir()
 	log := filepath.Join(bin, "calls")
-	script := `#!/bin/sh
-echo "$GIT_OPTIONAL_LOCKS $*" >> "` + log + `"
-echo "## main...origin/main"
-`
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700); err != nil { //nolint:gosec // a test's fake git, run by the test
-		t.Fatal(err)
-	}
+	fake.From(gitFake).Program(t, bin, "git", fake.Custom("calllog", log), fake.Out("## main...origin/main\n"))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	dir := t.TempDir()
 	ctx := context.Background()

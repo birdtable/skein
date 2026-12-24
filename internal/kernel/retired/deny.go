@@ -39,6 +39,10 @@ var (
 	shells = []string{"Bash", "PowerShell"} //nolint:gochecknoglobals // read only
 )
 
+// ProgramEnd ends the name of a Windows program's file. A guard takes it off a
+// line's program on every system, since a Linux under WSL runs such a file too.
+const ProgramEnd = ".exe"
+
 // flagsHere is any flags, as a rule has them between two words.
 const flagsHere = "-" + star
 
@@ -83,7 +87,7 @@ func deniedWords(pattern string) []string {
 	var lines []line
 	for i, w := range p {
 		program := w[strings.LastIndexAny(w, `/\`)+1:]
-		program = strings.TrimSuffix(strings.ToLower(strings.Trim(program, `"'`)), ".exe")
+		program = strings.TrimSuffix(strings.ToLower(strings.Trim(program, `"'`)), ProgramEnd)
 		if w != star && words.holds(program, names.Tool) {
 			lines = append(lines, line{head: p[:i+1], tail: p[i+1:]})
 		}

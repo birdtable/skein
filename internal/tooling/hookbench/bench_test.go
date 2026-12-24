@@ -2,9 +2,12 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/appdirs"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -48,6 +51,38 @@ func TestMedianAndPeakOverFixedLists(t *testing.T) {
 	}
 	if got := Median(nil); got != 0 {
 		t.Errorf("empty median = %v, want 0", got)
+	}
+}
+
+// The empty home holds every folder skein looks for on this system, each made
+// before the hook starts, and Claude's config home.
+//
+// What it costs when this fails: the bench times a hook that reads the
+// person's own folders, or asks their running Engine.
+func TestTheEmptyHomeHoldsEveryFolderSkeinReads(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	env, err := homeIn(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars := map[string]string{}
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		vars[k] = v
+	}
+	from, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{appdirs.HomeVar, from.Config, from.State, from.Cache, from.Run, from.Data, "CLAUDE_CONFIG_DIR"} {
+		dir := vars[k]
+		if rel, err := filepath.Rel(root, dir); err != nil || !filepath.IsLocal(rel) {
+			t.Errorf("%s is %q, want a folder in %s", k, dir, root)
+		}
+		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+			t.Errorf("%s names %q, which was not made: %v", k, dir, err)
+		}
 	}
 }
 

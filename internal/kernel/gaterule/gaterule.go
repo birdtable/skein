@@ -6,22 +6,22 @@ package gaterule
 
 import (
 	"path"
-	"regexp"
 	"strings"
 )
 
-// gateRule is a gate command in the runtime's permission-rule form: Bash(...),
-// the only tool the gate holds.
-var gateRule = regexp.MustCompile(`^Bash\(([^()]+)\)$`)
-
 // RulePattern is rule's command pattern, "git push *" for Bash(git push *),
-// and false for a rule the gate cannot hold.
+// and false for a rule the gate cannot hold: Bash(...), the runtime's form of
+// a command rule, is the only tool it holds, with no parenthesis inside. It is
+// read for every rule of an agent at every call, so by hand and not by a
+// regular expression.
 func RulePattern(rule string) (string, bool) {
-	m := gateRule.FindStringSubmatch(strings.TrimSpace(rule))
-	if m == nil || strings.TrimSpace(m[1]) == "" {
+	inside, opens := strings.CutPrefix(strings.TrimSpace(rule), "Bash(")
+	inside, closes := strings.CutSuffix(inside, ")")
+	inside, bare := strings.TrimSpace(inside), !strings.ContainsAny(inside, "()")
+	if !opens || !closes || !bare || inside == "" {
 		return "", false
 	}
-	return strings.TrimSpace(m[1]), true
+	return inside, true
 }
 
 // MatchPath is whether p, a path relative to the repo, matches pattern,

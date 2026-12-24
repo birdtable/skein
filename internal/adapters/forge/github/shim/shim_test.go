@@ -8,12 +8,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-proc/proc"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // TestOfSaysWhatAGhCallAsks holds the one reading of gh's arguments: which
-// API a call reaches, whether it writes, and whether it watches.
+// API a call reaches, whether it writes, whether that makes something and in
+// one request, with its text on stdin or not, and whether it watches.
 func TestOfSaysWhatAGhCallAsks(t *testing.T) {
 	t.Parallel()
 	rest, graphql := spec.ForgeREST, spec.ForgeGraphQL
@@ -27,10 +30,27 @@ func TestOfSaysWhatAGhCallAsks(t *testing.T) {
 		{[]string{"api", "graphql", "-f", "query=x"}, spec.ForgeCall{API: graphql, Write: true}},
 		{[]string{"api", "-X", "GET", "graphql", "-f", "query=x"}, spec.ForgeCall{API: graphql}},
 		{[]string{"api", "--method=PATCH", "repos/acme/app/issues/1"}, spec.ForgeCall{API: rest, Write: true}},
-		{[]string{"api", "repos/acme/app/issues/1/comments", "-f", "body=hi"}, spec.ForgeCall{API: rest, Write: true}},
+		{[]string{"api", "repos/acme/app/issues/1/comments", "-f", "body=hi"}, spec.ForgeCall{API: rest, Write: true, Create: true, Once: true}},
+		{[]string{"api", "repos/acme/app/issues", "--input", "-"}, spec.ForgeCall{API: rest, Write: true, Create: true, Once: true, Stdin: true}},
+		{[]string{"api", "repos/acme/app/issues/1/comments", "-F", "body=@-"}, spec.ForgeCall{API: rest, Write: true, Create: true, Once: true, Stdin: true}},
 		{[]string{"api", "-q", ".state", "repos/acme/app/issues/1"}, spec.ForgeCall{API: rest}},
 		{[]string{"issue", "view", "1"}, spec.ForgeCall{API: graphql}},
-		{[]string{"pr", "comment", "1", "--body", "x"}, spec.ForgeCall{API: graphql, Write: true}},
+		{[]string{"pr", "comment", "1", "--body", "x"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
+		{[]string{"pr", "comment", "1", "--body-file=-"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true, Stdin: true}},
+		{[]string{"pr", "comment", "1", "--edit-last", "-b", "x"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"issue", "create", "--title", "x"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"issue", "create", "-t", "x", "-b", "- a list"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
+		{[]string{"issue", "create", "-t", "x", "-b", "y", "--label", "bug"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"pr", "create", "--fill", "--draft"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
+		{[]string{"pr", "create", "--fill", "-r", "hub"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"release", "create", "v1", "-t", "x", "-b", "y"}, spec.ForgeCall{API: rest, Write: true, Create: true}},
+		{[]string{"pr", "review", "1", "--approve"}, spec.ForgeCall{API: graphql, Write: true, Create: true, Once: true}},
+		{[]string{"pr", "merge", "1"}, spec.ForgeCall{API: graphql, Write: true}},
+		{[]string{"issue", "close", "1"}, spec.ForgeCall{API: graphql, Write: true}},
+		{[]string{"issue", "close", "1", "--comment=done"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"api", "-X", "DELETE", "repos/acme/app/issues/comments/1"}, spec.ForgeCall{API: rest, Write: true}},
+		{[]string{"api", "graphql", "-f", "query=mutation { addComment }"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
+		{[]string{"api", "graphql", "--raw-field=query=mutation { addComment }"}, spec.ForgeCall{API: graphql, Write: true, Create: true}},
 		{[]string{"pr", "checks", "1", "--watch"}, spec.ForgeCall{API: graphql, Watch: true}},
 		{[]string{"run", "watch", "123"}, spec.ForgeCall{API: rest, Watch: true}},
 		{[]string{"pr", "checks", "1", "--interval=5"}, spec.ForgeCall{API: graphql, Watch: true}},
@@ -68,12 +88,12 @@ func TestRealIsTheFirstGhPastTheShim(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, f := range []string{self, filepath.Join(bin, Program)} {
+	for _, f := range []string{self, filepath.Join(bin, Name())} {
 		if err := os.WriteFile(f, []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Symlink(self, filepath.Join(shims, Program)); err != nil {
+	if err := os.Symlink(self, filepath.Join(shims, Name())); err != nil {
 		t.Fatal(err)
 	}
 	self, err := filepath.EvalSymlinks(self)
@@ -82,7 +102,7 @@ func TestRealIsTheFirstGhPastTheShim(t *testing.T) {
 	}
 	sep := string(filepath.ListSeparator)
 	got, err := realIn(filepath.Join(dir, "none")+sep+shims+sep+bin, self, lookIn)
-	if want := mustEval(t, filepath.Join(bin, Program)); err != nil || mustEval(t, got) != want {
+	if want := mustEval(t, filepath.Join(bin, Name())); err != nil || mustEval(t, got) != want {
 		t.Errorf("realIn = %q, %v, want the gh in %s", got, err, bin)
 	}
 	if got, err := realIn(shims, self, lookIn); !errors.Is(err, ErrNoGH) {
@@ -113,12 +133,12 @@ func TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins(t *testing.T) {
 		if err := linkIn(dir, self); err != nil {
 			t.Fatal(err)
 		}
-		if to, err := os.Readlink(filepath.Join(dir, Program)); err != nil || to != self {
+		if to, err := os.Readlink(filepath.Join(dir, Name())); err != nil || to != self {
 			t.Fatalf("the link = %q, %v, want %s", to, err, self)
 		}
 	}
 	other := t.TempDir()
-	if err := os.WriteFile(filepath.Join(other, Program), []byte("#!/bin/sh\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(other, Name()), []byte("#!/bin/sh\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := linkIn(other, self); err == nil {
@@ -154,27 +174,24 @@ func TestCachedAddsACacheToARestReadOnly(t *testing.T) {
 	}
 }
 
-// The shim is named so that the system runs it: gh, with the suffix of the
-// binary it leads to where that binary carries a program's suffix.
+// The shim is named so that the system runs it: gh, as this system names a
+// program's file, in any folder. A program started by that name was started
+// through it, and one of another name was not.
 //
 // What it costs when this fails: on a system that runs a file by its suffix
 // the shim is a file named gh that nothing can run, every agent's gh is the
 // real one, and no call of the forge is counted.
-func TestTheShimCarriesTheSuffixOfTheBinaryItLeadsTo(t *testing.T) {
+func TestTheShimIsNamedAsThisSystemNamesAProgram(t *testing.T) {
 	t.Parallel()
-	cases := map[string]string{
-		`C:\Users\someone\bin\skein.exe`:      "gh.exe",
-		`C:\Users\someone\bin\skein-hook.EXE`: "gh.EXE",
-		"/usr/local/bin/skein":                "gh",
-		"/opt/skein-v0.1.3":                   "gh",
-		"/opt/skein.bin":                      "gh",
+	if want := proc.LocalFileName("gh"); Name() != want {
+		t.Errorf("the shim is %q, want %q", Name(), want)
 	}
-	if len(cases) == 0 {
-		t.Fatal("no case was read")
-	}
-	for self, want := range cases {
-		if got := Name(self); got != want {
-			t.Errorf("Name(%q) = %q, want %q", self, got, want)
+	for arg0, want := range map[string]bool{
+		"gh": true, Name(): true, filepath.Join("shims", Name()): true,
+		proc.LocalFileName("skein"): false, "gh-dash": false, "": false,
+	} {
+		if Started(arg0) != want {
+			t.Errorf("Started(%q) = %v", arg0, !want)
 		}
 	}
 }
@@ -198,7 +215,7 @@ func TestWhereNoLinkMayBeMadeTheShimIsASecondNameOfTheBinary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	at := filepath.Join(dir, Name(self))
+	at := filepath.Join(dir, Name())
 	for range 2 {
 		if err := linkWith(dir, self, refused); err != nil {
 			t.Fatal(err)
@@ -210,7 +227,7 @@ func TestWhereNoLinkMayBeMadeTheShimIsASecondNameOfTheBinary(t *testing.T) {
 	if _, err := os.Readlink(at); err == nil {
 		t.Error("the shim is a link, though none could be made")
 	}
-	if got, err := realIn(dir, self, func(d string) (string, bool) { return filepath.Join(d, Name(self)), true }); !errors.Is(err, ErrNoGH) {
+	if got, err := realIn(dir, self, func(d string) (string, bool) { return filepath.Join(d, Name()), true }); !errors.Is(err, ErrNoGH) {
 		t.Errorf("a PATH with only the shim = %q, %v, want ErrNoGH", got, err)
 	}
 	if err := linkWith(dir, next, refused); err != nil {
@@ -223,7 +240,7 @@ func TestWhereNoLinkMayBeMadeTheShimIsASecondNameOfTheBinary(t *testing.T) {
 	if err := os.Mkdir(other, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	stranger := filepath.Join(other, Name(self))
+	stranger := filepath.Join(other, Name())
 	if err := os.WriteFile(stranger, []byte("a person's gh"), 0o700); err != nil {
 		t.Fatal(err)
 	}

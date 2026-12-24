@@ -168,6 +168,9 @@ func (c unitCall) show() (int, bool) {
 		return say(c.errOut, 64, "fake systemctl: show -p only")
 	}
 	name := c.arg(3)
+	if name == "" && c.arg(2) == "Version" { // the manager's own, which go-proc asks to see whether it answers
+		return say(c.out, 0, "Version=257")
+	}
 	u := c.read(name)
 	props := map[string]string{
 		"LoadState": "not-found", "UnitFileState": "", "ActiveState": u.active, "SubState": "dead",

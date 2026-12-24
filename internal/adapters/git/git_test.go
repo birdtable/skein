@@ -213,7 +213,12 @@ func TestAnIgnoredFileIsCopiedOnceAndTheTreeStaysClean(t *testing.T) {
 	if err != nil || strings.Join(got, " ") != ".env" {
 		t.Fatalf("copied %q, %v", got, err)
 	}
-	if st, err := os.Stat(filepath.Join(dir, ".env")); err != nil || st.Mode().Perm() != 0o640 {
+	// the mode the source has, which is what this system kept of 0640
+	src, err := os.Stat(filepath.Join(clone, ".env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(filepath.Join(dir, ".env")); err != nil || st.Mode().Perm() != src.Mode().Perm() {
 		t.Errorf(".env: %v %v", st, err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, ".npmrc")); string(b) != "mine\n" { //nolint:gosec // the test's own file

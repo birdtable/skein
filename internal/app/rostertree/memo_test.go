@@ -182,3 +182,33 @@ func TestAKeptResolveHandsEachCallerItsOwnCopy(t *testing.T) {
 		t.Errorf("one caller's change reached the next: deny %v from %v", theirs.Deny, theirs.Sources["deny"])
 	}
 }
+
+// Peek reads the config a kept tree holds and copies none of it, and says
+// what Resolve says, of a tree that keeps nothing too.
+//
+// What it costs when this fails: each reader in a round copies every agent's
+// deny lists, or a reader is told of another config than the start takes.
+func TestPeekReadsTheKeptConfigWithoutACopy(t *testing.T) { //nolint:paralleltest // AllocsPerRun counts the whole process, so nothing runs beside it
+	p, _ := keptRepo(t, map[string]string{"skein.toml": roster, "kinds/builder.toml": "deny = [\"Bash(ship *)\", \"Bash(sail *)\"]\n",
+		"kinds/orchestrator.md": "# Orchestrator\n", "machine.toml": ""})
+	var k keeper
+	kept := keptLoad(t, &k, p)
+	fresh, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range kept.Agents() {
+		want := resolve(t, kept, a)
+		for _, tr := range []*domainroster.Tree{kept, fresh} {
+			if got, err := tr.Peek(a); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: %+v (%v), want %+v", a, got, err, want)
+			}
+		}
+		if n := testing.AllocsPerRun(10, func() { _, _ = kept.Peek(a) }); n != 0 {
+			t.Errorf("%s: a look at a kept config takes %v allocations", a, n)
+		}
+	}
+	if _, err := kept.Peek("nobody"); err == nil {
+		t.Error("a name the roster has not is read")
+	}
+}

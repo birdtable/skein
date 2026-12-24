@@ -136,6 +136,7 @@ same session.
               one past its limit is left behind, unable to act or to hold a lock
     seam/     the one shape every extension point takes: a small ordered registry
     nearest/  the one "Did you mean": the known key closest to a typo in a config file
+    folder/   a folder's entries, and whether one that has none is missing or could not be read
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
     logx/     skein's structured log: JSON lines, redacted, no message and no token
     names/    every command's name, in one place: a rename is one line there
@@ -245,7 +246,7 @@ same session.
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
                  folder, else the Engine's own temp folder for skein, short enough for a
                  socket's path), private (0700, the socket 0600), or a named pipe of this
-                 account's where go-socket gives one for that folder (kernel/spec's IsPipe,
+                 account's where go-socket gives one for that folder (its listen.IsPipe,
                  docs/wsl.md), through go-socket's listen,
                  another account's connection closed before a byte is read, through its peer,
                  and its path recorded in the state folder's engine/socket (Record), since

@@ -485,9 +485,7 @@ type MachineGuards struct {
 	// move to another account, not this. Unset is 95.
 	AccountReserve *float64 `toml:"account_reserve"`
 	// ScratchWarnBytes and ScratchWarnFiles are the size past which doctor
-	// reports an agent's scratch folder (G-491), which
-	// internal/facts/roster/read reads with their lines and checks; held
-	// here so the strict decode takes them.
+	// warns of an agent's scratch and tmp (G-491), read by ScratchWarn.
 	ScratchWarnBytes *int64 `toml:"scratch_warn_bytes"`
 	ScratchWarnFiles *int64 `toml:"scratch_warn_files"`
 	// GUI is the GUI guard's rule (gui.go); unset holds nothing.

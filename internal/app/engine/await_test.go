@@ -39,7 +39,7 @@ func (d silentDoor) Await(ctx context.Context, by time.Time) error {
 }
 
 // A started Engine whose process has ended is waited for no longer, and
-// that it ended is said with where its output is. Where another Engine holds
+// that it ended is said with the line it left, or where its logs are. Where another Engine holds
 // the lock ours ended for that, so the other is waited for; and an end
 // nobody watches for, or none, is waited for as ever.
 //
@@ -55,10 +55,12 @@ func TestAStartIsWaitedForOnlyWhileItRuns(t *testing.T) {
 		held    bool
 		answers time.Duration
 		took    time.Duration
+		said    string // the line its run left
 		says    string
 		down    bool
 	}{
-		{name: "it ended", ended: true, says: "process 42 ended before the Engine answered", down: true},
+		{name: "it ended", ended: true, says: "process 42 ended before the Engine answered, and said nothing; its logs are in", down: true},
+		{name: "it ended and said why", ended: true, said: "choose a shorter one", says: "process 42 ended before the Engine answered: choose a shorter one (from engine.log)", down: true},
 		{name: "it ended and another starts", ended: true, held: true, answers: 2 * time.Second, took: 2 * time.Second},
 		{name: "it runs and answers", answers: 2 * time.Second, took: 2 * time.Second},
 		{name: "it runs and never answers", took: spec.EngineStartWait, says: spec.ErrEngineDown.Error(), down: true},
@@ -84,7 +86,7 @@ func TestAStartIsWaitedForOnlyWhileItRuns(t *testing.T) {
 					close(ended)
 				}
 				began := time.Now()
-				err := engine.AwaitRun(t.Context(), silentDoor{answers: c.answers}, spec.EngineStarted{PID: 42, Ended: ended}, state, began.Add(spec.EngineStartWait))
+				err := engine.AwaitRun(t.Context(), silentDoor{answers: c.answers}, spec.EngineStarted{PID: 42, Ended: ended, Said: func() (string, string) { return c.said, spec.EngineLogFile }}, state, began.Add(spec.EngineStartWait))
 				if took := time.Since(began); took != c.took {
 					t.Errorf("waited %s, want %s", took, c.took)
 				}

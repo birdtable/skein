@@ -10,12 +10,13 @@ import (
 	"cmp"
 	"errors"
 	"maps"
-	"path/filepath"
 	"runtime/metrics"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/birdtable/go-proc/proc"
 )
 
 // The Go runtime's metrics a reading takes.
@@ -81,7 +82,7 @@ func Children() int64 { return children.Load() }
 // and its first word that is not a flag, "git fetch", "tmux list-sessions",
 // "launchctl print".
 func Name(program string, args ...string) string {
-	name := strings.TrimSuffix(filepath.Base(program), ".exe")
+	name := proc.LocalProgramName(program)
 	for _, a := range args {
 		if a != "" && !strings.HasPrefix(a, "-") {
 			return name + " " + a

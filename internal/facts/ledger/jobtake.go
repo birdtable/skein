@@ -28,6 +28,18 @@ type Take struct {
 	Unconfined string `json:"unconfined,omitempty"`
 }
 
+// JobEnded is when agent last let a job's slot go, zero for never: a holder killed
+// before it could wrote no line.
+func JobEnded(lines []Line, agent string) time.Time {
+	var at time.Time
+	for _, l := range lines {
+		if l.Action == JobTaken && l.By == agent {
+			at = l.At
+		}
+	}
+	return at
+}
+
 // TakeLine is t's line. by is who took the slot; the line names no Agent,
 // since an agent's last line says whether it runs (LastRan, ClosedSince).
 func TakeLine(project, by string, t Take) Line {

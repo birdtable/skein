@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -46,6 +48,7 @@ func restarted(t *testing.T) (*Launcher, string) {
 // What it costs when this fails: skein ends what a person runs in that tab,
 // locks an agent out for it, or starts a second copy of the agent.
 func TestAnOldTabInUseIsLeft(t *testing.T) {
+	node, claude, wsl := proc.LocalFileName("node"), proc.LocalFileName("claude"), proc.LocalFileName("wsl")
 	for name, c := range map[string]struct {
 		procs   held
 		mark    string // a file in the terminal's folder
@@ -53,14 +56,14 @@ func TestAnOldTabInUseIsLeft(t *testing.T) {
 		left    string // the start goes on, and names the tab with this
 		refused string // the start ends, with this
 	}{
-		"a program in it":         {procs: held{child: "node.exe"}, left: "node.exe"},
+		"a program in it":         {procs: held{child: node}, left: node},
 		"a loop in the shell":     {mark: "typed", left: "used"},
 		"no time it last printed": {mark: "unclocked", left: "unread"},
 		"a program for the shell": {procs: held{shell: "vim"}, left: "vim"},
-		"the agent's program":     {procs: held{child: "claude.exe"}, refused: "claude.exe"},
+		"the agent's program":     {procs: held{child: claude}, refused: claude},
 		"the agent for the shell": {procs: held{shell: "claude"}, refused: "claude"},
-		"a Linux nobody looks in": {procs: held{child: "wsl.exe"}, refused: "wsl.exe"},
-		"a Linux for the shell":   {procs: held{shell: "wsl.exe"}, refused: "wsl.exe"},
+		"a Linux nobody looks in": {procs: held{child: wsl}, refused: wsl},
+		"a Linux for the shell":   {procs: held{shell: wsl}, refused: wsl},
 		"no pid read":             {fail: "diagnostics", refused: "unread"},
 	} {
 		t.Run(name, func(t *testing.T) {

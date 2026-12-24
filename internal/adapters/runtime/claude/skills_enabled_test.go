@@ -3,7 +3,6 @@ package claude
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -95,10 +94,7 @@ func TestAStartsContextIsReadByPart(t *testing.T) {
 			t.Errorf("%s: %+v, want unread with why", name, p)
 		}
 	}
-	if err := os.Chmod(filepath.Join(home, "skills"), 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(home, "skills"), 0o700) })
+	shutOff(t, filepath.Join(home, "skills"))
 	if p := (startContext{}).StartContext(spec.SettingsSpec{Home: home})[1]; p.Read || p.Why == "" {
 		t.Errorf("a skills folder that can't be read: %+v, want unread", p)
 	}
@@ -116,4 +112,24 @@ func FuzzSkillFront(f *testing.F) {
 			t.Errorf("no front matter gave %q, %q", name, desc)
 		}
 	})
+}
+
+// A home whose skills folder is a file, or that is itself one, has its skills
+// unread, on every system; a home with none has none.
+//
+// What it costs when this fails: on Windows a home that can't be read is taken
+// for one with no skill, and no skill in it is written off (R5).
+func TestAFileWhereTheSkillsFolderGoesIsUnread(t *testing.T) {
+	t.Parallel()
+	home := isolate.TempDir(t)
+	if got, err := HomeSkills(home); err != nil || got != nil {
+		t.Errorf("no skills folder: %v %v", got, err)
+	}
+	file := filepath.Join(home, "skills")
+	put(t, file, "not a folder")
+	for _, at := range []string{home, file} {
+		if got, err := HomeSkills(at); err == nil || got != nil {
+			t.Errorf("%s: %v %v, want its skills unread", at, got, err)
+		}
+	}
 }

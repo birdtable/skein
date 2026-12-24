@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
+
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
@@ -72,7 +74,7 @@ const runtimeName = "claude"
 // session no roster declares.
 func Table() proc.Table {
 	return proc.Table{
-		1:    {PID: 1, Name: "launchd", Start: "Sat Oct 17 18:53:10 2026"},
+		1:    {PID: 1, Name: "first", Start: "Sat Oct 17 18:53:10 2026"},
 		4101: {PID: 4101, PPID: 1, Name: runtimeName, Start: "Wed Oct 21 11:00:00 2026", RSS: 520 << 20, CPU: 4.2},
 		4188: {PID: 4188, PPID: 4101, Name: "node", Start: "Wed Oct 21 11:00:02 2026", RSS: 60 << 20, CPU: 0.1},
 		4190: {PID: 4190, PPID: 4101, Name: "zsh", Start: "Wed Oct 21 12:50:00 2026", RSS: 3 << 20, CPU: 0},
@@ -196,14 +198,18 @@ func rehome(claude string) error {
 	return nil
 }
 
-// Config is the reader over the fixtures. It sets XDG_STATE_HOME to an
-// empty folder of the test's own, where the bindings are looked for, and
+// Config is the reader over the fixtures. It sets the variable this system
+// reads the state folder from to an empty folder of the test's own, and
 // reads Claude's folder from a copy of the test's own, each transcript
 // last written when its last line says, as Claude's would be.
 func Config(t testing.TB) read.Config {
 	t.Helper()
 	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
+	from, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(from.State, state)
 	root := Root()
 	claude := t.TempDir()
 	if err := Copy(filepath.Join(root, "claude"), claude); err != nil {

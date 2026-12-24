@@ -1,0 +1,3 @@
+osascript <<EOF
+tell application "System Events" to keystroke "a"
+EOF

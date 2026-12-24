@@ -3,6 +3,8 @@ package gate
 import (
 	"slices"
 	"strings"
+
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // Program is the name of the program word names, as go-shell knows a wrapper or a shell: what
@@ -10,7 +12,7 @@ import (
 // small letters. A Windows or a Mac's disk finds the program by any of these.
 func Program(word string) string {
 	name := strings.TrimRight(word[strings.LastIndexAny(word, `/\:`)+1:], ". ")
-	return strings.TrimSuffix(strings.ToLower(name), ".exe")
+	return strings.TrimSuffix(strings.ToLower(name), retired.ProgramEnd)
 }
 
 // Shells are the shells whose script go-shell reads as Bash.

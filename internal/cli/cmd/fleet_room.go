@@ -11,7 +11,8 @@ import (
 )
 
 // RoomLocker is the machine's lock, set by the binary: nil takes no turn
-// on the machine's room, as in a test that sets none.
+// on the machine's room, as in a test that sets none, nor among the creates
+// of the forge.
 var RoomLocker spec.Locker //nolint:gochecknoglobals // the binary's wiring, as EngineRoom
 
 // roomTurn is plan.Deps.Room for this fleet: the machine's turn, its lock

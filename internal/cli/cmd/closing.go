@@ -26,6 +26,12 @@ func closed(ctx context.Context, e ui.Ending) int {
 	return ui.End(e)
 }
 
+// died is ui.Die, whose words a worker also tells its caller, as closed's are.
+func died(ctx context.Context, format string, a ...any) int {
+	tellEnding(ctx, ui.Failed(fmt.Sprintf(format, a...)))
+	return ui.Die(format, a...)
+}
+
 // tellEnding tells a worker's caller that its command ended on e, where the
 // worker's own line says it another way; nothing in the command's own process.
 func tellEnding(ctx context.Context, e ui.Ending) {
@@ -73,7 +79,9 @@ func (s *startLines) endedAs(a spec.EngineApplied) int {
 		return ending.As(ending.KindOf(a.Code), a.Code)
 	}
 	if words != nil {
-		con.Info("%s", con.Note("the Engine applied it"))
+		if !words.Short() {
+			con.Info("%s", con.Note("the Engine applied it"))
+		}
 		if a.Code == 0 {
 			return ui.End(*words)
 		}

@@ -9,6 +9,7 @@ agent      list (the tree) · show · brief · diff
            add · remove · rename · import
 kind       list · show
 engine     status · start · stop · restart · enable · disable · logs
+           profile
 This computer  doctor · prune · data · version · completion
 For agents     log · job
 

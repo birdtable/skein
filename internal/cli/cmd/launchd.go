@@ -29,7 +29,7 @@ var Service spec.Service
 func UseService(s spec.Service) {
 	Service = s
 	m := s.Manager()
-	loginServiceHere, systemdHere = m != spec.ManagerNone, m == spec.ManagerSystemd
+	loginServiceHere, systemdHere, serviceWays = m != spec.ManagerNone, m == spec.ManagerSystemd, s.Ways()
 }
 
 var launchd = func() spec.Service { return Service } //nolint:gochecknoglobals // a test swaps the Engine's host

@@ -63,13 +63,12 @@ var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
 // name it; git alone, which the gate reads itself, is git however the line
 // names it (Program).
 func Named(words []string) []string {
-	const exe = ".exe"
 	if len(words) == 0 {
 		return words
 	}
 	w := words[0]
 	bare := strings.TrimRight(w, ". ")
-	if at := len(bare) - len(exe); at > 0 && strings.EqualFold(bare[at:], exe) {
+	if at := len(bare) - len(retired.ProgramEnd); at > 0 && strings.EqualFold(bare[at:], retired.ProgramEnd) {
 		w = bare[:at]
 	}
 	if Program(w) == gitCmd {
@@ -120,9 +119,25 @@ func gitGlobals(w []string) []string {
 // a program is the rule's in any case, as Windows and a Mac's disk find it.
 // A noun's own list, "skein agent --json", is read under its old names too,
 // since no pattern holds it with every flag and none of the noun's verbs.
-func Match(pattern string, words []string) bool {
+func Match(pattern string, words []string) bool { return ReadCommand(words).Match(pattern) }
+
+// A Command is one simple command read for Match, once for however many
+// patterns it is held against: an agent may have a thousand.
+type Command struct{ named []argv }
+
+// ReadCommand is words read for Match, under the old names Listed gives too.
+func ReadCommand(words []string) Command {
+	c := Command{named: []argv{readArgv(words)}}
+	for _, old := range retired.Listed(words) {
+		c.named = append(c.named, readArgv(old))
+	}
+	return c
+}
+
+// Match is whether the command matches pattern, as the function Match says.
+func (c Command) Match(pattern string) bool {
 	p := Named(strings.Fields(pattern))
-	return readArgv(words).match(p, 0) || slices.ContainsFunc(retired.Listed(words), func(old []string) bool { return readArgv(old).match(p, 0) })
+	return slices.ContainsFunc(c.named, func(a argv) bool { return a.match(p, 0) })
 }
 
 // Gated is the first rule of rules, each a pattern, that a command of line
@@ -142,8 +157,9 @@ func Gated(patterns []string, line string) (rule string, command []string, err e
 		return "", nil, err
 	}
 	for _, c := range cmds {
+		cmd := ReadCommand(c)
 		for _, p := range patterns {
-			if Match(p, c) {
+			if cmd.Match(p) {
 				return p, c, nil
 			}
 		}

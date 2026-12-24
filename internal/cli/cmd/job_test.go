@@ -89,10 +89,7 @@ func TestAJobCommandIsMasked(t *testing.T) {
 // What it costs when this fails: a waiter reads shop/builder-a alone, takes
 // shop for its own project's team, and asks the wrong lead to yield.
 func TestJobNamesAHoldersLeadAndRoster(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
-	t.Setenv("XDG_DATA_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolatedDirs(t)
 	d := envDirs(t)
 	shop := filepath.Join(isolate.TempDir(t), "skein.toml") // past its links, as registry.Register holds it
 	if err := os.WriteFile(shop, []byte("project = \"shop\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\n"+

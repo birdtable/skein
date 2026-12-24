@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: on Linux, for an account with no systemd user session, as in a container, `skein fleet init` and `skein engine start` start the Engine and say that start at login is off and why. They were refused. Where skein can't tell whether there is a session, as after `su`, it starts nothing and says what to do.
+time: 2026-12-23T18:10:00Z

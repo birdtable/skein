@@ -17,7 +17,7 @@ const verbsMark = "{verbs}"
 // verbOrder is the order help names a row's words in: looking, then acting,
 // then changing the roster, then the computer's and the agents' own. A word it
 // lacks goes last.
-const verbOrder = "list show brief diff init check status start stop restart enable disable logs " +
+const verbOrder = "list show brief diff init check status start stop restart enable disable logs profile " +
 	"pause attach send run add update remove rename import report history usage " +
 	"doctor prune data version completion log job"
 

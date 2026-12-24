@@ -55,9 +55,28 @@ func graphqlCommands() []string {
 
 // writeVerbs are the subcommands that change something on GitHub.
 func writeVerbs() []string {
-	return []string{"create", "edit", "close", "reopen", "merge", "comment", "delete", "review", "ready",
+	return []string{verbCreate, "edit", "close", "reopen", "merge", verbComment, "delete", verbReview, "ready",
 		"lock", "unlock", "transfer", "pin", "unpin", "develop", "rerun", "cancel", "run", "enable", "disable",
 		"set", "add", "remove", "upload", "sync", "fork", "archive", "unarchive", "rename"}
+}
+
+// createVerbs are the write verbs that make something people see, which
+// GitHub limits for a login apart from its hour's calls.
+func createVerbs() []string { return []string{verbCreate, verbComment, verbReview, "fork"} }
+
+// createsBeside are the flags that have another write verb comment too: a
+// pull request or an issue closed or reopened with a word.
+func createsBeside() []string { return []string{"-c", "--comment"} }
+
+// creates is whether gh's command and verb, args, make something.
+func creates(args []string) bool {
+	if slices.Contains(createVerbs(), args[1]) {
+		return true
+	}
+	return (args[1] == "close" || args[1] == "reopen") && slices.ContainsFunc(args[2:], func(a string) bool {
+		flag, _, _ := strings.Cut(a, "=")
+		return slices.Contains(createsBeside(), flag)
+	})
 }
 
 // apiValueFlags are gh api's flags that take a value, so the endpoint is
@@ -84,7 +103,8 @@ func (CLI) Of(args []string) spec.ForgeCall {
 		c.API = spec.ForgeGraphQL
 	}
 	if len(args) > 1 && slices.Contains(writeVerbs(), args[1]) {
-		c.Write = true
+		c.Write, c.Create = true, creates(args)
+		c.Once, c.Stdin = once(args)
 	}
 	c.Watch = slices.ContainsFunc(args, func(a string) bool {
 		flag, _, _ := strings.Cut(a, "=")
@@ -115,10 +135,13 @@ func local(args []string) bool {
 	return slices.Contains(args, "--help") || slices.Contains(args, "--version")
 }
 
-// apiCall is what gh api's arguments, after api, ask.
+// apiCall is what gh api's arguments, after api, ask. A POST of the REST API
+// makes something, as far as its arguments say, and so does a GraphQL
+// mutation; one whose query is in a file is not read, and is no create. A
+// REST create is one request, and a mutation may hold several.
 func apiCall(args []string) spec.ForgeCall {
 	c, method := spec.ForgeCall{API: spec.ForgeREST}, ""
-	endpoint := ""
+	endpoint, mutates := "", false
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		flag, value, inline := strings.Cut(a, "=")
@@ -131,9 +154,15 @@ func apiCall(args []string) spec.ForgeCall {
 			method = strings.ToUpper(value)
 		case slices.Contains(apiWrites(), flag):
 			c.Write = true
+			if !inline && i+1 < len(args) {
+				value = args[i+1]
+			}
 			if !inline {
 				i++
 			}
+			c.Stdin = c.Stdin || value == "-" || strings.HasSuffix(value, "=@-")
+			query, isQuery := strings.CutPrefix(value, "query=")
+			mutates = mutates || isQuery && strings.HasPrefix(strings.TrimSpace(query), "mutation")
 		case slices.Contains(apiValueFlags(), flag):
 			if !inline {
 				i++
@@ -148,6 +177,9 @@ func apiCall(args []string) spec.ForgeCall {
 	if method != "" {
 		c.Write = method != "GET" && method != "HEAD"
 	}
+	c.Create = c.Write && (method == "" || method == "POST") && (c.API == spec.ForgeREST || mutates)
+	c.Once = c.Create && c.API == spec.ForgeREST
+	c.Stdin = c.Stdin && c.Once
 	return c
 }
 
@@ -231,8 +263,8 @@ func linkWith(dir, self string, symlink func(to, at string) error) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	at := filepath.Join(dir, Name(self))
-	mark := filepath.Join(dir, "."+Name(self)+markSuffix)
+	at := filepath.Join(dir, Name())
+	mark := filepath.Join(dir, "."+Name()+markSuffix)
 	switch to, err := os.Readlink(at); {
 	case err == nil && to == self:
 		return nil
@@ -271,7 +303,7 @@ func linkWith(dir, self string, symlink func(to, at string) error) error {
 	if err != nil {
 		return err
 	}
-	return write.File(mark, []byte("skein made "+Name(self)+" here, a second name of "+self+"\n"+sum+"\n"), write.Mode(0o600))
+	return write.File(mark, []byte("skein made "+Name()+" here, a second name of "+self+"\n"+sum+"\n"), write.Mode(0o600))
 }
 
 // markSuffix ends the name of the marker beside a shim that is a second
@@ -279,32 +311,12 @@ func linkWith(dir, self string, symlink func(to, at string) error) error {
 // stranger's gh.
 const markSuffix = ".skein"
 
-// exeSuffix is the suffix a program's file carries on a system that runs
-// a file by its suffix.
-const exeSuffix = ".exe"
-
-// Name is the shim's file name beside the binary self: Program, with
-// self's own suffix where that is the one a system needs to run a program,
-// so the shim runs wherever self does. No system is asked its name.
-func Name(self string) string {
-	_, ext := cutExe(self)
-	return Program + ext
-}
+// Name is the shim's file name: Program, as this system names a program's
+// file, so the shim runs wherever the binary it leads to does.
+func Name() string { return proc.LocalFileName(Program) }
 
 // Started is whether a program started as arg0 was started through the shim.
-func Started(arg0 string) bool {
-	stem, _ := cutExe(filepath.Base(arg0))
-	return stem == Program
-}
-
-// cutExe is path without exeSuffix, in any case, and the suffix as path
-// spells it, "" for a path that carries none.
-func cutExe(path string) (stem, ext string) {
-	if ext := filepath.Ext(path); strings.EqualFold(ext, exeSuffix) {
-		return path[:len(path)-len(ext)], ext
-	}
-	return path, ""
-}
+func Started(arg0 string) bool { return proc.LocalProgramName(arg0) == Program }
 
 // sameFile is whether a and b are two names of one file, as the file
 // system says.

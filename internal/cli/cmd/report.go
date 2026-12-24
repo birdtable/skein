@@ -137,7 +137,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 		return nil, err
 	}
 	st, code := ReadStatus(ctx, d, f.Path())
-	sent, _, err := watchRound(ctx, f, roundStatus{st, code == 0}, n, now, nil)
+	sent, _, err := watchRound(ctx, f, roundStatus{report: st, ok: code == 0}, n, now, nil)
 	return sent, err
 }
 
@@ -146,6 +146,9 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 type roundStatus struct {
 	report StatusReport
 	ok     bool
+	// from is when the fleet's loop began, zero for a round of no loop: a
+	// run that ended before it is told to nobody.
+	from time.Time
 }
 
 // watchRound is WatchRound on the status rs: the watch hands it the status
@@ -153,7 +156,7 @@ type roundStatus struct {
 // gathered comes back with it: the worker sets its timers from its clocks.
 func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, fleet, error) {
 	st := rs.report
-	g := watchGather(ctx, f, st, rs.ok, now)
+	g := watchGather(ctx, f, st, rs.ok, rs.from, now)
 	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread, QuietUnread: g.quietUnread}, now)
 	return sent, g, err
 }
@@ -164,9 +167,9 @@ func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n s
 // alone, and the run logs are the morning report's: read each round, they
 // cost a fetch, a listing and a show of each day's file, a share of a round
 // that grew with the fleet's history.
-func watchGather(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, now time.Time) fleet {
+func watchGather(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, from, now time.Time) fleet {
 	split, err := statusread.WiredSplit(st.dirs, f.Project, now.Add(-24*time.Hour), now, watch.Pare) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
-	return gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err}, now)
+	return gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err, from: from}, now)
 }
 
 // reportGather is what the morning report reads of f: gatherFleet's, on
@@ -187,6 +190,7 @@ type window struct {
 	read    event.Read
 	byAgent map[string][]spec.SpoolEvent
 	err     error
+	from    time.Time // as roundStatus.from
 }
 
 // fleet is what the report and the watch read.
@@ -235,7 +239,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range f.Agents {
 		g.gatherAgent(ctx, r, a, byName[a.Name])
 	}
-	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, now)...)
+	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, w.from, now)...)
 	g.findings, g.quietUnread = watch.Quiet(ctx, f, r.watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Of: st.of, After: mc.Notify.QuietDuration(), Now: now}, stalled)
 	g.unread = append(g.unread, r.jobsUnread...)
 	g.assessLeads(st.dirs, f, byName, r.watchAgents, r.members, now)
@@ -373,7 +377,7 @@ func (g *fleet) assessLeads(d paths.Dirs, f *formation.Formation, byName map[str
 				team = append(team, members[a.Name])
 			}
 		}
-		e, err := t.Resolve(agent.Name)
+		e, err := t.Peek(agent.Name)
 		if err != nil {
 			continue
 		}

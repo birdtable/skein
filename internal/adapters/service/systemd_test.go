@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	gp "github.com/birdtable/go-proc/service"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -212,6 +214,7 @@ func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
 	}
 
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_FAULT", "1")
+	h.Check = func(context.Context, gp.Scope, gp.Runner) error { return nil }
 	if _, err := h.State(ctx, u.Label); err == nil || !strings.Contains(err.Error(), "Failed to connect to bus") {
 		t.Errorf("no user session: %v", err)
 	}

@@ -25,7 +25,7 @@ func TestArgsKeepOnlyTheProgram(t *testing.T) {
 		{Pid: 52, Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110"}},
 		{Pid: 63, Argv: []string{"/bin/zsh", "-c", "claude --resume 918a89bc-1111-4111-8111-111111111111"}},
 		{Pid: 74, Argv: []string{"/usr/bin/claudette", "--name=hub"}},
-		{Pid: 85, Argv: []string{`C:\acme\bin\Claude.EXE`, "-r", "x"}},
+		{Pid: 85, Argv: []string{"/acme/bin/" + strings.ToUpper(gp.LocalFileName("claude")), "-r", "x"}},
 		{Pid: 96},
 	}
 	got, err := argsOf(lines, nil, "claude")
@@ -87,22 +87,23 @@ func TestAnUnreadPidReadsUnknownAndSaysSo(t *testing.T) {
 // session, and two processes open one transcript (R4).
 func TestANodeLineCountsOnlyWithClaudesEntry(t *testing.T) {
 	t.Parallel()
+	node := gp.LocalFileName("node")
 	cli := `C:\acme\npm\node_modules\@anthropic-ai\claude-code\cli.js`
-	got, ok := programLine([]string{`C:\Program Files\nodejs\node.exe`, "--no-warnings", cli, "--resume", "x"}, "claude")
+	got, ok := programLine([]string{"/acme/node js/" + node, "--no-warnings", cli, "--resume", "x"}, "claude")
 	if !ok || len(got) != 3 || got[0] != cli || got[1] != "--resume" {
 		t.Errorf("a node line with claude's cli.js: %q %v", got, ok)
 	}
 	for _, argv := range [][]string{
-		{"node.exe", "server.js"},
+		{node, "server.js"},
 		{"node", "/x/node_modules/@anthropic-ai/claude-code-other/cli.js"},
-		{"node.exe"},
+		{node},
 		{"/bin/sh", "/x/node_modules/@anthropic-ai/claude-code/cli.js"},
 	} {
 		if got, ok := programLine(argv, "claude"); ok {
 			t.Errorf("%q counted as claude's: %q", argv, got)
 		}
 	}
-	for name, want := range map[string]bool{"claude.exe": true, "Claude.EXE": true, "claude": true, "claude-code.exe": false, "node.exe": false} {
+	for name, want := range map[string]bool{gp.LocalFileName("claude"): true, strings.ToUpper(gp.LocalFileName("claude")): true, "claude": true, gp.LocalFileName("claude-code"): false, node: false} {
 		if isImage(name, "claude") != want {
 			t.Errorf("isImage(%q, claude) = %v", name, !want)
 		}
@@ -120,7 +121,7 @@ func TestArgsFindThisProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := Args(t.Context(), strings.TrimSuffix(base(exe), ".exe"))
+	got, err := Args(t.Context(), gp.LocalProgramName(exe))
 	if err != nil {
 		t.Fatal(err)
 	}

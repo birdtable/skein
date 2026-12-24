@@ -23,7 +23,7 @@ func guiFixture(t *testing.T, toml string, screen spec.Screen) (*fixture, *int) 
 		}
 	}
 	reads := 0
-	x.d.Screen = func(context.Context, bool) spec.Screen { reads++; return screen }
+	x.d.Screen = func(context.Context) spec.Screen { reads++; return screen }
 	return x, &reads
 }
 
@@ -60,7 +60,7 @@ func screenOf(locked bool, idle time.Duration) spec.Screen {
 // asks it, or asks with a screen it never read, and an agent types into the
 // operator's frontmost app.
 func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	click := bash("cliclick c:200,300")
+	click := bash("notes activate && cliclick c:200,300")
 	const hold = "[guards.gui]\nidle = \"60s\"\n"
 	for _, tc := range []struct {
 		name, toml, decision string
@@ -70,10 +70,15 @@ func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:pa
 		{"locked", hold, deny, screenOf(true, time.Hour), true},
 		{"a person typed 5s ago", hold, deny, screenOf(false, 5*time.Second), true},
 		{"idle and unlocked", hold, allow, screenOf(false, 90*time.Second), false},
+		{"no app activated, idle and unlocked", hold, deny, screenOf(false, 90*time.Second), true},
 		{"measure, locked", "[guards.gui]\nmode = \"measure\"\n", measured, screenOf(true, time.Hour), false},
 	} {
 		x, reads := guiFixture(t, tc.toml, tc.screen)
-		if code := x.run("PreToolUse", "", click); code != 0 {
+		line := click
+		if strings.HasPrefix(tc.name, "no app") {
+			line = bash("cliclick c:200,300")
+		}
+		if code := x.run("PreToolUse", "", line); code != 0 {
 			t.Fatalf("%s: exit %d", tc.name, code)
 		}
 		if got := denied(t, x) != ""; got != tc.denied || *reads != 1 {
@@ -103,7 +108,7 @@ func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:pa
 // What it costs when this fails: a Linux box, with no ioreg, holds every
 // click, or a broken machine.toml stops every agent's shell.
 func TestTheGUIGuardFailsOpen(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	click := bash("cliclick c:1,1")
+	click := bash("notes activate && cliclick c:1,1")
 	x, _ := guiFixture(t, "[guards.gui]\nmode = \"block\"\n", spec.Screen{})
 	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "machine.toml could not be read") {
 		t.Errorf("broken machine.toml: %s %+v", x.out.String(), x.events)

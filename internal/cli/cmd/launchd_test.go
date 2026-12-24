@@ -30,7 +30,7 @@ func onlyTheFake(t *testing.T) {
 	}
 	// the plist goes to ~/Library/LaunchAgents, the one folder
 	// go-proc/service writes it to: a home of the test's own
-	t.Setenv("HOME", t.TempDir())
+	isolate.Home(t, t.TempDir())
 }
 
 // onlyLaunchd skips t off macOS: go-proc/service drives the system it runs

@@ -21,6 +21,7 @@ func StartEngine(program, log string, env []string) (spec.EngineStarted, error) 
 	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
 		return spec.EngineStarted{}, fmt.Errorf("the Engine's log folder: %w", err)
 	}
+	said := engineSaid(log)
 	out, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // the Engine's own log in skein's state folder
 	if err != nil {
 		return spec.EngineStarted{}, fmt.Errorf("the Engine's log: %w", err)
@@ -33,13 +34,21 @@ func StartEngine(program, log string, env []string) (spec.EngineStarted, error) 
 	if tree.Leader == nil {
 		return spec.EngineStarted{}, fmt.Errorf("%s was not started", program)
 	}
+	s := started(tree)
+	s.Said = said
+	return s, nil
+}
+
+// started is the Engine tree leads, its Ended closed once its process has
+// ended.
+func started(tree gp.Tree) spec.EngineStarted {
 	ended := make(chan struct{})
 	go func() {
 		if _, err := tree.Leader.Wait(); err == nil { // a wait that failed says nothing of the process
 			close(ended)
 		}
 	}()
-	return spec.EngineStarted{PID: tree.Leader.Pid(), Ended: ended}, nil
+	return spec.EngineStarted{PID: tree.Leader.Pid(), Ended: ended}
 }
 
 // NoWayOut is how the refusal opens where a Windows job lets nothing leave it:

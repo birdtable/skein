@@ -24,7 +24,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // fleetAt sets up acme's hub, busy in its own folder and started on an
@@ -33,12 +32,10 @@ import (
 // with. It returns the hub's old hash.
 func fleetAt(t *testing.T, now time.Time) string {
 	t.Helper()
+	isolatedDirs(t)
 	t.Setenv("FAKE_CLAUDE_MODE", "fail")
-	home, data := t.TempDir(), t.TempDir()
+	home := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
 	_ = os.MkdirAll(sessions, 0o700)
 	hub := filepath.Join(envDirs(t).Data, "acme", "agents", "hub")
@@ -201,7 +198,7 @@ func TestAWatchRoundHandsBackWhenAStallComesDue(t *testing.T) { //nolint:paralle
 		t.Fatal(err)
 	}
 	st, code := ReadStatus(t.Context(), envDirs(t), f.Path())
-	_, found, err := watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now.Add(-20*time.Minute), nil)
+	_, found, err := watchRound(t.Context(), f, roundStatus{report: st, ok: code == 0}, &nfake.Fake{}, now.Add(-20*time.Minute), nil)
 	silences := func(g fleet) []spec.Clocked {
 		return slices.DeleteFunc(g.clocks, func(c spec.Clocked) bool { return c.Rule != spec.ClockSilence })
 	}
@@ -211,7 +208,7 @@ func TestAWatchRoundHandsBackWhenAStallComesDue(t *testing.T) { //nolint:paralle
 	if !found.heard["hub"].Equal(now.Add(-30 * time.Minute)) {
 		t.Errorf("the hub was last heard at %s, want 30 minutes ago", found.heard["hub"])
 	}
-	_, found, _ = watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now, nil)
+	_, found, _ = watchRound(t.Context(), f, roundStatus{report: st, ok: code == 0}, &nfake.Fake{}, now, nil)
 	if due := silences(found); len(due) != 0 {
 		t.Errorf("a silence already found comes due again: %+v", due)
 	}
@@ -278,13 +275,10 @@ func TestParseSinceAcrossTheClockChange(t *testing.T) {
 // when after is set. It returns the roster's path.
 func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string {
 	t.Helper()
+	isolatedDirs(t)
 	t.Setenv("FAKE_CLAUDE_MODE", "fail")
-	home, data := t.TempDir(), t.TempDir()
+	home := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := t.TempDir()
 	b, err := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	if err != nil {

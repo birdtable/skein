@@ -296,7 +296,8 @@ it runs (hh:mm local), how long it took to answer, one line a fleet (its count l
 running its loop, when its queue stopped, after how many ends and the line that starts it again, or that it
 starts again by itself once what its last loop began has ended), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
-took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
+took), how long each fleet's loop waits after its last round and how long that round took
+(`round_gap_s` in `--json`), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
@@ -371,6 +372,7 @@ by the line and not by the file's mtime.
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |
+| the Engine's profiles | `engine/profiles`, a folder for each `skein engine profile`, the newest five kept; no rule, prompt, message, config text or credential is in one |
 
 ## Root and credentials
 

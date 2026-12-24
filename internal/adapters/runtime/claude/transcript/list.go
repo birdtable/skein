@@ -3,11 +3,11 @@ package transcript
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/folder"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -54,7 +54,7 @@ func list(dirs []string, withSubs bool) (main, subs []spec.TranscriptEntry, err 
 // listFolder is the transcripts of the one folder d, and, where withSubs,
 // of each session's subagents folder in it.
 func listFolder(d string, withSubs bool) (main, subs []spec.TranscriptEntry, err error) {
-	entries, err := os.ReadDir(d)
+	entries, err := folder.Entries(d)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
 	}
@@ -73,7 +73,7 @@ func listFolder(d string, withSubs bool) (main, subs []spec.TranscriptEntry, err
 			continue
 		}
 		sub := filepath.Join(d, name, "subagents")
-		files, e := os.ReadDir(sub)
+		files, e := folder.Entries(sub)
 		if errors.Is(e, fs.ErrNotExist) {
 			continue
 		}

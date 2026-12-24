@@ -100,3 +100,44 @@ func TestOnlyASkeinSessionsShellLinesHaveToBeRead(t *testing.T) { //nolint:paral
 		t.Errorf("a refusal that can't be written: exit %d, %q", code, z.err.String())
 	}
 }
+
+// A here-document inside a substitution that can't be read is answered with
+// the way that does work for a message, whole, however long what can't be
+// read is; no other refusal says it, and the advised lines are read.
+//
+// What it costs when this fails: an agent writes its commit message the same
+// way again, or is refused the way it was told to use.
+func TestAHereDocumentInASubstitutionIsToldHowToSendAMessage(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	const advice = "For a commit message, run git commit -F - <<'EOF', then the text, then EOF on a line of its own; for a pull request's body, the same with gh pr create --body-file -"
+	for _, c := range []struct {
+		line    string
+		advised bool
+	}{
+		{"git commit -m \"$(cat <<'EOF'\nit's\nEOF)\"", true},
+		{"git commit -m \"$(cat <<'EOF'\nit's\n EOF\n)\"", true},
+		{"git commit -m \"$(cat <<EOF\nit's `x\nEOF\n)\"", true},
+		{"git commit -m \"`cat <<'EOF'\nit's\nEOF\n`\"", true},
+		{"gh pr create --body \"$(cat <<'" + strings.Repeat("E", 2*HeadLen) + "'\ntext\n)\"", true},
+		{"cat <<EOF\nhello", false},
+		{"echo $((1<<2)) 'a", false},
+		{"cat <<<$(ls) 'a", false},
+		{"echo $(ls) 'a\ncat <<EOF\n", false},
+	} {
+		x := newFixture(t, "builder-2", "building")
+		x.run(EvPreToolUse, GuardGate, bash(c.line))
+		got := denied(t, x)
+		if got == "" || strings.HasSuffix(got, advice) != c.advised || strings.Contains(got, "git commit -F -") != c.advised {
+			t.Errorf("%.60q: %q, advised %v", c.line, got, c.advised)
+		}
+	}
+	for _, line := range []string{
+		"git commit -F - <<'EOF'\nit's a ) and a ` and a $(\nEOF\n",
+		"gh pr create --body-file - <<'EOF'\nit's a ) and a ` and a $(\nEOF\n",
+	} {
+		x := newFixture(t, "builder-2", "building")
+		x.run(EvPreToolUse, "", bash(line))
+		if got := denied(t, x); strings.Contains(got, "can't be read") {
+			t.Errorf("the advised line %q: %q", line, got)
+		}
+	}
+}

@@ -10,14 +10,16 @@ import (
 // modes is each folder's answer; one it does not hold is not there.
 type modes map[string]any
 
-func (m modes) SharedWrite(dir string) (bool, error) {
+func (m modes) SharedWrite(dir string) (byMode bool, byList []string, err error) {
 	switch v := m[dir].(type) {
 	case bool:
-		return v, nil
+		return v, nil, nil
+	case []string:
+		return false, v, nil
 	case error:
-		return false, v
+		return false, nil, v
 	}
-	return false, fs.ErrNotExist
+	return false, nil, fs.ErrNotExist
 }
 
 // doctor names each worktree, clone and state folder its group or others can
@@ -40,5 +42,19 @@ func TestDoctorNamesAFolderOthersCanWrite(t *testing.T) {
 	}
 	if warn, unread := SharedFolders(disk, []Named{{"own's worktree", "/w/own"}}); len(warn)+len(unread) != 0 {
 		t.Errorf("a folder of its account's alone: %q, %q", warn, unread)
+	}
+}
+
+// A folder an access list lets another account write is named with who, and
+// with no chmod, which leaves a list as it is.
+//
+// What it costs when this fails: doctor gives a command that ends well and
+// leaves the folder open, or says nothing of it.
+func TestDoctorNamesAFolderAListLetsOthersWrite(t *testing.T) {
+	t.Parallel()
+	disk := modes{"/w/hub": []string{"/w/hub can be written by staff"}, "/w/own": false}
+	warn, unread := SharedFolders(disk, []Named{{"hub's worktree", "/w/hub"}, {"own's worktree", "/w/own"}})
+	if want := []string{"hub's worktree: /w/hub can be written by staff, by its access list, which chmod does not change"}; !slices.Equal(warn, want) || len(unread) != 0 {
+		t.Errorf("warned %q, unread %q\nwant   %q", warn, unread, want)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/go-files/fileid"
 
 	"github.com/birdtable/skein/internal/kernel/fact"
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -37,6 +38,7 @@ const maxRises = 1024
 type Rises struct {
 	mu    sync.Mutex
 	files map[fileid.ID]*rise
+	lasts map[fileid.ID]lastReply
 	tick  uint64
 	// read is how many transcript bytes its reads have read.
 	read atomic.Int64
@@ -56,6 +58,55 @@ type rise struct {
 	from    time.Time
 	floor   int64
 	replies []spec.TranscriptReading
+}
+
+// lastReply is contextIn's answer of a file, size bytes long and changed at
+// mod as it was read.
+type lastReply struct {
+	size    int64
+	mod     time.Time
+	context int64
+	at      time.Time
+	ok      bool
+}
+
+// contextIn is contextIn of the transcript at path, or what m read of it
+// last where the file has the same size and time: a round asks it of every
+// agent, and most of a fleet's transcripts stand still. A file changed within
+// fingerprint.Settle of the read is read again the next time.
+func (m *Rises) contextIn(path string) (int64, time.Time, bool) {
+	if m == nil {
+		return contextIn(path)
+	}
+	f, st, err := open(path)
+	if err != nil {
+		return 0, time.Time{}, false
+	}
+	key, kerr := fileid.Of(f)
+	_ = f.Close() //nolint:errcheck // opened to read: a failed close loses nothing
+	if kerr != nil {
+		return contextIn(path)
+	}
+	m.mu.Lock()
+	was, held := m.lasts[key]
+	m.mu.Unlock()
+	if held && was.size == st.Size() && was.mod.Equal(st.ModTime()) {
+		return was.context, was.at, was.ok
+	}
+	began := time.Now()
+	now := lastReply{size: st.Size(), mod: st.ModTime()}
+	now.context, now.at, now.ok = contextIn(path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.lasts == nil || len(m.lasts) >= maxRises {
+		m.lasts = map[fileid.ID]lastReply{}
+	}
+	if st.ModTime().Before(began.Add(-fingerprint.Settle)) {
+		m.lasts[key] = now
+	} else {
+		delete(m.lasts, key)
+	}
+	return now.context, now.at, now.ok
 }
 
 // endLen is how many bytes before where a memo's read stopped it keeps, to

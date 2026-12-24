@@ -37,6 +37,8 @@ type Host struct {
 	Kind spec.ServiceManager
 	// Pause waits d between a bootstrap's tries; nil waits on the clock.
 	Pause func(ctx context.Context, d time.Duration) error
+	// Check is whether the manager runs here; nil is go-proc's own.
+	Check func(ctx context.Context, s gp.Scope, run gp.Runner) error
 }
 
 var _ spec.Service = Host{}
@@ -139,12 +141,13 @@ func (h Host) Units() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	end := strings.TrimPrefix(filepath.Base(path), h.EngineLabel()) // what the system adds to a label for its file
 	var out []string
 	for _, e := range entries {
 		name := e.Name()
 		if !h.linux() {
 			var ok bool
-			if name, ok = strings.CutSuffix(name, ".plist"); !ok {
+			if name, ok = strings.CutSuffix(name, end); !ok {
 				continue
 			}
 		}
@@ -402,7 +405,7 @@ func (h Host) State(ctx context.Context, label string) (spec.ServiceJob, error) 
 	}
 	d, err := gp.Detail(ctx, p, h.Run)
 	if err != nil {
-		return spec.ServiceJob{}, err
+		return spec.ServiceJob{}, h.unread(ctx, err)
 	}
 	if !d.Installed {
 		// A plist launchd has not loaded reads as no unit here, as the plan
@@ -421,22 +424,37 @@ func (h Host) State(ctx context.Context, label string) (spec.ServiceJob, error) 
 	return spec.ServiceJob{Enabled: d.Enabled, Installed: true, Phase: phase(d.Phase), PID: d.PID, Path: d.Path, Reason: d.Reason}, nil
 }
 
+// unread is why State failed on err: the manager does not run here, or it could
+// not be asked either, or, where it runs and answers, err as it is.
+func (h Host) unread(ctx context.Context, err error) error {
+	check := h.Check
+	if check == nil {
+		check = gp.Check
+	}
+	switch no := check(ctx, gp.User, h.Run); {
+	case no == nil:
+		return err
+	case errors.Is(no, gp.ErrNotRunning), errors.Is(no, gp.ErrAbsent):
+		return fmt.Errorf("%w: %w", spec.ErrNoLoginService, no)
+	default:
+		return fmt.Errorf("%w: %w; %w", spec.ErrLoginServiceUnread, no, err)
+	}
+}
+
 // What follows is the service tool's own runner (R8): the one place this
 // adapter runs a program, handed to go-proc/service, which builds every
 // argv, with the limits the launchers keep for theirs, as an adapter stands
 // alone and shares no code with the launchers. Under go test only the
 // fakes run.
 
-const launchctlProgram, systemctlProgram = "launchctl", "systemctl"
-
 // fakeVar is the variable that names program's fake, and false for a
 // program the runner does not run: under go test only the fake runs, as
 // tmux's does.
 func fakeVar(program string) (string, bool) {
 	switch program {
-	case launchctlProgram:
+	case gp.ManagerLaunchd.Tool():
 		return "SKEIN_LAUNCHCTL", true
-	case systemctlProgram:
+	case gp.ManagerSystemd.Tool():
 		return "SKEIN_SYSTEMCTL", true
 	default:
 		return "", false

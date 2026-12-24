@@ -15,11 +15,12 @@ import (
 // that ran at once.
 func widest(t *testing.T, edit func(string) string) (int, string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := filepath.ToSlash(t.TempDir()) // the tasks' shell reads a backslash as its own
 	tasks := "  wide:\n    cmds: [{task: held, vars: {RUN: tier-wide, TAKE: ''}}]\n  tier-wide:\n    deps: [w1, w2, w3, w4]\n"
 	for _, id := range []string{"w1", "w2", "w3", "w4"} {
 		// each counts the members running beside it, keeps the count, and gives its place back
-		tasks += "  " + id + ":\n    cmds: ['mkdir " + dir + "/run." + id + " && ls -d " + dir + "/run.* | wc -l >> " + dir +
+		// (the shell's own echo appends it: a program cannot write go-task's append handle everywhere)
+		tasks += "  " + id + ":\n    cmds: ['mkdir " + dir + "/run." + id + " && echo $(ls -d " + dir + "/run.* | wc -l) >> " + dir +
 			"/seen; sleep 0.4; rmdir " + dir + "/run." + id + "']\n"
 	}
 	p := newPlant(t, spec{edit: edit, tasks: tasks})

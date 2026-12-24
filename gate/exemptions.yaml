@@ -95,10 +95,3 @@ exemptions:
     exit: internal/tooling/acceptance/launchd_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-tooling-isolate-program
-    rule: arch.ports.24
-    path: internal/tooling/isolate/program.go
-    reason: "imports syscall for ForkLock, which only it holds, so a test's program is written with no fork in the window that makes it busy; retired when the standard library gives a test a way to hold fork out of a window"
-    exit: internal/tooling/isolate/program.go
-    owner: skein
-    expires: "2027-06-30"

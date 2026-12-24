@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -86,12 +87,12 @@ func rpmHeaderBytes(paths []string) []byte {
 	var index []int32
 	at := map[string]int32{}
 	for _, p := range paths {
-		d := filepath.Dir(p) + "/"
+		d := path.Dir(p) + "/"
 		if _, ok := at[d]; !ok {
 			at[d] = int32(len(dirs))
 			dirs = append(dirs, d)
 		}
-		bases, index = append(bases, filepath.Base(p)), append(index, at[d])
+		bases, index = append(bases, path.Base(p)), append(index, at[d])
 	}
 	var store, entries bytes.Buffer
 	entry := func(tag, typ uint32, count int) {

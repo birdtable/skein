@@ -3,10 +3,13 @@ package cmd
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -100,6 +103,41 @@ func TestASendWaitsOutAPlannedRestart(t *testing.T) { //nolint:paralleltest // s
 		}
 		if said := strings.Contains(out, "reason: engine_restarting · retry: safe"); said != (c.code != 0) {
 			t.Errorf("%s: says it restarts: %v:\n%s", name, said, out)
+		}
+	}
+}
+
+// A restart whose old Engine still holds its lock past the wait says it is
+// still ending, which command shows it and what starts the new one, and that
+// it is safe to try again; the mark stays only where a login unit may start
+// the new one.
+//
+// What it costs when this fails: a person reads that the restart failed and
+// is not to be tried again, while the old Engine ends and nothing says so.
+func TestARestartSaysTheOldEngineIsStillEnding(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, the wait and the mark
+	newProject(t, asleepRoster)
+	swap(t, &loginServiceHere, true)
+	swap(t, &engineStopWait, 200*time.Millisecond)
+	d := envDirs(t)
+	d.State = isolate.TempDir(t)
+	path := filepath.Join(d.State, spec.EngineLockName)
+	held, err := lock.Take(path, path+".note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Release()
+	for _, unit := range []bool{true, false} {
+		cleared := false
+		engineHere(t, stopDoor(), &fakeEngineUnit{job: spec.ServiceJob{Installed: unit, Phase: spec.PhaseRunning}})
+		swap(t, &MarkEngineRestart, func(string, time.Time) error { return nil })
+		swap(t, &ClearEngineRestart, func(string) error { cleared = true; return nil })
+		dryRun(t, false)
+		out, code := capture(t, func() int { return engineStop(t.Context(), d, "", true, EngineStopOptions{}) })
+		if code != ending.Code(ending.NotReady) || !strings.Contains(out, "the Engine is still ending") || !strings.Contains(out, "skein engine start starts the new one then") {
+			t.Errorf("unit %t: exit %d, want %d, saying the old one is still ending:\n%s", unit, code, ending.Code(ending.NotReady), out)
+		}
+		if says := strings.Contains(out, "starts it by itself"); says != unit || cleared == unit {
+			t.Errorf("unit %t: says a unit starts it %t, the mark cleared %t:\n%s", unit, says, cleared, out)
 		}
 	}
 }

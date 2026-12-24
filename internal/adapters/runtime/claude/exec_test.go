@@ -33,7 +33,7 @@ func fake(t *testing.T) string {
 // What it costs when this fails: a typo in a caller starts, attaches to or
 // stops a session, which this build promises never to do.
 func TestOnlyTheCallsThatReadAreRun(t *testing.T) {
-	for _, ok := range [][]string{{"--version"}, {"agents", "--json"}, {"agents", "--json", "--all"}, {"agents", "--json", "--cwd", "/acme/home"}, {"agents", "--json", "--all", "--cwd", "/x"}} {
+	for _, ok := range [][]string{{"--version"}, {"agents", "--json"}, {"agents", "--json", "--all"}, {"agents", "--json", "--cwd", abs("/acme/home")}, {"agents", "--json", "--all", "--cwd", abs("/x")}} {
 		if !readOnly(ok) {
 			t.Errorf("%v was refused", ok)
 		}

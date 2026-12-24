@@ -709,7 +709,9 @@ The command's program runs itself, so a shell function or alias of the
 caller's (a wrapper that sets a registry's token for one program alone) does not.
 --shell, or shell = true on the job in machine.toml, runs it through the
 caller's $SHELL, interactive: its startup files run first, then the
-command, with the caller's PATH. Each run pays the shell's start.
+command, with the caller's PATH. Their functions apply and their aliases do
+not, so write an alias the command needs as a function. Each run pays the
+shell's start.
 A command a job's [jobs.<name>.proves] names for a tier proves that tier of
 the tree it runs on, where its worktree is clean: a run that exits 0 and
 leaves the tree as it found it is kept as the proof (skein {proven} --tier).
@@ -751,7 +753,7 @@ wait <id> reads how it ended from any later call.
 		},
 	}
 	ownJSON(c, &asJSON)
-	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions and aliases apply")
+	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions apply (aliases do not)")
 	c.Flags().BoolVar(&again, "again", false, "Run a command that proves a tier even on a tree the job history holds its proof of")
 	c.Flags().BoolVar(&detach, "detach", false, "Start the run in a session of its own and print its id, which skein job wait reads")
 	c.Flags().StringVar(&runID, cmd.RunIDFlag, "", "The detached run this process is; --detach gives it")
@@ -924,13 +926,16 @@ them would do. Without, every note held for the agent is delivered, oldest first
 runs has its hook nudged, and one that does not is started, or resumed where it
 has a conversation, with them as its first prompt, inside the checks on a start,
 and queued when there is no room. A stop holds an agent down: the notes wait
-until {start} or {up}. The sender takes a held note back with --withdraw.
+until {start} or {up}. --withdraw takes a held note back and wakes nobody:
+your own, or one an agent sent to an agent under you. --withdraw all takes
+every one you may. A note a person sent is a person's to take back.
 
   skein {send} builder-2 "ticket 41 is yours" --ticket owner/repo#41
   skein {send} builder-2 --held --dry-run
   skein {send} builder-2 --held
   skein {send} builder-2 designer --held
   skein {send} builder-2 --withdraw send-1a2b3c4d
+  skein {send} builder-2 --withdraw all
 
 While the phase is unattended, a question that climbs to a person goes to the
 agent's lead instead, with the line that answers it: the answer is the note, and
@@ -953,7 +958,7 @@ agent's lead instead, with the line that answers it: the answer is the note, and
 	})
 	c.Flags().StringVar(&body, "body-file", "", "Send a long note from this file, - for stdin: kept beside the inbox, with a pointer note sent")
 	c.Flags().StringVar(&ticket, "ticket", "", "The ticket the note is about, its url or owner/repo#N: the note is dropped when it closes or moves (default: the first url in the text)")
-	c.Flags().StringVar(&withdraw, "withdraw", "", "Take back the held note with this id, one you sent")
+	c.Flags().StringVar(&withdraw, "withdraw", "", "Take back the held note with this id, or all: those you sent, and those agents sent to one under you")
 	c.Flags().BoolVar(&held, "held", false, "Deliver the notes held for the agent, waking it if it sleeps; with --dry-run, list them and mark the ones you may withdraw")
 	c.Flags().StringVar(&decides, "decides", "", "The question the note answers, the key its note named: kept as that question's decision")
 	c.Flags().StringVar(&opinion, "opinion", "", "With --decides, the agent whose opinion the answer took")
@@ -1119,6 +1124,7 @@ func engineCmd() *cobra.Command {
 	stop.PreRunE = func(c *cobra.Command, _ []string) error { o.Yes = is(c, flagYes); return nil }
 	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.EngineRestart, "Restart the Engine; never touches agents", cmd.EngineRestart))
+	c.AddCommand(engineVerb(names.EngineProfile, "Write the Engine's CPU and memory use over 30 s to files", cmd.EngineProfile))
 	var follow bool
 	logs := &cobra.Command{
 		Use:     names.Last(names.EngineLogs),
