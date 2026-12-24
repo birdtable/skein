@@ -32,7 +32,9 @@ func openLine(c spec.Command) string {
 // MSYS dialect, which keeps its runtime from rewriting a word. Any other
 // shell has no env and reads quotes its own way, so the argv is quoted by
 // go-shell for it, and a variable c needs is said in words before the
-// line, never spelled in a syntax one of those shells would misread. An
+// line, never spelled in a syntax one of those shells would misread. A line for
+// cmd may start with a double quote: it is pasted at cmd's prompt, which keeps
+// it, and is no argument of cmd /c, which would take it off. An
 // argv go-shell refuses for the shell is said in words, as posix says its
 // own.
 func lineFor(d shell.Dialect, c spec.Command, posix func(spec.Command) string) string {

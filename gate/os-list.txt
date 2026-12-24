@@ -17,7 +17,6 @@ internal/adapters/launcher/orca/startfile.go end-exe 1 - stays: the script skein
 internal/adapters/launcher/orca/startfile.go path-bin 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go path-dev 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go prog-cmd 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
-internal/adapters/launcher/orca/tabs.go name-wsl 1 - answered, not released: go-shell's ErrOtherSystem says that a program runs another system's shell
 internal/adapters/launcher/superset/status.go path-bin 3 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - asked of platform 24 Dec: go-proc to start a child with a narrower umask and say whether it was kept

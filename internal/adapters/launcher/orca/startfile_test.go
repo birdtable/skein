@@ -211,6 +211,23 @@ func TestAStartTakesItsFleetsEnvironment(t *testing.T) {
 	}
 }
 
+// A start file in a folder with a blank is one word for the shell Orca runs.
+//
+// What it costs when this fails: an agent of a person whose name has a blank
+// never starts in Orca.
+func TestAFolderWithABlankIsQuotedForTheTerminal(t *testing.T) {
+	t.Parallel()
+	const path = "/w/a b/builder-2"
+	got, err := startFile{path: path}.run(shell.Cmd)
+	if want := []string{"--shell", cmdProgram, "--command", `"` + path + `"`}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("cmd: %q, %v; want %q", got, err, want)
+	}
+	got, err = startFile{path: path}.run(shell.POSIX)
+	if err != nil || len(got) != 2 || !strings.HasSuffix(got[1], " '"+path+"'") {
+		t.Errorf("sh: %q, %v; want the path as its last word", got, err)
+	}
+}
+
 // What a start file can't carry is refused, a secret by its name alone.
 func TestAStartFileRefusesWhatItCannotCarry(t *testing.T) {
 	t.Parallel()

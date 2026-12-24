@@ -41,6 +41,13 @@ func waits(name string) bool {
 	return d != 0 || errors.Is(err, shell.ErrNoDialect)
 }
 
+// elsewhere is whether the program called name, a bare one, runs another
+// system's shell here, whose programs this one's process table does not show.
+func elsewhere(name string) bool {
+	_, err := shell.ProgramDialect(shell.LocalSystem(), name)
+	return errors.Is(err, shell.ErrOtherSystem)
+}
+
 // tabs is the pane key, "<tab>:<leaf>", of each tab skein made for agent and
 // does not know closed, oldest first, from <state>/<project>/orca/<agent>.tabs.
 func (l *Launcher) tabs(project, agent string) ([]string, error) {
@@ -199,7 +206,7 @@ func (l *Launcher) inside(t terminal, pid int, argv []string) (sh spec.Proc, why
 			return sh, "", fmt.Errorf("the name of pid %d in it is unread", p.PID)
 		case len(argv) > 0 && n == bare(argv[0]):
 			return sh, "", fmt.Errorf("%s, pid %d, runs in it", p.Name, p.PID)
-		case n == "wsl" || n == "wslhost":
+		case elsewhere(n):
 			return sh, "", fmt.Errorf("%s, pid %d, runs in it, and what runs in there is unread", p.Name, p.PID)
 		case i == 0 && !waits(n), i > 0 && !slices.Contains(consoles, n):
 			why = cmp.Or(why, fmt.Sprintf("%s, pid %d, runs in it", p.Name, p.PID))
