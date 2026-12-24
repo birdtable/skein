@@ -11,3 +11,13 @@ cliclick t:hello
 source .venv/bin/activate && cliclick c:1,1
 . venv/Scripts/activate; cliclick c:1,1
 $(command -v cliclick) c:1,1
+echo c:1,1 | xargs cliclick
+xargs -n 1 cliclick < points
+echo '"System Events" to keystroke "a"' | xargs -0 osascript -e
+find . -exec cliclick c:1,1 \;
+caffeinate cliclick c:1,1
+caffeinate -i -t 60 cliclick c:1,1
+caffeinate xargs env cliclick
+find . -exec sh -c 'cliclick c:1,1' \;
+echo "cliclick c:1,1" | sh
+P=cliclick; $P c:1,1

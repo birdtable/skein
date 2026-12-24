@@ -13,8 +13,11 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -85,34 +88,121 @@ func (r GUIRule) Drives(tool, command string) (drives, bare bool) {
 // program and runs none, and a shell reading takes command for a wrapper.
 var lookup = regexp.MustCompile(`(^|[;&|!\n]|\bif\b)\s*command\s+-[vV]\b[^;&|\n]*`)
 
+// variable is a program word that is one variable and nothing else.
+var variable = regexp.MustCompile(`^\$\{?\w+\}?$`)
+
 // runs is whether line runs a program re names: a match that begins in the
 // name of a command's program, its words read as the gate reads them, so a
 // word that only stands in the line, as in which or an install, is none. A
-// program fed a heredoc or a here-string is matched against the whole line,
-// which holds the text it reads. A line that can't be read is matched whole.
+// program fed a heredoc, a here-string or xargs's input is matched against
+// the whole line, which holds the text it reads, and so is a line whose
+// program is a variable or a shell reading a pipe. A line that can't be read
+// is matched whole.
 func runs(re *regexp.Regexp, line string) bool {
 	cmds, err := gate.Commands(lookup.ReplaceAllString(line, "${1} true"))
 	if err != nil {
 		return re.MatchString(line)
 	}
 	fed := strings.Contains(line, "<<")
-	for _, c := range cmds {
-		if len(c) == 0 {
-			continue
+	return slices.ContainsFunc(cmds, func(c []string) bool { return commandRuns(re, c, line, fed) })
+}
+
+// commandRuns is runs for one command c of line, and for the command c runs
+// where its program is one that runs another.
+func commandRuns(re *regexp.Regexp, c []string, line string, fed bool) bool {
+	if len(c) == 0 {
+		return false
+	}
+	program := path.Base(c[0])
+	if variable.MatchString(c[0]) || (strings.Contains(line, "|") && readsPipe(program, c[1:])) {
+		return re.MatchString(line)
+	}
+	rest := []string{strings.Join(c[1:], " ")}
+	if fed {
+		rest = append(rest, line)
+	}
+	for _, r := range rest {
+		at := re.FindStringIndex(program + " " + strings.ReplaceAll(r, "\n", " "))
+		if at != nil && at[0] < len(program) {
+			return true
 		}
-		program := path.Base(c[0])
-		rest := []string{strings.Join(c[1:], " ")}
-		if fed {
-			rest = append(rest, line)
+	}
+	for _, words := range carried(program, c[1:]) {
+		script, err := shell.Quote(shell.POSIX, words)
+		if err != nil {
+			return re.MatchString(line)
 		}
-		for _, r := range rest {
-			at := re.FindStringIndex(program + " " + strings.ReplaceAll(r, "\n", " "))
-			if at != nil && at[0] < len(program) {
-				return true
-			}
+		inner, err := gate.Commands(script)
+		if err != nil {
+			return re.MatchString(line)
+		}
+		// xargs hands its command words from its input, which the line holds
+		if slices.ContainsFunc(inner, func(in []string) bool { return commandRuns(re, in, line, fed || program == "xargs") }) {
+			return true
 		}
 	}
 	return false
+}
+
+// readsPipe is a shell given no script of its own, which runs what it reads.
+func readsPipe(program string, args []string) bool {
+	return slices.Contains(gate.Shells(), program) &&
+		!slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") || a == "-c" })
+}
+
+// carried is the commands program runs out of its arguments: what follows the
+// options of xargs and caffeinate, and each of find's -exec and -ok.
+func carried(program string, args []string) [][]string {
+	switch program {
+	case "xargs":
+		return afterOptions(args, "adEIJLnPRSs", "--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var")
+	case "caffeinate":
+		return afterOptions(args, "tw")
+	case "find":
+		var out [][]string
+		for i := 0; i < len(args); i++ {
+			if !slices.Contains([]string{"-exec", "-execdir", "-ok", "-okdir"}, args[i]) {
+				continue
+			}
+			end := i + 1
+			for end < len(args) && args[end] != ";" && args[end] != "+" {
+				end++
+			}
+			if end > i+1 {
+				out = append(out, args[i+1:end])
+			}
+			i = end
+		}
+		return out
+	}
+	return nil
+}
+
+// afterOptions is the command after a program's options, where a letter of
+// valued, or a long option of long, takes the next word as its value.
+func afterOptions(args []string, valued string, long ...string) [][]string {
+	i := 0
+	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
+		a := args[i]
+		if a == "--" {
+			i++
+			break
+		}
+		if strings.HasPrefix(a, "--") {
+			if slices.Contains(long, a) {
+				i++
+			}
+			continue
+		}
+		// the first letter that takes a value has the rest of the word as it
+		if at := strings.IndexAny(a[1:], valued); at >= 0 && at == len(a)-2 {
+			i++
+		}
+	}
+	if i >= len(args) {
+		return nil
+	}
+	return [][]string{args[i:]}
 }
 
 // GUI is the GUI guard's decision on in: a call it does not hold passes

@@ -38,8 +38,9 @@ keyboard or pointer within `idle`. A shell line that sends them without `activat
 however free the screen is, since they would go to whatever is in front: bring the app to the front
 in the same line, `osascript -e 'tell application "Notes" to activate' && cliclick c:200,300`. A
 `commands` name programs: a pattern holds a line only where its match begins in the name of a
-program the line runs, so `which cliclick` and an install pass. A program fed a heredoc is matched
-against the whole line. A
+program the line runs, so `which cliclick` and an install pass. A program that `xargs`, `find -exec`
+or `caffeinate` runs counts as run. A program fed a heredoc or `xargs`'s input, a shell reading a
+pipe and a program that is a variable are matched against the whole line. A
 reading the system doesn't give doesn't hold a call, and the event record says what was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
 been held is recorded as `measure` under the agent's name, so you can count what holding would
 cost.

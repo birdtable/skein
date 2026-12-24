@@ -8,3 +8,8 @@ echo "cliclick c:1,1"
 grep -rn 'osascript.*keystroke' docs
 git commit -m "docs: osascript keystroke and click"
 cat <<<'cliclick c:1,1'
+find . -name cliclick
+ls | xargs grep cliclick
+echo cliclick | xargs -n 1 which
+caffeinate -t 60 brew install cliclick
+find . -exec grep cliclick {} +
