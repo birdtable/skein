@@ -21,8 +21,10 @@ import (
 // runs the five tiers again on a tree a proof already ran.
 func TestTheGoTierKeepsItsResultsUnderItsTree(t *testing.T) {
 	t.Parallel()
-	gate := filepath.Join(t.TempDir(), "gate")
-	if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", gate, "./internal/tooling/gate"); code != 0 {
+	// built into a folder, so go gives the program the system's own suffix
+	built := t.TempDir()
+	gate := filepath.Join(built, "gate")
+	if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", built+"/", "./internal/tooling/gate"); code != 0 {
 		t.Fatalf("go build the gate: exit %d\n%s", code, out)
 	}
 	dir := plantModule(t, []string{"flaky", "steady", "broken"})
