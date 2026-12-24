@@ -22,6 +22,7 @@ import (
 // What it costs when this fails: an agent runs a second worker on a fleet,
 // or stops the Engine that holds every agent's guards.
 func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
+	ownRun(t)
 	t.Setenv("SKEIN_AGENT", "builder")
 	// Already ended, so a command that is let in serves and waits for nothing.
 	ctx, cancel := context.WithCancel(context.Background())
@@ -69,6 +70,7 @@ func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
 // What it costs when this fails: the agent that looks into a busy Engine must
 // wait for a person to type the command.
 func TestAnAgentGetsTheEnginesProfile(t *testing.T) {
+	ownRun(t)
 	t.Setenv("SKEIN_AGENT", "builder")
 	asked := 0
 	was := cmd.EngineProfiler

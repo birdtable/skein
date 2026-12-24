@@ -20,6 +20,7 @@ import (
 // What it costs when this fails: `sudo skein fleet start --apply` starts a fleet
 // whose state, plugin and worktrees root owns (the live matrix's N-12).
 func TestEveryCommandRefusesRoot(t *testing.T) {
+	ownRun(t)
 	t.Chdir(t.TempDir())
 	was := cmd.Root
 	t.Cleanup(func() { cmd.Root = was })

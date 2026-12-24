@@ -28,6 +28,7 @@ import (
 // banner and an empty screen for as long as the Engine takes, 41 s on one Mac,
 // and can't even quit.
 func TestTheAppOpensBeforeTheFleetsAreRead(t *testing.T) { // serial: it changes the folder, the environment and the session's console
+	ownRun(t)
 	state, dir := isolate.TempDir(t), isolate.TempDir(t)
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
@@ -106,6 +107,7 @@ func TestBareSkeinInAFleetsFolderOpensItsOverview(t *testing.T) { //nolint:paral
 // opensAcme is bare skein run in sub of acme's folder.
 func opensAcme(t *testing.T, sub string) {
 	t.Helper()
+	ownRun(t)
 	state, dir := isolate.TempDir(t), isolate.TempDir(t)
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it

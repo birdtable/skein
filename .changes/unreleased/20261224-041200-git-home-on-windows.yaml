@@ -1,0 +1,4 @@
+body: |-
+  - On Windows, skein's own git takes the home a person's git takes: HOME where it is set, else the account's folder. Before, it
+    always read the account's folder, so a HOME elsewhere gave it another configuration and another login.
+time: 2026-12-24T04:12:00Z
