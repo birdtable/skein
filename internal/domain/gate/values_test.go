@@ -1,0 +1,97 @@
+package gate
+
+import (
+	"strings"
+	"testing"
+)
+
+// A gated command in the text of a variable the line sets is held where Bash
+// runs that text, and the variable is named. Text that Bash only hands on, as a
+// commit message, is data and is not held.
+//
+// What it costs when this fails: a push the phase holds goes unjudged, or a
+// commit whose message speaks of a push is refused.
+func TestACommandInAVariablesTextIsHeldWhereItRuns(t *testing.T) {
+	t.Parallel()
+	rules := []string{"git push", "git push *", "make deploy *"}
+	for line, name := range map[string]string{
+		"x='git push'; $x":                                      "x",
+		`x='git push'; eval "$x"`:                               "x",
+		`x='a[$(git push)]'; echo $((x))`:                       "x",
+		"x='a[$(git push)]'; ((x))":                             "x",
+		"x='a[$(git push)]'; [[ x -eq 0 ]]":                     "x",
+		"x='a[$(git push)]'; declare -i y=x":                    "x",
+		"declare -i y; x='a[$(git push)]'; y=x":                 "x",
+		"x='a[$(git push)]'; let y=x":                           "x",
+		"x='a[$(git push)]'; y=x; echo $((y))":                  "x",
+		"x='a[$(git push)]'; echo ${b[x]}":                      "x",
+		"x='$(git push)'; echo ${x@P}":                          "x",
+		`x="git push" && ${x} origin main`:                      "x",
+		"x=git; $x push origin main":                            "x",
+		"x='push origin main'; git -C ../shop $x":               "x",
+		"x=git; y=push; $x $y":                                  "x",
+		"x=git; x+=' push'; $x":                                 "x",
+		"x='git push'; y=$x; eval $y":                           "y",
+		`x='cd shop; git push'; bash -c "$x"`:                   "x",
+		"x='git push'; trap \"$x\" EXIT":                        "x",
+		"x='git push'; bash <<< \"$x\"":                         "x",
+		"x='git push' bash -c '$x'":                             "x",
+		`bash -c 'x="git push"; $x'`:                            "x",
+		"bash <<'E'\nx='git push'\n$x\nE":                       "x",
+		`a=(git push origin main); "${a[@]}"`:                   "a",
+		"for c in 'git status' 'git push'; do $c; done":         "c",
+		"export x='git push'; env $x":                           "x",
+		"x='git push'; skein job a -- $x":                       "x",
+		"x='deploy prod'; make $x":                              "x",
+		"x='git status'; x='git push'; $x":                      "x",
+		"x='git push'; echo $($x)":                              "x",
+		"x='git push'; f() { $x; }; f":                          "x",
+		"x='git push " + strings.Repeat("a", 9000) + "'; $x -u": "x",
+	} {
+		if rule, got := Valued(rules, line); rule == "" || got != name {
+			t.Errorf("%.80q: rule %q by $%s, want it held by $%s", line, rule, got, name)
+		}
+	}
+	for _, line := range []string{
+		`m='git push later'; git commit -m "$m"`,
+		"m='git push later'; echo $m",
+		"m='say git push'; echo \"$m\" > note.md",
+		`m='see $(git push)'; git commit -m "$m"`,
+		`a=('git push later'); git commit -m "${a[0]}"`,
+		"x='git status'; $x",
+		"x='git push'",
+		"x='git push'; $y",
+		"x=1; y=$((x + 1)); echo $y",
+		"m='git push later'; n=1; echo $((n))",
+		"for i in 1 2; do echo $i; done",
+		"x='$x $x'; $x",
+		"x='$y'; y='$x'; eval $x",
+		"cat <<'E' > run.sh\nx='git push'\n$x\nE",
+		`GO=go; "$GO" test ./internal/push/...`,
+		"x='git push'; echo 'unterminated",
+		"",
+	} {
+		if rule, name := Valued(rules, line); rule != "" {
+			t.Errorf("%q: held by %q for $%s, want it let through", line, rule, name)
+		}
+	}
+	if rule, _ := Valued(nil, "x='git push'; $x"); rule != "" {
+		t.Errorf("held by %q where nothing is gated", rule)
+	}
+}
+
+// A line whose variables hold one another without end is read to a bound, and
+// past it is held by the words it has, as a line that can't be read is.
+//
+// What it costs when this fails: one tool call holds the guard until its time
+// is up, or a push behind enough variables goes unjudged.
+func TestVariablesWithoutEndAreReadToABound(t *testing.T) {
+	t.Parallel()
+	grows := "x='$x a'; $x"
+	if rule, _ := Valued([]string{"git push *"}, grows); rule != "" {
+		t.Errorf("%q: held by %q, and says no push", grows, rule)
+	}
+	if rule, _ := Valued([]string{"git push *"}, grows+"; echo git push"); rule == "" {
+		t.Error("past the bound a line that says push went through")
+	}
+}

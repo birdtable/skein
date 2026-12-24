@@ -124,6 +124,8 @@ func FuzzCommands(f *testing.F) {
 	f.Fuzz(func(_ *testing.T, s string) {
 		_, _ = Commands(s)
 		_, _, _ = Gated(rules, s)
+		_, _ = Valued(rules, s)
+		_, _ = Valued(rules, "x='"+s+"'; $x; echo $((x))")
 	})
 }
 

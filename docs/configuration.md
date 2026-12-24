@@ -526,6 +526,8 @@ tell       = ["approval"]   # an approval still reaches a person at night
 ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
 ```
 
+Where the phase holds a repo, skein's gate refuses an agent's push to it.
+
 ## What proves a tree
 
 An e2e agent's train line in the run logs proves a tree when it holds every tier the fleet owes,

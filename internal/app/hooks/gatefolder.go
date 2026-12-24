@@ -112,6 +112,11 @@ func unreadProgram(word string) verdict {
 	return verdict{deny: true, held: true, reason: fmt.Sprintf("skein gate: this line may push, and the gate can't read %q, which the shell expands. So it is held: write the push out, as git -C <path> push <remote> <branch>", word)}
 }
 
+// commandInValue refuses a command rule gates that stands in the text of the variable name.
+func commandInValue(rule, name string) verdict {
+	return verdict{deny: true, held: true, reason: fmt.Sprintf("skein gate: this line runs the text of $%s as a command, and %q gates it. So it is held: write the command itself on the line, a push as git -C <path> push <remote> <branch>", name, rule)}
+}
+
 // judge is the gate's answer to one command: the phase's, then the landing
 // rule's, each read in the command's folder. A folder that can't be read
 // refuses wherever the answer hangs on which repo it is (R9): where the
