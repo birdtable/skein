@@ -14,6 +14,7 @@ import (
 // usage. With machine.toml naming the job, the command's own exit
 // status is skein's.
 func TestJobReadsItsCommandAfterTheDash(t *testing.T) {
+	ownRun(t)
 	for _, k := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "LOCALAPPDATA"} { // the last is where Windows keeps skein's folders
 		t.Setenv(k, t.TempDir())
 	}

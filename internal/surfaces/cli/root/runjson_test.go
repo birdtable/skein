@@ -72,9 +72,8 @@ func TestACommandWithNoJSONOfItsOwnAnswersItsRun(t *testing.T) { //nolint:parall
 // What it costs when this fails: a script reads that nothing changed after a
 // command that changed something.
 func TestAnAppliedRunsAnswerHoldsItsChanges(t *testing.T) { //nolint:paralleltest // it swaps the session, and answering and ui.Run are the run's
+	ownRun(t)
 	useConsole(t, cmd.Console())
-	was, ended, ran := answering, ui.Ended.Load(), ui.Run
-	t.Cleanup(func() { answering = was; ui.Ended.Store(ended); ui.Run = ran })
 	for quiet, lines := range map[bool]int{false: 3, true: 1} {
 		ui.Run.Quiet = quiet
 		cmd.SetConsole(cmd.NewConsole(look.Out(new(nopWriter)), look.Err(new(nopWriter))))

@@ -268,8 +268,7 @@ func TestAQuietRunSaysHowItEnded(t *testing.T) { //nolint:paralleltest // it swa
 // What it costs when this fails: a fleet's start run by the app ends on words
 // the app does not know, and a fleet that runs is not said to.
 func TestACommandKnowsItAnswersAProgram(t *testing.T) { //nolint:paralleltest // ui.Run is the run's
-	was := ui.Run
-	t.Cleanup(func() { ui.Run = was })
+	ownRun(t)
 	for _, asks := range []bool{true, false} {
 		c, _, err := newRoot("", "").Find(names.Argv(names.Up))
 		if err != nil {

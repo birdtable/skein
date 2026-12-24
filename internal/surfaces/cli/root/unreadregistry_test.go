@@ -66,6 +66,7 @@ func commandsOf(c *cobra.Command) []*cobra.Command {
 //
 // Serial: it swaps the Engine's wiring and the environment.
 func TestAnUnreadRegistryStopsACommandAndNeverFallsToTheFolder(t *testing.T) {
+	ownRun(t)
 	away(t, false)
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_AGENT", "builder")

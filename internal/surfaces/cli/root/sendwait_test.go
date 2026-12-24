@@ -46,6 +46,7 @@ func (r restarts) Await(context.Context, time.Time) error {
 //
 // Serial: it swaps the Engine's wiring and the environment.
 func TestASendWaitsForARestartBeforeItLooksForItsFleet(t *testing.T) {
+	ownRun(t)
 	wasDirs, wasDoor, wasTraces := cmd.ReadDirs, cmd.EngineDoor, cmd.EngineTraces
 	t.Cleanup(func() { cmd.ReadDirs, cmd.EngineDoor, cmd.EngineTraces = wasDirs, wasDoor, wasTraces })
 	t.Setenv("SKEIN_FILE", "")

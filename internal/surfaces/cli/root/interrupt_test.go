@@ -39,6 +39,7 @@ const ranOn = "the command ended by itself"
 // else, on an input that never ends. Its limit is 40 s, far past the
 // interrupt's arrival.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) { //nolint:paralleltest // it replaces the process's arguments and input, in a child that runs it alone
+	ownRun(t)
 	if _, ok := testkit.Helper(); !ok {
 		return
 	}
