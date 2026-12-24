@@ -55,6 +55,7 @@ type Runner struct {
 	fleet string
 	now   func() time.Time
 	say   func(format string, a ...any)
+	began time.Time
 
 	mu     sync.Mutex
 	pieces map[string]Piece
@@ -65,7 +66,7 @@ type Runner struct {
 // through say. A piece an earlier worker left running is kept as ended with
 // that worker, now: no process runs it any longer.
 func New(ctx context.Context, d paths.Dirs, fleet string, now func() time.Time, say func(format string, a ...any)) *Runner {
-	r := &Runner{dirs: d, fleet: fleet, now: now, say: say, pieces: map[string]Piece{}}
+	r := &Runner{dirs: d, fleet: fleet, now: now, say: say, began: now(), pieces: map[string]Piece{}}
 	held, _ := Kept(d, fleet) //nolint:errcheck // a record that does not read is none: the next piece writes it again
 	for _, p := range held {
 		if p.Running() {
@@ -77,6 +78,9 @@ func New(ctx context.Context, d paths.Dirs, fleet string, now func() time.Time, 
 	r.keep(ctx)
 	return r
 }
+
+// Began is when the Runner was made, as its fleet's loop began.
+func (r *Runner) Began() time.Time { return r.began }
 
 // Start runs work as the piece name, beside the caller, under bound, and
 // answers at once: false, with nothing started, where a piece of that name
@@ -111,7 +115,7 @@ func (r *Runner) run(ctx context.Context, p Piece, work Work) {
 	if err != nil {
 		p.Failed = err.Error()
 	}
-	p.Cut = wctx.Err() != nil
+	p.Cut = wctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) // work may end a little before its bound, for it
 	r.mu.Lock()
 	r.pieces[p.Name] = p
 	r.mu.Unlock()

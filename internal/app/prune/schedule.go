@@ -46,3 +46,30 @@ func Next(last time.Time, below bool, every, onFloor time.Duration) time.Time {
 	}
 	return last.Add(every)
 }
+
+// cutPause is how long after a prune was cut the next goes on from what it
+// walked: a walk longer than its limit takes a part of the machine's time and
+// not all of it.
+const cutPause = 10 * time.Minute
+
+// calm is how long after its fleet's loop began a prune the disk does not wait
+// for holds back: a start is when every fleet's rounds read the most.
+const calm = 30 * time.Minute
+
+// notBefore is when a prune that is due may begin: cutPause past cut, when the
+// last run that did not finish ended, and calm past began, or every where that
+// is shorter, unless the disk waits for it. Zero is at once: a cut before last,
+// a prune that finished, holds nothing back.
+func notBefore(last, cut, began time.Time, every time.Duration, disk bool) time.Time {
+	var at time.Time
+	if cut.After(last) {
+		at = cut.Add(cutPause)
+	}
+	if began.IsZero() || disk {
+		return at
+	}
+	if quiet := began.Add(min(calm, every)); quiet.After(at) {
+		at = quiet
+	}
+	return at
+}

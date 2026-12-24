@@ -190,7 +190,7 @@ func TestPruneKeepsTheFilesOfASessionInAnAgentsFolder(t *testing.T) { //nolint:p
 						if code != 0 {
 							t.Fatalf("the fleet did not open: exit %d", code)
 						}
-						bg := beside.New(t.Context(), fl.Dirs, "acme", time.Now, t.Logf)
+						bg := beside.New(t.Context(), fl.Dirs, "acme", func() time.Time { return time.Now().Add(-time.Hour) }, t.Logf) // a loop an hour old: a new one holds the day's prune back
 						out, _ := capture(t, func() int { pruneRound(t.Context(), fl, nil, bg); bg.Wait(); return 0 })
 						says(t, "the round", out, "the Engine's prune runs beside the round")
 					}

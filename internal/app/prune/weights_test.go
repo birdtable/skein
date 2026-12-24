@@ -33,9 +33,9 @@ func newWeighed(t *testing.T, d paths.Dirs) *counted {
 			return ForRoster(ctx, Deps{Project: "tidy", Roster: roster, Registry: stopped{}, Dirs: d, After: 7 * 24 * time.Hour, Git: fakeGit{},
 				Named: func(a string) bool { return a == "builder" }, Now: w.s.Now,
 				Alive: func(context.Context, string, string) (bool, string) { return false, "" },
-				Weigh: func(path string) (agentdir.Weight, bool, error) {
+				Weigh: func(ctx context.Context, path string, fresh bool) (agentdir.Weight, bool, error) {
 					w.weighs++
-					return kept.Weigh(path)
+					return kept.Weigh(ctx, path, fresh)
 				}})
 		}}
 	return w
@@ -194,7 +194,7 @@ func TestAPruneEndedPartWayKeepsWhatItWalked(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range dirs {
-		if _, _, err := first.Weigh(p); err != nil {
+		if _, _, err := first.Weigh(t.Context(), p, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -204,7 +204,7 @@ func TestAPruneEndedPartWayKeepsWhatItWalked(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range dirs {
-		if _, _, err := next.Weigh(p); err != nil {
+		if _, _, err := next.Weigh(t.Context(), p, false); err != nil {
 			t.Fatal(err)
 		}
 	}

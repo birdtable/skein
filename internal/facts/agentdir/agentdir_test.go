@@ -1,6 +1,7 @@
 package agentdir
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,8 +34,11 @@ func TestWeighAndRemove(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w, err := Weigh(dir)
-	if err != nil || w.Bytes < 16 || !w.Touched.Equal(at) || !slices.Equal(w.Repos, []string{filepath.Join(dir, "clone"), filepath.Join(dir, "wt")}) {
+	if sz, err := Size(dir, math.MaxInt); err != nil || sz.Bytes < 16 {
+		t.Errorf("its size: %+v %v", sz, err)
+	}
+	w, err := Weigh(t.Context(), dir)
+	if err != nil || w.Bytes != 16 || !w.Touched.Equal(at) || !slices.Equal(w.Repos, []string{filepath.Join(dir, "clone"), filepath.Join(dir, "wt")}) {
 		t.Fatalf("%+v %v", w, err)
 	}
 	if err := Remove(dir); err != nil {

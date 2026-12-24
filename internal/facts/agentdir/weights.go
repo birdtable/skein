@@ -18,12 +18,14 @@ const weights = "prune-weights.json"
 
 // A Weighed is a folder's Weight as a prune walked it, with what its own
 // entry said then (Mod, Size) and when (At): a folder whose entry still says
-// the same, within an age, need not be walked again.
+// the same, within an age, need not be walked again. TooLong is a folder whose
+// walk alone took a whole prune's limit and did not end: it has no Weight.
 type Weighed struct {
 	Weight
-	Mod  time.Time `json:"mod"`
-	Size int64     `json:"size"`
-	At   time.Time `json:"at"`
+	Mod     time.Time `json:"mod"`
+	Size    int64     `json:"size"`
+	At      time.Time `json:"at"`
+	TooLong bool      `json:"tooLong,omitempty"`
 }
 
 // Stamp is what path's own entry says, never following a link: when it was

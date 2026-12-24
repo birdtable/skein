@@ -1,0 +1,8 @@
+body: |-
+  - The Engine's own prune no longer walks a running agent's folder, and it walks a folder
+    once, not twice; the size it says of one it deletes is about, from that walk. When `round_limit` stops it, it stops there, deletes what it had judged by
+    then, keeps what it walked, and goes on from it ten minutes later; before, the walk ran on past the limit, and a prune with long
+    folders of running agents could start again after every round. A folder whose walk alone takes the whole limit
+    is left out for a week, and the prune's line names it and says until when. In the first 30 minutes after a start, a prune runs only when the
+    disk needs it.
+time: 2026-12-24T00:48:00Z

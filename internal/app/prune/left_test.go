@@ -51,7 +51,7 @@ func TestAPruneThatWasLeftDeletesNothingAndHoldsNothing(t *testing.T) {
 		if _, err := s.Hold(ctx); err != nil {
 			t.Error(err)
 		}
-		gone, failed := s.Prune(ctx)
+		gone, failed, _ := s.Prune(ctx)
 		ended <- end{gone, failed}
 		return nil
 	}); !errors.Is(err, step.ErrLeft) {

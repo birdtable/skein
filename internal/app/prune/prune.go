@@ -10,6 +10,7 @@ package prune
 import (
 	"context"
 	"fmt"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -42,14 +43,14 @@ type Options struct {
 	// After is how long scratch must be untouched before it goes.
 	After time.Duration
 	Now   time.Time
-	// Weigh is what a folder weighs, and whether that is a kept weight and
-	// not a fresh walk (Weights.Weigh); nil walks every folder fresh.
+	// Weigh is a folder's weight, kept or walked (Weights.Weigh); nil walks
+	// every folder fresh, and reads the disk that what goes takes.
 	Weigh Weigher
 }
 
-// A Weigher is what path weighs, and whether the weight is a kept one, not
-// a fresh walk.
-type Weigher func(path string) (w agentdir.Weight, kept bool, err error)
+// A Weigher is path's weight, and whether it is a kept one, not a fresh walk;
+// fresh asks for a walk whatever is kept. A walk ends with ctx.
+type Weigher func(ctx context.Context, path string, fresh bool) (w agentdir.Weight, kept bool, err error)
 
 // An Item is one thing a plan weighed: a roster agent's scratch or tmp entry, or
 // an agent's whole folder.
@@ -58,9 +59,11 @@ type Item struct {
 	Path  string
 	// Orphan is a folder no roster names (or remove's).
 	Orphan bool
-	// Bytes are the disk its files take; Touched is when it was last
-	// written.
+	// Bytes are the disk its files take or, where About, the sum of their
+	// lengths as its walk read them; Touched is when it was last written, zero
+	// where it was not weighed.
 	Bytes   int64
+	About   bool
 	Touched time.Time
 	Delete  bool
 	Why     string
@@ -71,7 +74,9 @@ type Item struct {
 }
 
 // Plan is every item of o.Agents and whether it goes, and why. A missing
-// agents folder is nothing to prune; one that can't be listed is an error.
+// agents folder is nothing to prune; one that can't be listed is an error, and
+// so is a plan that ctx ended: it weighs no further item, and answers beside
+// ctx's error the items it had judged, so a caller may still act on those.
 func Plan(ctx context.Context, o Options) ([]Item, error) {
 	ents, err := agentdir.List(o.Agents)
 	if err != nil {
@@ -84,6 +89,9 @@ func Plan(ctx context.Context, o Options) ([]Item, error) {
 			continue
 		}
 		out = append(out, agent(ctx, o, name)...)
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
 	}
 	return out, nil
 }
@@ -92,46 +100,95 @@ func Plan(ctx context.Context, o Options) ([]Item, error) {
 // scratch and its TMPDIR.
 func held() []string { return []string{"scratch", "tmp"} }
 
-// agent is the items of one agent's folder.
+// agent is the items of one agent's folder. A live agent's is one item and
+// weighed not at all: nothing of it goes, and skein writes in it while the
+// agent runs, so a kept weight of it would never do. Whether the agent runs is
+// read before the walk, which it spares, and again before anything goes, since
+// an agent may have started while its folders were walked. Where ctx ends, the
+// items are those judged before.
 func agent(ctx context.Context, o Options, name string) []Item {
 	dir := filepath.Join(o.Agents, name)
 	orphan := (o.Gone && o.Only == name) || (!o.Gone && (o.Named == nil || !o.Named(name)))
 	var items []Item
 	if orphan {
-		items = []Item{o.weigh(Item{Agent: name, Path: dir, Orphan: true})}
+		items = []Item{{Agent: name, Path: dir, Orphan: true}}
 	} else {
 		for _, sub := range held() {
 			at := filepath.Join(dir, sub)
 			ents, err := agentdir.List(at)
 			if err != nil {
-				return []Item{{Agent: name, Path: at, Why: "could not be read, so it stays: " + err.Error()}}
+				return []Item{{Agent: name, Path: at, Why: unreadStays + err.Error()}}
 			}
 			for _, e := range ents {
-				items = append(items, o.weigh(Item{Agent: name, Path: filepath.Join(at, e.Name)}))
+				items = append(items, Item{Agent: name, Path: filepath.Join(at, e.Name)})
 			}
 		}
 	}
-	if !slices.ContainsFunc(items, func(it Item) bool { return it.Why == "" }) {
-		return items
+	if len(items) == 0 {
+		return nil
 	}
-	if live, why := o.live(ctx, name); live || why != "" {
-		it := o.weigh(Item{Agent: name, Path: dir, Orphan: orphan, Why: name + " runs now, and a live agent's folder is its own (R3)"})
-		if why != "" {
-			it.Why = fmt.Sprintf("could not tell whether %s runs, so its folder stays (R5): %s", name, why)
-		}
-		return []Item{it}
+	whole := Item{Agent: name, Path: dir, Orphan: orphan}
+	if whole.Why = o.inUse(ctx, name); whole.Why != "" {
+		return []Item{whole}
 	}
 	for i := range items {
-		items[i] = o.decide(ctx, items[i])
-		if items[i].Delete && items[i].kept {
-			// a kept weight may be older than the folder's newest file: what
-			// goes is decided again on a fresh walk
-			again := Item{Agent: items[i].Agent, Path: items[i].Path, Orphan: items[i].Orphan}
-			items[i] = o.decide(ctx, Options{}.weigh(again))
+		if ctx.Err() != nil {
+			items = items[:i]
+			break
+		}
+		items[i] = o.judge(ctx, items[i])
+	}
+	if slices.ContainsFunc(items, func(it Item) bool { return it.Delete }) {
+		// a walk that took all of ctx's time still has what it judged read again
+		again, end := context.WithTimeout(context.WithoutCancel(ctx), lastLook)
+		defer end()
+		if whole.Why = o.inUse(again, name); whole.Why != "" {
+			return []Item{whole}
 		}
 	}
 	return items
 }
+
+// lastLook is how long the read before a delete, whether the agent runs, may
+// take.
+const lastLook = 10 * time.Second
+
+// inUse is why name's folder stays whatever is in it: it runs, or that could
+// not be read; "" where it does not run.
+func (o Options) inUse(ctx context.Context, name string) string {
+	live, why := o.live(ctx, name)
+	switch {
+	case why != "":
+		return fmt.Sprintf("could not tell whether %s runs, so its folder stays (R5): %s", name, why)
+	case live:
+		return name + " runs now, and a live agent's folder is its own (R3)"
+	}
+	return ""
+}
+
+// judge is it weighed and decided, and sized where it goes. A kept weight may
+// be older than the folder's newest file: what goes is decided again on a
+// fresh walk. The disk it takes is a second and much slower walk that nothing
+// ends part way, so only a plan by hand makes it: the Engine's, which has a
+// limit, says what its own walk added up.
+func (o Options) judge(ctx context.Context, it Item) Item {
+	got := o.decide(ctx, o.weigh(ctx, it, false))
+	if got.Delete && got.kept {
+		got = o.decide(ctx, o.weigh(ctx, it, true))
+	}
+	if !got.Delete || o.Weigh != nil {
+		return got
+	}
+	sz, err := agentdir.Size(got.Path, math.MaxInt)
+	if err != nil {
+		got.Delete, got.Why = false, unreadStays+err.Error()
+	}
+	got.Bytes, got.About = sz.Bytes, false
+	return got
+}
+
+// unreadStays begins why an item that could not be read stays.
+const unreadStays = "could not be read, so it stays: "
 
 func (o Options) live(ctx context.Context, name string) (bool, string) {
 	if o.Live == nil {
@@ -190,26 +247,26 @@ func (o Options) unsaved(ctx context.Context, it Item) string {
 	return strings.Join(why, "; ")
 }
 
-// weigh is it with its size, when its newest file was written and the
-// repositories in it, through o.Weigh, else a fresh walk; an item that
-// can't be walked says so and stays.
-func (o Options) weigh(it Item) Item {
+// weigh is it with when its newest file was written and the repositories in
+// it, through o.Weigh, else a fresh walk; an item that can't be walked says so
+// and stays.
+func (o Options) weigh(ctx context.Context, it Item, fresh bool) Item {
 	weigh := o.Weigh
 	if weigh == nil {
-		weigh = fresh
+		weigh = walk
 	}
-	w, kept, err := weigh(it.Path)
+	w, kept, err := weigh(ctx, it.Path, fresh)
 	if err != nil {
-		it.Why = "could not be read, so it stays: " + err.Error()
+		it.Why = unreadStays + err.Error()
 		return it
 	}
-	it.Bytes, it.Touched, it.repos, it.kept = w.Bytes, w.Touched, w.Repos, kept
+	it.Bytes, it.About, it.Touched, it.repos, it.kept = w.Bytes, true, w.Touched, w.Repos, kept
 	return it
 }
 
-// fresh is path's weight from a walk of it.
-func fresh(path string) (agentdir.Weight, bool, error) {
-	w, err := agentdir.Weigh(path)
+// walk is path's weight from a walk of it.
+func walk(ctx context.Context, path string, _ bool) (agentdir.Weight, bool, error) {
+	w, err := agentdir.Weigh(ctx, path)
 	return w, false, err
 }
 
