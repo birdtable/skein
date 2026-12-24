@@ -53,7 +53,9 @@ func startsAway(out string) int {
 
 // On Windows a program a detached run starts out of its jobs is let go, and
 // runs on once the run has ended; the same start in a run that is not detached
-// is refused, with nothing started.
+// is refused, with nothing started. Where a job lets nothing leave these tests,
+// the system starts the test out of it on a GitHub-hosted runner, and nowhere
+// else (outsideTheJob).
 //
 // What it costs when this fails: a session host started in a detached run is
 // refused, so tests that start a real one are red there; or any run's programs
@@ -61,7 +63,11 @@ func startsAway(out string) int {
 func TestADetachedRunAloneLetsAProgramLeaveIt(t *testing.T) { //nolint:paralleltest // serial: HoldJob hands on this process's environment, and forwards its interrupt
 	probe, err := startAway()
 	if errors.Is(err, proc.ErrNoBreakaway) {
-		t.Skip("these tests run in a Windows job that lets nothing leave, as a skein job that is not detached is") //nolint:forbidigo // tests.admission.5: a job that lets nothing leave refuses the start in a detached run too, so the run proves nothing
+		if os.Getenv(outsideEnv) != "" {
+			t.Fatalf("the system's scheduler started this test in a job that lets nothing leave: %v", err)
+		}
+		outsideTheJob(t)
+		return
 	}
 	if err != nil {
 		t.Fatal(err)

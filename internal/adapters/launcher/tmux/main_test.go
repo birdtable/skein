@@ -21,7 +21,10 @@ func TestMain(m *testing.M) {
 	if out := os.Getenv(leavesEnv); out != "" {
 		os.Exit(startsAway(out))
 	}
-	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER", "HOLDJOB_TEST_SLOT", "HOLDJOB_TEST_GROUP"), testkit.SelfOnPath("skein"))
+	if len(os.Args) == 4 && os.Args[1] == outsideArg {
+		os.Exit(runOutside(os.Args[2], os.Args[3]))
+	}
+	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER", "HOLDJOB_TEST_SLOT", "HOLDJOB_TEST_GROUP", hostedVar, outsideEnv), testkit.SelfOnPath("skein"))
 	if err != nil {
 		panic(err) // the isolation could not be made or taken down
 	}
