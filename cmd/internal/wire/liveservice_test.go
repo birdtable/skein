@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -199,7 +200,7 @@ func newLiveEngine(t *testing.T, host service.Host) liveEngine {
 	t.Setenv(from.Run, testkit.ShortDir(t))
 	own := map[string]string{from.Config: os.Getenv(from.Config), appdirs.HomeVar: os.Getenv(appdirs.HomeVar)}
 	d := folders(t)
-	program := testkit.Build("cmd/skein-engine").Install(t, isolate.TempDir(t), spec.EngineProgram)
+	program := enginetest.Program.Install(t, isolate.TempDir(t), spec.EngineProgram)
 	for _, k := range []string{appdirs.HomeVar, from.Config} { // go-proc/service finds the unit folder by these
 		t.Setenv(k, theRun.person[k])
 	}
