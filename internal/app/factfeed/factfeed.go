@@ -147,6 +147,20 @@ func New(ctx context.Context, o Options) *Feeder {
 // state to go on from. A note still queued is nothing to go on from. A
 // read that fails is its error, never nothing held.
 func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcriptfact.Held, bool, error) {
+	return f.held(ctx, id, f.o.Read)
+}
+
+// Whole is whether a fleet's record holds all of the file, to its size: a
+// Resume of it would read nothing on. It asks only where the file is held,
+// not for its rows, so a feeder just started asks it of a file before it
+// asks for a Resume.
+func (f *Feeder) Whole(ctx context.Context, id transcriptfact.FileID) (bool, error) {
+	held, ok, err := f.held(ctx, id, f.o.Read.WhereOnly())
+	return ok && held.Offset == id.Size, err
+}
+
+// held is where a fleet's record holds the file, as read asks.
+func (f *Feeder) held(ctx context.Context, id transcriptfact.FileID, read spec.FactRead) (transcriptfact.Held, bool, error) {
 	id = f.own(id)
 	k := keyOf(id)
 	f.mu.Lock()
@@ -161,7 +175,7 @@ func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcri
 		fleets = []string{known}
 	}
 	for _, fleet := range fleets {
-		held, ok, err := f.o.Rows.FactsHeld(ctx, fleet, id, f.o.Read)
+		held, ok, err := f.o.Rows.FactsHeld(ctx, fleet, id, read)
 		switch {
 		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts):
 			continue // a fleet the engine does not keep, or keeps no facts of, holds no file

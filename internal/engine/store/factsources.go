@@ -36,13 +36,17 @@ type heldSource struct {
 }
 
 // FactsHeld is spec.FactRows' FactsHeld: one read of the file's source, its
-// checkpoint and, for a transcript, the Past of its rows, at one snapshot.
+// checkpoint and, for a transcript, the Past of its rows, at one snapshot. A
+// read of where alone is one statement, and reads no state.
 func (w *Writer) FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read spec.FactRead) (_ transcriptfact.Held, _ bool, err error) {
 	if project == "" {
 		return transcriptfact.Held{}, false, errNoProject
 	}
 	if err := id.Validate(); err != nil {
 		return transcriptfact.Held{}, false, err
+	}
+	if read.AsksWhereOnly() {
+		return w.heldWhere(ctx, project, id, read.Format)
 	}
 	tx, err := w.s.db.BeginTx(ctx, nil) // DuckDB takes no read-only transaction; this one writes nothing
 	if err != nil {
@@ -74,6 +78,26 @@ func (w *Writer) FactsHeld(ctx context.Context, project string, id transcriptfac
 		return transcriptfact.Held{}, false, err
 	}
 	return held, true, nil
+}
+
+// heldWhere is where the record holds the file, by the same rules as the
+// whole read: the file of its head, no shorter than its offset, with a
+// checkpoint of format.
+func (w *Writer) heldWhere(ctx context.Context, project string, id transcriptfact.FileID, format int) (transcriptfact.Held, bool, error) {
+	var src heldSource
+	err := w.s.db.QueryRowContext(ctx, `SELECT s."offset", s.head_len, s.head_sum
+		FROM sources s JOIN checkpoints k ON k.source_id = s.id
+		WHERE s.machine = ? AND s.dev = ? AND s.ino = ? AND s.gone_at IS NULL AND k.format = ?`,
+		id.Machine, int64(id.Dev), int64(id.Ino), format).Scan(&src.offset, &src.headLen, &src.headSum) //nolint:gosec // as in FactsHeld
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return transcriptfact.Held{}, false, nil
+	case err != nil:
+		return transcriptfact.Held{}, false, fmt.Errorf("read where %s's record holds the file: %w", project, err)
+	case !id.Matches(src.headLen, src.headSum), src.offset > id.Size:
+		return transcriptfact.Held{}, false, nil
+	}
+	return transcriptfact.Held{Offset: src.offset}, true, nil
 }
 
 // PutFacts is spec.FactRows' PutFacts: the sweeps and then each note, as

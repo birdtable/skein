@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: after a start the Engine reads a transcript's history back from its database only where the transcript has grown. It read back every transcript's before.
+time: 2026-12-24T05:30:00.000000Z
