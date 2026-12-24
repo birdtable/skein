@@ -208,6 +208,9 @@ func howEnded(left spec.EngineTraces, now time.Time) (string, time.Time) {
 	if stop.At.Local().Format(time.DateOnly) != now.Local().Format(time.DateOnly) {
 		at = stop.At.Local().Format("2 Jan 15:04")
 	}
+	if stop.Restart {
+		return "A restart stopped it at " + at + ", and it has not come up again.", stop.At
+	}
 	var says string
 	switch stop.Reason {
 	case spec.EngineStopRested:

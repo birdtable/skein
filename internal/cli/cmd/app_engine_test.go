@@ -35,6 +35,7 @@ func TestTheAppSaysHowTheEngineStopped(t *testing.T) {
 	}{
 		{endedTraces{ran: true, stop: spec.EngineStop{At: at, Reason: spec.EngineStopRested, After: "5m0s"}}, "It stopped by itself at 11:45, after 5 minutes with nothing to do.", true},
 		{endedTraces{ran: true, stop: spec.EngineStop{At: at, Reason: spec.EngineStopCommand}}, "A command stopped it at 11:45.", true},
+		{endedTraces{ran: true, stop: spec.EngineStop{At: at, Reason: spec.EngineStopCommand, Restart: true}}, "A restart stopped it at 11:45, and it has not come up again.", true},
 		{endedTraces{ran: true, stop: spec.EngineStop{At: at.AddDate(0, 0, -1), Reason: spec.EngineStopFailed}}, "It failed at 21 Dec 11:45.", true},
 		{endedTraces{ran: true, stop: spec.EngineStop{At: at}}, "It started at 11:45 and ended without saying why.", false},
 		{endedTraces{err: errors.New("it holds no JSON")}, "How it stopped is unread: it holds no JSON.", false},

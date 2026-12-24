@@ -71,10 +71,12 @@ the Engine. A command refuses only where the Engine can't be brought up in its w
 where the program it started ends before it answers and no other Engine is coming up: it ends
 not ready (exit 4), saying what failed and `skein engine start`, which
 starts it. The wait is 30 s, and through a unit the unit's `restart_pause`, taken for no less than
-its 60 s default, and 30 s more, since the service manager may sit that pause out before it runs
-the unit again. A start or a restart asks it not to: on Linux a unit that waits to be run again is
-stopped before it is started, and on macOS one that has no process once launchd took the start is
-unloaded and loaded again from its file. After a few seconds the command says what it waits for and until when. Past it,
+its 60 s default, and 30 s more, for a unit that fails as it starts and is run again after that
+pause. A start or a restart doesn't sit the pause out: on every system a unit with no process is
+stopped and then started, and so is one that a restart finds running, since a manager can hold
+back a start of a unit it was never told to stop. One that was loaded from another file, or that
+doesn't start at login, is left to the manager's own start or restart, as a stop could leave
+nothing to start, and there the pause can still hold it back. After a few seconds the command says what it waits for and until when. Past it,
 while the service manager still holds the unit, it ends not ready with `engine_restarting`: the
 Engine may come up yet, `skein engine status` says when it has, and nothing needs starting. On macOS a reload
 that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
@@ -121,8 +123,10 @@ neither Engine holds the lock. A planned restart says so for as long as that mom
 `skein engine restart`, a `skein fleet start` that starts the unit again and an install's swap the login unit
 brings back leave a mark, `engine/restarting.json` in skein's state folder, and while it is
 there a tool call waits as above though nothing holds the lock, and so does every `skein`
-command that acts, the `skein engine` ones aside. The Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
-old counts for nothing. An Engine stopped on purpose leaves none. An Engine that answers in that time answers the call. One that
+command that acts, the `skein engine` ones aside. The Engine that comes up takes the mark out. A restart that stopped the Engine and
+brought none up says so in it, and nothing waits for that one, nor for one two minutes old; but while
+the mark is there `skein engine`, `skein agent` and the app say that a restart stopped the Engine, not a
+person, also where the restart itself was killed half way. An Engine stopped on purpose leaves none. An Engine that answers in that time answers the call. One that
 doesn't refuses it with `engine_restarting`: "skein's Engine is restarting and didn't answer
 in 10 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
 again in a minute", so an agent asks a person only when the Engine is stopped. The plain

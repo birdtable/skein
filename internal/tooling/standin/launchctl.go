@@ -25,13 +25,14 @@ import (
 //	kickstart -k gui/<uid>/<l>  a new pid, or with SKEIN_FAKE_LAUNCHCTL_CODESIGN
 //	                            set none and the last exit reason
 //	                            OS_REASON_CODESIGNING, as launchd's first spawn
-//	                            after -k did on macOS
+//	                            after -k did on macOS; a bootstrap's too
 //	kickstart gui/<uid>/<l>     a new pid, the reason cleared
 //	SKEIN_FAKE_LAUNCHCTL_BUSY   N: the first N bootstraps fail with 5, Input/output
 //	                            error, loading nothing, as launchd's did while the
 //	                            label it replaced was still going away
-//	SKEIN_FAKE_LAUNCHCTL_PAUSED set: a kickstart leaves the job with no pid, as
-//	                            launchd does until a unit's pause is over
+//	SKEIN_FAKE_LAUNCHCTL_PAUSED set: a kickstart leaves a job that does not run,
+//	                            or with -k any, with no pid, as launchd does
+//	                            until a unit's pause is over
 //	SKEIN_FAKE_LAUNCHCTL_FAULT  set: every call fails with error 141, as
 //	                            launchd did when the host's user lookups
 //	                            failed on 30 Nov
@@ -93,6 +94,9 @@ func (c call) bootstrap() (int, bool) {
 	}
 	if _, err := os.Stat(filepath.Join(c.jobs, l)); err == nil {
 		return say(c.errOut, 17, "Bootstrap failed: 17: File exists")
+	}
+	if c.env("SKEIN_FAKE_LAUNCHCTL_CODESIGN") != "" {
+		return c.written(writeJob(c.jobs, l, job{path: c.arg(2), reason: "OS_REASON_CODESIGNING"}))
 	}
 	return c.written(writeJob(c.jobs, l, job{path: c.arg(2), pid: 4242}))
 }
@@ -161,6 +165,9 @@ func (c call) kickstart() (int, bool) {
 		return c.written(writeJob(c.jobs, l, job{path: j.path, reason: "OS_REASON_CODESIGNING"}))
 	}
 	if c.env("SKEIN_FAKE_LAUNCHCTL_PAUSED") != "" {
+		if j.pid != 0 && !kill {
+			return 0, true // it runs, so there is nothing to start
+		}
 		return c.written(writeJob(c.jobs, l, job{path: j.path}))
 	}
 	return c.written(writeJob(c.jobs, l, job{path: j.path, pid: j.pid + 1}))

@@ -43,6 +43,9 @@ func Down(ctx context.Context, door spec.EngineDoor, svc spec.Service, traces sp
 	if err == nil {
 		s.How = job.Ended()
 	}
+	if last, ran, err := traces.LastStop(); err == nil && ran && last.Restart {
+		s.How = spec.EndedByRestart // to the service it is a stop like any other
+	}
 	s.Log, err = traces.LogTail(downLogLines)
 	unread("its log", err)
 	return s, true

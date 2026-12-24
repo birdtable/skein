@@ -217,6 +217,11 @@ func TestTheLaunchctlStandInAnswersAsTheScriptDid(t *testing.T) {
 			{nil, []string{"kickstart", target}, result{"", "Could not find service\n", 113}, ""},
 			{nil, []string{"bootstrap", "gui/501", p}, result{}, p + "\n4242\n"},
 			{nil, []string{"bootout", "gui/501", p}, result{}, ""},
+			{[]string{"SKEIN_FAKE_LAUNCHCTL_CODESIGN=1"}, []string{"bootstrap", "gui/501", p}, result{}, p + "\n0\nOS_REASON_CODESIGNING\n"},
+			{[]string{"SKEIN_FAKE_LAUNCHCTL_PAUSED=1"}, []string{"kickstart", target}, result{}, p + "\n0\n"},
+			{nil, []string{"kickstart", target}, result{}, p + "\n1\n"},
+			{[]string{"SKEIN_FAKE_LAUNCHCTL_PAUSED=1"}, []string{"kickstart", target}, result{}, p + "\n1\n"},
+			{nil, []string{"bootout", target}, result{}, ""},
 			{nil, []string{"print-disabled", "gui/501"}, result{"disabled services = {\n}\n", "", 0}, ""},
 			{nil, []string{"enable", target}, result{"", "fake launchctl: no such call: enable " + target + "\n", 64}, ""},
 		}

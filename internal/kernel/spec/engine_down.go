@@ -45,6 +45,8 @@ const EngineDayLogEnv = "SKEIN_ENGINE_DAY_LOG"
 // that goes on or has ended. Cut is what an end that ran past its limit still
 // waited for as the process was ended without it, "" for an end in time. Error
 // is what an end that was asked for failed on, "" for one that did not.
+// Restart is whether it was stopped to be started again and no Engine has come
+// up since, which EngineRestartFile says and EngineStopFile does not hold.
 type EngineStop struct {
 	At     time.Time     `json:"at"`
 	Reason string        `json:"reason,omitempty"`
@@ -54,6 +56,8 @@ type EngineStop struct {
 	Within time.Duration `json:"within,omitempty"`
 	Cut    string        `json:"cut,omitempty"`
 	Error  string        `json:"error,omitempty"`
+
+	Restart bool `json:"-"`
 }
 
 // AskedStop is whether reason, a run's stop reason, is an end that was asked
@@ -82,6 +86,7 @@ type EngineTraces interface { //nolint:iface // port: the engine's client implem
 // The ways a stopped unit's last run ended.
 const (
 	EndedByPerson    = "stopped by you"
+	EndedByRestart   = "stopped by a restart, and not up again"
 	EndedOutOfMemory = "out of memory"
 	EndedCrashed     = "crashed"
 )

@@ -27,6 +27,7 @@ func TestWhyTheEngineIsUpOrDown(t *testing.T) {
 		{"rested", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopRested, After: "5m0s"}, true, nil, false),
 			"start at login is off; it stopped by itself at 22 Dec 14:37, since nothing had needed it for 5m0s. The next command that needs it starts it"},
 		{"told to", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopCommand}, true, nil, true), "start at login is on; a command stopped it at 22 Dec 14:37"},
+		{"for a restart", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopCommand, Restart: true}, true, nil, true), "start at login is on; a restart stopped it at 22 Dec 14:37, and it has not come up again"},
 		{"a signal", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopSignal}, true, nil, false), "start at login is off; it was told to stop at 22 Dec 14:37"},
 		{"replaced", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopReplaced}, true, nil, false), "start at login is off; it stopped at 22 Dec 14:37, since its program was replaced"},
 		{"failed", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopFailed}, true, nil, false), "start at login is off; it failed at 22 Dec 14:37"},

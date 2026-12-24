@@ -1,8 +1,8 @@
 package cmd
 
-// The wait for an Engine that its login unit starts. The service may sit out
-// the unit's pause before it runs the program again, so the wait is that
-// pause and a slow start together, and a person is told what it is for.
+// The wait for an Engine that its login unit starts. The service runs it at
+// once, and one that fails as it starts again after the unit's pause, so the
+// wait is that pause and a slow start together, and a person is told of it.
 
 import (
 	"context"
@@ -33,8 +33,7 @@ func awaitUnit(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label st
 	if err := door.Await(ctx, began.Add(unitSaysAfter)); !errors.Is(err, spec.ErrEngineDown) {
 		return unitAnswer(label, err)
 	}
-	tell.waits(fmt.Sprintf("waiting for %s to run the Engine, until %s: its login service can pause up to %s before it starts it again",
-		label, by.Format(time.TimeOnly), wait-spec.EngineStartWait))
+	tell.waits(fmt.Sprintf("waiting for %s to run the Engine, until %s at most", label, by.Format(time.TimeOnly)))
 	err := door.Await(ctx, by)
 	if !errors.Is(err, spec.ErrEngineDown) {
 		return unitAnswer(label, err)

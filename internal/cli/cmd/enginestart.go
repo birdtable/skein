@@ -10,11 +10,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"os"
-	"strings"
 
-	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -22,8 +19,8 @@ import (
 )
 
 // EngineStart starts the Engine's registered unit, waits for its socket to
-// answer (awaitUnit), and lists every fleet it resumes with its roster's
-// agents.
+// answer (awaitUnit), and lists every fleet it resumes with a count of its
+// agents (fleetRuns).
 func EngineStart(ctx context.Context, d paths.Dirs) int {
 	return engineStart(ctx, d, os.Getenv("SKEIN_AGENT")) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
@@ -52,10 +49,16 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 		con.Change("start %s  the Engine", cmp.Or(label, engineLine()))
 	}
 	if con.DryRun() {
-		sayResumed(ctx, d, "would resume")
+		sayResumed(ctx, d, func(r fleetRuns) string { return "would resume " + r.plan() })
 		return dryRan("nothing started")
 	}
-	return startEngine(ctx, d, door, label, runs, func() string { return "" })
+	start := spec.Service.Start
+	if runs {
+		start = nil
+	}
+	return startEngine(ctx, d, door, label, start, func() string {
+		return sayResumed(ctx, d, func(r fleetRuns) string { return r.resumed(nil) })
+	})
 }
 
 // engineInstalled is the Engine's unit and its job: no label where no
@@ -78,18 +81,19 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 	return label, job, 0
 }
 
-// startEngine starts the unit label unless it runs, or with no label the
-// program beside skein (bringUp), waits for the Engine's socket and lists
-// what it resumes. now is what its last line adds of the release that runs.
-func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool, now func() string) int {
+// startEngine runs the unit label by start, a Start or, after a stop, whose
+// process may not be gone yet, a Restart, and nil where it runs; or with no
+// label the program beside skein (bringUp). It waits for the Engine's socket.
+// up then says what the Engine resumes, and is what the last line adds.
+func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, start func(spec.Service, context.Context, string) error, up func() string) int {
 	if label == "" {
 		if err := BringUp(ctx, d, door); err != nil {
 			return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%v", err)))
 		}
-		return ui.End(ui.Done("the Engine is up" + now() + sayResumed(ctx, d, "resumed")))
+		return ui.End(ui.Done("the Engine is up" + up()))
 	}
-	if !runs {
-		if err := launchd().Start(ctx, label); err != nil {
+	if start != nil {
+		if err := start(launchd(), ctx, label); err != nil {
 			return ending.As(ending.Failed, ui.Die("could not start %s: %v", label, err))
 		}
 	}
@@ -99,13 +103,13 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 	case err != nil:
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%v", err)))
 	}
-	return ui.End(ui.Done("the Engine is up" + now() + sayResumed(ctx, d, "resumed")))
+	return ui.End(ui.Done("the Engine is up" + up()))
 }
 
-// sayResumed is a line for each fleet on the Engine's list, with its
-// roster's agents, and is the closing words' count of them, ": 3 fleets
-// resumed"; a list or a roster that can't be read is said (R9).
-func sayResumed(ctx context.Context, d paths.Dirs, verb string) string {
+// sayResumed is a line for each fleet on the Engine's list, as says has what
+// runs in it, and is the closing words' count of them, ": 3 fleets resumed";
+// a list or a fleet that can't be read is said (R9).
+func sayResumed(ctx context.Context, d paths.Dirs, says func(fleetRuns) string) string {
 	list, err := fleets(d)
 	var have []spec.Fleet
 	if err == nil {
@@ -120,32 +124,7 @@ func sayResumed(ctx context.Context, d paths.Dirs, verb string) string {
 		return ""
 	}
 	for _, f := range have {
-		sayFleet(d, verb, f.Name, f.File)
+		con.Info("%s", says(fleetRunsOf(ctx, d, f.Name, f.File, liveStatus)))
 	}
-	if len(have) == 1 {
-		return ": 1 fleet " + verb
-	}
-	return fmt.Sprintf(": %d fleets %s", len(have), verb)
-}
-
-// sayFleet is one fleet's line: its name and its roster's agents.
-func sayFleet(d paths.Dirs, verb, name, file string) {
-	con.Info("%s", verb+" "+name+"  "+agentNames(d, file))
-}
-
-// agentNames is the agents the roster at file declares by name; the agents
-// of a roster that can't be read are unread (R9).
-func agentNames(d paths.Dirs, file string) string {
-	f, err := rostertree.LoadRoster(d, file)
-	switch {
-	case err != nil:
-		return "its agents are unread: its skein.toml can't be read"
-	case len(f.Agents) == 0:
-		return "no agent declared by name"
-	}
-	all := make([]string, 0, len(f.Agents))
-	for _, a := range f.Agents {
-		all = append(all, a.Name)
-	}
-	return strings.Join(all, ", ")
+	return ": " + plural(len(have), "fleet", "fleets") + " resumed"
 }
