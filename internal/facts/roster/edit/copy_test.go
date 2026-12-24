@@ -75,3 +75,31 @@ func TestACopyRefusesAnAgentItCannotRename(t *testing.T) {
 		t.Errorf("it ends %v with:\n%s", err, out)
 	}
 }
+
+// A team's own run logs stay with the fleet copied, however the file writes
+// them, and are named among what was left out once.
+//
+// What it costs when this fails: the new fleet's agents write their NOW lines
+// into the other fleet's run log.
+func TestACopyLeavesATeamsRunLogs(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		teams string
+		left  []string
+	}{
+		"in the team's table":     {"[teams.core]\nshare = 1.0\nruns = { repo = \"acme/plans\", dir = \"core\" }\n", []string{"runs"}},
+		"a table of its own":      {"[teams.core]\nshare = 1.0\n\n[teams.core.runs]\nrepo = \"acme/plans\"\n", []string{"runs"}},
+		"inline":                  {"teams = { core = { share = 1.0, runs = { repo = \"acme/plans\" } } }\n", []string{"runs"}},
+		"beside the fleet's":      {"[runs]\nrepo = \"acme/plans\"\n\n[teams.core]\nshare = 1.0\nruns = { repo = \"acme/plans\" }\n", []string{"runs"}},
+		"two teams, one has none": {"[teams.core]\nshare = 0.5\n\n[teams.web]\nshare = 0.5\nruns = { repo = \"acme/plans\" }\n", []string{"runs"}},
+		"a team with none":        {"[teams.core]\nshare = 1.0\n", nil},
+	} {
+		out, left, err := CopySetup([]byte("fleet = \"acme\"\n"+c.teams+"\n[agents]\nhub = { kind = \"lead\", team = \"core\" }\n"), "tidy", "me/tidy", []Agent{{"hub", "lead", false}})
+		if err != nil || !slices.Equal(left, c.left) {
+			t.Errorf("%s: it left out %q, %v, not %q", name, left, err, c.left)
+		}
+		if got := string(out); strings.Contains(got, "runs") || strings.Contains(got, "acme") || !strings.Contains(got, "core") {
+			t.Errorf("%s: the copy is\n%s", name, got)
+		}
+	}
+}

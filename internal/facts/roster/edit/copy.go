@@ -19,7 +19,30 @@ type Agent struct {
 // whom it tells: in a copy they would have two fleets share a phase, a run log,
 // a home or a person's notices. What a phase allows goes with the phase.
 func itsOwn() []string {
-	return []string{"home", "phase", "phases", "states", "rules", "gate", "runs", "runlog", "notify", "lanes"}
+	return []string{"home", "phase", "phases", "states", "rules", "gate", runsKey, "runlog", "notify", "lanes"}
+}
+
+// runsKey is where run logs are kept, a fleet's at the top and a team's own in
+// its table.
+const runsKey = "runs"
+
+// dropTeamsRuns takes each team's own run logs out of d, and says whether any
+// team had some.
+func dropTeamsRuns(d *tomledit.Document) (cut bool, err error) {
+	v, _ := d.Get(teamsTable)
+	teams, ok := v.(interface{ Keys() []string })
+	if !ok {
+		return false, nil
+	}
+	for _, team := range slices.Clone(teams.Keys()) {
+		switch err := d.Delete(teamsTable, team, runsKey); {
+		case err == nil:
+			cut = true
+		case !errors.Is(err, tomledit.ErrNotFound):
+			return false, fmt.Errorf("the run logs of team %s: %w", team, err)
+		}
+	}
+	return cut, nil
 }
 
 // CopySetup is src as the setup of another fleet: called fleet, its agents
@@ -45,6 +68,13 @@ func CopySetup(src []byte, fleet, repo string, agents []Agent) (out []byte, left
 		case !errors.Is(err, tomledit.ErrNotFound):
 			return nil, nil, fmt.Errorf("%s: %w", k, err)
 		}
+	}
+	cut, err := dropTeamsRuns(d)
+	if err != nil {
+		return nil, nil, err
+	}
+	if cut && !slices.Contains(left, runsKey) {
+		left = append(left, runsKey)
 	}
 	out = []byte(d.String())
 	// Through a name nothing has, since one agent's new name can be another's old.
