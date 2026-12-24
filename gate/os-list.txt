@@ -43,12 +43,11 @@ internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
 internal/cli/cmd/doctor_floor.go name-darwin 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/doctor_floor.go name-linux 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/doctor_floor.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/cli/cmd/doctor_floor.go value-answer 1 - go-files' appdirs picks this system's path out of one given for each, and the runtime's adapter gives them
 internal/cli/cmd/launchd.go value-ManagerSystemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/launchd.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
-internal/cli/cmd/watchhost.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/domain/gate/dir/dir.go value-SystemWindows 1 - go-shell says how a .. behind a link is read in its System
+internal/domain/gate/dir/dir.go value-answer 2 - go-shell says how a .. behind a link is read in its System
 internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
 internal/jobs/shell.go env-SHELL 2 - asked of platform 24 Dec: go-shell to give the caller's login shell
 internal/kernel/retired/deny.go end-exe 1 - asked of platform: a Windows program's name read on every system, as a guard under WSL needs, without the system's name; the gate and listed.go take it from here
@@ -65,6 +64,7 @@ internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - go-testkit gives a chil
 internal/tooling/clitest/clitest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' names, which go-proc's service would give
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' names, which go-proc's service would give
+internal/tooling/clitest/clitest.go value-HomeVar 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
 internal/tooling/gate/osreach.go path-dev 2 - stays: git's own words in a diff
 internal/tooling/isolate/home.go env-HOME 1 - stays: the one place a test's home is set, for every system

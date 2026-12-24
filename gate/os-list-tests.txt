@@ -22,7 +22,7 @@
 9 cmd/skein-engine/loops_test.go
 5 cmd/skein-engine/message_test.go
 4 cmd/skein-engine/orchestrator_test.go
-5 cmd/skein-engine/placed_test.go
+6 cmd/skein-engine/placed_test.go
 1 cmd/skein-engine/projects_test.go
 4 cmd/skein-engine/queue_test.go
 4 cmd/skein-engine/read_test.go
@@ -129,7 +129,7 @@
 6 internal/app/edges/wrap_service_test.go
 3 internal/app/edges/wrap_sessionlister_test.go
 48 internal/app/engine/engine_test.go
-14 internal/app/hooks/gate_folder_test.go
+17 internal/app/hooks/gate_folder_test.go
 1 internal/app/hooks/links_test.go
 2 internal/app/host/host_test.go
 2 internal/app/install/hookbinary_test.go
@@ -410,7 +410,7 @@
 1 internal/tooling/acceptance/withyou_test.go
 1 internal/tooling/acceptance/woken_by_test.go
 8 internal/tooling/clitest/clitest_test.go
-14 internal/tooling/clitest/isolate_test.go
+15 internal/tooling/clitest/isolate_test.go
 3 internal/tooling/clitest/leftover_test.go
 5 internal/tooling/clitest/onthisos_test.go
 8 internal/tooling/clitest/run_test.go

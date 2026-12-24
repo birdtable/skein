@@ -276,6 +276,13 @@ system this is. Splitting, joining and trimming a path with it are fine. The che
 step into a function it is given to, and no further. A place it misses that you know of gets a row
 with a count of 0, which allows nothing and says why the check can't see it.
 
+A value can be the system's name in other words: the login service's kind, whose paths a line holds, or a
+library's constant that differs by system, as `appdirs.HomeVar`. Outside the adapter that owns it, naming
+or comparing one is a hit, and so is each reading of a variable, or of a function of the package, that
+holds the answer. Ask the library or the adapter for what you need to know, such as `Ways()` of the login
+service, and name the variable for that. The check doesn't follow an answer into a field, a second
+variable or another package. The comparison it starts from is a hit there too.
+
 A new row of the table needs a plant that is red for it. Where the word is a plain one,
 `TestEveryOSRowHasARedPlant` makes it. Where it is a pattern, or the match reads the code, add one to
 `internal/tooling/gate/testdata/oswords`, with the near miss beside it.

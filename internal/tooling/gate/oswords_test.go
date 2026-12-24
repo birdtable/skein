@@ -73,7 +73,8 @@ func osPlants(t *testing.T, file string) []osPlant {
 // into a function it is given to included, and none where it splits, joins or trims (separators.txt,
 // as the rule's owner has it); a test that sets a folder's variable without its twin, reads a file's
 // mode, or compares a path with one written with / (tests.txt); a program a Taskfile or a script
-// builds with no .exe (recipes.txt).
+// builds with no .exe (recipes.txt); a value that stands for a system, compared, and each reading of the
+// name that holds the answer (values.txt).
 //
 // What it costs when this fails: a system's folder, program or name goes into skein with no row, or
 // a file that knows no system is refused.
@@ -91,7 +92,7 @@ func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
 
 // osPlantFiles are the files of plants, each red by its own ids.
 func osPlantFiles() []string {
-	return []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"}
+	return []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt", "values.txt"}
 }
 
 // osMadePlant is a file that names w, made from its own word, and false where the word is a pattern, or

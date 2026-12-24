@@ -110,6 +110,8 @@ const (
 //	selector  it names the word, a package's path and a name of it, bare too through a dot import
 //	compared  it compares a path separator with a fixed one (separators)
 //	name      it names the word
+//	against   it compares the word, a package's path and a constant of it, with a fixed one (against)
+//	answer    it reads a name that holds a comparison of a system's value (answers)
 //	mode      it asks a file's mode for its bits
 //	octal     it writes an octal number where no permission is asked for
 //	home      a test sets the first of the row's two variables and not the second (homeAlone)
@@ -144,7 +146,7 @@ func osMatch(match, word string) (*regexp.Regexp, bool) {
 		return re, err == nil
 	case matchFile, matchBuild:
 		return anchored(word)
-	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "output", "id", "given", "built":
+	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "output", "id", "given", "built", "against", matchAnswer:
 		return nil, true
 	}
 	return nil, false
@@ -247,12 +249,15 @@ func osScan(table []osWord, files []string, read func(string) ([]byte, error)) (
 		packageConsts(f.ast, p.consts)
 	}
 	all := slices.Collect(maps.Values(pkgs))
-	each(len(all), func(i int) { all[i].seps = separators(all[i].files) })
+	each(len(all), func(i int) {
+		all[i].seps = separators(all[i].files)
+		all[i].answers = answers(table, all[i])
+	})
 	each(len(files), func(i int) {
 		if parsed[i].ast == nil {
 			return
 		}
-		r := &osReader{table: table, osFile: parsed[i], pkg: pkgs[parsed[i].pkg()], skip: map[ast.Node]bool{}}
+		r := &osReader{table: table, osFile: parsed[i], pkg: pkgs[parsed[i].pkg()], skip: map[ast.Node]bool{}, quiet: map[*ast.Ident]bool{}}
 		hits[i] = r.read()
 	})
 	out := map[string][]osHit{}
@@ -266,9 +271,10 @@ func osScan(table []osWord, files []string, read func(string) ([]byte, error)) (
 
 // An osPackage is what a file's reader knows of its package.
 type osPackage struct {
-	files  []osFile
-	consts map[string]ast.Expr // its constants, by name
-	seps   *separatorSet
+	files   []osFile
+	consts  map[string]ast.Expr // its constants, by name
+	seps    *separatorSet
+	answers *answerSet
 }
 
 // pkg is the package f is of: its folder and its name, since a folder may hold a package and its
@@ -315,7 +321,8 @@ type osReader struct {
 	osFile
 	table []osWord
 	pkg   *osPackage
-	skip  map[ast.Node]bool // nodes that count for nothing where they stand
+	skip  map[ast.Node]bool   // nodes that count for nothing where they stand
+	quiet map[*ast.Ident]bool // names that read no answer where they stand (answersIn)
 	hits  []osHit
 }
 
@@ -384,6 +391,7 @@ func (r *osReader) node(n ast.Node) bool {
 		return false
 	}
 	r.startedByHand(n)
+	r.answersIn(n)
 	switch x := n.(type) {
 	case *ast.Field: // a tag is a name for a file's reader, not a string of the program's
 		if x.Tag != nil {
@@ -434,6 +442,8 @@ func (r *osReader) binary(x *ast.BinaryExpr) bool {
 		r.devNull(x.Y)
 		r.compared(x.X, x.Y, x)
 		r.compared(x.Y, x.X, x)
+		r.against(x.X, x.Y, x)
+		r.against(x.Y, x.X, x)
 		r.slashPath(x.X, x.Y, x)
 		r.slashPath(x.Y, x.X, x)
 	case token.AND, token.AND_NOT:

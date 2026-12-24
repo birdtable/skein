@@ -19,6 +19,8 @@
 #                     system reads, and a path compared with one written with /
 #          given, built   a test's own way to start the Engine: a variable it gives a value of its own,
 #                     and a program it builds
+#          against, answer   a library's constant that differs by system, held against a fixed one; and
+#                     each reading of a name that holds the answer to such a comparison
 #          output     a program a Taskfile, or a script a task runs, builds under a name with no .exe
 #   home   the packages a value belongs to, where naming it is no hit; - for none
 #   instead  the call that answers it, printed when a file is refused
@@ -114,10 +116,11 @@ name-systemd | system | systemd | first-any | - | Linux's login service, by name
 name-target | system | ^(linux|darwin|windows|freebsd)[/_-](amd64|arm64) | text | - | a system and its processor | a release's file names only
 value-ManagerLaunchd | value | ManagerLaunchd | name | internal/adapters/service,internal/kernel/spec | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
 value-ManagerSystemd | value | ManagerSystemd | name | internal/adapters/service,internal/kernel/spec | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
-value-launchdHere | value | launchdHere | name | - | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
-value-systemdHere | value | systemdHere | name | - | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
 value-SystemWindows | value | SystemWindows | name | - | whose paths a line holds, which is the system under another name | a call of go-shell's for this system
 value-SystemUnix | value | SystemUnix | name | - | whose paths a line holds, which is the system under another name | a call of go-shell's for this system
+value-HomeVar | value | github.com/birdtable/go-files/appdirs.HomeVar | against | - | which system this is, asked by the name of its home variable | the capability asked for, from the library that has it
+value-DevNull | value | os.DevNull | against | - | which system this is, asked by the name of its null file | the capability asked for, from the library that has it
+value-answer | value | which system | answer | internal/adapters/service,internal/kernel/spec | a name that holds which system this is, and so the system under another name | the capability asked for, from the library or the adapter that has it, held under that capability's name
 import-syscall | code | syscall | import | - | one system's calls | go-proc, go-files, go-socket
 import-signal | code | os/signal | import | - | a system's signals | go-proc proc.StopContext
 import-sys | code | golang.org/x/sys | import | - | one system's calls | go-proc, go-files, go-socket
