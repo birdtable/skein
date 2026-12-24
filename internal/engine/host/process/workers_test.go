@@ -21,6 +21,12 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
+// untold is a door told of no loop's start or end.
+type untold struct{}
+
+func (untold) Began(string)         {}
+func (untold) Ended(string, string) {}
+
 // told is what a Run told its Say, with a signal on each line.
 type told struct {
 	mu      sync.Mutex
@@ -293,7 +299,7 @@ func TestAHeldFleetHandedOverAgainHasItsWorkerAgain(t *testing.T) {
 		Env:   func(spec.Fleet) []string { return nil },
 		Every: 20 * time.Millisecond, Again: time.Millisecond, Grace: 10 * time.Second, Say: s.say,
 		Most: 2, Window: time.Hour,
-	}}, fl, func(string, string) {})
+	}}, fl, untold{})
 	t.Cleanup(func() {
 		stop()
 		if err := <-ended; err != nil {
@@ -356,7 +362,7 @@ func TestCommandsOverManyMinutesStartOneWorker(t *testing.T) {
 		Loop:  func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil },
 		Env:   func(f spec.Fleet) []string { return []string{"SHELL_OF=" + f.Env["SHELL_OF"]} },
 		Every: 10 * time.Millisecond, Again: 10 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
-	}}, fl, func(string, string) {})
+	}}, fl, untold{})
 	t.Cleanup(func() {
 		stop()
 		if err := <-ended; err != nil {
@@ -402,7 +408,7 @@ func TestTheWorkersFollowTheFleetsAsTheyMove(t *testing.T) {
 		Loop:  func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil },
 		Env:   func(spec.Fleet) []string { return nil },
 		Every: time.Hour, Again: time.Hour, Grace: 10 * time.Second, Say: s.say,
-	}}, fl, func(string, string) {})
+	}}, fl, untold{})
 	t.Cleanup(func() {
 		stop()
 		if err := <-ended; err != nil {

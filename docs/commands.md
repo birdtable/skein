@@ -31,7 +31,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | `skein fleet check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on, and each line of a card, a skill or an allow or deny rule that types a name 0.6 retired, with today's: exit 1 for any |
 | `skein fleet report` | the morning report, since you last looked at the fleet in the app (18:00 where you never did, and for `--check`): what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein fleet usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
-| `skein fleet history --check` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
+| `skein fleet history --check` | check the fleet's history as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the history's chain](ledger-chain.md)) |
 | `skein fleet remove NAME` | take a fleet off the list of those skein knows; its files and state stay |
 
 ## Agents
@@ -54,7 +54,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | `skein agent pause NAME` | close an idle agent now, keeping its worktree and conversation; `--wait 3m` gives it longer than its 20 s on a loaded machine, and a pause the Engine took and did not answer goes on in the Engine |
 | `skein agent send NAME TEXT` | a note to an agent, waking it if it sleeps. Once the note is in its inbox the last line says `the note is posted`, whatever came of the wake: where the agent could not be woken it reads `needs you`, says why and that the note waits, so don't send it again, and the exit code is the wake's. A send that posts nothing ends `refused` or `failed`. With no TEXT it is read from stdin, which has 10 s to end; `--body-file -` waits for as long as it takes |
 | `skein agent send A B C TEXT` | the note to each of several agents: one that is refused does not hold the others, and the exit is the first one's that got no note, else the first one's that was not woken |
-| `skein agent send --held NAME` | every note held for an agent (or several), oldest first, each with its id and the ones you can `--withdraw` marked, under `--dry-run`; without it, their delivery, waking it if it sleeps. An agent a stop holds down stays down, and its line says what starts it |
+| `skein agent send --held NAME` | every note held for an agent (or several), oldest first, each with its id and the ones you can `--withdraw` marked, under `--dry-run`; without it, their delivery, waking it if it sleeps. An agent a stop closed stays stopped, and its line says what starts it |
 | `skein agent send NAME --withdraw ID` | one held note taken back, or every one you may with `--withdraw all`, and nobody woken: a note's sender takes back its own, a lead any an agent sent to one under it, a person any. What a person sent stays held until a person takes it back. Each has its line in the ledger, saying who sent it and who took it back |
 | `skein agent attach NAME` | go into an agent's session, through the launcher that holds it: tmux at your own terminal, once it has said which keys bring you back, and Superset in its window, once it has said which workspace and tab. With no terminal, with `--no-input` or `--dry-run`, in an agent's session, or for a session its launcher can't take you into, it prints the line to run and runs nothing |
 
@@ -105,7 +105,7 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein engine profile` | have the running Engine write what it spends its CPU on over 30 s, and what it allocated before and after, to files in a new folder under `engine/profiles` in its state folder, without a restart; prints the folder and the `go tool pprof` line that reads each; the newest five are kept. An agent may ask too, with `--apply`. The Engine writes one at a time: a second ask meanwhile is refused, exit 5, naming the one being written and until when. The files hold function names, source lines, sizes, counts and times, and one path, the Engine's own program: no rule, prompt, message, config text or credential, and no fleet's folder; only your account can read them |
 | `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
-| `skein data restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
+| `skein data restore` | name the newest backup of the fleet's database, its age and how many lines of history were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
 | `skein data export` | write every table of the fleet's database to Parquet; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in |
 | `skein data backup` | copy each database the Engine holds, the machine's and each fleet's, into one file while agents run; `--dry-run` lists them |
 
@@ -150,14 +150,14 @@ rows and a sum of the files. The Engine checks the folder against its sum before
 it beside the database, copies it there, checks the copy and removes the first.
 
 **Restoring.** `skein data restore` asks for the backup's name, typed in full, before anything
-moves. `--yes` answers in advance; where ledger lines were written after the backup, or can't be
+moves. `--yes` answers in advance; where lines of history were written after the backup, or can't be
 counted, it is refused unless `--backup` names that backup too. With no terminal and no `--yes` it
 exits 2. `--dry-run` and `--json` give the plan alone.
 
 A restore has the Engine put the newest backup in the fleet
-database's place, keep the replaced one beside it, write one `gap` line in the restored ledger
-naming the backup's time, and check the ledger's chain. `skein data restore --machine-db` does the same
-for the machine's own database, which holds no ledger, so there is no `gap` line and no chain to
+database's place, keep the replaced one beside it, write one `gap` line in the restored history
+naming the backup's time, and check the history's chain. `skein data restore --machine-db` does the same
+for the machine's own database, which holds no history, so there is no `gap` line and no chain to
 check. Only a person applies a restore.
 
 ## Which roster a command reads

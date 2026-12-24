@@ -82,6 +82,9 @@ type Workers struct {
 	Say func(format string, a ...any)
 	// Keeping, when not nil, is told each listed fleet's keeping state.
 	Keeping *KeepingBook
+	// Began, when not nil, is told each time a fleet's worker is about to run,
+	// its first run and each one after an end: it has asked for no Command yet.
+	Began func(f Fleet)
 	// Ended, when not nil, is told each time a fleet's worker
 	// returned, and how, before any run again: the Commands it took and did
 	// not answer are answered for it.

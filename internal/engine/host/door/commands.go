@@ -248,7 +248,7 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 }
 
 // given counts fleet's worker as having asked now: its fleet was handed
-// over, and a loop given by that has not asked yet.
+// over, or its loop starts (Door.Began), and that loop has not asked yet.
 func (c *commands) given(fleet string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

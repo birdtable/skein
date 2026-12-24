@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	goui "github.com/birdtable/go-console/ui"
 	"github.com/birdtable/go-console/uitest"
 
 	"github.com/birdtable/skein/internal/domain/guard"
@@ -24,10 +25,13 @@ import (
 	"github.com/birdtable/skein/internal/tooling/pageframe"
 )
 
-// typedFrame is line as a person types it and what do prints for it, with the
-// run's reason line under it, held to the page's frame id.
+// typedFrame is line as a person types it and what do prints for it at a
+// terminal 80 columns wide, where a long line goes on under its own column,
+// with the run's reason line under it, held to the page's frame id.
 func typedFrame(t *testing.T, id, line string, do func() int) {
 	t.Helper()
+	useConsole(t, NewConsole(goui.On(goui.Terminal{Width: 80, Height: 24})))
+	dryRun(t, false)
 	ui.Fresh()
 	t.Cleanup(ui.Fresh)
 	out, _ := capture(t, do)
@@ -146,7 +150,6 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		fl.Roster = &formation.Formation{Project: "acme"}
 		fl.Agents = []plan.Agent{{Name: "hub"}, {Name: "api-lead", Parent: "hub"}, {Name: "steward", Parent: "hub"}, {Name: "e2e", Parent: "hub"}}
 		fl.World.Observed = map[string]plan.Observed{"e2e": idle(40 * time.Minute), "steward": idle(2 * time.Hour)}
-		dryRun(t, false)
 		full := guardcontract.Verdict{Guard: guard.NameCap, Refused: true}.At(6, 6)
 		typedFrame(t, "8.3", "skein agent start api-lead", func() int {
 			count("api-lead")
@@ -166,7 +169,39 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		pageCounts(t, "acme", pageFleet())
 		typedFrame(t, "8.6", "skein agent stop web-builder", func() int {
 			count("")
-			return endUnsaved("web-builder", stopOutcome{Unsaved: true, Why: "1 changed path and 2 commits not pushed on main"})
+			return endUnsaved("web-builder", stopOutcome{Unsaved: true, Why: "2 commits aren't pushed, and 1 file is changed"})
 		})
+	})
+}
+
+// The page's 8.5, the agents as a script reads them. The page draws a count
+// line over rows in columns; what is printed stays one line an agent, a tab
+// between its cells, because scripts read this output, so the page's file says
+// that. The page's second half, bare skein in a pipe, is left out of the file:
+// it prints its help, which frame 8.0 holds.
+//
+// What it costs when this fails: a script that cuts the lines at their tabs
+// reads the wrong cell, and nothing told its author.
+func TestThePlainAgentsAreThePages(t *testing.T) { //nolint:paralleltest // serial: captured output, and it swaps the clock
+	now := time.Date(2026, 12, 10, 12, 30, 0, 0, time.Local)
+	swap(t, &fleetNow, func() time.Time { return now })
+	used := func(tokens int) *int { return &tokens }
+	r := StatusReport{Project: "acme", Agents: []AgentStatus{
+		{Name: "hub", Role: "hub", ReportsTo: "operator", State: string(contract.WaitingOnYou), Needs: string(contract.NeedQuestion)},
+		{Name: "web-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Working), Context: used(123_000), ContextLimit: 300_000},
+		{Name: "web-builder", Role: "builder", ReportsTo: "web-lead", State: string(contract.Working), Needs: string(contract.NeedStalled)},
+		{Name: "ops-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Idle), Context: used(36_000), ContextLimit: 300_000},
+		{Name: "ops-designer", Role: "designer", ReportsTo: "ops-lead", State: string(contract.Working), Context: used(189_000), ContextLimit: 300_000},
+		{
+			Name: "api-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Exited),
+			Engine: &EngineAgent{State: spec.AgentStopped, Since: time.Date(2026, 12, 10, 9, 40, 0, 0, time.Local)},
+		},
+		{
+			Name: "api-fixer-2", Role: "fixer", ReportsTo: "hub", State: string(contract.StoppedUnexpectedly),
+			Engine: &EngineAgent{State: spec.AgentStopped, Since: time.Date(2026, 12, 10, 10, 2, 0, 0, time.Local)},
+		},
+	}}
+	typedFrame(t, "8.5", "skein agent --plain | cat", func() int {
+		return sayStatus(envDirs(t), r, StatusOptions{Tree: true, Plain: true}, nil, true)
 	})
 }

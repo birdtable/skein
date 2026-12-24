@@ -332,7 +332,7 @@ func holdBy(fl *crew, agents []string, put func(plan.Holds) error) int {
 		return 0
 	}
 	if con.DryRun() {
-		con.Info("%s", con.Note("would hold "+strings.Join(agents, ", ")+" down until "+releaseLine()+": a running watch would leave "+them(agents)))
+		con.Info("%s", con.Note(strings.Join(agents, ", ")+" would stay stopped until "+releaseLine()))
 		return 0
 	}
 	// The hold is written before the close, which the Engine's worker makes
@@ -341,7 +341,7 @@ func holdBy(fl *crew, agents []string, put func(plan.Holds) error) int {
 	// at once from writing over each other.
 	err := put(holdsOf(fl.Dirs, fl.Roster.Project))
 	if fl.unheld = errors.Is(err, spec.ErrEngineNeverRan); err != nil && !fl.unheld {
-		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
+		return ending.As(ending.Failed, ui.Die("could not mark %s stopped for the Engine's rounds, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
 	return 0
 }
@@ -353,24 +353,14 @@ func heldNote(agents []string, down bool, notes string) {
 	if len(agents) == 0 {
 		return
 	}
-	list := strings.Join(agents, ", ")
-	if down {
-		con.Info("%s", con.Note("held "+list+" down: a running watch leaves "+them(agents)+" down until "+releaseLine()+notes))
-		return
-	}
-	is, they, end := "is", "it", "ends"
+	list, is, they, end, stays := strings.Join(agents, ", "), "is", "it", "ends", "stays"
 	if len(agents) > 1 {
-		is, they, end = "are", "they", "end"
+		is, they, end, stays = "are", "they", "end", "stay"
 	}
-	con.Info("%s", con.Note(list+" "+is+" not closed, and "+is+" held: once "+they+" "+end+", a running watch leaves "+them(agents)+" down until "+releaseLine()+notes))
-}
-
-// them is the pronoun for agents.
-func them(agents []string) string {
-	if len(agents) == 1 {
-		return "it"
+	if !down {
+		list += " " + is + " not closed: once " + they + " " + end + ", " + they
 	}
-	return "them"
+	con.Info("%s", con.Note(list+" "+stays+" stopped until "+releaseLine()+notes))
 }
 
 func releaseLine() string { return names.Expand(names.Tool + " {up}") }

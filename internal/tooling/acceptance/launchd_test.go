@@ -25,9 +25,12 @@ import (
 
 // #138, through the binary: fleet start on macOS hands the fleet to the
 // Engine and writes no launchd agent, which only engine enable does; doctor
-// no longer says the Engine doesn't look after the fleet. With the unit loaded and its Engine stopped, nothing
+// no longer says the Engine doesn't look after the fleet. A fleet start beside
+// an Engine that runs, its unit loaded or not, neither unloads, loads nor runs
+// it. With the unit loaded and its Engine stopped, nothing
 // at its socket, a dry up says it would start dev.skein.engine and has
-// launchd start nothing (R1), and up --apply has launchd kickstart it and
+// launchd start nothing (R1), and up --apply unloads the unit, loads it and
+// runs it, which goes past the unit's pause, and
 // says so in one line before its round; stopped again, the hook's events in
 // an agent's session call launchd not once. fleet stop takes tidy off the
 // Engine's list, so doctor says again that it is not looked after, and leaves the Engine loaded and its plist, which every
@@ -36,7 +39,8 @@ import (
 // What it costs when this fails: after a reboot no watch comes back, and
 // nothing wakes or restarts an agent until a person starts one by hand; or
 // after the Engine stops, a person's up leaves every fleet's worker down,
-// saying nothing.
+// saying nothing; or one fleet's start or stop takes down the Engine that
+// every fleet's hooks ask.
 func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 	t.Parallel()
 	if goruntime.GOOS != "darwin" {
@@ -57,9 +61,12 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 	if r := run("doctor"); !strings.Contains(r.Out(), "the Engine isn't looking after tidy") {
 		t.Errorf("doctor before: exit %d:\n%s", r.Code, r.Out())
 	}
-	if owned := handedOver(t, env, run); !slices.Equal(owned, []string{"tidy"}) {
-		t.Fatalf("fleet start left the Engine with %v, want tidy", owned)
-	}
+	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
+	leavesTheUnit(t, launchctl, "a fleet start beside an Engine that runs", func() {
+		if owned := handedOver(t, env, run); !slices.Equal(owned, []string{"tidy"}) {
+			t.Fatalf("fleet start left the Engine with %v, want tidy", owned)
+		}
+	})
 	if _, err := os.Stat(filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")); err == nil {
 		t.Error("fleet start wrote the Engine's login unit, which only engine enable does")
 	}
@@ -73,35 +80,32 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 		t.Fatalf("the Engine's unit is not loaded: %v", err)
 	}
 	unit, _, _ := strings.Cut(string(loaded), "\n")
+	if calls := readFile(launchctl); slices.Contains(unitCalls(calls), "bootstrap") {
+		t.Errorf("fleet init, the first start or engine enable loaded the Engine's unit, which only the next login does:\n%s", calls)
+	}
+	leavesTheUnit(t, launchctl, "a fleet start beside an Engine that runs from its unit", func() { handedOver(t, env, run) })
 	stopEngine()
 	if err := os.WriteFile(job, []byte(unit+"\n0\n"), 0o600); err != nil { // loaded, and its Engine stopped
 		t.Fatal(err)
 	}
-	since := func() string {
-		t.Helper()
-		calls, _ := os.ReadFile(filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log"))
-		return string(calls)
-	}
-	before := since()
-	if r := run("fleet", "start", "--dry-run"); !strings.Contains(r.Out(), "would start") || !strings.Contains(r.Out(), "dev.skein.engine") {
-		t.Errorf("a dry up: exit %d, want it to say it would start dev.skein.engine:\n%s", r.Code, r.Out())
-	}
-	if calls := strings.TrimPrefix(since(), before); strings.Contains(calls, "kickstart") {
-		t.Errorf("a dry up had launchd start the Engine:\n%s", calls)
-	}
-	before = since()
+	leavesTheUnit(t, launchctl, "a dry up", func() {
+		if r := run("fleet", "start", "--dry-run"); !strings.Contains(r.Out(), "would start") || !strings.Contains(r.Out(), "dev.skein.engine") {
+			t.Errorf("a dry up: exit %d, want it to say it would start dev.skein.engine:\n%s", r.Code, r.Out())
+		}
+	})
+	before := readFile(launchctl)
 	if r := run("fleet", "start", "--apply"); !strings.Contains(r.Out(), "start      dev.skein.engine  the Engine, which does not answer on its socket") {
 		t.Errorf("up --apply: exit %d, want it to say it starts the Engine:\n%s", r.Code, r.Out()) // its exit is its round's: builder has no remote here
 	}
-	if calls := strings.TrimPrefix(since(), before); !strings.Contains(calls, "kickstart") || !strings.Contains(calls, "/dev.skein.engine") {
-		t.Errorf("up --apply did not have launchd start the Engine:\n%s", calls)
+	if calls := strings.TrimPrefix(readFile(launchctl), before); !startedAnew(unitCalls(calls)) || !strings.Contains(calls, "/dev.skein.engine") {
+		t.Errorf("up --apply did not have launchd unload the stopped Engine's unit, load it and run it, in that order:\n%s", calls)
 	}
 	if err := os.WriteFile(job, []byte(unit+"\n0\n"), 0o600); err != nil { // stopped again
 		t.Fatal(err)
 	}
 	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
-	before = since()
+	before = readFile(launchctl)
 	const session = `"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110"`
 	for _, h := range []struct{ event, payload string }{
 		{"SessionStart", `{` + session + `,"source":"startup"}`},
@@ -114,24 +118,24 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 			t.Errorf("hook claude %s: exit %d:\n%s", h.event, r.Code, r.Out())
 		}
 	}
-	if calls := strings.TrimPrefix(since(), before); calls != "" {
+	if calls := strings.TrimPrefix(readFile(launchctl), before); calls != "" {
 		t.Errorf("the hook's events, the Engine stopped, called launchd, which only a person's command may:\n%s", calls)
 	}
-	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
-	launchdsEngine(t, dir, env) // launchd's, started again
+	// launchd's, started again, and its unit has a process
+	launchdsEngine(t, dir, env)
+	if err := os.WriteFile(job, fmt.Appendf(nil, "%s\n%d\n", unit, os.Getpid()), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
 		t.Errorf("the Engine started again does not own tidy: %+v", owned)
 	}
-	upped, _ := os.ReadFile(launchctl)
-	if r := run("fleet", "stop", "--apply"); r.Code != 0 {
-		t.Fatalf("fleet stop --apply: exit %d:\n%s", r.Code, r.Out())
-	}
+	leavesTheUnit(t, launchctl, "fleet stop", func() {
+		if r := run("fleet", "stop", "--apply"); r.Code != 0 {
+			t.Fatalf("fleet stop --apply: exit %d:\n%s", r.Code, r.Out())
+		}
+	})
 	if _, err := os.Stat(plist); err != nil {
 		t.Errorf("fleet stop took the Engine's plist, which every fleet shares: %v", err)
-	}
-	b, _ := os.ReadFile(launchctl)
-	if since := strings.TrimPrefix(string(b), string(upped)); strings.Contains(string(upped), "bootstrap gui/") || strings.Contains(since, "bootout") {
-		t.Errorf("launchctl calls: a start loaded the Engine's unit, or the stop booted it out:\n%s", b)
 	}
 	if owned := engineFleets(t, env); len(owned) != 0 {
 		t.Errorf("fleet stop left tidy on the Engine's list: %+v", owned)
@@ -139,6 +143,36 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 	if r := run("doctor"); !strings.Contains(r.Out(), "the Engine isn't looking after tidy") {
 		t.Errorf("doctor after the stop: exit %d:\n%s", r.Code, r.Out())
 	}
+}
+
+// unitCalls are the calls of the fake launchctl's log that unload, load or run
+// a unit, each by its name alone, in their order.
+func unitCalls(log string) []string {
+	var out []string
+	for line := range strings.Lines(log) {
+		if name, _, _ := strings.Cut(strings.TrimSpace(line), " "); slices.Contains([]string{"bootout", "bootstrap", "kickstart"}, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// leavesTheUnit runs do, called what, and fails t where it had launchd unload,
+// load or run a unit: launchctl is the fake's log.
+func leavesTheUnit(t *testing.T, launchctl, what string, do func()) {
+	t.Helper()
+	before := readFile(launchctl)
+	do()
+	if calls := strings.TrimPrefix(readFile(launchctl), before); len(unitCalls(calls)) != 0 {
+		t.Errorf("%s unloaded, loaded or ran the Engine's unit, which every fleet shares:\n%s", what, calls)
+	}
+}
+
+// startedAnew is whether calls unload a unit before anything else, then load
+// it, and run it last. A run may be asked for between the two: go-proc/service
+// asks once, is told that no such unit is loaded, and loads it.
+func startedAnew(calls []string) bool {
+	return len(calls) > 0 && calls[0] == "bootout" && slices.Contains(calls, "bootstrap") && calls[len(calls)-1] == "kickstart"
 }
 
 // launchdsEngine starts skein-engine on env's state folder, as the unit the

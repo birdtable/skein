@@ -1,0 +1,4 @@
+body: |-
+  - Changed: a stop refused over unsaved work says `2 commits aren't pushed, and 1 file is changed`, in the same words wherever skein says it.
+  - Fixed: at a terminal, a long line of a start's or a stop's answer goes on under its own column, and no longer shows a `\n` where it breaks.
+time: 2026-12-24T04:05:00.000000Z

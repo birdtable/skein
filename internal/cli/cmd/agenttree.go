@@ -29,9 +29,14 @@ const typedRows = 2
 
 // fact is what matters of a beside its state: what holds its start and what the
 // runtime notes of it, else since when it is down, else its context where it
-// needs nothing of a person, which needText says after it.
+// needs nothing of a person, which needText says after it. A note that is that
+// need, as a permission prompt is, is needText's alone.
 func (a AgentStatus) fact() string {
-	says := strings.Trim(a.holding()+", "+a.Note, ", ") // the reason as it stands: the state beside it says queued
+	note := a.Note
+	if note == a.Needs {
+		note = ""
+	}
+	says := strings.Trim(a.holding()+", "+note, ", ") // the reason as it stands: the state beside it says queued
 	if says == "" {
 		says = a.downSince()
 	}

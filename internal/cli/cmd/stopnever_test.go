@@ -25,7 +25,7 @@ func (n noHolds) ReleaseHolds(context.Context, string, []string, string) ([]stri
 // round would start the agents again.
 //
 // What it costs when this fails: skein fleet stop on a machine with nothing
-// running ends 1 over a hold nobody needs; or says it holds an agent down
+// running ends 1 over a hold nobody needs; or says an agent stays stopped
 // that the first Engine to run would start.
 func TestAStopWhereNoEngineEverRanHoldsNothing(t *testing.T) { //nolint:paralleltest // serial: it swaps the holds' wiring and con.DryRun()
 	p := newProject(t, parkRoster)
@@ -39,12 +39,12 @@ func TestAStopWhereNoEngineEverRanHoldsNothing(t *testing.T) { //nolint:parallel
 	}
 	for what, o := range map[string]StopOptions{"the fleet's stop": {All: true}, "the agent's stop": {Name: "builder"}} {
 		out, code := stop(noHolds{spec.ErrEngineNeverRan, spec.ErrEngineNeverRan}, o)
-		if code != 0 || !strings.Contains(out, "not running") || strings.Contains(out, "held builder down") {
+		if code != 0 || !strings.Contains(out, "not running") || strings.Contains(out, "stays stopped") {
 			t.Errorf("%s where no Engine ever ran: exit %d, want 0, not running, and no hold claimed\n%s", what, code, out)
 		}
 	}
 	out, code := stop(noHolds{err: errors.New("the Engine: no answer")}, StopOptions{All: true})
-	if code == 0 || !strings.Contains(out, "could not hold builder down") {
+	if code == 0 || !strings.Contains(out, "could not mark builder stopped") {
 		t.Errorf("a hold an Engine did not take: exit %d, want a refusal\n%s", code, out)
 	}
 }

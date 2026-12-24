@@ -21,14 +21,21 @@ import (
 
 // startLines is one fleet start's lines. lead is each agent's lead, waits
 // what each start waited for, width the names' column, fell the agents whose
-// start failed, held those queued, and warnings the plan's, counted.
+// start failed, held those queued, and warnings the plan's, counted. last is
+// the agent of the row said last, and beside what failed beside the start of an
+// agent that has no row yet.
 type startLines struct {
 	lead, waits map[string]string
 	width       int
 	fell, held  []string
 	warnings    int
 	up          int // the starts that took
+	last        string
+	beside      []sideStep
 }
+
+// A sideStep is a step beside agent's start that failed, as its line says it.
+type sideStep struct{ agent, says string }
 
 // startsAloud is whether a fleet start is said in these lines: one a person or an
 // agent typed that the Engine's worker applies. A preview, the worker's own
@@ -73,7 +80,39 @@ func startingLines(fl *crew, p plan.Plan) *startLines {
 
 // row says text beside name, its next lines under its first.
 func (s *startLines) row(name, text string) {
-	con.Info("%s%s", con.Column(name, s.width+3), con.Wrap(s.width+7, text)) // 2 is Info's own indent, 2 the mark's
+	sayBeside(name, s.width+3, 2, text) // 2 is the mark's
+}
+
+// agentRow is row for name's start, with under, a line each, and what failed
+// beside it.
+func (s *startLines) agentRow(name, text string, under ...string) {
+	s.row(name, text)
+	for _, b := range s.beside {
+		if b.agent == name {
+			under = append(under, b.says)
+		}
+	}
+	for _, line := range under {
+		s.row("", "  "+line)
+	}
+	s.beside = slices.DeleteFunc(s.beside, func(b sideStep) bool { return b.agent == name })
+	s.last = name
+}
+
+// sideFailed keeps a step beside agent's start that failed for the agent's row,
+// or says it under that row where it is the last one said.
+func (s *startLines) sideFailed(agent, reason string) {
+	step, why, _ := strings.Cut(reason, ": ")
+	if did := map[string]string{
+		plan.Arm: "arming its repo's push hooks", plan.Park: "pausing it to make room", plan.Sleep: "stopping it while idle",
+	}[step]; did != "" {
+		reason = did + ": " + why
+	}
+	if says := "not done: " + reason; s.last == agent {
+		s.row("", "  "+says)
+	} else {
+		s.beside = append(s.beside, sideStep{agent, says})
+	}
 }
 
 // engine says the Engine is up, and whether it starts at login.
@@ -88,7 +127,7 @@ func (s *startLines) engine(ctx context.Context) {
 // whyNotStarted is why a start did not go, from a failed line's reason: the
 // start's own failure, or a step's that it needed, which nothing else says.
 // False is a step beside the start, as arming hooks or telling its lead: the
-// start went on, and the run log and doctor have the failure.
+// start went on.
 func whyNotStarted(reason string) (string, bool) {
 	step, why, _ := strings.Cut(reason, ": ")
 	if startFailed(reason) {
@@ -110,22 +149,22 @@ func (s *startLines) landed(x spec.EngineAction) bool {
 	case x.Outcome == spec.EngineActionFailed:
 		why, fell := whyNotStarted(x.Reason)
 		if !fell {
+			s.sideFailed(x.Agent, x.Reason)
 			return true
 		}
 		s.fell = append(s.fell, x.Agent)
-		s.row(x.Agent, con.Bad("✗")+" didn't start: "+strings.TrimSuffix(why, ".")+".")
-		s.row("", "  Trying again is safe.") // as its reason line says it: retry: safe
+		s.agentRow(x.Agent, con.Bad("✗")+" didn't start: "+strings.TrimSuffix(why, ".")+".", "Trying again is safe.") // as its reason line says it: retry: safe
 		return true
 	case x.Outcome != spec.EngineActionDone:
 		return false
 	case verb == ledger.Resumed:
-		s.row(x.Agent, con.Good("✓")+" started, resumed its conversation")
+		s.agentRow(x.Agent, con.Good("✓")+" started, resumed its conversation")
 	case verb == ledger.Started:
 		after := ""
 		if lead := s.waits[x.Agent]; lead != "" {
 			after = " once " + lead + " was ready"
 		}
-		s.row(x.Agent, con.Good("✓")+" started"+after)
+		s.agentRow(x.Agent, con.Good("✓")+" started"+after)
 	default:
 		return false
 	}
@@ -138,13 +177,16 @@ func (s *startLines) says(x spec.EngineAction) bool {
 	return x.Agent != "" && (enginecmd.Queue(x) || x.Outcome == spec.EngineActionFailed)
 }
 
-// end says who waits on a lead whose start failed, and e's count as the last
-// line, with what to type next where there is one.
+// end says who waits on a lead whose start failed, what failed beside the start
+// of an agent no row was said of, and e's count as the last line, with what to type next where there is one.
 func (s *startLines) end(e ui.Ending) {
 	for _, name := range s.held {
 		if lead := s.lead[name]; slices.Contains(s.fell, lead) {
-			s.row(name, con.Note("·")+" queued: starts by itself once "+lead+" is up")
+			s.agentRow(name, con.Note("·")+" queued: starts by itself once "+lead+" is up")
 		}
+	}
+	for _, b := range s.beside { // of agents with no row of their own
+		s.row(b.agent, con.Note("·")+" "+b.says)
 	}
 	line := e.What()
 	if rest, ok := strings.CutPrefix(line, fmt.Sprintf("started %d; ", s.up)); ok {

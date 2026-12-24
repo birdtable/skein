@@ -252,7 +252,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 		t.Fatal("not told")
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || !strings.Contains(out, "left running: 1 changed path not committed (R3)") || p.closes() != 0 {
+	if code != 0 || !strings.Contains(out, "left running: 1 file is changed (R3)") || p.closes() != 0 {
 		t.Fatalf("refused: exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	if _, ok := asleepHold(t); ok {
@@ -286,7 +286,7 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, "wip.txt"), []byte("x"), 0o600)
 	tellNextRequest("acme", "builder")
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "1 changed path not committed") {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "1 file is changed") {
 		t.Fatalf("the stop: exit %d\n%s", code, out)
 	}
 	round := func() string {
@@ -333,7 +333,7 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 
 	// Settled again, still unsaved: refused once, then left.
 	settle()
-	if out := round(); !strings.Contains(out, "unsaved: 1 changed path not committed") || p.closes() != 0 || refusals() != 2 {
+	if out := round(); !strings.Contains(out, "unsaved: 1 file is changed") || p.closes() != 0 || refusals() != 2 {
 		t.Fatalf("settled unsaved: closes %d\n%s", p.closes(), out)
 	}
 	for range 2 {

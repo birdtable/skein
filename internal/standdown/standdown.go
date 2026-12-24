@@ -12,7 +12,6 @@ package standdown
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/dustin/go-humanize/english"
 
@@ -29,9 +28,9 @@ func Unsaved(st gitread.State, err error) string {
 	case st.Dirty == nil:
 		return "the worktree's changes could not be read"
 	case *st.Dirty > 0 && st.Unpushed != nil && *st.Unpushed > 0:
-		return fmt.Sprintf("%s and %s on %s", english.Plural(*st.Dirty, "changed path", "changed paths"), english.Plural(*st.Unpushed, "commit not pushed", "commits not pushed"), st.Branch)
+		return notPushed(*st.Unpushed) + ", and " + changed(*st.Dirty)
 	case *st.Dirty > 0:
-		return english.Plural(*st.Dirty, "changed path", "changed paths") + " not committed"
+		return changed(*st.Dirty)
 	case st.Unpushed == nil:
 		why := st.Why
 		if why == "" {
@@ -39,9 +38,19 @@ func Unsaved(st gitread.State, err error) string {
 		}
 		return why
 	case *st.Unpushed > 0:
-		return english.Plural(*st.Unpushed, "commit", "commits") + " on " + st.Branch + " not pushed"
+		return notPushed(*st.Unpushed)
 	}
 	return ""
+}
+
+// notPushed is n commits no remote holds.
+func notPushed(n int) string {
+	return english.Plural(n, "commit isn't pushed", "commits aren't pushed")
+}
+
+// changed is n files changed since the last commit.
+func changed(n int) string {
+	return english.Plural(n, "file is changed", "files are changed")
 }
 
 // UnsavedIn is what a close of the session working in dir is refused over

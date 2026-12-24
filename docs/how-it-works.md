@@ -93,7 +93,7 @@ login or `skein engine start`. Command by command:
 | `skein agent stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein fleet stop` | as `skein agent stop`, for every agent; the fleet stays on the Engine's list, and it says to run it again once the Engine is up |
 | `skein agent send --held` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
-| `skein fleet history --check` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
+| `skein fleet history --check` | starts no Engine: the history is unread, and it ends not ready (exit 4) |
 | `skein agent` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine, and a person's `skein fleet start -n` says it would start it, with each agent's start checked once it answers |
 | `skein engine start` | starts it; `--dry-run` shows what it would start |
@@ -221,8 +221,10 @@ folders, runs beside a fleet's rounds in its loop, never in one: the round that 
 takes the machine's one prune (a lock in skein's state, so one fleet's loop prunes for all,
 and a prune that dies lets it go with its process), starts it, and goes on. It runs one at a
 time, under its own bound, `round_limit` again, which stops it and never ends the loop: it
-keeps the weights it walked, and the next round prunes on from them. Its mark is written when it
-ends, so a prune stopped at its bound or ended with its loop runs again at the next round.
+deletes what it had judged by then (the last tenth of the bound is for that), keeps the weights it
+walked, and ten minutes later a prune goes on from them, until one ends and writes its mark. A folder whose walk alone takes the whole bound is left out for a week, so the ones
+after it have their turn. A running agent's folder is not walked. In a loop's first 30 minutes (or
+`prune_every`, where that is shorter) a prune starts only when the disk is below its floor or a start or a job waits on it.
 Each delete takes the fleet's turn. `skein agent` says a prune its fleet's loop runs, and
 since when, and `--json` carries each piece's last run under `background`.
 

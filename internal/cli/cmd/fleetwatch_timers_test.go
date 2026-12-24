@@ -136,7 +136,7 @@ func TestAWorkingAgentsEventPutsOffItsStall(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
-		c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit()}
+		c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit(), turns: newBegunTurns("", "acme")}
 		c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return 0 }}
 		c.stall.Store(int64(15 * time.Minute))
 		c.timers.Set(fromWatch, nil, []spec.Clocked{{Agent: "a3", Rule: spec.ClockSilence, At: start.Add(15 * time.Minute)}})

@@ -26,11 +26,11 @@ func round(ctx context.Context, s Scheduled, bg *beside.Runner, bound time.Durat
 	}
 	if !bg.Start(ctx, "prune", bound, func(ctx context.Context) (string, error) {
 		defer release()
-		_, failed := s.Prune(ctx)
+		_, failed, cut := s.Prune(ctx)
 		if len(failed) != 0 {
 			return "", errors.New(failed[0])
 		}
-		return "", ctx.Err()
+		return "", cut
 	}) {
 		release()
 		return false

@@ -80,10 +80,11 @@ func branchOf(a formation.Agent) string { return a.Branch() }
 // folderHost is loop's folder ports for fl.
 type folderHost struct{ fl *crew }
 
-// withHost hands fl its ports.
+// withHost hands fl its ports, and the turns its rounds would put (begunTurns).
 func withHost(fl *crew) *crew {
 	h := folderHost{fl}
 	fl.Host, fl.Words, fl.Logins = h, h, h
+	fl.turns = newBegunTurns(fl.Dirs.State, fl.Roster.Project)
 	return fl
 }
 

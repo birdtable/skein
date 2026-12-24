@@ -157,7 +157,7 @@ func TestAStopOnAnAgentThatNeverReadsItEndsWithinItsBoundNamingWhatItAsked(t *te
 	for _, want := range []string{
 		"builder has not settled in 100ms: session 11111111 (pid " + fmt.Sprint(alive()) + ") is idle",
 		"not delivered: no hook of that session has read it",
-		"its worktree holds what is not saved: 1 changed path not committed",
+		"its worktree holds what is not saved: 1 file is changed",
 	} {
 		if code != ending.Code(ending.Refused) || !strings.Contains(out, want) {
 			t.Errorf("exit %d, no %q in:\n%s", code, want, out)

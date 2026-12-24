@@ -76,7 +76,7 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	builder := filepath.Join(agents, "builder-1")
 	gittest.Write(t, builder, map[string]string{"work.txt": "a day's work\n"})
 	gittest.Commit(t, builder, "work no remote has")
-	const unsaved = "1 commit on master not pushed"
+	const unsaved = "1 commit isn't pushed"
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r = run("agent", "stop", "builder-1", "--apply", "--wait", "20s")
 	done()

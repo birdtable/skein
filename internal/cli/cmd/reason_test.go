@@ -117,7 +117,7 @@ func TestAnEnginesErrorIsItsCause(t *testing.T) {
 // What it costs when this fails: a script saves work that was never unsaved
 // and stops again, for ever, or starts an Engine that was not the trouble.
 func TestAStopNamesUnsavedWorkForItAlone(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
-	const r3, other = "left running: 1 changed path not committed (R3)", "now runs session 2222, not 1111, which was asked to stand down: nothing is closed"
+	const r3, other = "left running: 1 file is changed (R3)", "now runs session 2222, not 1111, which was asked to stand down: nothing is closed"
 	asked := strings.Join([]string{askedIt, "11111111-1111-4111-8111-111111111110", "n1", "operator"}, "\n")
 	refused := func(reason string) func() (spec.EngineApplied, bool) {
 		return func() (spec.EngineApplied, bool) {

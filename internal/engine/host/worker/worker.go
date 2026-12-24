@@ -283,6 +283,9 @@ func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool, after <
 	since := time.Now()
 	c.keeping(spec.Keeping{Fleet: f.Name, State: spec.KeepingKept, Since: since})
 	for {
+		if c.Began != nil {
+			c.Began(f)
+		}
 		c.say("%s's loop starts", f.Name)
 		why, quiet := c.once(ctx, f)
 		f.RestedAt = time.Time{} // what this one did is not known

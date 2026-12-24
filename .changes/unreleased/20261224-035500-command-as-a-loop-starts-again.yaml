@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: a command could be refused with "the Engine runs no loop for that fleet" just as the Engine started that fleet's loop again, where the loop before it had stopped asking over a minute earlier. The command now waits for the loop that starts.
+time: 2026-12-24T03:55:00Z

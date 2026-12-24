@@ -87,7 +87,7 @@ func Since(ctx context.Context, door spec.EngineLedger, project string, at time.
 			At time.Time `json:"at"`
 		}
 		if err := json.Unmarshal(line, &l); err != nil {
-			return 0, fmt.Errorf("a line of %s's ledger can't be read: %w", project, err)
+			return 0, fmt.Errorf("a line of %s's history can't be read: %w", project, err)
 		}
 		if l.At.After(at) {
 			n++
