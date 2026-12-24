@@ -66,16 +66,16 @@ func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	enginetest.Start(t, isolate.TempDir(t), env) // setup writes the registry, a row of its database
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := rosterOf(t, env, "tidy") // read before the count starts
 	n := asked(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "SKEIN_ROSTER": roster, "CLAUDE_PID": ""} // builder's session, as skein starts it
+	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "SKEIN_ROSTER": roster, "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
+	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
 	r := clitest.RunStdin(t, folder, agent, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"startup"}`, "hook", "claude", "SessionStart")
 	if r.Code != 0 || !strings.Contains(r.Stdout, "you are") {
 		t.Errorf("hook claude SessionStart: exit %d, and no brief, so the hook's own work never ran:\n%s", r.Code, r.Out())

@@ -18,9 +18,11 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// restartMark is what the mark holds: when the restart began.
+// restartMark is what the mark holds: when the restart began, and whether it is
+// over with no new Engine up, after which nobody waits for one.
 type restartMark struct {
-	At time.Time `json:"at"`
+	At   time.Time `json:"at"`
+	Over bool      `json:"over,omitempty"`
 }
 
 func markFile(state string) string {
@@ -30,7 +32,17 @@ func markFile(state string) string {
 // MarkRestart says in state, skein's state folder, that the Engine stops at
 // at to be started again.
 func MarkRestart(state string, at time.Time) error {
-	b, err := json.Marshal(restartMark{At: at.UTC()})
+	return restartMark{At: at.UTC()}.write(state)
+}
+
+// EndRestart says in state that the restart that began at at stopped the Engine
+// and did not bring one up: it is only down, and no person stopped it.
+func EndRestart(state string, at time.Time) error {
+	return restartMark{At: at.UTC(), Over: true}.write(state)
+}
+
+func (m restartMark) write(state string) error {
+	b, err := json.Marshal(m)
 	if err != nil {
 		return err
 	}
@@ -44,7 +56,7 @@ func MarkRestart(state string, at time.Time) error {
 	return nil
 }
 
-// ClearRestart takes the mark out: the Engine is up, or will not be.
+// ClearRestart takes the mark out: the Engine is up, or was stopped for good.
 func ClearRestart(state string) error {
 	if err := os.Remove(markFile(state)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("the mark that the Engine restarts: %w", err)
@@ -53,17 +65,25 @@ func ClearRestart(state string) error {
 }
 
 // Restarting is whether the Engine was stopped to be started again, less
-// than spec.EngineRestartMost before now. A mark that is older, of a time to
-// come or not readable counts for nothing: the Engine is then only down.
+// than spec.EngineRestartMost before now. A mark that is over, older, of a time
+// to come or not readable counts for nothing: the Engine is then only down.
 func (t Traces) Restarting(now time.Time) bool {
-	b, err := os.ReadFile(filepath.Join(t.Dir, spec.EngineRestartFile))
-	if err != nil {
-		return false
-	}
-	var m restartMark
-	if err := json.Unmarshal(b, &m); err != nil {
-		return false
-	}
+	m, ok := t.mark()
 	ago := now.Sub(m.At)
-	return ago >= 0 && ago < spec.EngineRestartMost
+	return ok && !m.Over && ago >= 0 && ago < spec.EngineRestartMost
+}
+
+// stoppedToRestart is whether s, the last run's end, is a restart's that has
+// brought no Engine up: a stop that was asked for, after a mark that is still
+// there however old, since the Engine that comes up takes it out.
+func (t Traces) stoppedToRestart(s spec.EngineStop) bool {
+	m, ok := t.mark()
+	return ok && (s.Reason == spec.EngineStopCommand || s.Reason == spec.EngineStopSignal) && !m.At.After(s.At)
+}
+
+// mark is the mark, false where there is none that can be read.
+func (t Traces) mark() (restartMark, bool) {
+	var m restartMark
+	b, err := os.ReadFile(filepath.Join(t.Dir, spec.EngineRestartFile))
+	return m, err == nil && json.Unmarshal(b, &m) == nil
 }

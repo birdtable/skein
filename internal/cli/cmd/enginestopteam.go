@@ -172,7 +172,7 @@ func askTeam(ctx context.Context, fl *crew, args map[string]string) int {
 	if code := mayAct(ctx, fl, names.VerbStop, strings.Split(args[argAgents], ",")...); code != 0 {
 		return code
 	}
-	if code := holdStopped(ctx, fl, hold, args["by"]); code != 0 {
+	if code := holdFleet(ctx, fl, hold, args["by"]); code != 0 {
 		return code
 	}
 	for _, a := range agents {

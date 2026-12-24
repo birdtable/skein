@@ -23,17 +23,17 @@ func leadFleet(t *testing.T, dir string, env map[string]string, run func(...stri
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster = filepath.Join(dir, "skein.toml")
-	lines := `lead    = { kind = "builder", repo = "me/tidy" }` + "\n" + `builder = { kind = "builder", reports_to = "lead", repo = "me/tidy" }`
+	lines := `lead    = { kind = "builder", repo = "me/tidy" }` + "\n" + `builder-1 = { kind = "builder", reports_to = "lead", repo = "me/tidy" }`
 	if more != "" {
 		lines += "\n" + more
 	}
-	body = strings.Replace(readFile(roster), `builder = { kind = "builder", repo = "me/tidy" }`, lines, 1)
+	body = strings.Replace(readFile(roster), `builder-1 = { kind = "builder", repo = "me/tidy" }`, lines, 1)
 	body = strings.Replace(body, "cap      = 1", "cap      = 3", 1) + "\n[sweep]\n" + sweep
 	if err := os.WriteFile(roster, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	agents = filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	for _, a := range []string{"lead", "builder", "helper"} {
+	for _, a := range []string{"lead", "builder-1", "helper"} {
 		if a != "helper" || strings.Contains(more, "helper") {
 			pushed(t, filepath.Join(agents, a))
 		}

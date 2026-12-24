@@ -1,0 +1,4 @@
+body: |-
+  - A person's `skein engine start`, `skein engine restart` or `skein fleet start` no longer leaves the Engine down for the login service's pause of up to a minute: its unit is stopped and then started, on every system alike. The pause still counts where the unit doesn't start at login or was loaded from another file.
+  - An Engine that `skein engine restart` stopped and that did not come up again, also where the restart was cut half way, now says that a restart stopped it, not that a person did. A restart whose old Engine is still ending no longer says that the login service starts the new one by itself.
+time: 2026-12-24T01:15:00Z

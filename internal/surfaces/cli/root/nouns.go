@@ -5,6 +5,7 @@ package root
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"strings"
 
@@ -197,17 +198,39 @@ func saysStates(c *cobra.Command, o *cmd.StatusOptions, from func(*cobra.Command
 func overviewCmd() *cobra.Command {
 	var o cmd.StatusOptions
 	c := &cobra.Command{
-		Use:   names.Last(names.Overview),
+		Use:   names.Last(names.Overview) + " [fleet]",
 		Short: "The fleet's agents, their states and their machine",
 		Long: names.Expand(`Each agent in the roster's order with its state, as {status} says it, then the
-machine the fleet runs on. It only reads.
+machine the fleet runs on. A fleet with nothing running is one line, and the
+command that starts it. A name after it is --fleet's. It only reads.
 
   skein {overview}
+  skein {overview} acme
   skein {overview} --json`),
-		Args: cobra.NoArgs,
+		Args: fleetAfter,
 	}
+	o.Fleet = true
 	saysStates(c, &o, file)
 	return c
+}
+
+// fleetAfter is the arguments of a command that takes its fleet's name after it:
+// none, or the one name, which is --fleet's from here on, so nothing reads the
+// fleet from two places. Two names that differ are refused.
+func fleetAfter(c *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	if err := cobra.MaximumNArgs(1)(c, args); err != nil {
+		return err
+	}
+	if args[0] == "" {
+		return errors.New("the fleet's name is empty. Name one, or leave it out")
+	}
+	if had := fleetNamed(c); had != "" && had != args[0] {
+		return fmt.Errorf("two fleets are named, %s and --%s %s: name one", args[0], flagFleet, had)
+	}
+	return c.Flags().Set(flagFleet, args[0])
 }
 
 // downCmd is fleet stop: every agent stood down, and the fleet off the
@@ -215,7 +238,7 @@ machine the fleet runs on. It only reads.
 func downCmd() *cobra.Command {
 	var o cmd.StopOptions
 	c := acts(&cobra.Command{
-		Use:   names.Last(names.Down),
+		Use:   names.Last(names.Down) + " [fleet]",
 		Short: "Close every agent once its work is saved and pushed",
 		Long: names.Expand(`In an agent's session it stands down the agents under that agent alone, and says
 so. A top agent's stands down every one.
@@ -236,7 +259,7 @@ so no round starts it again. The next {up} releases every hold.
 
   skein {down}
   skein {down} --wait 20m`),
-		Args: cobra.NoArgs,
+		Args: fleetAfter,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File, o.All = file(c), true
 			return exitErr(cmd.Stop(o))
@@ -270,7 +293,7 @@ func historyCmd() *cobra.Command {
 	var o cmd.VerifyOptions
 	var check bool
 	c := &cobra.Command{
-		Use:   names.Last(names.History),
+		Use:   names.Last(names.History) + " [fleet]",
 		Short: "Check the ledger the Engine keeps, with --check",
 		Long: names.Expand(`With --check it asks skein-engine for the fleet's ledger, as the Engine keeps it
 in the fleet's database, and checks each machine's chain on its own: every
@@ -283,7 +306,7 @@ yet.
 
   skein {history} --check
   skein {history} --check --machine box`),
-		Args: cobra.NoArgs,
+		Args: fleetAfter,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if !check {
 				return errors.New("the ledger's lines are not listed yet: " + names.Tool + " " + names.History + " --check checks it")

@@ -99,6 +99,7 @@ type fakeEngineUnit struct {
 	startErr error
 	offErr   error // what Install and Enable return
 	starts   int
+	restarts int
 	door     *fakeDoor
 	forgets  bool // Ways' ForgetsOff
 	wrote    string
@@ -149,6 +150,11 @@ func (f *fakeEngineUnit) Start(context.Context, string) error {
 	}
 	f.door.upAt = f.door.ups + 1 // it answers from the next call on
 	return nil
+}
+
+func (f *fakeEngineUnit) Restart(ctx context.Context, label string) error {
+	f.restarts++
+	return f.Start(ctx, label)
 }
 
 // engineHere wires door and unit in for t. The test's environment is a

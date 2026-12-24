@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	box "github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -131,5 +133,35 @@ func TestOnlyARunningSessionIsWarnedOfItsContext(t *testing.T) {
 		if want := map[bool]int{true: 1}[s.Running()]; got != want {
 			t.Errorf("%s with a high count: %d context warnings, want %d", s, got, want)
 		}
+	}
+}
+
+// A delivery is every note held, in one reminder. A note that an agent is
+// near its context limit goes first in it: whoever reads it, the agent or its
+// lead, has minutes, and the notes held before it can wait that long.
+//
+// What it costs when this fails: a lead reads a batch of older notes, and the
+// report it should have asked for is lost to a compaction.
+func TestANoteOfANearFullContextIsDeliveredFirst(t *testing.T) {
+	t.Parallel()
+	b := &inbox{notes: []spec.InboxNote{
+		{ID: "1", At: t0, From: "builder-1", Text: "builder-1's runs were red"},
+		{ID: "2", At: t0, From: "hub", Text: "read what I sent on builder-2 near its context limit"},
+	}}
+	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Post: b.post}
+	if err := climbRound(t, d, t0.Add(5*time.Minute), t0, ""); err != nil {
+		t.Fatal(err)
+	}
+	var held []box.Note
+	for _, n := range b.notes {
+		held = append(held, box.Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text})
+	}
+	lines := strings.Split(strings.TrimSpace(box.Wake(held)), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[0], "): builder-2 near its context limit") ||
+		!strings.Contains(lines[1], "builder-1's runs") || !strings.Contains(lines[2], "read what I sent") {
+		t.Errorf("the context note goes first, the others keep their order:\n%s", strings.Join(lines, "\n"))
+	}
+	if held[0].ID != "1" {
+		t.Errorf("the held notes themselves are left as they were: %+v", held)
 	}
 }

@@ -19,7 +19,7 @@ func TestTheStopOutwaitsTheEnginesEnd(t *testing.T) {
 	if least := workerGrace + act + closes; least > spec.EngineEndLimit {
 		t.Errorf("a loop and the closes have %s, more than the whole end's %s", least, spec.EngineEndLimit)
 	}
-	if most := spec.EngineEndLimit + flushLimit + 2*time.Second; most > spec.EngineStopWait {
+	if most := spec.EngineEndLimit + flushLimit + exitLimit + 2*time.Second; most > spec.EngineStopWait {
 		t.Errorf("the engine is gone within %s, more than the %s a stop waits", most, spec.EngineStopWait)
 	}
 }

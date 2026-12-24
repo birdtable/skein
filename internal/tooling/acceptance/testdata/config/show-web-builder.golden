@@ -1,6 +1,6 @@
 exit 0
 --- stdout
-acme   Engine down · counts unread
+acme   Engine not started
 picked by --file · this folder has no fleet
 
 web-builder  kind builder  config 25f0006d25a4

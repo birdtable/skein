@@ -50,7 +50,7 @@ func TestTheFloorAndTheFill(t *testing.T) {
 // the key bar. Fleets is lit; only the fleets with something running, needing
 // a person or in this folder get a tab, each need a count, and the rest fold
 // to +N. The selection opens on this folder's fleet, and the key bar names the
-// command that does the same for it, where every key fits beside it.
+// command that lists the same.
 //
 // What it costs when this fails: bare skein opens on a screen that does not
 // say where you are, or hides a fleet that needs you behind +N.
@@ -62,7 +62,7 @@ func TestTheFrame(t *testing.T) {
 	if !strings.HasPrefix(lines[0], " :● skein  v0.5.0") || strings.Contains(lines[0], "Engine") {
 		t.Errorf("the brand line is %q, not the mark, the name and the version with no Engine while it is up", lines[0])
 	}
-	if want := " [Fleets] ╎  acme   shop   tidy   docs"; lines[1] != want {
+	if want := " [Fleets] │  acme   shop  +2"; lines[1] != want {
 		t.Errorf("the tabs are %q, not %q", lines[1], want)
 	}
 	if !strings.HasPrefix(lines[2], "╭─ Fleets ─") || !strings.HasPrefix(lines[len(lines)-2], "╰─") {
@@ -81,15 +81,12 @@ func TestTheFrame(t *testing.T) {
 		t.Errorf("%d rows are selected, not 1:\n%s", sel, frame)
 	}
 	foot := lines[len(lines)-1]
-	if !strings.Contains(foot, "↵  open") || !strings.Contains(foot, "/  find") || !strings.Contains(foot, "m  this computer") || !strings.Contains(foot, "q  quit") || strings.Contains(foot, "$") {
-		t.Errorf("the key bar is %q, not every key, the command dropped for them", foot)
-	}
-	if low := lines[len(lines)-2]; !strings.HasSuffix(low, " $ skein fleet show --fleet acme ─╯") {
-		t.Errorf("the panel's bottom edge is %q, without the command the key bar has no room for", low)
+	if !strings.Contains(foot, "↵  open") || !strings.Contains(foot, "/  find") || !strings.Contains(foot, "q  quit") || !strings.HasSuffix(foot, "$ skein fleet") || strings.Contains(foot, "help") {
+		t.Errorf("the key bar is %q, not its keys and the command that lists the same", foot)
 	}
 	moved := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 120, 24, "down").Frame
-	if !strings.Contains(moved, "▌› shop") || !strings.Contains(moved, "$ skein fleet show --fleet shop") {
-		t.Errorf("down did not move the selection and its command to shop:\n%s", moved)
+	if !strings.Contains(moved, "▌› shop") {
+		t.Errorf("down did not move the selection to shop:\n%s", moved)
 	}
 }
 
@@ -135,7 +132,7 @@ func TestTheEngineAndUnreadCounts(t *testing.T) {
 	for _, counted := range []bool{false, true} {
 		w.Counted = counted
 		s := uitest.ModelScreen(fleetsModel(w))
-		if f := uitest.Run(s, 62, 24).Frame; !strings.Contains(f, "broken   unread: skein.toml line 3 doesn't read ") || strings.Contains(f, "0 agents") {
+		if f := uitest.Run(s, 62, 24).Frame; !strings.Contains(f, "broken       unread: skein.toml line 3 doesn't read ") || strings.Contains(f, "0 agents") {
 			t.Errorf("counts %v: a fleet whose roster was not read counts its agents, or its reason is cut:\n%s", counted, f)
 		}
 		if f := uitest.Run(s, 120, 24, "enter").Frame; !strings.Contains(f, "/home/me/src/broken/skein.toml:3: cap: a string given for an integer") {

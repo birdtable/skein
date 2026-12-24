@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: `skein fleet show` and the app list the notes held for the agents of a fleet at rest, with who each is for, who sent it and how long it has waited, and `skein fleet show` says there that the Engine's reading is old.
+time: 2026-12-24T05:10:00Z

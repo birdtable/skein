@@ -76,7 +76,7 @@ func TestRestartingTheEngineAsksNothing(t *testing.T) {
 		m, s := pickModel(t, h, 0)
 		f := uitest.Run(s, 80, 24, "down").Frame
 		uitest.Golden(t, "engine-restart-80", f)
-		has(t, f, "▌› Restart          agents keep running, their tool calls wait for it", "↵  restart")
+		has(t, f, "▌› Restart          comes back by itself, in a few seconds", "↵  restart")
 		run := pressed(m)
 		if run == nil {
 			t.Fatalf("↵ on Restart runs nothing:\n%s", m.View())

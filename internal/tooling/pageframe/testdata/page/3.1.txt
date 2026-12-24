@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  2   shop  1  +2
+╭─ Fleets ───────────────────────────────────────────────────────────────────╮
+│ Needs you, every fleet                                                     │
+│▌› acme/hub             asks: merge drain 51 now?               31 min      │
+│   acme/web-builder     stalled 25 min, no event                            │
+│   shop/lead            asks: ship the release notes?           11 min      │
+│                                                                            │
+│ Fleets                                                                     │
+│   acme         28 agents   6 running (2 need you) · 1 down   ← this folder │
+│   shop         30 agents   4 running (1 needs you)                         │
+│   tidy         43 agents   nothing running                                 │
+│   docs         49 agents   nothing running                                 │
+│   + New fleet …                                                            │
+│                                                                            │
+│ Something else                                                             │
+│   This computer …   Engine up · work at 10% · 664 GiB free                 │
+│   Every command …                                                          │
+╰────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  open   /  find   n  new fleet   q  quit         $ skein fleet

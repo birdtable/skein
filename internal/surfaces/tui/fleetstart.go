@@ -15,12 +15,10 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// A fleetStart is one way a fleet starts: why it doesn't by itself, "" where
-// the panel says so already, the command, what else that does, and how many
-// agents it leaves paused where it starts none.
+// A fleetStart is one way a fleet starts: the command, what else that does, and
+// how many agents it leaves paused where it starts none.
 type fleetStart struct {
 	paused int
-	why    string
 	line   []string
 	also   string
 }
@@ -43,12 +41,6 @@ func (m *Model) fleetStart() (fleetStart, bool) {
 	switch {
 	case m.engine.doing && m.engine.starts == f.Name: // said until it ends, whatever is read meanwhile
 		return fleetStart{line: up()}, true
-	case f.Keeps == KeepsStopped:
-		who := "No agent will start by itself"
-		if f.Queued > 0 {
-			who = "Queued agents won't start by themselves"
-		}
-		return fleetStart{why: who + ": skein stopped trying after " + f.loopFailed(), line: up(), paused: f.OnlyPaused}, true
 	case f.Queued > 0 && f.Keeps == KeepsNot:
 		return fleetStart{
 			line: up(),
@@ -68,6 +60,29 @@ func (f Fleet) loopFailed() string {
 		times = strconv.Itoa(f.Ends) + " times"
 	}
 	return f.Name + "'s loop failed " + times + ". Its Engine log says why."
+}
+
+// queueStopped is whether skein stopped starting f's agents: it starts them again
+// once the Engine is started again, whose page says why, or the fleet is.
+func (m *Model) queueStopped(f Fleet) bool {
+	return f.Read && f.Keeps == KeepsStopped && m.engineRow() == 0 && !m.engine.doing
+}
+
+// stoppedSays is why f's agents wait for a person to start them.
+func (m *Model) stoppedSays(f Fleet) string {
+	when := ""
+	if !f.StoppedAt.IsZero() {
+		when = " at " + lookedAt(f.StoppedAt, m.world.At)
+	}
+	times := "once"
+	if f.Ends != 1 {
+		times = strconv.Itoa(f.Ends) + " times"
+	}
+	who := "No agent will start by itself"
+	if f.Queued > 0 {
+		who = "Queued agents won't start by themselves"
+	}
+	return who + ": " + f.Name + "'s queue stopped" + when + ", after its agents ended " + times + ". " + macTitle + " › Engine says why."
 }
 
 // startsOne is what brings a paused agent back.
@@ -90,13 +105,11 @@ func (m *Model) topLine() []string {
 	return engineLine()
 }
 
-// fleetStartRows is why f doesn't start by itself, and the row that starts it
-// by s, sel where it is the selected one, with its command and what else that
-// does.
+// fleetStartRows is how the last start of f ended, and the row that starts it
+// by s, sel where it is the selected one, with what else that does.
 func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
-	// a start that went through said what starts by itself; why says none does now
-	if m.engine.told != "" && (s.why == "" || !m.engine.up) {
+	if m.engine.told != "" && m.endOn(f) == nil { // the end is said agent by agent
 		rows = m.wrap(m.engine.told, false)
 	}
 	if m.engine.doing {
@@ -106,9 +119,6 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 		}
 		return rows
 	}
-	if s.why != "" {
-		rows = append(rows, m.wrap(s.why, false)...)
-	}
 	text := "Start " + f.Name
 	if s.paused > 0 {
 		text += ", which starts no paused agent"
@@ -117,7 +127,6 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 		}
 	}
 	rows = append(rows, widgets.PanelRow{Text: text, Sel: sel})
-	rows = append(rows, m.typedRows(s.line)...)
 	if s.also != "" {
 		rows = append(rows, m.wrap(s.also, false)...)
 	}
@@ -128,18 +137,19 @@ func (m *Model) fleetStartRows(f Fleet, s fleetStart, sel bool) []widgets.PanelR
 // until they are read, whether its queued agents start by themselves is
 // unread.
 func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
+	end := m.endedFor(msg)
 	switch {
 	case msg.did.Unsure:
 		m.engine = engineStart{told: "skein can't tell yet whether " + msg.of + " started: " + msg.did.Says}
 		return m.read(true)
-	case !msg.did.OK:
+	case !msg.did.OK && end == nil:
 		m.engine = engineStart{told: msg.of + " didn't start: " + msg.did.Says, failed: msg.of}
 		return m.read(true)
 	}
-	m.engine = engineStart{up: true, told: sentence(msg.did.Says), of: msg.of}
+	m.engine = engineStart{up: true, told: sentence(msg.did.Says), of: msg.of, end: end}
 	// up's own closing counts what that run started, and names who stays
 	// paused; it ends on these words only where it started one
-	if strings.HasSuffix(msg.did.Says, "; the roster runs") {
+	if end == nil && strings.HasSuffix(msg.did.Says, "; the roster runs") {
 		m.engine.told, m.engine.said = msg.of+" is running.", msg.of
 	}
 	m.world.Fleets = slices.Clone(m.world.Fleets)
@@ -147,6 +157,9 @@ func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
 		if m.world.Fleets[i].Name == msg.of {
 			m.world.Fleets[i].Keeps = KeepsUnread
 		}
+	}
+	if end != nil {
+		return tea.Batch(m.read(true), m.readTalk(end))
 	}
 	return m.read(true)
 }
@@ -180,6 +193,7 @@ func (m *Model) dropTold() {
 	if m.run.ended() {
 		m.run = starting{asked: m.run.asked}
 	}
+	m.dropStop()
 	m.sawDeed()
 }
 

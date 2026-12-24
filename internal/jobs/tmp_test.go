@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -266,6 +267,65 @@ func TestARunsTempFolderIsNamedByEveryVariableAndPutBack(t *testing.T) {
 	}
 	if got, set := os.LookupEnv("TEMP"); set {
 		t.Errorf("TEMP, unset before the run, is %q after it", got)
+	}
+}
+
+// A job's env table changes nothing skein job sets for a run, by whichever name
+// and in whichever case: the run keeps its own temp folder, cores and slot, the
+// rest of the table holds, and what the caller had is put back. Each such line
+// is named for doctor and check, and no other is.
+//
+// What it costs when this fails: a run's build and test folders pile up in a
+// folder no run's end removes, a job takes more cores than its slot has, or a
+// person's line does nothing and nobody says so.
+func TestARunKeepsWhatSkeinJobSetsOverTheJobsEnvTable(t *testing.T) { //nolint:paralleltest // serial: giveTemp sets this process's temp folder with t.Setenv
+	outer, table := isolate.TempDir(t), isolate.TempDir(t)
+	giveTemp(t, outer)
+	own, err := ownNames(outer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, seen := map[string]string{"KEPT": "x"}, map[string]string{}
+	for _, k := range own {
+		env[k], env[strings.ToLower(k)], env[k[:1]+strings.ToLower(k[1:])] = table, table, table
+	}
+	run := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
+		for k := range env {
+			seen[k] = os.Getenv(k)
+		}
+		for _, k := range own {
+			seen[k] = os.Getenv(k)
+		}
+		return 0, nil
+	}
+	if _, err := Hold(context.Background(), run, Run{Job: "tests", Argv: []string{"make"}, Root: isolate.TempDir(t), Cores: 3, Env: env}); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range seen {
+		if v == table {
+			t.Errorf("the table's %s reached the run", k)
+		}
+	}
+	if seen["KEPT"] != "x" || seen[kspec.EnvCores] != "3" {
+		t.Errorf("the run's KEPT was %q and its cores %q, want x and 3", seen["KEPT"], seen[kspec.EnvCores])
+	}
+	for _, k := range own[:len(own)-2] { // the temp names, before the cores and the slot
+		if seen[k] == "" || seen[k] == outer {
+			t.Errorf("the run's %s was %q, want a folder of the run's own", k, seen[k])
+		}
+		if got := os.Getenv(k); got != outer {
+			t.Errorf("%s is %q after the run, want %q", k, got, outer)
+		}
+	}
+	lines := IgnoredEnv(map[string]roster.Job{"tests": {Env: env}, "lint": {Env: map[string]string{"KEPT": "x"}}, "build": {}})
+	if len(lines) != len(env)-1 {
+		t.Errorf("%d names set beside KEPT and %d lines: %q", len(env)-1, len(lines), lines)
+	}
+	all := strings.Join(lines, "\n")
+	for k := range env {
+		if named := strings.Contains(all, "jobs.tests.env: "+k+" is ignored"); named != (k != "KEPT") {
+			t.Errorf("%s named %v in:\n%s", k, named, all)
+		}
 	}
 }
 

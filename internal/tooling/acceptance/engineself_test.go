@@ -42,7 +42,7 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
 	writtenFleet(t, dir, "tidy", "me/tidy")
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if beside {
 		engineBesideSkein(t, env)
 	}
@@ -90,25 +90,25 @@ func endEngine(t *testing.T, engine standin.Noted) {
 func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	r := run("agent", "start", "builder", "--apply")
+	r := run("agent", "start", "builder-1", "--apply")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine applied it") {
-		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its loop, not the command:\n%s", r.Code, r.Out())
+		t.Fatalf("a first start: exit %d, want the Engine started, then builder-1 started by its loop, not the command:\n%s", r.Code, r.Out())
 	}
 	for _, want := range []string{"start at login is off: skein engine enable turns it on", "skein engine stop stops it"} {
 		if !strings.Contains(r.Out(), want) {
 			t.Errorf("the start lacks %q:\n%s", want, r.Out())
 		}
 	}
-	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
+	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
 		t.Errorf("no session was started:\n%s", c)
 	}
 	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, and start at login is off") {
 		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
 	}
 	defer clitest.ClaudeHooks(t, env, "tidy")()
-	if s := run("agent", "stop", "builder", "--apply", "--wait", "20s"); s.Code != 0 { // engine stop is refused while it runs
-		t.Fatalf("stop builder: exit %d:\n%s", s.Code, s.Out())
+	if s := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); s.Code != 0 { // engine stop is refused while it runs
+		t.Fatalf("stop builder-1: exit %d:\n%s", s.Code, s.Out())
 	}
 	if s := run("engine", "stop", "--apply"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
 		t.Fatalf("engine stop with no unit: exit %d:\n%s", s.Code, s.Out())
@@ -141,10 +141,10 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 	none := func(string) bool { return false }
 	before := snapshot(t, none, roots...)
 	for _, line := range [][]string{
-		{"agent", "start", "builder", "--apply"},
+		{"agent", "start", "builder-1", "--apply"},
 		{"fleet", "start", "--apply"},
 		{"agent", "run", "reviewer", "read the diff", "--apply"},
-		{"agent", "send", "builder", "the review is yours", "--apply"},
+		{"agent", "send", "builder-1", "the review is yours", "--apply"},
 	} {
 		r := run(line...)
 		stopsTheEngines(t, r.Out())
@@ -191,13 +191,13 @@ func TestAFirstUpStartsTheEngineThenTheAgents(t *testing.T) {
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" {
 		t.Fatalf("a first up: exit %d, want the Engine started, then the agents:\n%s", r.Code, r.Out())
 	}
-	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
+	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
 		t.Errorf("no session was started:\n%s", c)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	l, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Launch(ctx, "tidy", "builder")
+	l, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Launch(ctx, "tidy", "builder-1")
 	if err != nil || !ok || l.Session == "" {
-		t.Errorf("builder's launch row: %+v, kept %v, %v", l, ok, err)
+		t.Errorf("builder-1's launch row: %+v, kept %v, %v", l, ok, err)
 	}
 }

@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ This computer › Engine ───────────────────────────────────── catching up ─╮
+│ ◐ Catching up: 412 events waiting, the oldest from 11:46. None are         │
+│   lost: they were kept in skein's state folder while it was down.          │
+│                                                                            │
+│▌› Fleets …         acme and shop                                           │
+│   Start at login   off · stops by itself once nothing needs it             │
+│   Events waiting   412, oldest from 11:46 · down 26 min, 11:45 to 12:11    │
+│   Busy with …      all idle                                                │
+│                                                                            │
+│   Its log …                                                                │
+│   Restart          comes back by itself, in a few seconds                  │
+│   Stop …           asks first                                              │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  open   q  quit                     $ skein engine

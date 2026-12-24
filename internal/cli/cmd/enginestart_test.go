@@ -35,7 +35,7 @@ func (w *waitDoor) Await(ctx context.Context, by time.Time) error {
 }
 
 // engine start has the service manager start a stopped Engine, waits for
-// its socket past the pause the unit may sit out, saying so, and lists what
+// its socket, past the pause of a unit that failed as it started, and lists what
 // it resumed; past the wait it says the unit may still start it, or, where
 // the unit won't, that the Engine is down. A dry run starts nothing (R1),
 // and an agent is refused.
@@ -68,7 +68,7 @@ func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps E
 		if least := spec.ServicePause + spec.EngineStartWait; door.by.Before(before.Add(least)) {
 			t.Errorf("waited until %s, before the %s the unit's pause and the start take", door.by, least)
 		}
-		says(t, "the start", out, "waiting for dev.skein.engine to run the Engine, until "+door.by.Format(time.TimeOnly), "can pause up to 1m0s", "resumed acme  hub", "the Engine is up")
+		says(t, "the start", out, "waiting for dev.skein.engine to run the Engine, until "+door.by.Format(time.TimeOnly)+" at most", "acme: no agent runs", "the Engine is up")
 	})
 	t.Run("at once", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		if out, _ := run(t, &waitDoor{fakeDoor: &fakeDoor{}}, stopped(), false, ""); strings.Contains(out, "waiting for") {
@@ -86,7 +86,7 @@ func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps E
 		if unit.starts != 0 || !door.by.IsZero() {
 			t.Errorf("a dry run: %d starts, waited %v", unit.starts, door.by)
 		}
-		says(t, "the dry run", out, "would start", "would resume acme", "nothing started")
+		says(t, "the dry run", out, "would start", "would resume acme: no agent runs", "nothing started")
 	})
 	t.Run("no answer", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		door, unit := &waitDoor{fakeDoor: &fakeDoor{}, never: true}, stopped()

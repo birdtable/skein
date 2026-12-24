@@ -34,14 +34,14 @@ func TestWhatASessionTellsWakesARoundOfItsAgent(t *testing.T) {
 		{"Notification", `"notification_type": "permission_prompt"`, "attention"},
 		{"Stop", `"stop_hook_active": false`, "turn.end"},
 	} {
-		f.wakes(t, "changed: the session of builder, "+e.kind, func() { f.tells(t, "builder", e.event, e.fields) })
+		f.wakes(t, "changed: the session of builder-1, "+e.kind, func() { f.tells(t, "builder-1", e.event, e.fields) })
 		f.quiet(t) // a round still owed takes the next event in and names its own first alone
 	}
-	since := f.wakes(t, "changed: the session of builder, session.end", func() {
-		downByItself(t, f.env, "builder", filepath.Join(f.agents, "builder"))
-		f.tells(t, "builder", "SessionEnd", `"reason": "other"`)
+	since := f.wakes(t, "changed: the session of builder-1, session.end", func() {
+		downByItself(t, f.env, "builder-1", filepath.Join(f.agents, "builder-1"))
+		f.tells(t, "builder-1", "SessionEnd", `"reason": "other"`)
 	})
-	f.row(t, since, "builder started again", startOf("builder"))
+	f.row(t, since, "builder-1 started again", startOf("builder-1"))
 }
 
 // What a person does wakes a round of the Engine's worker, which the fleet's
@@ -91,14 +91,14 @@ func TestWhatAPersonDoesWakesARound(t *testing.T) {
 func TestATimerThatComesDueWakesARoundOfItsAgent(t *testing.T) {
 	t.Parallel()
 	f := eventFleet(t, "", noSafetyRound, func(dir string) {
-		writeFile(t, filepath.Join(dir, "agents", "builder.toml"), "idle_timeout = \"15s\"\n")
+		writeFile(t, filepath.Join(dir, "agents", "builder-1.toml"), "idle_timeout = \"15s\"\n")
 	})
 	defer clitest.ClaudeHooks(t, f.env, "tidy")()
-	since := f.wakes(t, "changed: the session of builder, turn.end", func() { f.tells(t, "builder", "Stop", `"stop_hook_active": false`) })
+	since := f.wakes(t, "changed: the session of builder-1, turn.end", func() { f.tells(t, "builder-1", "Stop", `"stop_hook_active": false`) })
 	f.row(t, since, "the timer's round", func(l ledger.Line) bool {
-		return l.Action == ledger.Watch && strings.Contains(l.Reason, "builder reaches its idle_timeout")
+		return l.Action == ledger.Watch && strings.Contains(l.Reason, "builder-1 reaches its idle_timeout")
 	})
-	f.row(t, since, "builder asked to stand down", func(l ledger.Line) bool { return l.Agent == "builder" && l.Action == ledger.Requested })
+	f.row(t, since, "builder-1 asked to stand down", func(l ledger.Line) bool { return l.Agent == "builder-1" && l.Action == ledger.Requested })
 }
 
 // An agent's end that no event tells of, its hook silent and its process's
@@ -110,14 +110,14 @@ func TestTheSafetyRoundFindsAnEndNoEventToldOf(t *testing.T) {
 	t.Parallel()
 	f := eventFleet(t, "", "every = \"10s\"\n", nil)
 	// the stand-in's process lives on, so the system gives no notice of an end
-	since := f.wakes(t, "the safety round", func() { downByItself(t, f.env, "builder", filepath.Join(f.agents, "builder")) })
-	f.row(t, since, "builder started again", startOf("builder"))
+	since := f.wakes(t, "the safety round", func() { downByItself(t, f.env, "builder-1", filepath.Join(f.agents, "builder-1")) })
+	f.row(t, since, "builder-1 started again", startOf("builder-1"))
 	for _, l := range f.ledger(t)[since:] {
-		if startOf("builder")(l) {
+		if startOf("builder-1")(l) {
 			break
 		}
-		if l.Action == ledger.Watch && strings.Contains(l.Reason, "builder") {
-			t.Errorf("an event told of builder's end, so the case proves nothing of the safety round: %q", l.Reason)
+		if l.Action == ledger.Watch && strings.Contains(l.Reason, "builder-1") {
+			t.Errorf("an event told of builder-1's end, so the case proves nothing of the safety round: %q", l.Reason)
 		}
 	}
 }
@@ -152,7 +152,7 @@ func eventFleet(t *testing.T, more, sweep string, edit func(dir string)) eventsF
 	if edit != nil {
 		edit(dir)
 	}
-	for _, a := range []string{"builder", "lead"} {
+	for _, a := range []string{"builder-1", "lead"} {
 		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !startedOrRuns(r, a) {
 			t.Fatalf("start %s: exit %d:\n%s", a, r.Code, r.Out())
 		}

@@ -12,7 +12,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 )
@@ -249,6 +251,37 @@ func TestStatusSaysAHeldStartIsQueued(t *testing.T) { //nolint:paralleltest // s
 	for _, a := range r.Agents {
 		if held := a.Name == "builder"; held != (a.State == "queued" && a.Why == "queued: too little memory") {
 			t.Errorf("%s reads %q, %q", a.Name, a.State, a.Why)
+		}
+	}
+}
+
+// An agent a fleet's stop found off, with no hold of its own, is still said
+// down since its row's time.
+//
+// What it costs when this fails: after a fleet is stood down nobody can tell
+// when an agent that fell or ended did.
+func TestStatusKeepsDownSinceOfAnAgentAFleetStopFoundOff(t *testing.T) { //nolint:paralleltest // serial: it reads fleetNow and the holds' wiring
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	d, since := envDirs(t), fleetNow().Add(-time.Hour)
+	if err := holdsOf(d, "acme").HoldFleet(t.Context(), []string{"builder"}, func(string) bool { return true }, "stop --all", "", fleetNow()); err != nil {
+		t.Fatal(err)
+	}
+	r, code := ReadStatus(t.Context(), d, p.file)
+	if code != 0 {
+		t.Fatalf("status ended %d", code)
+	}
+	row := &spec.AgentState{State: spec.AgentStopped, Since: since}
+	for i := range r.Agents {
+		if a := &r.Agents[i]; a.Name == "builder" {
+			a.State, a.Note, a.Engine = string(contract.Exited), "", &EngineAgent{State: row.State, Since: row.Since}
+		}
+	}
+	if err := markAsleep(&formation.Formation{Project: "acme"}, &r); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range r.Agents {
+		if want := "down since " + since.Local().Format("15:04"); a.Name == "builder" && !strings.Contains(a.fact(), want) {
+			t.Errorf("%q, want %q in it", a.fact(), want)
 		}
 	}
 }

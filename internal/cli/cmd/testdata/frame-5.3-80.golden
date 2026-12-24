@@ -1,0 +1,8 @@
+$ skein fleet show shop
+shop   nothing running                                       Engine up
+picked by --fleet · this folder's fleet is acme
+
+30 agents in 4 teams. Start them: skein fleet start shop
+
+$ skein --fleet shop
+opens the app on shop's screen

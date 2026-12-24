@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets
+╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
+│ No fleets on this computer yet.                                              │
+│                                                                              │
+│ A fleet is a team of Claude Code agents written down in one skein.toml:      │
+│ who they are, what they work on, who leads whom.                             │
+│                                                                              │
+│▌› New fleet …                 start one in a folder of yours                 │
+│   Add a fleet …               one that already has a skein.toml              │
+│                                                                              │
+│ Something else                                                               │
+│   This computer …   claude 2.1.340 · 1 account · 664 GiB free                │
+│   Every command …                                                            │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  open   /  find   n  new fleet   q  quit           $ skein fleet

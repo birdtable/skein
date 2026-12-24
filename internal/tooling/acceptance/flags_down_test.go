@@ -26,7 +26,7 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -115,7 +115,7 @@ func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 		t.Errorf("fleet stop --apply with no hook: want refused:\n%s", out)
 	}
 	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
-		t.Errorf("a stop that left builder up took tidy off the Engine's list: %+v", owned)
+		t.Errorf("a stop that left builder-1 up took tidy off the Engine's list: %+v", owned)
 	}
 	if after := sessionCalls(t, env); strings.Contains(after, "kill-session") {
 		t.Errorf("fleet stop closed a session that never settled:\n%s", after)
@@ -125,7 +125,7 @@ func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 	again := run("fleet", "stop", "--apply", "--wait", "20s")
 	done()
 	if !strings.HasPrefix(again, "0|") || !strings.Contains(again, "1 stood down clean, 0 refused") {
-		t.Errorf("a second fleet stop --apply, its hooks answering: want exit 0 and builder closed:\n%s", again)
+		t.Errorf("a second fleet stop --apply, its hooks answering: want exit 0 and builder-1 closed:\n%s", again)
 	}
 	if owned := engineFleets(t, env); len(owned) != 0 {
 		t.Errorf("fleet stop left tidy on the Engine's list: %+v", owned)

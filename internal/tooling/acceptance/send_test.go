@@ -27,7 +27,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), `repo = "me/tidy" }`, `repo = "me/tidy", start = "on-demand" }`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -35,13 +35,13 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if n := len([]rune(brief)); n <= 1000 {
 		t.Fatalf("the brief is %d characters", n)
 	}
-	for _, args := range [][]string{{"agent", "send", "builder", brief, "--dry-run"}, {"agent", "send", "builder", brief, "--apply"}} {
+	for _, args := range [][]string{{"agent", "send", "builder-1", brief, "--dry-run"}, {"agent", "send", "builder-1", brief, "--apply"}} {
 		r := run(args...)
 		if r.Code == 0 || !strings.Contains(r.Stderr, "error: the note is") || !strings.Contains(r.Stderr, "--body-file <file>") || strings.Contains(r.Out(), "done") {
 			t.Errorf("%v: exit %d:\n--- stdout\n%s--- stderr\n%s", args[len(args)-1], r.Code, r.Stdout, r.Stderr)
 		}
 	}
-	notes := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "notes")
+	notes := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder-1", "notes")
 	if c := calls(t, env); strings.Contains(c, "new-session") {
 		t.Fatalf("a refused send started something:\n%s", c)
 	}
@@ -49,7 +49,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte(brief), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("agent", "send", "builder", "--body-file", file, "--dry-run")
+	r := run("agent", "send", "builder-1", "--body-file", file, "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would keep the note's") {
 		t.Fatalf("a dry --body-file: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -58,7 +58,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if _, err := os.Stat(notes); err == nil {
 		t.Fatal("a dry send kept the note")
 	}
-	if r := run("agent", "send", "builder", "--body-file", file, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "send", "builder-1", "--body-file", file, "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("send --body-file --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	kept, _ := filepath.Glob(filepath.Join(notes, "*.md"))

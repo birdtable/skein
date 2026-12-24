@@ -30,7 +30,7 @@ func TestAHubInBypassIsToldItsTeamHoldsItsMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := strings.Replace(string(b), `builder = { kind = "builder", repo = "me/tidy" }`,
+	src := strings.Replace(string(b), `builder-1 = { kind = "builder", repo = "me/tidy" }`,
 		"hub = { kind = \"lead\", repo = \"me/tidy\" }\nbuilder = { kind = \"builder\", reports_to = \"hub\", repo = \"me/tidy\" }", 1)
 	src = regexp.MustCompile(`(?m)^cap\s*=.*$`).ReplaceAllString(src, "cap = 2")
 	if err := os.WriteFile(roster, []byte(src), 0o600); err != nil {

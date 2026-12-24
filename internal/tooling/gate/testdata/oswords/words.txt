@@ -155,3 +155,77 @@ type v struct{ A int `linux:"/etc"` }
 package p
 
 func f(w string) bool { return w == "/dev/null" }
+-- p/a_windows_test.go | file-system | a test for one system
+package p
+-- p/a_darwin_arm64.go | file-system | a system and an architecture
+package p
+-- p/a_unix.go | file-system | unix by convention
+package p
+-- p/a_other.go | file-system | other by convention
+package p
+-- p/linuxish.go | - | a file whose name only starts as a system's
+package p
+-- p/a.go | build-system | a build line that says no to a system, beside a tag
+//go:build !windows && machine
+
+package p
+-- p/a.go | build-system | a build line naming unix
+//go:build unix
+
+package p
+-- p/a.go | code-runtime.GOARCH | runtime.GOARCH
+package p
+
+import "runtime"
+var v = runtime.GOARCH
+-- p/a.go | code-runtime.GOOS | GOOS through a dot import
+package p
+
+import . "runtime"
+var v = GOOS
+-- p/a.go | - | a package's other name through a dot import
+package p
+
+import . "runtime"
+var v = NumCPU()
+-- p/a.go | path-proc | a process's file
+package p
+
+var v = "/proc/self/stat"
+-- p/a.go | path-proc | a process's file split over a +
+package p
+
+var v = "/pr" + "oc/1"
+-- p/a.go | - | a file of a package named proc
+package p
+
+var v = "internal/adapters/proc/args.go"
+-- p/a.go | prog-sysctl | the kernel's values by their program
+package p
+
+var v = []string{"sysctl", "-n", "hw.memsize"}
+-- p/a.go | path-usr | the same by its path
+package p
+
+var v = "/usr/sbin/sysctl"
+-- p/a.go | code-sysctl | the kernel's values through C
+package p
+
+import "C"
+var v = C.sysctlbyname(nil, nil, nil, nil, 0)
+-- p/a.go | import-syscall | one system's calls
+package p
+
+import _ "syscall"
+-- p/a.go | import-gopsutil | a library of them
+package p
+
+import _ "github.com/shirou/gopsutil/v3/mem"
+-- p/a.go | code-backslashes | a path joined with Windows's separator
+package p
+
+var v = `docs\runs\a.md`
+-- p/a.go | - | a pattern's backslash
+package p
+
+var v = `^\d+\.md$`

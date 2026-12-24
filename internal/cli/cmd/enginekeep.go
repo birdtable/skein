@@ -140,10 +140,10 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 		if code := notAnAgents(label); code != 0 {
 			return code
 		}
-		con.Change("kickstart %s  %s", label, why)
-		notBack := marksRestart(d.State)
+		con.Change("start %s  %s", label, why)
+		mark := marksRestart(d.State)
 		if err := l.Restart(ctx, label); err != nil {
-			notBack()
+			mark.notStopped() // none ran
 			return ui.Die("could not run %s again: %v", label, err)
 		}
 	default:

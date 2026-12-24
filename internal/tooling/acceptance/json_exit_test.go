@@ -139,7 +139,7 @@ func declared(t *testing.T, change func(dir string, env map[string]string)) json
 	if change != nil {
 		change(dir, env)
 	}
-	return jsonFixture{run: run, start: "hub", agents: []string{"builder", "hub"}}
+	return jsonFixture{run: run, start: "hub", agents: []string{"builder-1", "hub"}}
 }
 
 // movingFleet is three agents in the fake superset in clone, builder running and e2e and hub
@@ -164,7 +164,7 @@ func movingFleet(t *testing.T) jsonFixture {
 		}
 	}
 	rewrite(t, roster, func(s string) string { return s + "\n[superset]\nworkspaces = \"session\"\n" })
-	return jsonFixture{run: run, start: "e2e", agents: []string{"builder", "e2e", "hub"}}
+	return jsonFixture{run: run, start: "e2e", agents: []string{"builder-1", "e2e", "hub"}}
 }
 
 func rewrite(t *testing.T, file string, f func(string) string) {

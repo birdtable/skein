@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ Settings › skein.toml:85 ─────────────────────────────────────────────────╮
+│                                                                            │
+│ deny = ["Bash(git push * --no-verify*)", …]                                │
+│                                                                            │
+│ These 3 rules read the whole command line, so a commit message             │
+│ that mentions --no-verify is refused too. A [rules] entry matches          │
+│ the flag on each command instead:                                          │
+│                                                                            │
+│   [rules.git_push_no_verify]                                               │
+│   deny = ["Bash(git push * --no-verify *)"]                                │
+│                                                                            │
+│▌› Open skein.toml at line 85                                               │
+│   Leave it                                                                 │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  open   q  quit                $ skein fleet check

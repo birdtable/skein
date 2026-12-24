@@ -22,7 +22,7 @@ budgets:
   - {id: new-tests, limit: 20, reason: "measured 7 s twice at load 47 on its own branch: four changed tests of internal/tooling/gate, ten shuffled runs each, the package's test build included; no test changed is under a second; it now judges the tests' own time, and the wall time beside it is said, not judged; the limit is for each head a push carries (a drain's first-parent merges, at least 1), so a drain of four has 80 s"}
   - {id: tempdirs, limit: 2, reason: "reads the test files gate/tempdirs.txt names and the changed ones, about 360, and counts their bare temp folder calls"}
   - {id: os-files, limit: 20, reason: "go list over the module for four systems at once, cgo off, no compile: about 3 s warm; measured 13 to 15 s at load 6 to 7.6 on an 11-core PC with endpoint scanning, under the 0.7 x CPUs load that forgives an overrun"}
-  - {id: os-words, limit: 5, reason: "parses every tracked Go file, about 4,200, reads the Taskfile and the scripts, and holds what a system alone knows to two lists: 1.4 s warm on a 12-core PC, 7 s the first time, with the files not yet in memory"}
+  - {id: os-words, limit: 5, reason: "parses every tracked Go file, about 4,200, reads the Taskfile and the scripts, and holds what a system alone knows to two lists, and the files with a system's own code to gate/exemptions.yaml: 1.2 to 1.4 s warm on a 12-core PC at full load, 7 s the first time, with the files not yet in memory"}
   - {id: budget-rise, limit: 1, reason: "reads two budget files and the change files"}
   - {id: secrets, limit: 10, reason: "gitleaks over the commits and files a push carries"}
   - {id: lint, limit: 30, reason: "golangci-lint's new lines for linux and darwin; 8 of 11 failed pushes were lint (3 Dec)"}
@@ -31,7 +31,6 @@ budgets:
   - {id: vet-cross, limit: 90, reason: "build and vet for every release target, freebsd and windows (the Go members 90 s)"}
   - {id: repeat, limit: 60, reason: "one package's test three times, about 5 s; the limit is the test timeout's"}
   - {id: tool-mods, limit: 60, reason: "go mod tidy -diff over each tools modfile, from the module cache, about 10 s"}
-  - {id: os-code, limit: 60, reason: "four tests of tooling/repo over every tracked Go file's OS code"}
   - {id: accept, limit: 60, reason: "the acceptance suite alone on main 1db6427d: 34 s at load 13.75 (acceptance 33.3 s, journey 4.0 s, warm cache; #975). In verify it read 88 to 125 s, the load of the members beside it. Not measured above load 15"}
   - {id: docs-tests, limit: 60, reason: "tooling/repo and tooling/register over every tracked file"}
   - {id: goldens-check, limit: 30, reason: "every golden compared with what the code prints, none written"}

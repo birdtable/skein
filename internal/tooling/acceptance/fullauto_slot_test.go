@@ -26,8 +26,8 @@ func fullAutoSlot(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
-	body := strings.Replace(readFile(roster), `builder = { kind = "builder", repo = "me/tidy" }`,
-		`lead    = { kind = "builder", repo = "me/tidy" }`+"\n"+`builder = { kind = "builder", reports_to = "lead", repo = "me/tidy" }`, 1)
+	body := strings.Replace(readFile(roster), `builder-1 = { kind = "builder", repo = "me/tidy" }`,
+		`lead    = { kind = "builder", repo = "me/tidy" }`+"\n"+`builder-1 = { kind = "builder", reports_to = "lead", repo = "me/tidy" }`, 1)
 	body = strings.Replace(body, "cap      = 1", "cap      = 3", 1) + "\n[sweep]\nevery = \"10s\"\n"
 	if err := os.WriteFile(roster, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func fullAutoSlot(t *testing.T) {
 	}
 	after := m.Jobs["heavy-test"].Stall()
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	pushed(t, filepath.Join(agents, "lead"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -51,7 +51,7 @@ func fullAutoSlot(t *testing.T) {
 
 	// builder's run holds the slot and sleeps: a tree that uses no CPU time
 	ready := filepath.Join(isolate.TempDir(t), "ready")
-	as := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
+	as := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
 	maps.Copy(as, env)
 	held := clitest.Start(t, isolate.TempDir(t), as, "job", "heavy-test", "--", "sh", "-c", "echo up > "+ready+"; exec sleep 300")
 	defer held.Stop()
@@ -69,14 +69,14 @@ func fullAutoSlot(t *testing.T) {
 		}
 	}
 	var list string
-	until("skein job lists builder's quiet run stalled", after+2*time.Minute, func() bool {
+	until("skein job lists builder-1's quiet run stalled", after+2*time.Minute, func() bool {
 		list = run("job").Out()
 		return strings.Contains(list, "stalled") && strings.Contains(list, "no CPU time since")
 	})
 
 	keptByTheEngine(t, dir, env, run)
 	var inbox string
-	until("the round names the stalled slot to builder's lead", 3*time.Minute, func() bool {
+	until("the round names the stalled slot to builder-1's lead", 3*time.Minute, func() bool {
 		inbox = enginetest.Inbox(t, env, "tidy", "lead")
 		return strings.Contains(inbox, "slot stalled") && strings.Contains(inbox, "has used no CPU time")
 	})

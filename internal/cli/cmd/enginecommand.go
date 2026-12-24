@@ -119,7 +119,7 @@ func handPlan(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Pla
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved))), nil
 	}
-	door := sayingLanded(commandDoor(ctx, fl))
+	door := sayingLanded(commandDoor(ctx, fl), fl.starting)
 	if door == nil {
 		return apply(), nil
 	}
@@ -132,7 +132,7 @@ func handPlan(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Pla
 	if len(done.Replan) > 0 {
 		return 0, &done
 	}
-	return endedAs(done), nil // door told its actions as they landed
+	return fl.starting.endedAs(done), nil // door told its actions as they landed
 }
 
 // tookNone is a command's end where an Engine answered and took nothing of

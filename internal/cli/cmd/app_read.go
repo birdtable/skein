@@ -7,12 +7,11 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
@@ -35,12 +34,46 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	}
 	fill(w, h)
 	for i := range w.Fleets {
-		w.Fleets[i].Runs = runsOf(agents[w.Fleets[i].Name])
+		w.Fleets[i].Runs, w.Fleets[i].DownNames = runsOf(agents[w.Fleets[i].Name])
+		w.Fleets[i].Members = membersOf(agents[w.Fleets[i].Name])
+		s.fell(ctx, &w.Fleets[i])
 		s.off(ctx, &w.Fleets[i], agents[w.Fleets[i].Name], h.NeedsYou)
+		if f := &w.Fleets[i]; f.Read && f.Running == 0 {
+			f.Held = restNotesOf(s.d, f.Name, agents[f.Name], fleetNow())
+		}
 	}
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
 			keepsOf(w, ks, s.handed(ctx))
+		}
+	}
+}
+
+// membersOf is the declared ones of agents as the tree draws them, which says
+// nothing of when skein last started one.
+func membersOf(agents []api.Agent) []tui.Member {
+	var out []tui.Member
+	for _, a := range agents {
+		if a.Kind == declaredKind {
+			out = append(out, memberOf(a, time.Time{}))
+		}
+	}
+	return out
+}
+
+// fell puts in f when its one agent that is down ended, by the Engine's row of
+// it: unread, it stays zero (R5).
+func (s *appSource) fell(ctx context.Context, f *tui.Fleet) {
+	if len(f.DownNames) != 1 || EngineReads == nil {
+		return
+	}
+	rows, err := EngineReads(s.d.State).AgentStates(ctx, f.Name)
+	if err != nil {
+		return
+	}
+	for _, r := range rows {
+		if r.Agent == f.DownNames[0] && r.State == spec.AgentStopped {
+			f.DownAt = r.Since
 		}
 	}
 }
@@ -90,7 +123,7 @@ func leadsOff(agents []api.Agent, holds map[string]plan.Stop, needs []api.NeedsY
 	var out []tui.LeadOff
 	for _, lead := range agents {
 		how := map[string]string{plan.Parked: "paused", "": "stopped"}[holds[lead.Name].Reason]
-		if h, held := holds[lead.Name]; !held || how == "" || h.For != "" || h.By == plan.BySkein ||
+		if h, held := holds[lead.Name]; !held || how == "" || h.Reason != "" && h.For != "" || h.By == plan.BySkein ||
 			lead.Kind != declaredKind || lead.Standing() == api.StandingRunning || lead.Standing() == api.StandingQueued {
 			continue
 		}
@@ -110,15 +143,18 @@ func leadsOff(agents []api.Agent, holds map[string]plan.Stop, needs []api.NeedsY
 	return out
 }
 
-// runsOf is those of agents that run.
-func runsOf(agents []api.Agent) []tui.AtWork {
-	var out []tui.AtWork
+// runsOf is those of agents that run, and the names of those that fell.
+func runsOf(agents []api.Agent) (runs []tui.AtWork, down []string) {
 	for _, a := range agents {
-		if a.Standing() == api.StandingRunning {
-			out = append(out, tui.AtWork{Agent: a.Name, State: a.State, Since: a.Since})
+		switch a.Standing() {
+		case api.StandingRunning:
+			runs = append(runs, tui.AtWork{Agent: a.Name, State: a.State, Since: a.Since})
+		case api.StandingDown:
+			down = append(down, a.Name)
+		default:
 		}
 	}
-	return out
+	return runs, down
 }
 
 // keepsOf puts in each fleet of w whether skein starts its queued agents by
@@ -135,7 +171,7 @@ func keepsOf(w *tui.World, ks []spec.Keeping, handed func(string) tui.Keeps) {
 			case k.State == spec.KeepingKept, k.State == spec.KeepingHeld && k.Acting: // the second starts again by itself
 				f.Keeps, f.Ends = tui.KeepsYes, k.Ends
 			case k.State == spec.KeepingHeld:
-				f.Keeps, f.Ends = tui.KeepsStopped, k.Ends
+				f.Keeps, f.Ends, f.StoppedAt = tui.KeepsStopped, k.Ends, k.Since
 			default:
 				f.Keeps = tui.KeepsUnread
 			}
@@ -229,21 +265,4 @@ var needVerbs = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed t
 	contract.NeedStandDown:  tui.VerbTalk,
 	contract.NeedStalled:    tui.VerbOpen,
 	contract.NeedGuard:      tui.VerbStart,
-}
-
-// warnings is the settings warnings of the roster at file, those skein check
-// prints, each by its file and words, or why they could not be read.
-func (s *appSource) warnings(file string) (names []string, unread string) {
-	mp, err := machine.ConfigPath(s.d)
-	if err != nil {
-		return nil, err.Error()
-	}
-	t, err := rostertree.LoadKept(rostertree.Paths{Roster: file, Machine: mp, Dirs: s.d})
-	if err != nil {
-		return nil, err.Error()
-	}
-	for _, w := range append(t.Warnings(), plan.RoomWarnings(t)...) {
-		names = append(names, w.File+": "+w.Msg)
-	}
-	return names, ""
 }

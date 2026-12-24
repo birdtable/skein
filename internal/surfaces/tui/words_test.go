@@ -30,8 +30,11 @@ func acmeAlone(t *testing.T, h Hand, set func(*Fleet)) (*Model, func(func(*Fleet
 }
 
 // flat is m's screen in one line, so where a sentence wraps is no matter.
-func flat(m *Model) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(m.View(), "│", " ")), " ")
+func flat(m *Model) string { return inLine(m.View()) }
+
+// inLine is frame, with no colour in it, so.
+func inLine(frame string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(frame, "│", " ")), " ")
 }
 
 // A fleet skein stopped starting says so with nothing queued too, and one
@@ -43,8 +46,8 @@ func flat(m *Model) string {
 func TestAFailingLoopIsSaidWithNothingQueuedAndWhileItStarts(t *testing.T) {
 	t.Parallel()
 	h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up again"}}}
-	m, set := acmeAlone(t, h, func(f *Fleet) { f.Running, f.Keeps, f.Ends = 1, KeepsStopped, 5 })
-	has(t, flat(m), "No agent will start by itself: skein stopped trying after acme's loop failed 5 times.", "▌› Start acme")
+	m, set := acmeAlone(t, h, func(f *Fleet) { f.Off, f.Keeps, f.Ends = 3, KeepsStopped, 5 })
+	has(t, flat(m), "No agent will start by itself: acme's queue stopped, after its agents ended 5 times. This computer › Engine says why.", "▌› Start acme")
 	if m.startEngine() == nil {
 		t.Fatal("the row starts nothing")
 	}
@@ -69,12 +72,9 @@ func TestAQueuedAgentSaysWhichLeadToStart(t *testing.T) {
 	m, set := acmeAlone(t, nil, func(f *Fleet) {
 		f.Running, f.Queued, f.Off, f.Waits = 1, 1, 1, []LeadOff{{Lead: "lead", How: "paused", N: 1}}
 	})
-	has(t, m.View(), "1 queued   waits for lead, which is paused: start lead")
-	if strings.Contains(m.View(), "nothing for you to do") {
-		t.Errorf("it says there is nothing to do:\n%s", m.View())
-	}
-	set(func(f *Fleet) { f.Queued = 2 })
-	has(t, m.View(), "waits for lead, which is paused: start lead", "1 queued   starts by itself, nothing for you to do")
+	has(t, m.View(), "1 queued agent waits for lead, which is paused: start lead.", "Not running 2 …   1 queued · 1 off")
+	set(func(f *Fleet) { f.Queued, f.Keeps = 2, KeepsUnread })
+	has(t, flat(m), "waits for lead, which is paused: start lead.", "Whether skein starts the queued agents by itself is unread.")
 }
 
 // Start on an agent's own screen starts that agent, with no list between, and
@@ -108,7 +108,7 @@ func TestStartOnAnAgentsScreenStartsThatAgent(t *testing.T) {
 		}
 	}
 	m.see(w)
-	if f := flat(m); strings.Contains(f, "nothing was done") || !strings.Contains(f, "hub is running.") {
+	if f := flat(m); strings.Contains(f, "nothing was done") || !strings.Contains(f, "Started hub") {
 		t.Errorf("hub runs, and its failed start is still said:\n%s", f)
 	}
 }

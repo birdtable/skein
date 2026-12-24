@@ -65,22 +65,50 @@ func (w World) waited(n Need) string {
 	return age(w.At.Sub(*n.Since))
 }
 
-// needLines is needs as rows: who, how long each has waited, and why, last,
-// so only the reason is cut where a row does not fit.
-func (w World) needLines(needs []Need, inFleet bool) []string {
-	who, waited := 0, 0
+// needLines is needs as rows of width cells: who, why, and how long each has
+// waited, last, unless its reason says that. Only the reason is cut where a row
+// does not fit.
+func (w World) needLines(needs []Need, inFleet bool, width int) []string {
+	return w.needLinesAt(needs, inFleet, width, 0)
+}
+
+// needLinesAt is needLines with the reasons starting past who cells of name, or
+// past the longest name.
+func (w World) needLinesAt(needs []Need, inFleet bool, width, who int) []string {
+	const gap = "   "
+	why, waited := 0, 0
 	for _, n := range needs {
-		who, waited = max(who, ansi.StringWidth(n.who(inFleet))), max(waited, ansi.StringWidth(w.waited(n)))
+		who, why = max(who, ansi.StringWidth(n.who(inFleet))), max(why, ansi.StringWidth(n.says(inFleet)))
+		waited = max(waited, ansi.StringWidth(w.waitedApart(n)))
 	}
+	room := width - who - len(gap)
+	if waited > 0 {
+		room -= waited + len(gap)
+	}
+	why = max(min(why, room), 1)
 	out := make([]string, 0, len(needs))
 	for _, n := range needs {
-		line := padTo(n.who(inFleet), who) + "   "
-		if waited > 0 {
-			line += padTo(w.waited(n), waited) + "   "
-		}
-		out = append(out, line+n.Reason)
+		line := padTo(n.who(inFleet), who) + gap + padTo(ansi.Truncate(n.says(inFleet), why, "…"), why) + gap + w.waitedApart(n)
+		out = append(out, strings.TrimRight(line, " "))
 	}
 	return out
+}
+
+// says is why n needs a person: on its fleet's own overview, of an agent whose
+// screen ↵ opens, what can be done there too.
+func (n Need) says(inFleet bool) string {
+	if inFleet && n.Verb == VerbOpen {
+		return n.Reason + " · nudge or look"
+	}
+	return n.Reason
+}
+
+// waitedApart is how long n has waited, "" where its reason says so itself.
+func (w World) waitedApart(n Need) string {
+	if s := w.waited(n); !strings.Contains(n.Reason, s) {
+		return s
+	}
+	return ""
 }
 
 // padTo is s with blanks after it to width cells.
@@ -88,15 +116,28 @@ func padTo(s string, width int) string {
 	return s + strings.Repeat(" ", max(width-ansi.StringWidth(s), 0))
 }
 
-// needsOf is what needs a person in fleet, oldest first.
+// needsOf is what needs a person in fleet, oldest first: those of agents that
+// don't run before those of agents that do, which its overview lists with the
+// rest that run.
 func (w World) needsOf(fleet string) []Need {
-	var out []Need
+	down, running := w.needsApart(fleet)
+	return append(down, running...)
+}
+
+// needsApart is needsOf in its two parts.
+func (w World) needsApart(fleet string) (down, running []Need) {
+	f, _ := w.find(fleet)
 	for _, n := range w.Needs {
-		if n.Fleet == fleet {
-			out = append(out, n)
+		if n.Fleet != fleet {
+			continue
+		}
+		if slices.ContainsFunc(f.Runs, func(r AtWork) bool { return r.Agent == n.Agent }) {
+			running = append(running, n)
+		} else {
+			down = append(down, n)
 		}
 	}
-	return out
+	return down, running
 }
 
 // noNeed is said only where everything was read (noNeeds).

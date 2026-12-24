@@ -59,7 +59,7 @@ func TestAdoptionStep1(t *testing.T) {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	pushed(t, filepath.Join(agents, "scout"))
 	var outs []string
 	for _, args := range [][]string{{"fleet", "init", "--apply"}, {"fleet", "start", "--apply"}} {

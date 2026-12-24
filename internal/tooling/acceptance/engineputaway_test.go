@@ -48,7 +48,7 @@ func TestAPauseFirstStopOfARealEngineNamesASessionItWouldLeaveOpen(t *testing.T)
 	if r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped until") {
 		t.Errorf("engine stop --pause-first once helper's session ended: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(f.env))
 	}
-	for _, a := range []string{"lead", "builder"} {
+	for _, a := range []string{"lead", "builder-1"} {
 		if !strings.Contains(calls(t, f.env), "kill-session -t =tidy_"+a) {
 			t.Errorf("%s was not paused before the Engine stopped:\n%s", a, calls(t, f.env))
 		}
@@ -94,7 +94,7 @@ func TestAStopOfARealEngineWaitsOutALoopStillEnding(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}

@@ -1,0 +1,23 @@
+ :● skein  v0.5
+  Fleets  │  acme  1  +3
+╭─ Overview ─────────────────────────────────────────────────────────────────╮
+│                                                                            │
+│ ✗ hub didn't start: skein waited 30 s for the Engine, then gave            │
+│   up. Nothing changed for hub, so trying again is safe.                    │
+│ ✓ Started steward. e2e waits for hub.                                      │
+│                                                                            │
+│▌› Try hub again                                                            │
+│   hub's log …                 the last 20 lines                            │
+│   Talk to steward             Superset, tab steward                        │
+│                                                                            │
+│ Running                                                                    │
+│   steward   idle   since just now                                          │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ←→  fleet   ↵  try   q  quit           $ skein agent start hub

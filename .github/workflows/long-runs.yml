@@ -117,7 +117,9 @@ jobs:
       # Each a skip by design on a runner: a test's own child process, launchd's tests on Linux and
       # systemd's on macOS, a launcher that hosts no session, the bench that runs only by hand.
       allowed-skips: >-
-        [{"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
+        [{"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"darwin","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
+        {"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"linux","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
+        {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"linux","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/list","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/list","system":"linux","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
@@ -153,6 +155,9 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript","test":"TestTranscriptBench","system":"linux","why":"writes and reads 560 MB and times it: it runs only with SKEIN_BENCH=1, on a quiet box"},
         {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestABootstrapThatExits5IsTriedAgainAndTakes","system":"linux","why":"go-proc/service drives \"systemd\" here, not launchd"},
         {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestABootstrapThatKeepsExiting5SaysWhatIsStillLoaded","system":"linux","why":"go-proc/service drives \"systemd\" here, not launchd"},
+        {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestARestartInterruptedAfterItsStopStillStarts","system":"darwin","why":"go-proc/service drives \"launchd\" here, not systemd"},
+        {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestAStartOfAUnitSystemdWaitsToRunAgainStopsItFirst","system":"darwin","why":"go-proc/service drives \"launchd\" here, not systemd"},
+        {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestAUnitLaunchdHoldsBackRunsAtOnce","system":"linux","why":"go-proc/service drives \"systemd\" here, not launchd"},
         {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestLaunchctlPrintOfARefusedSpawnReadsAsCodeSigned","system":"linux","why":"go-proc/service drives \"systemd\" here, not launchd"},
         {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestLaunchctlPrintOfARunningWatchReadsAsRunning","system":"linux","why":"go-proc/service drives \"systemd\" here, not launchd"},
         {"package":"github.com/birdtable/skein/internal/adapters/service","test":"TestThePlistRunsTheWatchAndKeepsItAlive","system":"linux","why":"go-proc/service drives \"systemd\" here, not launchd"},

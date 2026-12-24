@@ -363,24 +363,15 @@ func (h Host) Remove(ctx context.Context, label string) error {
 	return h.withLabel(ctx, label, gp.Remove)
 }
 
-// Restart ends label's process and runs it again. On macOS go-proc/service
-// kickstarts it with -k and, when launchd's code signing refused that
-// spawn, once more without.
+// Restart ends label's process and runs it again at once: a stop, then a
+// start, whatever is left of the unit's pause.
 func (h Host) Restart(ctx context.Context, label string) error {
-	p, err := h.plan(label, nil)
-	if err != nil {
-		return err
-	}
-	return gp.Restart(ctx, p, h.runner(label))
+	return h.runNow(ctx, label, gp.Restart, true)
 }
 
-// Start runs label when nothing runs.
+// Start runs label at once when nothing runs, ending nothing.
 func (h Host) Start(ctx context.Context, label string) error {
-	p, err := h.plan(label, nil)
-	if err != nil {
-		return err
-	}
-	return gp.Start(ctx, p, h.runner(label))
+	return h.runNow(ctx, label, gp.Start, false)
 }
 
 // phase is go-proc/service's phase in doctor's words.

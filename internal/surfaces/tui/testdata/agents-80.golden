@@ -1,5 +1,5 @@
  :● skein  v0.5.0
-  Fleets  ╎ [acme]  shop   tidy   docs
+  Fleets  │ [acme]  shop  +2
 ╭─ acme › Agents ────────────────────────────────────────────────── 6 running ─╮
 │   hub                   running                                              │
 │▌› ├─ tester             running · needs you, 12 min: asks which port to use  │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  back   /  find   q  quit   ?  help            $ skein agent --fleet acme
+  esc  back   ↑↓  move   /  find   q  quit           $ skein agent --fleet acme

@@ -63,7 +63,7 @@ func pressed(m *Model) tea.Cmd { return m.Update(tea.KeyPressMsg{Code: tea.KeyEn
 // With the fleet at its cap, ↵ on an agent starts nothing: the panel names
 // the full limit and its count, this computer's beside it, says what a pause
 // is, and offers one row for each idle agent, longest idle first, then the
-// queue. The exact commands ↵ runs are its last line.
+// queue. The key bar has the command the row runs first.
 //
 // What it costs when this fails: a person told only "no room" can't tell
 // their fleet's cap from the computer's, or ↵ runs a command they never saw.
@@ -77,11 +77,11 @@ func TestNoRoomNamesTheFullLimitAndOffersAPause(t *testing.T) {
 		t.Fatalf("↵ on an agent with no room ran %q", h.ran)
 	}
 	for _, want := range []string{
-		"Start api-fixer-2", "no room: 6 of 6 running",
-		"acme runs at most 6 agents at once, and 6 are running.", "This computer has room: 9 of 20 running.",
-		"▌› Pause tester and start api-fixer-2   idle 2 h", "Pause scribe and start api-fixer-2   idle 14 min",
-		"Pausing closes an agent's session.", "Queue api-fixer-2",
-		"$ skein agent pause tester && skein agent start api-fixer-2  ",
+		"╭─ api-fixer-2 ─", "─ no room ─",
+		"api-fixer-2 can't start yet. acme's share of this computer is 6 agents,", "(This computer runs 20 at most.)",
+		"▌› Pause tester and start api-fixer-2    tester is idle 2 h", "Pause scribe and start api-fixer-2    scribe is idle 14 min",
+		"Pausing closes an agent; its work and conversation are kept.", "Queue it",
+		"$ skein agent pause tester",
 	} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the panel lacks %q:\n%s", want, f)
@@ -103,7 +103,7 @@ func TestAPauseComesBeforeTheStartOrNothingDoes(t *testing.T) {
 	if want := []string{"agent pause scribe", "agent start api-fixer-2"}; !slices.Equal(h.ran, want) {
 		t.Errorf("↵ on scribe's row ran %q, not %q", h.ran, want)
 	}
-	if !strings.Contains(f, "scribe is paused. Its files and conversation are kept.") || !strings.Contains(f, "api-fixer-2 is starting.") {
+	if !strings.Contains(f, "✓ Paused scribe. Its work and conversation are kept.") || !strings.Contains(f, "◐ Starting api-fixer-2.") {
 		t.Errorf("the panel does not say how each step ended, or says an agent whose session was not read runs:\n%s", f)
 	}
 
@@ -141,7 +141,7 @@ func TestQueueRunsTheStartAlone(t *testing.T) {
 	m := handModel(h)
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24, "enter").Frame
-	if !strings.Contains(f, "Nobody in acme is idle, so nobody can be paused.") || !strings.Contains(f, "▌› Queue api-fixer-2") {
+	if !strings.Contains(f, "Nobody in acme is idle, so nobody can be paused.") || !strings.Contains(f, "▌› Queue it") {
 		t.Errorf("with nobody idle the queue is not the one row:\n%s", f)
 	}
 	f = uitest.Run(s, 80, 24, "enter").Frame
@@ -161,16 +161,16 @@ func TestAStartWithRoomIsRunningOnlyOnceItsSessionIsRead(t *testing.T) {
 	m := handModel(h)
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24, "w", "e", "b", "-", "l", "enter").Frame
-	if !slices.Equal(h.ran, []string{"agent start web-lead"}) || !strings.Contains(f, "web-lead is starting.") {
+	if !slices.Equal(h.ran, []string{"agent start web-lead"}) || !strings.Contains(f, "◐ Starting web-lead, with its last conversation.") {
 		t.Fatalf("↵ with room ran %q and says:\n%s", h.ran, f)
 	}
-	if !strings.Contains(f, "2 more start once it is ready: web-builder-1, web-builder-2.") {
+	if !strings.Contains(f, "web-builder-1 and") {
 		t.Errorf("who waits for the lead is not named:\n%s", f)
 	}
 	r := acmeRoster()
 	r.Members[3].Status = StatusRunning
 	m.Update(rosterMsg{roster: r})
-	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "web-lead is running. It went on with its last conversation.") {
+	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "✓ Started web-lead, with its last conversation.") {
 		t.Errorf("a read session is not said to run:\n%s", f)
 	}
 }
@@ -226,7 +226,7 @@ func TestAStartLeftBehindSaysHowItEnded(t *testing.T) {
 	}
 	m.Update(answered(start))
 	f := uitest.Run(s, 80, 24, "esc").Frame
-	for _, want := range []string{"tester is paused.", "api-fixer-2 didn't start: the disk is below"} {
+	for _, want := range []string{"Paused tester.", "api-fixer-2 didn't start: the disk is below"} {
 		if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(f, "│", " ")), " "), want) {
 			t.Errorf("Fleets lacks %q:\n%s", want, f)
 		}
@@ -264,11 +264,14 @@ func TestEachLimitInWords(t *testing.T) {
 		"The fleet runs at most 2 of kind fixer at once, and 2 are running.":                   {Guard: spec.GuardKind, Of: "fixer", Used: 2, Max: 2},
 		"This computer runs at most 20 agents at once, and 20 are running.":                    {Guard: spec.GuardMachine, Used: 20, Max: 20},
 		"This computer keeps 2 of its 20 places for other fleets, and the other 18 are taken.": {Guard: spec.GuardMachine, Used: 18, Max: 20, Kept: 2},
-		"acme runs at most 1 agent at once, and 1 is running.":                                 {Guard: spec.GuardCap, Of: "acme", Used: 1, Max: 1},
+		"acme's share of this computer is 1 agent, and 1 is running.":                          {Guard: spec.GuardCap, Of: "acme", Used: 1, Max: 1},
 	} {
 		if got := l.words(); got != want {
 			t.Errorf("%+v says %q, not %q", l, got, want)
 		}
+	}
+	if got := (Limit{Guard: spec.GuardCap, Of: "acme", Used: 2, Max: 6}).room(); got != "acme runs 6 at most." {
+		t.Errorf("a cap with room says %q", got)
 	}
 	if got := (Limit{Guard: spec.GuardMachine, Unread: true}).room(); got != "This computer's count is unread." {
 		t.Errorf("a count not read says %q", got)

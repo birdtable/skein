@@ -40,7 +40,7 @@ func TestAVerbOfOneAgentNeedsItsName(t *testing.T) {
 		}
 		none := "skein " + path + ": name an agent"
 		if whole != "" {
-			none += ". The whole fleet: skein " + whole
+			none += ". The whole fleet is: skein " + whole
 		}
 		refused(names.Argv(path), none)
 		for _, empty := range []string{"", " "} {

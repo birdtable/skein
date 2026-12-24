@@ -55,9 +55,11 @@ type Service interface {
 	// Disable has label's unit not start at login; what runs goes on. On
 	// macOS its file is removed. A label with no unit is no error.
 	Disable(ctx context.Context, label string) error
-	// Restart ends label's process and runs it again.
+	// Restart ends label's process and runs it again, without waiting out
+	// the unit's pause.
 	Restart(ctx context.Context, label string) error
-	// Start runs label when nothing runs, ending nothing.
+	// Start runs label when nothing runs, ending nothing, and does not wait
+	// out the unit's pause either.
 	Start(ctx context.Context, label string) error
 	// State is label's unit as the host reads it; not Installed when the
 	// host holds none. A host that does not run is ErrNoLoginService, and one
@@ -166,8 +168,8 @@ type ServiceRestart struct {
 const ServicePause = time.Minute
 
 // StartWait is how long a command waits for the Engine once it has the
-// login service start it: the service may sit out the unit's pause first,
-// and the Engine is then given its own start. The pause is never taken for
+// login service start it: its own start, and the unit's pause for one that
+// fails as it starts, which the service runs again after it. The pause is never taken for
 // less than ServicePause, since the unit the service holds may be from
 // before the machine set a shorter one.
 func (r ServiceRestart) StartWait() time.Duration {

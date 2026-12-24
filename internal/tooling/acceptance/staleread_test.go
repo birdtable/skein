@@ -44,13 +44,14 @@ func TestASecondReadOfAQuietFleetIsAnsweredFromAKeptReading(t *testing.T) {
 			t.Fatalf("status never found the quiet fleet's reading stale within a minute:\n%s", r.Out())
 		}
 	}
+	// a young reading says nothing on fleet show at rest, so skein agent is asked
 	for end := time.Now().Add(spec.ReadingStaleAfter); ; <-each.C {
-		r := run("fleet", "show")
+		r := run("agent")
 		if strings.Contains(firstLine(r.Stdout), "the fleet, as the Engine read it") {
 			return
 		}
 		if time.Now().After(end) {
-			t.Fatalf("no status within %s of the one that read live was answered from a kept reading:\n%s", spec.ReadingStaleAfter, r.Out())
+			t.Fatalf("no skein agent within %s of the one that read live was answered from a kept reading:\n%s", spec.ReadingStaleAfter, r.Out())
 		}
 	}
 }

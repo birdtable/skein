@@ -44,7 +44,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 		not   []string
 	}{
 		{[]string{"help"}, "", []string{"Engine started", "isn't running", "does not answer", "unread"}}, // help lists skein engine, so it may name it
-		{[]string{"fleet", "show"}, "tidy   Engine down · counts unread\n", []string{"Engine", "skein-engine", "unread"}},
+		{[]string{"fleet", "show"}, "tidy   Engine not started\n", []string{"Engine", "skein-engine", "unread"}},
 		{[]string{"fleet", "show", "--json"}, "", []string{"Engine", "skein-engine", "unread"}},
 	} {
 		r, name := run(c.line...), strings.Join(c.line, " ")
@@ -65,7 +65,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 		}
 	}
 	agents := maps.Clone(env)
-	agents["SKEIN_AGENT"], agents["SKEIN_PROJECT"] = "builder", "tidy"
+	agents["SKEIN_AGENT"], agents["SKEIN_PROJECT"] = "builder-1", "tidy"
 	past := []string{"job", "history"}
 	if r := clitest.RunIn(t, isolate.TempDir(t), agents, past...); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "unread: the Engine isn't running; a person's command starts it") {
 		t.Errorf("an agent's job history: exit %d, want 4 and unread:\n%s", r.Code, r.Out())
@@ -80,7 +80,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 	if r := run("engine", "stop", "--apply"); r.Code != 0 {
 		t.Fatalf("engine stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("agent", "start", "builder", "--apply")
+	r = run("agent", "start", "builder-1", "--apply")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || !strings.Contains(r.Out(), "Engine started (") {
 		t.Errorf("a person's start: exit %d, want the Engine's start and its time said:\n%s", r.Code, r.Out())

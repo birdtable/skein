@@ -28,8 +28,8 @@ func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 		limit  int
 		agents []string
 	}{
-		{"one builder", formation.Starter("acme", "0.1", "me/acme"), 1, []string{"builder"}},
-		{"a team of three", formation.TeamStarter("acme", "0.1", "me/acme", 3), 3, []string{"lead", "builder", "e2e"}},
+		{"one builder", formation.Starter("acme", "0.1", "me/acme"), 1, []string{"builder-1"}},
+		{"a team of three", formation.TeamStarter("acme", "0.1", "me/acme", 3), 3, []string{"lead", "builder-1", "e2e"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

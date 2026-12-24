@@ -65,10 +65,10 @@ func TestJobStallNote(t *testing.T) {
 	}
 }
 
-// A red run kept as load-suspect is told to its agent and its lead, once as
+// A red run kept as load-suspect is told to its agent's lead, once as
 // the run's end dates it; a green one, a run past the window and an agent
 // the roster does not name are told to no one.
-func TestALoadSuspectRunIsToldToItsAgentAndLead(t *testing.T) {
+func TestALoadSuspectRunIsToldToItsAgentsLead(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 12, 20, 0, 0, 0, time.UTC)
 	end, old := now.Add(-time.Minute), now.Add(-3*time.Hour)
@@ -119,5 +119,41 @@ func TestAnAgentsRedRunsUnderLoadAreOneNote(t *testing.T) {
 	}
 	if after := LoadSuspectFindings(runs, roster, now.Add(time.Second), now.Add(time.Minute)); len(after) != 0 {
 		t.Errorf("runs from before the loop began are told: %+v", after)
+	}
+}
+
+// A round tells a lead of its reports' red runs under load in one note: how
+// many, by how many, their span and the latest one. Another lead has its own.
+func TestALeadIsToldOfItsReportsRedRunsInOneNote(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 12, 20, 0, 0, 0, time.UTC)
+	exit, mean := 2, 17.0
+	var runs []spec.JobRun
+	for i, agent := range []string{"builder-1", "builder-2", "builder-3", "fixer-1", "builder-2"} {
+		end := now.Add(-time.Duration(5-i) * time.Minute)
+		runs = append(runs, spec.JobRun{Job: "check", Agent: agent, EndedAt: &end, Exit: &exit, LoadMean: &mean, LoadSuspect: true})
+	}
+	roster := func(name string) (formation.Agent, bool) {
+		lead, _, _ := strings.Cut(name, "-")
+		return formation.Agent{Name: name, ReportsTo: lead + "-lead"}, true
+	}
+	posted := map[string][]string{}
+	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return now },
+		Post: func(_ context.Context, _ paths.Dirs, _, to string, n spec.InboxNote) error {
+			posted[to] = append(posted[to], n.Text)
+			return nil
+		}}
+	for range 2 {
+		if _, err := Round(t.Context(), "acme", LoadSuspectFindings(runs, roster, time.Time{}, now), d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(posted) != 2 || len(posted["builder-lead"]) != 1 || len(posted["fixer-lead"]) != 1 {
+		t.Fatalf("want one note a lead: %q", posted)
+	}
+	for _, want := range []string{"builder-2", "4 red runs by 3 agents", "19:55Z", "19:59Z", "check exit 2 at mean load 17"} {
+		if !strings.Contains(posted["builder-lead"][0], want) {
+			t.Errorf("the note has no %q: %s", want, posted["builder-lead"][0])
+		}
 	}
 }

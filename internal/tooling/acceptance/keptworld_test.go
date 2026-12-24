@@ -17,7 +17,8 @@ import (
 
 // Through the binary, over a roster of 31 agents each with a folder in
 // skein's state: while the Engine's worker runs, a send plans from the
-// world its last round kept and says how old it is, and a status says the
+// world its last round kept and says how old it is, skein agent says
+// the same of its reading, and a status of a fleet with an agent up says the
 // agents' folders as the Engine weighed them. With the kept world stale or
 // gone the send reads everything itself. The test judges which
 // world each command read, said in its output, and never how long it took:
@@ -36,12 +37,10 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
 	}
 	fromKept := withoutAge(r.Out())
-	r = run("fleet", "show")
-	if strings.Contains(r.Out(), "scratch and tmp: not read") || !strings.Contains(r.Out(), "weighed") {
-		t.Errorf("status did not say the agents' folders as the Engine weighed them:\n%s", r.Out())
-	}
+	// nothing runs, so fleet show is one line, and skein agent draws the agents
+	r = run("agent")
 	if !strings.Contains(firstLine(r.Stdout), "the fleet, as the Engine read it") {
-		t.Errorf("status did not say first that it answered from the Engine's reading:\n%s", r.Out())
+		t.Errorf("skein agent did not say first that it answered from the Engine's reading:\n%s", r.Out())
 	}
 	if r := run("fleet", "show", "--json"); !strings.Contains(r.Stdout, `"reading": {`) || strings.Contains(r.Stdout, "as the Engine read it") {
 		t.Errorf("status --json carries no reading it answered from, or says its line among the JSON: exit %d:\n%s", r.Code, r.Out())
@@ -51,17 +50,17 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 		t.Fatalf("fleet stop --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	// with no worker the reading ages: past spec.ReadingStaleAfter status
-	// says so first and reads live, and a send no longer plans from it
+	// with no worker the reading ages: past spec.ReadingStaleAfter skein
+	// agent says so first and reads live, and a send no longer plans from it
 	each := time.NewTicker(time.Second)
 	defer each.Stop()
 	for end := time.Now().Add(30 * time.Second); ; <-each.C {
-		r := run("fleet", "show")
+		r := run("agent")
 		if strings.Contains(firstLine(r.Stdout), "old, past 15s: read live") {
 			break
 		}
 		if time.Now().After(end) {
-			t.Fatalf("status never said the Engine's reading was stale within 30s of the fleet's down:\n%s", r.Out())
+			t.Fatalf("skein agent never said the Engine's reading was stale within 30s of the fleet's down:\n%s", r.Out())
 		}
 	}
 	// past the 2 minutes the Engine's agent rows can vouch for a world
@@ -82,6 +81,14 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	r = run("agent", "send", "agent07", "the tests are green", "--dry-run")
 	if strings.Contains(r.Out(), "as the Engine read it") || withoutAge(r.Out()) != live {
 		t.Errorf("a send with no world kept planned\n%s\nwant it read live and planned as with the stale world:\n%s", r.Out(), live)
+	}
+
+	// an agent up, so fleet show says its machine's lines too
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("fleet", "show"); strings.Contains(r.Out(), "scratch and tmp: not read") || !strings.Contains(r.Out(), "weighed") {
+		t.Errorf("status did not say the agents' folders as the Engine weighed them:\n%s", r.Out())
 	}
 }
 
@@ -148,7 +155,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 	}
 	agents := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents")
 	for i := range 31 {
-		name := "builder"
+		name := "builder-1"
 		if i > 0 {
 			name = fmt.Sprintf("agent%02d", i)
 		}
@@ -160,7 +167,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 			t.Fatal(err)
 		}
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}

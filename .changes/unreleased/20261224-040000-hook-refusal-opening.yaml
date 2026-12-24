@@ -1,0 +1,3 @@
+body: |-
+  - Changed: a tool call refused because skein's Engine is down opens with `skein-hook: refused (engine_down).`, so an agent sees at once that skein refused it and why.
+time: 2026-12-24T04:00:00.000000Z

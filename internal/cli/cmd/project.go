@@ -61,6 +61,9 @@ type RosterAsk struct {
 	Project string // --fleet
 	Pick    bool   // a command that needs the roster is about to run: ask on a terminal
 	Spare   bool   // the command runs on no roster: an unread registry doesn't stop it
+	Names   string // the agent or kind the command names, "" for none: where the fleet has none so called, no count line
+	Starts  string // the agent the command starts, for the count line; "" for none
+	Counts  bool   // the command's own first line names the fleet and counts it: no count line
 }
 
 // ResolveRoster is the skein.toml a command runs on, first match wins

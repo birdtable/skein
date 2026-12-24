@@ -202,10 +202,11 @@ type Config struct {
 	CloseLimit time.Duration
 	// EndLimit is how long the whole end has, spec.EngineEndLimit when zero.
 	// Past it Abandon ends the process, every goroutine's stack in Log
-	// first (endwhole.go).
+	// first (endwhole.go). It is told whether the end was asked for
+	// (spec.AskedStop).
 	EndLimit time.Duration
 	Log      io.Writer
-	Abandon  func()
+	Abandon  func(asked bool)
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -243,6 +244,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	defer end(nil) // after its stop is recorded, which reads the cause
 	left, told, over := &awaited{}, make(chan error, 1), make(chan struct{})
 	defer close(over) // once all that follows has ended
+	defer func() { err = left.failsAsAsked(ctx, err) }()
 	go left.limited(ctx, c, told, over)
 	fl := NewFleets(now)
 	fl.traces = c.Traces
@@ -255,11 +257,12 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	reached := make(chan struct{})
-	go leaveHeld(ctx, c, fl, closeDatabases, reached)
+	go leaveHeld(ctx, c, fl, closeDatabases, func(what string) bool { return left.cuts(nil, what) }, reached)
 	defer func() {
 		defer left.begins("the databases' close")()
 		close(reached) // endCloses has its own limit
-		err = errors.Join(err, endCloses(c, fl, closeDatabases))
+		ended := err
+		err = errors.Join(err, endCloses(c, fl, closeDatabases, func(what string) bool { return left.cuts(ended, what) }))
 	}()
 	if c.HandRows != nil {
 		c.HandRows(fl.Ledger)

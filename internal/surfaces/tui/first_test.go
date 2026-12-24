@@ -68,12 +68,12 @@ func TestTheFirstWorldMovesNobody(t *testing.T) {
 func TestTheWarningsAreReadAfterTheFleets(t *testing.T) {
 	t.Parallel()
 	var read []string
-	m, w := firstModel(t, func(file string) ([]string, string) {
+	m, w := firstModel(t, func(file string) SettingsRead {
 		read = append(read, file)
-		return []string{file + ": no such kind"}, ""
+		return SettingsRead{Warnings: []Warning{{Key: file + ": no such kind", At: file, Says: "no such kind"}}}
 	})
 	m.Update(worldMsg{world: w})
-	has(t, m.View(), "reading its settings warnings…")
+	has(t, m.View(), "acme.toml · reading its warnings…")
 	if len(read) != 0 {
 		t.Fatalf("the fleets waited for the warnings of %v", read)
 	}
@@ -86,7 +86,7 @@ func TestTheWarningsAreReadAfterTheFleets(t *testing.T) {
 	if !slices.Equal(read, []string{"acme.toml", "tidy.toml"}) || m.warning {
 		t.Errorf("read the warnings of %v, still reading %v", read, m.warning)
 	}
-	has(t, m.View(), "1 new warning", "acme.toml: no such kind")
+	has(t, m.View(), "acme.toml · 1 warning")
 	m.Update(worldMsg{world: w, counts: true})
-	has(t, m.View(), "1 new warning")
+	has(t, m.View(), "acme.toml · 1 warning")
 }

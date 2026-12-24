@@ -24,17 +24,23 @@ type traces struct {
 	log      []string
 	panics   string
 	panicErr error
+	stop     *spec.EngineStop
 }
 
 func (t traces) LogTail(int) ([]string, error) { return t.log, nil }
 func (traces) Restarting(time.Time) bool       { return false }
 
-func (traces) LastStop() (spec.EngineStop, bool, error) { return spec.EngineStop{}, false, nil }
-func (t traces) Panics() (string, error)                { return t.panics, t.panicErr }
+func (t traces) LastStop() (spec.EngineStop, bool, error) {
+	if t.stop == nil {
+		return spec.EngineStop{}, false, nil
+	}
+	return *t.stop, true, nil
+}
+func (t traces) Panics() (string, error) { return t.panics, t.panicErr }
 
 // Each way of stopping reads as its own line, from what the service manager
-// says of the unit; one
-// that answers, or has no unit, has nothing said.
+// says of the unit, or, of an end that is a restart's, from the Engine's own
+// record, since the manager reads it as any stop; one that answers, or has no unit, has nothing said.
 //
 // What it costs when this fails: a person reads that they stopped an Engine
 // that crashed or ran out of memory, and starts it into the same end.
@@ -47,6 +53,8 @@ func TestDown(t *testing.T) {
 		return svc{units: []string{"dev.skein.engine"}, jobs: map[string]spec.ServiceJob{"dev.skein.engine": {Installed: true, Phase: p, Reason: reason}}}
 	}
 	was := traces{at: at, log: []string{"stopped"}}
+	asked, restart := was, was
+	asked.stop, restart.stop = &spec.EngineStop{Reason: spec.EngineStopCommand}, &spec.EngineStop{Reason: spec.EngineStopCommand, Restart: true}
 	for name, c := range map[string]struct {
 		door   upDoor
 		svc    svc
@@ -54,6 +62,8 @@ func TestDown(t *testing.T) {
 		want   []string
 	}{
 		"stopped":          {down, job(spec.PhaseStopped, ""), was, []string{last, "how it stopped: stopped by you", "log: stopped"}},
+		"by a command":     {down, job(spec.PhaseStopped, ""), asked, []string{last, "how it stopped: stopped by you", "log: stopped"}},
+		"by a restart":     {down, job(spec.PhaseStopped, ""), restart, []string{last, "how it stopped: stopped by a restart, and not up again", "log: stopped"}},
 		"out of memory":    {down, job(spec.PhaseFailed, "oom-kill"), was, []string{last, "how it stopped: out of memory", "log: stopped"}},
 		"killed by jetsam": {down, job(spec.PhaseFailed, "OS_REASON_JETSAM"), was, []string{last, "how it stopped: out of memory", "log: stopped"}},
 		"crashed":          {down, job(spec.PhaseFailed, "exit-code"), was, []string{last, "how it stopped: crashed", "log: stopped"}},

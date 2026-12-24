@@ -27,11 +27,11 @@ var parityActions = []string{"plan", "apply", "start", "stop", "park", "release"
 var parityRows = map[string][]string{
 	"plan":    {"fleet", "start", "-n"},
 	"apply":   {"fleet", "start", "--apply"},
-	"start":   {"agent", "start", "builder", "--apply"},
-	"stop":    {"agent", "stop", "builder", "--apply"},
-	"park":    {"agent", "pause", "builder", "--apply"},
-	"release": {"agent", "send", "--held", "builder", "--apply"},
-	"send":    {"agent", "send", "builder", "a note", "--apply"},
+	"start":   {"agent", "start", "builder-1", "--apply"},
+	"stop":    {"agent", "stop", "builder-1", "--apply"},
+	"park":    {"agent", "pause", "builder-1", "--apply"},
+	"release": {"agent", "send", "--held", "builder-1", "--apply"},
+	"send":    {"agent", "send", "builder-1", "a note", "--apply"},
 	"phase":   {"phase", "paused"},
 	"job":     {"job", "heavy-test", "--", "true"},
 	"answer":  {"answer", "d-1", "yes"},
@@ -147,7 +147,7 @@ var (
 	parityNote = regexp.MustCompile(`\bsend-[0-9a-f]{8}\b`)
 	// parityCount is the count line a command opens on, whose figures wait on
 	// whether a round has put its reading yet: cmd's tests hold its words.
-	parityCount = regexp.MustCompile(`(?m)^tidy   .*\n(picked by .*\n)?\n`)
+	parityCount = regexp.MustCompile(`(?m)^tidy(?:   .*)?\n(picked by .*\n)?\n`)
 	parityHHMM  = regexp.MustCompile(`\b\d\d:\d\dZ\b`)
 	// a chained line's digest and hashes cover its time and machine, so
 	// they move with each run; its seq is the row's own, and a first line's

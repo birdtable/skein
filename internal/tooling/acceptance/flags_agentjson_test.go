@@ -47,7 +47,7 @@ func TestTheAgentsVerbsAnswerInJSON(t *testing.T) {
 func TestAnAppliedStartAsJSONSaysTheAgentStarted(t *testing.T) {
 	t.Parallel()
 	env, run, _ := startMachine(t)
-	r := run("agent", "start", "builder", "--apply", "--json")
+	r := run("agent", "start", "builder-1", "--apply", "--json")
 	var got struct {
 		Fleet  string `json:"fleet"`
 		Agents []struct {
@@ -64,10 +64,10 @@ func TestAnAppliedStartAsJSONSaysTheAgentStarted(t *testing.T) {
 		t.Fatalf("start --apply --json: exit %d, stdout is no one object: %v\n%s", r.Code, err, r.Out())
 	}
 	if r.Code != 0 || got.Fleet != "tidy" || got.Ending.Word != ending.Done || got.Ending.Code != 0 ||
-		len(got.Agents) != 1 || got.Agents[0].Name != "builder" || got.Agents[0].Result != "started" || got.Agents[0].Reason != nil {
-		t.Errorf("start --apply --json: exit %d, want builder started in tidy:\n%s", r.Code, r.Out())
+		len(got.Agents) != 1 || got.Agents[0].Name != "builder-1" || got.Agents[0].Result != "started" || got.Agents[0].Reason != nil {
+		t.Errorf("start --apply --json: exit %d, want builder-1 started in tidy:\n%s", r.Code, r.Out())
 	}
-	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
+	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
 		t.Errorf("no session was started:\n%s", c)
 	}
 }

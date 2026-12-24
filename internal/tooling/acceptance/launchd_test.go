@@ -99,7 +99,7 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 	if err := os.WriteFile(job, []byte(unit+"\n0\n"), 0o600); err != nil { // stopped again
 		t.Fatal(err)
 	}
-	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
+	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	before = since()
 	const session = `"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110"`
@@ -257,7 +257,7 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -267,7 +267,7 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	writeFile(t, mt, string(enginetest.Machine("cap = 0\n"))) // no room, so the start queues builder and the Engine below starts it
 	handedOver(t, env, run)
 	if c := calls(t, env); strings.Contains(c, "new-session") {
-		t.Fatalf("builder started with no room, so the Engine below has nothing to start:\n%s", c)
+		t.Fatalf("builder-1 started with no room, so the Engine below has nothing to start:\n%s", c)
 	}
 	listed := engineFleets(t, env)
 	stopEngine() // the plist's own Engine, below, owns the fleet again from the machine's database

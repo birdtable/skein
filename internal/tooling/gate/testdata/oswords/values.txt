@@ -1,0 +1,85 @@
+-- p/a.go | value-SystemWindows value-answer | the answer kept, then branched on
+package p
+
+func f(s shell.System) string {
+	windows := s == shell.SystemWindows
+	if windows {
+		return "a"
+	}
+	return "b"
+}
+-- p/a.go | value-ManagerSystemd value-answer value-answer | the answer in the package's variable, read and set again
+package p
+
+var here = m == spec.ManagerSystemd
+
+func f() bool { return here }
+
+func g() { here = false }
+-- p/a.go | value-ManagerLaunchd value-answer | the answer of a function of the package's
+package p
+
+func onMac(m spec.ServiceManager) bool { return m == spec.ManagerLaunchd }
+
+var path = pick(onMac(m))
+-- p/a.go | code-runtime.GOOS name-linux value-answer | the system's own name, in a longer condition
+package p
+
+import "runtime"
+
+func f(on bool) {
+	is := on && !(runtime.GOOS != "linux")
+	g(is)
+}
+-- p/a.go | code-separator value-answer | the separator's answer
+package p
+
+import "path/filepath"
+
+func f() bool {
+	back := filepath.Separator == '\\'
+	return back
+}
+-- p/a.go | env-HOME value-HomeVar | a library's constant that differs by system
+package p
+
+import "github.com/birdtable/go-files/appdirs"
+
+func f() bool { return appdirs.HomeVar == "HOME" }
+-- p/a.go | value-DevNull | the null file's name
+package p
+
+import "os"
+
+func f() bool { return "NUL" == os.DevNull }
+-- p/a.go | - | the constant used, not compared
+package p
+
+import "github.com/birdtable/go-files/appdirs"
+
+var env = map[string]string{appdirs.HomeVar: dir}
+-- p/a.go | - | whether a login service runs at all
+package p
+
+var here = m != spec.ManagerNone
+
+func f() bool { return here }
+-- p/a.go | value-SystemUnix | a field and a key of the answer's name
+package p
+
+func f(s shell.System) {
+	unix := s == shell.SystemUnix
+	g(v.unix, T{unix: true})
+}
+-- p/a.go | value-SystemUnix | another function's own name
+package p
+
+func f(s shell.System) { unix := s == shell.SystemUnix; _ = 1 }
+
+func g(unix bool) bool { return unix }
+-- internal/adapters/service/a.go | - | the adapter's own answer
+package service
+
+func linux(m spec.ServiceManager) bool { return m == spec.ManagerSystemd }
+
+var unit = linux(m)

@@ -35,7 +35,7 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil || onDemand == string(b) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -47,22 +47,22 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 	}
 	at := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
 	for i := range 10 {
-		enginetest.Hold(t, env, "tidy", "builder", spec.HeldNote{ID: fmt.Sprintf("send-bbbb%04d", i), At: at, From: "hub",
+		enginetest.Hold(t, env, "tidy", "builder-1", spec.HeldNote{ID: fmt.Sprintf("send-bbbb%04d", i), At: at, From: "hub",
 			Text: fmt.Sprintf("%d is yours", 70+i), Ticket: fmt.Sprintf("me/tidy#%d", 70+i), Seen: "open|v1"})
 	}
 	count := func() int {
 		b, _ := os.ReadFile(calls) // no call yet is 0
 		return strings.Count(string(b), "\n")
 	}
-	r := run("agent", "send", "builder", "one more", "--dry-run")
+	r := run("agent", "send", "builder-1", "one more", "--dry-run")
 	if r.Code != 0 && r.Code != ending.Code(ending.Refused) || strings.Contains(r.Out(), "would drop") {
 		t.Fatalf("send: exit %d:\n%s", r.Code, r.Out())
 	}
 	if n := count(); n != 1 {
 		b, _ := os.ReadFile(calls) // for the message
-		t.Fatalf("a send to a builder holding 10 notes made %d gh calls, want 1:\n%s", n, b)
+		t.Fatalf("a send to a builder-1 holding 10 notes made %d gh calls, want 1:\n%s", n, b)
 	}
-	run("agent", "send", "builder", "and another", "--dry-run")
+	run("agent", "send", "builder-1", "and another", "--dry-run")
 	if n := count(); n != 1 {
 		t.Errorf("a second send within 5 minutes made %d more gh calls, want 0", n-1)
 	}
@@ -92,14 +92,14 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), []byte("disk.available = \"900000G\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	posted(t, run("agent", "send", "builder", "the first", "--apply"))
+	posted(t, run("agent", "send", "builder-1", "the first", "--apply"))
 	const kept = "as the Engine read it"
 	each := time.NewTicker(200 * time.Millisecond)
 	defer each.Stop()
 	for end := time.Now().Add(30 * time.Second); ; <-each.C {
 		// the worker's round has queued the start, its one line, and kept a world since
 		if strings.Contains(enginetest.Ledger(t, env, "tidy"), `"action":"queued"`) {
-			if r := run("agent", "send", "builder", "the second", "--dry-run"); strings.Contains(r.Out(), kept) {
+			if r := run("agent", "send", "builder-1", "the second", "--dry-run"); strings.Contains(r.Out(), kept) {
 				break
 			}
 		}
@@ -111,7 +111,7 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 		t.Errorf("one posted send and dry runs after it left %d lines of a note left held, want the posted one's", n)
 	}
 	env["SKEIN_STATUS_TRACE"] = "1"
-	r := run("agent", "send", "builder", "the second", "--apply")
+	r := run("agent", "send", "builder-1", "the second", "--apply")
 	posted(t, r)
 	if !strings.Contains(r.Out(), kept) {
 		t.Errorf("a posted send with the world kept read it live:\n%s", r.Out())

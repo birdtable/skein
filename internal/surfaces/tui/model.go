@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
@@ -25,7 +26,8 @@ type Screen int
 // computer: the Engine, the accounts, the disk and the job slots, the Start
 // screen, which picks one of a fleet's agents to start, the new-fleet steps,
 // one start from ↵ to its end, with what holds it, the Engine's stop, one
-// fleet's agents as a tree, and one agent.
+// fleet's agents as a tree, one agent, every command, a fleet's settings and
+// its run log.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
@@ -36,6 +38,9 @@ const (
 	ScreenStop
 	ScreenAgents
 	ScreenAgent
+	ScreenCommands
+	ScreenSettings
+	ScreenRunLog
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -66,17 +71,29 @@ type Model struct {
 	pickNext        string              // the agent the start screen opens on, once read
 	warned          map[string][]string // each fleet's warnings a person has seen
 	warnSrc         WarnSource
-	warns           map[string]warnRead // each fleet's warnings, as last read
-	warning         bool                // a reading of the warnings is out
+	warns           map[string]SettingsRead // each fleet's warnings, as last read
+	warning         bool                    // a reading of the warnings is out
 	macSrc          MacSource
 	macRead         []MacRow            // the This computer screen, as last read
 	macSel          string              // the row of This computer selected, by name
 	macPage         string              // the row whose page is open, "" for the rows
 	macTop          int                 // how many lines of that page are scrolled past
-	macSub          string              // the page opened from that page, "" for none
+	macSub          string              // the pages opened from that page, one from another, "" for none
 	macSlow         map[string]slowRead // what each page read for itself, by its name
 	macPick         string              // what is chosen on that page, "" for its first
 	macOpening      int                 // counts the times This computer was opened
+	commands        []Command           // what skein does when typed, as Every command lists it
+	commandsTop     int                 // how many of its rows are scrolled past
+	soonSrc         SoonSource
+	soon            soonRead // who a start of the fleet on show brings up
+	setting         settingsView
+	workSrc         WorkSource
+	work            workRead  // what of its agents' work is not saved
+	standsDown      fleetStop // the last stop of a fleet
+	following       following // the fleet's start under way
+	logSrc          LogSource
+	runLog          runLogRead // the run log on show
+	readTop         int        // how many rows of it, or of the settings, are scrolled past
 	rosterSrc       RosterSource
 	roster          Roster      // the fleet of the Start and Agents screens, as read
 	agents          treeView    // what is selected and folded on the Agents screen
@@ -144,9 +161,11 @@ func (m *Model) Showing(w World) *Model {
 // person moves it, it opens on the oldest need, which the first world with its
 // counts says, else on this folder's fleet, the first listed.
 func (m *Model) see(w World) {
-	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
+	was, fresh := m.selKey(), !m.placed
+	on, _ := m.overKept()
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen, m.slow, m.engine.of = w, true, false, ""
+	m.oneReading()
 	m.keepWarnings()
 	m.dropRunning()
 	m.dropFailed()
@@ -159,15 +178,15 @@ func (m *Model) see(w World) {
 		m.sel = at
 	}
 	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
-	needs := w.needsOf(m.fleet)
-	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); fresh {
+	if at := m.overFind(on); fresh || m.engine.end != nil && !m.engine.end.moved {
 		m.act = 0
 	} else if at >= 0 {
-		m.act = m.topRow() + at
-	} else if action >= 0 {
-		m.act = m.topRow() + len(needs) + action
+		m.act = at
 	}
 	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
+	if p, ok := m.overKept(); ok && p.act.stops && !on.act.stops {
+		m.act = 0 // the row under the selection went: never onto the one that stops the fleet
+	}
 	if m.openHere {
 		m.openHere = false
 		for _, f := range w.Fleets {
@@ -180,7 +199,7 @@ func (m *Model) see(w World) {
 
 // Fleet is the fleet on show, "" on every other screen.
 func (m *Model) Fleet() string {
-	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent {
+	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting || m.screen == ScreenAgents || m.screen == ScreenAgent || m.reads() {
 		return m.fleet
 	}
 	return ""
@@ -190,59 +209,57 @@ func (m *Model) Fleet() string {
 // This computer and the new-fleet steps.
 func (m *Model) on() string {
 	switch m.screen {
-	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents, ScreenAgent:
+	case ScreenFleet, ScreenStart, ScreenStarting, ScreenAgents, ScreenAgent, ScreenSettings, ScreenRunLog:
 		return m.fleet
-	case ScreenMac, ScreenNewFleet, ScreenStop:
+	case ScreenMac, ScreenNewFleet, ScreenStop, ScreenCommands:
 		return ""
 	case ScreenFleets:
 	}
 	return fleetsTab
 }
 
-// tabs is the tab bar's tabs, with as many of the quiet fleets as have room
-// beside the others, and how many are folded away.
+// tabs is the tab bar's tabs and how many fleets are left out of it. Where they
+// don't fit, those that are neither first nor lit go too, the last one first.
 func (m *Model) tabs() ([]widgets.Tab, int) {
-	for quiet := len(m.world.Fleets); quiet > 0; quiet-- {
-		tabs, more := m.world.tabs(m.on(), quiet)
-		if widgets.TabsWidth(m.look, tabs, more) <= m.width {
-			return tabs, more
+	tabs, more := m.world.tabs(m.on())
+	for i := len(tabs) - 1; i > 1 && widgets.TabsWidth(m.look, tabs, more) > m.width; i-- {
+		if !tabs[i].On {
+			tabs, more = slices.Delete(tabs, i, i+1), more+1
 		}
 	}
-	return m.world.tabs(m.on(), 0)
+	return tabs, more
 }
 
-// tab moves to the tab by steps from the one lit, held at either end: the
-// first is Fleets, and a fleet's tab opens its overview. Past the last, where
-// fleets are folded to "+N more", it is Fleets, which lists them.
+// tab moves by steps from the fleet on show, held at either end: Fleets is
+// first, then every fleet in the order it lists them, on the tab bar or not.
 func (m *Model) tab(by int) {
-	tabs, more := m.tabs()
 	at := 0
-	for i, t := range tabs {
-		if t.On {
-			at = i
+	for i, f := range m.world.Fleets {
+		if f.Name == m.on() {
+			at = i + 1
 		}
 	}
-	folded := at+by >= len(tabs) && more > 0
-	at = min(max(at+by, 0), len(tabs)-1)
-	if at == 0 || folded {
+	at = min(max(at+by, 0), len(m.world.Fleets))
+	if at == 0 {
 		m.back()
 		return
 	}
-	m.openFleet(tabs[at].Name)
+	m.openFleet(m.world.Fleets[at-1].Name)
 }
 
 // openFleet is name's overview, on its first row: the Engine's
 // start while it is down, else its oldest need, else its first action.
 func (m *Model) openFleet(name string) {
 	m.sawRun()
+	m.dropStop()
 	m.screen, m.fleet, m.act, m.engine.told, m.openedRuns = ScreenFleet, name, 0, "", false
 }
 
 // actOnNeed puts the overview's selection on the need key names, where it
 // lists it: a fleet with two opens on the one a person chose.
 func (m *Model) actOnNeed(key string) {
-	if at := slices.IndexFunc(m.world.needsOf(m.fleet), func(n Need) bool { return n.key() == key }); at >= 0 {
-		m.act, m.placed = m.topRow()+at, true
+	if at := slices.IndexFunc(m.overPicks(), func(p overPick) bool { return p.kind == overNeed && p.key() == key }); at >= 0 {
+		m.act, m.placed = at, true
 	}
 }
 
@@ -251,7 +268,9 @@ func (m *Model) actOnNeed(key string) {
 // fleet's agents its overview.
 func (m *Model) back() {
 	if m.screen == ScreenMac && m.macSub != "" {
-		m.macPick, m.macSub, m.macTop = m.macSub, "", 0
+		subs := m.subs()
+		up := len(subs) - 1
+		m.macPick, m.macSub, m.macTop = subs[up], strings.Join(subs[:up], pageSep), 0
 		return
 	}
 	if m.screen == ScreenMac && m.macPage != "" {
@@ -261,7 +280,11 @@ func (m *Model) back() {
 		}
 		return
 	}
-	if m.screen == ScreenAgents {
+	if m.screen == ScreenSettings && m.setting.one != "" {
+		m.setting.one = ""
+		return
+	}
+	if m.screen == ScreenAgents || m.reads() {
 		m.screen = ScreenFleet
 		return
 	}
@@ -275,6 +298,7 @@ func (m *Model) back() {
 			m.sel, m.placed = i, true
 		}
 	}
+	m.dropStop()
 	m.screen, m.told, m.engine.told = ScreenFleets, true, ""
 }
 
@@ -319,6 +343,12 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.screen == ScreenMac {
 		return m.macScopes()
 	}
+	if m.screen == ScreenSettings && m.settingVerb() != "" {
+		return []keys.Scope{keys.Fleet, keys.Rows, keys.Move, keys.All}
+	}
+	if m.screen == ScreenCommands || m.reads() {
+		return []keys.Scope{keys.Fleet, keys.Rows, keys.All}
+	}
 	out := []keys.Scope{keys.Fleets, keys.All}
 	if len(m.world.Fleets) > 0 { // with none, Fleets is the one tab
 		out = append(out, keys.Tabs)
@@ -326,9 +356,7 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.maker != nil {
 		out = append(out, keys.Makes)
 	}
-	if len(m.world.Fleets) > 0 {
-		out = append(out, keys.Finds)
-	}
+	out = append(out, keys.Finds)
 	if len(m.picks()) > 0 {
 		out = append(out, keys.Move, keys.Rows)
 	}
@@ -338,7 +366,7 @@ func (m *Model) screenScopes() []keys.Scope {
 // fleetScopes is the keys a fleet's own screen takes.
 func (m *Model) fleetScopes() []keys.Scope {
 	out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
-	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" {
+	if _, ok := m.opens(); ok || m.canStartEngine() || m.needVerb() != "" || m.rowVerb() != "" {
 		out = append(out, keys.Move)
 	}
 	if m.acts() > 1 {

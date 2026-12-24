@@ -94,10 +94,10 @@ func link(to string) error {
 // its state folder: what env named before is not carried over.
 func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 	t.Helper()
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t)
-	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t)
-	if env["XDG_CONFIG_HOME"] == "" {
-		env["XDG_CONFIG_HOME"] = testkit.ShortDir(t)
+	env[clitest.VarState] = testkit.ShortDir(t)
+	env[clitest.VarRun] = testkit.ShortDir(t)
+	if env[clitest.VarConfig] == "" {
+		env[clitest.VarConfig] = testkit.ShortDir(t)
 	}
 	MachineOfItsOwn(t, env)
 	return Again(t, dir, env)
@@ -126,7 +126,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	})
 	if pid != 0 && bornErr == nil {
 		t.Cleanup(stop)
-		running.Store(at["XDG_STATE_HOME"], stop)
+		running.Store(at[clitest.VarState], stop)
 	}
 	if r.Code != 0 {
 		skipOrFail(t, r.Out()+Output(at))
@@ -276,8 +276,8 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 	if pid, err := answers(ctx, env); err != nil || pid != p.Pid() {
 		t.Fatalf("the Engine that answers is process %d (%v), want the service's, %d:\n%s", pid, err, p.Pid(), p.Out())
 	}
-	services.Store(env["XDG_STATE_HOME"], p)
-	running.Store(env["XDG_STATE_HOME"], func() {
+	services.Store(env[clitest.VarState], p)
+	running.Store(env[clitest.VarState], func() {
 		if r := p.Stop(); r.Code != 0 {
 			t.Errorf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
 		}
@@ -310,10 +310,10 @@ var running sync.Map //nolint:gochecknoglobals // one table per process, keyed b
 // Start gave the case, whose own stop then stops nothing.
 func Stop(t *testing.T, env map[string]string) {
 	t.Helper()
-	v, _ := running.Load(env["XDG_STATE_HOME"])
+	v, _ := running.Load(env[clitest.VarState])
 	stop, ok := v.(func())
 	if !ok {
-		t.Fatalf("no Engine was started on %s", env["XDG_STATE_HOME"])
+		t.Fatalf("no Engine was started on %s", env[clitest.VarState])
 	}
 	stop()
 }
@@ -338,13 +338,13 @@ var services sync.Map //nolint:gochecknoglobals // one table per process, keyed 
 // Engine was started there.
 func Output(env map[string]string) string {
 	var said strings.Builder
-	if v, ok := services.Load(env["XDG_STATE_HOME"]); ok {
+	if v, ok := services.Load(env[clitest.VarState]); ok {
 		if p, ok := v.(*clitest.Process); ok {
 			said.WriteString(p.Out())
 		}
 	}
 	for _, name := range []string{spec.EngineLogFile, spec.EnginePanicFile} {
-		b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", names.Engine, name)) //nolint:errcheck,gosec // a log not written says nothing; it is the test's own state folder
+		b, _ := os.ReadFile(filepath.Join(env[clitest.VarState], "skein", names.Engine, name)) //nolint:errcheck,gosec // a log not written says nothing; it is the test's own state folder
 		said.Write(b)
 	}
 	return said.String()
@@ -369,9 +369,9 @@ func Machine(body string) []byte {
 // test starts under env, where the file sets no floor of its own.
 func MachineOfItsOwn(t *testing.T, env map[string]string) {
 	t.Helper()
-	conf := env["XDG_CONFIG_HOME"]
+	conf := env[clitest.VarConfig]
 	if conf == "" {
-		t.Fatal("the test's environment names no XDG_CONFIG_HOME, where machine.toml is")
+		t.Fatal("the test's environment names no " + clitest.VarConfig + ", where machine.toml is")
 	}
 	file := filepath.Join(conf, "skein", "machine.toml")
 	was, err := os.ReadFile(file) //nolint:gosec // machine.toml in the test's own config folder
@@ -472,7 +472,7 @@ func client(env map[string]string) engineclient.Client {
 }
 
 // stateOf is skein's state folder on env's machine.
-func stateOf(env map[string]string) string { return filepath.Join(env["XDG_STATE_HOME"], "skein") }
+func stateOf(env map[string]string) string { return filepath.Join(env[clitest.VarState], "skein") }
 
 // quietFor is how long the machine's database must go unwritten before a
 // case may take it as settled: past the 10 s a skein process holds its
@@ -486,7 +486,7 @@ const quietFor = 11 * time.Second
 // fails t where the Engine is still writing after a minute.
 func Settled(t *testing.T, env map[string]string) {
 	t.Helper()
-	wal := filepath.Join(env["XDG_STATE_HOME"], "skein", "_machine", "machine.duckdb.wal")
+	wal := filepath.Join(env[clitest.VarState], "skein", "_machine", "machine.duckdb.wal")
 	mark := func() string {
 		info, err := os.Stat(wal)
 		if err != nil {

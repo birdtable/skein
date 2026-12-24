@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -76,5 +77,25 @@ func TestTheAppWritesFoldersAndPermissionsPlainly(t *testing.T) {
 	lines := modeLines(nil)
 	if got := lines[len(lines)-1].Text; !strings.HasPrefix(got, "Whether agents ask before they act. Set permission_mode") {
 		t.Errorf("Permissions ends on %q", got)
+	}
+}
+
+// Since when an agent is down or off is the Engine's row of it: one that runs
+// has none, nor has one whose row still says it runs.
+//
+// What it costs when this fails: the Start screen says an agent exited at the
+// time it started.
+func TestTheStartScreenReadsWhenAnAgentEnded(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 15, 10, 2, 0, 0, time.UTC)
+	ms := []tui.Member{{Name: "fell", Status: tui.StatusDown}, {Name: "off", Status: tui.StatusOff}, {Name: "runs", Status: tui.StatusRunning}, {Name: "late", Status: tui.StatusOff}, {Name: "none", Status: tui.StatusOff}}
+	endedAt(ms, []spec.AgentState{
+		{Agent: "fell", State: spec.AgentStopped, Since: at}, {Agent: "off", State: spec.AgentParked, Since: at.Add(time.Hour)},
+		{Agent: "runs", State: spec.AgentStopped, Since: at}, {Agent: "late", State: spec.AgentRunning, Since: at}, {Agent: "none", State: spec.AgentStopped},
+	})
+	for i, want := range []time.Time{at, at.Add(time.Hour), {}, {}, {}} {
+		if got := ms[i].Ended; (got == nil) != want.IsZero() || got != nil && !got.Equal(want) {
+			t.Errorf("%s ended %v, want %v", ms[i].Name, got, want)
+		}
 	}
 }

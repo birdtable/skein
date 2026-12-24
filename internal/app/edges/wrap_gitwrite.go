@@ -13,8 +13,8 @@ func GitWriteLink() Link {
 	return Link{
 		Adapter:   "git/write",
 		Direction: localExecAndFiles,
-		Protocol:  "process: git clone, git worktree add, git merge --ff-only, git worktree remove; a copy of the ignored files .worktreeinclude names",
-		R9:        "closed for a start: a clone or a worktree not made refuses it; a locked fast-forward waits for the next round; a worktree not removed is kept, named",
+		Protocol:  "process: git clone, git worktree add, git merge --ff-only, git worktree remove, git commit of a new fleet's own files; a copy of the ignored files .worktreeinclude names",
+		R9:        "closed for a start: a clone or a worktree not made refuses it; a locked fast-forward waits for the next round; a worktree not removed is kept, named; a commit not made is said, and the files stay as they are",
 	}
 }
 
@@ -91,4 +91,11 @@ func (w *gitWriteEdge) WorktreeRemove(ctx context.Context, main, dir string) err
 // Flipped is workspace.GitWrite's Flipped: a read, passed through.
 func (w *gitWriteEdge) Flipped(ctx context.Context, clone string) bool {
 	return w.g.Flipped(ctx, clone)
+}
+
+// Commit is workspace.GitWrite's Commit, recorded.
+func (w *gitWriteEdge) Commit(ctx context.Context, c workspace.FileCommit) error {
+	return w.act(ctx, "commit", c.Dir, func(ctx context.Context) (Sent, error) {
+		return Sent{}, w.g.Commit(ctx, c)
+	})
 }

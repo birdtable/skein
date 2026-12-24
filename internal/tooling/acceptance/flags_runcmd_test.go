@@ -51,7 +51,7 @@ func TestRunStartsAnInstanceOfAKindToldItsTask(t *testing.T) {
 func TestRunOfAnAgentsNameIsAUsageError(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
-	for _, kind := range []string{"builder", "ghost"} {
+	for _, kind := range []string{"builder-1", "ghost"} {
 		r := run("agent", "run", kind, "--apply")
 		if r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no kind called "+kind) {
 			t.Errorf("run %s: exit %d, want usage naming it:\n%s", kind, r.Code, r.Out())
@@ -72,7 +72,7 @@ func TestRunOfAnAgentsNameIsAUsageError(t *testing.T) {
 func TestRunWithNoRoomIsRefusedAtOnceOrExpires(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	started := strings.Count(calls(t, env), "new-session")

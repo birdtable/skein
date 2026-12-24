@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,12 +56,20 @@ type Plan struct {
 	// description.
 	Toml, What string
 	Body       []byte
-	// Agents is who it lists, Launcher what starts them, Cap how many run at
+	// Who is who it lists, by name where it is one, for the app; Agents is
+	// the command's words for them, Launcher what starts them, Cap how many run at
 	// once, and Repo the owner/name they work in.
-	Agents, Launcher, Repo string
-	Cap                    int
+	Who, Agents, Launcher, Repo string
+	Cap                         int
+	// Names are the agents it lists.
+	Names []string
 	// Runlog is the run log's path under Dir, with / on every system, Log what goes in it.
 	Runlog, Log string
+	// Kinds are the files put in kinds/, by name: a copied setup's.
+	Kinds map[string][]byte
+	// AsksTrust is whether a start leaves Claude's trust to a person, as a copied
+	// setup's trust_folders = false has it.
+	AsksTrust bool
 }
 
 // Kind is what a refused plan was refused for.
@@ -123,7 +133,7 @@ func Make(o Options) (Plan, error) {
 	} else if there {
 		return Plan{}, &Failure{Kind: FailExists, Path: toml}
 	}
-	body, lead := formation.Starter(project, o.Pin, repo), "1 agent (builder)"
+	body, lead := formation.Starter(project, o.Pin, repo), "1 agent (builder-1)"
 	switch {
 	case o.Team == 0 || o.Team == 1:
 	case o.Team < 0 || o.Team > formation.MaxTeam:
@@ -137,11 +147,24 @@ func Make(o Options) (Plan, error) {
 		// what the check refuses is the person's flags, the starter's only parts that vary
 		return Plan{}, &Failure{Kind: FailCheck, Cause: err}
 	}
+	who := "one agent, " + f.Agents[0].Name
+	if n := len(f.Agents); n > 1 {
+		who = fmt.Sprintf("%d agents, a lead, %s", n, TeamOf(n))
+	}
 	what := fmt.Sprintf("%s, launcher %s, cap %d", lead, f.Launcher, f.Cap)
 	return Plan{Dir: dir, Toml: toml, Body: body, What: what,
-		Agents: lead, Launcher: f.Launcher, Cap: f.Cap, Repo: repo,
-		Runlog: "docs/runs/" + now.Format("2006-01-02") + ".md",
+		Who: who, Agents: lead, Launcher: f.Launcher, Cap: f.Cap, Repo: repo, Names: namesOf(f),
+		Runlog: runsDir + now.Format("2006-01-02") + ".md",
 		Log:    "# Run log, " + now.Format("2 January 2006") + "\n\nEach agent writes a `NOW (<name>):` line here as it works.\n"}, nil
+}
+
+// namesOf are the agents f lists, by name.
+func namesOf(f *formation.Formation) []string {
+	out := make([]string, len(f.Agents))
+	for i, a := range f.Agents {
+		out[i] = a.Name
+	}
+	return out
 }
 
 // WriteFailure is a write of Apply that failed, with the file it was for.
@@ -157,6 +180,16 @@ func (e *WriteFailure) Error() string { return fmt.Sprintf("could not %s: %v", e
 func (p Plan) Apply() error {
 	if err := edit.Create(p.Toml, p.Body); err != nil {
 		return &WriteFailure{What: "write " + p.Toml, Cause: err}
+	}
+	if len(p.Kinds) > 0 {
+		if err := starterfile.MakeDir(filepath.Join(p.Dir, kindsDir)); err != nil {
+			return &WriteFailure{What: "make " + kindsDir, Cause: err}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(p.Kinds)) {
+		if err := starterfile.WriteNew(filepath.Join(p.Dir, kindsDir, name), p.Kinds[name]); err != nil {
+			return &WriteFailure{What: "write " + kindsDir + "/" + name, Cause: err}
+		}
 	}
 	if err := starterfile.MakeDir(filepath.Join(p.Dir, "docs", "runs")); err != nil {
 		return &WriteFailure{What: "make docs/runs", Cause: err}

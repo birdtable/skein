@@ -136,8 +136,8 @@ func fullAutoDialogs(t *testing.T) {
 	// Claude's home is the case's own across its runs, so the start's write can be read back
 	home := clitest.SignedIn(t, isolate.TempDir(t))
 	env["CLAUDE_CONFIG_DIR"] = home
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join(home, ".claude.json"))
 	if err != nil {
@@ -151,12 +151,12 @@ func fullAutoDialogs(t *testing.T) {
 	if err := json.Unmarshal(b, &global); err != nil {
 		t.Fatal(err)
 	}
-	folder, err := filepath.EvalSymlinks(filepath.Join(agents, "builder"))
+	folder, err := filepath.EvalSymlinks(filepath.Join(agents, "builder-1"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !global.Projects[folder].HasTrustDialogAccepted && !global.Projects[filepath.Join(agents, "builder")].HasTrustDialogAccepted {
-		t.Errorf("the start left builder's folder %s untrusted, so the trust dialog opens:\n%s", folder, b)
+	if !global.Projects[folder].HasTrustDialogAccepted && !global.Projects[filepath.Join(agents, "builder-1")].HasTrustDialogAccepted {
+		t.Errorf("the start left builder-1's folder %s untrusted, so the trust dialog opens:\n%s", folder, b)
 	}
 	t.Run("account", fullAutoAccountDialog)
 }

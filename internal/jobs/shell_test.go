@@ -84,12 +84,21 @@ func TestAStartupFilesFunctionRunsThroughTheShellAndItsAliasDoesNot(t *testing.T
 // line another way, or a relative name some folder's file answers to.
 func TestOnlyAFullPathToAnShLikeShellIsTaken(t *testing.T) {
 	t.Parallel()
-	for _, ok := range []string{"/bin/zsh", "/bin/bash", "/bin/sh", "/usr/local/bin/dash"} {
+	// full is path as a full path of this system's.
+	full := func(path string) string {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return abs
+	}
+	for _, path := range []string{"/bin/zsh", "/bin/bash", "/bin/sh", "/usr/local/bin/dash"} {
+		ok := full(path)
 		if got, err := Shell(ok); err != nil || got != ok {
 			t.Errorf("Shell(%q) = %q, %v; want it taken", ok, got, err)
 		}
 	}
-	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", "/usr/local/bin/fish": "like sh"} {
+	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", full("/usr/local/bin/fish"): "like sh"} {
 		if _, err := Shell(shell); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("Shell(%q) = %v; want a refusal saying %q", shell, err, why)
 		}

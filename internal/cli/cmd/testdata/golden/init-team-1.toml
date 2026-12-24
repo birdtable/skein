@@ -5,4 +5,4 @@ launcher = "tmux"
 cap      = 1
 
 [agents]
-builder = { kind = "builder", repo = "me/tidy" }
+builder-1 = { kind = "builder", repo = "me/tidy" }

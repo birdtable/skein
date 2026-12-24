@@ -63,11 +63,11 @@ func New(t *testing.T) *Journey {
 	tmux := standin.Place(t, t.TempDir(), "tmux")
 	fakes := t.TempDir()
 	j := &Journey{t: t, Dir: t.TempDir(), Env: map[string]string{
-		"XDG_CONFIG_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
+		clitest.VarConfig: t.TempDir(), clitest.VarData: t.TempDir(),
 		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
 		"SKEIN_TMUX":        tmux, "SKEIN_FAKE_TMUX_DIR": t.TempDir(),
 		// one for every part, as one person's shell has them
-		"HOME": t.TempDir(), "SKEIN_CLAUDE": standin.Place(t, fakes, "claude"), "SKEIN_SUPERSET": standin.Place(t, fakes, "superset"),
+		clitest.VarHome: t.TempDir(), "SKEIN_CLAUDE": standin.Place(t, fakes, "claude"), "SKEIN_SUPERSET": standin.Place(t, fakes, "superset"),
 		"SKEIN_CSWAP_DIR": filepath.Join(fakes, "no-switcher"),
 	}, now: time.Now, owner: t}
 	j.stop = enginetest.Start(t, j.Dir, j.Env)
@@ -75,10 +75,10 @@ func New(t *testing.T) *Journey {
 }
 
 // State is skein's state folder on the journey's machine.
-func (j *Journey) State() string { return filepath.Join(j.Env["XDG_STATE_HOME"], "skein") }
+func (j *Journey) State() string { return filepath.Join(j.Env[clitest.VarState], "skein") }
 
 // Data is skein's data folder on the journey's machine.
-func (j *Journey) Data() string { return filepath.Join(j.Env["XDG_DATA_HOME"], "skein") }
+func (j *Journey) Data() string { return filepath.Join(j.Env[clitest.VarData], "skein") }
 
 // T is the journey's test, for a Do step that needs one.
 func (j *Journey) T() *testing.T { return j.t }

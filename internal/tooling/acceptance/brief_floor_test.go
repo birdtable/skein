@@ -58,13 +58,13 @@ func TestBriefFloor(t *testing.T) {
 		return err == nil && engineWrites(rel)
 	}
 	before := snapshot(t, engines, roots...)
-	r := run("agent", "brief", "builder")
+	r := run("agent", "brief", "builder-1")
 	out := r.Stdout
 	if r.Code != 0 {
 		t.Fatalf("agent brief: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, want := range []*regexp.Regexp{
-		regexp.MustCompile(`tidy/builder's start context, by part`),
+		regexp.MustCompile(`tidy/builder-1's start context, by part`),
 		regexp.MustCompile(`part +before +after +cut by`),
 		regexp.MustCompile(`skein's brief +[0-9]+ +[0-9]+ +\[brief\] max_chars\n`),
 		regexp.MustCompile(`skein's skills +[0-9]+ +[0-9]+\n`),
@@ -90,7 +90,7 @@ func TestBriefFloor(t *testing.T) {
 			t.Errorf("agent brief wrote %s", p)
 		}
 	}
-	if r := run("agent", "brief", "builder", "--file", filepath.Join(dir, "elsewhere", "skein.toml")); r.Code == 0 {
+	if r := run("agent", "brief", "builder-1", "--file", filepath.Join(dir, "elsewhere", "skein.toml")); r.Code == 0 {
 		t.Errorf("--file naming no roster read the one beside it: exit 0:\n%s", r.Out())
 	}
 	if r := run("agent", "brief", "nobody"); r.Code != ending.Code(ending.Usage) {

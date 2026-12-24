@@ -1,0 +1,20 @@
+ :● skein  v0.5                                             ◐ Engine starting
+  Fleets  │  acme  +3
+╭─ Overview ─────────────────────────────────────────────────────────────────╮
+│                                                                            │
+│ Starting acme                                                              │
+│                                                                            │
+│   Engine     ✓ up in 0.9 s · start at login: off (the default)             │
+│   hub        ◐ resuming its conversation, 4 s                              │
+│   steward    ◐ starting, 2 s                                               │
+│   e2e        · waits for hub to reach its prompt                           │
+│                                                                            │
+│ You can quit: the starts carry on in the Engine.                           │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   ←→  fleet   q  quit                       $ skein fleet start

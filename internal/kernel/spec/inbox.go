@@ -34,6 +34,11 @@ type InboxNote struct {
 	Ticket string
 }
 
+// ContextNearWords follow an agent's name at the start of skein's note that
+// the agent is near its context limit: the watch writes them, and a delivery
+// puts a note that opens so before the others.
+const ContextNearWords = "near its context limit"
+
 // An Inbox is where notes wait for an agent.
 type Inbox interface {
 	// Post appends n to the agent's inbox under the state folder state, as an

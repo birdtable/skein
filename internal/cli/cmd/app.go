@@ -31,15 +31,16 @@ const engineAsk = 1500 * time.Millisecond
 
 // App runs skein's terminal app full screen until q, opened on the Fleets
 // screen with roster's fleet, the one this folder resolves to, selected.
+// commands is what Every command lists.
 // Off a terminal it refuses as a usage error.
-func App(roster string) int {
+func App(roster string, commands []tui.Command) int {
 	d, unread := FoldersOrUnread()
 	src := appSource{d: d, unread: unread, here: samePath(roster)}
 	defer src.close()
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
 	// nothing is read here: the frame is drawn first, whatever a read takes,
 	// and turns to this folder's fleet once the fleets are read
-	return ShowApp(tui.New(appLook()).Naming(thisBuild.Version).OpenHere().Reading(ctx, src.read).Warning(src.warnings).ReadingMac(src.mac).Picking(src.roster).Opening(appAgents{&src}).Looking(src.looks(agentEnv())).
+	return ShowApp(tui.New(appLook()).Naming(thisBuild.Version).OpenHere().Reading(ctx, src.read).Listing(commands).Warning(src.warnings).ReadingMac(src.mac).Picking(src.roster).Opening(appAgents{&src}).Looking(src.looks(agentEnv())).Planning(planner(runSelf, startsAtLogin)).Logging(src.runLog).Saving(src.work).
 		Making(makerFor(d, runSelf)).Acting(handFor(&src, agentEnv(), runSelf)))
 }
 
@@ -85,12 +86,14 @@ func runApp(m *tui.Model) int {
 // each fleet's counts through the view's reader, made on the first ask for
 // them and kept.
 type appSource struct {
-	d      paths.Dirs
-	unread string
-	here   func(string) bool
-	once   sync.Once
-	rd     *read.Reader
-	rdErr  error
+	d        paths.Dirs
+	unread   string
+	here     func(string) bool
+	once     sync.Once
+	rd       *read.Reader
+	rdErr    error
+	claude   string // Claude Code's version, once read
+	claudeMu sync.Mutex
 }
 
 func (s *appSource) read(ctx context.Context, counts bool) tui.World {
@@ -122,6 +125,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		if p.Formation != nil {
 			f.Names = p.Formation.AgentNames()
 			f.Agents = len(f.Names)
+			f.Log = len(p.Formation.RunLogs()) > 0
 		}
 		if p.Err != nil {
 			f.Why, f.Detail = rosterWhy(p.File, p.Err.Error()), p.Err.Error()
@@ -132,6 +136,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 	}
 	if counts {
 		s.count(ctx, &w)
+		w.Computer = s.computer(ctx, len(w.Fleets) == 0)
 	}
 	return w
 }
@@ -202,6 +207,9 @@ func howEnded(left spec.EngineTraces, now time.Time) (string, time.Time) {
 	at := stop.At.Local().Format("15:04")
 	if stop.At.Local().Format(time.DateOnly) != now.Local().Format(time.DateOnly) {
 		at = stop.At.Local().Format("2 Jan 15:04")
+	}
+	if stop.Restart {
+		return "A restart stopped it at " + at + ", and it has not come up again.", stop.At
 	}
 	var says string
 	switch stop.Reason {

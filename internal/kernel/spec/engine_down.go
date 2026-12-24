@@ -42,7 +42,11 @@ const EngineDayLogEnv = "SKEIN_ENGINE_DAY_LOG"
 // Build is the build that ran, "" from a release before it was kept.
 // Ending is the fleets whose workers a stop under way still waits for, and
 // Within how long the Engine gives a worker to end; both are empty in a run
-// that goes on or has ended.
+// that goes on or has ended. Cut is what an end that ran past its limit still
+// waited for as the process was ended without it, "" for an end in time. Error
+// is what an end that was asked for failed on, "" for one that did not.
+// Restart is whether it was stopped to be started again and no Engine has come
+// up since, which EngineRestartFile says and EngineStopFile does not hold.
 type EngineStop struct {
 	At     time.Time     `json:"at"`
 	Reason string        `json:"reason,omitempty"`
@@ -50,6 +54,17 @@ type EngineStop struct {
 	Build  string        `json:"build,omitempty"`
 	Ending []string      `json:"ending,omitempty"`
 	Within time.Duration `json:"within,omitempty"`
+	Cut    string        `json:"cut,omitempty"`
+	Error  string        `json:"error,omitempty"`
+
+	Restart bool `json:"-"`
+}
+
+// AskedStop is whether reason, a run's stop reason, is an end that was asked
+// for or was the Engine's own, after which its login unit leaves it stopped.
+// A run that failed, or whose program was replaced, is started again.
+func AskedStop(reason string) bool {
+	return reason == EngineStopCommand || reason == EngineStopSignal || reason == EngineStopRested
 }
 
 // EngineTraces reads what a skein-engine left in skein's state folder.
@@ -71,6 +86,7 @@ type EngineTraces interface { //nolint:iface // port: the engine's client implem
 // The ways a stopped unit's last run ended.
 const (
 	EndedByPerson    = "stopped by you"
+	EndedByRestart   = "stopped by a restart, and not up again"
 	EndedOutOfMemory = "out of memory"
 	EndedCrashed     = "crashed"
 )

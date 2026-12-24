@@ -69,9 +69,12 @@ func TestAnEndingEngineLeavesWhatDoesNotReturn(t *testing.T) {
 					}
 					return nil
 				},
-				Abandon: func() {
+				Abandon: func(asked bool) {
 					mu.Lock()
 					abandoned++
+					if !asked {
+						said = append(said, "not asked for")
+					}
 					mu.Unlock()
 					release() // the process would end here
 				},
@@ -102,8 +105,11 @@ func TestAnEndingEngineLeavesWhatDoesNotReturn(t *testing.T) {
 			if !strings.Contains(log.String(), "every goroutine's stack follows") || !strings.Contains(log.String(), "TestAnEndingEngineLeavesWhatDoesNotReturn") {
 				t.Errorf("no stack names the job that held it:\n%.400s", log.String())
 			}
-			if len(kept) != 1 || kept[0].Reason != spec.EngineStopSignal {
-				t.Errorf("how it ended is kept as %+v, want once, as a signal's", kept)
+			if len(kept) != 1 || kept[0].Reason != spec.EngineStopSignal || kept[0].Cut != tc.waits {
+				t.Errorf("how it ended is kept as %+v, want once, as a signal's, cut at %s", kept, tc.waits)
+			}
+			if slices.Contains(said, "not asked for") {
+				t.Error("the end a signal asked for was abandoned as one nobody asked for, and its login unit starts it again")
 			}
 		})
 	}
@@ -114,7 +120,7 @@ func TestAnEngineThatEndsInTimeIsNotAbandoned(t *testing.T) {
 	t.Parallel()
 	var log bytes.Buffer
 	abandoned := make(chan struct{}, 1)
-	_, stop := engine(t, Config{EndLimit: time.Minute, Log: &log, Abandon: func() { abandoned <- struct{}{} }})
+	_, stop := engine(t, Config{EndLimit: time.Minute, Log: &log, Abandon: func(bool) { abandoned <- struct{}{} }})
 	if err := stop(); err != nil {
 		t.Fatal(err)
 	}

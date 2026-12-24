@@ -16,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
@@ -29,16 +30,28 @@ type FleetMaker interface {
 	// Here is the fleet whose skein.toml is in Dir, and false where there is
 	// none or it can't be read.
 	Here() (name string, ok bool)
-	// Teams is a plain word for each team size, 1 first.
-	Teams() []string
-	// Check is the name a fleet in dir takes and dir as a person writes it, or
-	// why no fleet can live there: dir is a file, or not there.
-	Check(dir string) (name, shown string, err error)
-	// Plan is the lines Apply would write for a team of team in dir, reading
-	// only; an error is a reason it would write nothing.
-	Plan(dir string, team int) ([]string, error)
-	// Apply writes what Plan listed.
-	Apply(ctx context.Context, dir string, team int) error
+	// Setups are who a fleet may begin with, the smallest first.
+	Setups() []initfleet.Setup
+	// Check is the name the fleet asked for takes and its folder as a person
+	// writes it, or why it can't live there: a file, or not there.
+	Check(a initfleet.Ask) (name, shown string, err error)
+	// Repo is the git repo dir is in, and Tools what this computer has to run
+	// a fleet on, on one line. Both start programs, so no key waits for them.
+	Repo(ctx context.Context, dir string) initfleet.Repo
+	Tools(ctx context.Context) string
+	// Plan is what Apply would write for a, reading only; an error is a reason
+	// it would write nothing. It starts git, as Repo does.
+	Plan(ctx context.Context, a initfleet.Ask) ([]initfleet.Line, error)
+	// Apply writes what Plan listed, and says what is there now.
+	Apply(ctx context.Context, a initfleet.Ask) (initfleet.Made, error)
+	// Commit commits what Apply wrote, or is why it did not. Only a person's key
+	// on the last screen calls it.
+	Commit(ctx context.Context, d initfleet.Made) error
+	FleetFinder
+}
+
+// A FleetFinder adds a fleet that is there already.
+type FleetFinder interface {
 	// Found is the name of the fleet whose skein.toml is in dir and dir as a
 	// person writes it, or why it can't be added: there is none, it can't be
 	// read, or another fleet here has its name.
@@ -58,21 +71,48 @@ const (
 	stepWriting
 )
 
+// nfField is a field of the first screen.
+type nfField int
+
+const (
+	fieldFolder nfField = iota
+	fieldName
+)
+
+// The rows under the plan.
+const (
+	choiceSet = iota
+	choiceBack
+	choices // how many there are
+)
+
 // newFleet is the screens' state.
 type newFleet struct {
 	adds   bool // it adds the fleet a folder has, and makes none
 	step   nfStep
 	dir    string
+	name   string    // the name typed, "" for the folder's own
+	field  nfField   // the one e changes
+	repo   string    // the git repo dir is in, in words, "" while it is read
+	tools  string    // what this computer has to run a fleet on, "" while it is read
 	bad    string    // why no fleet can live in dir, "" where one can or it was not asked
 	at     madeFleet // the fleet dir would hold, once checked
-	typing bool      // the folder is being edited
+	typing bool      // the chosen field is being edited
 	cursor int       // where in draft the next letter goes, in letters
 	draft  string    // what is typed so far
-	team   int       // the chosen size minus one: the selected row of Who
-	plan   []string
+	setup  int       // the selected row of who is on it
+	copies bool      // the fleets to copy are on show, in place of who is on it
+	other  string    // the fleet to copy, once one is chosen
+	choice int       // the selected row under the plan: set it up, or back
+	plan   []initfleet.Line
 	no     string // why the plan would write nothing, "" where it would
 	done   bool   // the writing ended
 	failed string // why it did not finish, or ""
+
+	made             initfleet.Made // what the writing left
+	ready, committed bool           // its overview says it is ready, and that its files are committed
+	committing       bool           // its commit is under way
+	refused          string         // why it was not committed, or ""
 }
 
 // A madeFleet is a fleet the app wrote: its name, and its folder as a person
@@ -115,21 +155,88 @@ func (m *Model) Making(mk FleetMaker) *Model {
 }
 
 // appliedMsg is the writing ended.
-type appliedMsg struct{ err error }
+type appliedMsg struct {
+	made initfleet.Made // a new fleet's
+	err  error
+}
+
+// placedMsg is what a folder's repo is, in words, and toolsMsg what this
+// computer has. Each is a read that ended.
+type (
+	placedMsg struct{ dir, repo string }
+	toolsMsg  struct{ words string }
+)
+
+// plannedMsg is the plan for what was asked, worked out.
+type plannedMsg struct {
+	ask  initfleet.Ask
+	plan []initfleet.Line
+	err  error
+}
 
 // openNewFleet is the first new-fleet screen, on the folder the app was
-// opened in.
-func (m *Model) openNewFleet() {
-	if m.maker != nil {
-		m.nf, m.screen = newFleet{dir: m.maker.Dir()}, ScreenNewFleet
+// opened in, its name and refusal said at once and its repo and this computer's
+// programs once they are read.
+func (m *Model) openNewFleet() tea.Cmd {
+	if m.maker == nil {
+		return nil
+	}
+	m.nf, m.screen = newFleet{dir: m.maker.Dir()}, ScreenNewFleet
+	m.checkWhere()
+	mk, ctx := m.maker, m.makerContext()
+	return tea.Batch(m.readPlace(), func() tea.Msg { return toolsMsg{mk.Tools(ctx)} })
+}
+
+// makerContext is what the maker's reads and writes run under.
+func (m *Model) makerContext() context.Context {
+	if m.ctx == nil {
+		return context.Background() //nolint:forbidigo // a model with no reading has no caller's context to take
+	}
+	return m.ctx
+}
+
+// readPlace reads the repo the folder chosen is in.
+func (m *Model) readPlace() tea.Cmd {
+	m.nf.repo = ""
+	mk, dir, ctx := m.maker, m.nf.dir, m.makerContext()
+	return func() tea.Msg { return placedMsg{dir: dir, repo: mk.Repo(ctx, dir).Words()} }
+}
+
+// ask is the fleet as it is asked for so far.
+func (n *newFleet) ask() initfleet.Ask {
+	a := initfleet.Ask{Dir: n.dir, Name: n.name, Setup: n.setup}
+	if n.copies {
+		a.From = n.other
+	}
+	return a
+}
+
+// readNewFleet takes a read of the maker's that ended, dropped where what it was of has
+// changed since.
+func (m *Model) readNewFleet(msg tea.Msg) {
+	switch msg := msg.(type) {
+	case placedMsg:
+		if msg.dir == m.nf.dir {
+			m.nf.repo = msg.repo
+		}
+	case toolsMsg:
+		m.nf.tools = msg.words
+	case plannedMsg:
+		if msg.ask != m.nf.ask() || m.nf.step != stepWrites {
+			return
+		}
+		m.nf.plan = msg.plan
+		if msg.err != nil {
+			m.nf.no = msg.err.Error()
+		}
 	}
 }
 
 // openAddFleet is the first screen of adding a fleet that is there, on the
 // folder the app was opened in.
 func (m *Model) openAddFleet() {
-	if m.openNewFleet(); m.maker != nil {
-		m.nf.adds = true
+	if m.maker != nil {
+		m.nf, m.screen = newFleet{adds: true, dir: m.maker.Dir()}, ScreenNewFleet
 	}
 }
 
@@ -137,6 +244,9 @@ func (m *Model) openAddFleet() {
 func (n *newFleet) title() string {
 	if n.adds {
 		return "Add a fleet"
+	}
+	if n.step != stepWhere {
+		return "New fleet › " + n.at.name
 	}
 	return "New fleet"
 }
@@ -148,7 +258,7 @@ func (m *Model) newFleetScopes() []keys.Scope {
 		return []keys.Scope{keys.Edits}
 	case m.nf.step == stepWhere:
 		return []keys.Scope{keys.Folder, keys.Steps, keys.All}
-	case m.nf.step == stepWho:
+	case m.nf.step == stepWho, m.nf.step == stepWrites && !m.nf.adds, m.nf.offers():
 		return []keys.Scope{keys.Steps, keys.Rows, keys.All}
 	}
 	return []keys.Scope{keys.Steps, keys.All}
@@ -158,13 +268,29 @@ func (m *Model) newFleetScopes() []keys.Scope {
 // theirs.
 func (m *Model) newFleetKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	if m.nf.typing {
-		return nil, m.folderKey(a, msg)
+		return m.fieldKey(a, msg)
 	}
 	switch a {
 	case keys.Edit:
-		m.nf.typing, m.nf.draft, m.nf.cursor = true, m.nf.dir, utf8.RuneCountInString(m.nf.dir)
+		m.nf.draft = m.nf.dir
+		if m.nf.field == fieldName {
+			m.nf.draft = m.nf.shownName()
+		}
+		m.nf.typing, m.nf.cursor = true, utf8.RuneCountInString(m.nf.draft)
+	case keys.NextField:
+		if !m.nf.adds {
+			m.nf.field = fieldFolder + fieldName - m.nf.field
+		}
 	case keys.Down, keys.Up:
-		m.nf.team = keys.Selection{Row: m.nf.team}.Move(a, len(m.maker.Teams()), 1).Row
+		if m.nf.step == stepWrites || m.nf.step == stepWriting {
+			m.nf.choice = keys.Selection{Row: m.nf.choice}.Move(a, choices, 1).Row
+			break
+		}
+		if m.nf.copies {
+			m.moveOther(a)
+			break
+		}
+		m.nf.setup = keys.Selection{Row: m.nf.setup}.Move(a, len(m.maker.Setups()), 1).Row
 	case keys.Back:
 		m.stepBack()
 	case keys.Next:
@@ -175,16 +301,39 @@ func (m *Model) newFleetKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) 
 	return nil, true
 }
 
-// folderKey takes a key while the folder is edited: every letter is text.
-func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
+// shownName is the fleet's name as far as it is known: the one typed, or the
+// folder's.
+func (n *newFleet) shownName() string {
+	if n.name != "" {
+		return n.name
+	}
+	return n.at.name
+}
+
+// keepField keeps what was typed. A name emptied is the folder's own again, and
+// a folder emptied is not kept: the step says so.
+func (m *Model) keepField() tea.Cmd {
+	d := strings.TrimSpace(m.nf.draft)
+	if m.nf.field == fieldName {
+		m.nf.name, m.nf.typing = d, false
+		m.checkWhere()
+		return nil
+	}
+	if d = unquoted(d); d == "" {
+		return nil
+	}
+	m.nf.dir, m.nf.typing = d, false
+	if m.checkWhere(); m.nf.adds {
+		return nil
+	}
+	return m.readPlace()
+}
+
+// fieldKey takes a key while a field is edited: every letter is text.
+func (m *Model) fieldKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch a {
 	case keys.Open:
-		d := unquoted(strings.TrimSpace(m.nf.draft))
-		if d == "" {
-			return true // no folder to keep: the step says so
-		}
-		m.nf.dir, m.nf.typing = d, false
-		m.checkWhere()
+		return m.keepField(), true
 	case keys.CloseFind:
 		m.nf.typing = false
 	case keys.Backspace:
@@ -203,9 +352,9 @@ func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 	case keys.None:
 		m.typeFolder(msg.Text)
 	default:
-		return false
+		return nil, false
 	}
-	return true
+	return nil, true
 }
 
 // unquoted is path without the one pair of quotes round it, as a file manager
@@ -242,11 +391,13 @@ func (n *newFleet) set(before, after []rune) {
 // checkWhere is whether a fleet can live in the folder chosen, the reason kept
 // where none can.
 func (m *Model) checkWhere() bool {
-	check := m.maker.Check
+	var name, shown string
+	var err error
 	if m.nf.adds {
-		check = m.maker.Found
+		name, shown, err = m.maker.Found(m.nf.dir)
+	} else {
+		name, shown, err = m.maker.Check(m.nf.ask())
 	}
-	name, shown, err := check(m.nf.dir)
 	if _, listed := m.world.find(name); err == nil && m.nf.adds && listed {
 		err = errors.New("skein's list has " + name + " already")
 	}
@@ -258,13 +409,16 @@ func (m *Model) checkWhere() bool {
 }
 
 // stepBack is the step before, and Fleets from the first and from an ended
-// writing. One under way has no step back.
+// writing. One under way has no step back, nor has its commit.
 func (m *Model) stepBack() {
 	switch {
+	case m.nf.committing:
 	case m.nf.step == stepWhere, m.nf.step == stepWriting && m.nf.done:
 		m.back()
 	case m.nf.step == stepWrites && m.nf.adds:
 		m.nf.step = stepWhere
+	case m.nf.step == stepWho && m.nf.copies:
+		m.nf.copies = false
 	case m.nf.step != stepWriting:
 		m.nf.step--
 	}
@@ -283,42 +437,70 @@ func (m *Model) stepOn() tea.Cmd {
 			}
 		}
 	case stepWho:
-		plan, err := m.maker.Plan(m.nf.dir, m.nf.team+1)
-		m.nf.plan, m.nf.no, m.nf.step = plan, "", stepWrites
-		if err != nil {
-			m.nf.no = err.Error()
+		if m.maker.Setups()[m.nf.setup].Copy {
+			if !m.nf.copies {
+				m.nf.copies = true
+				return nil
+			}
+			at, others := m.otherAt()
+			if len(others) == 0 {
+				return nil
+			}
+			m.nf.other = others[at].Name
+		}
+		m.nf.plan, m.nf.no, m.nf.choice, m.nf.step = nil, "", choiceSet, stepWrites
+		mk, ask, ctx := m.maker, m.nf.ask(), m.makerContext()
+		return func() tea.Msg {
+			plan, err := mk.Plan(ctx, ask)
+			return plannedMsg{ask: ask, plan: plan, err: err}
 		}
 	case stepWrites:
-		if m.nf.no != "" {
-			return nil
-		}
-		m.nf.step = stepWriting
-		mk, dir, team, ctx := m.maker, m.nf.dir, m.nf.team+1, m.ctx
-		if ctx == nil {
-			ctx = context.Background() //nolint:forbidigo // a model with no reading has no caller's context to take
-		}
-		if m.nf.adds {
-			return func() tea.Msg { return appliedMsg{err: mk.Add(ctx, dir)} }
-		}
-		return func() tea.Msg { return appliedMsg{err: mk.Apply(ctx, dir, team)} }
+		return m.write()
 	case stepWriting:
-		if m.nf.done {
+		switch {
+		case m.nf.offers():
+			return m.commitOrLeave()
+		case m.nf.done && !m.nf.committing:
 			m.back()
 		}
 	}
 	return nil
 }
 
-// applied takes the end of the writing.
-func (m *Model) applied(err error) {
-	m.nf.done = true
-	if err != nil {
-		m.nf.failed = err.Error()
-		return
+// write begins what the third step lists, and is nil where that is back,
+// refused or not worked out yet.
+func (m *Model) write() tea.Cmd {
+	mk, ask, ctx := m.maker, m.nf.ask(), m.makerContext()
+	if m.nf.adds {
+		m.nf.step = stepWriting
+		return func() tea.Msg { return appliedMsg{err: mk.Add(ctx, ask.Dir)} }
+	}
+	if m.nf.choice == choiceBack {
+		m.stepBack()
+		return nil
+	}
+	if m.nf.no != "" || len(m.nf.plan) == 0 { // refused, or not worked out yet
+		return nil
+	}
+	m.nf.step, m.nf.choice = stepWriting, choiceCommit
+	return func() tea.Msg {
+		made, err := mk.Apply(ctx, ask)
+		return appliedMsg{made: made, err: err}
+	}
+}
+
+// applied takes the end of the writing, and has the fleets read again, so the
+// one written is listed when the person goes to it.
+func (m *Model) applied(msg appliedMsg) tea.Cmd {
+	m.nf.done, m.nf.made = true, msg.made
+	if msg.err != nil {
+		m.nf.failed = msg.err.Error()
+		return nil
 	}
 	// one found in this folder is set up now, and no longer said to wait for it
 	m.made = slices.DeleteFunc(m.made, func(f madeFleet) bool { return f.dir == "" && f.name == m.nf.at.name })
 	m.made = append(m.made, m.nf.at)
+	return m.readOnce()
 }
 
 // newFleetEdge is which step is on show, for the panel's top edge.
@@ -330,7 +512,7 @@ func (m *Model) newFleetEdge() string {
 			at--
 		}
 	}
-	return "step " + strconv.Itoa(at) + " of " + strconv.Itoa(of)
+	return strconv.Itoa(at) + " of " + strconv.Itoa(of)
 }
 
 // newFleetRows is the step on show.
@@ -341,6 +523,9 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 	}
 	switch m.nf.step {
 	case stepWhere:
+		if !m.nf.adds {
+			return m.whereRows()
+		}
 		if m.nf.typing {
 			before, after := m.nf.halves()
 			hint := "A folder that is there already."
@@ -354,34 +539,12 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 		}
 		return append(append(head("Where it lives"), m.wrap(m.nf.dir, false)...), m.wrap("Nothing is written until the last step.", true)...)
 	case stepWho:
-		rows := head("Who's on it")
-		for i, t := range m.maker.Teams() {
-			rows = append(rows, widgets.PanelRow{Text: strconv.Itoa(i+1) + "   " + t, Sel: i == m.nf.team})
-		}
-		return rows
+		return m.whoRows()
 	case stepWrites:
-		if m.nf.no != "" {
-			return append(head("What it writes"), m.wrap("Nothing: "+strings.TrimSuffix(m.nf.no, ".")+".", false)...)
-		}
-		rows := append(head("What it writes"), m.wrap("In "+m.nf.dir+":", true)...)
-		for _, l := range m.nf.plan {
-			rows = append(rows, m.wrap(l, false)...)
-		}
-		return rows
+		return m.writesRows()
 	case stepWriting:
 	}
-	switch {
-	case !m.nf.done:
-		return append(head("Writing"), widgets.PanelRow{Text: "writing…", Dim: true})
-	case m.nf.failed != "":
-		return append(head("Writing"), m.wrap("It did not finish: "+m.nf.failed, false)...)
-	}
-	rows := append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+", and this computer is set up for it.", false)...)
-	rows = append(rows, m.wrap("Put your repo's owner/name in its skein.toml, then run skein fleet start there to start its agents.", false)...)
-	// skein commits nothing: the person's repo is theirs to write
-	rows = append(rows, m.wrap("skein.toml and the run log in docs/runs aren't committed. To commit them, there:", false)...)
-	rows = append(rows, m.wrap(commitAdd, false)...)
-	return append(rows, m.wrap(commitSave, false)...)
+	return m.setupRows()
 }
 
 // addRows is a step of adding a fleet after its folder: what that does, and
@@ -412,13 +575,6 @@ func (m *Model) addRows() []widgets.PanelRow {
 	return rows
 }
 
-// The lines that commit what a new fleet wrote, two since not every shell joins
-// them.
-const (
-	commitAdd  = "git add skein.toml docs/runs"
-	commitSave = `git commit -m "Add a skein fleet"`
-)
-
 // sentence is a reason as a line of its own: a capital first, a full stop last.
 func sentence(s string) string {
 	s = strings.TrimSuffix(s, ".") + "."
@@ -435,14 +591,24 @@ func (m *Model) newFleetTyped() string {
 	switch {
 	case m.nf.dir != m.maker.Dir() || m.nf.typing || m.nf.bad != "" || m.nf.no != "" && m.nf.step == stepWrites:
 		return ""
-	case m.nf.step == stepWhere:
-		return initLine
-	case m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
+	case m.nf.copies: // no command copies a setup
+		return ""
+	case m.nf.adds && m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
 		return "skein fleet start"
 	case m.nf.adds: // in a folder with a skein.toml it sets that fleet up
 		return initLine
 	}
-	return initLine + " --agents " + strconv.Itoa(m.nf.team+1)
+	line := initLine
+	if m.nf.name != "" {
+		line += " --name " + m.nf.name
+	}
+	if s := m.maker.Setups(); m.nf.step != stepWhere && m.nf.setup < len(s) && s[m.nf.setup].Team > 1 {
+		line += " --agents " + strconv.Itoa(s[m.nf.setup].Team)
+	}
+	if m.nf.step == stepWrites {
+		line += " --dry-run" // it says the same and writes nothing, as this step
+	}
+	return line
 }
 
 // newFleetKeys is the key bar's keys for the step on show.
@@ -453,20 +619,35 @@ func (m *Model) newFleetKeys() []widgets.Key {
 		if m.nf.typing {
 			return []widgets.Key{{Cap: "↵", Words: "keep"}, {Cap: capEsc, Words: "leave as it was"}}
 		}
-		return []widgets.Key{{Cap: "↵", Words: "next"}, {Cap: "e", Words: "edit"}, esc}
+		edit, next := widgets.Key{Cap: "e", Words: "edit"}, widgets.Key{Cap: "↵", Words: "next"}
+		if m.nf.adds {
+			return []widgets.Key{next, edit, esc}
+		}
+		return []widgets.Key{{Cap: "tab", Words: "next field"}, edit, next, esc}
 	case stepWho:
 		return []widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "↵", Words: "next"}, esc}
 	case stepWrites:
-		if m.nf.no != "" {
-			return []widgets.Key{esc}
-		}
 		if m.nf.adds {
 			return []widgets.Key{{Cap: "↵", Words: "add it"}, esc}
 		}
-		return []widgets.Key{{Cap: "↵", Words: "write it"}, esc}
+		if m.nf.no != "" {
+			return []widgets.Key{esc}
+		}
+		does := "set up"
+		if m.nf.choice == choiceBack {
+			does = wordBack
+		}
+		return []widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "↵", Words: does}, esc}
 	case stepWriting:
 	}
-	if m.nf.done {
+	switch {
+	case m.nf.offers():
+		does := "commit"
+		if m.nf.choice == choiceLeave {
+			does = "leave it"
+		}
+		return []widgets.Key{{Cap: "↑↓", Words: wordMove, Least: true}, {Cap: "↵", Words: does}}
+	case m.nf.done && !m.nf.committing:
 		return []widgets.Key{{Cap: "↵", Words: wordFleets}}
 	}
 	return nil

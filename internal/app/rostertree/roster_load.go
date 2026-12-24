@@ -18,25 +18,33 @@ import (
 // [clones] and launcher from d's config folder. A file it cannot read is an
 // error naming the file and the line, never the defaults.
 func LoadRoster(d paths.Dirs, path string) (*domainroster.Formation, error) {
+	f, _, err := LoadRosterSource(d, path)
+	return f, err
+}
+
+// LoadRosterSource is LoadRoster with the bytes the roster was read from, for a
+// caller that writes a file of its own from them.
+func LoadRosterSource(d paths.Dirs, path string) (*domainroster.Formation, []byte, error) {
 	files, err := spec.WiredConfigFiles()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	b, err := files.Read(path, MaxFile)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, &NoRosterError{Path: path}
+		return nil, nil, &NoRosterError{Path: path}
 	}
 	if big := (*spec.TooBig)(nil); errors.As(err, &big) {
 		big.Path = filepath.Base(path) // named as the config tree names it
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	f, err := ParseRoster(path, b)
-	if err == nil {
-		takeMachine(f, d)
+	if err != nil {
+		return f, nil, err
 	}
-	return f, err
+	takeMachine(f, d)
+	return f, b, nil
 }
 
 // takeMachine puts machine.toml's [clones] and its launcher, from d's config

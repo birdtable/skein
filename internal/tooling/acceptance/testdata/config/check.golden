@@ -1,6 +1,6 @@
 exit 0
 --- stdout
-acme   Engine down · counts unread
+acme   Engine not started
 picked by --file · this folder has no fleet
 
 ok  4 agents, 2 teams, 4 kinds, depth 3

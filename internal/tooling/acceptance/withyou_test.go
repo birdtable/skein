@@ -35,7 +35,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil || onDemand == string(b) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -45,7 +45,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	client := engineclient.AtSocket(stateOf(env))
 	turn := func(ago time.Duration, head string) {
 		t.Helper()
-		e := event.Event{TS: time.Now().Add(-ago), Project: "tidy", Agent: "builder", Kind: event.TurnStart, Src: "hook",
+		e := event.Event{TS: time.Now().Add(-ago), Project: "tidy", Agent: "builder-1", Kind: event.TurnStart, Src: "hook",
 			Data: map[string]any{"head": head}}
 		e.V, e.ID = event.Version, event.NewID(e.TS)
 		if err := client.PutEvent(ctx, e, nil); err != nil {
@@ -53,7 +53,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 		}
 	}
 	held := func() string {
-		return enginetest.Inbox(t, env, "tidy", "builder")
+		return enginetest.Inbox(t, env, "tidy", "builder-1")
 	}
 	if r := run("agent", "add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
@@ -70,17 +70,17 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	} {
 		turn(time.Duration(5-i)*time.Minute, head)
 	}
-	if r := run("agent", "send", "builder", "62 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") || strings.Contains(held(), `"hold"`) {
+	if r := run("agent", "send", "builder-1", "62 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") || strings.Contains(held(), `"hold"`) {
 		t.Fatalf("a turn held the note: exit %d:\n%s\n%s", r.Code, r.Out(), held())
 	}
 
 	// the operator's /skein:focus, typed 5m ago
 	turn(5*time.Minute, "/skein:focus")
-	r := run("agent", "send", "builder", "63 is yours", "--apply")
-	if r.Code != 0 || !strings.Contains(r.Out(), "held: builder is with you since") || !strings.Contains(held(), `"hold":"30m0s"`) {
+	r := run("agent", "send", "builder-1", "63 is yours", "--apply")
+	if r.Code != 0 || !strings.Contains(r.Out(), "held: builder-1 is with you since") || !strings.Contains(held(), `"hold":"30m0s"`) {
 		t.Fatalf("a note while the operator is focused on it: exit %d:\n%s\n%s", r.Code, r.Out(), held())
 	}
-	r = run("agent", "pause", "builder", "--apply")
+	r = run("agent", "pause", "builder-1", "--apply")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "with you since") || !strings.Contains(r.Out(), "until") {
 		t.Errorf("a park by an agent: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -91,17 +91,17 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 
 	// a person's own park or note is theirs
 	delete(env, "SKEIN_AGENT")
-	if r := run("agent", "pause", "builder", "--apply"); r.Code == ending.Code(ending.Refused) && strings.Contains(r.Out(), "with you") {
+	if r := run("agent", "pause", "builder-1", "--apply"); r.Code == ending.Code(ending.Refused) && strings.Contains(r.Out(), "with you") {
 		t.Errorf("a person's own park was held:\n%s", r.Out())
 	}
-	if r := run("agent", "send", "builder", "64 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
+	if r := run("agent", "send", "builder-1", "64 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
 		t.Errorf("a person's own note was held: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	// /skein:unfocus ends it: an agent's note goes through again
 	env["SKEIN_AGENT"] = "scout"
 	turn(time.Minute, "/skein:unfocus")
-	if r := run("agent", "send", "builder", "65 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
+	if r := run("agent", "send", "builder-1", "65 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
 		t.Errorf("a note after /skein:unfocus: exit %d:\n%s", r.Code, r.Out())
 	}
 }

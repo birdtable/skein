@@ -1,24 +1,24 @@
  :● skein  v0.5.0
- [Fleets] ╎  acme   shop   tidy   docs
-╭─ Fleets ──────────────────────────────────────────────────────── 10 running ─╮
-│   A fleet is all the coding agents one skein.toml lists.                     │
+ [Fleets] │  acme   shop  +2
+╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
+│ A fleet is the team of Claude Code agents one skein.toml names.              │
 │                                                                              │
-│ Needs you                                                                    │
-│   Nothing needs you.                                                         │
+│ Needs you, every fleet                                                       │
+│ Nothing needs you.                                                           │
 │                                                                              │
-│ All fleets                                                                   │
-│▌› acme   28 agents    6 running   ← this folder                              │
-│   shop   12 agents    4 running                                              │
-│   tidy   3 agents     nothing running                                        │
-│   docs   1 agent      nothing running                                        │
+│ Fleets                                                                       │
+│▌› acme         28 agents    6 running   ← this folder                        │
+│   shop         12 agents    4 running                                        │
+│   tidy         3 agents     nothing running                                  │
+│   docs         1 agent      nothing running                                  │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│ Something else                                                               │
+│   This computer …   Engine up                                                │
 │                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰──────────────────────────────────────────── $ skein fleet show --fleet acme ─╯
-  ←→  fleet   ↵  open   /  find   m  this computer   q  quit   ?  help
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  open   /  find   q  quit                          $ skein fleet

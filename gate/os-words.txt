@@ -17,9 +17,15 @@
 #          id   no hit: a new test file may be listed with that id's hits, until the row goes
 #          home, slash   a test's own faults: a folder's variable set without its twin, which the other
 #                     system reads, and a path compared with one written with /
+#          given, built   a test's own way to start the Engine: a variable it gives a value of its own,
+#                     and a program it builds
+#          against, answer   a library's constant that differs by system, held against a fixed one; and
+#                     each reading of a name that holds the answer to such a comparison
 #          output     a program a Taskfile, or a script a task runs, builds under a name with no .exe
 #   home   the packages a value belongs to, where naming it is no hit; - for none
 #   instead  the call that answers it, printed when a file is refused
+# A file that carries a system's own code (osCode in internal/tooling/gate/osexempt.go names the ids)
+# has a row in gate/exemptions.yaml too.
 # A hit is a row of gate/os-list.txt or it is red. This table grows; that list only falls. A match
 # that comes to read more takes a new name, so what it newly finds is a new word's.
 path-etc | path | /etc | rooted | - | Unix's settings, macOS's in part, none on Windows | go-files appdirs.System for a machine-wide folder; go-proc service for the login service's state
@@ -110,13 +116,16 @@ name-systemd | system | systemd | first-any | - | Linux's login service, by name
 name-target | system | ^(linux|darwin|windows|freebsd)[/_-](amd64|arm64) | text | - | a system and its processor | a release's file names only
 value-ManagerLaunchd | value | ManagerLaunchd | name | internal/adapters/service,internal/kernel/spec | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
 value-ManagerSystemd | value | ManagerSystemd | name | internal/adapters/service,internal/kernel/spec | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
-value-launchdHere | value | launchdHere | name | - | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
-value-systemdHere | value | systemdHere | name | - | the login service's kind, which is the system under another name | an answer of internal/adapters/service's own: what the service can do
 value-SystemWindows | value | SystemWindows | name | - | whose paths a line holds, which is the system under another name | a call of go-shell's for this system
 value-SystemUnix | value | SystemUnix | name | - | whose paths a line holds, which is the system under another name | a call of go-shell's for this system
+value-HomeVar | value | github.com/birdtable/go-files/appdirs.HomeVar | against | - | which system this is, asked by the name of its home variable | the capability asked for, from the library that has it
+value-DevNull | value | os.DevNull | against | - | which system this is, asked by the name of its null file | the capability asked for, from the library that has it
+value-answer | value | which system | answer | internal/adapters/service,internal/kernel/spec | a name that holds which system this is, and so the system under another name | the capability asked for, from the library or the adapter that has it, held under that capability's name
 import-syscall | code | syscall | import | - | one system's calls | go-proc, go-files, go-socket
 import-signal | code | os/signal | import | - | a system's signals | go-proc proc.StopContext
 import-sys | code | golang.org/x/sys | import | - | one system's calls | go-proc, go-files, go-socket
+import-gopsutil | code | github.com/shirou/gopsutil | import | - | one system's calls, for each it knows | go-proc kernel, load and memory
+code-sysctl | code | sysctlbyname | name | - | the kernel's values on macOS, asked through C | go-proc kernel, load and memory
 code-runtime.GOOS | code | runtime.GOOS | selector | - | the system's name | the capability asked for, from the library that has it, never the system's name
 code-runtime.GOARCH | code | runtime.GOARCH | selector | - | the processor's name | the capability asked for, from the library that has it, never the system's name
 code-filepath.VolumeName | code | path/filepath.VolumeName | selector | - | Windows's drives | filepath.IsAbs and filepath.Rel
@@ -130,6 +139,11 @@ test-XDG-data | code | XDG_DATA_HOME LOCALAPPDATA | home | - | a folder of skein
 test-XDG-cache | code | XDG_CACHE_HOME LOCALAPPDATA | home | - | a folder of skein's on Unix alone, so on Windows the test reads another | clitest's environment for a run of skein; in this process the folder dirs.ReadHere gives, which is the tests' own
 build-exe | program | go build -o | output | - | a program with no .exe, which Windows does not start | {{exeExt}} at the end of its name, or a folder ending in / for go to name it in
 new-test-XDG | waits | env-XDG | id | - | a test gives a child its folders by hand, as nothing shared gives it a short runtime folder yet | go-testkit's child environment with a short runtime folder of the test's own, once it has one: then this row goes
+test-run-folder | code | XDG_RUNTIME_DIR | given | internal/tooling/clitest,internal/tooling/acceptance/enginetest,internal/adapters/dirs | a test gives an Engine its runtime folder by hand, and a long one holds no socket on Linux and macOS | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-engine-program | code | github.com/birdtable/skein/internal/tooling/clitest.StartOther | selector | internal/tooling/clitest,internal/tooling/acceptance/enginetest | a test starts the Engine by itself, so on Linux and macOS its socket may have a path too long to listen at | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-engine-here | code | github.com/birdtable/skein/internal/engine/host/process.Run | selector | cmd/skein-engine | a test starts the Engine by itself, so on Linux and macOS its socket may have a path too long to listen at | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-engine-built | code | cmd/skein-engine | built | internal/tooling/clitest,internal/tooling/acceptance/enginetest | a test starts the Engine by itself, so on Linux and macOS its socket may have a path too long to listen at | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-skein-built | code | cmd/skein | built | internal/tooling/clitest,internal/tooling/acceptance/enginetest | a test builds skein a second time and runs it with no runtime folder given, where fleet init starts an Engine | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
 test-slash | code | / | slash | - | a path as Unix writes it, which is never the same on Windows | filepath.FromSlash of the one written, or filepath.ToSlash of the other
 file-system | code | .*_(aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix|other)(_[a-z0-9]+)?(_test)?\.go | file | - | a file for one system | the platform library that holds what differs
 build-system | code | aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix | build | - | a file built on some systems | the platform library that holds what differs

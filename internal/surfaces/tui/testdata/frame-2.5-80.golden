@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets
+╭─ New fleet › acme ────────────────────────────────────────────────── 4 of 4 ─╮
+│ Setting up acme                                                              │
+│                                                                              │
+│   ✓ skein.toml            builder-1                                          │
+│   ✓ run log               docs/runs/                                         │
+│   ✓ this computer         skein's plugin for Claude · the Engine             │
+│   · 1 agent's folder      made and trusted when it starts                    │
+│   ! skein.toml and docs/runs/   not committed yet                            │
+│                                                                              │
+│▌› Commit it on main             one commit, nothing pushed                   │
+│   Leave it to me                                                             │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓  move   ↵  commit                                       $ skein fleet init

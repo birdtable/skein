@@ -68,7 +68,7 @@ import (
 const back = '\\'
 
 var v = os.PathSeparator == back
--- p/a.go | code-separator | given to a parameter
+-- p/a.go | code-separator value-answer | given to a parameter, and the answer read
 package p
 
 import (

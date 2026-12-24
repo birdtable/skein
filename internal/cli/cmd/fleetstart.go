@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -88,13 +90,13 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	keep := stepsFor(p, o.Name)
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
 	if con.DryRun() {
-		toldPlan(keep)
+		toldPlan(saidPlan(fl, keep))
 	}
 	switch {
 	case a.Do == plan.Leave:
 		toldLeft(o.Name, a.Reason)
 		if state, runs := strings.CutPrefix(a.Reason, runningMark); runs {
-			con.Info("%s   already running, %s.  talk to it: %s", o.Name, state, con.Action(names.Tool+" "+names.Open+" "+o.Name))
+			con.Info("%s   already running, %s.  talk to it: %s", o.Name, stateFor(fl, o.Name, state), con.Action(names.Tool+" "+names.Open+" "+o.Name))
 			tellEnding(ctx, ui.Done(o.Name+" is already running, "+state)) // a round of the Engine's started it since the caller's plan
 			return own.after(ctx, fl, o.Name, 0)
 		}
@@ -130,14 +132,14 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 		return ending.As(ending.KindOf(a.Code), closed(ctx, ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room)).Because(reasons.CauseQueued)))
 	}
 	idle := idleRoom(fl, a)
-	is, when := a.QueuedAt(), "It starts by itself"
+	is, says, when := a.QueuedAt(), "queued", "It starts by itself"
 	if con.DryRun() { // which queued nothing
-		is, when = "would be queued", "It would start by itself"
+		is, says, when = "would be queued", "would be queued", "It would start by itself"
 	}
 	if frees(a.Guard) {
 		when += " when room frees"
 	}
-	con.Info("%s   %s: %s%s%s%s. %s.", a.Agent, is, a.Reason, a.Asked(), lost, room, when)
+	sayUnder(a.Agent, says+": "+limitWords(fl, a)+a.Asked()+lost+room+". "+when+".")
 	if len(idle) > 0 {
 		con.Log("")
 	}
@@ -153,6 +155,58 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 	}
 	tellEnding(ctx, ui.StoppedAt(fmt.Sprintf("%s: %s is %s: %s", startedWords(0, 1), a.Agent, is, a.Reason), when).Because(reasons.CauseQueued))
 	return because(reasons.CauseQueued, 0)
+}
+
+// saidPlan is p with each start a guard holds told in limitWords, so --json
+// gives the reason the text does.
+func saidPlan(fl *crew, p plan.Plan) plan.Plan {
+	p.Actions = slices.Clone(p.Actions)
+	for i, a := range p.Actions {
+		if a.Do == plan.Queued || a.Do == plan.Wait {
+			p.Actions[i].Reason = limitWords(fl, a)
+		}
+	}
+	return p
+}
+
+// limitWords is why a waits, as a person reads it: the counted limit it meets,
+// whose it is and its count, and any other hold in the guard's own words.
+func limitWords(fl *crew, a plan.Action) string {
+	who := plan.Named(fl.Agents, a.Agent)
+	of := map[string]string{guard.NameCap: fl.Roster.Project, guard.NameShare: who.Team, guard.NameKind: who.Kind, guard.NameMachine: ""}
+	whose, counted := of[a.Guard]
+	if !counted {
+		return a.Reason
+	}
+	for _, v := range a.Verdicts {
+		if v.Guard == a.Guard && v.Refused && v.Level != nil {
+			return words.FullLimit{Guard: a.Guard, Of: whose, Used: v.Level.Used, Max: v.Level.Max, Kept: v.Level.Kept}.String()
+		}
+	}
+	return a.Reason
+}
+
+// stateFor is state, with how long name has been in it where it is idle or
+// working and that was read: the plan's world holds an idle one's, and the
+// reading the count line took a working one's.
+func stateFor(fl *crew, name, state string) string {
+	at := time.Time{}
+	switch state {
+	case string(contract.Idle):
+		at = fl.World.Observed[name].IdleSince
+	case string(contract.Working):
+		at = countedWorking(fl.Dirs, fl.Roster.Project, name)
+	}
+	if at.IsZero() {
+		return state
+	}
+	return state + " " + agoWords(fl.Now().Sub(at))
+}
+
+// sayUnder says text beside name, its next lines under its first.
+func sayUnder(name, text string) {
+	width := len(name) + 3
+	con.Info("%s%s", con.Column(name, width), con.Wrap(width+2, text)) // 2 is Info's own indent
 }
 
 // logQueued writes a's queued line to the run log, and returns what its
@@ -184,7 +238,7 @@ func frees(name string) bool {
 type idleAgent struct{ name, says string }
 
 // idleRoom is the idle agents of fl whose pause makes room for a's start, the
-// longest idle first: any at the cap or the machine's limits, its team's at a
+// one idle the shortest first, as the page lists them: any at the cap or the machine's limits, its team's at a
 // share and its kind's at a kind's max; never its own lead, which it waits
 // for. None where its guard frees nothing.
 func idleRoom(fl *crew, a plan.Action) []idleAgent {
@@ -201,15 +255,7 @@ func idleRoom(fl *crew, a plan.Action) []idleAgent {
 		found = append(found, x)
 	}
 	since := func(x plan.Agent) time.Time { return fl.World.Observed[x.Name].IdleSince }
-	slices.SortStableFunc(found, func(x, y plan.Agent) int {
-		switch { // one whose time is unread goes last
-		case since(x).IsZero() && !since(y).IsZero():
-			return 1
-		case since(y).IsZero() && !since(x).IsZero():
-			return -1
-		}
-		return since(x).Compare(since(y))
-	})
+	slices.SortStableFunc(found, func(x, y plan.Agent) int { return shortestIdle(since(x), since(y)) })
 	out := make([]idleAgent, 0, len(found))
 	for _, x := range found {
 		says := "idle, since when is unread"
@@ -219,6 +265,16 @@ func idleRoom(fl *crew, a plan.Action) []idleAgent {
 		out = append(out, idleAgent{x.Name, says})
 	}
 	return out
+}
+
+// shortestIdle orders two agents idle since a and b as the page lists them, the
+// shortest idle first, and one whose time is unread, zero, last. What skein
+// parks by itself is the longest idle (internal/plan).
+func shortestIdle(a, b time.Time) int {
+	if a.IsZero() != b.IsZero() {
+		return a.Compare(b) * -1
+	}
+	return b.Compare(a)
 }
 
 // makeRoom is what a queued start adds to its line: the agents the

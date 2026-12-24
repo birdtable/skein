@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ This computer › Engine ──────────────────────────────────── up since 12:11 ─╮
+│                                                                              │
+│ The Engine keeps 6 running agents. Stopping it now would refuse their tool   │
+│ calls, so Stop alone isn't offered while they run.                           │
+│                                                                              │
+│▌› Keep it running                                                            │
+│   Stop the Engine and its 6 agents …                                         │
+│                                                                              │
+│ The second row pauses each agent at its prompt, then stops the Engine. You   │
+│ type the count to confirm.                                                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  open   q  quit    $ skein engine stop --pause-first

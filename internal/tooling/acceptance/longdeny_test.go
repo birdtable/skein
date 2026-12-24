@@ -43,12 +43,12 @@ func TestAnAgentWithALongDenyListStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !startedOrRuns(r, "builder") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("a start with %d deny entries: exit %d:\n%s", entries, r.Code, r.Out())
 	}
 	held := func(body []byte) int { return bytes.Count(body, []byte("Bash(acme deploy --environment production-")) }
-	if c := enginetest.StartedConfig(t, env, "tidy", "builder"); held(c.Body) < entries {
-		t.Errorf("the config builder started with holds %d of %d deny entries", held(c.Body), entries)
+	if c := enginetest.StartedConfig(t, env, "tidy", "builder-1"); held(c.Body) < entries {
+		t.Errorf("the config builder-1 started with holds %d of %d deny entries", held(c.Body), entries)
 	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -57,7 +57,7 @@ func TestAnAgentWithALongDenyListStarts(t *testing.T) {
 	for got := 0; got < entries; {
 		g, err := client.LastGiven(ctx, "tidy")
 		for _, c := range g.Config {
-			if c.Agent == "builder" {
+			if c.Agent == "builder-1" {
 				got = held(c.Effective)
 			}
 		}
@@ -66,7 +66,7 @@ func TestAnAgentWithALongDenyListStarts(t *testing.T) {
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("the round's copy of builder's config holds %d of %d deny entries (%v): the Engine said:\n%s", got, entries, err, enginetest.Output(env))
+			t.Fatalf("the round's copy of builder-1's config holds %d of %d deny entries (%v): the Engine said:\n%s", got, entries, err, enginetest.Output(env))
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -74,7 +74,7 @@ func TestAnAgentWithALongDenyListStarts(t *testing.T) {
 	if r := run("engine"); r.Code != 0 || strings.Contains(r.Out(), "too large") {
 		t.Errorf("skein engine: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "--plain"); r.Code != 0 || !strings.Contains(r.Out(), "builder") || strings.Contains(r.Out(), "too large") {
-		t.Errorf("skein agent --plain: exit %d, want builder listed:\n%s", r.Code, r.Out())
+	if r := run("agent", "--plain"); r.Code != 0 || !strings.Contains(r.Out(), "builder-1") || strings.Contains(r.Out(), "too large") {
+		t.Errorf("skein agent --plain: exit %d, want builder-1 listed:\n%s", r.Code, r.Out())
 	}
 }

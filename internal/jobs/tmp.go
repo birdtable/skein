@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -96,7 +97,13 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if err != nil {
 		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), removeTemp(dir))
 	}
-	restoreCores, err := setEnv(run.Cores, run.Held.mark(), run.Env)
+	own, err := ownNames(dir)
+	if err != nil {
+		return 1, errors.Join(err, restoreTemp(), removeTemp(dir))
+	}
+	table := maps.Clone(run.Env)
+	maps.DeleteFunc(table, func(k, _ string) bool { return ownName(own, k) != "" }) // IgnoredEnv names them
+	restoreCores, err := setEnv(run.Cores, run.Held.mark(), table)
 	if err != nil {
 		return 1, errors.Join(err, removeTemp(dir))
 	}
@@ -224,6 +231,56 @@ func expand(v string, get func(string) string) string {
 		b.WriteString(get(v[i+2 : i+j]))
 		v = v[i+j+1:]
 	}
+}
+
+// ownNames are the variables skein job sets for each run: every one a program
+// reads for its temp folder, by go-proc's list for the whole path dir, its
+// cores and its slot.
+func ownNames(dir string) ([]string, error) {
+	vars, err := proc.TempEnv(dir)
+	if err != nil {
+		return nil, err
+	}
+	for i, kv := range vars {
+		vars[i], _, _ = strings.Cut(kv, "=")
+	}
+	return append(vars, kspec.EnvCores, kspec.EnvJob), nil
+}
+
+// ownName is the one of own that k is in any case, "" for none: to Windows tmp
+// is TMP, so a table that sets either would set both.
+func ownName(own []string, k string) string {
+	if i := slices.IndexFunc(own, func(o string) bool { return strings.EqualFold(o, k) }); i >= 0 {
+		return own[i]
+	}
+	return ""
+}
+
+// IgnoredEnv is a line for each name in a job's env table that is skein job's
+// own in any case: the run keeps skein job's value, and the table's never
+// reaches it. machine.toml refuses three of them as they are written in
+// capitals, so the lines are of the others.
+func IgnoredEnv(js map[string]roster.Job) []string {
+	if !slices.ContainsFunc(slices.Collect(maps.Values(js)), func(j roster.Job) bool { return len(j.Env) > 0 }) {
+		return nil
+	}
+	whole, err := filepath.Abs(os.TempDir())
+	if err != nil {
+		return []string{"jobs: which names in an env table are ignored was not read: " + err.Error()}
+	}
+	own, err := ownNames(whole)
+	if err != nil {
+		return []string{"jobs: which names in an env table are ignored was not read: " + err.Error()}
+	}
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(js)) {
+		for _, k := range slices.Sorted(maps.Keys(js[name].Env)) {
+			if o := ownName(own, k); o != "" {
+				out = append(out, fmt.Sprintf("jobs.%s.env: %s is ignored, since skein job gives each run its own %s: delete the line", name, k, o))
+			}
+		}
+	}
+	return out
 }
 
 // CoreWarnings are what is wrong with c's jobs' cores on this machine:

@@ -55,7 +55,7 @@ const (
 // The ways a call fails, each with its cause kept.
 var (
 	ErrNotAllowed = errors.New("skein runs claude only to read: --version and agents --json")
-	ErrMissing    = errors.New("claude is not installed, or not on PATH")
+	ErrMissing    = fmt.Errorf("claude is %w", spec.ErrNotInstalled)
 	ErrTimeout    = errors.New("claude did not answer in time")
 	ErrTooLarge   = errors.New("claude printed more than skein reads")
 	ErrInTest     = errors.New("a test never runs the machine's claude: set SKEIN_CLAUDE to a fake")

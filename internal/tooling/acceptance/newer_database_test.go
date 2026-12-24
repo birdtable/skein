@@ -44,12 +44,12 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	ops := isolate.TempDir(t) // builder's session, adopted, so status reads its hook events
+	ops := isolate.TempDir(t) // builder-1's session, adopted, so status reads its hook events
 	session := fmt.Sprintf(`{"sessionId":"eeeeeeee-3333-4333-8333-333333333333","pid":%d,"cwd":%q,"name":"ops","kind":"interactive","status":"idle","startedAt":1}`, os.Getpid(), ops)
 	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"), []byte("["+session+"]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "import", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "builder-1", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	newer := newerFleetDatabase(t, dir, env)
@@ -86,8 +86,8 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	if !newerSaid(said) || !strings.Contains(said, "the hook events are unread") {
 		t.Errorf("status --json's unread: %q, want the hook events unread, naming a newer skein's database at version 4 and this one's last step, 3", s.Unread)
 	}
-	if len(s.Agents) != 1 || s.Agents[0].Name != "builder" || s.Agents[0].State != "idle" {
-		t.Errorf("status --json's agents: %+v, want builder, idle from the list", s.Agents)
+	if len(s.Agents) != 1 || s.Agents[0].Name != "builder-1" || s.Agents[0].State != "idle" {
+		t.Errorf("status --json's agents: %+v, want builder-1, idle from the list", s.Agents)
 	}
 }
 
@@ -110,7 +110,7 @@ func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	p, client := engineUp(ctx, t, engine, dir, at)
-	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
+	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder-1", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)
 	if err := client.PutEvent(ctx, e, nil); err != nil { // the fleet's first event, which its database is made for
 		t.Fatalf("the newer Engine's first event of tidy: %v\n%s", err, p.Out())

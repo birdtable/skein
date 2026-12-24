@@ -1,0 +1,10 @@
+$ skein agent start api-lead
+acme    6 running · share 6
+
+  api-lead     queued: acme's share of this computer is 6 agents, and 6 are
+               running. It starts by itself when room frees.
+
+  make room now    skein agent pause e2e        idle for 40 min
+                    skein agent pause steward    idle for 2 h
+
+reason: queued · retry: no

@@ -165,3 +165,57 @@ package p
 import "os"
 
 var m = os.FileMode(n).Perm()
+-- p/a_test.go | env-XDG test-run-folder | a runtime folder given by hand, in an environment's map
+package p
+
+var env = map[string]string{"XDG_RUNTIME_DIR": dir}
+-- p/a_test.go | env-XDG test-run-folder | the same put into one
+package p
+
+func f(env map[string]string) { env["XDG_RUNTIME_DIR"] = dir }
+-- p/a_test.go | env-XDG test-run-folder | the same in a child's list
+package p
+
+var env = []string{"XDG_RUNTIME_DIR=" + dir}
+-- p/a_test.go | env-XDG test-run-folder | the same for the test's own process
+package p
+
+func f(t *testing.T) { t.Setenv("XDG_RUNTIME_DIR", dir) }
+-- p/a_test.go | env-XDG env-XDG | the folder enginetest gave, handed on to a second run
+package p
+
+var env = map[string]string{"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"]}
+-- internal/tooling/clitest/a_test.go | env-XDG | the shared set-up's own
+package clitest
+
+var env = map[string]string{"XDG_RUNTIME_DIR": dir}
+-- p/a_test.go | test-engine-program | the Engine's program started by hand
+package p
+
+import "github.com/birdtable/skein/internal/tooling/clitest"
+var p = clitest.StartOther(t, program, dir, env)
+-- p/a_test.go | - | a run of skein through the shared set-up
+package p
+
+import "github.com/birdtable/skein/internal/tooling/clitest"
+var r = clitest.RunIn(t, dir, env, "fleet", "init", "--apply")
+-- p/a_test.go | test-engine-here | the Engine in the test's own process
+package p
+
+import "github.com/birdtable/skein/internal/engine/host/process"
+var err = process.Run(ctx, process.Config{})
+-- p/a_test.go | test-engine-built | a build of the Engine of the test's own
+package p
+
+import "github.com/birdtable/go-testkit"
+var program = testkit.Build("./cmd/skein-engine")
+-- p/a_test.go | test-skein-built | a build of skein of the test's own
+package p
+
+import "github.com/birdtable/go-testkit"
+var program = testkit.Build("cmd/skein")
+-- p/a_test.go | - | a build of another program
+package p
+
+import "github.com/birdtable/go-testkit"
+var program = testkit.Build("cmd/skein-hook")

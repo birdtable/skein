@@ -130,8 +130,8 @@ func Ends() []exit.Kind {
 	return slices.DeleteFunc(Kinds(), func(k exit.Kind) bool { return k.Name == Declined })
 }
 
-// Summary is the codes on one line, as skein's help prints it, each code
-// once: "0 done (queued too); 1 failed; ...".
+// Summary is the codes as skein's help prints them, each code once, on lines
+// help has room for: "0 done (queued too: it starts by itself) · ...".
 func Summary() string {
 	var parts []string
 	last := -1
@@ -139,15 +139,19 @@ func Summary() string {
 		if k.Code == last {
 			continue
 		}
-		words := k.Word // help says more of 0 and 2 than a kind's own word
+		words := k.Word // help says more of some than a kind's own word
 		switch k.Code {
 		case 0:
-			words = Done + " (queued too)"
-		case 2:
-			words = Usage + " or needs --yes"
+			words = Done + " (queued too: it starts by itself)"
+		case 1:
+			words = Failed + ", or a reading not taken"
+		case 4:
+			words = "not ready, the\nEngine among it"
+		case 5:
+			words = Refused + ", nothing touched"
 		}
 		parts = append(parts, strconv.Itoa(k.Code)+" "+words)
 		last = k.Code
 	}
-	return strings.Join(parts, "; ")
+	return strings.Replace(strings.Join(parts, " · "), " · 1 ", " ·\n1 ", 1)
 }

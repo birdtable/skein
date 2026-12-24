@@ -200,7 +200,7 @@ func TestTheStarterIsAValidFormation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Cap != 1 || len(f.Agents) != 1 || f.Agents[0].Name != "builder" || f.Launcher != "tmux" {
+	if f.Cap != 1 || len(f.Agents) != 1 || f.Agents[0].Name != "builder-1" || f.Launcher != "tmux" {
 		t.Errorf("%+v", f)
 	}
 	if kids := f.Children(formation.Operator); len(kids) != 1 {

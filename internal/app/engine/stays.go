@@ -41,6 +41,9 @@ func WhyDown(s spec.EngineStop, ran bool, err error, login bool) string {
 		return ""
 	}
 	at, w := s.At.Local().Format("2 Jan 15:04"), atLogin(login)+"; "
+	if s.Restart {
+		return w + "a restart stopped it at " + at + ", and it has not come up again"
+	}
 	switch s.Reason {
 	case spec.EngineStopRested:
 		return w + "it stopped by itself at " + at + ", since nothing had needed it for " + s.After + ". The next command that needs it starts it"

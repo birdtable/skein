@@ -61,6 +61,7 @@ const (
 	NewFleet // the new-fleet steps
 	Next     // the next step
 	Edit     // the folder, edited
+	NextField
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -89,7 +90,7 @@ const (
 func Table() []Binding {
 	return []Binding{
 		{Keys: []string{"q", ctrlC}, Scope: All, Action: Quit, Help: quit, Foot: true},
-		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help", Foot: true},
+		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help"},
 		{Keys: []string{enter}, Scope: Move, Action: Open, Help: "open"},
 		{Keys: []string{"j", "down"}, Scope: Rows, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Rows, Action: Up, Help: "move up"},
@@ -99,7 +100,8 @@ func Table() []Binding {
 		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this computer"},
 		{Keys: []string{"n"}, Scope: Makes, Action: NewFleet, Help: "new fleet"},
 		{Keys: []string{enter}, Scope: Steps, Action: Next, Help: "next"},
-		{Keys: []string{"e"}, Scope: Folder, Action: Edit, Help: "edit the folder"},
+		{Keys: []string{"e"}, Scope: Folder, Action: Edit, Help: "edit the field"},
+		{Keys: []string{"tab"}, Scope: Folder, Action: NextField, Help: "next field"},
 		{Keys: []string{esc}, Scope: Steps, Action: Back, Help: back},
 		{Keys: []string{enter}, Scope: Edits, Action: Open, Help: "keep the folder"},
 		{Keys: []string{esc}, Scope: Edits, Action: CloseFind, Help: "leave it as it was"},

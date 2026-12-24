@@ -70,7 +70,7 @@ func Stop(o StopOptions) int {
 	case o.Name != "" && (o.All || o.Team != ""):
 		return ending.As(ending.Usage, ui.Die("stop takes agents' names or --team, not both"))
 	case o.Name == "" && !o.All && o.Team == "":
-		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("%s", names.Expand("name an agent. The whole fleet: "+names.Tool+" {down}"))))
+		return because(reasons.CauseNoName, ending.As(ending.Usage, ui.Die("%s", names.Expand("name an agent. The whole fleet is: "+names.Tool+" {down}"))))
 	case o.All || o.Team != "":
 		return StopFleet(o)
 	}

@@ -42,11 +42,11 @@ func fullAutoNotices(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "cache", "phase.json"), string(cache))
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	// The started agent has no hook event, which the fleet's round tells the operator.
@@ -61,7 +61,7 @@ func fullAutoNotices(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, n := range rows {
-				if n.Agent == "builder" && n.To == "operator" && n.State == state {
+				if n.Agent == "builder-1" && n.To == "operator" && n.State == state {
 					got = append(got, n)
 				}
 			}
@@ -77,7 +77,7 @@ func fullAutoNotices(t *testing.T) {
 	}
 	cut := toOperator(spec.NoticeCut)
 	if len(cut) == 0 {
-		t.Fatalf("no notice to the operator about builder was cut within a minute in the unattended state, so this checked nothing")
+		t.Fatalf("no notice to the operator about builder-1 was cut within a minute in the unattended state, so this checked nothing")
 	}
 	if got := posts.all(); len(got) != 0 {
 		t.Errorf("in an unattended state whose tell lists nothing, the operator's channel took %d POSTs: %v", len(got), got)
@@ -96,7 +96,7 @@ func fullAutoNotices(t *testing.T) {
 		}
 	}
 	if got := posts.all(); len(got) == 0 {
-		t.Errorf("with tell = [%q], the %s notice about builder never reached the operator's channel", cut[0].Kind, cut[0].Kind)
+		t.Errorf("with tell = [%q], the %s notice about builder-1 never reached the operator's channel", cut[0].Kind, cut[0].Kind)
 	}
 
 	done := clitest.ClaudeHooks(t, env, "tidy")

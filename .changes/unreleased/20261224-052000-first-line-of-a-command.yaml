@@ -1,0 +1,3 @@
+body: |-
+  - Changed: a command's first line no longer says `counts unread`: where nothing was counted it is the fleet's name, with why where the Engine is not started, down or another version. A command that names an agent the fleet does not have, or whose fleet's files do not load, says the error alone.
+time: 2026-12-24T05:20:00Z

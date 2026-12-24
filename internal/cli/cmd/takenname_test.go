@@ -71,10 +71,10 @@ func TestATakenNameIsRefusedBeforeAWrite(t *testing.T) { //nolint:paralleltest /
 		t.Helper()
 		dir := newFolder(t)
 		mk := makerFor(d, ready)
-		if _, _, err := mk.Check(dir); err == nil || !strings.Contains(err.Error(), want) {
+		if _, _, err := mk.Check(initfleet.Ask{Dir: dir}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the app takes the folder: %v", err)
 		}
-		if err := mk.Apply(t.Context(), dir, 1); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := mk.Apply(t.Context(), initfleet.Ask{Dir: dir}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the app's fleet ends %v, not on %q", err, want)
 		}
 		empty(t, dir)

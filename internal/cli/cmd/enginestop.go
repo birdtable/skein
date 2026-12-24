@@ -9,6 +9,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -94,44 +95,55 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return saysStopped(ctx, stay)
 	}
 	con.Change("%s the Engine", verb)
-	for _, f := range fleets {
-		sayFleet(d, "runs", f.Name, f.File)
+	sayStopPlan(ctx, d, again, fleets)
+	if con.DryRun() {
+		return dryRan("nothing " + past)
+	}
+	var mark restartMark
+	var before ranBefore
+	if again {
+		before = ranIn(ctx, d, fleets)
+		mark = marksRestart(d.State)
+	}
+	code, err = stopEngine(ctx, door, fleets, d.State)
+	switch {
+	case again && errors.Is(err, engine.ErrStillEnding):
+		mark.notBack()
+		return oldStillEnding(err)
+	case err != nil:
+		mark.notBack() // it may have taken the stop
+		return ending.As(ending.Failed, ui.Die("%v", err))
+	case code != 0:
+		mark.notStopped()
+		return code
+	}
+	if !again {
+		clearsRestart(d.State) // one a failed restart left
+		return saysStopped(ctx, stay+wasOther(d.State, other)+wentWrong(d.State))
+	}
+	ended := lastBuild(d.State)
+	code = startEngine(ctx, d, EngineDoor(d.State), label, spec.Service.Restart, func() string {
+		return releases(d.State, ended, other) + sayResumed(ctx, d, func(r fleetRuns) string { return r.resumed(before) })
+	})
+	if code != 0 {
+		mark.notBack()
+	}
+	return code
+}
+
+// sayStopPlan is what a stop says before it acts, or a restart where again:
+// how many agents run in each of fleets, and what the stop does to them.
+func sayStopPlan(ctx context.Context, d paths.Dirs, again bool, fleets []spec.EngineFleet) {
+	if !again || con.DryRun() { // a restart counts them once, as they are after it
+		for _, f := range fleets {
+			con.Info("%s", fleetRunsOf(ctx, d, f.Name, f.File, liveStatus).plan())
+		}
 	}
 	if again {
 		con.Info("%s", con.Note("the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"))
 	} else {
 		con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
 	}
-	if con.DryRun() {
-		return dryRan("nothing " + past)
-	}
-	notBack := func() {}
-	if again {
-		notBack = marksRestart(d.State)
-	}
-	code, err = stopEngine(ctx, door, fleets, d.State)
-	switch {
-	case again && errors.Is(err, engine.ErrStillEnding):
-		if label == "" {
-			notBack() // no login unit starts the new one
-		}
-		return oldStillEnding(err, label)
-	case err != nil:
-		notBack()
-		return ending.As(ending.Failed, ui.Die("%v", err))
-	case code != 0:
-		notBack()
-		return code
-	}
-	if !again {
-		return saysStopped(ctx, stay+wasOther(d.State, other))
-	}
-	ended := lastBuild(d.State)
-	code = startEngine(ctx, d, EngineDoor(d.State), label, false, func() string { return releases(d.State, ended, other) })
-	if code != 0 {
-		notBack()
-	}
-	return code
 }
 
 // putAway does what o says about the machine's agents, and is the fleets the
@@ -200,17 +212,34 @@ func saysStopped(ctx context.Context, stay string) int {
 	return ui.End(ui.Done("the Engine is stopped until " + until + stay))
 }
 
-// oldStillEnding is a restart whose old Engine, as err says, has not ended,
-// so nothing was started: what may start the new one, the unit label where
-// one is installed, and the commands that show and start it.
-func oldStillEnding(err error, label string) int {
-	starts := ""
-	if label != "" {
-		starts = ", or " + label + " starts it by itself"
+// wentWrong is what a stop adds to its last line where the Engine's end ran past
+// its limit, what it ended without, and where it failed, on what. "" for any
+// other end, and where how it ended can't be read.
+func wentWrong(state string) string {
+	if EngineTraces == nil {
+		return ""
 	}
+	s, ran, err := EngineTraces(state).LastStop()
+	if err != nil || !ran {
+		return ""
+	}
+	says := ""
+	if s.Cut != "" {
+		says = fmt.Sprintf("; its end was cut, as it still waited for %s, and what was committed is read at its next start", s.Cut)
+	}
+	if s.Error != "" {
+		says += "; it failed as it stopped: " + s.Error
+	}
+	return says
+}
+
+// oldStillEnding is a restart whose old Engine, as err says, has not ended,
+// so nothing was started, and nothing starts the new one by itself: the
+// commands that show when the old one has ended and start the new one.
+func oldStillEnding(err error) int {
 	return because(reasons.CauseEngineRestarting, ending.As(ending.NotReady, ui.Die(
-		"%v. The new one is not started: %s engine shows once the old one has ended, and %s %s starts the new one then%s",
-		err, names.Tool, names.Tool, names.EngineStart, starts)))
+		"%v. The new one is not started: %s engine shows once the old one has ended, and %s %s starts the new one then",
+		err, names.Tool, names.Tool, names.EngineStart)))
 }
 
 // stopEngine stops the running Engine and says what it refused, its code; an

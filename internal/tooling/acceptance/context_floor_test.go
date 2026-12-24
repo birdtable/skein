@@ -35,11 +35,11 @@ func TestAStrictFleetKeepsAKindsClaudeInChrome(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "kinds", "builder.toml"), []byte("[runtime.claude]\nchrome = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := calls(t, env)

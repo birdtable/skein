@@ -1,0 +1,9 @@
+$ skein agent stop web-builder
+acme   6 running · 10 queued · 11 off · 1 down
+
+  web-builder   not stopped: 1 changed path and 2 commits not pushed on main. Nothing was touched.
+
+  keep it all, close it  skein agent pause web-builder
+  or let it finish       skein agent send web-builder "push and stand down"
+
+reason: unsaved_work · retry: no

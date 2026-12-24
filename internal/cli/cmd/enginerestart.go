@@ -18,10 +18,12 @@ import (
 )
 
 // MarkEngineRestart leaves the mark in the state folder that the Engine
-// stops now to be started again, and ClearEngineRestart takes it out;
+// stops now to be started again, EndEngineRestart says in it that the restart
+// that began then brought none up, and ClearEngineRestart takes it out;
 // cmd/skein wires engineclient's. The Engine that comes up clears it itself.
 var (
 	MarkEngineRestart  func(state string, at time.Time) error //nolint:gochecknoglobals // the binary's wiring, as EngineDoor
+	EndEngineRestart   func(state string, at time.Time) error //nolint:gochecknoglobals // the same
 	ClearEngineRestart func(state string) error               //nolint:gochecknoglobals // the same
 )
 
@@ -29,20 +31,51 @@ var (
 // as a hook does.
 var restartWait = hookask.Default().Restart //nolint:gochecknoglobals // a test moves it
 
-// marksRestart leaves the mark in state, and is what takes it out where the
-// Engine did not come back. A mark that can't be written is said and stops
-// nothing: the hooks then refuse as for a stopped Engine (R9).
-func marksRestart(state string) (notBack func()) {
-	if MarkEngineRestart == nil || ClearEngineRestart == nil || con.DryRun() {
-		return func() {}
+// A restartMark is the mark of a restart that began at at; the zero one is
+// none, of which nothing is said.
+type restartMark struct {
+	state string
+	at    time.Time
+}
+
+// marksRestart leaves the mark in state. One that can't be written is said and
+// stops nothing: the hooks then refuse as for a stopped Engine (R9).
+func marksRestart(state string) restartMark {
+	if MarkEngineRestart == nil || con.DryRun() {
+		return restartMark{}
 	}
-	if err := MarkEngineRestart(state, time.Now()); err != nil {
+	m := restartMark{state, time.Now()}
+	if err := MarkEngineRestart(state, m.at); err != nil {
 		con.Info("%s", con.Attn("tool calls won't wait for the restart: "+err.Error()))
 	}
-	return func() {
-		if err := ClearEngineRestart(state); err != nil {
-			con.Info("%s", con.Attn(err.Error()))
-		}
+	return m
+}
+
+// notBack says that the restart ended the Engine and brought none up, so a
+// call no longer waits for one and nothing reads it as a person's stop.
+func (m restartMark) notBack() {
+	if m.state != "" && EndEngineRestart != nil {
+		sayUnmarked(EndEngineRestart(m.state, m.at))
+	}
+}
+
+// notStopped takes the mark out: the restart ended no Engine.
+func (m restartMark) notStopped() {
+	if m.state != "" {
+		clearsRestart(m.state)
+	}
+}
+
+// clearsRestart takes a restart's mark out of state, where there is one.
+func clearsRestart(state string) {
+	if ClearEngineRestart != nil {
+		sayUnmarked(ClearEngineRestart(state))
+	}
+}
+
+func sayUnmarked(err error) {
+	if err != nil {
+		con.Info("%s", con.Attn(err.Error()))
 	}
 }
 

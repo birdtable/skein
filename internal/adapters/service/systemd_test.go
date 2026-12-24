@@ -194,7 +194,7 @@ func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
 	if err := h.Restart(ctx, u.Label); err != nil {
 		t.Fatal(err)
 	}
-	if j, _ := h.State(ctx, u.Label); j.PID != 4243 {
+	if j, _ := h.State(ctx, u.Label); j.PID == 0 || j.PID == 4242 {
 		t.Errorf("after the restart: %+v", j)
 	}
 	if err := h.Remove(ctx, u.Label); err != nil {
@@ -207,7 +207,7 @@ func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
 		t.Errorf("removed: %+v %v", j, err)
 	}
 	calls, _ := os.ReadFile(filepath.Join(dir, "calls.log"))
-	for _, want := range []string{"--user enable --now " + u.Label, "--user restart " + u.Label, "--user disable " + u.Label} {
+	for _, want := range []string{"--user enable --now " + u.Label, "--user stop " + u.Label, "--user start " + u.Label, "--user disable " + u.Label} {
 		if !strings.Contains(string(calls), want+"\n") {
 			t.Errorf("no %q in:\n%s", want, calls)
 		}
