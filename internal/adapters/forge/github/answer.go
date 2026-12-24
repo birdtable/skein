@@ -29,6 +29,13 @@ type answer struct {
 	body   []byte
 }
 
+// Parted is out, what gh api --include printed, taken apart: status 0 and no
+// header where it does not open with a status line.
+func Parted(out []byte) (status int, header http.Header, body []byte) {
+	a := answered(out)
+	return a.status, a.header, a.body
+}
+
 // answered is out, what gh api --include printed, taken apart: an out that
 // does not open with a status line is all body.
 func answered(out []byte) answer {
