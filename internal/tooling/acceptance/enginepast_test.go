@@ -44,7 +44,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 		not   []string
 	}{
 		{[]string{"help"}, "", []string{"Engine started", "isn't running", "does not answer", "unread"}}, // help lists skein engine, so it may name it
-		{[]string{"fleet", "show"}, "tidy   Engine down · counts unread\n", []string{"Engine", "skein-engine", "unread"}},
+		{[]string{"fleet", "show"}, "tidy   Engine not started\n", []string{"Engine", "skein-engine", "unread"}},
 		{[]string{"fleet", "show", "--json"}, "", []string{"Engine", "skein-engine", "unread"}},
 	} {
 		r, name := run(c.line...), strings.Join(c.line, " ")
