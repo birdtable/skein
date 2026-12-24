@@ -100,3 +100,27 @@ func TestCleanupDaysAreTheHomesSetting(t *testing.T) {
 		t.Errorf("no settings: %d", got)
 	}
 }
+
+// A transcripts folder, or a session's subagents folder, that is a file or
+// lies below one is an error, on every system, and the rest is still listed;
+// one that is missing is none.
+//
+// What it costs when this fails: on Windows a folder that can't be read is
+// taken for an empty one, and its transcripts are retired as swept (R5).
+func TestAFileWhereATranscriptsFolderGoesIsAnError(t *testing.T) {
+	t.Parallel()
+	d := isolate.TempDir(t)
+	writeFiles(t, d, "s1.jsonl", "s1/subagents")
+	if mains, subs, err := List([]string{d, filepath.Join(d, "missing")}); err == nil || len(mains) != 1 || len(subs) != 0 {
+		t.Errorf("a subagents folder that is a file: %d, %d, %v, want the one transcript and an error", len(mains), len(subs), err)
+	}
+	if mains, err := Mains([]string{filepath.Join(d, "missing")}); err != nil || len(mains) != 0 {
+		t.Errorf("a missing folder: %d, %v", len(mains), err)
+	}
+	file := filepath.Join(d, "s1.jsonl")
+	for _, at := range []string{file, filepath.Join(file, "below")} {
+		if mains, err := Mains([]string{at}); err == nil || len(mains) != 0 {
+			t.Errorf("%s: %d, %v, want an error", at, len(mains), err)
+		}
+	}
+}

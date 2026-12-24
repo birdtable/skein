@@ -494,7 +494,8 @@ funny. The CLI can't.
                            registry every extension point uses (docs/extending.md); redact,
                            go-run's redact/shape and skein's own rules, for every caller; logx,
                            structured logs, redacted; nearest, the one "Did you mean" for a
-                           key in a config file; reasons, the closed list of reason codes with their words,
+                           key in a config file; folder, a folder's entries, a missing one told
+                           from an unread one; reasons, the closed list of reason codes with their words,
                            and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for; access, one reading of an access a

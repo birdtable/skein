@@ -71,3 +71,25 @@ func TestThePruneMarksWhenItRan(t *testing.T) {
 		t.Error("a file that is not a time read as one")
 	}
 }
+
+// A folder that is a file, or lies below one, is not listed and says so, on
+// every system; one that is missing holds nothing.
+//
+// What it costs when this fails: on Windows the agents' folders that can't be
+// read are taken for none (R5).
+func TestAFileWhereTheAgentsFolderGoesIsUnread(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	file := filepath.Join(dir, "agents")
+	if err := os.WriteFile(file, []byte("not a folder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{file, filepath.Join(file, "hub")} {
+		if got, err := List(at); err == nil || got != nil {
+			t.Errorf("%s: %v %v, want it unread", at, got, err)
+		}
+	}
+	if got, err := List(filepath.Join(dir, "missing")); err != nil || got != nil {
+		t.Errorf("a missing folder: %v %v", got, err)
+	}
+}

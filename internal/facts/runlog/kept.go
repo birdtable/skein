@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/write"
+
+	"github.com/birdtable/skein/internal/kernel/folder"
 )
 
 // Kept is the folder where a project's kept lines wait.
@@ -68,7 +70,7 @@ func Unlisted(err error) bool { return err != nil && !errors.Is(err, errBadLines
 // Waiting is the lines kept, oldest first; a file that does not
 // read as a line is left where it is and named in the error beside the rest.
 func (k Kept) Waiting() ([]Entry, error) {
-	files, err := os.ReadDir(k.Dir)
+	files, err := folder.Entries(k.Dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

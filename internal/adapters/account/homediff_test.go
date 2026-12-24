@@ -5,6 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/adapters/account/cswap"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 func put(t *testing.T, path, body string) {
@@ -63,5 +68,54 @@ func TestThePolicyFileIsFoundAndNotOpened(t *testing.T) {
 	put(t, filepath.Join(dir, PolicyFile), "{")
 	if has, un := HasPolicy(dir); !has || un != "" {
 		t.Errorf("a home with the file: %v %q", has, un)
+	}
+}
+
+// A home whose subagents folder is a file, or that is itself one, says its
+// subagents were not read, on every system, and never that it has none.
+//
+// What it costs when this fails: on Windows a home that can't be read is said
+// to have no subagents (R5).
+func TestAFileWhereTheSubagentsFolderGoesIsUnread(t *testing.T) {
+	t.Parallel()
+	home := isolate.TempDir(t)
+	if f := ReadFeatures(home); f.AgentsUnread != "" || f.Agents != 0 {
+		t.Errorf("no subagents folder: %+v", f)
+	}
+	file := filepath.Join(home, "agents")
+	put(t, file, "not a folder")
+	for _, at := range []string{home, file} {
+		if f := ReadFeatures(at); f.AgentsUnread == "" || f.Agents != 0 {
+			t.Errorf("%s: %+v, want its subagents unread", at, f)
+		}
+	}
+}
+
+// Where cswap's profiles folder is a file, or lies below one, its homes are
+// one entry that says they were not read, on every system; where it is
+// missing there are none.
+//
+// What it costs when this fails: on Windows the homes of every other account
+// go unlisted, with nothing said (R5).
+func TestAFileWhereTheProfilesFolderGoesIsUnread(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	unread := func(at string) (n int) {
+		for _, h := range Discover(paths.Dirs{}, Report{Dir: at}, nil, spec.Home{}) {
+			if h.Source == FromCswap && h.Err != nil {
+				n++
+			}
+		}
+		return n
+	}
+	if n := unread(dir); n != 0 {
+		t.Errorf("no profiles folder: %d unread", n)
+	}
+	file := filepath.Join(dir, cswap.SessionsDir)
+	put(t, file, "not a folder")
+	for _, at := range []string{dir, file} {
+		if n := unread(at); n != 1 {
+			t.Errorf("%s: %d unread, want 1", at, n)
+		}
 	}
 }

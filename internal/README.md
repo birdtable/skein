@@ -135,6 +135,7 @@ same session.
               one past its limit is left behind, unable to act or to hold a lock
     seam/     the one shape every extension point takes: a small ordered registry
     nearest/  the one "Did you mean": the known key closest to a typo in a config file
+    folder/   a folder's entries, and whether one that has none is missing or could not be read
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
     logx/     skein's structured log: JSON lines, redacted, no message and no token
     names/    every command's name, in one place: a rename is one line there

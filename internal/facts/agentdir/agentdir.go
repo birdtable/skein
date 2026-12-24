@@ -18,6 +18,8 @@ import (
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/treesum"
 	"github.com/birdtable/go-files/write"
+
+	"github.com/birdtable/skein/internal/kernel/folder"
 )
 
 // An Entry is one name in a folder.
@@ -28,7 +30,7 @@ type Entry struct {
 
 // List is what dir holds; a dir that is not there holds nothing.
 func List(dir string) ([]Entry, error) {
-	ents, err := os.ReadDir(dir)
+	ents, err := folder.Entries(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
