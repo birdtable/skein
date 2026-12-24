@@ -21,8 +21,12 @@ import (
 // marked here as on a live read: a mark added there is added here. Otherwise, and where the reading does not
 // decode, the report is ReadStatus's, read live; where that has not ended
 // within liveWithin and the reading is not too old, the reading answers after
-// all, its age said.
+// all, its age said. Where a reading answers, the report is there within
+// answerWithin, however full the processor: what was not read by then is said
+// unread.
 func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusReport, []string, int) {
+	inTime, cancel := context.WithTimeout(ctx, answerWithin)
+	defer cancel()
 	f, code := load(d, file) //nolint:contextcheck // reads the roster file, as ReadStatus's same call does
 	if f == nil {
 		return StatusReport{}, nil, code
@@ -33,7 +37,11 @@ func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusRepor
 		k = statusread.Kept{Live: true, Line: "the Engine's reading did not decode: " + err.Error() + ": read live"}
 	}
 	if k.Live {
-		live, code, ended := readLive(ctx, d, file, k.Older)
+		read := ctx
+		if k.Older {
+			read = inTime
+		}
+		live, code, ended := readLive(read, d, file, k.Older)
 		if ended {
 			return live, slices.DeleteFunc([]string{k.Line}, func(s string) bool { return s == "" }), code
 		}
@@ -41,18 +49,27 @@ func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusRepor
 	}
 	r.dirs = d // no part of the document the reading holds, and what each mark reads under
 	defer inbox.ReadOnce(d, f.Project)()
-	markKept(ctx, d, f, &r)
+	markKept(inTime, d, f, &r)
 	r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
-	markWorkerCost(ctx, d.State, f.Project, &r)
+	markWorkerCost(inTime, d.State, f.Project, &r)
+	if inTime.Err() != nil {
+		r.Unread = append(r.Unread, "what changed since the reading: not all of it was read within "+answerWithin.String())
+	}
+	statusStep("git", func() { markKeptGit(inTime, d, f, &r) }) // the slowest, so it has what time is left
 	r.Reading = &statusread.ReadingAge{At: k.Reading.At, Rebuilding: k.Reading.Rebuilding, Failed: k.Reading.Failed}
 	return r, []string{k.Line}, 0
 }
 
+// answerWithin is the longest status takes over a report where a reading of
+// the Engine's can answer, its live read, its marks and its git checks
+// together: 3 s for the command, less what it prints and runtimeWithin.
+const answerWithin = 2500 * time.Millisecond
+
 //nolint:gochecknoglobals // a test's bound and its live read
 var (
-	// liveWithin is how long status waits on its own read of the fleet while
-	// an older reading of the Engine's can answer.
-	liveWithin = 3 * time.Second
+	// liveWithin is how long of that status waits on its own read of the fleet
+	// while an older reading of the Engine's can answer.
+	liveWithin = 1500 * time.Millisecond
 	liveStatus = ReadStatus
 )
 

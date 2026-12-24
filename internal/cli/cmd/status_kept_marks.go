@@ -19,7 +19,8 @@ import (
 // markKept marks the report taken from the Engine's reading as a live read
 // marks its own (readStatus's and ReadStatus's marks, in their order),
 // the agents' Engine rows among them: the reading holds the worker's build,
-// not each agent's row as the Engine holds it now.
+// not each agent's row as the Engine holds it now. The git checks are apart
+// (markKeptGit), as the last.
 func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
 	sr := statusRead{dirs: d}
 	statusStep("the Engine's rows", func() {
@@ -52,7 +53,6 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 	})
 	statusStep("Orca", func() { markOrca(ctx, d, f, r) })
-	statusStep("git", func() { markKeptGit(ctx, d, f, r) })
 }
 
 // statusStep runs one step of status's own, its time said under --debug.
@@ -76,17 +76,21 @@ func markHeld(f *formation.Formation, r *StatusReport) {
 }
 
 // keptGitWithin bounds the git checks status makes beside the Engine's
-// reading: with the processor full each git takes seconds, and the answer
-// is due.
+// reading, or what is left of answerWithin where that is less: with the
+// processor full each git takes seconds, and the answer is due.
 var keptGitWithin = 1500 * time.Millisecond //nolint:gochecknoglobals // a test's bound
 
 // markKeptGit notes the roster's lag and each clone whose pushes miss the
 // armed hooks, both at once. A check keptGitWithin cuts off is unread, never
 // in step or armed (R5).
 func markKeptGit(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
-	ctx, cancel := context.WithTimeout(ctx, keptGitWithin)
+	within := keptGitWithin
+	if by, ok := ctx.Deadline(); ok {
+		within = max(0, min(within, time.Until(by).Round(100*time.Millisecond)))
+	}
+	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
-	cut := "git did not answer within " + keptGitWithin.String()
+	cut := "git did not answer within " + within.String()
 	var lag, armed string
 	var g errgroup.Group
 	g.Go(step.Guard(ctx, func() error {
