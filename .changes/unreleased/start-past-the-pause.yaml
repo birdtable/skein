@@ -1,0 +1,3 @@
+body: |-
+  - A person's `skein engine start`, `skein engine restart` or `skein fleet start` no longer leaves the Engine to the login service's pause of up to a minute: a unit held back by it is stopped, or on macOS unloaded and loaded again, and started. Where the service still waits, the command waits with it and says until when, as before.
+time: 2026-12-24T01:15:00Z

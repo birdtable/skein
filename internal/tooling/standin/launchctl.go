@@ -30,6 +30,8 @@ import (
 //	SKEIN_FAKE_LAUNCHCTL_BUSY   N: the first N bootstraps fail with 5, Input/output
 //	                            error, loading nothing, as launchd's did while the
 //	                            label it replaced was still going away
+//	SKEIN_FAKE_LAUNCHCTL_PAUSED set: a kickstart leaves the job with no pid, as
+//	                            launchd does until a unit's pause is over
 //	SKEIN_FAKE_LAUNCHCTL_FAULT  set: every call fails with error 141, as
 //	                            launchd did when the host's user lookups
 //	                            failed on 30 Nov
@@ -157,6 +159,9 @@ func (c call) kickstart() (int, bool) {
 	}
 	if kill && c.env("SKEIN_FAKE_LAUNCHCTL_CODESIGN") != "" {
 		return c.written(writeJob(c.jobs, l, job{path: j.path, reason: "OS_REASON_CODESIGNING"}))
+	}
+	if c.env("SKEIN_FAKE_LAUNCHCTL_PAUSED") != "" {
+		return c.written(writeJob(c.jobs, l, job{path: j.path}))
 	}
 	return c.written(writeJob(c.jobs, l, job{path: j.path, pid: j.pid + 1}))
 }

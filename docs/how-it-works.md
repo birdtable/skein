@@ -65,14 +65,16 @@ and the machine has one of its own.
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so, with `Engine started (0.8 s)` once it answers, and `skein doctor` says it while it runs that
-way; `skein engine enable` installs the unit. No start of a fleet or an agent installs, loads or
-removes a unit; `skein engine restart`, a person's, loads the one this shell writes, and an agent's session is refused any load, unload or run again of
+way; `skein engine enable` installs the unit. No start of a fleet or an agent installs or
+removes a unit, or loads one that is not loaded; `skein engine restart`, a person's, loads the one this shell writes, and an agent's session is refused any load, unload or run again of
 the Engine. A command refuses only where the Engine can't be brought up in its wait, or at once
 where the program it started ends before it answers and no other Engine is coming up: it ends
 not ready (exit 4), saying what failed and `skein engine start`, which
 starts it. The wait is 30 s, and through a unit the unit's `restart_pause`, taken for no less than
 its 60 s default, and 30 s more, since the service manager may sit that pause out before it runs
-the unit again; after a few seconds the command says what it waits for and until when. Past it,
+the unit again. A start or a restart asks it not to: on Linux a unit that waits to be run again is
+stopped before it is started, and on macOS one that has no process once launchd took the start is
+unloaded and loaded again from its file. After a few seconds the command says what it waits for and until when. Past it,
 while the service manager still holds the unit, it ends not ready with `engine_restarting`: the
 Engine may come up yet, `skein engine status` says when it has, and nothing needs starting. On macOS a reload
 that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
@@ -156,7 +158,10 @@ the deny, its token as `reason_code`, and the entry it came through. The Engine 
 lines in once it answers, so refusals while it was down can be counted.
 
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
-stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the
+stopped after a clean exit. An end that was asked for is a clean exit to it also where it fails,
+or runs past its 40 s limit and is cut, so a stopped Engine stays stopped; `skein engine stop`
+then says what it failed on or ended without. Where the exit itself does not return within a second, the process is
+killed, and the service manager starts it again. `[engine]` in machine.toml changes that: `restart_pause` is the
 one pause before each start again (`"60s"` unless set, at least `"5s"`), and `restart =
 "off"` leaves a dead Engine stopped until the next login. `skein fleet init` writes both
 into an installed unit. A fleet's loop that ends is run again by the Engine after

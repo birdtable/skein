@@ -9,6 +9,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -124,7 +125,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return code
 	}
 	if !again {
-		return saysStopped(ctx, stay+wasOther(d.State, other))
+		return saysStopped(ctx, stay+wasOther(d.State, other)+wentWrong(d.State))
 	}
 	ended := lastBuild(d.State)
 	code = startEngine(ctx, d, EngineDoor(d.State), label, false, func() string { return releases(d.State, ended, other) })
@@ -198,6 +199,27 @@ func saysStopped(ctx context.Context, stay string) int {
 		until += " or your next login"
 	}
 	return ui.End(ui.Done("the Engine is stopped until " + until + stay))
+}
+
+// wentWrong is what a stop adds to its last line where the Engine's end ran past
+// its limit, what it ended without, and where it failed, on what. "" for any
+// other end, and where how it ended can't be read.
+func wentWrong(state string) string {
+	if EngineTraces == nil {
+		return ""
+	}
+	s, ran, err := EngineTraces(state).LastStop()
+	if err != nil || !ran {
+		return ""
+	}
+	says := ""
+	if s.Cut != "" {
+		says = fmt.Sprintf("; its end was cut, as it still waited for %s, and what was committed is read at its next start", s.Cut)
+	}
+	if s.Error != "" {
+		says += "; it failed as it stopped: " + s.Error
+	}
+	return says
 }
 
 // oldStillEnding is a restart whose old Engine, as err says, has not ended,
