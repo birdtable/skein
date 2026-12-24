@@ -1,0 +1,263 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// hunted is whether this run is the flake-hunt workflow on a computer GitHub
+// hosts, read before TestMain takes the run's variables away.
+var hunted = os.Getenv("RUNNER_ENVIRONMENT") == "github-hosted" && os.Getenv("GITHUB_WORKFLOW") == "flake-hunt" //nolint:gochecknoglobals // read once, before any test
+
+// releasedBefore is the release a person updates from.
+const releasedBefore = "v0.6.4"
+
+// A person on the release before replaces both programs with this tree's and
+// restarts the Engine, with three agents running, one paused and a note held
+// for a stopped one, and then goes back once.
+//
+// What it costs when this fails: an update by our own notes starts an agent
+// twice or loses it, drops a pause or a held note, refuses the tool calls of a
+// session that was running, or reports a version fault that stays.
+func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
+	t.Parallel()
+	if !hunted {
+		t.Skip("it fetches and builds the release before, so it runs only in the flake-hunt workflow") //nolint:forbidigo // tests.admission.5: needs the network and minutes of build
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+	defer cancel()
+
+	old, next := bothReleases(ctx, t)
+	installed := testkit.ShortDir(t)
+	replace := func(from string) { replacePrograms(t, from, installed) }
+	replace(old)
+
+	dir, env := doorMachine(t)
+	env[clitest.VarRun] = testkit.ShortDir(t)
+	enginetest.MachineOfItsOwn(t, env)
+	skein := filepath.Join(installed, "skein")
+	person := func(args ...string) clitest.Result {
+		t.Helper()
+		r := clitest.RunAt(t, skein, dir, env, args...)
+		t.Logf("skein %s: exit %d\n%s", strings.Join(args, " "), r.Code, r.Out())
+		return r
+	}
+	must := func(args ...string) {
+		t.Helper()
+		if r := person(args...); r.Code != 0 {
+			t.Fatalf("skein %s: exit %d", strings.Join(args, " "), r.Code)
+		}
+	}
+
+	// under the release before
+	writtenFleet(t, dir, "tidy", "me/tidy")
+	roster := filepath.Join(dir, "skein.toml")
+	b, err := os.ReadFile(roster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	more := strings.Replace(string(b), "cap      = 1\n", "cap      = 5\n", 1)
+	for _, n := range []string{"2", "3", "4", "5"} {
+		more += `builder-` + n + ` = { kind = "builder", repo = "me/tidy" }` + "\n"
+	}
+	if err := os.WriteFile(roster, []byte(more), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	folder := func(agent string) string {
+		return filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", agent)
+	}
+	agents := []string{"builder-1", "builder-2", "builder-3", "builder-4", "builder-5"}
+	for _, a := range agents {
+		pushed(t, folder(a))
+	}
+	starts := func() map[string]int {
+		all := calls(t, env)
+		n := map[string]int{}
+		for _, a := range agents {
+			n[a] = strings.Count(all, "new-session -d -s tidy_"+a)
+		}
+		return n
+	}
+	must("engine", "start", "--apply")
+	must("fleet", "init", "--apply")
+	must("fleet", "start", "--apply")
+	for _, a := range agents {
+		for starts()[a] == 0 {
+			wait(ctx, t, "a start of "+a)
+		}
+		hadATurn(t, env, "tidy", a, folder(a))
+	}
+	must("agent", "pause", "builder-4", "--apply")
+	answered := clitest.ClaudeHooks(t, env, "tidy")
+	stopped := person("agent", "stop", "builder-5", "--apply", "--wait", "30s")
+	answered() // the answers come from this tree's skein, so none runs past the stop
+	if stopped.Code != 0 {
+		t.Fatalf("skein agent stop builder-5: exit %d", stopped.Code)
+	}
+	const note = "held over the update: ticket 43"
+	if r := person("agent", "send", "builder-5", note, "--apply"); !strings.Contains(r.Out(), "waits in its inbox") {
+		t.Fatalf("the note is not held: exit %d", r.Code)
+	}
+	session := launchedSession(t, env, "tidy", "builder-1")
+
+	// shown is what a person reads of the fleet, and each agent's state in it
+	shown := func() map[string]string {
+		t.Helper()
+		person("fleet", "show")
+		r := person("fleet", "show", "--json")
+		var read any
+		if err := json.Unmarshal([]byte(r.Stdout), &read); err != nil {
+			t.Fatalf("skein fleet show --json: exit %d: %v\n%s", r.Code, err, r.Out())
+		}
+		states := map[string]string{}
+		statesIn(read, states)
+		if len(states) < len(agents) {
+			t.Fatalf("skein fleet show --json reads %d of %d agents:\n%s", len(states), len(agents), r.Stdout)
+		}
+		return states
+	}
+	hook := func(when string) {
+		t.Helper()
+		agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
+		maps.Copy(agent, env)
+		tool := `{"session_id":"` + session + `","tool_name":"Bash","tool_input":{"command":"ls"}}`
+		r := clitest.RunAtStdin(t, skein, folder("builder-1"), agent, tool, "hook", "claude", "PreToolUse")
+		if r.Code != 0 || strings.Contains(r.Out(), `"deny"`) {
+			t.Errorf("%s, a tool call of the running session: exit %d, want it through:\n%s", when, r.Code, r.Out())
+		}
+		t.Logf("%s, the hook: exit %d\n%s", when, r.Code, r.Out())
+	}
+	before, was := starts(), shown()
+	hook("under " + releasedBefore)
+
+	check := func(when string) {
+		t.Helper()
+		if r := person("engine", "restart", "--apply"); r.Code != 0 {
+			stopsTheEngines(t, r.Out())
+			t.Fatalf("%s, skein engine restart: exit %d:\n%s", when, r.Code, enginetest.Output(env))
+		} else {
+			stopsTheEngines(t, r.Out())
+		}
+		// long enough for the new Engine's worker to make its first rounds
+		for range 60 {
+			wait(ctx, t, when)
+		}
+		hook(when)
+		now := shown()
+		for _, a := range agents {
+			if n := starts()[a]; n != before[a] {
+				t.Errorf("%s, %s was started %d times, %d before", when, a, n, before[a])
+			}
+			// a running agent's word moves with its hook events; a pause's and a stop's do not
+			if running := a < "builder-4"; running && now[a] != "idle" && now[a] != "working" {
+				t.Errorf("%s, %s reads %q, want it up", when, a, now[a])
+			} else if !running && now[a] != was[a] {
+				t.Errorf("%s, %s reads %q, %q before", when, a, now[a], was[a])
+			}
+		}
+		if held := enginetest.Inbox(t, env, "tidy", "builder-5"); !strings.Contains(held, note) { //nolint:contextcheck // Inbox bounds its own read
+			t.Errorf("%s, the held note is gone: %q", when, held)
+		}
+		for _, args := range [][]string{{"fleet", "show"}, {"agent"}, {"doctor"}} {
+			if said := person(args...).Out(); strings.Contains(said, reasons.RestartEngine()) {
+				t.Errorf("%s, skein %s reports a version fault:\n%s", when, args[0], said)
+			}
+		}
+	}
+	between := func(when string) {
+		t.Helper()
+		person("version")
+		person("fleet", "show")
+		person("agent")
+		person("doctor")
+		hook(when)
+	}
+
+	replace(next)
+	between("this tree's programs, the Engine not yet restarted")
+	check("after the update")
+	replace(old)
+	between(releasedBefore + " put back, the Engine not yet restarted")
+	check("after going back")
+}
+
+// bothReleases is a folder with the programs of the release before, and one
+// with this tree's.
+func bothReleases(ctx context.Context, t *testing.T) (old, next string) {
+	t.Helper()
+	old = testkit.ShortDir(t)
+	install := exec.CommandContext(ctx, "go", "install", "github.com/birdtable/skein/cmd/...@"+releasedBefore)
+	install.Env = append(testkit.Clean(os.Environ()), "GOBIN="+old, "GOPROXY=https://proxy.golang.org", "GOSUMDB=sum.golang.org", "GONOPROXY=", "GOFLAGS=")
+	if out, err := install.CombinedOutput(); err != nil {
+		t.Fatalf("go install of %s: %v\n%s", releasedBefore, err, out)
+	}
+	next = testkit.ShortDir(t)
+	skeinProgram.X("main.version", "v0.6.5").Install(t, next, "skein")
+	enginetest.Program.X("main.version", "v0.6.5").Install(t, next, "skein-engine")
+	testkit.Build("cmd/skein-hook").Install(t, next, "skein-hook")
+	return old, next
+}
+
+// replacePrograms puts from's three programs where a person has them installed.
+func replacePrograms(t *testing.T, from, installed string) {
+	t.Helper()
+	for _, name := range []string{"skein", "skein-engine", "skein-hook"} {
+		b, err := os.ReadFile(filepath.Join(from, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		fi, err := os.Stat(filepath.Join(from, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		to := filepath.Join(installed, name)
+		if err := os.Remove(to); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		isolate.WriteProgram(t, to, b, fi.Mode())
+	}
+}
+
+// statesIn puts into states the state of every agent's object in v, by name.
+func statesIn(v any, states map[string]string) {
+	switch x := v.(type) {
+	case map[string]any:
+		name, _ := x["name"].(string)
+		if state, ok := x["state"].(string); ok && name != "" {
+			states[name] = state
+		}
+		for _, in := range x {
+			statesIn(in, states)
+		}
+	case []any:
+		for _, in := range x {
+			statesIn(in, states)
+		}
+	}
+}
+
+// wait is one short step of a wait that ctx bounds.
+func wait(ctx context.Context, t *testing.T, what string) {
+	t.Helper()
+	select {
+	case <-ctx.Done():
+		t.Fatalf("out of time waiting for %s:\n%s", what, ctx.Err())
+	case <-time.After(500 * time.Millisecond):
+	}
+}
