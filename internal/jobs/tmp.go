@@ -258,8 +258,8 @@ func ownName(own []string, k string) string {
 
 // IgnoredEnv is a line for each name in a job's env table that is skein job's
 // own in any case: the run keeps skein job's value, and the table's never
-// reaches it. machine.toml refuses three of them as they are written in
-// capitals, so the lines are of the others.
+// reaches it. machine.toml refuses the cores and the slot as they are written
+// in capitals, so the lines are of the others.
 func IgnoredEnv(js map[string]roster.Job) []string {
 	if !slices.ContainsFunc(slices.Collect(maps.Values(js)), func(j roster.Job) bool { return len(j.Env) > 0 }) {
 		return nil

@@ -65,10 +65,17 @@ func TestCheckAndDoctorNameAnIgnoredEnvName(t *testing.T) { //nolint:paralleltes
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, _, _ := strings.Cut(vars[len(vars)-1], "=") // not the first, which machine.toml refuses
-	small, cores := strings.ToLower(name), strings.ToLower(spec.EnvCores)
-	writeMachine(t, "[jobs.tests]\nslots = 1\nenv = { "+name+" = \"/x\", "+small+" = \"/x\", "+cores+" = \"64\" }\n")
-	wants := []string{"jobs.tests.env: " + name + " is ignored", "jobs.tests.env: " + small + " is ignored", "jobs.tests.env: " + cores + " is ignored"}
+	env, wants := []string{}, []string{}
+	line := func(name string) {
+		env, wants = append(env, name+" = \"/x\""), append(wants, "jobs.tests.env: "+name+" is ignored")
+	}
+	for _, v := range vars {
+		name, _, _ := strings.Cut(v, "=")
+		line(name)
+		line(strings.ToLower(name))
+	}
+	line(strings.ToLower(spec.EnvCores))
+	writeMachine(t, "[jobs.tests]\nslots = 1\nenv = { "+strings.Join(env, ", ")+" }\n")
 	out, code := capture(t, func() int { return Check(p.file) })
 	if code != 0 {
 		t.Fatalf("check: exit %d: the line is said, never a refusal\n%s", code, out)

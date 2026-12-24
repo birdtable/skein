@@ -262,8 +262,8 @@ the push its `cores` as `SKEIN_CORES`, and nothing else of skein's own. The job'
 what else the run's environment holds, each `${NAME}` in a value read from the environment the run
 is given, `SKEIN_CORES` the job's: above, go's GOMAXPROCS and `-p` are the job's cores, after
 whatever GOFLAGS the caller had. skein names no tool's variable itself, so a job's tools take the
-cores only as its `env` tells them; `SKEIN_CORES` and `TMPDIR` are skein job's and the table cannot
-set them. `TMP` and `TEMP` in it, and any of skein job's names in small letters, are ignored: each run keeps the
+cores only as its `env` tells them; `SKEIN_CORES` is skein job's and the table cannot
+set it. `TMPDIR`, `TMP` and `TEMP` in it, and any of skein job's names in small letters, are ignored: each run keeps the
 values skein job gives it, and `skein doctor` and `skein fleet check` name the line. The gate inherits them all, so a gate that sizes its workers from `SKEIN_CORES` runs at
 most `slots` x `cores` workers across every push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
 skein's full push takes `check`, holds the push's slot while it waits for its own. The run is also told the slot it holds, as `SKEIN_JOB`, which the table cannot set either. A push from a
