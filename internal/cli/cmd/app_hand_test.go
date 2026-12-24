@@ -371,10 +371,10 @@ func TestAFleetsStopSaysWhoStayedUpAndWhy(t *testing.T) {
 	began := time.Now()
 	lines := []ledger.Line{
 		{Agent: "web", Action: ledger.RefusedStop, Reason: "refused stop: an old one", At: began.Add(-time.Hour)},
-		{Agent: "web", Action: ledger.RefusedStop, Reason: "refused stop: 1 commit on main not pushed.\nmore", At: began.Add(time.Second)},
+		{Agent: "web", Action: ledger.RefusedStop, Reason: "refused stop: 1 commit isn't pushed.\nmore", At: began.Add(time.Second)},
 	}
 	whysOf(did.Agents, lines, began)
-	want := []tui.AgentDid{{Agent: "hub", Result: tui.AgentDown}, {Agent: "web", Result: tui.AgentKept, Why: "has unsaved work: 1 commit on main not pushed"}, {Agent: "e2e", Result: tui.AgentKept}}
+	want := []tui.AgentDid{{Agent: "hub", Result: tui.AgentDown}, {Agent: "web", Result: tui.AgentKept, Why: "has unsaved work: 1 commit isn't pushed"}, {Agent: "e2e", Result: tui.AgentKept}}
 	if !slices.Equal(ran, []string{"fleet", "stop", "--json"}) || !reflect.DeepEqual(did.Agents, want) {
 		t.Errorf("%q came to %+v, not %+v", ran, did.Agents, want)
 	}
@@ -444,11 +444,11 @@ func TestAStartSaysWhichConversationItIsIn(t *testing.T) {
 func TestARefusedStopTellsTheAppWhy(t *testing.T) { //nolint:paralleltest // serial: it captures stdout
 	h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 		out, code := capture(t, func() int {
-			return endUnsaved("web-lead", stopOutcome{Unsaved: true, Why: "1 changed path not committed"})
+			return endUnsaved("web-lead", stopOutcome{Unsaved: true, Why: "1 file is changed"})
 		})
 		return out, "reason: unsaved_work\n", code, nil
 	}}
-	want := tui.Did{Says: "1 changed path not committed. Nothing was touched."}
+	want := tui.Did{Says: "1 file is changed. Nothing was touched."}
 	if got := h.Run(t.Context(), names.Argv(names.Stop, "web-lead")); !reflect.DeepEqual(got, want) {
 		t.Errorf("the app is told %+v, not %+v", got, want)
 	}

@@ -73,7 +73,7 @@ func startingLines(fl *crew, p plan.Plan) *startLines {
 
 // row says text beside name, its next lines under its first.
 func (s *startLines) row(name, text string) {
-	con.Info("%s%s", con.Column(name, s.width+3), con.Wrap(s.width+7, text)) // 2 is Info's own indent, 2 the mark's
+	sayBeside(name, s.width+3, 2, text) // 2 is the mark's
 }
 
 // engine says the Engine is up, and whether it starts at login.

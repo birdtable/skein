@@ -69,7 +69,7 @@ func TestAThrowawaysFolderHoldsNothingToSave(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "a"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if why := stopUnsaved(ctx, repo, true); !strings.Contains(why, "not committed") {
+	if why := stopUnsaved(ctx, repo, true); !strings.Contains(why, "1 file is changed") {
 		t.Errorf("a throwaway in a repository with a new file: %q", why)
 	}
 	_ = ending.Code(ending.Failed)

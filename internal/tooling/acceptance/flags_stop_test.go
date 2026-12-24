@@ -160,7 +160,7 @@ func stopTwoNames(t *testing.T) {
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	r := run("agent", "stop", "builder-1", "e2e", "--apply", "--wait", "20s")
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 stood down clean, 1 refused") || !strings.Contains(r.Out(), "builder-1  left running: 1 changed path not committed (R3)") {
+	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 stood down clean, 1 refused") || !strings.Contains(r.Out(), "builder-1  left running: 1 file is changed (R3)") {
 		t.Fatalf("exit %d, want refused with e2e stood down and builder-1 refused:\n%s", r.Code, r.Out())
 	}
 	if got := strings.Join(killed(t, env, "lead", "builder-1", "e2e"), " "); got != "e2e" {

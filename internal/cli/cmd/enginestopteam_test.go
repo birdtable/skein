@@ -56,9 +56,9 @@ func TestAFleetStopAsksOnceAndClosesThroughTheWorker(t *testing.T) { //nolint:pa
 		t.Errorf("an unanswered close: exit %d, want 4 with the line to type\n%s", code, out)
 	}
 	out, code = stop(door(func() (spec.EngineApplied, bool) {
-		return spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "hub is left running: 1 changed path not committed (R3)", Outcome: spec.EngineActionRefused, Reason: "left running: 1 changed path not committed (R3)"}}}, true
+		return spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "hub is left running: 1 file is changed (R3)", Outcome: spec.EngineActionRefused, Reason: "left running: 1 file is changed (R3)"}}}, true
 	}))
-	if code != 5 || !strings.Contains(out, "hub  left running: 1 changed path not committed (R3)") {
+	if code != 5 || !strings.Contains(out, "hub  left running: 1 file is changed (R3)") {
 		t.Errorf("an R3 refusal: exit %d\n%s", code, out)
 	}
 	out, code = stop(&fakeDoor{})

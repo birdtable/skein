@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	goui "github.com/birdtable/go-console/ui"
 	"github.com/birdtable/go-console/uitest"
 
 	"github.com/birdtable/skein/internal/domain/guard"
@@ -24,10 +25,13 @@ import (
 	"github.com/birdtable/skein/internal/tooling/pageframe"
 )
 
-// typedFrame is line as a person types it and what do prints for it, with the
-// run's reason line under it, held to the page's frame id.
+// typedFrame is line as a person types it and what do prints for it at a
+// terminal 80 columns wide, where a long line goes on under its own column,
+// with the run's reason line under it, held to the page's frame id.
 func typedFrame(t *testing.T, id, line string, do func() int) {
 	t.Helper()
+	useConsole(t, NewConsole(goui.On(goui.Terminal{Width: 80, Height: 24})))
+	dryRun(t, false)
 	ui.Fresh()
 	t.Cleanup(ui.Fresh)
 	out, _ := capture(t, do)
@@ -146,7 +150,6 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		fl.Roster = &formation.Formation{Project: "acme"}
 		fl.Agents = []plan.Agent{{Name: "hub"}, {Name: "api-lead", Parent: "hub"}, {Name: "steward", Parent: "hub"}, {Name: "e2e", Parent: "hub"}}
 		fl.World.Observed = map[string]plan.Observed{"e2e": idle(40 * time.Minute), "steward": idle(2 * time.Hour)}
-		dryRun(t, false)
 		full := guardcontract.Verdict{Guard: guard.NameCap, Refused: true}.At(6, 6)
 		typedFrame(t, "8.3", "skein agent start api-lead", func() int {
 			count("api-lead")
@@ -166,7 +169,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		pageCounts(t, "acme", pageFleet())
 		typedFrame(t, "8.6", "skein agent stop web-builder", func() int {
 			count("")
-			return endUnsaved("web-builder", stopOutcome{Unsaved: true, Why: "1 changed path and 2 commits not pushed on main"})
+			return endUnsaved("web-builder", stopOutcome{Unsaved: true, Why: "2 commits aren't pushed, and 1 file is changed"})
 		})
 	})
 }

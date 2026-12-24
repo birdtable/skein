@@ -352,7 +352,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	dryRun(t, true)
 	_ = os.WriteFile(filepath.Join(dir, "wip.txt"), []byte("x"), 0o600)
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || !strings.Contains(out, "would ask") || !strings.Contains(out, "1 changed path not committed") {
+	if code != 0 || !strings.Contains(out, "would ask") || !strings.Contains(out, "1 file is changed") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
@@ -382,7 +382,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	// G-624: a command chose its home; a refused stop leaves that as it is
 	commandBinding(t, r.Session)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not stopped: 1 changed path not committed. Nothing was touched.\n") || closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not stopped: 1 file is changed. Nothing was touched.\n") || closes() != 0 {
 		t.Fatalf("dirty: exit %d closes %d\n%s", code, closes(), out)
 	}
 	wantAccountBy(t, bound.AccountByCommand)
@@ -391,7 +391,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	git(t, dir, "-c", "user.email=a@example.com", "-c", "user.name=a", "commit", "-q", "-m", "wip")
 	tellNext()
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "1 commit on") || closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "1 commit isn't pushed") || closes() != 0 {
 		t.Fatalf("unpushed: exit %d\n%s", code, out)
 	}
 	git(t, dir, "push", "-q")
@@ -406,7 +406,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Error("the request outlived the close")
 	}
 	got := strings.Join(lines(t), "\n")
-	for _, want := range []string{"standdown requested builder", "refused stop builder: refused stop: 1 changed path", "closed builder: closed: stood down clean"} {
+	for _, want := range []string{"standdown requested builder", "refused stop builder: refused stop: 1 file is changed", "closed builder: closed: stood down clean"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log lacks %q:\n%s", want, got)
 		}
