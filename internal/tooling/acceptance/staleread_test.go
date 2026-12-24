@@ -36,7 +36,7 @@ func TestASecondReadOfAQuietFleetIsAnsweredFromAKeptReading(t *testing.T) {
 	each := time.NewTicker(time.Second)
 	defer each.Stop()
 	for end := time.Now().Add(time.Minute); ; <-each.C {
-		r := run("agent")
+		r := run("fleet", "show")
 		if strings.Contains(firstLine(r.Stdout), "old, past 15s: read live") {
 			break
 		}
@@ -45,7 +45,7 @@ func TestASecondReadOfAQuietFleetIsAnsweredFromAKeptReading(t *testing.T) {
 		}
 	}
 	for end := time.Now().Add(spec.ReadingStaleAfter); ; <-each.C {
-		r := run("agent")
+		r := run("fleet", "show")
 		if strings.Contains(firstLine(r.Stdout), "the fleet, as the Engine read it") {
 			return
 		}
