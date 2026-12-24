@@ -29,10 +29,11 @@ func cleanly(by string, asked bool) bool { return asked && by == spec.EngineStar
 
 // endNow ends this process where a database's close has not returned, and
 // does not return. It kills the process (TerminateProcess on Windows), since
-// an exit runs C's exit code, which can wait on DuckDB's threads. A clean end
-// is tried as an exit first, for exitLimit: Linux's runs no C code. The kernel
-// lets the Engine's lock go as the process ends, so no new Engine opens a
-// file this one still holds.
+// an exit on Windows runs each DLL's detach code, which can wait on DuckDB's
+// threads. A clean end exits 0 instead: on Linux and macOS Go's exit runs no C
+// exit code, so nothing there waits. The kill after exitLimit is for an exit
+// that is held all the same. The kernel lets the Engine's lock go as the
+// process ends, so no new Engine opens a file this one still holds.
 func endNow(clean bool, exit func(code int), kill func()) {
 	flushed := make(chan struct{})
 	go func() {
