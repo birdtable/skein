@@ -1,3 +1,0 @@
-body: |-
-    - skein now builds with go-proc v0.54.1. On macOS a kill of a process group goes on until no live process it can reach is left. The docs of its service package say when Restart waits.
-time: 2026-12-24T03:35:00Z

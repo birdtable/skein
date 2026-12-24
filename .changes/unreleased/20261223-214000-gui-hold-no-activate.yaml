@@ -1,3 +1,0 @@
-body: |-
-    - The GUI guard now holds a shell line that sends keystrokes or clicks without `activate` in it, however free the screen is, and no longer asks which app is in front. Bring the app to the front in the same line. It still holds screen calls while the screen is locked or a person is at it. A line that only names cliclick or osascript, as `which cliclick` or an install does, goes through: only a line that runs one is held.
-time: 2026-12-23T21:40:00Z

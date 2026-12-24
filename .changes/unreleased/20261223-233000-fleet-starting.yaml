@@ -1,3 +1,0 @@
-body: |-
-  - Changed: in the app, a fleet's start has a line for the Engine where it brings that up, and one for each agent: resuming its conversation or starting, with the seconds, waiting for its lead, or up. It says that you can quit while it runs.
-time: 2026-12-23T23:30:00Z

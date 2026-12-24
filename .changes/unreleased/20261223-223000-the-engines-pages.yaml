@@ -1,4 +1,0 @@
-body: |-
-  - Changed: the app's Engine page says in one line each which fleets it keeps, what waits for it and when it was last down. "Fleets" and "Busy with" open pages of their own.
-  - Changed: stopping the Engine with agents open first offers to keep it running, and names the command that pauses them.
-time: 2026-12-23T22:30:00.000000Z

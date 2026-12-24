@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: `skein fleet show`, `skein agent` and the app say an agent works as soon as its turn begins. They could say it was idle for up to 15 seconds more.
-time: 2026-12-23T16:45:00.000000Z

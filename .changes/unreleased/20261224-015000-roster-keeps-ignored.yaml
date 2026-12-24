@@ -1,3 +1,0 @@
-body: |-
-    - The fast-forward of the roster's clone no longer overwrites an ignored file that the new commits track: it is refused, naming the file.
-time: 2026-12-24T01:50:00Z

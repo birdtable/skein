@@ -1,3 +1,0 @@
-body: |-
-  - An agent's deny list is shorter: a deny on another program, as `Bash(*python3 *)`, no longer gains an entry for each command of skein's that 0.6 renamed. A rule that says an old command, flag or variable of skein's still holds the new one, and more lines keep their rule under the new names. An agent whose list changes is shown as changed since its start.
-time: 2026-12-24T01:10:00Z

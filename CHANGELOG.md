@@ -9,6 +9,112 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.6.5 (24 December 2026)
+
+The app and the typed commands have a new design, from the Fleets screen to a fleet's stop: what needs you comes first, and a fleet is one list. A restart of the Engine no longer waits out the login service's pause, and an Engine you stopped stays stopped.
+
+**Before you update,** look at your agents' cards. The dispatch and pickup skills name no outside tool any more, so a card must say where the team's tickets live and which commands find, open and read one. One line in the fleet's shared file is enough. Without it an agent has to ask its lead.
+
+An agent that sends keystrokes or clicks brings the app they are for to the front earlier in the same line, or the GUI guard holds the line. Say so on its card.
+
+Install `skein` and `skein-engine` together, then run `skein engine restart` right away. The old Engine ends by itself soon after its program is replaced. Where start at login is off nothing starts the new one, and every tool call of your agents is refused until you do. Agents that run stay up.
+
+A script that reads skein's text needs a look: what a start, a stop, a pause and `skein fleet show` print is new, and a command's first line no longer says `counts unread`; where nothing was counted it is the fleet's name. `skein agent --plain` prints the same columns. `--json` keeps every field and adds a few, and some reasons inside it have new words. Go by the fields and the exit code, not by the words.
+
+Coming from 0.5 or older, read "Before you update" in [v0.6.0's notes](https://github.com/birdtable/skein/blob/v0.6.5/.changes/v0.6.0.md) first: commands have new names, a command acts when you type it, and you need a backup made with the version you have.
+
+- The dispatch and pickup skills name no outside tool: where a team's tickets live, and the commands that find, open and read one, are on its own cards.
+- Fixed: `skein fleet show`, `skein agent` and the app say an agent works as soon as its turn begins. They could say it was idle for up to 15 seconds more.
+- A hook's program or interpreter is now said to be missing in three more cases: on Windows when the PATH holds only its `.cmd` or `.bat`, which git's own shell does not find, or a file with no ending that does not start with `#!` (a script with no ending, as npm installs, counts as found); when it is found only through a relative `PATH` entry; and on macOS and Linux when your user may not run the file.
+- Fixed: `skein job --shell` no longer promises the aliases of your shell's startup files, which never applied. Their functions do apply, so write an alias a job needs as a function.
+- Fixed: where the Engine ends as it starts, the command that started it says why, in the Engine's own line, and which log holds it. It named a log that did not hold the reason.
+- Fixed: on Linux, for an account with no systemd user session, as in a container, `skein fleet init` and `skein engine start` start the Engine and say that start at login is off and why. They were refused. Where skein can't tell whether there is a session, as after `su`, it starts nothing and says what to do.
+- Added: `skein fleet show`, `check`, `start`, `stop`, `report`, `history` and `usage` take the fleet's name after them, as `--fleet` does. Two names that differ are refused.
+- Changed: a start that waits for room says which limit is full and its count in a sentence, and a start of an agent already idle says for how long.
+- Changed: a refused stop says on one line what is unsaved and that nothing was touched, and offers `push and stand down` as the message to send.
+- Changed: a command that needs an agent's name and got none says so without `error:` in front.
+- Added: a fleet with nothing running shows how many agents it has and the command that starts them.
+- Changed: `skein fleet start` says each agent's start as it lands, then how many started, queued and failed, and no longer prints the plan first; `skein fleet start -n` still does.
+- Changed: `skein help` opens with what each verb is under its noun, what holds for every command, and what each exit code means. It no longer lists each name 0.6 retired: typing one names the new one, and `skein fleet check` finds them in a roster.
+- Changed: the app's top line shows Fleets, this folder's fleet, the one you have open and each fleet that needs you, with a bare count, and the rest as `+2`. `→` still goes through every fleet. A fleet's own screen is titled Overview.
+- Changed: the app's bottom line shows the keys of the screen you're on and leaves out `?` for help and `m` for this computer, which still work. On Fleets it names `skein fleet`.
+- Fixed: the Engine sends an agent's configuration to its record when it changed, or once an hour, and no longer each round. With 26 agents of 1,200 deny rules each a round now allocates 21 MB, where it was 149 MB.
+- Fixed: a command an agent runs is read once for all of the agent's deny rules, not once for each rule.
+- Fixed: a transcript nothing was written to is no longer read again each round.
+- Changed: the app's Fleets screen has `This computer …`, with the Engine, the account in use and the free disk, and `Every command …`, which lists what skein does when it is typed. What needs you gives the reason first and how long it has waited last, and a fleet's row leaves out what waits and what is off, which its own screen says.
+- Changed: with no fleet yet, Fleets says what a fleet is and offers `New fleet …` and `Add a fleet …`. Once there is one, `Add a fleet` is no longer listed.
+- Changed: New fleet in the app asks where the fleet lives, who is on it and what it will write, one screen each. It shows the folder's git repo, branch and changes, and the Claude, tmux and Superset this computer has. What it couldn't read, it says so. The name can be typed over the folder's.
+- Added: New fleet can copy another fleet's setup, its `skein.toml` and kinds, with new names for its agents and this folder's repo. The other fleet's home, phase, run log and notices are left out, and the plan says which. A copied `trust_folders = false` stays, and the plan says Claude will ask you to trust each folder.
+- Added: once New fleet has set a fleet up, the app offers to commit `skein.toml`, a copied setup's `kinds/` files and the run log it made, on your key alone. It takes only those files, runs your hooks and your signing, and pushes nothing. Where something else is staged, or you're on another branch or in a merge, it says why not and shows the lines to type. The new fleet's own page then opens, saying it is ready.
+- Changed: a new fleet's first builder is called `builder-1`, not `builder`, so the next is `builder-2`. A fleet you already have keeps its names.
+- Changed: `skein fleet init` takes the folder's origin as the repo its agents work in. It writes `me/<name>`, as before, where the folder has none.
+- Changed: a queued agent held by the cap, its team's share, its kind's max, the computer's cap or memory is no longer counted as needing you: it starts by itself as room frees. One held by a full disk or a failed setup step still is. The app, `skein agent`, `skein fleet show` and the morning report count alike.
+- The GUI guard holds a shell line that sends keystrokes or clicks, however free the screen is, unless the line activates the app they are for before the first of them. An `activate` after the click, for another app or only printed does not count, and the guard no longer asks which app is in front. It reads what `xargs`, `find -exec` and `caffeinate` run, a shell fed by a pipe and a script piped into `osascript`. It still holds screen calls while the screen is locked or a person is at it. A line that only names cliclick or osascript, as `which cliclick` or an install does, goes through: only a line that runs one is held.
+- Changed: with the Engine down, the app says when it stopped and how many agents are still open, then the one row that starts it. Once it is back it says how long it was down.
+- Changed: the app's tabs hold every fleet with an agent running, beside this folder's.
+- A round reads at most 8 down agents' folders anew, and one that git could not read is not read again for 5 minutes, instead of every folder every round. With many agents down, an on-demand one that went down with unsaved work may be restarted some rounds later. A stop, a stand-down and a remove still read the folder as they act.
+- Changed: in the app, a fleet with nothing running says so in a sentence, and this folder's fleet says who a start brings up now, who follows once a lead is ready and how many wait for work. `Settings …` lists its warnings in full and `Run log …` shows today's; the overview only counts the warnings.
+- Changed: the app's Engine page says in one line each which fleets it keeps, what waits for it and when it was last down. "Fleets" and "Busy with" open pages of their own.
+- Changed: stopping the Engine with agents open first offers to keep it running, and names the command that pauses them.
+- Changed: This computer opens on whether it is ready for skein, by Claude Code's version and your fleets. Accounts, Job slots, Data and Permissions each say more in one line, and Disk says how much scratch the agents hold.
+- Changed: in the app, a fleet at work is one list: who needs you first, with why, then each agent that runs, which Enter opens, and one row for those that don't run. What happened since you last looked is one line, and the run log's screen gives each failure and its reason.
+- Changed: where skein stopped starting a fleet's queued agents, its overview says when, and opens the Engine's page, which says why.
+- Changed: in the app, a fleet's start has a line for the Engine where it brings that up, and one for each agent: resuming its conversation or starting, with the seconds, waiting for its lead, or up. It says that you can quit while it runs.
+- An agent's screen in the app is the agreed page's: its stop says "stands it down, clean, pushed", a session in Superset is named by its tab, and it has no line counting the fleet's agents.
+- Going into a session under Superset names the workspace and tab it is brought to.
+- Inside a tmux client, the key named to come back is one the tmux in use binds, and it is said again in the status line after the switch.
+- `skein doctor` names a folder that an access list on macOS or Windows lets another account write, and says that chmod does not change it.
+- Fixed on Windows: where Claude's sessions folder is a file, or lies below one, skein says the sessions could not be read. It said there were none, so a running agent could read as stopped.
+- Changed: in the app, a fleet's start that ended says who started, who resumed a conversation and who still waits for a lead, with a row to talk to the first of them. An agent that didn't start is named with why, and has rows to try it again and to read its log.
+- Fixed: in the app, a fleet's tree of agents and the counts over it are of one reading. After a change they could disagree for up to 8 seconds. The tree also opens at once.
+- Added: in the app, a fleet's overview has a Stop row. It says how many agents stand down and whether any has unsaved work. While the fleet stops, each agent has a line, and the end says that everything was saved, or which agent keeps running and why, with leaving it running selected first.
+- Deny, gate and heavy-job rules read a program by its command name.
+- Changed: in the app, a fleet's Settings say whether its files are sound and list a row a warning. A warning opens on its own, with the line as it is written, what is wrong with it and, for a deny rule that reads the whole command line, what to write instead. The file opens at that line in the editor that VISUAL or EDITOR names.
+- The push check reads more forms of a line.
+- Fixed on Windows: where a folder skein lists is a file, or lies below one, skein says it could not be read. It took it for an empty one, for a home's skills and subagents, the transcripts, cswap's profiles, the agents' folders and the run log lines that wait.
+- Fixed: in the app, a fleet's stop that waits long for a busy agent no longer reads as one that did not finish.
+- The Engine's own prune no longer walks a running agent's folder, and it walks a folder
+  once, not twice; the size it says of one it deletes is about, from that walk. When `round_limit` stops it, it stops there, deletes what it had judged by
+  then, keeps what it walked, and goes on from it ten minutes later; before, the walk ran on past the limit, and a prune with long
+  folders of running agents could start again after every round. A folder whose walk alone takes the whole limit
+  is left out for a week, and the prune's line names it and says until when. In the first 30 minutes after a start, a prune runs only when the
+  disk needs it.
+- skein now builds with go-console v0.26.1.
+- `TMPDIR`, `TMP` and `TEMP` in a job's `env` table in machine.toml are ignored now, in small letters too, and so are `skein_cores` and `skein_job`: each run keeps the temp folder, the cores and the slot that `skein job` gives it. `skein doctor` and `skein fleet check` name such a line. Before, `TMPDIR` there was an error in the file.
+- A note that an agent is near its context limit is delivered first, before the other notes waiting with it.
+- An agent's deny list is shorter: a deny on another program, as `Bash(*python3 *)`, no longer gains an entry for each command of skein's that 0.6 renamed. A rule that says an old command, flag or variable of skein's still holds the new one, and more lines keep their rule under the new names. An agent whose list changes is shown as changed since its start.
+- A person's `skein engine start`, `skein engine restart` or `skein fleet start` no longer leaves the Engine down for the login service's pause of up to a minute: its unit is stopped and then started, on every system alike. The pause still counts where the unit doesn't start at login or was loaded from another file.
+- An Engine that `skein engine restart` stopped and that did not come up again, also where the restart was cut half way, now says that a restart stopped it, not that a person did. A restart whose old Engine is still ending no longer says that the login service starts the new one by itself.
+- Fixed: skein reads a gh call that writes as a write also where a flag has its value glued on (-XDELETE, -fbody=x) or -R stands before the verb (gh pr -R owner/repo merge). Its count of an agent's writes holds them, and no --cache is put on them.
+- Changed: in the app, Start one agent says since when each agent is off and when one went down. A start with no room says which limit is full and offers to pause an idle agent. The start itself says whether it goes on with the last conversation, who follows it, and offers the agent's session, its team and a stop.
+- Fixed: an Engine that a person stopped could be started again by its login service where its end failed, or ran past the 40 s limit and was cut. Such an end now counts as a clean one, so it stays stopped, and `skein engine stop` says what it failed on or ended without. An Engine that crashes is still started again.
+- Changed: standing a fleet down keeps when and why an agent was off already, and `skein` says who stood down the agents it ended. A start of the fleet starts the same agents as before.
+- `skein engine restart`, `start` and `stop` say one count for each fleet, such as `acme: 24 agents resumed`, in place of every agent's name, which a restart printed twice. Only an agent that did not come back is named, and one that can't be read is counted as unread. `--json` still names every agent.
+- The fast-forward of the roster's clone no longer overwrites an ignored file that the new commits track: it is refused, naming the file.
+- Fixed: when an agent isn't stopped because of unsaved work, the app says what is unsaved; it showed a command to type in its place.
+- skein reads its own command lines the way the command itself does.
+- Changed: a start of an agent that already works says for how long, a start that waits at the fleet's share says how many run and which idle agents to pause, and a fleet start counts its fleet once and, where its agents only wait, ends on no reason line. `skein agent start --dry-run --json` gives a waiting start's reason in the same words as the text.
+- Changed: where a start finds no room, the idle agents offered for a pause are listed with the one idle the shortest first, in the app and in a typed start.
+- A lead is told of its reports' red runs under load in one note: how many, their span and the latest one.
+- skein now builds with go-proc v0.54.1. On macOS a kill of a process group goes on until no live process it can reach is left. The docs of its service package say when Restart waits.
+- Fixed: a command could be refused with "the Engine runs no loop for that fleet" just as the Engine started that fleet's loop again, where the loop before it had stopped asking over a minute earlier. The command now waits for the loop that starts.
+- Changed: a tool call refused because skein's Engine is down opens with `skein-hook: refused (engine_down).`, so an agent sees at once that skein refused it and why.
+- Changed: a stop refused over unsaved work says `2 commits aren't pushed, and 1 file is changed`, in the same words wherever skein says it.
+- Fixed: at a terminal, a long line of a start's or a stop's answer goes on under its own column, and no longer shows a `\n` where it breaks.
+- skein builds with go-gitrun v0.11.0.
+- On Windows, whether git brings the program a repo's hook names is read from git's own folders, where a list of four names
+  stood in. When git's folders can't be read and the PATH doesn't hold the program, the start says so and calls it unread.
+- On Windows, skein's own git takes the home a person's git takes: HOME where it is set, else the account's folder. Before, it
+  always read the account's folder, so a HOME elsewhere gave it another configuration and another login.
+- Fixed: a fleet's start gives each agent one line. An agent whose repo's push hooks could not be armed was said not to have started, and on the next line that it had.
+- Fixed: a start no longer tries to arm the push hooks of a clone that is not there and that it does not make.
+- Fixed: `skein fleet show` and the app list the notes held for the agents of a fleet at rest, with who each is for, who sent it and how long it has waited, and `skein fleet show` says there that the Engine's reading is old.
+- Changed: a command's first line no longer says `counts unread`: where nothing was counted it is the fleet's name, with why where the Engine is not started, down or another version. A command that names an agent the fleet does not have, or whose fleet's files do not load, says the error alone.
+- Fixed: after a start the Engine reads a transcript's history back from its database only where the transcript has grown. It read back every transcript's before.
+- Changed: a fleet's start says under an agent's line what failed beside its start, as telling its lead or keeping its session id, and names an agent it could not pause to make room.
+- Changed: the help, `skein fleet history --check` and `skein data restore` say the fleet's history, not its ledger, and a stop says an agent stays stopped until `skein fleet start`, where it told of a part of skein no command names.
+- Changed: `skein agent` says once why an agent waits for you, where a permission prompt was named twice on its row.
+- Changed: the README shows the app, its Fleets screen and a fleet's overview, for a dark and a light page, and `skein agent` over a fleet at work.
 ## v0.6.4 (23 December 2026)
 
 `skein engine restart` no longer gives up on an old Engine that is slow to end, a big fleet's rounds leave the machine time between them, and `skein engine profile` shows what a busy Engine is doing.

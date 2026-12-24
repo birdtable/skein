@@ -1,7 +1,0 @@
-body: |-
-  - Changed: a start that waits for room says which limit is full and its count in a sentence, and a start of an agent already idle says for how long.
-  - Changed: a refused stop says on one line what is unsaved and that nothing was touched, and offers `push and stand down` as the message to send.
-  - Changed: a command that needs an agent's name and got none says so without `error:` in front.
-  - Added: a fleet with nothing running shows how many agents it has and the command that starts them.
-  - Changed: `skein fleet start` says each agent's start as it lands, then how many started, queued and failed, and no longer prints the plan first; `skein fleet start -n` still does.
-time: 2026-12-23T18:40:00.000000Z

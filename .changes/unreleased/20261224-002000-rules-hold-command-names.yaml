@@ -1,3 +1,0 @@
-body: |-
-    - Deny, gate and heavy-job rules read a program by its command name.
-time: 2026-12-24T00:20:00Z

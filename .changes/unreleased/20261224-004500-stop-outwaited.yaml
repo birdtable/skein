@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: in the app, a fleet's stop that waits long for a busy agent no longer reads as one that did not finish.
-time: 2026-12-24T00:45:00Z

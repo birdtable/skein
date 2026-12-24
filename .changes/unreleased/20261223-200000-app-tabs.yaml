@@ -1,4 +1,0 @@
-body: |-
-  - Changed: the app's top line shows Fleets, this folder's fleet, the one you have open and each fleet that needs you, with a bare count, and the rest as `+2`. `→` still goes through every fleet. A fleet's own screen is titled Overview.
-  - Changed: the app's bottom line shows the keys of the screen you're on and leaves out `?` for help and `m` for this computer, which still work. On Fleets it names `skein fleet`.
-time: 2026-12-23T20:00:00Z

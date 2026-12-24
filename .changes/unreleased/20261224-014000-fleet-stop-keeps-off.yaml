@@ -1,3 +1,0 @@
-body: |-
-  - Changed: standing a fleet down keeps when and why an agent was off already, and `skein` says who stood down the agents it ended. A start of the fleet starts the same agents as before.
-time: 2026-12-24T01:40:00Z

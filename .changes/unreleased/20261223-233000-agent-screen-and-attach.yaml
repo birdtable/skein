@@ -1,5 +1,0 @@
-body: |-
-  - An agent's screen in the app is the agreed page's: its stop says "stands it down, clean, pushed", a session in Superset is named by its tab, and it has no line counting the fleet's agents.
-  - Going into a session under Superset names the workspace and tab it is brought to.
-  - Inside a tmux client, the key named to come back is one the tmux in use binds, and it is said again in the status line after the switch.
-time: 2026-12-23T23:30:00.000000Z

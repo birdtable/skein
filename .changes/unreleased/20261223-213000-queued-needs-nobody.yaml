@@ -1,3 +1,0 @@
-body: |-
-  - Changed: a queued agent held by the cap, its team's share, its kind's max, the computer's cap or memory is no longer counted as needing you: it starts by itself as room frees. One held by a full disk or a failed setup step still is. The app, `skein agent`, `skein fleet show` and the morning report count alike.
-time: 2026-12-23T21:30:00Z

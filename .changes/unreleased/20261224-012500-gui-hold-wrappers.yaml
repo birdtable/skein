@@ -1,3 +1,0 @@
-body: |-
-    - The GUI guard reads what `xargs`, `find -exec` and `caffeinate` run, and a shell fed by a pipe.
-time: 2026-12-24T01:25:00Z

@@ -1,3 +1,0 @@
-body: |-
-  - A round reads at most 8 down agents' folders anew, and one that git could not read is not read again for 5 minutes, instead of every folder every round. With many agents down, an on-demand one that went down with unsaved work may be restarted some rounds later. A stop, a stand-down and a remove still read the folder as they act.
-time: 2026-12-23T22:15:00Z

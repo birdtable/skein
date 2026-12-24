@@ -1,3 +1,0 @@
-body: |-
-  - Changed: in the app, a fleet's Settings say whether its files are sound and list a row a warning. A warning opens on its own, with the line as it is written, what is wrong with it and, for a deny rule that reads the whole command line, what to write instead. The file opens at that line in the editor that VISUAL or EDITOR names.
-time: 2026-12-24T00:30:00Z
