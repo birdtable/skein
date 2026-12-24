@@ -6,9 +6,10 @@ package claude
 // first on that command's PATH. skein puts the forge program's shim
 // there; the launch line and settings.json are untouched.
 //
-// The file is read by a POSIX shell on every system, which splits PATH at
-// each colon and finds nothing in a folder written C:\..., so the folder is
-// written as that shell names it (go-shell's ShellPath).
+// The file is read by a POSIX shell on every system: on Windows that shell
+// is Git Bash, which splits PATH at each colon and finds nothing in a folder
+// written C:\..., so the folder is written as that shell names it
+// (go-shell's ShellPath). A folder that shell has no name for is refused.
 
 import (
 	"bytes"

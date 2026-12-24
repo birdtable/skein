@@ -13,13 +13,13 @@ type sharedDisk struct{ open []string }
 
 func (sharedDisk) ReadDir(string) ([]fs.DirEntry, error) { return nil, nil }
 func (sharedDisk) Readlink(string) (string, error)       { return "", fs.ErrInvalid }
-func (d sharedDisk) SharedWrite(dir string) (bool, error) {
+func (d sharedDisk) SharedWrite(dir string) (byMode bool, byList []string, err error) {
 	for _, o := range d.open {
 		if filepath.Clean(dir) == filepath.Clean(o) {
-			return true, nil
+			return true, nil, nil
 		}
 	}
-	return false, nil
+	return false, nil, nil
 }
 
 // doctor asks of each agent's worktree, each main clone and skein's state

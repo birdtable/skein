@@ -115,7 +115,7 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 		cmd.Unknown = cmp.Or(cmd.Unknown, unknown, adrift)
 		if next != (step{}) {
 			adrift = cmp.Or(adrift, physical)
-			if next.to != "" && !whole(sys, next.to) {
+			if shell.Relative(sys, next.to) { // CDPATH does not reach a path from a root
 				adrift = cmp.Or(adrift, named)
 			}
 			cds = append(cds, next)

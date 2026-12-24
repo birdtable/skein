@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-shell/shell"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // TestASessionStartPutsTheShimFirstOnThePath: a SessionStart reply's Path
@@ -42,7 +44,7 @@ func TestASessionStartPutsTheShimFirstOnThePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the shell that sources the file splits its PATH at a colon on every
-	// system, and names the folder its own way
+	// system, and names the folder as go-shell's ShellPath does
 	want, err := shell.ShellPath(shell.LocalSystem(), dir)
 	if err != nil {
 		t.Fatal(err)
@@ -52,5 +54,24 @@ func TestASessionStartPutsTheShimFirstOnThePath(t *testing.T) {
 	}
 	if err := putPath("", []string{dir}); err != nil {
 		t.Errorf("no env file: %v, want nothing written and no error", err)
+	}
+}
+
+// A folder the env file's shell can't read back from a line of it is refused,
+// named, and nothing is written.
+//
+// What it costs when this fails: the export splits or ends early, the shim's
+// folder is on no PATH, and an agent's calls of the forge go uncounted past
+// the rate guard.
+func TestAFolderTheEnvFileCannotHoldIsRefused(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(isolate.TempDir(t), "env.sh")
+	for _, dir := range []string{"", "two\nlines", "a\x00b"} {
+		if err := putPath(file, []string{dir}); err == nil || !strings.Contains(err.Error(), "is no folder to put on the PATH") {
+			t.Errorf("%q: %v, want it refused", dir, err)
+		}
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("the env file is there, %v; want nothing written", err)
 	}
 }

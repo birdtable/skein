@@ -1,0 +1,3 @@
+body: |-
+  - `skein doctor` names a folder that an access list on macOS or Windows lets another account write, and says that chmod does not change it.
+time: 2026-12-23T23:30:00.000000Z

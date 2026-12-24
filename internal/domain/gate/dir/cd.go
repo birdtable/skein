@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/go-shell/shell/bash"
 )
 
@@ -47,11 +46,6 @@ func unquoted(line string, cmds []bash.Command) string {
 		}
 	}
 	return line
-}
-
-// whole is whether to is a path from a root, which CDPATH does not reach.
-func whole(sys shell.System, to string) bool {
-	return to != "" && !shell.Relative(sys, to)
 }
 
 // turnsPhysical is whether words, a command's, turn the shell's physical mode on.

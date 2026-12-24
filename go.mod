@@ -24,7 +24,7 @@ require (
 	code.cloudfoundry.org/bytefmt v0.100.0
 	github.com/DeRuina/timberjack v1.4.10
 	github.com/birdtable/go-console v0.25.4
-	github.com/birdtable/go-files v0.33.0
+	github.com/birdtable/go-files v0.34.0
 	github.com/birdtable/go-gitrun v0.10.0
 	github.com/birdtable/go-proc v0.53.0
 	github.com/birdtable/go-run v0.12.2

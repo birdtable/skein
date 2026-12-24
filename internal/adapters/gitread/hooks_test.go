@@ -155,14 +155,15 @@ func TestAnInterpreterThatIsNotThereAndAHookThatDoesNothingAreFound(t *testing.T
 	if got := kinds(h.Findings(pathWith(t, "sh", "node"))); strings.Contains(got, "interpreter") {
 		t.Errorf("with node on the PATH: %s", got)
 	}
-	if !onPath(filepath.ToSlash(filepath.Join(pathWith(t, "sh"), "sh")), "") || onPath("/no/such/program", "") {
+	if !OnPath(filepath.ToSlash(filepath.Join(pathWith(t, "sh"), "sh")), "") || OnPath("/no/such/program", "") {
 		t.Error("an absolute interpreter is not resolved as it is")
 	}
 }
 
 // On Windows git runs a hook by the last part of its first line's path, with
 // the sh Git for Windows ships, and finds a program and a script a package
-// manager put on the PATH.
+// manager put on the PATH. A .cmd alone is not found: that sh does not run it
+// by the bare name.
 //
 // What it costs when this fails: every seat on Windows is told its hooks
 // can't run for want of /bin/sh while git runs them.
@@ -185,9 +186,15 @@ func TestOnWindowsAHookRunsByItsInterpretersName(t *testing.T) {
 	if got := kinds(h.findings(bare, '\\')); got != want {
 		t.Errorf("nothing on the PATH: %s, want %s", got, want)
 	}
-	full := isolate.TempDir(t)
-	write(t, filepath.Join(full, proc.LocalFileName("node")), "x", 0o755)
-	write(t, filepath.Join(full, "lefthook"), "#!/bin/sh\nexit 0\n", 0o755)
+	// Elsewhere the same interpreter is looked for by the path its line names.
+	if got := kinds(h.findings(bare, '/')); !strings.Contains(got, "commit-msg:interpreter:/nowhere/nosuchsh") {
+		t.Errorf("with another separator: %s, want the absent interpreter found", got)
+	}
+	cmd := pathWith(t, "lefthook.cmd")
+	if got := kinds(h.findings(cmd, '\\')); !strings.Contains(got, "pre-commit:needs-program:lefthook") {
+		t.Errorf("with lefthook.cmd alone: %s, want lefthook still needed", got)
+	}
+	full := pathWith(t, proc.LocalFileName("node"), "lefthook")
 	want = "commit-msg:interpreter:/nowhere/nosuchsh"
 	if got := kinds(h.findings(full, '\\')); got != want {
 		t.Errorf("with node and a script lefthook: %s, want %s", got, want)
@@ -247,7 +254,7 @@ func TestAHookThatCannotBeReadIsSaidAndNotAssumedFine(t *testing.T) {
 func TestOnPathNeedsAnExecutableFileInAFolderOfThePath(t *testing.T) {
 	a, b := pathWith(t, "tool"), t.TempDir()
 	write(t, filepath.Join(b, "plain"), "x", 0o644)
-	if !onPath("tool", b+string(filepath.ListSeparator)+a) || onPath("tool", b) || onPath("plain", b) || onPath("tool", "") || onPath("tool", string(filepath.ListSeparator)) {
+	if !OnPath("tool", b+string(filepath.ListSeparator)+a) || OnPath("tool", b) || OnPath("plain", b) || OnPath("tool", "") || OnPath("tool", string(filepath.ListSeparator)) {
 		t.Error("PATH lookup")
 	}
 }
