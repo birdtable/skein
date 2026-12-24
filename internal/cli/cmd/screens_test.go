@@ -107,11 +107,21 @@ func acme(t *testing.T) string {
 	}
 	write(filepath.Join(home, "fake-agents.json"), "["+strings.Join(list, ",")+"]")
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
-	roster, err := os.ReadFile("../../app/rostertree/testdata/acme.toml")
+	const testdata = "../../app/rostertree/testdata"
+	roster, err := os.ReadFile(filepath.Join(testdata, "acme.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(isolate.TempDir(t), "skein.toml")
+	dir := isolate.TempDir(t)
+	for _, beside := range []string{"agents", "kinds"} { // each agent's context limit is in its own file
+		if err := os.CopyFS(filepath.Join(dir, beside), os.DirFS(filepath.Join(testdata, beside))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"builder-3", "reviewer"} { // atWork's
+		write(filepath.Join(dir, "agents", name+".toml"), "context = 200_000\n")
+	}
+	file := filepath.Join(dir, "skein.toml")
 	write(file, string(roster)+atWork)
 	return file
 }
