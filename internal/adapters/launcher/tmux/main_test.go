@@ -18,6 +18,9 @@ func TestMain(m *testing.M) {
 		time.Sleep(time.Minute) //nolint:forbidigo // the test ends this process by cancelling it
 		os.Exit(0)
 	}
+	if out := os.Getenv(leavesEnv); out != "" {
+		os.Exit(startsAway(out))
+	}
 	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER", "HOLDJOB_TEST_SLOT", "HOLDJOB_TEST_GROUP"), testkit.SelfOnPath("skein"))
 	if err != nil {
 		panic(err) // the isolation could not be made or taken down

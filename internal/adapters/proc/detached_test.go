@@ -16,16 +16,18 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// A detached run is started broken out of its caller's jobs, with the
-// program, words, folder and environment it was given.
+// A detached run is started broken out of its caller's jobs and lets a
+// program of its own leave its job, with the program, words, folder and
+// environment it was given.
 //
 // What it costs when this fails: on Windows a gate started with --detach
-// ends with the tool call that started it, and has no verdict.
-func TestADetachedRunIsBrokenOutOfItsCallersJobs(t *testing.T) {
+// ends with the tool call that started it, and has no verdict; or no session
+// host can be started from inside it.
+func TestADetachedRunIsBrokenOutOfItsCallersJobsAndAllowsBreakaway(t *testing.T) {
 	t.Parallel()
 	args, env := []string{"job", "check"}, []string{"A=1"}
 	d := brokenAway("/opt/skein", args, "/w", env, nil)
-	if !d.Breakaway || d.Path != "/opt/skein" || d.Dir != "/w" || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
+	if !d.Breakaway || !d.AllowBreakaway || d.Path != "/opt/skein" || d.Dir != "/w" || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
 		t.Errorf("started as %+v", d)
 	}
 }

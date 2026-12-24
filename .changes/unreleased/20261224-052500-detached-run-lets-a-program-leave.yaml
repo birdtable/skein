@@ -1,0 +1,3 @@
+body: |-
+    - On Windows a program started in a `skein job NAME --detach` run may leave the run, as a session host does, and runs on after it. `skein job stop` does not end what left: its own stop does.
+time: 2026-12-24T05:25:00Z

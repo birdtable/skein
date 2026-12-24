@@ -721,7 +721,9 @@ says when and by whom it was proven and exits 0. --again runs it anyway.
 A run that may outlast the call that starts it, as a gate longer than a tool's
 own time limit does, takes --detach: it runs in a session of its own, waits
 for its slot and holds it there, and its id is printed at once. skein {job}
-wait <id> reads how it ended from any later call.
+wait <id> reads how it ended from any later call. On Windows a program of such
+a run may leave it by asking to, as a session host does, and then runs on after
+the run's end or its stop: end it by its own stop.
 
   skein {job}
   skein {job} heavy-test -- ./run-tests
@@ -833,7 +835,8 @@ an agent's session that agent's own, another's refused, naming whose it is,
 and from a terminal whoever's they are. --dry-run lists what it would stop.
 A run is found by the slot it holds
 and ended by the process tree skein job made for it, never by a pid or a
-pattern.
+pattern. On Windows a program that left a detached run is not in that tree once
+the one that started it has exited: it runs on until its own stop.
 A job is not a session: a session id is refused.
 
   skein {job} stop
