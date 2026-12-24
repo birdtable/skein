@@ -150,7 +150,7 @@ func TestAStoppedAgentsTrustIsAskedOncePerTTL(t *testing.T) {
 //
 // What it costs when this fails: a stop says that all is committed and pushed
 // from a status seconds older than the agent's last commit (R5).
-func TestADownAgentsWorktreeIsReadOnceItIsDown(t *testing.T) {
+func TestADownAgentsWorktreeIsReadOnceItIsDown(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets the state folder with t.Setenv
 	cfg := readtest.Config(t)
 	cfg.ProcTTL, cfg.GitTTL = 0, time.Hour
 	if err := ledger.Append(cfg.Dirs, ledger.Line{Project: "acme", Agent: "hub", Action: ledger.Started, At: readtest.Now.Add(-time.Hour)}); err != nil {

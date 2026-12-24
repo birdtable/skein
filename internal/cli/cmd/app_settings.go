@@ -50,7 +50,7 @@ func settingsPath(name, file, machineFile string) string {
 		if filepath.Base(p) != filepath.Base(name) || !filepath.IsAbs(p) {
 			continue
 		}
-		if _, err := os.Stat(p); err == nil {
+		if _, err := os.Stat(p); err == nil { //nolint:gosec // whether a file the roster or its own check named is there
 			return p
 		}
 	}
