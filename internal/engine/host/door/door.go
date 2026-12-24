@@ -225,6 +225,11 @@ func (d *Door) Hold() bool { return d.calls.hold() }
 // LetIn ends a Hold.
 func (d *Door) LetIn(gone bool) { d.calls.letIn(gone) }
 
+// Began is told that fleet's worker is about to run: a Command that comes
+// before its first ask is held for it, however long ago the one before it
+// asked (spec.Workers).
+func (d *Door) Began(fleet string) { d.c.given(fleet) }
+
 // Ended is told that fleet's worker ended, why: each Command it took and did
 // not answer is answered not done, since it may be partly applied, and its
 // caller waits no longer. Whoever runs the workers tells it each end
