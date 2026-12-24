@@ -62,8 +62,8 @@ internal/cli/cmd/launchd.go value-ManagerSystemd 1 - go-proc's service says what
 internal/cli/cmd/launchd.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/cli/cmd/machinesteps.go end-exe 1 - go-proc's proc says which program a file name means
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
-internal/domain/gate/dir/dir.go value-SystemWindows 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/cli/cmd/watchhost.go value-systemdHere 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/domain/gate/dir/dir.go value-SystemWindows 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
 internal/domain/gate/program.go end-exe 1 - go-proc's proc says which program a file name means
 internal/domain/gate/shell.go end-exe 1 - go-proc's proc says which program a file name means
 internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
