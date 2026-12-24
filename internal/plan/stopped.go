@@ -108,6 +108,19 @@ const EngineStop = "engine_stop"
 // still comes back.
 const AskedBack = "asked_back"
 
+// StoodDownBy begins the For of a fleet's stop's hold on an agent it ended:
+// who ran it follows, "" for a person.
+const StoodDownBy = "stood_down_by:"
+
+// WasOff, WasAsleep and WasParked are the For of a fleet's stop's hold on an
+// agent that was off already: off, stood down idle, or paused, whose time the
+// hold keeps.
+const (
+	WasOff    = "was_off"
+	WasAsleep = "was_asleep"
+	WasParked = "was_parked"
+)
+
 // Asleep is the hold of an agent stood down idle: past its idle_timeout, or
 // the longest idle while a start waits on memory.
 const Asleep = "asleep"
@@ -164,6 +177,40 @@ func (h Holds) HoldStopped(ctx context.Context, agents []string, by string, now 
 	rows := make([]spec.StopHold, 0, len(agents))
 	for _, a := range agents {
 		rows = append(rows, spec.StopHold{Project: h.project, Agent: a, By: by, At: now.UTC()})
+	}
+	return h.put(ctx, rows, true)
+}
+
+// HoldFleet holds agents down for a fleet's stop, by the command by, which
+// who ran ("" for a person), at now. One that off says is off already keeps
+// when and why it was: a person's stop of it is left as it is, a hold skein
+// or a park made becomes a person's stop that keeps its time and says what it
+// was, and one with no hold is said to have been off. The others say who
+// stood the fleet down.
+func (h Holds) HoldFleet(ctx context.Context, agents []string, off func(string) bool, by, who string, now time.Time) error {
+	held, err := h.ReadStoppedIn(ctx)
+	if err != nil {
+		return err
+	}
+	rows := make([]spec.StopHold, 0, len(agents))
+	for _, a := range agents {
+		row := spec.StopHold{Project: h.project, Agent: a, By: by, At: now.UTC(), For: StoodDownBy + who}
+		if off(a) {
+			old, ok := held[a]
+			switch {
+			case ok && old.Reason == "":
+				continue
+			case ok && old.For == NotAsked:
+				row.At, row.For = old.At, WasOff
+			case ok && old.Reason == Asleep:
+				row.At, row.For = old.At, WasAsleep
+			case ok && old.Reason == Parked:
+				row.At, row.For = old.At, WasParked
+			default:
+				row.For = WasOff
+			}
+		}
+		rows = append(rows, row)
 	}
 	return h.put(ctx, rows, true)
 }

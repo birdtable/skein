@@ -80,7 +80,7 @@ func StopFleet(o StopOptions) int {
 		fl.letGo(ctx, tally.down)
 		return code
 	}
-	if code := holdStopped(ctx, fl, hold, by); code != 0 {
+	if code := holdFleet(ctx, fl, hold, by); code != 0 {
 		return code
 	}
 	if fl.unheld {
@@ -309,6 +309,25 @@ func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p
 // there is no hold to keep and no round to keep it from, so nothing is held,
 // which fl says (unheld), and the stop goes on.
 func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
+	return holdBy(fl, agents, func(h plan.Holds) error { return h.HoldStopped(ctx, agents, by, fleetNow()) })
+}
+
+// holdFleet is holdStopped for a fleet's stop, which keeps when and why an
+// agent was off already, and says who stood down the others.
+func holdFleet(ctx context.Context, fl *crew, agents []string, by string) int {
+	_, who, err := asker(ctx)
+	if err != nil {
+		return ending.As(ending.Refused, closed(ctx, ui.Refused(err.Error())))
+	}
+	off := func(name string) bool {
+		o := fl.World.Observed[name]
+		return o.Dead || !o.Held && !o.State.Running()
+	}
+	return holdBy(fl, agents, func(h plan.Holds) error { return h.HoldFleet(ctx, agents, off, by, who, fleetNow()) })
+}
+
+// holdBy is a stop's hold of agents, written by put.
+func holdBy(fl *crew, agents []string, put func(plan.Holds) error) int {
 	if len(agents) == 0 {
 		return 0
 	}
@@ -320,7 +339,7 @@ func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int 
 	// between two of its rounds: a round under way reads the agent running,
 	// and the next reads it held. The fleet's one writer keeps two stops
 	// at once from writing over each other.
-	err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(ctx, agents, by, fleetNow())
+	err := put(holdsOf(fl.Dirs, fl.Roster.Project))
 	if fl.unheld = errors.Is(err, spec.ErrEngineNeverRan); err != nil && !fl.unheld {
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}

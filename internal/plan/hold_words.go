@@ -49,8 +49,35 @@ func RoomFor(h Stop) string {
 // StoppedWords is name held down by the person's stop h: nothing wakes it,
 // a note included, until a start.
 func StoppedWords(h Stop, name string) string {
-	return fmt.Sprintf("held down by %s at %s: nothing wakes it, and its notes wait until %s",
-		names.Tool+" "+names.FromVerb(h.By), clock.HM(h.At), names.Expand(names.Tool+" {start} "+name+""))
+	return fmt.Sprintf("%s: nothing wakes it, and its notes wait until %s",
+		HeldBy(h), names.Expand(names.Tool+" {start} "+name+""))
+}
+
+// HeldBy is the person's stop h in words: who held the agent down and when,
+// and where it was off already, what had put it off.
+func HeldBy(h Stop) string {
+	by := names.Tool + " " + names.FromVerb(h.By)
+	since := h.At.UTC().Format("2 Jan 15:04Z")
+	switch h.For {
+	case WasAsleep:
+		return fmt.Sprintf("held down by %s; it was already off, stood down idle at %s", by, since)
+	case WasParked:
+		return fmt.Sprintf("held down by %s; it was already off, paused at %s", by, since)
+	case WasOff:
+		return fmt.Sprintf("held down by %s at %s; it was already off", by, clock.HM(h.At))
+	}
+	who, fleet := strings.CutPrefix(h.For, StoodDownBy)
+	if !fleet {
+		return fmt.Sprintf("held down by %s at %s", by, clock.HM(h.At))
+	}
+	if who == "" {
+		who = "a person"
+	}
+	what := "stood down"
+	if strings.Contains(h.By, "--all") {
+		what = "the fleet was stood down"
+	}
+	return fmt.Sprintf("%s by %s at %s (%s)", what, who, clock.HM(h.At), by)
 }
 
 // ParkedSaid is what park says of name once it closed it: next is the rule's
