@@ -242,8 +242,13 @@ is not a hit, and a word split over a `+` is read whole, through constants too. 
 - `gate/os-list.txt` has a row for each product and tooling file and word, with its count and what removes it. It only falls.
 - `gate/os-list-tests.txt` has one count for each test file, of all the words together. It only falls too.
 
+A file that carries a system's own code (its file name or build line is one system's, it reads
+`runtime.GOOS`, imports `syscall`, or names `/proc` or `sysctl`) also has a row in
+`gate/exemptions.yaml`, which gragas reads. The same check holds those rows: a file with such code and
+no row is red, and so is a row whose file has none.
+
 A count is exact. Above it is red, naming the line and what to use. Below it is red until you lower
-the row. Both lists are also held to the ones at the fork point, so a branch can't add a row for
+the row. All three files are also held to the ones at the fork point, so a branch can't add a row for
 itself. These may still bring one:
 - **A new word in the table** brings the rows for what is there today. It frees no other count.
 - **A file that moved**, as git reads a move, takes its rows along, never more than it had.

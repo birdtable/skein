@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -21,18 +20,17 @@ const osfilesFormat = `{{.Dir}}|{{range .GoFiles}}{{.}} {{end}}{{range .TestGoFi
 // absent from the others included, and gate/exemptions.yaml holds no row for its path: the file
 // names a system, in its file name or on a //go:build line (arch.ports.24). A file built on no
 // system, for cgo or a tag, is not one. The systems are the same architecture, so a file named for
-// an architecture (_arm64, 386) is os-code's to hold, the drain's full scan. A static check of the tree: go list,
-// no compile, no test, with cgo off so a cgo file is left out everywhere and the host does not
-// differ from the rest.
-//
-// The os-code test over every tracked file stays the drain's scan; this is what a branch push
-// can afford.
+// an architecture (_arm64, 386) and a cgo file are gate oswords' to hold, which reads each file's
+// name and build line itself (osexempt.go). A static check of the tree: go list, no compile, no
+// test, with cgo off so a cgo file is left out everywhere and the host does not differ from the
+// rest.
 func osfiles(root string, list func(goos string) ([]byte, error), exemptions string, systems []string, o, e *lines) int {
-	rows, err := exemptedPaths(exemptions)
+	b, err := readFile(exemptions)
 	if err != nil {
 		e.f("gate osfiles: %v\n", err)
 		return 1
 	}
+	rows := exemptedPaths(b)
 	type listed struct {
 		out []byte
 		err error
@@ -80,17 +78,13 @@ func osfiles(root string, list func(goos string) ([]byte, error), exemptions str
 // pathRow is a row of gate/exemptions.yaml's path line.
 var pathRow = regexp.MustCompile(`(?m)^\s+path:\s*(\S+)\s*$`)
 
-// exemptedPaths are the paths the rows of file name.
-func exemptedPaths(name string) ([]string, error) {
-	b, err := os.ReadFile(name) //nolint:gosec // the exemptions file the gate names, as every gate helper reads its files
-	if err != nil {
-		return nil, err
-	}
+// exemptedPaths are the paths the rows of text, gate/exemptions.yaml's, name.
+func exemptedPaths(text []byte) []string {
 	var out []string
-	for _, m := range pathRow.FindAllStringSubmatch(string(b), -1) {
+	for _, m := range pathRow.FindAllStringSubmatch(string(text), -1) {
 		out = append(out, m[1])
 	}
-	return out, nil
+	return out
 }
 
 // relTo is p below root, the module's folder.

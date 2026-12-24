@@ -78,16 +78,15 @@ func exemptionRows(t *testing.T, b []byte) []exemptionRow {
 	return rows
 }
 
-// A-27: arch.ports.24, no operating system named anywhere, wins over go.layout.1
-// for skein's files, and each file that still names one, by any kind the OS-code scan reads
-// (oscode_test.go), has a row in gate/exemptions.yaml, which only falls: a row is its file, it
-// names the skein ticket that retires it, and .golangci.yml's arch.ports.24 exclusion is exactly
+// A-27: arch.ports.24, no operating system named anywhere, wins over go.layout.1 for skein's files,
+// and each file that still carries a system's code has a row in gate/exemptions.yaml, which gate
+// oswords holds to the tree on every branch push. Each row is whole: its rule, its file as its exit,
+// what retires it, an owner and an expiry. And .golangci.yml's arch.ports.24 exclusion spares exactly
 // the rows' files that depguard reads as one (osFiles).
 //
-// What it costs when this fails: a new file names an operating system with no row and no ticket to
-// take it out, or a retired file keeps a row and its exclusion, which then spares whatever comes
-// next at that path.
-func TestEveryOSFileHasAnExemptionRowAndEveryRowAFile(t *testing.T) {
+// What it costs when this fails: a row says nothing of what takes it out, or a retired file keeps
+// the linter's exclusion, which then spares whatever comes next at that path.
+func TestTheExemptionRowsAreWhole(t *testing.T) {
 	t.Parallel()
 	tree, err := treeOnce()
 	if err != nil {
@@ -98,13 +97,21 @@ func TestEveryOSFileHasAnExemptionRowAndEveryRowAFile(t *testing.T) {
 		t.Fatal("gate/exemptions.yaml is not tracked")
 	}
 	rows := exemptionRows(t, ex.Data)
-	for _, f := range exemptionFindings(t, tree, rows) {
+	if len(rows) == 0 {
+		t.Error("gate/exemptions.yaml has no row the reader knows")
+	}
+	for _, f := range exemptionFindings(rows) {
 		t.Error(f)
 	}
 
 	// .golangci.yml's arch.ports.24 exclusion spares exactly the rows' files that depguard's
 	// rows or a system's file name reach.
 	depguard := osFiles(t, tree)
+	for rel := range depguard {
+		if !slices.ContainsFunc(rows, func(r exemptionRow) bool { return r["path"] == rel }) {
+			t.Errorf("%s is a file depguard refuses, with no row in gate/exemptions.yaml", rel)
+		}
+	}
 	lint := string(tree[".golangci.yml"].Data)
 	m := regexp.MustCompile(`(?m)^      - path: (\S+)\n        linters: \[depguard\]\n        text: "arch\\\\\.ports\\\\\.24:"$`).FindStringSubmatch(lint)
 	if m == nil {
@@ -121,15 +128,11 @@ func TestEveryOSFileHasAnExemptionRowAndEveryRowAFile(t *testing.T) {
 	}
 }
 
-// exemptionFindings is what is wrong between the tree and the rows: a row that is not whole, a
-// row whose file is gone or carries no operating-system code now, and a file that carries some
-// with no row.
-func exemptionFindings(t *testing.T, tree map[string]treeFile, rows []exemptionRow) []string {
-	t.Helper()
+// exemptionFindings is what is wrong with rows by themselves: a file or an id twice, and a row that
+// is not whole.
+func exemptionFindings(rows []exemptionRow) []string {
 	var out []string
-	want := osCodeFiles(t, tree)
-	have := map[string]bool{}
-	ids := map[string]bool{}
+	have, ids := map[string]bool{}, map[string]bool{}
 	for _, r := range rows {
 		p := r["path"]
 		switch {
@@ -147,16 +150,33 @@ func exemptionFindings(t *testing.T, tree map[string]treeFile, rows []exemptionR
 			out = append(out, "gate/exemptions.yaml: "+p+" has no owner or no expiry")
 		}
 		have[p], ids[r["id"]] = true, true
-		if _, ok := tree[p]; !ok {
-			out = append(out, "gate/exemptions.yaml: "+p+" is no file: its row is retired with it")
-		} else if want[p] == nil {
-			out = append(out, "gate/exemptions.yaml: "+p+" names no operating system now: delete its row")
-		}
-	}
-	for _, p := range slices.Sorted(maps.Keys(want)) {
-		if !have[p] {
-			out = append(out, fmt.Sprintf("%s carries operating-system code (%s) with no row in gate/exemptions.yaml (arch.ports.24): move it to the platform library that covers the need, or ask the platform lane", p, strings.Join(want[p], ", ")))
-		}
 	}
 	return out
+}
+
+// Each way a row can be less than whole is a finding, and a whole one is none.
+//
+// What it costs when this fails: a row with no reason, or a second one for a file, passes for good.
+func TestEachFaultOfAnExemptionRowIsAFinding(t *testing.T) {
+	t.Parallel()
+	whole := func(change map[string]string) exemptionRow {
+		r := exemptionRow{"id": "a", "rule": "arch.ports.24", "path": "p/a.go", "exit": "p/a.go", "reason": "retired when it moves", "owner": "skein", "expires": "2027-06-30"}
+		maps.Copy(r, change)
+		return r
+	}
+	if got := exemptionFindings([]exemptionRow{whole(nil)}); len(got) > 0 {
+		t.Errorf("a whole row is refused: %q", got)
+	}
+	for want, rows := range map[string][]exemptionRow{
+		"holds p/a.go twice":     {whole(nil), whole(map[string]string{"id": "b"})},
+		"holds the id a twice":   {whole(nil), whole(map[string]string{"path": "p/b.go", "exit": "p/b.go"})},
+		"rule is":                {whole(map[string]string{"rule": "x"})},
+		"not the file itself":    {whole(map[string]string{"exit": "p/b.go"})},
+		"names not what retires": {whole(map[string]string{"reason": "for now"})},
+		"no owner or no expiry":  {whole(map[string]string{"owner": ""})},
+	} {
+		if got := exemptionFindings(rows); len(got) != 1 || !strings.Contains(got[0], want) {
+			t.Errorf("want one finding of %q, got %q", want, got)
+		}
+	}
 }

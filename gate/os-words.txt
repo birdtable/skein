@@ -20,6 +20,8 @@
 #          output     a program a Taskfile, or a script a task runs, builds under a name with no .exe
 #   home   the packages a value belongs to, where naming it is no hit; - for none
 #   instead  the call that answers it, printed when a file is refused
+# A file that carries a system's own code (osCode in internal/tooling/gate/osexempt.go names the ids)
+# has a row in gate/exemptions.yaml too.
 # A hit is a row of gate/os-list.txt or it is red. This table grows; that list only falls. A match
 # that comes to read more takes a new name, so what it newly finds is a new word's.
 path-etc | path | /etc | rooted | - | Unix's settings, macOS's in part, none on Windows | go-files appdirs.System for a machine-wide folder; go-proc service for the login service's state
@@ -117,6 +119,8 @@ value-SystemUnix | value | SystemUnix | name | - | whose paths a line holds, whi
 import-syscall | code | syscall | import | - | one system's calls | go-proc, go-files, go-socket
 import-signal | code | os/signal | import | - | a system's signals | go-proc proc.StopContext
 import-sys | code | golang.org/x/sys | import | - | one system's calls | go-proc, go-files, go-socket
+import-gopsutil | code | github.com/shirou/gopsutil | import | - | one system's calls, for each it knows | go-proc kernel, load and memory
+code-sysctl | code | sysctlbyname | name | - | the kernel's values on macOS, asked through C | go-proc kernel, load and memory
 code-runtime.GOOS | code | runtime.GOOS | selector | - | the system's name | the capability asked for, from the library that has it, never the system's name
 code-runtime.GOARCH | code | runtime.GOARCH | selector | - | the processor's name | the capability asked for, from the library that has it, never the system's name
 code-filepath.VolumeName | code | path/filepath.VolumeName | selector | - | Windows's drives | filepath.IsAbs and filepath.Rel

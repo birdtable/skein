@@ -107,7 +107,7 @@ const (
 //	file      the file's name matches the word
 //	build     a tag of its //go:build line matches the word
 //	import    it imports the word, or a package below it
-//	selector  it names the word, a package's path and a name of it
+//	selector  it names the word, a package's path and a name of it, bare too through a dot import
 //	compared  it compares a path separator with a fixed one (separators)
 //	name      it names the word
 //	mode      it asks a file's mode for its bits
@@ -164,6 +164,7 @@ type osFile struct {
 	set   *token.FileSet
 	tags  []string          // the tags of its //go:build line
 	names map[string]string // the path of each package it imports, by the file's name for it
+	bare  []string          // the path of each package whose names it takes bare, by a dot import
 }
 
 // parseOSFile is rel's source read as far as the scan needs.
@@ -185,10 +186,13 @@ func parseOSFile(rel string, src []byte) (osFile, error) {
 	}
 	for _, im := range f.ast.Imports {
 		if p, err := strconv.Unquote(im.Path.Value); err == nil {
-			if im.Name != nil {
-				f.names[im.Name.Name] = p
-			} else {
+			switch {
+			case im.Name == nil:
 				f.names[path.Base(p)] = p
+			case im.Name.Name == ".":
+				f.bare = append(f.bare, p)
+			default:
+				f.names[im.Name.Name] = p
 			}
 		}
 	}
@@ -363,6 +367,15 @@ func (r *osReader) imports() {
 	}
 }
 
+// bareName reads x as a name of each package the file imports with a dot.
+func (r *osReader) bareName(x *ast.Ident) {
+	for _, p := range r.bare {
+		if x.Obj == nil {
+			r.byMatch("selector", p+"."+x.Name, x)
+		}
+	}
+}
+
 // node is ast.Inspect's visit: false where a joined string's parts need no second look.
 func (r *osReader) node(n ast.Node) bool {
 	if n == nil || r.skip[n] {
@@ -375,6 +388,7 @@ func (r *osReader) node(n ast.Node) bool {
 		}
 	case *ast.Ident:
 		r.byMatch("name", x.Name, x)
+		r.bareName(x)
 	case *ast.FuncDecl:
 		r.homeAlone(x)
 	case *ast.SelectorExpr:

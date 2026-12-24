@@ -75,12 +75,13 @@ func osLines(text []byte, read func(string) error) error {
 	return nil
 }
 
-// An osGate is the table and the two lists, at HEAD or at the merge base.
+// An osGate is the table, the two lists and the exemptions' rows, at HEAD or at the merge base.
 type osGate struct {
 	table  []osWord
-	rows   []osRow // the first list's
-	unseen []osRow // the first list's rows of 0
-	tests  []osRow // the second's
+	rows   []osRow  // the first list's
+	unseen []osRow  // the first list's rows of 0
+	tests  []osRow  // the second's
+	exempt []string // the paths gate/exemptions.yaml's rows name
 }
 
 // readOSGate reads the three files' text, at the merge base or at HEAD (osTable).
@@ -334,8 +335,8 @@ func osBase(dir, name string) string { return filepath.Join(dir, "base-"+path.Ba
 // osGateAt is the table and the lists below dir, the clone's folder or the base's. A base whose table is missing or empty has none
 // yet: has is false.
 func osGateAt(dir string, base bool) (g osGate, has bool, err error) {
-	var text [3][]byte
-	for i, name := range []string{osTableFile, osListFile, osTestsFile} {
+	var text [4][]byte
+	for i, name := range []string{osTableFile, osListFile, osTestsFile, osExemptFile} {
 		at := filepath.Join(dir, filepath.FromSlash(name))
 		if base {
 			at = osBase(dir, name)
@@ -348,11 +349,13 @@ func osGateAt(dir string, base bool) (g osGate, has bool, err error) {
 		return g, false, nil
 	}
 	g, err = readOSGate(text[0], text[1], text[2], base)
+	g.exempt = exemptedPaths(text[3])
 	return g, true, err
 }
 
 // oswords is 1 when a Go file of paths, the tree's, names what a system alone knows and its row does
-// not allow it, or allows more than it holds, or a row is more than base, the folder that holds the
+// not allow it, or allows more than it holds, or carries a system's own code with no row in
+// gate/exemptions.yaml (exemptProblems), or a row is more than base, the folder that holds the
 // lists as they were at the merge base, allows. show prints every hit and judges nothing; write
 // writes the counts again, a row that has no words yet as one to be given some.
 func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
@@ -388,7 +391,7 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 		return osWrite(root, g, osFound(hits), o, e)
 	}
 	found := osFound(hits)
-	bad := g.problems(found)
+	bad := append(g.problems(found), exemptProblems(hits, g.exempt)...)
 	for _, r := range g.unseen {
 		if !slices.Contains(files, r.key.file) {
 			bad = append(bad, r.key.String()+" has a row of 0 and the file is gone: take the row off")
@@ -406,7 +409,8 @@ func oswords(root, base, mode string, paths io.Reader, o, e *lines) int {
 		o.f("oswords: what a system alone knows belongs to a platform library (arch.ports.24): docs/testing.md, \"What a system alone knows\"\n")
 		return 1
 	}
-	o.f("oswords: %d Go files read; %d rows and %d test files' counts are exact, %s; %d places it can't see are listed\n", len(files), len(g.rows), len(g.tests), held, len(g.unseen))
+	o.f("oswords: %d Go files read; %d rows, %d test files' counts and %d exempted files are exact, %s; %d places it can't see are listed\n",
+		len(files), len(g.rows), len(g.tests), len(g.exempt), held, len(g.unseen))
 	return 0
 }
 
@@ -432,7 +436,7 @@ func (g osGate) heldTo(dir string, found map[osKey][]osHit, files []string, read
 		}
 		counted = osFound(old)
 	}
-	return g.rises(was, found, counted, changes), "each held to the merge base", nil
+	return append(g.rises(was, found, counted, changes), exemptRises(g.exempt, was.exempt, changes)...), "each held to the merge base", nil
 }
 
 // osWrite writes the two lists' counts again from found, each list's # lines as they were, and says

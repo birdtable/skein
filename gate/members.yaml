@@ -39,7 +39,6 @@ members:
   - {id: tests, tier: pre-push, kind: tests, run: tests, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}
   - {id: tests-machine, tier: pre-push, kind: tests, run: tests-machine, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}
   - {id: actionlint, tier: pre-push, kind: lint, run: actionlint, cost: 3, os: [darwin, linux, windows], net: false}
-  - {id: os-code, tier: pre-push, kind: scan, run: os-code, cost: 5, os: [darwin, linux, windows], net: false, full: true}
   - {id: vet-cross, tier: pre-push, kind: build, run: vet-cross, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true}
   - {id: repeat, tier: pre-push, kind: tests, run: repeat, cost: 10, os: [darwin, linux, windows], net: false, full: true}
   - {id: tool-mods, tier: pre-push, kind: supply, run: tool-mods, cost: 10, os: [darwin, linux, windows], net: true, full: true}

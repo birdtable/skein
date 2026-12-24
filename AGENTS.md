@@ -57,7 +57,8 @@ probe finds it at the first start, each session is marked, and its exit status i
     docs/testing.md), no Go file built on some systems and not on others without its row in
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
     compile and no test), no Go file naming what a system alone knows (its folders, programs, variables or
-    name) and no Taskfile building a program with no `{{exeExt}}`, past its row in `gate/os-list.txt`, or past a test file's count in `gate/os-list-tests.txt`
+    name) and no Taskfile building a program with no `{{exeExt}}`, past its row in `gate/os-list.txt`, or past a test file's count in `gate/os-list-tests.txt`,
+    and no file with a system's own code without its row in `gate/exemptions.yaml`
     (`gate oswords`, the words in `gate/os-words.txt`, docs/testing.md), secrets, gofmt and golangci-lint over the changed packages whole, against the preset's pinned revision as the full push lints (dupl compares a new file with its old siblings)
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
     counts every line), with no `skein job` slot (a full push's lint takes a `lint` job's slots where machine.toml declares one, docs/testing.md, Slots), and
@@ -70,7 +71,7 @@ probe finds it at the first start, each session is marked, and its exit status i
     `v*` tag, or `SKEIN_PREPUSH=full`, reads against origin/main, lints every line, runs `go vet`
     and adds the members marked full (`go mod verify` among them), each of
     them in `task verify` too: `go test` of the packages the push reaches under a 60 s timeout, no
-    race, the acceptance suite, arch.ports.24's OS-code scan (`os-code`), the help screen's test
+    race, the acceptance suite, the help screen's test
     three times in one process (`task repeat`), each `tools/*.mod` tidy (`task tool-mods`), the build
     and vet for every system skein ships or keeps building (`task vet-cross`), the tests over every
     tracked file (R7, the register's rows), the golden files, govulncheck and the build. The packages are `task select`'s: what gta
@@ -134,10 +135,10 @@ probe finds it at the first start, each session is marked, and its exit status i
   in a throwaway worktree where it is not the clean HEAD, and a push that only deletes runs
   nothing. What it runs depends on the ref: the
   full members on a push to `main` or of a `v*` tag, the branch members on any other ref (the
-  tiers, above). A branch push runs no test but the repo's own checks. arch.ports.24's OS-code scan over every Go
-  file (`os-code`: a system's file name, a `//go:build` naming one, `runtime.GOOS`, a `/proc/`
-  path or sysctl needs its row in `gate/exemptions.yaml`, and those rows only fall) run on
-  the full push and in `task verify`.
+  tiers, above). A branch push runs no test but the repo's own checks. arch.ports.24's scan over every Go
+  file (`os-words`: a system's file name, a `//go:build` naming one, `runtime.GOOS`, a `/proc/`
+  path or sysctl needs its row in `gate/exemptions.yaml` too, and those rows only fall) runs on
+  every branch push, a light one included, and in the drain's hosted run (`ci-os-files`).
 - The tests inherit nothing of the run that started them: every test package exits its `TestMain`
   with go-testkit's `testkit.Main`, keeping make's switches by name (an environment of only what it lets through: no
   `SKEIN_` or `GIT_` variable of the agent or lander, and a HOME of its own), which `testkit.RequireMain` holds for every
