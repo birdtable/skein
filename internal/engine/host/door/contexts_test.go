@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -132,6 +133,9 @@ func TestASlowContextsReadHoldsNoOtherCall(t *testing.T) { //nolint:paralleltest
 	if err != nil {
 		t.Fatal(err)
 	}
+	was := contextsWithin
+	contextsWithin = time.Minute // the one read asked for is held for as long as this test looks
+	t.Cleanup(func() { contextsWithin = was })
 	rd := &slowReader{in: make(chan struct{}), let: make(chan struct{})}
 	t.Cleanup(spec.RegisterTranscripts(rd))
 	ctx, cancel := context.WithCancel(t.Context())
@@ -184,6 +188,59 @@ func TestASlowContextsReadHoldsNoOtherCall(t *testing.T) { //nolint:paralleltest
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("the slow read did not answer within 10 s of its reader")
+	}
+}
+
+// oneSlow is a transcript reader that holds slow's transcript until let is
+// closed, panics on broken's, and reads every other's.
+type oneSlow struct {
+	spec.TranscriptReader
+	slow, broken string
+	let          chan struct{}
+}
+
+func (r oneSlow) ContextOf(_ []string, q spec.ContextAsk, _ time.Time) spec.ContextReading {
+	switch q.Agent {
+	case r.slow:
+		<-r.let
+	case r.broken:
+		panic("a line it did not expect")
+	}
+	return spec.ContextReading{Agent: q.Agent, Context: new(len(q.Agent))}
+}
+
+// One agent's transcript that is not read in time, or whose read panics, is
+// unread and says why, and every other agent's context is answered, in the
+// order asked, before status stops waiting.
+//
+// What it costs when this fails: on a full processor one large transcript
+// takes the context of every agent of the fleet out of status, or the Engine
+// down with it.
+func TestOneSlowContextCostsNoOtherAgentItsOwn(t *testing.T) { //nolint:paralleltest // serial: it swaps contextsWithin
+	if contextsWithin >= statusWaits {
+		t.Fatalf("an ask is read for %s, and status waits %s for it", contextsWithin, statusWaits)
+	}
+	was := contextsWithin
+	contextsWithin = 300 * time.Millisecond
+	t.Cleanup(func() { contextsWithin = was })
+	agents := []string{"hub", "builder", "builder-2", "e2e", "steward", "planner", "clerk"}
+	rd := oneSlow{slow: "builder", broken: "e2e", let: make(chan struct{})}
+	t.Cleanup(func() { close(rd.let) })
+	m := spec.ContextsAsk{Project: "acme"}
+	for _, a := range agents {
+		m.Agents = append(m.Agents, spec.ContextAsk{Agent: a})
+	}
+	for i, got := range contextsOf(t.Context(), rd, m) {
+		want := spec.ContextReading{Agent: agents[i], Context: new(len(agents[i]))}
+		switch agents[i] {
+		case rd.slow:
+			want = contextUnread(rd.slow, "its transcript was not read within 300ms")
+		case rd.broken:
+			want = contextUnread(rd.broken, "the read of its transcript panicked: a line it did not expect")
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %+v, want %+v", agents[i], got, want)
+		}
 	}
 }
 

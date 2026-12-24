@@ -200,8 +200,9 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a 
 `skein agent --debug`, or `SKEIN_STATUS_TRACE=1 skein agent` (or any command), prints one `trace <what> <elapsed>`
 line on stderr for each program it started (git, claude, tmux, Superset, ssh, hatch, gh, a hook and the
 rest), each Engine call, each start guard it asked (`guard <name> <agent>`) and each step of its plan
-(`step ...`), and ends with `trace command <name> <elapsed>`, the whole run: what the lines above leave
-of it is work no line times. Unset, it prints nothing.
+(`step ...`) or of `skein agent`'s own reading (`step status git`), and ends with
+`trace command <name> <elapsed>`, the whole run: what the lines above leave of it is work no line times.
+Unset, it prints nothing.
 
 ## Names 0.6 changed
 
