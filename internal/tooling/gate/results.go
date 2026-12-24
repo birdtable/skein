@@ -17,13 +17,6 @@ import (
 // the time is not measured, and the member is judged by its command alone.
 const excused = "not measured: load"
 
-// unjudged is what the summary says of an overrun where the system keeps no load
-// average, which noLoad finds in hatch budget's words: no load can excuse it.
-const (
-	unjudged = "over budget, load unknown on this system, not judged"
-	noLoad   = "load unknown: load: no load average: unsupported operation"
-)
-
 // readIn is the file name in the results folder out, and whether it was there.
 func readIn(out, name string) (string, bool) {
 	b, err := os.ReadFile(filepath.Join(out, name)) //nolint:gosec // a file of the gate's own results folder
@@ -37,9 +30,9 @@ func writeIn(out, name, text string) error {
 
 // A result is what one member left in <out>.
 type result struct {
-	ran, red, over, unmeasured, noLoad bool
-	exit                               int
-	skipped, budget                    string
+	ran, red, over, unmeasured bool
+	exit                       int
+	skipped, budget            string
 }
 
 func resultOf(out, id string) result {
@@ -64,9 +57,6 @@ func resultOf(out, id string) result {
 		r.budget = strings.Join(ls[:len(ls)-1], "; ")
 		r.over = strings.HasPrefix(last, "exit ") && last != "exit 0"
 		r.unmeasured = strings.Contains(r.budget, excused)
-		if r.over && strings.Contains(r.budget, "is over its budget") && strings.Contains(r.budget, noLoad) {
-			r.over, r.noLoad = false, true
-		}
 	}
 	return r
 }
@@ -209,8 +199,6 @@ func verdict(r result) (string, bool) {
 		said, red = "red: over its limit", true
 	case r.unmeasured:
 		said = "ok, " + excused
-	case r.noLoad:
-		said = "ok, " + unjudged
 	default:
 		said = "ok"
 	}

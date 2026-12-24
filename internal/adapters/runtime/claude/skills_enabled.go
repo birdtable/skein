@@ -15,13 +15,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/go-files/nowait"
 
+	"github.com/birdtable/skein/internal/kernel/folder"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -51,7 +51,7 @@ func HomeSkills(home string) ([]HomeSkill, error) {
 		return nil, errors.New("its config home is unread")
 	}
 	dir := filepath.Join(home, "skills")
-	ents, err := os.ReadDir(dir)
+	ents, err := folder.Entries(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

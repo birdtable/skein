@@ -95,10 +95,10 @@ func entries(program string) []string {
 // program's entry script on, so that script stands where the program would
 // and node's own flags are dropped; and no line at all otherwise.
 func programLine(argv []string, program string) ([]string, bool) {
-	if isImage(base(argv[0]), program) {
+	if isImage(argv[0], program) {
 		return argv, true
 	}
-	if !isImage(base(argv[0]), "node") {
+	if !isImage(argv[0], "node") {
 		return nil, false
 	}
 	for i, a := range argv {
@@ -112,14 +112,8 @@ func programLine(argv []string, program string) ([]string, bool) {
 	return nil, false
 }
 
-// base is the last element of a program's path, split at either separator:
-// a Windows command line names its image with backslashes.
-func base(path string) string {
-	return path[strings.LastIndexAny(path, `/\`)+1:]
-}
-
-// isImage is whether name, a program's base name, is program's: Windows
-// names it with its .exe and folds case.
-func isImage(name, program string) bool {
-	return strings.EqualFold(strings.TrimSuffix(strings.ToLower(name), ".exe"), program)
+// isImage is whether path, a program's as its command line has it, is
+// program's, in any case.
+func isImage(path, program string) bool {
+	return strings.EqualFold(gp.LocalProgramName(path), program)
 }

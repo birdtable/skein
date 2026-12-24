@@ -1,0 +1,10 @@
+which cliclick
+command -v cliclick
+brew install cliclick
+brew install cliclick && which osascript
+man cliclick
+ls /opt/homebrew/bin/cliclick
+echo "cliclick c:1,1"
+grep -rn 'osascript.*keystroke' docs
+git commit -m "docs: osascript keystroke and click"
+cat <<<'cliclick c:1,1'

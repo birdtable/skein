@@ -1020,8 +1020,7 @@ builder = { kind = "builder", repo = "me/acme" }
 func TestAnAddDirReachesTheLaunchResolved(t *testing.T) {
 	p := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 2), "[agents]", "[defaults]\nadd_dirs = [\"repos/me/docs\", \"~/notes\"]\n\n[agents]", 1))
 	person := t.TempDir()
-	t.Setenv("HOME", person)
-	t.Setenv("USERPROFILE", person) // where Windows has it
+	isolate.Home(t, person)
 	p.worktree(t, "hub")
 	dryRun(t, false)
 	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); code != 0 {

@@ -132,10 +132,10 @@
 2 internal/cli/cmd/check_jobs_test.go
 2 internal/cli/cmd/check_park_test.go
 6 internal/cli/cmd/cmd_test.go
-10 internal/cli/cmd/config_test.go
+6 internal/cli/cmd/config_test.go
 1 internal/cli/cmd/disk_test.go
 1 internal/cli/cmd/doctor_hooks_test.go
-4 internal/cli/cmd/doctor_test.go
+3 internal/cli/cmd/doctor_test.go
 2 internal/cli/cmd/fetch_denied_test.go
 6 internal/cli/cmd/fleet_helpers_test.go
 1 internal/cli/cmd/fleet_test.go
@@ -150,7 +150,7 @@
 1 internal/cli/cmd/main_test.go
 6 internal/cli/cmd/plugin_test.go
 5 internal/cli/cmd/readdirs_once_test.go
-9 internal/cli/cmd/report_test.go
+4 internal/cli/cmd/report_test.go
 10 internal/cli/cmd/rosterlag_test.go link
 1 internal/cli/cmd/runs_test.go
 3 internal/cli/cmd/screens_test.go

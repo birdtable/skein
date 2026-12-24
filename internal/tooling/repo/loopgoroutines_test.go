@@ -38,6 +38,9 @@ func bareGoroutines() map[string]int {
 		"internal/adapters/proc/engine.go":       1, // starts the Engine, where none is up
 		"internal/adapters/machine/hostfault.go": 1,
 		"internal/app/doctor/access_git.go":      1,
+
+		// a test's stand-in git, a program of its own that waits for a SIGTERM
+		"internal/adapters/gitread/testdata/gitfake/main.go": 1,
 	}
 }
 

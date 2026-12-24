@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/renamed"
+	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/retired"
 )
@@ -208,6 +209,44 @@ func TestARetiredCommandIsFound(t *testing.T) {
 	}
 	if next := (retired.Name{Kind: retired.Env, Old: "SKEIN_FILE", New: "SKEIN_ROSTER"}); stillSaid(next) {
 		t.Errorf("%s would pass unsaid: SKEIN_PROJECT alone is still carried", next.Old)
+	}
+}
+
+// outsideTool matches the name of a tool skein knows nothing of by itself:
+// which one a team uses is on its cards.
+var outsideTool = regexp.MustCompile(`(?i)\b(?:gh|github)\b`)
+
+// No skill skein ships and no starter file names gh or GitHub.
+//
+// What it costs when this fails: a team that keeps its tickets elsewhere has
+// agents told to run a command that is not theirs.
+func TestNoShippedTextNamesAnOutsideTool(t *testing.T) {
+	t.Parallel()
+	shipped := map[string]string{}
+	for name, text := range hook.Skills() {
+		shipped["the skill "+name] = text
+	}
+	skills := len(shipped)
+	for _, p := range passages(t) {
+		if strings.HasPrefix(p.path, "internal/kernel/starter/starters/") {
+			shipped[p.path] = p.text
+		}
+	}
+	if skills == 0 || len(shipped) == skills {
+		t.Fatalf("read %d skills and %d starter files", skills, len(shipped)-skills)
+	}
+	for what, text := range shipped {
+		if found := outsideTool.FindString(text); found != "" {
+			t.Errorf("%s names %q", what, found)
+		}
+	}
+	for _, s := range []string{"run `gh issue list`", "a GitHub issue"} {
+		if !outsideTool.MatchString(s) {
+			t.Errorf("%q passes", s)
+		}
+	}
+	if outsideTool.MatchString("a high ghost") {
+		t.Error("a longer word is refused")
 	}
 }
 

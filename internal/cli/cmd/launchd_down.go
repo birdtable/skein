@@ -16,7 +16,7 @@ var UserLookup func(uid int) string //nolint:gochecknoglobals // registry: cmd/s
 // hostFaults are the machine's own faults now, for doctor.
 func hostFaults(ctx context.Context) []string {
 	var svc spec.Service
-	if loginServiceHere && !systemdHere { // the probe is launchd's
+	if loginServiceHere && serviceWays.Probed {
 		svc = launchd()
 	}
 	return host.Faults(ctx, os.Getuid(), UserLookup, svc) //nolint:forbidigo // launchd names a user's domain by this id

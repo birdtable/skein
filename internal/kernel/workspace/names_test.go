@@ -1,6 +1,9 @@
 package workspace
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 // TestProvideSame holds the one rule every launcher's provider answers by:
 // one request, one folder and one branch, whatever seat or instance it names.
@@ -10,7 +13,7 @@ func TestProvideSame(t *testing.T) {
 	t.Parallel()
 	req := Workspace{Project: "acme", Agent: "builder-2", Repo: "acme/shop"}
 	got := Resolve(req, "/home/me/agents")
-	if got.Dir != "/home/me/agents/builder-2" || got.Branch != "skein/builder-2" {
+	if got.Dir != filepath.Join("/home/me/agents", "builder-2") || got.Branch != "skein/builder-2" {
 		t.Fatalf("Resolve = %q on %q", got.Dir, got.Branch)
 	}
 	seated := req

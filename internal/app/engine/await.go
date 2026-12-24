@@ -20,7 +20,8 @@ var errStartEnded = errors.New("the Engine's process ended")
 
 // AwaitRun waits, until by, for the Engine a command started as ran to
 // answer on door, and no longer than its process runs: one that ended before
-// it answered is spec.ErrEngineDown, saying so and where its output is. An
+// it answered is spec.ErrEngineDown, with the line it left that says why and
+// where that stands. An
 // Engine that finds another's lock in state ends at once, so while the lock
 // is held the wait goes on, for that other one; a lock that could not be
 // read says nothing, and the wait goes on too.
@@ -39,7 +40,18 @@ func AwaitRun(ctx context.Context, door spec.EngineDoor, ran spec.EngineStarted,
 	})
 	err := door.Await(waits, by)
 	if err != nil && errors.Is(context.Cause(waits), errStartEnded) {
-		return fmt.Errorf("%w: process %d ended before the Engine answered; what it printed is in %s", spec.ErrEngineDown, ran.PID, filepath.Join(state, names.Engine, spec.EnginePanicFile))
+		return endedErr(ran, state)
 	}
 	return err
+}
+
+// endedErr is spec.ErrEngineDown for ran, which ended before the Engine
+// answered: the line it left that says why, or where its logs are.
+func endedErr(ran spec.EngineStarted, state string) error {
+	if ran.Said != nil {
+		if line, file := ran.Said(); line != "" {
+			return fmt.Errorf("%w: process %d ended before the Engine answered: %s (from %s)", spec.ErrEngineDown, ran.PID, line, file)
+		}
+	}
+	return fmt.Errorf("%w: process %d ended before the Engine answered, and said nothing; its logs are in %s", spec.ErrEngineDown, ran.PID, filepath.Join(state, names.Engine))
 }

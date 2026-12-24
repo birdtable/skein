@@ -62,9 +62,8 @@ type Job struct {
 	// still take no slot.
 	QuickPackages int `toml:"quick_packages"`
 	// Shell runs every command of this job through the caller's $SHELL,
-	// interactive, so the functions and aliases its startup files define
-	// apply, as they do where the command is typed (skein job --shell
-	// does it for one run). Unset, the command's program runs itself.
+	// interactive, so the functions its startup files define apply, and
+	// their aliases do not (skein job --shell does it for one run). Unset, the command's program runs itself.
 	Shell bool `toml:"shell"`
 	// SignalsOutside lets this job's commands signal any process of the
 	// user's, for one that has to (a restart, a deploy). Unset, a command

@@ -4,9 +4,10 @@ import (
 	"crypto/rand"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
+
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -68,7 +69,7 @@ func askerName(args []string) string {
 	if len(args) == 0 {
 		return ""
 	}
-	program := strings.TrimSuffix(filepath.Base(args[0]), ".exe")
+	program := proc.LocalProgramName(args[0])
 	var words []string
 	for _, a := range args[1:] {
 		if !word(a) {

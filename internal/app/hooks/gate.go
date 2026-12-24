@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-shell/shell"
+
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
@@ -231,7 +233,7 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 	if err != nil {
 		return "", ""
 	}
-	e, err := p.Tree.Resolve(d.Env.Agent)
+	e, err := p.Tree.Peek(d.Env.Agent)
 	if err != nil || len(e.Denies) == 0 {
 		return "", ""
 	}
@@ -262,8 +264,9 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 // each written one is read again under those names as the gate's matcher, whose
 // globs stay within one word, needs them.
 func deniedBy(rules []roster.DenyRule, words []string) (roster.DenyRule, bool) {
+	cmd := gate.ReadCommand(words)
 	for _, r := range rules {
-		if pat, ok := gate.RulePattern(r.Rule); ok && gate.Match(prefixed(pat), words) {
+		if pat, ok := gate.RulePattern(r.Rule); ok && cmd.Match(prefixed(pat)) {
 			return r, true
 		}
 	}
@@ -273,7 +276,7 @@ func deniedBy(rules []roster.DenyRule, words []string) (roster.DenyRule, bool) {
 			continue
 		}
 		for _, now := range gate.Held(prefixed(pat))[1:] {
-			if gate.Match(now, words) {
+			if cmd.Match(now) {
 				r.Rule, r.Written = ToolBash+"("+now+")", r.Rule
 				return r, true
 			}
@@ -303,7 +306,7 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 	if d.PushedRoster == nil || d.Default == nil || !strings.Contains(in.Command, "push") {
 		return "", false
 	}
-	cmds, err := dir.Of(system(), in.Cwd, in.Command)
+	cmds, err := dir.Of(shell.LocalSystem(), in.Cwd, in.Command)
 	if err != nil {
 		return "", false
 	}

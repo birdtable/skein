@@ -51,14 +51,12 @@ func TestAConversationIsItsTranscript(t *testing.T) {
 			t.Errorf("%s in %q over %d homes: %v, want %v", c.id, c.cwd, len(c.homes), got, c.want)
 		}
 	}
-	if os.Geteuid() == 0 {
-		t.Skip("root reads a folder whatever its mode")
-	}
-	shut := filepath.Join(b, "projects")
-	if err := os.Chmod(shut, 0o000); err != nil {
+	// A transcript that is a link to itself cannot be looked at, by root
+	// either, and is not absent.
+	loop := transcript.Path(b, link, "s-never")
+	if err := os.Symlink(loop, loop); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chmod(shut, 0o700) //nolint:errcheck,gosec // the temp folder's cleanup
 	if got := Conversation(homes, link, "s-never"); got != spec.Unread {
 		t.Errorf("a home that cannot be looked in: %v, want unread", got)
 	}

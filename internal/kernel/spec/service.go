@@ -12,6 +12,15 @@ import (
 // which only a person runs.
 var ErrServiceSwitchedOff = errors.New("the system holds the unit switched off")
 
+// State's two failures that say something of the login service itself.
+// ErrNoLoginService is a plain no: none runs for this account, so no unit
+// does. ErrLoginServiceUnread is one that may run and could not be asked: it
+// is never taken for a no, as it may have the Engine already.
+var (
+	ErrNoLoginService     = errors.New("no login service runs for this account")
+	ErrLoginServiceUnread = errors.New("whether a login service runs for this account could not be read")
+)
+
 // A Service is the host that brings the Engine back after a reboot and
 // keeps it running: launchd's user domain on macOS, systemd's user manager
 // on Linux, through go-proc/service. cmd/skein wires one in; the
@@ -23,6 +32,9 @@ type Service interface {
 	// Manager is the login service manager the host drives here, none
 	// where it drives none.
 	Manager() ServiceManager
+	// Ways is what a command needs to know of how the manager works, so
+	// none asks which one it is.
+	Ways() ServiceWays
 	// EngineLabel is the Engine's unit as the host addresses it: one per
 	// user on the machine, whichever fleets it runs.
 	EngineLabel() string
@@ -48,7 +60,8 @@ type Service interface {
 	// Start runs label when nothing runs, ending nothing.
 	Start(ctx context.Context, label string) error
 	// State is label's unit as the host reads it; not Installed when the
-	// host holds none.
+	// host holds none. A host that does not run is ErrNoLoginService, and one
+	// that could not be asked ErrLoginServiceUnread.
 	State(ctx context.Context, label string) (ServiceJob, error)
 
 	// Unit is u's unit file, as the host reads it; nil for a unit the host
@@ -78,6 +91,28 @@ const (
 	ManagerLaunchd ServiceManager = "launchd"
 	ManagerSystemd ServiceManager = "systemd"
 )
+
+// ServiceWays is how a login service manager works where managers differ,
+// each by what it means to a command, and its words for a person.
+type ServiceWays struct {
+	// UnitWord is a unit file in the manager's own word.
+	UnitWord string
+	// AtLogin is what a user's unit does at login and at boot, and the step
+	// that is a person's, never skein's (R6), for the user named.
+	AtLogin func(user string) string
+	// NoSession is why the manager may not answer and what a person does,
+	// ended by the line that runs the Engine in a terminal; "" where a
+	// login always has the manager.
+	NoSession string
+	// TellsNoName is a manager that does not name a unit to its process, so
+	// the unit's environment has to.
+	TellsNoName bool
+	// ForgetsOff is a manager that keeps no word of a unit switched off at
+	// login, so skein keeps its own.
+	ForgetsOff bool
+	// Probed is a manager whose own faults on this machine doctor looks for.
+	Probed bool
+}
 
 // Phase is whether a unit's program runs, in the words doctor gives on
 // every system.

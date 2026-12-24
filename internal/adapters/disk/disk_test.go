@@ -5,7 +5,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/birdtable/go-files/trust"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -46,11 +49,42 @@ func TestSharedWriteReadsTheGroupsAndOthersWrite(t *testing.T) {
 		if err := os.Chmod(dir, mode); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := (Disk{}).SharedWrite(dir); err != nil || got != (want && filepath.Separator != '\\') {
-			t.Errorf("%o: %v, %v", mode, got, err)
+		if got, lists, err := (Disk{}).SharedWrite(dir); err != nil || len(lists) != 0 || got != (want && filepath.Separator != '\\') {
+			t.Errorf("%o: %v, %q, %v", mode, got, lists, err)
 		}
 	}
-	if _, err := (Disk{}).SharedWrite(filepath.Join(dir, "none")); !errors.Is(err, fs.ErrNotExist) {
+	if _, _, err := (Disk{}).SharedWrite(filepath.Join(dir, "none")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a folder that is not there: %v", err)
+	}
+}
+
+// go-files' OthersWrite with an error and no finding has not read who can
+// write: the answer is that error, never a plain no.
+//
+// What it costs when this fails: doctor passes a folder whose list it could not
+// read as one only its account can write.
+func TestAnUnreadListIsNeverNobody(t *testing.T) {
+	t.Parallel()
+	unread := errors.New("a list that cannot be read")
+	byMode := &trust.Unsafe{Observed: "its group can write", Fix: trust.Fix{Clear: 1}} // any bit at all
+	byList := &trust.Unsafe{Observed: "a list lets staff write", Fix: trust.Fix{Revoke: "gid:20"}}
+	for _, c := range []struct {
+		name  string
+		found []*trust.Unsafe
+		err   error
+		mode  bool
+		lists []string
+		want  error
+	}{
+		{"an error and no finding", nil, unread, false, nil, unread},
+		{"no finding and no error", nil, nil, false, nil, nil},
+		{"the mode's", []*trust.Unsafe{byMode}, nil, true, nil, nil},
+		{"the mode's, the list unread", []*trust.Unsafe{byMode}, unread, true, nil, nil},
+		{"a list's", []*trust.Unsafe{byList}, nil, false, []string{"a list lets staff write"}, nil},
+		{"both", []*trust.Unsafe{byMode, byList}, nil, true, []string{"a list lets staff write"}, nil},
+	} {
+		if mode, lists, err := shared(c.found, c.err); mode != c.mode || !slices.Equal(lists, c.lists) || !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, %q, %v", c.name, mode, lists, err)
+		}
 	}
 }

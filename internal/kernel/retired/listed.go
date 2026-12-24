@@ -19,7 +19,7 @@ func Listed(words []string) [][]string {
 		return nil
 	}
 	program := strings.ToLower(words[0][strings.LastIndexAny(words[0], `/\`)+1:])
-	if strings.TrimSuffix(program, ".exe") != names.Tool {
+	if strings.TrimSuffix(program, ProgramEnd) != names.Tool {
 		return nil
 	}
 	noun := pastFlags(words, 1)

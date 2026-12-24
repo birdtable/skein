@@ -115,7 +115,7 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 		cmd.Unknown = cmp.Or(cmd.Unknown, unknown, adrift)
 		if next != (step{}) {
 			adrift = cmp.Or(adrift, physical)
-			if next.to != "" && !whole(sys, next.to) {
+			if shell.Relative(sys, next.to) { // CDPATH does not reach a path from a root
 				adrift = cmp.Or(adrift, named)
 			}
 			cds = append(cds, next)
@@ -184,10 +184,7 @@ func (at spot) move(s step) spot {
 	if s.to == "" {
 		return at
 	}
-	relative := s.to[0] != '/'
-	if at.sys == shell.SystemWindows {
-		relative = relative && s.to[0] != '\\' && (len(s.to) < 2 || s.to[1] != ':')
-	}
+	relative := shell.Relative(at.sys, s.to)
 	at.linked = s.physical || relative && at.linked
 	windows := at.sys == shell.SystemWindows
 	switch dir, err := shell.SystemPath(at.sys, at.from, s.to); {

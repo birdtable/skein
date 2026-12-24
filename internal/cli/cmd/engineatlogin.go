@@ -27,7 +27,7 @@ func startsAtLogin(ctx context.Context) (bool, error) {
 	if !loginServiceHere || l == nil {
 		return false, nil
 	}
-	job, err := l.State(ctx, l.EngineLabel())
+	job, _, err := unitJob(ctx, l)
 	return job.Enabled, err
 }
 
@@ -39,7 +39,7 @@ func offFile(d paths.Dirs) string { return filepath.Join(d.State, "engine-start-
 // heldOff is whether a person turned start at login off where only skein's
 // file says so.
 func heldOff(d paths.Dirs) bool {
-	if l := launchd(); l == nil || l.Manager() != spec.ManagerLaunchd {
+	if l := launchd(); l == nil || !l.Ways().ForgetsOff {
 		return false
 	}
 	_, err := os.Stat(offFile(d))
@@ -111,10 +111,10 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	label := l.EngineLabel()
 	job, err := l.State(ctx, label)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read whether %s starts at login: %v%s", label, err, noSession()))
+		return ending.As(ending.Failed, ui.Die("could not read whether %s starts at login: %v%s", label, err, noSession(err)))
 	}
 	// a disable with no unit is still kept, so up and setup install none at login
-	unkept := l.Manager() == spec.ManagerLaunchd && heldOff(d) == on
+	unkept := l.Ways().ForgetsOff && heldOff(d) == on
 	if job.Enabled == on && !unkept {
 		return ui.End(ui.Done("start at login is already " + word))
 	}
@@ -134,7 +134,7 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	} else {
 		err = l.Disable(ctx, label)
 	}
-	if err == nil && l.Manager() == spec.ManagerLaunchd {
+	if err == nil && l.Ways().ForgetsOff {
 		err = keepOff(d, on)
 	}
 	if err != nil {

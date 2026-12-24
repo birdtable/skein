@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // confinedKeys are what every run's environment holds of its own, whatever
@@ -97,7 +99,7 @@ func TestARunsGitDoesNotFollowTheHostsInsteadOf(t *testing.T) {
 		}
 	}
 	buildFirst(t)
-	t.Setenv("HOME", host)
+	isolate.Home(t, host)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(host, "xdg"))
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(host, "global"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "")
