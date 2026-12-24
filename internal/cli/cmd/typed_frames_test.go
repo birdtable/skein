@@ -188,10 +188,10 @@ func TestThePlainAgentsAreThePages(t *testing.T) { //nolint:paralleltest // seri
 	used := func(tokens int) *int { return &tokens }
 	r := StatusReport{Project: "acme", Agents: []AgentStatus{
 		{Name: "hub", Role: "hub", ReportsTo: "operator", State: string(contract.WaitingOnYou), Needs: string(contract.NeedQuestion)},
-		{Name: "web-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Working), Context: used(123_000), agentRun: agentRun{ContextLimit: 300_000}},
+		{Name: "web-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Working), Context: used(123_000), ContextLimit: 300_000},
 		{Name: "web-builder", Role: "builder", ReportsTo: "web-lead", State: string(contract.Working), Needs: string(contract.NeedStalled)},
-		{Name: "ops-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Idle), Context: used(36_000), agentRun: agentRun{ContextLimit: 300_000}},
-		{Name: "ops-designer", Role: "designer", ReportsTo: "ops-lead", State: string(contract.Working), Context: used(189_000), agentRun: agentRun{ContextLimit: 300_000}},
+		{Name: "ops-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Idle), Context: used(36_000), ContextLimit: 300_000},
+		{Name: "ops-designer", Role: "designer", ReportsTo: "ops-lead", State: string(contract.Working), Context: used(189_000), ContextLimit: 300_000},
 		{
 			Name: "api-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Exited),
 			Engine: &EngineAgent{State: spec.AgentStopped, Since: time.Date(2026, 12, 10, 9, 40, 0, 0, time.Local)},

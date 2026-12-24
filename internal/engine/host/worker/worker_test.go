@@ -524,21 +524,17 @@ func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
 	var mu sync.Mutex
 	var ends []string
 	var endsAtStart []int
-	began := 0
+	var began atomic.Int32
 	c := looping(func(context.Context, spec.Fleet) error {
 		mu.Lock()
 		defer mu.Unlock()
 		endsAtStart = append(endsAtStart, len(ends))
-		if began != len(endsAtStart) {
-			t.Errorf("start %d of acme's worker runs with %d starts told", len(endsAtStart), began)
+		if n := int(began.Load()); n != len(endsAtStart) {
+			t.Errorf("start %d of acme's worker runs with %d starts told", len(endsAtStart), n)
 		}
 		return errors.New("a fault")
 	}, func() ([]spec.Fleet, error) { return []spec.Fleet{acme}, nil }, s)
-	c.Began = func(spec.Fleet) {
-		mu.Lock()
-		defer mu.Unlock()
-		began++
-	}
+	c.Began = func(spec.Fleet) { began.Add(1) }
 	c.Ended = func(f spec.Fleet, why string) {
 		mu.Lock()
 		defer mu.Unlock()
