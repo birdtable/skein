@@ -8,10 +8,13 @@
 package gate
 
 import (
+	"fmt"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/go-shell/shell/bash"
 
@@ -53,9 +56,9 @@ func Commands(line string) ([][]string, error) {
 	return out, nil
 }
 
-// exeEnd is a Windows program's .exe in a line no shell reads, with the quote
+// exeEnd is a Windows program's ending in a line no shell reads, with the quote
 // that closes its path.
-var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
+var exeEnd = regexp.MustCompile(`(?i)\.(exe|cmd|bat|com)\b['"]?`)
 
 // Named is words with a Windows program's .exe, in any case, taken off its
 // program, with the dots and spaces after it that Windows drops, so a rule
@@ -78,6 +81,50 @@ func Named(words []string) []string {
 		return words
 	}
 	return append([]string{w}, words[1:]...)
+}
+
+// stream is a file's stream written after a program's name: any after a
+// program's ending, else one with its type. A shell function's name, as
+// log::info, is neither.
+var stream = regexp.MustCompile(`(?i)(\.(exe|cmd|bat|com)[. ]*:|::\$)[^/\\]*$`)
+
+// CommandWords is words once for each command name its program can mean
+// (go-proc's CommandNames), alone and under the folder as written, so a rule
+// of a folder's program holds it under an ending too. It is for a rule that
+// holds or denies, which holds if any matches. A rule that frees a command, or
+// takes it as proof, reads the words as they are: npm.cmd is another file than
+// npm.exe.
+func CommandWords(words []string) [][]string {
+	if len(words) == 0 {
+		return nil
+	}
+	folder := words[0][:strings.LastIndexAny(words[0], `/\`)+1]
+	var out [][]string
+	for _, name := range proc.CommandNames(words[0]) {
+		out = append(out, Words(append([]string{name}, words[1:]...)))
+		if folder != "" {
+			out = append(out, Words(append([]string{folder + name}, words[1:]...)))
+		}
+	}
+	return out
+}
+
+// PatternWords are a rule's words, once for each way its program is read. A
+// program with a folder or a colon is read as written, since by a name alone
+// "scripts/test" would hold the shell's test. A name that is a glob where the
+// whole word was not, as "*" of "*.cmd", is left out.
+func PatternWords(p []string) [][]string {
+	out := [][]string{Named(p)}
+	if len(p) == 0 || strings.ContainsAny(p[0], `/\:`) {
+		return out
+	}
+	for _, name := range proc.CommandNames(p[0]) {
+		if strings.ContainsAny(name, "*?[") && !strings.EqualFold(name, p[0]) {
+			continue
+		}
+		out = append(out, Words(append([]string{name}, p[1:]...)))
+	}
+	return out
 }
 
 // Words are one command's words as a rule is matched against them: a Windows
@@ -122,22 +169,37 @@ func gitGlobals(w []string) []string {
 func Match(pattern string, words []string) bool { return ReadCommand(words).Match(pattern) }
 
 // A Command is one simple command read for Match, once for however many
-// patterns it is held against: an agent may have a thousand.
-type Command struct{ named []argv }
+// patterns it is held against: an agent may have a thousand. It is read as
+// it is written and with its program by its name alone (CommandWords).
+type Command struct{ named, byName []argv }
 
 // ReadCommand is words read for Match, under the old names Listed gives too.
 func ReadCommand(words []string) Command {
-	c := Command{named: []argv{readArgv(words)}}
-	for _, old := range retired.Listed(words) {
-		c.named = append(c.named, readArgv(old))
+	var byName []argv
+	for _, w := range CommandWords(words) {
+		byName = append(byName, readListed(w)...)
 	}
-	return c
+	return Command{named: readListed(words), byName: byName}
+}
+
+// readListed is words and their old names, each read for its options.
+func readListed(words []string) []argv {
+	out := []argv{readArgv(words)}
+	for _, old := range retired.Listed(words) {
+		out = append(out, readArgv(old))
+	}
+	return out
 }
 
 // Match is whether the command matches pattern, as the function Match says.
 func (c Command) Match(pattern string) bool {
-	p := Named(strings.Fields(pattern))
-	return slices.ContainsFunc(c.named, func(a argv) bool { return a.match(p, 0) })
+	read := PatternWords(strings.Fields(pattern))
+	held := func(all []argv) bool {
+		return slices.ContainsFunc(all, func(a argv) bool {
+			return slices.ContainsFunc(read, func(p []string) bool { return a.match(p, 0) })
+		})
+	}
+	return held(c.named) || held(c.byName)
 }
 
 // Gated is the first rule of rules, each a pattern, that a command of line
@@ -157,6 +219,11 @@ func Gated(patterns []string, line string) (rule string, command []string, err e
 		return "", nil, err
 	}
 	for _, c := range cmds {
+		// a program named by a file's stream, as tool.exe::$DATA, is no
+		// name a rule can hold: the line is held as unreadable
+		if len(patterns) > 0 && len(c) > 0 && stream.MatchString(c[0]) {
+			return patterns[0], c, fmt.Errorf("%q names a program by a file's stream", c[0])
+		}
 		cmd := ReadCommand(c)
 		for _, p := range patterns {
 			if cmd.Match(p) {

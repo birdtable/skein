@@ -739,6 +739,8 @@ Claude's own list holds it bare or with `--json` or `--unmanaged` alone, and mis
 `skein agent --fleet acme`, which only the hook refuses.
 Only `Bash` and `PowerShell` rules are read as commands.
 
+Deny, gate and heavy-job rules read a program by its command name.
+
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file
 (`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an
 agent of the roster runs in it) and the admin location it goes to. That file sets policy for
