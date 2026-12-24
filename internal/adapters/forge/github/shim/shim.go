@@ -263,8 +263,8 @@ func linkWith(dir, self string, symlink func(to, at string) error) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	at := filepath.Join(dir, Name(self))
-	mark := filepath.Join(dir, "."+Name(self)+markSuffix)
+	at := filepath.Join(dir, Name())
+	mark := filepath.Join(dir, "."+Name()+markSuffix)
 	switch to, err := os.Readlink(at); {
 	case err == nil && to == self:
 		return nil
@@ -303,7 +303,7 @@ func linkWith(dir, self string, symlink func(to, at string) error) error {
 	if err != nil {
 		return err
 	}
-	return write.File(mark, []byte("skein made "+Name(self)+" here, a second name of "+self+"\n"+sum+"\n"), write.Mode(0o600))
+	return write.File(mark, []byte("skein made "+Name()+" here, a second name of "+self+"\n"+sum+"\n"), write.Mode(0o600))
 }
 
 // markSuffix ends the name of the marker beside a shim that is a second
@@ -311,32 +311,12 @@ func linkWith(dir, self string, symlink func(to, at string) error) error {
 // stranger's gh.
 const markSuffix = ".skein"
 
-// exeSuffix is the suffix a program's file carries on a system that runs
-// a file by its suffix.
-const exeSuffix = ".exe"
-
-// Name is the shim's file name beside the binary self: Program, with
-// self's own suffix where that is the one a system needs to run a program,
-// so the shim runs wherever self does. No system is asked its name.
-func Name(self string) string {
-	_, ext := cutExe(self)
-	return Program + ext
-}
+// Name is the shim's file name: Program, as this system names a program's
+// file, so the shim runs wherever the binary it leads to does.
+func Name() string { return proc.LocalFileName(Program) }
 
 // Started is whether a program started as arg0 was started through the shim.
-func Started(arg0 string) bool {
-	stem, _ := cutExe(filepath.Base(arg0))
-	return stem == Program
-}
-
-// cutExe is path without exeSuffix, in any case, and the suffix as path
-// spells it, "" for a path that carries none.
-func cutExe(path string) (stem, ext string) {
-	if ext := filepath.Ext(path); strings.EqualFold(ext, exeSuffix) {
-		return path[:len(path)-len(ext)], ext
-	}
-	return path, ""
-}
+func Started(arg0 string) bool { return proc.LocalProgramName(arg0) == Program }
 
 // sameFile is whether a and b are two names of one file, as the file
 // system says.
