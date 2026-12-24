@@ -49,7 +49,9 @@ func answersTo(rules []string) []string {
 }
 
 // What each rule holds is what v0.6.1 held, which worked every rule out anew
-// each time: testdata/v0.6.1.txt is its code's own answers to the same rules.
+// each time: testdata/v0.6.1.txt is its code's own answers to the same rules,
+// but for the denies open on a * that never say skein, which gain a new name
+// only where their own text says the old one (about_test.go).
 // They stand asked first, and asked again.
 //
 // What it costs when this fails: a deny stops holding a command it held, or

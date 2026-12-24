@@ -37,27 +37,27 @@ Bash(/usr/local/bin/skein stop*)	denied 2 55bfb9c7f438c2	words 2 ff9ca1a7ebcc4c	
 Bash(skein.exe park*)	denied 1 4accabcfb65936	words 1 3fbc14675444c8	missing 1 4accabcfb65936	replaces true
 Bash("skein" remove *)	denied 1 8e574c1fa0abb9	words 1 30c7add0335652	missing 1 8e574c1fa0abb9	replaces true
 Bash(Skein rename*)	denied 1 d4486d7cdcd9fa	words 1 4c1fb343c101f2	missing 1 d4486d7cdcd9fa	replaces true
-Bash(sk*in stop*)	denied 6 bf15f17c43c627	words 2 6021b515441d4f	missing 6 bf15f17c43c627	replaces false
+Bash(sk*in stop*)	denied 8 dd21725dbffa56	words 2 6021b515441d4f	missing 8 dd21725dbffa56	replaces false
 Bash(* skein stop*)	denied 2 d82d0ca77d69d0	words 2 9224b030cfd5fe	missing 0 e3b0c44298fc1c	replaces false
 Bash(*skein stop*)	denied 2 6cffc9d88249c7	words 2 0301a7a5b89939	missing 0 e3b0c44298fc1c	replaces false
 Bash(*skein *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(*; skein down*)	denied 1 833430a38c14a0	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(* && skein up *)	denied 1 88ac533876707b	words 2 6bdde160112555	missing 0 e3b0c44298fc1c	replaces false
 Bash(*stop*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
-Bash(* stop)	denied 22 3a061896b1a25	words 12 e3764ee9a0982	missing 0 e3b0c44298fc1c	replaces false
-Bash(* --project prod*)	denied 5 7e7fdf04ce17ac	words 15 f54f37a7ccb7b	missing 5 7e7fdf04ce17ac	replaces false
-Bash(*; prune *)	denied 12 4370bcd6ad1f7	words 0 e3b0c44298fc1c	missing 4 ac733efd1b68d8	replaces false
-Bash(*; prune*)	denied 2 81382e8fe10ed8	words 0 e3b0c44298fc1c	missing 2 81382e8fe10ed8	replaces false
+Bash(* stop)	denied 1 0a2636fee2d877	words 12 e3764ee9a0982	missing 0 e3b0c44298fc1c	replaces false
+Bash(* --project prod*)	denied 3 04d62de3d77013	words 15 f54f37a7ccb7b	missing 3 04d62de3d77013	replaces false
+Bash(*; prune *)	denied 1 e6bf578d61043d	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*; prune*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(* | sh*)	denied 0 e3b0c44298fc1c	words 12 15fd3e7c8c77c	missing 0 e3b0c44298fc1c	replaces false
-Bash(*rm -rf *)	denied 8 26bd633443a36e	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*rm -rf *)	denied 1 e7a08d02276428	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(* --force*)	denied 0 e3b0c44298fc1c	words 12 9a640f5db56cd	missing 0 e3b0c44298fc1c	replaces false
 Bash(*>*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(**)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(* *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
-Bash(*;* start *)	denied 17 e780c05753cb8	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*;* start *)	denied 5 da66254f1df1ef	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(*$(*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
-Bash(*a*b*c*)	denied 34 aeafe2f0140ff	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
+Bash(*a*b*c*)	denied 10 153f76b35287e	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(git push *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(git push --force*)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false
 Bash(npm publish *)	denied 0 e3b0c44298fc1c	words 0 e3b0c44298fc1c	missing 0 e3b0c44298fc1c	replaces false

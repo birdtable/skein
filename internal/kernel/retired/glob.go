@@ -150,6 +150,46 @@ func (r reader) name(p []string) (name, rest []string, ok bool) {
 	return p[:end], p[end:], true
 }
 
+// nameEnd is the place in p, which opens on a *, where the rule's own text
+// ends a name and goes on with one more word, and flags alone behind that: "*go
+// test*" is a name that ends in go, and then test. It is false for none, and
+// where the two are a 0.6 command, as "*engine stop".
+func (r reader) nameEnd(p []string) (int, bool) {
+	if len(p) == 0 || p[0] != star {
+		return 0, false
+	}
+	from, gap := 1, 0 // where the name starts, and what stands between two words
+	if !r.words {
+		gap = 1
+		if len(p) > 1 && p[1] == " " { // the * stands for nothing
+			from = 2
+		}
+	}
+	at := r.wordEnd(p, from)
+	end := r.wordEnd(p, at+gap)
+	if at == from || end <= at+gap || strings.HasPrefix(p[from], "-") || strings.HasPrefix(p[at+gap], "-") || gap == 1 && p[at] != " " {
+		return 0, false
+	}
+	if next := end + gap; next < len(p) && p[end] != star && p[next] != star && !strings.HasPrefix(p[next], "-") {
+		return 0, false
+	}
+	said := strings.TrimSpace(r.join(p[from:end]))
+	return at, !strings.ContainsAny(said, separators) && !slices.Contains(current(), said)
+}
+
+// wordEnd is where the word that starts at from in p ends, from itself where a
+// * or nothing stands there.
+func (r reader) wordEnd(p []string, from int) int {
+	at := from
+	for at < len(p) && p[at] != " " && p[at] != star {
+		at++
+		if r.words {
+			break
+		}
+	}
+	return at
+}
+
 // oneThing is whether p starts with a word that names one thing.
 func (r reader) oneThing(p []string) bool {
 	if !r.words {
