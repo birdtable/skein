@@ -306,12 +306,18 @@ func TestNewFleetDropsTheQuotesRoundAPastedFolder(t *testing.T) {
 }
 
 // newFleetOf is the page's new fleet: acme, in a clean clone of its own repo.
-func newFleetOf() *fakeMaker {
+func newFleetOf(t *testing.T) *fakeMaker {
+	t.Helper()
 	clean := 0
+	made, err := initfleet.Maker{}.Apply(t.Context(), initfleet.Ask{Dir: isolate.TempDir(t), Name: "acme"}) // for the files a commit takes
+	if err != nil {
+		t.Fatal(err)
+	}
+	made.Dir, made.Repo, made.Branch, made.No = "", spec.Yes, "main", ""
 	return &fakeMaker{dir: "/src/acme", lives: "~/Code/acme",
 		repo:  initfleet.Repo{Is: spec.Yes, Origin: "acme/shop", Branch: "main", Changed: &clean},
 		tools: "found claude 2.1.340, signed in · tmux 3.5 · Superset",
-		made:  initfleet.Made{Agents: []string{"builder-1"}, Repo: spec.Yes, Branch: "main"}}
+		made:  made}
 }
 
 // The steps before the write are the page's: where it lives, who is on it and
@@ -323,7 +329,7 @@ func TestTheNewFleetStepsAreThePages(t *testing.T) {
 	t.Parallel()
 	for id, press := range map[string][]string{"2.2": {"n"}, "2.3": {"n", "enter"}, "2.4": {"n", "enter", "enter"},
 		"2.5": {"n", "enter", "enter", "enter"}} {
-		m := New(pageLook()).Making(newFleetOf()).Showing(World{Version: "v0.5", Engine: EngineUp, Counted: true})
+		m := New(pageLook()).Making(newFleetOf(t)).Showing(World{Version: "v0.5", Engine: EngineUp, Counted: true})
 		got := pageDraws(m, press...)
 		pageframe.Same(t, id, got)
 		uitest.Golden(t, "frame-"+id+"-80", got)
@@ -336,7 +342,7 @@ func TestTheNewFleetStepsAreThePages(t *testing.T) {
 // and the app said nothing would ask.
 func TestAFleetThatWritesNoTrustSaysWhoDoes(t *testing.T) {
 	t.Parallel()
-	mk := newFleetOf()
+	mk := newFleetOf(t)
 	mk.made.AsksTrust = true
 	m := New(pageLook()).Making(mk).Showing(World{Version: "v0.5", Engine: EngineUp, Counted: true})
 	has(t, pageDraws(m, "n", "enter", "enter", "enter"), "made when it starts; you trust it in Claude")
@@ -371,7 +377,7 @@ func TestTheNameIsTypedOverTheFolders(t *testing.T) {
 // says is a clean clone, when that was the folder before it.
 func TestAFoldersRepoIsNeverAnothers(t *testing.T) {
 	t.Parallel()
-	m := New(widgets.Look{Plain: true}).Making(newFleetOf())
+	m := New(widgets.Look{Plain: true}).Making(newFleetOf(t))
 	m.openNewFleet()
 	frame := func() string { return uitest.Run(uitest.ModelScreen(m), 80, 24).Frame }
 	has(t, frame(), "reading it…", "looking for claude and a launcher…")
@@ -423,7 +429,7 @@ func TestAnotherFleetsSetupIsCopied(t *testing.T) {
 // Back, chosen under the plan, goes back and writes nothing.
 func TestBackUnderThePlanWritesNothing(t *testing.T) {
 	t.Parallel()
-	mk := newFleetOf()
+	mk := newFleetOf(t)
 	f := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).Making(mk)), 80, 24, "n", "enter", "enter", "down", "enter").Frame
 	if mk.applied != 0 || !strings.Contains(f, "Who's on it to begin with?") {
 		t.Errorf("Back wrote %d fleets, or did not go back:\n%s", mk.applied, f)
@@ -463,7 +469,7 @@ func TestAFleetToSetUpNeedsYou(t *testing.T) {
 func TestOnlyTheKeyCommitsANewFleet(t *testing.T) {
 	t.Parallel()
 	to := []string{"n", "enter", "enter", "enter"}
-	mk := newFleetOf()
+	mk := newFleetOf(t)
 	m := New(pageLook()).Making(mk)
 	s := uitest.ModelScreen(m)
 	if uitest.Run(s, 80, 24, to...); mk.commits != 0 {
@@ -474,7 +480,7 @@ func TestOnlyTheKeyCommitsANewFleet(t *testing.T) {
 		t.Errorf("leaving it committed %d times, or stayed", mk.commits)
 	}
 
-	mk = newFleetOf()
+	mk = newFleetOf(t)
 	mk.refuses = errors.New("git commit: no ticket named")
 	m = New(pageLook()).Making(mk)
 	s = uitest.ModelScreen(m)
@@ -490,7 +496,7 @@ func TestOnlyTheKeyCommitsANewFleet(t *testing.T) {
 // is offered the reason and the lines to type stand in its place.
 func TestACommitUnderWayIsLeftToEnd(t *testing.T) {
 	t.Parallel()
-	mk := newFleetOf()
+	mk := newFleetOf(t)
 	m := New(pageLook()).Making(mk)
 	s := uitest.ModelScreen(m)
 	uitest.Run(s, 80, 24, "n", "enter", "enter", "enter")
@@ -500,7 +506,7 @@ func TestACommitUnderWayIsLeftToEnd(t *testing.T) {
 		t.Errorf("a second commit began, or is offered:\n%s", f)
 	}
 
-	mk = newFleetOf()
+	mk = newFleetOf(t)
 	mk.made.No = "this repo is on feature, not main"
 	uitest.Run(uitest.ModelScreen(New(pageLook()).Making(mk)), 80, 24, "n", "enter", "enter", "enter", "enter")
 	if mk.commits != 0 {

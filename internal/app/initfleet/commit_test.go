@@ -22,9 +22,10 @@ func TestWhatANewFleetsCommitTakes(t *testing.T) {
 		what, add string
 	}{
 		{Made{}, "skein.toml", "git add skein.toml"},
-		{of("skein.toml", "docs/runs/a.md"), "skein.toml", "git add skein.toml docs/runs/a.md"},
+		{of("skein.toml", "docs/runs/a.md"), "skein.toml and docs/runs/", "git add skein.toml docs/runs/a.md"},
 		{of("skein.toml", "kinds/a.md"), "skein.toml and 1 file in kinds/", "git add skein.toml kinds/a.md"},
 		{of("skein.toml", "kinds/a.md", "kinds/b.toml"), "skein.toml and 2 files in kinds/", "git add skein.toml kinds/a.md kinds/b.toml"},
+		{of("skein.toml", "kinds/a.md", "docs/runs/a.md"), "skein.toml, 1 file in kinds/ and docs/runs/", "git add skein.toml kinds/a.md docs/runs/a.md"},
 	} {
 		if c.d.What() != c.what || c.d.Typed()[0] != c.add {
 			t.Errorf("it takes %q by %q, not %q by %q", c.d.What(), c.d.Typed()[0], c.what, c.add)

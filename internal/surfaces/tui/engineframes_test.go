@@ -26,7 +26,7 @@ func pageDown() World {
 // something else than what stopped, when, and the one row that ends it.
 func TestTheEngineDownAndBackAreThePages(t *testing.T) {
 	t.Parallel()
-	m := New(pageLook()).Making(newFleetOf()).Showing(pageDown())
+	m := New(pageLook()).Making(newFleetOf(t)).Showing(pageDown())
 	m.ctx = t.Context()
 	m.Acting(&recordingHand{})
 	got := pageDraws(m)

@@ -118,7 +118,7 @@ func (m Maker) Plan(ctx context.Context, a Ask) ([]Line, error) {
 	if there, err := starterfile.Exists(log); err != nil {
 		return nil, &Failure{Kind: FailRead, Path: log, Cause: err}
 	} else if !there { // Apply leaves one that is there as it is
-		lines = append(lines, Line{"docs/runs/", "the run log, where agents say what they do"})
+		lines = append(lines, Line{runsDir, "the run log, where agents say what they do"})
 	}
 	trust := "each agent's folder, as it starts"
 	if p.AsksTrust {

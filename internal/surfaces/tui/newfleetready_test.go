@@ -36,14 +36,14 @@ func afterSetup(t *testing.T, mk *fakeMaker, lists bool) (*Model, uitest.Screen,
 func TestANewFleetsOverviewSaysItIsReady(t *testing.T) {
 	t.Parallel()
 	setUp := []string{"n", "enter", "enter", "enter"}
-	m, s, _ := afterSetup(t, newFleetOf(), true)
+	m, s, _ := afterSetup(t, newFleetOf(t), true)
 	uitest.Run(s, 80, 24, setUp...)
 	got := uitest.Run(s, 80, 24, "enter").Frame
-	if has(t, got, "✓ acme is ready: builder-1. skein.toml is committed.", "▌› Start acme"); m.Screen() != ScreenFleet || strings.Contains(got, "isn't running") {
+	if has(t, got, "✓ acme is ready: builder-1. skein.toml and docs/runs/ are committed.", "▌› Start acme"); m.Screen() != ScreenFleet || strings.Contains(got, "isn't running") {
 		t.Errorf("it is not acme's overview:\n%s", got)
 	}
 
-	m, s, f := afterSetup(t, newFleetOf(), true)
+	m, s, f := afterSetup(t, newFleetOf(t), true)
 	uitest.Run(s, 80, 24, setUp...)
 	got = uitest.Run(s, 80, 24, "down", "enter").Frame
 	if has(t, got, "✓ acme is ready: builder-1."); strings.Contains(got, "committed") {
@@ -60,7 +60,7 @@ func TestANewFleetsOverviewSaysItIsReady(t *testing.T) {
 		t.Errorf("a fleet that has run is still new:\n%s", got)
 	}
 
-	m, s, _ = afterSetup(t, newFleetOf(), false)
+	m, s, _ = afterSetup(t, newFleetOf(t), false)
 	uitest.Run(s, 80, 24, setUp...)
 	if got = uitest.Run(s, 80, 24, "enter").Frame; m.Screen() != ScreenFleets || !strings.Contains(got, "acme is set up in ~/Code/acme") {
 		t.Errorf("a fleet not listed yet is not said on Fleets:\n%s", got)
@@ -73,7 +73,7 @@ func TestANewFleetsOverviewSaysItIsReady(t *testing.T) {
 // the agreed one.
 func TestANewFleetsOverviewIsThePages(t *testing.T) {
 	t.Parallel()
-	m, _, _ := afterSetup(t, newFleetOf(), true)
+	m, _, _ := afterSetup(t, newFleetOf(t), true)
 	m.Acting(&recordingHand{})
 	got := pageDraws(m, "n", "enter", "enter", "enter", "enter")
 	pageframe.Same(t, "2.6", got)
@@ -84,7 +84,7 @@ func TestANewFleetsOverviewIsThePages(t *testing.T) {
 // other, so the usual ones stay a single train.
 func TestTheReadingAfterSetupStartsNoOther(t *testing.T) {
 	t.Parallel()
-	m, _, _ := afterSetup(t, newFleetOf(), true)
+	m, _, _ := afterSetup(t, newFleetOf(t), true)
 	msg, ok := m.readOnce()().(worldMsg)
 	if !ok || !msg.once {
 		t.Fatalf("it reads %+v", msg)

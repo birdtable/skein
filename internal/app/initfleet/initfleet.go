@@ -154,7 +154,7 @@ func Make(o Options) (Plan, error) {
 	what := fmt.Sprintf("%s, launcher %s, cap %d", lead, f.Launcher, f.Cap)
 	return Plan{Dir: dir, Toml: toml, Body: body, What: what,
 		Who: who, Agents: lead, Launcher: f.Launcher, Cap: f.Cap, Repo: repo, Names: namesOf(f),
-		Runlog: "docs/runs/" + now.Format("2006-01-02") + ".md",
+		Runlog: runsDir + now.Format("2006-01-02") + ".md",
 		Log:    "# Run log, " + now.Format("2 January 2006") + "\n\nEach agent writes a `NOW (<name>):` line here as it works.\n"}, nil
 }
 

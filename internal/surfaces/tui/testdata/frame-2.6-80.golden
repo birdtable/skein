@@ -1,7 +1,7 @@
  :● skein  v0.5
   Fleets  │  acme
 ╭─ Overview ───────────────────────────────────────────────────────────────────╮
-│ ✓ acme is ready: builder-1. skein.toml is committed.                         │
+│ ✓ acme is ready: builder-1. skein.toml and docs/runs/ are committed.         │
 │                                                                              │
 │▌› Start acme                                                                 │
 │   Agents …          1 · add more                                             │

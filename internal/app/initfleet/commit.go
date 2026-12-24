@@ -44,6 +44,9 @@ type RepoState struct {
 	Staged int
 }
 
+// runsDir is the run log's folder under the fleet's, with /, as a person is told it.
+const runsDir = "docs/runs/"
+
 // Made is a fleet as Apply left it: what is there now, and what is yet to be
 // committed.
 type Made struct {
@@ -148,22 +151,34 @@ func (m Maker) whyNot(ctx context.Context, d Made) (branch, no string) {
 	return s.Branch, ""
 }
 
-// What names what a commit of d takes, as the last step says it: the roster, and
-// how many files of a copied setup's kinds.
+// What names what a commit of d takes, as the last step says it: the roster,
+// how many files of a copied setup's kinds, and the run log's folder where setup
+// made it.
 func (d Made) What() string {
-	n := 0
+	kinds, runs := 0, false
 	for _, f := range d.files {
-		if strings.HasPrefix(f.path, kindsDir+"/") {
-			n++
+		switch {
+		case strings.HasPrefix(f.path, kindsDir+"/"):
+			kinds++
+		case strings.HasPrefix(f.path, runsDir):
+			runs = true
 		}
 	}
-	switch n {
-	case 0:
-		return formation.FileName
-	case 1:
-		return formation.FileName + " and 1 file in " + kindsDir + "/"
+	takes := []string{formation.FileName}
+	switch {
+	case kinds == 1:
+		takes = append(takes, "1 file in "+kindsDir+"/")
+	case kinds > 1:
+		takes = append(takes, strconv.Itoa(kinds)+" files in "+kindsDir+"/")
 	}
-	return formation.FileName + " and " + strconv.Itoa(n) + " files in " + kindsDir + "/"
+	if runs {
+		takes = append(takes, runsDir)
+	}
+	last := len(takes) - 1
+	if last == 0 {
+		return takes[0]
+	}
+	return strings.Join(takes[:last], ", ") + " and " + takes[last]
 }
 
 // Typed are the lines that commit what setup wrote, to type in Dir: two, since
