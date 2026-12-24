@@ -51,8 +51,8 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 	}
 	// the stop holds builder down before it asks; the fake session never
 	// stands down, so the wait ends not ready, and the hold stays
-	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "1s"); !strings.Contains(r.Out(), "is held") {
-		t.Errorf("stop builder-1 --apply: exit %d, want it held:\n%s", r.Code, r.Out())
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "1s"); !strings.Contains(r.Out(), "it stays stopped until skein fleet start") {
+		t.Errorf("stop builder-1 --apply: exit %d, want it said to stay stopped:\n%s", r.Code, r.Out())
 	}
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
 	for _, rel := range notTheDatabases(t, state) {

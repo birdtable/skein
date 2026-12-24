@@ -109,7 +109,7 @@ func hears(event, field string) Step {
 			return fmt.Errorf("the runtime lists %d sessions, want the builder's alone: %s", len(live), b)
 		}
 		env := maps.Clone(j.Env)
-		env["SKEIN_PROJECT"], env["SKEIN_AGENT"] = Project, "builder"
+		env["SKEIN_PROJECT"], env["SKEIN_AGENT"] = Project, "builder-1"
 		in := fmt.Sprintf(`{"session_id": %q, "cwd": %q, "hook_event_name": %q, %s}`, live[0].SessionID, live[0].Cwd, event, field)
 		if r := clitest.RunStdin(j.T(), j.Dir, env, in, "hook", "claude", event); r.Code != 0 {
 			return fmt.Errorf("the hook for %s: exit %d:\n%s", event, r.Code, r.Out())
