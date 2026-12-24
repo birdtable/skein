@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/birdtable/go-files/trust/trusttest"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -176,7 +179,7 @@ func TestAReadToATerminalIsGhsToPrint(t *testing.T) {
 // The reads kept are keptReads at most, and gh's own cache is no part of
 // what a read is kept by.
 //
-// What it costs when this fails: skein's state grows with every page an agent
+// What it costs when this fails: the agent's folder grows with every page it
 // reads, or a changed [forge] cache forgets every version.
 func TestTheKeptReadsAreBounded(t *testing.T) {
 	t.Parallel()
@@ -189,5 +192,60 @@ func TestTheKeptReadsAreBounded(t *testing.T) {
 	}
 	if a, b := c.keptFile([]string{"api", "--cache", "1m0s", "x"}), c.keptFile([]string{"api", "x"}); a != b {
 		t.Errorf("a cached read is kept as %s, and as %s without", a, b)
+	}
+}
+
+// A read is kept for keptFor from when GitHub gave it, however often it is
+// asked again since, and any later call of gh lets it go. The folder and the
+// file are this account's alone.
+//
+// What it costs when this fails: what a private repo answered lies on the
+// disk for as long as the agent has a folder, or another account reads it.
+func TestAKeptReadIsLetGoByItsAge(t *testing.T) { //nolint:paralleltest // serial: asGitHub sets the environment
+	answers, asked := asGitHub(t)
+	c := CLI{Kept: filepath.Join(isolate.TempDir(t), "kept")}
+	const read, etag = "api repos/acme/app", `W/"one"`
+	args := strings.Fields(read)
+	again := read + " -H If-None-Match: " + etag
+	answers(map[string]ghAnswer{
+		read:      {Head: "HTTP/2.0 200 OK\r\nEtag: " + etag, Out: "app"},
+		again:     {Head: "HTTP/2.0 304 Not Modified\r\nEtag: " + etag, Err: "gh: HTTP 304", Code: 1},
+		"pr list": {},
+	})
+	kept := func(age time.Duration) {
+		t.Helper()
+		at := time.Now().Add(-age)
+		if err := os.Chtimes(c.keptFile(args), at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ran(t, c, args...)
+	trusttest.Perm(t, c.Kept, 0o700)
+	trusttest.Perm(t, c.keptFile(args), 0o600)
+	kept(keptFor - time.Hour)
+	before, err := os.Stat(c.keptFile(args))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran(t, c, args...)
+	if calls := asked(); !slices.Equal(calls, []string{read, again}) {
+		t.Errorf("a read kept for less than %s: asked %q, want by its version", keptFor, calls)
+	}
+	if after, err := os.Stat(c.keptFile(args)); err != nil || !after.ModTime().Equal(before.ModTime()) {
+		t.Errorf("a read asked again is kept anew from then: %v, %v", after, err)
+	}
+	kept(keptFor + time.Hour)
+	if _, got := ran(t, c, args...); got != "app" {
+		t.Errorf("a read let go prints %q", got)
+	}
+	if calls := asked(); !slices.Equal(calls, []string{read}) {
+		t.Errorf("a read kept for more than %s: asked %q, want in full", keptFor, calls)
+	}
+	kept(keptFor + time.Hour)
+	if _, err := c.Run(t.Context(), []string{"pr", "list"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(c.keptFile(args)); !os.IsNotExist(err) {
+		t.Errorf("a read kept for more than %s is there after another call of gh: %v", keptFor, err)
 	}
 }

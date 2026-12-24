@@ -791,7 +791,9 @@ cache = "1m"  # how long `gh api` keeps a read's answer; "0" is no cache
 Unset, each is the value above. What asks GitHub nothing is never counted or refused: `auth token`,
 `auth git-credential`, `config`, `alias`, `completion`, `help`, `version` and any `--help` or
 `--version`. Past `cache`, a `gh api` read an agent makes again is asked by the version of its last
-answer, which is kept in skein's state folder, readable by this account alone: GitHub answers one
+answer, which is kept in the agent's own temp folder (`<fleet>/agents/<agent>/tmp/gh-reads` in
+skein's state folder), readable by this account alone, for 24 hours at most: the agent's next `gh`
+call after that removes it. GitHub answers one
 that has not changed without counting it against the hour, though skein's `share` still does. A read
 with `--paginate`, `--include` or a template, or a filter that reads the clock, is asked in full.
 `gh api --cache 0s` asks GitHub at once. A refusal says when the agent's next call goes through,

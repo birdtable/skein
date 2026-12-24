@@ -34,9 +34,12 @@ const (
 	// asked again as gh prints it.
 	readMost = 4 << 20
 	// keptMost is the largest answer kept, and keptReads how many are: past
-	// it the ones longest unread go.
+	// it the ones kept first go.
 	keptMost  = 1 << 20
 	keptReads = 64
+	// keptFor is how long an answer is kept, from when GitHub gave it: it may
+	// be a private repo's, so one still asked for is asked in full again then.
+	keptFor = 24 * time.Hour
 )
 
 // keptRead is what gh printed for a read, and the version (ETag) of it.
@@ -165,9 +168,7 @@ func (c CLI) ask(ctx context.Context, path string, args []string, file string, w
 		if was.ETag == "" || etag != "" && !sameVersion(etag, was.ETag) {
 			return 0, otherVersion, nil
 		}
-		now := time.Now()
-		_ = os.Chtimes(file, now, now) //nolint:errcheck // its age is only which kept read goes first
-		_, err = out.Write(was.Out)
+		_, err = out.Write(was.Out) // its file keeps its time, which keptFor counts from
 		return 0, printed, err
 	}
 	_, outErr := out.Write(body)
@@ -227,9 +228,15 @@ func keep(file string, k keptRead) {
 	if err != nil || os.MkdirAll(filepath.Dir(file), 0o700) != nil || write.File(file, b, write.Mode(0o600)) != nil {
 		return
 	}
-	entries, err := os.ReadDir(filepath.Dir(file))
-	if err != nil || len(entries) <= keptReads {
-		return
+	letGo(filepath.Dir(file), time.Now())
+}
+
+// letGo removes from dir, which holds kept reads alone, each one kept
+// longer than keptFor before now, and the oldest past keptReads.
+func letGo(dir string, now time.Time) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return // no read is kept yet, or none can be let go
 	}
 	type aged struct {
 		path string
@@ -237,12 +244,14 @@ func keep(file string, k keptRead) {
 	}
 	var all []aged
 	for _, e := range entries {
-		if i, err := e.Info(); err == nil && strings.HasSuffix(e.Name(), ".json") {
-			all = append(all, aged{filepath.Join(filepath.Dir(file), e.Name()), i.ModTime()})
+		if i, err := e.Info(); err == nil {
+			all = append(all, aged{filepath.Join(dir, e.Name()), i.ModTime()})
 		}
 	}
 	slices.SortFunc(all, func(a, b aged) int { return a.at.Compare(b.at) })
-	for _, a := range all[:max(0, len(all)-keptReads)] {
-		_ = os.Remove(a.path) //nolint:errcheck // one left is let go the next time
+	for i, a := range all {
+		if i < len(all)-keptReads || now.Sub(a.at) > keptFor {
+			_ = os.Remove(a.path) //nolint:errcheck // one left is let go the next time
+		}
 	}
 }

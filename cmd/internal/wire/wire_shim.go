@@ -20,10 +20,22 @@ func wireShim() {
 	c := shim.CLI{Skein: program.Skein, Terminal: func() bool {
 		return isTerminal(os.Stdout) //nolint:forbidigo // cli.errors.3: asks whether the stream is a terminal and writes nothing
 	}}
-	if d, err := readDirs(); err == nil && d.State != "" { // folders not read keep no read
-		c.Kept = filepath.Join(d.State, paths.MachineScope, "gh-reads")
+	if d, err := readDirs(); err == nil { // folders not read keep no read
+		c.Kept = keptReads(d, program.Getenv)
 	}
 	spec.Wired.SetForgeCLI(c)
+}
+
+// keptReads is the folder where the agent getenv names keeps what its gh api
+// reads answered: gh-reads in its own TMPDIR in d. The answers are a cache,
+// and may be a private repo's, so they go with the agent's folder and no
+// other agent is given them. "" where no agent is named: nothing is kept.
+func keptReads(d paths.Dirs, getenv func(string) string) string {
+	tmp, err := d.Tmp(getenv("SKEIN_PROJECT"), getenv("SKEIN_AGENT"))
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(tmp, "gh-reads")
 }
 
 // isTerminal is whether f is a terminal, as go-console reads it: with no

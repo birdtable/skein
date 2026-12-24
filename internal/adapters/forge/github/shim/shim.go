@@ -49,7 +49,8 @@ type CLI struct {
 	// running program.
 	Skein string
 	// Kept is the folder where reads are kept to be asked again by their
-	// version (reread.go), "" for none.
+	// version (reread.go), "" for none. It is the agent's own, and holds
+	// nothing else: what is in it is let go by age (letGo).
 	Kept string
 	// Terminal is whether this process prints to a terminal, asked as a read
 	// is about to be kept; nil for one that never does.
@@ -223,6 +224,9 @@ func (c CLI) Run(ctx context.Context, args []string) (int, error) {
 	path, err := Real(os.Getenv("PATH")) //nolint:forbidigo // the agent's own PATH, which the shim was found on
 	if err != nil {
 		return 127, err
+	}
+	if c.Kept != "" { // at every call of gh, so a read asked once does not outlive keptFor
+		letGo(c.Kept, time.Now())
 	}
 	if c.byVersion(args) && !c.toATerminal() {
 		code, done, err := c.read(ctx, path, args)

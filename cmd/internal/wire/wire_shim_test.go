@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/forge/github/shim"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -35,6 +36,31 @@ func TestTheShimsLinkIsKnownByAnySpellingOfItsSuffix(t *testing.T) {
 	}
 	if got := AsShim(nil); got != nil {
 		t.Errorf("no args: %q", got)
+	}
+}
+
+// What an agent's gh api reads answered is kept in that agent's TMPDIR, and
+// nowhere where the environment names no agent, or no fleet it is one of.
+//
+// What it costs when this fails: what a private repo answered lies in skein's
+// state past the agent that asked, where every agent reads it.
+func TestKeptReadsAreTheAgentsOwn(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: filepath.Join(isolate.TempDir(t), "state")}
+	for _, s := range []struct{ project, agent, want string }{
+		{"acme", "hub", filepath.Join(d.State, "acme", "agents", "hub", "tmp", "gh-reads")},
+		{"acme", "", ""},
+		{"", "hub", ""},
+		{"", "", ""},
+	} {
+		env := map[string]string{"SKEIN_PROJECT": s.project, "SKEIN_AGENT": s.agent}
+		if got := keptReads(d, func(k string) string { return env[k] }); got != s.want {
+			t.Errorf("agent %q of fleet %q keeps its reads in %q, want %q", s.agent, s.project, got, s.want)
+		}
+	}
+	env := map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub"}
+	if got := keptReads(paths.Dirs{}, func(k string) string { return env[k] }); got != "" {
+		t.Errorf("with no state folder reads are kept in %q", got)
 	}
 }
 
