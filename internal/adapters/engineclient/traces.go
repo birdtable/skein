@@ -97,7 +97,8 @@ func tail(path string) (lines []string, err error) {
 	return lines, nil
 }
 
-// LastStop is how the engine's last run ended.
+// LastStop is how the engine's last run ended, and whether a restart ended it
+// and brought no other up.
 func (t Traces) LastStop() (spec.EngineStop, bool, error) {
 	var s spec.EngineStop
 	b, err := os.ReadFile(filepath.Join(t.Dir, spec.EngineStopFile))
@@ -110,6 +111,7 @@ func (t Traces) LastStop() (spec.EngineStop, bool, error) {
 	if err != nil {
 		return s, false, fmt.Errorf("how the Engine's last run ended: %w", err)
 	}
+	s.Restart = t.stoppedToRestart(s)
 	return s, true, nil
 }
 

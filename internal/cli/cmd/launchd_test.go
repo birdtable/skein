@@ -371,11 +371,10 @@ func TestDoctorNamesAUnitThatRunsACandidate(t *testing.T) {
 	}
 }
 
-// On macOS, launchd's first spawn after kickstart -k was refused by
+// On macOS, launchd's first spawn of a replaced program was refused by
 // code signing (last exit OS_REASON_CODESIGNING), and a plain kickstart a
-// minute later ran it. A restart of the Engine goes through
-// go-proc/service, which reads the job after its -k and kickstarts it once
-// more without -k; doctor names a watch left so as failed, its
+// minute later ran it. A restart of the Engine unloads the unit, loads it
+// again and then kickstarts it, which runs one so refused; doctor names a watch left so as failed, its
 // reason shown, and skein decides on no word of it.
 //
 // What it costs when this fails: the watch an upgrade restarts stays down,
@@ -408,7 +407,7 @@ func TestAWatchRefusedByCodeSigningIsKickstartedOnceMore(t *testing.T) {
 	err = launchd().Restart(t.Context(), "dev.skein.engine")
 	all, _ := os.ReadFile(log) //nolint:gosec // the fake's own log
 	calls := strings.ReplaceAll(strings.TrimSpace(string(all[len(had):])), "\n", " | ")
-	if err != nil || !strings.Contains(calls, "kickstart -k gui/") || !strings.Contains(calls, fmt.Sprintf("kickstart gui/%d/dev.skein.engine", os.Getuid())) { //nolint:forbidigo // the gui domain go-proc/service names, by this user's id
+	if err != nil || !strings.Contains(calls, "bootout gui/") || !strings.Contains(calls, fmt.Sprintf("kickstart gui/%d/dev.skein.engine", os.Getuid())) { //nolint:forbidigo // the gui domain go-proc/service names, by this user's id
 		t.Fatalf("%v\ncalls: %s", err, calls)
 	}
 	if b, _ := os.ReadFile(job); strings.Contains(string(b), "CODESIGNING") { //nolint:gosec // the fake's own job
@@ -426,11 +425,10 @@ func TestAWatchRefusedByCodeSigningIsKickstartedOnceMore(t *testing.T) {
 
 // launchctl print keeps an earlier refusal's last exit reason while
 // the job runs again, as the Mac's did at runs = 6. A running watch with it
-// is left alone: doctor reads it as running, and a restart's read after
-// its kickstart -k runs no second kickstart.
+// is left alone: doctor reads it as running, and a start ends nothing.
 //
 // What it costs when this fails: every doctor on a machine that once hit
-// the refusal warns for good, and every up kickstarts a running watch.
+// the refusal warns for good, and every start ends a running watch.
 func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &loginServiceHere, true)
@@ -455,12 +453,12 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	}
 	log := filepath.Join(os.Getenv("SKEIN_FAKE_LAUNCHCTL_DIR"), "calls.log")
 	had, _ := os.ReadFile(log) //nolint:gosec // the fake's own log
-	if err := launchd().Restart(context.Background(), "dev.skein.engine"); err != nil {
+	if err := launchd().Start(context.Background(), "dev.skein.engine"); err != nil {
 		t.Fatal(err)
 	}
 	all, _ := os.ReadFile(log) //nolint:gosec // the fake's own log
-	if after := string(all[len(had):]); strings.Count(after, "kickstart") != 1 || !strings.Contains(after, "kickstart -k") {
-		t.Errorf("a running watch was kickstarted again:\n%s", after)
+	if after := string(all[len(had):]); strings.Contains(after, "bootout") || strings.Contains(after, "kickstart -k") {
+		t.Errorf("a start ended a running watch:\n%s", after)
 	}
 }
 

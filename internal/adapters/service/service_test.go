@@ -89,8 +89,8 @@ func TestLaunchctlPrintOfARefusedSpawnReadsAsCodeSigned(t *testing.T) {
 
 // Up's install, a restart and down's removal, through the fake
 // launchctl behind go-proc/service's runner: the plist is written where
-// launchd reads it and bootstrapped, a restart whose -k spawn code signing
-// refused is kickstarted once more without -k, and the removal
+// launchd reads it and bootstrapped, a restart whose first spawn code signing
+// refused is kickstarted once more, and the removal
 // boots it out and takes the plist away.
 //
 // What it costs when this fails: the watch is never loaded, a refused one
@@ -126,11 +126,11 @@ func TestTheWatchIsInstalledRestartedAndRemoved(t *testing.T) {
 	}
 	calls, _ := os.ReadFile(filepath.Join(dir, "calls.log"))
 	again := "kickstart gui/" + strconv.Itoa(os.Getuid()) + "/dev.skein.acme\n" //nolint:forbidigo // the gui domain go-proc/service names, by this user's id
-	if !strings.Contains(string(calls), "kickstart -k gui/") || !strings.Contains(string(calls), again) {
+	if !strings.Contains(string(calls), "bootout gui/") || !strings.HasSuffix(string(calls), again) {
 		t.Errorf("the restart after a refused spawn:\n%s", calls)
 	}
 	if j, _ := h.State(ctx, u.Label); j.Phase != spec.PhaseRunning {
-		t.Errorf("after the second kickstart: %+v", j)
+		t.Errorf("after the kickstart: %+v", j)
 	}
 	if err := h.Remove(ctx, u.Label); err != nil {
 		t.Fatal(err)

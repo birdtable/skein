@@ -11,54 +11,59 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A person's start is not made to sit out the pause a unit has before it is
-// run again. systemd holds a start back while the unit waits to be run
-// again, and launchd takes a kickstart and runs nothing until its pause is
-// over. Either forgets the pause with the run it was for: systemd as the
-// unit is stopped, launchd as the unit is unloaded and loaded again.
+// A unit has a pause before it is run again, and a manager can hold a
+// person's start or restart back for what is left of it, the call with it. A
+// unit that was stopped has none left: started after a stop, it runs at once.
+// So a start that finds no process, and every restart, is a stop and then a
+// start, on every system alike.
 
-// unitSteps are the steps that take a unit past its pause.
+// unitSteps are the steps that run a unit past its pause.
 type unitSteps struct {
-	state       func() (spec.ServiceJob, error)
+	state func() (spec.ServiceJob, error)
+	// stop and start go on where the command that asked is interrupted: a
+	// unit stopped to be started again is not left stopped.
 	stop, start func() error
+	// plain is the manager's own start or restart, for a unit that could not
+	// be started again once it was stopped.
+	plain func() error
 }
 
-// startNow starts a unit whose manager holds a start back until the pause is
-// over: one that waits to be run again, which reads as neither running nor
-// stopped with no process, is stopped first. A state that can't be read
-// leaves the start as it is.
-func (s unitSteps) startNow() error {
-	if j, err := s.state(); err == nil && j.Installed && j.Phase == spec.PhaseUnknown && j.PID == 0 {
-		if err := s.stop(); err != nil {
-			return err
-		}
+// run stops the unit and starts it. One that runs is left to plain unless
+// ends, and so is one whose state can't be read or that a stop would lose.
+func (s unitSteps) run(file string, ends bool) error {
+	j, err := s.state()
+	if err != nil || j.PID != 0 && !ends || !startsAgain(j, file) {
+		return s.plain()
+	}
+	if err := s.stop(); err != nil {
+		return err
 	}
 	return s.start()
 }
 
-// loadAgain follows a start or a restart that the manager took: a unit that
-// still has no process is unloaded and started from file, which loads it.
-// One loaded from elsewhere, or not to load at login, has no such file and is
-// left as it is, as is one that can't be read or unloaded: its manager has
-// the start, and runs it after the pause.
-func (s unitSteps) loadAgain(file string) error {
-	j, err := s.state()
-	if err != nil || !j.Installed || j.PID != 0 || !j.Enabled || j.Path != file {
-		return nil //nolint:nilerr // the start was taken; the wait for the Engine says what came of it
-	}
-	if s.stop() == nil {
-		return s.start()
-	}
-	return nil
+// startsAgain is whether the unit j can be started once it is stopped: it was
+// loaded from file and starts at login. One loaded from elsewhere, or switched
+// off at login, may have no file to be loaded from again. One that waits to be
+// run again, which reads as neither running nor stopped with no process, is
+// its manager's to hold whatever its file.
+func startsAgain(j spec.ServiceJob, file string) bool {
+	return j.Installed && (j.Enabled && j.Path == file || j.Phase == spec.PhaseUnknown && j.PID == 0)
 }
 
-// steps are label's, over p.
-func (h Host) steps(ctx context.Context, label string, p gp.Plan) unitSteps {
+// runNow runs label past its pause (unitSteps.run), with plain as its own
+// way where that can't be.
+func (h Host) runNow(ctx context.Context, label string, plain act, ends bool) error {
+	p, err := h.loadable(label)
+	if err != nil {
+		return err
+	}
+	whole := context.WithoutCancel(ctx) // each call of the tool has its own limit
 	return unitSteps{
 		state: func() (spec.ServiceJob, error) { return h.State(ctx, label) },
-		stop:  func() error { return gp.Stop(ctx, p, h.runner(label)) },
-		start: func() error { return gp.Start(ctx, p, h.runner(label)) },
-	}
+		stop:  func() error { return gp.Stop(whole, p, h.runner(label)) },
+		start: func() error { return gp.Start(whole, p, h.runner(label)) },
+		plain: func() error { return plain(ctx, p, h.runner(label)) },
+	}.run(p.Files[0].Path, ends)
 }
 
 // loadable is label's plan with the unit file on disk as its body, which

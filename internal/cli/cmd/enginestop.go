@@ -106,31 +106,30 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}
-	notBack := func() {}
+	var mark restartMark
 	if again {
-		notBack = marksRestart(d.State)
+		mark = marksRestart(d.State)
 	}
 	code, err = stopEngine(ctx, door, fleets, d.State)
 	switch {
 	case again && errors.Is(err, engine.ErrStillEnding):
-		if label == "" {
-			notBack() // no login unit starts the new one
-		}
-		return oldStillEnding(err, label)
+		mark.notBack()
+		return oldStillEnding(err)
 	case err != nil:
-		notBack()
+		mark.notBack() // it may have taken the stop
 		return ending.As(ending.Failed, ui.Die("%v", err))
 	case code != 0:
-		notBack()
+		mark.notStopped()
 		return code
 	}
 	if !again {
+		clearsRestart(d.State) // one a failed restart left
 		return saysStopped(ctx, stay+wasOther(d.State, other)+wentWrong(d.State))
 	}
 	ended := lastBuild(d.State)
-	code = startEngine(ctx, d, EngineDoor(d.State), label, false, func() string { return releases(d.State, ended, other) })
+	code = startEngine(ctx, d, EngineDoor(d.State), label, spec.Service.Restart, func() string { return releases(d.State, ended, other) })
 	if code != 0 {
-		notBack()
+		mark.notBack()
 	}
 	return code
 }
@@ -223,16 +222,12 @@ func wentWrong(state string) string {
 }
 
 // oldStillEnding is a restart whose old Engine, as err says, has not ended,
-// so nothing was started: what may start the new one, the unit label where
-// one is installed, and the commands that show and start it.
-func oldStillEnding(err error, label string) int {
-	starts := ""
-	if label != "" {
-		starts = ", or " + label + " starts it by itself"
-	}
+// so nothing was started, and nothing starts the new one by itself: the
+// commands that show when the old one has ended and start the new one.
+func oldStillEnding(err error) int {
 	return because(reasons.CauseEngineRestarting, ending.As(ending.NotReady, ui.Die(
-		"%v. The new one is not started: %s engine shows once the old one has ended, and %s %s starts the new one then%s",
-		err, names.Tool, names.Tool, names.EngineStart, starts)))
+		"%v. The new one is not started: %s engine shows once the old one has ended, and %s %s starts the new one then",
+		err, names.Tool, names.Tool, names.EngineStart)))
 }
 
 // stopEngine stops the running Engine and says what it refused, its code; an
