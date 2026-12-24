@@ -75,7 +75,7 @@ func (o ownUnit) Enable(ctx context.Context, u spec.ServiceUnit) error {
 func realTool(ctx context.Context, argv []string) ([]byte, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, service.ToolTimeout)
 	defer cancel()
-	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	c := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: go-proc/service names the tool and its arguments
 	c.Env = testkit.Clean(os.Environ())
 	for k, v := range theRun.person {
 		if v != "" {
