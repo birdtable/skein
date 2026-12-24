@@ -80,6 +80,40 @@ func TestACommandInAVariablesTextIsHeldWhereItRuns(t *testing.T) {
 	}
 }
 
+// Text the line runs from a variable and that can't be read is held as such,
+// whatever words are in it; the same text as another word of a command is data.
+//
+// What it costs when this fails: a push written in a way the gate can't read
+// goes out from a variable, where the same words on the line are refused.
+func TestAVariablesUnreadTextIsHeldWhereItRuns(t *testing.T) {
+	t.Parallel()
+	for _, text := range []string{`git  push "a`, "{git,a}{b,c} push", "ls $(# a\ntrue)"} {
+		for _, run := range []string{`eval "$x"`, `bash -c "$x"`, `trap "$x" EXIT`} {
+			line := "x='" + text + "'; " + run
+			if rule, name := Valued([]string{"git push *"}, line); rule != UnreadText || name != "x" {
+				t.Errorf("%q: rule %q by $%s, want %q by $x", line, rule, name, UnreadText)
+			}
+		}
+		if rule, _ := Valued([]string{"git push *"}, "x='"+text+`'; echo "$x"`); rule != "" {
+			t.Errorf("%q, printed: held by %q", text, rule)
+		}
+		if rule, _ := Valued(nil, "x='"+text+`'; eval "$x"`); rule != "" {
+			t.Errorf("%q: held by %q where nothing is gated", text, rule)
+		}
+	}
+	for line, want := range map[string]string{
+		`x='git push "a'; eval "$x"`:                             "git push *", // its rule, where the words are there
+		`x='/w/a (b)/tool'; "$x" run`:                            "",           // Bash splits it and reads no more
+		`x='/w/a (b)/tool'; "$x" ../run.sh`:                      "",
+		`x='git  push origin (a'; $x`:                            "git push *",
+		`b='/w/a (b)/bash'; x='{git,a}{b,c} push'; "$b" -c "$x"`: UnreadText,
+	} {
+		if rule, _ := Valued([]string{"git push *"}, line); rule != want {
+			t.Errorf("%q: held by %q, want %q", line, rule, want)
+		}
+	}
+}
+
 // A line whose variables hold one another without end is read to a bound, and
 // past it is held by the words it has, as a line that can't be read is.
 //

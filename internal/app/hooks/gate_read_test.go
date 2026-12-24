@@ -82,6 +82,11 @@ func TestAPushInAVariablesTextIsHeld(t *testing.T) {
 		{"x='a[$(git push)]'; declare -i y=x", true},
 		{`m='git push later'; git commit -m "$m"`, false},
 		{"x='git status'; $x", false},
+		{"x='git  push \"a'; eval \"$x\"", true},
+		{"x='{git,a}{b,c} push'; eval \"$x\"", true},
+		{"x='ls $(# a\ntrue)'; bash -c \"$x\"", true},
+		{"x='it is \"so'; echo \"$x\"", false},
+		{"x='/w/a (b)/tool'; \"$x\" run", false},
 	} {
 		t.Run(c.line, func(t *testing.T) {
 			t.Parallel()
