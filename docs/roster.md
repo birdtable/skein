@@ -8,7 +8,7 @@ passes as it stands, with `acme` and its repos made up: replace them with yours.
 
 ```toml
 fleet    = "acme"
-skein    = "0.6.4"
+skein    = "0.6.5"
 launcher = "tmux"
 cap      = 2
 
