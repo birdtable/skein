@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
 )
 
 // countWithin is how long the count line waits for the Engine: every command
@@ -82,7 +83,11 @@ func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) 
 // misread is whether the command ends on an error of its line or of the fleet's
 // files: one of them does not load, or name, "" for none, is no agent and no kind.
 func misread(d paths.Dirs, file, name string) bool {
-	t, _, err := treeOr(d, file, rostertree.LoadKept)
+	mp, err := machine.ConfigPath(d)
+	if err != nil {
+		return true
+	}
+	t, err := rostertree.LoadKept(rostertree.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil || name == "" {
 		return err != nil
 	}

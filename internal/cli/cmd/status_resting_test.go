@@ -71,7 +71,7 @@ func TestAFleetAtRestSaysAnOldReading(t *testing.T) { //nolint:paralleltest // s
 //
 // What it costs when this fails: the app shows a fleet at rest with nothing
 // waiting, while skein fleet show lists a note.
-func TestTheAppReadsTheNotesOfAFleetAtRest(t *testing.T) {
+func TestTheAppReadsTheNotesOfAFleetAtRest(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment, and it wires the inbox
 	newProject(t, dispatchRoster)
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	d, now := envDirs(t), fleetNow()
