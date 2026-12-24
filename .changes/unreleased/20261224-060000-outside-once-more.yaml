@@ -1,0 +1,3 @@
+body: |-
+    - Fixed: `skein fleet start` no longer says that an agent skein has just started runs outside skein's launcher. It asks the launcher once more before it says so.
+time: 2026-12-24T06:00:00Z
