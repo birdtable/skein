@@ -15,8 +15,10 @@ import (
 // FactRows checks spec.FactRows: a note is written and its file held at
 // its end with the parser's state, and the same note put again is written
 // as far already; a note from past where the file is held is refused,
-// naming where; a checkpoint of another format is none; and a sweep whose
-// walk did not see the file leaves it held no more.
+// naming where; a checkpoint of another format is none; a read of where
+// alone (FactRead.WhereOnly) gives the offset the whole read does, and none
+// where that holds none; and a sweep whose walk did not see the file leaves
+// it held no more.
 func FactRows(t *testing.T, factory func(*testing.T) spec.FactRows) {
 	t.Helper()
 	hold(t, factory, []promise[spec.FactRows]{
@@ -44,6 +46,23 @@ func FactRows(t *testing.T, factory func(*testing.T) spec.FactRows) {
 			other := factRead()
 			other.Format++
 			heldAt(t, r, other, -1)
+		}},
+		{"a read of where alone gives the offset, and none where the whole read holds none", func(t *testing.T, r spec.FactRows) {
+			t.Helper()
+			heldWhere(t, r, factRead(), factID(), -1)
+			putFacts(t, r, []spec.FactNote{factNote(0, factEnd)}, nil)
+			heldWhere(t, r, factRead(), factID(), factEnd)
+			other := factRead()
+			other.Format++
+			heldWhere(t, r, other, factID(), -1)
+			head := factHead()
+			head[0]++ // written over at the same size
+			over := transcriptfact.Named("", factPath, int64(len(head)), head)
+			over.Machine = queuedOn
+			heldWhere(t, r, factRead(), over, -1)
+			short := factID()
+			short.Size = factEnd - 1
+			heldWhere(t, r, factRead(), short, -1)
 		}},
 		{"a sweep that did not see the file leaves it held no more", func(t *testing.T, r spec.FactRows) {
 			t.Helper()
@@ -97,6 +116,19 @@ func putFacts(t *testing.T, r spec.FactRows, notes []spec.FactNote, sweeps []spe
 		t.Fatalf("PutFacts: %v", err)
 	}
 	return round
+}
+
+// heldWhere checks that a read of where alone holds id at offset, not at
+// all for -1.
+func heldWhere(t *testing.T, r spec.FactRows, read spec.FactRead, id transcriptfact.FileID, offset int64) {
+	t.Helper()
+	held, ok, err := r.FactsHeld(t.Context(), fleet, id, read.WhereOnly())
+	if err != nil {
+		t.Fatalf("FactsHeld of where alone: %v", err)
+	}
+	if ok != (offset >= 0) || ok && held.Offset != offset {
+		t.Errorf("a read of where alone holds the file at %d (%v), want %d", held.Offset, ok, offset)
+	}
 }
 
 // heldAt checks the suite's file is held at offset with its state, or not

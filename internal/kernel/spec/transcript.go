@@ -270,6 +270,9 @@ type TranscriptReader interface {
 	// and inode, read from the open file, and its size. A file that is not
 	// there is an error that is fs.ErrNotExist.
 	FileID(path string) (transcriptfact.FileID, error)
+	// Identify is FileID with the file's head digested, as a store tells a
+	// file from another written since at its inode: it reads the head too.
+	Identify(path string) (transcriptfact.FileID, error)
 	// List is the transcripts in every folder of dirs: the sessions' own and,
 	// apart, their subagents', each sorted by path. A folder that resolves to
 	// one already listed is listed once, one that is not there holds none,
