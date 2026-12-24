@@ -73,6 +73,9 @@ vars:
   # on an 11-core PC sits at 9 to 16, so a limit at the CPU count rarely forgave a push there.
   CPUS: '{{numCPU}}'
   LOAD: '{{$t := mul (int .CPUS) 7}}{{div $t 10}}.{{mod $t 10}}'
+  # Windows keeps no load average: there an overrun is forgiven with more than this share of the
+  # CPUs busy. Empty, the busy CPUs excuse nothing.
+  BUSY: '0.7'
   ROW: '\{id: (?P<id>[a-z0-9-]+), limit: (?P<limit>[0-9.]+)'
   EXCUSED: 'not measured: load'
   # A push to main or of a v* tag, where the members marked full run too.
@@ -135,7 +138,7 @@ vars:
   CHILD: '{{shellQuote .TASK_EXE}} --concurrency {{.WIDTH}} -t {{shellQuote .TASKFILE}}'
   PASS: >-
     ROOT={{shellQuote .ROOT}} OUT={{shellQuote .OUT}} MEMBERS={{shellQuote .MEMBERS}} BUDGETS={{shellQuote .BUDGETS}}
-    GATE={{shellQuote .GATE}} BASE={{shellQuote .BASE}} LOAD={{.LOAD}}{{if .PREBUILT}} PREBUILT=1{{end}}
+    GATE={{shellQuote .GATE}} BASE={{shellQuote .BASE}} LOAD={{.LOAD}} BUSY={{shellQuote .BUSY}}{{if .PREBUILT}} PREBUILT=1{{end}}
 
 # The tool paths and the selection, shared by the tasks that need them and computed once a run.
 x-tools: &tools
@@ -417,7 +420,8 @@ tasks:
       - 'set -o pipefail; rc=0; ( {{.CMD}} ) 2>&1 | tee {{.OUT}}/{{.ID}}.log || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
       - >-
         rc=0; {{.HATCH}} budget --budgets {{default .BUDGETS .JUDGE}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} started {{.ID}})
-        --window 1 --limit {{.LOAD}} --loaded-when either --noun {{.ID}} --excused {{shellQuote .EXCUSED}}
+        --window 1 --limit {{.LOAD}} --loaded-when either {{if .BUSY}}--busy-share {{.BUSY}}{{end}} --noun {{.ID}}
+        --excused {{shellQuote .EXCUSED}}
         > {{.OUT}}/{{.ID}}.budget 2>&1 || rc=$?; echo "exit $rc" >> {{.OUT}}/{{.ID}}.budget
       - cmd: '{{if .JSON}}{{.G}} slow {{.ID}} && {{.GOTESTSUM}} tool slowest --jsonfile {{.OUT}}/{{.ID}}.json --threshold 1s{{end}}'
         ignore_error: true
