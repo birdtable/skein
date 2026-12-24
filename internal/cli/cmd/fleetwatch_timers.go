@@ -47,6 +47,7 @@ type workerClocks struct {
 	after *atomic.Int64
 	// stall is [notify] stall_after, as after is
 	stall  *atomic.Int64
+	turns  *begunTurns
 	audit  *loop.Audit   // of the events, against what claude's list says
 	every  time.Duration // [engine] audit_read as the last round read it
 	anchor func(*crew)
@@ -56,7 +57,7 @@ type workerClocks struct {
 
 // newClocks is fl's worker's timers, none set.
 func newClocks(ctx context.Context, fl *crew) *workerClocks {
-	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit()}
+	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit(), turns: fl.turns}
 	c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return time.Duration(c.after.Load()) }}
 	c.anchor = anchorsWith(ctx, func(at time.Time) { c.keepUp(fromAnchor, at) })
 	c.settings(fl)
@@ -73,7 +74,7 @@ func (c *workerClocks) settings(fl *crew) {
 
 // heard is a move of an agent's on the Engine's stream, which reads nothing:
 // an event that says its agent works puts off its silence read and its
-// stall, and the audit believes each. A close or a park is its session's
+// stall, a turn's start is put on the kept reading, and the audit believes each. A close or a park is its session's
 // end, which a launcher's close may leave the session no time to tell.
 func (c *workerClocks) heard(m spec.Moved) {
 	now := time.Now()
@@ -89,6 +90,7 @@ func (c *workerClocks) heard(m spec.Moved) {
 	if at.IsZero() {
 		at = now
 	}
+	c.turns.heard(m, at)
 	c.audit.Heard(m.Agent, m.What, m.Source, at)
 	c.silence.Heard(m.Agent, m.What, now)
 	if loop.Works(m.What) {
