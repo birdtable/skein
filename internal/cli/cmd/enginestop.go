@@ -94,19 +94,14 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return saysStopped(ctx, stay)
 	}
 	con.Change("%s the Engine", verb)
-	for _, f := range fleets {
-		sayFleet(d, "runs", f.Name, f.File)
-	}
-	if again {
-		con.Info("%s", con.Note("the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"))
-	} else {
-		con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
-	}
+	sayStopPlan(ctx, d, again, fleets)
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}
 	notBack := func() {}
+	var before ranBefore
 	if again {
+		before = ranIn(ctx, d, fleets)
 		notBack = marksRestart(d.State)
 	}
 	code, err = stopEngine(ctx, door, fleets, d.State)
@@ -127,11 +122,28 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return saysStopped(ctx, stay+wasOther(d.State, other))
 	}
 	ended := lastBuild(d.State)
-	code = startEngine(ctx, d, EngineDoor(d.State), label, false, func() string { return releases(d.State, ended, other) })
+	code = startEngine(ctx, d, EngineDoor(d.State), label, false, func() string {
+		return releases(d.State, ended, other) + sayResumed(ctx, d, func(r fleetRuns) string { return r.resumed(before) })
+	})
 	if code != 0 {
 		notBack()
 	}
 	return code
+}
+
+// sayStopPlan is what a stop says before it acts, or a restart where again:
+// how many agents run in each of fleets, and what the stop does to them.
+func sayStopPlan(ctx context.Context, d paths.Dirs, again bool, fleets []spec.EngineFleet) {
+	if !again || con.DryRun() { // a restart counts them once, as they are after it
+		for _, f := range fleets {
+			con.Info("%s", fleetRunsOf(ctx, d, f.Name, f.File, liveStatus).plan())
+		}
+	}
+	if again {
+		con.Info("%s", con.Note("the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"))
+	} else {
+		con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	}
 }
 
 // putAway does what o says about the machine's agents, and is the fleets the

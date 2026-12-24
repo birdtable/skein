@@ -64,6 +64,8 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 		t.Fatal(err)
 	}
 	owned := spec.EngineFleet{Name: "acme", File: p.file}
+	list := &memoryFleets{have: []spec.Fleet{{Name: "acme", File: p.file}}}
+	swap(t, &Engine.List, func(string) spec.FleetList { return list })
 	for _, line := range []struct {
 		typed         string
 		run           func() int
@@ -96,9 +98,9 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 				if line.starts > 0 {
 					meanwhile = "the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"
 				}
-				for _, want := range []string{"runs acme  hub, builder", meanwhile} {
-					if !strings.Contains(out, want) {
-						t.Errorf("%s, dry %v: the plan lacks %q:\n%s", line.typed, dry, want, out)
+				for _, want := range []string{"acme: no agent runs", meanwhile} {
+					if strings.Count(out, want) != 1 {
+						t.Errorf("%s, dry %v: it does not say %q once:\n%s", line.typed, dry, want, out)
 					}
 				}
 			}
@@ -339,7 +341,7 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 		code, stops      int
 		say              []string
 	}{
-		{name: "nothing runs", stops: 1, say: []string{"the Engine is stopped", "runs tidy  its agents are unread"}},
+		{name: "nothing runs", stops: 1, say: []string{"the Engine is stopped", "tidy: its agents are unread"}},
 		{name: "nothing runs, registered only", registered: true, stops: 1, say: []string{"the Engine is stopped"}},
 		{name: "an agent runs", held: true, code: ending.Code(ending.Refused), say: []string{
 			"the Engine was not stopped: tidy's skein.toml can't be read, and agents run there: builder",
