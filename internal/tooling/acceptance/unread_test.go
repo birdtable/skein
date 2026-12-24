@@ -25,11 +25,11 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
@@ -152,7 +152,7 @@ func nothingStarts(t *testing.T, env map[string]string, run func(args ...string)
 	t.Helper()
 	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start", "--dry-run"}, {"fleet", "start", "--apply"}} {
 		r := run(args...)
-		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "builder             held by the launcher; its state is unread: ") ||
+		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "builder-1           held by the launcher; its state is unread: ") ||
 			!strings.Contains(r.Out(), "refused      hub                 claude's session list is unread: default: claude agents --json") {
 			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
@@ -170,6 +170,6 @@ func nothingStarts(t *testing.T, env map[string]string, run func(args ...string)
 		t.Errorf("status --json: exit %d:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
-		t.Errorf("%d sessions started, and the builder's was the only one:\n%s", n, calls(t, env))
+		t.Errorf("%d sessions started, and the builder-1's was the only one:\n%s", n, calls(t, env))
 	}
 }

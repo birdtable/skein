@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets
+╭─ New fleet ─────────────────────────────────────────────────────── 1 of 4 ─╮
+│                                                                            │
+│ Where does it live?                                                        │
+│                                                                            │
+│ Folder   ~/Code/acme   e to change                                         │
+│          a git repo · origin acme/shop · main, clean                       │
+│                                                                            │
+│ Name     acme                                      from the folder         │
+│                                                                            │
+│ found claude 2.1.340, signed in · tmux 3.5 · Superset                      │
+│                                                                            │
+│ skein.toml goes at the folder's top, beside the code it works on.          │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  tab  next field   e  edit   ↵  next   esc  back          $ skein fleet init

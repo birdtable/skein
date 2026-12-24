@@ -61,7 +61,7 @@ func (m *Model) findKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.openHit()
 	case keys.Down, keys.Up:
 		m.hit = keys.Selection{Row: m.hit}.Move(a, len(m.world.hits(m.query)), 1).Row
-	case keys.None, keys.ToggleHelp, keys.CloseHelp, keys.Left, keys.Right, keys.Park, keys.Job, keys.Find, keys.Back, keys.OpenMac, keys.NewFleet, keys.Next, keys.Edit, keys.Home, keys.End:
+	case keys.None, keys.ToggleHelp, keys.CloseHelp, keys.Left, keys.Right, keys.Park, keys.Job, keys.Find, keys.Back, keys.OpenMac, keys.NewFleet, keys.Next, keys.NextField, keys.Edit, keys.Home, keys.End:
 		if t := msg.Text; t != "" && !strings.ContainsAny(t, "\x00\x1b") {
 			m.query, m.hit = m.query+t, 0
 		}

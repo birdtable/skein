@@ -98,6 +98,8 @@ type JobLook struct {
 	LastUnitMS   *int   `json:"last_unit_ms"`
 	LastAt       string `json:"last_at,omitempty"`
 	Unread       string `json:"unread,omitempty"`
+	// Failed says when the job's last run failed and why, in words.
+	Failed string `json:"failed,omitempty"`
 }
 
 // WaitLook is Count of What waiting since Since, in `skein engine --json`.
@@ -277,6 +279,9 @@ func auditWords(a spec.EngineAudit) string {
 // jobLook is j in the JSON's shape.
 func (o Looked) jobLook(j spec.JobState) JobLook {
 	l := JobLook{Name: j.Name, BusyWith: j.BusyWith, Waiting: j.Waiting, Unread: j.Unread}
+	if j.Failed != "" {
+		l.Failed = failedWords(j.Failed)
+	}
 	if j.BusySince != nil {
 		l.BusySince = j.BusySince.UTC().Format(time.RFC3339)
 	}

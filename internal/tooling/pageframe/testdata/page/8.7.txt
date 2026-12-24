@@ -1,0 +1,9 @@
+$ skein agent start
+
+skein agent start: name an agent. The whole fleet is: skein fleet start
+
+reason: no_name · retry: no
+
+$ skein agent start ""
+skein agent start: the agent's name is empty. Name one.
+reason: no_name · retry: no

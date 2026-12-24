@@ -28,21 +28,21 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
 	leadFleet(t, dir, env, run, "", "every = \"1h\"\n")
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the stand-in's session runs in a process of its own; its hook would
 	// have recorded it at the session's start
-	pid, err := strconv.Atoi(strings.TrimSpace(readFile(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder", "pid"))))
+	pid, err := strconv.Atoi(strings.TrimSpace(readFile(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder-1", "pid"))))
 	if err != nil {
-		t.Fatalf("builder's process: %v", err)
+		t.Fatalf("builder-1's process: %v", err)
 	}
 	builder := standin.Note(pid)
 	start, err := proc.Start(pid)
 	if err != nil {
-		t.Fatalf("the start of builder's process %d: %v", pid, err)
+		t.Fatalf("the start of builder-1's process %d: %v", pid, err)
 	}
-	enginetest.Bind(t, env, spec.Binding{Schema: 2, Project: "tidy", Agent: "builder", SessionID: launchedSession(t, env, "tidy", "builder"),
+	enginetest.Bind(t, env, spec.Binding{Schema: 2, Project: "tidy", Agent: "builder-1", SessionID: launchedSession(t, env, "tidy", "builder-1"),
 		PID: &pid, PIDStart: start, Source: "startup", At: time.Now()})
 	f := eventsFleet{env: env, run: run, log: keptByTheEngine(t, dir, env, run)}
 	// a round is named for the first event it runs for, so nothing may be owed
@@ -53,9 +53,9 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	f.row(t, started, "a round after lead's start", func(l ledger.Line) bool { return l.Action == ledger.Watch })
 	f.quiet(t)
 
-	since := f.wakes(t, "the process of builder ended", func() {
+	since := f.wakes(t, "the process of builder-1 ended", func() {
 		if err := builder.Signal(os.Kill); err != nil { // SIGKILL on Unix, TerminateProcess on Windows
-			t.Fatalf("killing builder's process %d: %v", pid, err)
+			t.Fatalf("killing builder-1's process %d: %v", pid, err)
 		}
 	})
 	for _, l := range f.ledger(t)[since:] {

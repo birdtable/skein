@@ -1,0 +1,24 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ Start one agent ───────────────── 22 not running · no room: 6 of 6 running ─╮
+│                                                                              │
+│   Type to filter. The 6 running aren't listed.                               │
+│                                                                              │
+│ Went down                                                                    │
+│▌› api-fixer-2      down      exited 10:02, not restarted                     │
+│ Others wait for it                                                           │
+│   ops-lead         off · starts 4 with it                                    │
+│   data-lead        off · starts 3 with it                                    │
+│   api-lead         off · starts 3 with it                                    │
+│ Off, a note wakes them                                                       │
+│   web-fixer-1      since 09:40                                               │
+│   web-fixer-2      since 09:52                                               │
+│   web-builder-2    since 10:15                                               │
+│                                                                              │
+│   ↓ 15 more: 2 off · 9 on demand · 4 queued                                  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  type to filter  ↑↓  move  ↵  start  esc  back $ skein agent start api-fixer-2

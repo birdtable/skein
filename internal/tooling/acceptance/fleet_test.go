@@ -131,7 +131,7 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "write") {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -139,16 +139,16 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 	if err != nil || !strings.Contains(string(hooks), `"FileChanged"`) || !strings.Contains(string(hooks), `"asyncRewake": true`) {
 		t.Fatalf("the plugin: %v\n%s", err, hooks)
 	}
-	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "would start      builder") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "would start      builder-1") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "start", "--dry-run"); r.Code != 0 || strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry up started something: exit %d\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") || !strings.Contains(c, "--strict-mcp-config") || !strings.Contains(c, "@skein-project tidy") {
+	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") || !strings.Contains(c, "--strict-mcp-config") || !strings.Contains(c, "@skein-project tidy") {
 		t.Errorf("the launch:\n%s", c)
 	}
 	if r := run("fleet", "show"); r.Code != 0 || !strings.Contains(r.Stdout, "idle") {
@@ -160,19 +160,19 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	wip := filepath.Join(agents, "builder", "wip.txt")
+	wip := filepath.Join(agents, "builder-1", "wip.txt")
 	_ = os.WriteFile(wip, []byte("x"), 0o600)
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder   not stopped: unsaved work\n            1 changed path not committed\n") || strings.Contains(calls(t, env), "kill-session") {
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder-1   not stopped: 1 changed path not committed. Nothing was touched.\n") || strings.Contains(calls(t, env), "kill-session") {
 		t.Fatalf("a dirty stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	_ = os.Remove(wip)
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
 		t.Fatalf("a clean stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "show", "--json"); r.Code != 0 || strings.Contains(r.Stdout, `"state": "idle"`) {
 		t.Errorf("after the stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up again: exit %d:\n%s", r.Code, r.Out())
 	}
 
@@ -187,21 +187,21 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 	t.Helper()
 	pushed(t, filepath.Join(agents, "lead"))
 	pushed(t, filepath.Join(agents, "e2e"))
-	hadATurn(t, env, "tidy", "builder", filepath.Join(agents, "builder"))
+	hadATurn(t, env, "tidy", "builder-1", filepath.Join(agents, "builder-1"))
 	r := run("team", "update", "core", "--cap", "3", "--apply")
 	if r.Code != 0 {
 		t.Fatalf("team: exit %d:\n%s", r.Code, r.Out())
 	}
-	if c := calls(t, env); strings.Count(c, "kill-session -t =tidy_builder") != 2 || !strings.Contains(c, "--resume") {
-		t.Errorf("team did not restart builder on its conversation:\n%s\n%s", r.Out(), c)
+	if c := calls(t, env); strings.Count(c, "kill-session -t =tidy_builder-1") != 2 || !strings.Contains(c, "--resume") {
+		t.Errorf("team did not restart builder-1 on its conversation:\n%s\n%s", r.Out(), c)
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up starts the lead: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "add", "e2e", "--kind", "e2e", "--team", "core", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up starts e2e: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "remove", "e2e", "--yes"); r.Code != 0 {
@@ -216,7 +216,7 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 	}
 	runs := enginetest.Ledger(t, env, "tidy")
 	// the Engine sends a line's members in the order of their names
-	for _, want := range []string{`"action":"started","agent":"builder"`, `"refused stop"`, `"closed: stood down clean"`, `"action":"resumed"`} {
+	for _, want := range []string{`"action":"started","agent":"builder-1"`, `"refused stop"`, `"closed: stood down clean"`, `"action":"resumed"`} {
 		if !strings.Contains(runs, want) {
 			t.Errorf("the ledger lacks %s:\n%s", want, runs)
 		}
@@ -305,7 +305,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	for _, a := range []string{"lead", "builder", "e2e"} {
+	for _, a := range []string{"lead", "builder-1", "e2e"} {
 		pushed(t, filepath.Join(agents, a))
 	}
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
@@ -319,11 +319,11 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	if c := calls(t, env); strings.Count(c, "new-session") != 3 {
 		t.Fatalf("the team did not start:\n%s", c)
 	}
-	_ = os.WriteFile(filepath.Join(agents, "builder", "wip.txt"), []byte("x"), 0o600)
+	_ = os.WriteFile(filepath.Join(agents, "builder-1", "wip.txt"), []byte("x"), 0o600)
 
 	r := run("fleet", "stop", "--dry-run")
 	out := r.Out()
-	if r.Code != 0 || strings.Index(out, "e2e to stand down") > strings.Index(out, "lead to stand down") || !strings.Contains(out, "builder to stand down") ||
+	if r.Code != 0 || strings.Index(out, "e2e to stand down") > strings.Index(out, "lead to stand down") || !strings.Contains(out, "builder-1 to stand down") ||
 		!strings.Contains(out, "its worktree now: 1 changed path not committed") || !strings.Contains(out, "3 agents to stand down") {
 		t.Fatalf("dry, leaves first: exit %d:\n%s", r.Code, out)
 	}
@@ -335,13 +335,13 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	defer done()
 	r = run("fleet", "stop", "--apply", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "2 stood down clean, 1 refused, 0 not running") ||
-		!strings.Contains(r.Out(), "builder  left running: 1 changed path not committed (R3)") {
+		!strings.Contains(r.Out(), "builder-1  left running: 1 changed path not committed (R3)") {
 		t.Fatalf("apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := calls(t, env)
 	e2e, lead := strings.Index(c, "kill-session -t =tidy_e2e"), strings.Index(c, "kill-session -t =tidy_lead")
-	if e2e < 0 || lead < e2e || strings.Contains(c, "kill-session -t =tidy_builder") {
-		t.Errorf("the closes, e2e then lead, builder left:\n%s", c)
+	if e2e < 0 || lead < e2e || strings.Contains(c, "kill-session -t =tidy_builder-1") {
+		t.Errorf("the closes, e2e then lead, builder-1 left:\n%s", c)
 	}
 	log := enginetest.Ledger(t, env, "tidy")
 	if n := strings.Count(log, `"standdown requested"`); n != 3 || strings.LastIndex(log, `"standdown requested"`) > strings.Index(log, `"closed"`) {
@@ -351,7 +351,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 		t.Errorf("the closes in the ledger:\n%s", log)
 	}
 
-	_ = os.Remove(filepath.Join(agents, "builder", "wip.txt"))
+	_ = os.Remove(filepath.Join(agents, "builder-1", "wip.txt"))
 	if r := run("fleet", "stop", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "1 stood down clean, 0 refused, 2 not running") {
 		t.Fatalf("again: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -370,7 +370,7 @@ func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...stri
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	pushed(t, filepath.Join(agents, "builder"))
+	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -410,10 +410,10 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 	if out, err := byHand.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "would start      builder") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "would start      builder-1") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := ss()
@@ -430,19 +430,19 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 	if r := run("fleet", "start", "-n"); r.Code != 0 {
 		t.Errorf("in step: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "attach", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "superset workspaces open 00000000-0000-4000-8000-000000000002 --local") {
+	if r := run("agent", "attach", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "superset workspaces open 00000000-0000-4000-8000-000000000002 --local") {
 		t.Errorf("open: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	wip := filepath.Join(agents, "builder", "wip.txt")
+	wip := filepath.Join(agents, "builder-1", "wip.txt")
 	_ = os.WriteFile(wip, []byte("x"), 0o600)
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || strings.Contains(ss(), "terminals close") || strings.Contains(ss(), "panes close") || strings.Contains(ss(), "archive") {
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || strings.Contains(ss(), "terminals close") || strings.Contains(ss(), "panes close") || strings.Contains(ss(), "archive") {
 		t.Fatalf("a dirty stop: exit %d:\n%s\n%s", r.Code, r.Out(), ss())
 	}
 	_ = os.Remove(wip)
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
 		t.Fatalf("a clean stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	c = ss()
@@ -471,22 +471,22 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 		return clitest.RunIn(t, dir, nopane, args...)
 	}
 	// up releases it, into a new workspace: the old one is archived.
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") ||
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") ||
 		strings.Count(ss(), "workspaces create") != 3 { // the hand-made one, the first, the new one
 		t.Errorf("up again: exit %d:\n%s\n%s", r.Code, r.Out(), ss())
 	}
 	shown(t, env, "fleet start")
-	if r := run("agent", "pause", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "pause", "builder-1", "--apply"); r.Code != 0 {
 		t.Fatalf("park: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
 		t.Fatalf("start after park: exit %d:\n%s", r.Code, r.Out())
 	}
 	shown(t, env, "park, then start")
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("a clean stop, no pane: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up after the stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	shown(t, env, "stop, then up")
@@ -511,14 +511,14 @@ func TestASessionLayoutFleetStartsAndStops(t *testing.T) {
 	if err := os.WriteFile(roster, append(b, "\n[superset]\nworkspaces = \"session\"\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := ss()
 	for _, want := range []string{
 		"workspaces create --local --session --name tidy-builder --json",
 		"workspaces update 00000000-0000-4000-8000-000000000001 --local --tag skein:tidy --json",
-		"terminals create --local --workspace 00000000-0000-4000-8000-000000000001 --cwd " + filepath.Join(agents, "builder"),
+		"terminals create --local --workspace 00000000-0000-4000-8000-000000000001 --cwd " + filepath.Join(agents, "builder-1"),
 	} {
 		if !strings.Contains(c, want) {
 			t.Errorf("no %q in:\n%s", want, c)
@@ -531,7 +531,7 @@ func TestASessionLayoutFleetStartsAndStops(t *testing.T) {
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	if r := run("agent", "stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
 		t.Fatalf("a clean stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	if !strings.Contains(ss(), "workspaces archive 00000000-0000-4000-8000-000000000001 --local --json") {

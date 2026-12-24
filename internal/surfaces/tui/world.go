@@ -49,6 +49,8 @@ type World struct {
 	// when it was read, which each need's age is counted to.
 	Needs []Need
 	At    time.Time
+	// Computer is what Fleets says of the machine in one row.
+	Computer Computer
 }
 
 // unreadWords is why the fleets could not be read and what to do about it: the
@@ -121,10 +123,17 @@ type Fleet struct {
 	// many times what starts them ended before skein stopped.
 	Keeps       Keeps
 	Ends        int
+	StoppedAt   time.Time // when that was, zero where it was not said
+	DownNames   []string  // the Down agents, in the roster's order
+	DownAt      time.Time // when the one Down agent ended, zero where that was not read, or more are down
 	Waits       []LeadOff // of Queued, those behind a lead only a person starts
 	Unread      int       // whose state was not read, never folded into off (R5)
 	Read        bool
 	Why, Detail string
+	Log         bool // it keeps a run log
+	// Members is every agent it declares, from the reading its counts are of, so
+	// that the tree and the counts say the same; nil where that reading had none.
+	Members []Member
 	// Runs is each of the Running agents, in the roster's order.
 	Runs []AtWork
 	// Warnings is the settings warnings the fleet's files carry, each named
@@ -132,6 +141,7 @@ type Fleet struct {
 	// not be read: unread, never none (R5).
 	Warnings []string
 	WarnWhy  string
+	Settings SettingsRead // those files as read, each warning whole
 }
 
 // A LeadOff is a lead a person put away, how, and how many queued agents wait
@@ -188,27 +198,19 @@ func (w World) engineWord() string {
 // fleetsTab is the first tab's name, and the Fleets screen's title.
 const fleetsTab = "Fleets"
 
-// tabs is the tab bar for the tab on: Fleets, then each fleet that is this
-// folder's, the one on, or has something running or needing a person, with
-// its count of what needs one, then the first quiet of the others; the rest
-// fold to more.
-func (w World) tabs(on string, quiet int) ([]widgets.Tab, int) {
-	out := []widgets.Tab{{Name: fleetsTab, On: on == fleetsTab}}
-	more := 0
-	var rest []widgets.Tab
+// tabs is the tab bar for the tab on: Fleets, then this folder's fleet, the
+// one on and each that runs an agent or needs a person, with its count of what
+// does, in the order Fleets lists them, and how many fleets are left out.
+func (w World) tabs(on string) (tabs []widgets.Tab, more int) {
+	tabs = []widgets.Tab{{Name: fleetsTab, On: on == fleetsTab}}
 	for _, f := range w.Fleets {
-		t := widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on}
-		switch {
-		case f.Here || f.Running > 0 || f.NeedsYou > 0:
-			out = append(out, t)
-		case quiet > 0 || t.On:
-			rest = append(rest, t)
-			quiet--
-		default:
+		if f.Here || f.Name == on || f.NeedsYou > 0 || f.Running > 0 {
+			tabs = append(tabs, widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on})
+		} else {
 			more++
 		}
 	}
-	return append(out, rest...), more
+	return tabs, more
 }
 
 // fleetLine is f as the Fleets screen's row: its name in a column of width
@@ -223,11 +225,18 @@ func (w World) fleetLine(f Fleet, width int) string {
 	if f.Agents > 0 || f.Why == "" {
 		line += padTo(agents, 10) + "   "
 	}
-	line += w.running(f)
+	line += w.glance(f)
 	if f.Here {
 		line += "   ← this folder"
 	}
 	return line
+}
+
+// glance is what runs in f for a list of fleets, which leaves out what waits and
+// what is off: its own screen says those.
+func (w World) glance(f Fleet) string {
+	f.Queued, f.Off = 0, 0
+	return w.running(f)
 }
 
 // find is the fleet named name.

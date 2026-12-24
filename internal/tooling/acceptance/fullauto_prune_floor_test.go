@@ -26,7 +26,7 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(readFile(roster)+"\n[sweep]\nevery = \"10s\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -43,14 +43,14 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(strings.Replace(body, enginetest.DiskOff, `disk.available = "999T"`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	old := filepath.Join(state, "tidy", "agents", "builder", "scratch", "test.log")
+	old := filepath.Join(state, "tidy", "agents", "builder-1", "scratch", "test.log")
 	writeFile(t, old, strings.Repeat("x", 4096))
 	at := time.Now().Add(-10 * 24 * time.Hour)
 	if err := os.Chtimes(old, at, at); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "disk below floor") {
-		t.Fatalf("plan on a disk under a floor of 999T: exit %d, want builder queued on the floor:\n%s", r.Code, r.Out())
+		t.Fatalf("plan on a disk under a floor of 999T: exit %d, want builder-1 queued on the floor:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
 	for end := time.Now().Add(45 * time.Second); ; {
@@ -58,7 +58,7 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 			break
 		}
 		if time.Now().After(end) {
-			t.Fatalf("the round that queued builder on the disk floor: %s is still there 45 s on; skein prune plans:\n%s", old, run("prune", "--dry-run").Out())
+			t.Fatalf("the round that queued builder-1 on the disk floor: %s is still there 45 s on; skein prune plans:\n%s", old, run("prune", "--dry-run").Out())
 		}
 		select {
 		case <-t.Context().Done():

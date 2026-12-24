@@ -23,7 +23,7 @@ func fullAutoStore(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -32,7 +32,7 @@ func fullAutoStore(t *testing.T) {
 	ctx := t.Context()
 	put := func(at time.Time) {
 		t.Helper()
-		e := event.Event{TS: at, Project: "tidy", Agent: "builder", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
+		e := event.Event{TS: at, Project: "tidy", Agent: "builder-1", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 		e.ID = event.NewID(at)
 		if err := client.PutEvent(ctx, e, nil); err != nil {
 			t.Fatal(err)

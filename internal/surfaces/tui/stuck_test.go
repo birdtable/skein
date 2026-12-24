@@ -24,10 +24,21 @@ func stuckAcme(ends int) World {
 	return w
 }
 
-// Where skein has stopped starting a fleet's queued agents, its overview says
-// so first, with how many times it ended, and the row that starts the fleet is
-// selected, with the exact command and that it touches every fleet. ↵ runs
-// that once, and the panel says how it ended. The row touches this fleet alone.
+// stoppedAcme is stuckAcme with none of acme's agents left running.
+func stoppedAcme(ends int) World {
+	w := stuckAcme(ends)
+	for i := range w.Fleets {
+		if w.Fleets[i].Name == "acme" {
+			w.Fleets[i].Running, w.Fleets[i].Off = 0, 25
+		}
+	}
+	return w
+}
+
+// Where skein has stopped starting a fleet's queued agents and none runs, its
+// overview says so first, with how many times it ended, and the row that starts
+// the fleet is selected. ↵ runs that once, and the panel says how it ended. The
+// row touches this fleet alone.
 //
 // What it costs when this fails: agents stay queued for good while the app
 // says they start by themselves, or ↵ restarts the Engine under every fleet
@@ -35,7 +46,7 @@ func stuckAcme(ends int) World {
 func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	t.Parallel()
 	h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up again"}, {Says: "no answer in 10 s"}}}
-	w := stuckAcme(5)
+	w := stoppedAcme(5)
 	first := fourFleets() // the app opens before the counts are read
 	first.Counted = false
 	first.Fleets = slices.Clone(first.Fleets)
@@ -60,13 +71,10 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
 	uitest.Golden(t, "stuck-80", f)
-	for _, want := range []string{"Queued agents won't start by themselves: skein stopped trying", "loop failed 5 times.", "▌› Start acme", "$ skein fleet start", "↵  start"} {
+	for _, want := range []string{"Queued agents won't start by themselves: acme's queue stopped", "ended 5 times.", "▌› Start acme", "$ skein fleet start", "↵  start"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the overview lacks %q:\n%s", want, f)
 		}
-	}
-	if strings.Contains(f, "start by themselves, nothing for you to do") {
-		t.Errorf("the queued agents are also said to start by themselves:\n%s", f)
 	}
 	run := pressed(m)
 	if run == nil || pressed(m) != nil {
@@ -108,7 +116,7 @@ func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 		return uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
 	}
 	same := func(*World) {}
-	if f := draw(func(*Fleet) {}, same); !strings.Contains(f, "loop failed once.") {
+	if f := draw(func(*Fleet) {}, same); !strings.Contains(f, "ended once.") {
 		t.Errorf("one end is not said as once:\n%s", f)
 	}
 	for name, c := range map[string]struct {
@@ -116,7 +124,7 @@ func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 		look   func(*World)
 		want   string
 	}{
-		"kept":        {func(f *Fleet) { f.Keeps = KeepsYes }, same, "start by themselves, nothing for you to do"},
+		"kept":        {func(f *Fleet) { f.Keeps = KeepsYes }, same, "Not running 3 …   3 queued"},
 		"unread":      {func(f *Fleet) { f.Keeps = KeepsUnread }, same, "by itself is unread"},
 		"Engine down": {func(*Fleet) {}, func(w *World) { w.Engine = EngineDown }, "Start the Engine"},
 	} {
@@ -142,9 +150,9 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		want       string
 	}{
 		{"never handed over", "fleet start", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
-		{"nothing runs", "fleet start", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
-		{"nothing runs, from elsewhere", "fleet start --fleet acme", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
-		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "3 queued   start by themselves"},
+		{"nothing runs", "fleet start", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "None of acme's 28 agents is running."},
+		{"nothing runs, from elsewhere", "fleet start --fleet acme", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "None of acme's 28 agents is running."},
+		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "Not running 3 …   3 queued"},
 		{"one unread", "", func(f *Fleet) { f.Running, f.Unread = 0, 1 }, "Start one agent …"},
 	} {
 		h := &recordingHand{dids: []Did{{OK: true, Says: "started 3"}}}
@@ -154,7 +162,7 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
 		m.openFleet("acme")
 		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
-		if strings.Contains(f, "won't start by themselves: skein was never") || strings.Contains(f, "is running.") {
+		if strings.Contains(f, "won't start by themselves: skein was never") || strings.Contains(f, "acme is running.") {
 			t.Errorf("%s: the overview says more than its rows do:\n%s", c.name, f)
 		}
 		if !strings.Contains(f, c.want) || strings.Contains(f, "▌› Start acme") != (c.line != "") {
@@ -163,8 +171,8 @@ func TestTheOverviewStartsAWholeFleet(t *testing.T) {
 		if c.line == "" {
 			continue
 		}
-		if !strings.Contains(f, "$ skein "+c.line) {
-			t.Errorf("%s: the row does not show %q:\n%s", c.name, c.line, f)
+		if typed := "$ skein " + strings.Replace(c.line, "--fleet ", "", 1); !strings.Contains(f, typed) {
+			t.Errorf("%s: the key bar does not show %q:\n%s", c.name, typed, f)
 		}
 		m.Update(answered(pressed(m)))
 		if !slices.Equal(h.ran, []string{c.line}) {

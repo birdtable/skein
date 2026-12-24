@@ -18,16 +18,18 @@ import (
 // action, taken or not, is told for --json then too (toldActions), in order.
 type landing struct {
 	spec.EngineDoor
-	id   string
-	said int
+	id    string
+	said  int
+	lines *startLines // a fleet start's own lines, nil for any other command
 }
 
-// sayingLanded is d, saying its Commands' actions as they land: nil where d is.
-func sayingLanded(d spec.EngineDoor) spec.EngineDoor {
+// sayingLanded is d, saying its Commands' actions as they land, a fleet
+// start's by lines: nil where d is.
+func sayingLanded(d spec.EngineDoor, lines *startLines) spec.EngineDoor {
 	if d == nil {
 		return nil
 	}
-	return &landing{EngineDoor: d}
+	return &landing{EngineDoor: d, lines: lines}
 }
 
 // Applied is the door's Applied, each new action that took said.
@@ -42,12 +44,17 @@ func (l *landing) Applied(ctx context.Context, id string, wait time.Duration) (s
 	for ; l.said < len(a.Actions); l.said++ {
 		x := a.Actions[l.said]
 		toldActions([]spec.EngineAction{x})
+		if l.lines != nil && l.lines.landed(x) {
+			continue
+		}
 		if saidAsLanded(x) {
 			con.Info("%s", con.Note(actionLine(x)))
 		}
 	}
 	if done {
-		a.Actions = slices.DeleteFunc(slices.Clone(a.Actions), saidAsLanded)
+		a.Actions = slices.DeleteFunc(slices.Clone(a.Actions), func(x spec.EngineAction) bool {
+			return saidAsLanded(x) || l.lines != nil && l.lines.says(x)
+		})
 	}
 	return a, done, err
 }

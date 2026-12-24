@@ -36,7 +36,7 @@ func TestEachAgentsLineIsSaidAsItLands(t *testing.T) { //nolint:paralleltest // 
 	e2e := spec.EngineAction{Action: "queued e2e", Outcome: spec.EngineActionRefused}
 	ends := spec.EngineAction{Action: closingMark + "done", Outcome: spec.EngineActionDone}
 	g := &growing{answers: []spec.EngineApplied{{}, {Actions: []spec.EngineAction{hub}}, {Actions: []spec.EngineAction{hub, lead, e2e, ends}}}}
-	d := sayingLanded(g)
+	d := sayingLanded(g, nil)
 	var lines []string
 	var last spec.EngineApplied
 	for done := false; !done; {
@@ -57,7 +57,7 @@ func TestEachAgentsLineIsSaidAsItLands(t *testing.T) { //nolint:paralleltest // 
 	if len(last.Actions) != 2 || last.Actions[0] != e2e || last.Actions[1] != ends {
 		t.Errorf("left for the closing words: %+v, want the queue and the closing words", last.Actions)
 	}
-	if sayingLanded(nil) != nil {
+	if sayingLanded(nil, nil) != nil {
 		t.Error("no door wrapped is a door")
 	}
 }
@@ -89,7 +89,7 @@ func TestALandedAgentKeepsItsLastResult(t *testing.T) { //nolint:paralleltest //
 	t.Cleanup(func() { ui.SwapOutcomes(was) })
 	queued := spec.EngineAction{Action: "queued hub", Agent: "hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}
 	started := spec.EngineAction{Action: "started hub", Agent: "hub", Outcome: spec.EngineActionDone}
-	d := sayingLanded(&growing{answers: []spec.EngineApplied{{Actions: []spec.EngineAction{queued}}, {Actions: []spec.EngineAction{queued, started}}}})
+	d := sayingLanded(&growing{answers: []spec.EngineApplied{{Actions: []spec.EngineAction{queued}}, {Actions: []spec.EngineAction{queued, started}}}}, nil)
 	capture(t, func() int {
 		for done := false; !done; {
 			var a spec.EngineApplied

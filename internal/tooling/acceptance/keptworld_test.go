@@ -148,7 +148,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 	}
 	agents := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents")
 	for i := range 31 {
-		name := "builder"
+		name := "builder-1"
 		if i > 0 {
 			name = fmt.Sprintf("agent%02d", i)
 		}
@@ -160,7 +160,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 			t.Fatal(err)
 		}
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}

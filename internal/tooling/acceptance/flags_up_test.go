@@ -57,7 +57,7 @@ func TestADryUpAsJSONPrintsThePlan(t *testing.T) {
 		t.Errorf("up: exit %d, want 0 and the dry run's words:\n%s", p.Code, p.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
-		t.Errorf("%d sessions started by a dry run, and the builder's was the only one:\n%s", n, calls(t, env))
+		t.Errorf("%d sessions started by a dry run, and the builder-1's was the only one:\n%s", n, calls(t, env))
 	}
 }
 
@@ -77,6 +77,6 @@ func TestABlindUpExitsSixtyNineWithAndWithoutJSON(t *testing.T) {
 		}
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
-		t.Errorf("%d sessions started, and the builder's was the only one:\n%s", n, calls(t, env))
+		t.Errorf("%d sessions started, and the builder-1's was the only one:\n%s", n, calls(t, env))
 	}
 }

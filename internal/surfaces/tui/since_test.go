@@ -27,9 +27,9 @@ func sinceModel(s Since) (*Model, *[]time.Time) {
 	return m, &marks
 }
 
-// An overview says what failed, what was refused and who exited since the
-// person last looked, and nothing where nothing did or nobody had looked; a
-// reading that failed is said.
+// An overview counts what failed, what was refused and who exited since the
+// person last looked, in one line, and nothing where nothing did or nobody had
+// looked; the run log says each with its reason. A reading that failed is said.
 //
 // What it costs when this fails: a start that failed overnight goes unseen,
 // or an unread ledger reads as a quiet night.
@@ -41,18 +41,24 @@ func TestTheOverviewSaysWhatHappenedSinceYouLastLooked(t *testing.T) {
 	}
 	looked := time.Date(2026, 12, 15, 19, 42, 0, 0, time.Local)
 	s := Since{Fleet: "acme", Looked: looked, Read: looked.Add(time.Hour), Exited: []string{"tester"},
-		Failed: []Happened{{Agent: "web-lead", Reason: "its folder could not be made"}}, Refused: []Happened{{Agent: "scribe", Reason: "unsaved work"}}}
+		Failed: []Happened{{Agent: "web-lead", Reason: "its folder could not be made", Start: true}}, Refused: []Happened{{Agent: "scribe", Reason: "unsaved work"}}}
 	f := draw(s)
 	uitest.Golden(t, "since-80", f)
-	for _, want := range []string{"Since you last looked, 19:42: 1 failed · 1 refused · tester exited", "web-lead: its folder could not be made", "scribe: unsaved work"} {
-		if !strings.Contains(f, want) {
-			t.Errorf("the overview lacks %q:\n%s", want, f)
-		}
+	has(t, inLine(f), "Since 19:42: 1 start failed, 1 action refused, 1 agent exited · see the run log")
+	m, _ := sinceModel(s)
+	uitest.Run(uitest.ModelScreen(m), 80, 24)
+	m.openRunLog()
+	m.seeRunLog(runLogMsg{fleet: "acme", read: true, lines: []string{"NOW (web-lead): at work"}})
+	has(t, m.View(), "NOW (web-lead): at work", "Since 19:42", "web-lead: its folder could not be made", "scribe: unsaved work", "tester exited")
+	other := s
+	other.Failed = []Happened{{Agent: "hub", Reason: "telling its lead"}, s.Failed[0], {Agent: "hub", Reason: "its hooks"}}
+	if got := other.line(); !strings.HasPrefix(got, "Since 19:42: 1 start failed, 2 other actions failed, ") {
+		t.Errorf("failures that are no start read as %q", got)
 	}
 	first := s
 	first.Looked = time.Time{}
 	for name, quiet := range map[string]Since{"nothing happened": {Fleet: "acme", Looked: looked, Read: looked}, "the first look": first} {
-		if f := draw(quiet); strings.Contains(f, "last looked") {
+		if f := draw(quiet); strings.Contains(f, "Since ") {
 			t.Errorf("with %s the overview says something did:\n%s", name, f)
 		}
 	}
@@ -64,7 +70,7 @@ func TestTheOverviewSaysWhatHappenedSinceYouLastLooked(t *testing.T) {
 	if !strings.Contains(f, "isn't kept: skein isn't looking after this fleet. Run skein fleet start.") || strings.Contains(f, "not owned") {
 		t.Errorf("a fleet the Engine does not own, its folder unknown, is not said in plain words:\n%s", f)
 	}
-	m, _ := sinceModel(notOwned)
+	m, _ = sinceModel(notOwned)
 	uitest.Run(uitest.ModelScreen(m), 80, 24) // a model has no width to wrap at until it is drawn
 	var line []string
 	for _, r := range m.sinceRows(Fleet{Name: "acme", Dir: "~/acme"}) {

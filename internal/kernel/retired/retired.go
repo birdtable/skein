@@ -2,8 +2,8 @@
 // flags, environment variables and skein.toml keys, each beside what
 // replaces it.
 //
-// The refusals, the help's "Renamed in 0.6" block and `skein fleet check`
-// read this table and word nothing themselves, so the three never disagree.
+// The refusals and `skein fleet check` read this table and word nothing
+// themselves, so the two never disagree.
 // A name leaves internal/kernel/names only with its row here, which
 // TestEveryNameNamesLeftIsHere holds.
 //

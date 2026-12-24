@@ -27,8 +27,8 @@ func downAcme(t *testing.T, h *recordingHand) *Model {
 }
 
 // With the Engine down the overview's first row starts it, selected, above
-// what needs you: it says what is stopped and the exact command, ↵ runs that
-// once, and the panel says how it ended.
+// what needs you and under what its being down stops, ↵ runs the command the
+// key bar has, once, and the panel says how it ended.
 //
 // What it costs when this fails: every tool call of a running fleet is
 // refused, and the one thing to do about it is not on the screen.
@@ -58,10 +58,10 @@ func TestTheOverviewStartsAnEngineThatIsDown(t *testing.T) {
 	if !slices.Equal(h.ran, []string{"engine start"}) {
 		t.Errorf("↵ ran %q", h.ran)
 	}
-	if f = m.View(); !strings.Contains(f, "Engine up in 0.0 s. 3 fleets resumed.") || strings.Contains(f, "The Engine is down") {
+	if f = m.View(); !strings.Contains(f, "✓ Engine up in 0.0 s.") || strings.Contains(f, "The Engine is down") {
 		t.Errorf("before the next reading the overview says both:\n%s", f)
 	}
-	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "Engine up in 0.0 s. 3 fleets resumed.") || strings.Contains(f, "Start the Engine") || !strings.Contains(f, "▌› hub") {
+	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "✓ Engine up in 0.0 s.") || strings.Contains(f, "Start the Engine") || !strings.Contains(f, "▌› hub") {
 		t.Errorf("the Engine up again is not said, or its row stays:\n%s", f)
 	}
 }
@@ -109,8 +109,8 @@ func TestAnEngineAtRestIsNoFault(t *testing.T) {
 	m := New(widgets.Look{Plain: true}).OpenHere().Showing(w)
 	f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
 	fleets := uitest.Run(uitest.ModelScreen(m), 80, 24, "esc").Frame
-	if strings.Contains(f+fleets, "Engine") {
-		t.Errorf("an Engine at rest is spoken of:\n%s\n%s", f, fleets)
+	if strings.Contains(f, "Engine") || strings.Count(fleets, "Engine") != 1 || !strings.Contains(fleets, "Engine at rest") {
+		t.Errorf("an Engine at rest is told as a fault:\n%s\n%s", f, fleets)
 	}
 	m.openFleet("acme")
 	w.Fleets[2].Unread = 1

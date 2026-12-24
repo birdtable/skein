@@ -375,9 +375,17 @@ type phaseEntry struct {
 }
 
 type gitEntry struct {
-	at  time.Time
-	st  spec.Worktree
-	err error
+	at   time.Time
+	down bool // its agent was down when it was read
+	st   spec.Worktree
+	err  error
+}
+
+// answers is whether e, read less than ttl before now, answers for an agent
+// that is down or not. One read while it ran does not once it is down: the
+// agent may have committed since.
+func (e gitEntry) answers(now time.Time, down bool, ttl time.Duration) bool {
+	return e.down == down && now.Sub(e.at) < ttl
 }
 
 // New is a reader over cfg.
@@ -409,28 +417,28 @@ func (r *Reader) table() (spec.ProcTable, error) {
 const quickGit = 3 * time.Second
 
 // worktree is dir's status, read again when the one kept is older than
-// ttl. A request that asks while it is read waits for that read and never
-// starts its own.
-func (r *Reader) worktree(ctx context.Context, dir string, ttl time.Duration) (spec.Worktree, error) {
+// ttl, or was read before its agent went down or came up. A request that asks
+// while it is read waits for that read and never starts its own.
+func (r *Reader) worktree(ctx context.Context, dir string, down bool, ttl time.Duration) (spec.Worktree, error) {
 	r.mu.Lock()
 	e, ok := r.git.get(dir)
 	now := r.cfg.Now()
 	r.mu.Unlock()
-	if ok && now.Sub(e.at) < ttl {
+	if ok && e.answers(now, down, ttl) {
 		return e.st, e.err
 	}
-	ch := r.gitOne.DoChan(dir, func() (any, error) {
+	ch := r.gitOne.DoChan(fmt.Sprintf("%s down=%t", dir, down), func() (any, error) {
 		// a read that ended between the look above and this one answers
 		r.mu.Lock()
 		kept, ok := r.git.get(dir)
 		r.mu.Unlock()
-		if ok && r.cfg.Now().Sub(kept.at) < ttl {
+		if ok && kept.answers(r.cfg.Now(), down, ttl) {
 			return kept, nil
 		}
 		quick, cancel := context.WithTimeout(context.WithoutCancel(ctx), quickGit)
 		st, err := r.cfg.Git(quick, dir)
 		cancel()
-		e := gitEntry{at: now, st: st, err: err}
+		e := gitEntry{at: now, down: down, st: st, err: err}
 		r.mu.Lock()
 		r.git.put(dir, e)
 		r.mu.Unlock()

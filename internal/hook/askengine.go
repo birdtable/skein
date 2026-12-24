@@ -328,8 +328,8 @@ const (
 	keyEntry    = spec.KeyEntry
 )
 
-// unanswered is the hook with no answer: a tool call is refused with why
-// and a last line of code and its retry,
+// unanswered is the hook with no answer: a tool call is refused with why,
+// after its opening, and a last line of code and its retry,
 // and any other event passes, a stop among them, so no one is kept from
 // typing to their agent or the agent from ending its turn. A refused tool
 // call keeps one unsent guard.decision line, the guard "engine", the deny,
@@ -340,7 +340,17 @@ func unanswered(event, guard string, code reasons.Token, why string, payload []b
 		return 0
 	}
 	refused(guard, code, why, payload, d)
-	return refuse(d, why+"\n"+words.ReasonLineOf(code))
+	return refuse(d, opening(code)+why+"\n"+words.ReasonLineOf(code))
+}
+
+// opening is what a refusal for code begins with: for an Engine that is down,
+// who refused and why in a token, since a session reads it beside its tool's
+// own errors, and nothing for any other.
+func opening(code reasons.Token) string {
+	if code == reasons.CauseEngineDown || code == reasons.CauseEngineRested {
+		return fmt.Sprintf("skein-hook: refused (%s). ", code)
+	}
+	return ""
 }
 
 // refused keeps the line a tool call refused with code leaves: through the

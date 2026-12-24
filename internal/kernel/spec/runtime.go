@@ -393,3 +393,7 @@ func RemoteName(project, agent string) string { return project + " · " + agent 
 // the standard library's (A-18), lowercase 8-4-4-4-12 as before. Its error
 // is always nil; the callers' signature is kept.
 func NewSessionID() (string, error) { return uuid.NewV4().String(), nil }
+
+// ErrNotInstalled is a runtime whose program is not on this computer, in the
+// words that follow its name: every other failed Detect is unread.
+var ErrNotInstalled = errors.New("not installed, or not on PATH")

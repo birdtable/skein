@@ -316,7 +316,7 @@ func errorPage(w io.Writer, err error) int {
 
 // exitLine is help's last line: skein's table of endings, code by code, as
 // docs/exit-codes.md has it in full.
-func exitLine() string { return "Exit codes, docs/exit-codes.md:\n" + ending.Summary() }
+func exitLine() string { return "Exits: " + ending.Summary() }
 
 // The groups help lists: what a person comes for, then the rest.
 const (
@@ -327,22 +327,9 @@ const (
 
 func newRoot(version, commit string) *cobra.Command {
 	root := &cobra.Command{
-		Use:   names.Tool,
-		Short: "Agents that fly in formation: a fleet's AI coding agents declared in a roster, started from it and kept to it",
-		Long: names.Expand(`A fleet writes its agents down once, in skein.toml: each one's name, role,
-team, repo, model and first prompt. skein compares that roster with what runs
-and closes the gap through a launcher: tmux, Superset or Orca. Status is read
-from Claude Code's own session records, whichever launcher started a session.
-
-A command does what it says when you type it, and with --dry-run it says what
-it would do and changes nothing. At a terminal skein on its own opens the app.
-
-  skein {init}            a starter skein.toml for one builder
-  skein {check}           check the roster is one clean tree
-  skein {status}                 every agent and its state
-  skein {up}           start what is missing or crashed
-
-`) + verbsMark + "\n\n" + renamedBlock() + "\n\n" + exitLine(),
+		Use:           names.Tool,
+		Short:         "Agents that fly in formation: a fleet's AI coding agents declared in a roster, started from it and kept to it",
+		Long:          "Bare skein opens the app.\n\n" + verbsMark + "\n\n" + actsBlock() + "\n\n" + exitLine() + "\n\n" + renamedBlock(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          unknownCommand,
@@ -366,7 +353,7 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 		if rosterFile == rosterAsk.File || rosterFile == cmd.RosterHere(d, rosterAsk.File) || c.Flags().Changed(flagFleet) {
 			here = rosterFile
 		}
-		return exitErr(cmd.App(here))
+		return exitErr(cmd.App(here, commandList(c.Root())))
 	}
 	// Before any command reads or writes: the hook is the runtime's, and
 	// answers root itself (cmd.Hook).
@@ -617,7 +604,19 @@ func answerFirst(c *cobra.Command, d paths.Dirs) {
 	if rosterAsk.Spare || hiddenAt(c) || forProgram(c) || ui.Run.Quiet {
 		return
 	}
-	countRows += cmd.AnswerFirst(c.Context(), d, rosterAsk, rosterFile)
+	countRows += cmd.AnswerFirst(c.Context(), d, firstLineOf(c, rosterAsk), rosterFile)
+}
+
+// firstLineOf is ask with what c's first line needs: the agent a start names,
+// and that a fleet start, which is no preview, counts its fleet itself.
+func firstLineOf(c *cobra.Command, ask cmd.RosterAsk) cmd.RosterAsk {
+	switch pathOf(c) {
+	case names.Start:
+		ask.Starts = c.Flags().Arg(0)
+	case names.Up:
+		ask.Counts = !is(c, flagDryRun)
+	}
+	return ask
 }
 
 // forProgram is a run whose output a program reads: --json or --format, and the

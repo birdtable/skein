@@ -1,0 +1,4 @@
+body: |-
+  - Changed: in the app, a fleet at work is one list: who needs you first, with why, then each agent that runs, which Enter opens, and one row for those that don't run. What happened since you last looked is one line, and the run log's screen gives each failure and its reason.
+  - Changed: where skein stopped starting a fleet's queued agents, its overview says when, and opens the Engine's page, which says why.
+time: 2026-12-23T23:00:00Z

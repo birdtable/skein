@@ -95,6 +95,7 @@ If you're looking for something, start here.
     report/      the morning report, from what the rest read
     tooling/     what only tests use, outside the architecture design's layers:
       screens/     the README's pictures, drawn from what the tests print
+      pageframe/   the agreed design page, a file a frame, and what holds each screen's golden to it
       repo/        tests over the repository itself: R7's guard (hatch names over r7names'
                    list, and .gitleaks.toml's rules), the changelog, the workflows and the release;
                    the layers are depguard's rows in .golangci.yml

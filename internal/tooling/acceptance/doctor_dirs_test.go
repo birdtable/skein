@@ -29,7 +29,7 @@ func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 	if r, err := filepath.EvalSymlinks(roster); err == nil {
 		roster = r // as the registry holds it, its links followed (registry.Register): a Mac's /tmp reads as /private/tmp
 	}
-	for _, agent := range []string{"builder", "old-one"} {
+	for _, agent := range []string{"builder-1", "old-one"} {
 		if err := os.MkdirAll(filepath.Join(stateOf(env), "tidy", "agents", agent), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -51,9 +51,9 @@ func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 			held[f.Project+"/"+f.Agent] += " orphan: " + f.Why
 		}
 	}
-	builder, old := held["tidy/builder"], held["tidy/old-one"]
+	builder, old := held["tidy/builder-1"], held["tidy/old-one"]
 	if held["tidy/"] == "" || builder != roster || !strings.HasSuffix(old, " orphan: the roster at "+roster+" names no agent old-one") {
-		t.Errorf("the folders' owners: project %q, builder %q, old-one %q, in %+v", held["tidy/"], builder, old, report.Dirs)
+		t.Errorf("the folders' owners: project %q, builder-1 %q, old-one %q, in %+v", held["tidy/"], builder, old, report.Dirs)
 	}
 	human := run("doctor")
 	if out := human.Out(); !strings.Contains(out, "owned by "+roster) || !strings.Contains(out, "folder no roster owns: ") || !strings.Contains(out, "names no agent old-one") {

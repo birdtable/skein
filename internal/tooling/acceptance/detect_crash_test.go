@@ -38,17 +38,17 @@ launcher = "tmux"
 cap = 2
 
 [agents]
-builder = { kind = "builder", repo = "me/tidy", start = "on-demand" }
+builder-1 = { kind = "builder", repo = "me/tidy", start = "on-demand" }
 
 [sweep]
 restart = false
 `)
-	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
+	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
 	pushed(t, wt)
 	if r := run("fleet", "init", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 
@@ -65,11 +65,11 @@ restart = false
 	defer cancel()
 	if err := book.Add(ctx, state, ledger.Line{
 		Schema: ledger.Schema, At: time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC),
-		Project: "tidy", Agent: "builder", Action: ledger.Started, Reason: "declared, not running",
+		Project: "tidy", Agent: "builder-1", Action: ledger.Started, Reason: "declared, not running",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	downByItself(t, env, "builder", wt)
+	downByItself(t, env, "builder-1", wt)
 	dry := run("fleet", "start", "-n")
 	up := run("fleet", "start", "--apply")
 
@@ -77,7 +77,7 @@ restart = false
 	// says who did, and why
 	l, all := crashRestart(t, book, state)
 	if l.Agent == "" {
-		t.Fatalf("nothing started the builder again as crashed:\n%s\nplan: exit %d:\n%s\nup --apply: exit %d:\n%s", all, dry.Code, dry.Out(), up.Code, up.Out())
+		t.Fatalf("nothing started the builder-1 again as crashed:\n%s\nplan: exit %d:\n%s\nup --apply: exit %d:\n%s", all, dry.Code, dry.Out(), up.Code, up.Out())
 	}
 	if l.By == plan.BySkein {
 		return
@@ -85,7 +85,7 @@ restart = false
 	if !strings.Contains(dry.Out(), crashNotExit) {
 		t.Errorf("plan: exit %d:\n%s", dry.Code, dry.Out())
 	}
-	if up.Code != 0 || !strings.Contains(up.Out(), crashNotExit) {
+	if up.Code != 0 || !strings.Contains(up.Out(), "1 started") {
 		t.Errorf("up --apply: exit %d:\n%s", up.Code, up.Out())
 	}
 }
@@ -105,7 +105,7 @@ func crashRestart(t *testing.T, book *ledger.Engine, state paths.Dirs) (l ledger
 		}
 		var said strings.Builder
 		for _, l := range lines {
-			if l.Agent == "builder" && (l.Action == ledger.Started || l.Action == ledger.Resumed) && strings.Contains(l.Reason, crashNotExit) {
+			if l.Agent == "builder-1" && (l.Action == ledger.Started || l.Action == ledger.Resumed) && strings.Contains(l.Reason, crashNotExit) {
 				return l, ""
 			}
 			fmt.Fprintf(&said, "%s %s %s by %s: %s\n", l.At.Format(time.TimeOnly), l.Action, l.Agent, l.By, l.Reason)
@@ -123,8 +123,8 @@ func unreadBootReadsNoCrash(t *testing.T) {
 	t.Helper()
 	w := plan.World{
 		Project:  "tidy",
-		Agents:   []plan.Agent{{Name: "builder", Kind: "builder", OnDemand: true}},
-		Observed: map[string]plan.Observed{"builder": {Dead: true, Session: "s1", RanAt: time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC), EndSeen: spec.No}},
+		Agents:   []plan.Agent{{Name: "builder-1", Kind: "builder", OnDemand: true}},
+		Observed: map[string]plan.Observed{"builder-1": {Dead: true, Session: "s1", RanAt: time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC), EndSeen: spec.No}},
 	}
 	observe.Crash(&w, observe.Crashes{Boot: func() (*time.Time, []string) { return nil, []string{"boot time: not read"} }})
 	p := plan.Make(t.Context(), w, new(guard.Registry), time.Now())

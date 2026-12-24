@@ -7,10 +7,12 @@ package tui
 type pick struct {
 	need, fleet int
 	makes, adds bool
+	at          string // the row of Something else it is, "" for any other
 }
 
 // picks is Fleets' rows that select, in order: the Engine's start while it is
-// down, what needs you, the fleets, then the new fleet and the one to add.
+// down, what needs you, the fleets, the new fleet, the one to add, and what else
+// there is.
 func (m *Model) picks() []pick {
 	out := make([]pick, 0, 1+len(m.world.Needs)+len(m.world.Fleets))
 	if m.engineRow() == 1 {
@@ -23,7 +25,13 @@ func (m *Model) picks() []pick {
 		out = append(out, pick{need: -1, fleet: i})
 	}
 	if m.offersNew() {
-		out = append(out, pick{need: -1, fleet: -1, makes: true}, pick{need: -1, fleet: -1, adds: true})
+		out = append(out, pick{need: -1, fleet: -1, makes: true})
+	}
+	if m.offersAdd() {
+		out = append(out, pick{need: -1, fleet: -1, adds: true})
+	}
+	for _, r := range m.elseRows() {
+		out = append(out, pick{need: -1, fleet: -1, at: r.name})
 	}
 	return out
 }
@@ -31,8 +39,15 @@ func (m *Model) picks() []pick {
 // offersNew is whether Fleets has the rows that make a new fleet and add one: under the
 // fleets it lists, or where it has read that there are none.
 func (m *Model) offersNew() bool {
+	if len(m.world.Fleets) > 0 && m.aboutEngine() {
+		return false // n makes one all the same
+	}
 	return m.maker != nil && m.world.Unread == "" && (len(m.world.Fleets) > 0 || m.world.Counted || m.src == nil)
 }
+
+// offersAdd is whether Fleets has the row that adds a fleet whose skein.toml is
+// there already: where it lists none.
+func (m *Model) offersAdd() bool { return m.offersNew() && len(m.world.Fleets) == 0 }
 
 // onNew is whether that row is selected.
 func (m *Model) onNew() bool {
@@ -57,6 +72,8 @@ func (m *Model) keyOf(p pick) string {
 		return "new"
 	case p.adds:
 		return "add"
+	case p.at != "":
+		return "else " + p.at
 	}
 	return "engine"
 }
@@ -86,41 +103,4 @@ func (m *Model) selected() (Fleet, bool) {
 		return m.world.Fleets[p.fleet], true
 	}
 	return Fleet{}, false
-}
-
-// acts is how many rows of the overview on show select: the Engine's start
-// while it is down, its needs and its actions.
-func (m *Model) acts() int {
-	f, ok := m.world.find(m.fleet)
-	if !ok {
-		return 0
-	}
-	return m.topRow() + len(m.world.needsOf(f.Name)) + len(shownActions(f))
-}
-
-// action is which of the overview's actions is selected, -1 for none.
-func (m *Model) action() int {
-	if at := m.act - m.topRow() - len(m.world.needsOf(m.fleet)); at >= 0 && m.act < m.acts() {
-		return at
-	}
-	return -1
-}
-
-// opens is the screen ↵ opens from the overview's selected row, and whether
-// it opens one: a need has a verb of its own (needVerb).
-func (m *Model) opens() (Screen, bool) {
-	f, ok := m.world.find(m.fleet)
-	at := m.action()
-	if m.screen != ScreenFleet || !ok || at < 0 {
-		return ScreenFleets, false
-	}
-	return shownActions(f)[at].opens, true
-}
-
-// needKey is the need selected on the overview by name, "" for none.
-func (m *Model) needKey() string {
-	if ns, at := m.world.needsOf(m.fleet), m.act-m.topRow(); at >= 0 && at < len(ns) {
-		return ns[at].key()
-	}
-	return ""
 }

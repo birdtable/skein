@@ -36,7 +36,7 @@ func TestThisMacHoldsItsRowsAndNeverReadsUnreadAsZero(t *testing.T) {
 		t.Fatalf("m did not open This computer:\n%s", frame)
 	}
 	at := strings.Index(frame, "╭─ This computer ─")
-	for _, want := range []string{"Engine      running", "Accounts    2", "work in use: 93% of its session used, 10% of its week ", "Disk        unread: no volume was named", "Job slots   build 2 of 2", "│               heavy-test 1", "│               lint 1", "│               tests 0 of 2 free, 1 waiting", "esc  fleets", "$ skein doctor"} {
+	for _, want := range []string{"Engine          running", "Accounts        2", "work in use: 93% of its session used, 10% of its week ", "Disk            unread: no volume was named", "Job slots       build 2 of 2", "│                   heavy-test 1", "│                   lint 1", "│                   tests 0 of 2 free, 1 waiting", "esc  back", "$ skein doctor"} {
 		i := strings.Index(frame, want)
 		if at < 0 || i < at {
 			t.Fatalf("%q is missing or out of order in:\n%s", want, frame)

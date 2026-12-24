@@ -1,0 +1,4 @@
+body: |-
+  - Changed: the app's Fleets screen has `This computer …`, with the Engine, the account in use and the free disk, and `Every command …`, which lists what skein does when it is typed. What needs you gives the reason first and how long it has waited last, and a fleet's row leaves out what waits and what is off, which its own screen says.
+  - Changed: with no fleet yet, Fleets says what a fleet is and offers `New fleet …` and `Add a fleet …`. Once there is one, `Add a fleet` is no longer listed.
+time: 2026-12-23T21:00:00Z

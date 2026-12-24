@@ -120,7 +120,8 @@ func is(c *cobra.Command, name string) bool {
 // keeps the ones a command reads as it runs (ui.Run). A program that asks for
 // --json is asked nothing.
 func checkGlobals(c *cobra.Command, args []string) error {
-	ui.Run.Quiet, ui.Run.NoInput, ui.Run.DryRun = is(c, flagQuiet), is(c, flagNoInput) || is(c, flagJSON), is(c, flagDryRun)
+	ui.Run.Quiet, ui.Run.JSON, ui.Run.DryRun = is(c, flagQuiet), is(c, flagJSON), is(c, flagDryRun)
+	ui.Run.NoInput = is(c, flagNoInput) || ui.Run.JSON
 	if is(c, flagJSON) {
 		if err := refuseJSON(c); err != nil {
 			return err

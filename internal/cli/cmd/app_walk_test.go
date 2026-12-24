@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -41,7 +42,7 @@ func TestTheAppSaysWhyACommandFailed(t *testing.T) {
 		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 			return c.out, c.errs, c.code, nil
 		}}
-		if got := h.Run(t.Context(), []string{"engine", "start", "--apply"}); got != c.want {
+		if got := h.Run(t.Context(), []string{"engine", "start", "--apply"}); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %+v, not %+v", name, got, c.want)
 		}
 	}

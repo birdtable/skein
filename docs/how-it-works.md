@@ -94,7 +94,7 @@ login or `skein engine start`. Command by command:
 | `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine, and a person's `skein fleet start -n` says it would start it, with each agent's start checked once it answers |
 | `skein engine start` | starts it; `--dry-run` shows what it would start |
 | an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage`, `job history`, `data` or `skein data export` says the past is unread and ends not ready (exit 4) |
-| a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
+| a tool call in a session skein started | refused: `skein-hook: refused (engine_down).`, then that skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
 Engine's lock, which it holds for as long as it runs, never from how fast it answers. A tool

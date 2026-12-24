@@ -41,19 +41,11 @@ func (e eventsWaiting) says(now time.Time) string {
 	case e.unread != "":
 		return "unread: " + e.unread
 	case e.n == 0:
-		return "none"
+		return noneWord
 	case e.n == 1:
-		return "1, " + e.age(now) + " old"
+		return "1, from " + clockWords(e.oldest, now)
 	}
-	return commas(e.n) + ", the oldest " + e.age(now)
-}
-
-// age is how long the oldest has waited, never 0 min.
-func (e eventsWaiting) age(now time.Time) string {
-	if d := now.Sub(e.oldest); d >= time.Minute {
-		return agoWords(d)
-	}
-	return "under 1 min"
+	return commas(e.n) + ", oldest from " + clockWords(e.oldest, now)
 }
 
 // catchingUp is what the page says first while events kept as the Engine was
@@ -64,9 +56,9 @@ func (e eventsWaiting) catchingUp(run spec.EngineOwnRun, now time.Time) string {
 	case e.unread != "" || e.n == 0 || run.Gap == nil || !e.oldest.Before(run.Gap.To):
 		return ""
 	case e.n == 1:
-		return "Catching up: 1 event waits, " + e.age(now) + " old. It isn't lost: skein keeps it until it's taken in."
+		return "◐ Catching up: 1 event waiting, from " + clockWords(e.oldest, now) + ". It isn't lost: it was kept in skein's state folder while it was down."
 	}
-	return "Catching up: " + commas(e.n) + " events wait, the oldest " + e.age(now) + ". None is lost: skein keeps each until it's taken in."
+	return "◐ Catching up: " + commas(e.n) + " events waiting, the oldest from " + clockWords(e.oldest, now) + ". None are lost: they were kept in skein's state folder while it was down."
 }
 
 // logLine is the row that opens the log's page.
@@ -74,7 +66,7 @@ func logLine(log *tui.MacPage) tui.MacLine {
 	if log == nil {
 		return tui.MacLine{}
 	}
-	return tui.MacLine{Text: itsLog, Opens: itsLog, Page: log}
+	return tui.MacLine{Text: itsLog + " …", Opens: itsLog, Page: log}
 }
 
 // engineLog is the end of the Engine's log as skein engine logs gives it, nil

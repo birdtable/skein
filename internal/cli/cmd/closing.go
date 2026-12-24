@@ -47,7 +47,11 @@ func applied(a spec.EngineApplied) int {
 
 // endedAs says what is left to say of what the worker did and ends on its
 // code, with the closing words of its apply where it sent them.
-func endedAs(a spec.EngineApplied) int {
+func endedAs(a spec.EngineApplied) int { return (*startLines)(nil).endedAs(a) }
+
+// endedAs is endedAs for a fleet start said by s, whose last line is its
+// count; a nil s ends as any command does.
+func (s *startLines) endedAs(a spec.EngineApplied) int {
 	last := ""
 	var words *ui.Ending
 	worded := slices.ContainsFunc(a.Actions, func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
@@ -66,6 +70,13 @@ func endedAs(a spec.EngineApplied) int {
 		if !worded || !enginecmd.Queue(x) { // the closing words count a queue, as the command's own do
 			ui.Warn("%s", line)
 		}
+	}
+	if words != nil && s != nil {
+		s.end(*words)
+		if a.Code == 0 {
+			return 0
+		}
+		return ending.As(ending.KindOf(a.Code), a.Code)
 	}
 	if words != nil {
 		if !words.Short() {

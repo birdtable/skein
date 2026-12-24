@@ -13,6 +13,7 @@ import (
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -257,6 +258,28 @@ func TestAQuietRunSaysHowItEnded(t *testing.T) { //nolint:paralleltest // it swa
 		got := said.String()
 		if !errors.Is(err, c.err) || strings.Contains(got, "stood down clean") != c.lines || strings.Count(got, "1 agent stood down") != map[bool]int{true: 1}[c.words] {
 			t.Errorf("%s: %v\n%s", c.name, err, got)
+		}
+	}
+}
+
+// A run given --json says so to the command, which words its lines for the
+// program that reads them, and asks nothing; one without it does not.
+//
+// What it costs when this fails: a fleet's start run by the app ends on words
+// the app does not know, and a fleet that runs is not said to.
+func TestACommandKnowsItAnswersAProgram(t *testing.T) { //nolint:paralleltest // ui.Run is the run's
+	was := ui.Run
+	t.Cleanup(func() { ui.Run = was })
+	for _, asks := range []bool{true, false} {
+		c, _, err := newRoot("", "").Find(names.Argv(names.Up))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if asks {
+			err = c.ParseFlags([]string{dashJSON})
+		}
+		if err = errors.Join(err, checkGlobals(c, nil)); err != nil || ui.Run.JSON != asks || ui.Run.NoInput != asks {
+			t.Errorf("--json %v: %v, and the command reads %+v", asks, err, ui.Run)
 		}
 	}
 }

@@ -49,8 +49,8 @@ func has(t *testing.T, f string, want ...string) {
 }
 
 // With agents open the Engine's stop is refused with their count, keeping it
-// running selected; the other row stops it only after "stop 6" is typed, and
-// what runs is the command shown.
+// running selected; the other row stops it only after "stop 6" is typed, where
+// each fleet's share of them is said, and what runs is the command shown.
 //
 // What it costs when this fails: ↵ twice on This computer leaves six agents
 // with every tool call refused, or a person can't stop the Engine at all.
@@ -58,16 +58,16 @@ func TestStoppingTheEngineAsksByTypingTheCount(t *testing.T) {
 	t.Parallel()
 	h := &recordingHand{can: Pausable{N: 6}, dids: []Did{{OK: true, Says: "the Engine is stopped until skein engine start"}}}
 	m, s := stopModel(t, h, openWorld(4, 2))
-	has(t, m.View(), "▌› Stop             6 agents run: pauses them first", "↵  stop")
+	has(t, m.View(), "▌› Stop             asks first", "↵  stop")
 	f := uitest.Run(s, 80, 24, "enter").Frame
 	uitest.Golden(t, "engine-stop-80", f)
-	has(t, f, "4 in acme and 2 in shop.", "▌› Keep it running", "Stop the Engine and its 6 agents …", "6 running", "↵  keep")
+	has(t, f, "The Engine keeps 6 running agents.", "▌› Keep it running", "Stop the Engine and its 6 agents …", "↵  open", "$ skein engine stop --pause-first")
 	if f = uitest.Run(s, 80, 24, "enter").Frame; m.Screen() != ScreenMac || !strings.Contains(f, "This computer › Engine") || len(h.ran) != 0 {
 		t.Fatalf("↵ on Keep it running does not go back with nothing run, ran %q:\n%s", h.ran, f)
 	}
 	f = uitest.Run(s, 80, 24, "enter", "down", "enter", "s", "t", "o", "p", "enter").Frame
 	uitest.Golden(t, "engine-stop-typed-80", f)
-	has(t, f, "Type stop 6 to go on: stop▏", "$ skein engine stop --pause-first")
+	has(t, f, "4 in acme and 2 in shop", "Type stop 6 to go on: stop▏", "$ skein engine stop --pause-first")
 	if len(h.ran) != 0 {
 		t.Fatalf("half the words ran %q", h.ran)
 	}

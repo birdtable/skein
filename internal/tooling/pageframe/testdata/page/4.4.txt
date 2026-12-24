@@ -1,0 +1,23 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ api-lead ─────────────────────────────────────────────────────── no room ─╮
+│                                                                            │
+│ api-lead can't start yet. acme's share of this computer is 6 agents, and 6 │
+│ are running. (This computer runs 50 at most.)                              │
+│                                                                            │
+│ Pausing closes an agent; its work and conversation are kept.               │
+│                                                                            │
+│▌› Pause e2e and start api-lead          e2e is idle 40 min                 │
+│   Pause steward and start api-lead      steward is idle 2 h                │
+│   Queue it                              starts by itself when room frees   │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  pause and start   q  quit             $ skein agent pause e2e

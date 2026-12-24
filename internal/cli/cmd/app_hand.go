@@ -37,6 +37,15 @@ import (
 // may make a worktree and wait for the fleet's turn.
 const actWithin = 10 * time.Minute
 
+// within is the longest args may take: a fleet's stop waits for its agents
+// first, for as long as DefaultStopWait, and closes them after.
+func within(args []string) time.Duration {
+	if line := names.Argv(names.Down); len(args) >= len(line) && slices.Equal(args[:len(line)], line) {
+		return DefaultStopWait + actWithin
+	}
+	return actWithin
+}
+
 // ranSelf is a run of skein's own command: what it wrote and its exit.
 type ranSelf func(ctx context.Context, args []string, within time.Duration) (stdout, stderr string, code int, err error)
 
@@ -74,7 +83,15 @@ func makerFor(d paths.Dirs, run ranSelf) tui.FleetMaker {
 	if ui.Run.DryRun {
 		return nil
 	}
-	return initfleet.Maker{Home: d.Home, Free: func(name, roster string) error { return freeInApp(d, name, resolved(roster)) }, Ready: func(ctx context.Context, roster string) error {
+	return initfleet.Maker{Home: d.Home, RepoAt: repoAt, Commits: commitsHere(), Look: func(ctx context.Context) (initfleet.Tool, []initfleet.Tool) {
+		return toolsHere(ctx, d)
+	}, RosterOf: func(name string) (string, error) {
+		e, ok, err := registry.Lookup(d, name)
+		if err == nil && !ok {
+			err = errors.New("skein's list no longer has it")
+		}
+		return e.File, err
+	}, Free: func(name, roster string) error { return freeInApp(d, name, resolved(roster)) }, Ready: func(ctx context.Context, roster string) error {
 		did := appHand{run: run}.Run(ctx, names.Argv(names.Init, roster))
 		if !did.OK {
 			return errors.New(did.Says)
@@ -115,7 +132,15 @@ func asAsked(args []string) []string {
 // never a plain no.
 func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	command := args[:min(2, len(args))] // a noun and its verb, the agent after them
-	out, errs, code, err := h.run(ctx, asAsked(args), actWithin)
+	line, began := asAsked(args), time.Now()
+	if saysPerAgent(args) {
+		line = append(line, "--json")
+	}
+	out, errs, code, err := h.run(ctx, line, within(args))
+	var agents []tui.AgentDid
+	if saysPerAgent(args) {
+		agents, out, errs = h.perAgent(out, errs, began)
+	}
 	if code < 0 || err != nil && code == 0 {
 		why := "it was ended"
 		if err != nil {
@@ -123,8 +148,25 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 		}
 		return tui.Did{Unsure: true, Says: "skein " + strings.Join(command, " ") + " did not finish: " + why}
 	}
-	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
-	unsure := code == ending.Code(ending.NotReady) || code != 0 && silent
+	says, unsure := endedWords(out, errs, code)
+	queued := ""
+	if len(args) > len(command) {
+		queued = queuedWords(out+errs, args[len(command)]) // --json says its lines on stderr
+	}
+	if code == 0 && queued != "" {
+		return tui.Did{Queued: true, Says: queued}
+	}
+	if kept := keptUpWords(out, args[len(command):]); code == ending.Code(ending.Refused) && kept != "" {
+		says = kept
+	}
+	return tui.Did{OK: code == 0, Says: says, Unsure: unsure, Agents: agents}
+}
+
+// endedWords is a run's own word of how it ended with code, and whether it may
+// have done what it was asked all the same.
+func endedWords(out, errs string, code int) (says string, unsure bool) {
+	silent := strings.TrimSpace(out+errs) == ""
+	says, unsure = closingLine(out, errs), code == ending.Code(ending.NotReady) || code != 0 && silent
 	if why := failedWith(errs); code != 0 && why != "" {
 		says = why
 		if strings.Contains(why, proc.NoWayOut) { // nothing was started there, for sure
@@ -134,14 +176,21 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	if strings.HasPrefix(says, "the Engine was not stopped") { // a refusal, whatever its code
 		unsure = false
 	}
-	queued := ""
-	if len(args) > len(command) {
-		queued = queuedWords(out, args[len(command)])
+	return says, unsure
+}
+
+// perAgent is how each agent of a start or a stop that began at began ended,
+// with what is left to say of the run: out and errs as they are where the run
+// answered with none.
+func (h appHand) perAgent(out, errs string, began time.Time) (agents []tui.AgentDid, said, failed string) {
+	fleet, agents, ok := startAnswer(out)
+	if !ok {
+		return nil, out, errs
 	}
-	if code == 0 && queued != "" {
-		return tui.Did{Queued: true, Says: queued}
+	if h.s != nil {
+		whysOf(agents, startedWhys(h.s)(fleet, began), began)
 	}
-	return tui.Did{OK: code == 0, Says: says, Unsure: unsure}
+	return agents, "", wordsOf(errs)
 }
 
 // Pausable is what the Engine's stop would pause first, from that stop's own
@@ -238,6 +287,20 @@ func queuedWords(out, agent string) string {
 	for l := range strings.Lines(out) {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), agent+"   queued"); ok {
 			return agent + " is queued" + rest
+		}
+	}
+	return ""
+}
+
+// keptUpWords is why a refused stop of the first of agents left it up, from the
+// line that says so: the lines after it are commands to type. "" for none.
+func keptUpWords(out string, agents []string) string {
+	for l := range strings.Lines(out) {
+		if len(agents) == 0 {
+			break
+		}
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), agents[0]+"   not stopped: "); ok {
+			return rest
 		}
 	}
 	return ""
@@ -374,7 +437,7 @@ func holdOf(out *tui.Hold, fleet string, want formation.Agent, a plan.Action) {
 }
 
 // idleFor is f's agents idle at their prompt whose pause makes room for
-// agent, held by the guard named by, longest idle first. Left out, as a
+// agent, held by the guard named by, the shortest idle first. Left out, as a
 // round's own pauses leave them out, are an agent at the top and a lead with
 // an agent up or queued under it.
 func idleFor(by, agent string, f *formation.Formation, agents []api.Agent) []tui.Idle {
@@ -390,17 +453,13 @@ func idleFor(by, agent string, f *formation.Formation, agents []api.Agent) []tui
 			out = append(out, tui.Idle{Name: a.Name, Since: a.Since})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b tui.Idle) int {
-		switch {
-		case a.Since == nil && b.Since == nil:
-			return 0
-		case a.Since == nil:
-			return 1 // how long is unread: after those that were
-		case b.Since == nil:
-			return -1
+	since := func(i tui.Idle) time.Time {
+		if i.Since == nil {
+			return time.Time{}
 		}
-		return a.Since.Compare(*b.Since)
-	})
+		return *i.Since
+	}
+	slices.SortStableFunc(out, func(a, b tui.Idle) int { return shortestIdle(since(a), since(b)) })
 	return out
 }
 

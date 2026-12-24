@@ -52,7 +52,8 @@ func spread(left, right string, width int) string {
 // Brand is the brand line: the mark, the name and the version, dim, and on
 // the right engine where it is not "", in the attention tone where fault says
 // so, else dim: the Engine is named only when it is not up. fix is the command
-// that mends it, after it where the whole line has room, "" for none.
+// that mends it, after it where the whole line has room, "" for none. One under
+// way comes with its own mark, ◐.
 func Brand(l Look, version, engine, fix string, fault bool, width int) string {
 	left := " " + l.markStyle(0).Render(markPair) + l.markStyle(1).Render(markLead) + " " +
 		l.style(ui.ToneStrong).Render("skein") + "  " + l.style(ui.ToneMuted).Render(version)
@@ -62,8 +63,11 @@ func Brand(l Look, version, engine, fix string, fault bool, width int) string {
 		if fault {
 			tone = ui.ToneAttn
 		}
-		right = l.style(tone).Render("○ "+engine) + " "
-		if with := l.style(tone).Render("○ "+engine+" · "+fix) + " "; fix != "" && barWidth(left, with) <= width {
+		if !strings.HasPrefix(engine, "◐ ") {
+			engine = "○ " + engine
+		}
+		right = l.style(tone).Render(engine) + " "
+		if with := l.style(tone).Render(engine+" · "+fix) + " "; fix != "" && barWidth(left, with) <= width {
 			right = with
 		}
 	}
@@ -78,56 +82,46 @@ type Tab struct {
 	On    bool
 }
 
-// TabBar is the tabs on one line: the first, then a rule, then the rest,
-// each need a count in the attention tone, "(2 need you)" where every tab fits
-// so and "(2)" where not, and more as "+N more", muted. The lit tab is in
-// brackets, which a plain look keeps.
+// TabBar is the tabs on one line: the first, then a rule, then the rest, each
+// need a bare count in the attention tone, and more as "+N", muted. The lit tab
+// is told by its colour, and by brackets in a plain look, which has none.
 func TabBar(l Look, tabs []Tab, more, width int) string {
-	line := l.tabs(tabs, more, true)
-	if ansi.StringWidth(line) > width {
-		line = l.tabs(tabs, more, false)
-	}
-	return l.out(ansi.Truncate(line, width, "…"))
+	return l.out(ansi.Truncate(l.tabs(tabs, more), width, "…"))
 }
 
-// TabsWidth is how many cells the tab bar takes with every count in words.
-func TabsWidth(l Look, tabs []Tab, more int) int {
-	return ansi.StringWidth(l.tabs(tabs, more, true))
-}
+// TabsWidth is how many cells the tab bar takes.
+func TabsWidth(l Look, tabs []Tab, more int) int { return ansi.StringWidth(l.tabs(tabs, more)) }
 
-// needCount is how many things in a tab need a person, in words or bare.
-func needCount(n int, words bool) string {
-	switch {
-	case !words:
-		return "(" + strconv.Itoa(n) + ")"
-	case n == 1:
-		return "(1 needs you)"
-	}
-	return "(" + strconv.Itoa(n) + " need you)"
-}
-
-// tabs is the tab bar's line, uncut, its counts in words or bare.
-func (l Look) tabs(tabs []Tab, more int, words bool) string {
+// tabs is the tab bar's line, uncut.
+func (l Look) tabs(tabs []Tab, more int) string {
 	var b strings.Builder
 	for i, t := range tabs {
+		switch {
+		case i == 1:
+			b.WriteString(" " + l.style(ui.ToneMuted).Render("│"))
+		case i > 1 && tabs[i-1].Needs > 0:
+			b.WriteString(" ") // a count has no blank of its own after it, as a name has
+		}
 		b.WriteString(" ")
-		if t.On {
-			b.WriteString(l.style(ui.ToneAction).Bold(true).Render("[" + t.Name + "]"))
-		} else {
-			b.WriteString(l.style(ui.ToneMuted).Render(" " + t.Name))
+		switch {
+		case t.On && l.Plain:
+			b.WriteString("[" + t.Name + "]")
+		case t.On:
+			b.WriteString(l.style(ui.ToneAction).Bold(true).Render(" " + t.Name + " "))
+		default:
+			b.WriteString(l.style(ui.ToneMuted).Render(" " + t.Name + " "))
 		}
 		if t.Needs > 0 {
-			b.WriteString(l.style(ui.ToneAttn).Bold(true).Render(" " + needCount(t.Needs, words)))
-		}
-		if !t.On {
-			b.WriteString(" ")
-		}
-		if i == 0 && len(tabs) > 1 {
-			b.WriteString(" " + l.style(ui.ToneMuted).Render("╎"))
+			b.WriteString(" " + l.style(ui.ToneAttn).Bold(true).Render(strconv.Itoa(t.Needs)))
 		}
 	}
 	if more > 0 {
-		b.WriteString(" " + l.style(ui.ToneMuted).Render("+"+strconv.Itoa(more)+" more"))
+		if len(tabs) == 1 {
+			b.WriteString(" " + l.style(ui.ToneMuted).Render("│") + " ")
+		} else if tabs[len(tabs)-1].Needs > 0 {
+			b.WriteString(" ")
+		}
+		b.WriteString(" " + l.style(ui.ToneMuted).Render("+"+strconv.Itoa(more)))
 	}
 	return b.String()
 }
@@ -140,6 +134,7 @@ type PanelRow struct {
 	Head bool
 	Dim  bool
 	Attn bool // drawn in the attention colour: something is new
+	Says bool // a sentence of the screen's own, not a row: it starts where a head does
 }
 
 // A Rim is what a panel's edges say: its title and, muted on the right, Edge
@@ -178,6 +173,10 @@ func Panel(l Look, rim Rim, rows []PanelRow, width, height int) []string {
 // panelRow is r drawn inside a panel of inner cells.
 func panelRow(l Look, r PanelRow, inner int) string {
 	switch {
+	case r.Says && r.Dim:
+		return l.style(ui.ToneMuted).Render(ansi.Truncate(" "+r.Text, inner, "…"))
+	case r.Says:
+		return ansi.Truncate(" "+r.Text, inner, "…")
 	case r.Sel:
 		return l.style(ui.ToneAction).Bold(true).Render(ansi.Truncate("▌› "+r.Text, inner, "…"))
 	case r.Head:
@@ -190,7 +189,8 @@ func panelRow(l Look, r PanelRow, inner int) string {
 	return ansi.Truncate("   "+r.Text, inner, "…")
 }
 
-// A Key is one key of the key bar: its cap and what it does.
+// A Key is one key of the key bar: its cap and what it does. With no cap it is
+// words alone, for what is typed and is no key.
 type Key struct {
 	Cap, Words string
 	Least      bool // left out first where the keys do not fit
@@ -199,8 +199,8 @@ type Key struct {
 // KeyBar is the keys on one line, each cap in reverse with its words after,
 // and on the right the typed command that does the same, after "$", where every
 // key but the Least fits beside it. Keys that do not fit are left out whole,
-// never cut mid word: the Least first, then from the third last back. The last
-// two, quit and help, stay, and help lists every key.
+// never cut mid word: the Least first, then from the second last back. The
+// last, the way out, stays, and help lists every key.
 func KeyBar(l Look, keys []Key, typed string, width int) string {
 	right := ""
 	if typed != "" {
@@ -210,10 +210,13 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 		right = "" // a key is the only way to do its thing here; the command is a second one
 	}
 	left := l.keys(keys)
+	if must := necessary(keys); right != "" && barWidth(l.keys(must), "$ "+typed+" ") > width {
+		return l.out(l.tight(must) + " " + strings.TrimSuffix(right, " "))
+	}
 	for len(keys) > 2 && barWidth(left, right) > width {
 		out := slices.IndexFunc(keys, func(k Key) bool { return k.Least })
 		if out < 0 {
-			out = len(keys) - 3
+			out = len(keys) - 2
 		}
 		keys = slices.Delete(slices.Clone(keys), out, out+1)
 		left = l.keys(keys)
@@ -224,8 +227,8 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 // BarHolds is whether the key bar has room for typed beside every key but the
 // Least.
 func BarHolds(l Look, keys []Key, typed string, width int) bool {
-	must := slices.DeleteFunc(slices.Clone(keys), func(k Key) bool { return k.Least })
-	return barWidth(l.keys(must), "$ "+typed+" ") <= width
+	must := necessary(keys)
+	return barWidth(l.keys(must), "$ "+typed+" ") <= width || ansi.StringWidth(l.tight(must)+" $ "+typed) <= width
 }
 
 // barWidth is the cells left and right take on one line, two between them.
@@ -236,11 +239,26 @@ func barWidth(left, right string) int {
 	return ansi.StringWidth(left) + 2 + ansi.StringWidth(right)
 }
 
+// necessary is keys but the Least.
+func necessary(keys []Key) []Key {
+	return slices.DeleteFunc(slices.Clone(keys), func(k Key) bool { return k.Least })
+}
+
 // keys is ks on one line, each cap in reverse with its words after.
-func (l Look) keys(ks []Key) string {
+func (l Look) keys(ks []Key) string { return " " + strings.Join(l.caps(ks), "  ") }
+
+// tight is keys with a blank less between two, for a line that is just too long.
+func (l Look) tight(ks []Key) string { return " " + strings.Join(l.caps(ks), " ") }
+
+// caps is each of ks: its cap in reverse and its words.
+func (l Look) caps(ks []Key) []string {
 	parts := make([]string, 0, len(ks))
 	for _, k := range ks {
+		if k.Cap == "" {
+			parts = append(parts, " "+k.Words)
+			continue
+		}
 		parts = append(parts, l.style(ui.ToneStrong).Reverse(!l.Plain).Render(" "+k.Cap+" ")+" "+k.Words)
 	}
-	return " " + strings.Join(parts, "  ")
+	return parts
 }

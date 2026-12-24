@@ -1,0 +1,4 @@
+rules   nothing running                                      Engine up
+picked by --fleet · this folder's fleet is acme
+
+3 agents in 2 teams. Start them: skein fleet start rules

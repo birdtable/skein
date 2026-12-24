@@ -1,0 +1,12 @@
+$ skein agent --plain | cat
+fleet acme   6 running  2 need you  10 queued  11 off  1 down
+hub              working   needs you: asks merge drain 51 now? (31 min)
+  web-lead       working
+    web-builder stalled   needs you: 25 min, no event
+  ops-lead       idle
+    ops-designer working
+  api-lead       off
+  api-fixer-2    down      exited 10:02
+
+$ skein | cat
+skein: run a command; skein --help lists them. (exit 0)

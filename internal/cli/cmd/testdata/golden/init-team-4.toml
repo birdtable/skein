@@ -10,6 +10,6 @@ lead  = "lead"
 
 [agents]
 lead      = { kind = "lead", team = "core", repo = "me/tidy" }
-builder   = { kind = "builder", team = "core", reports_to = "lead", repo = "me/tidy" }
+builder-1 = { kind = "builder", team = "core", reports_to = "lead", repo = "me/tidy" }
 builder-2 = { kind = "builder", team = "core", reports_to = "lead", repo = "me/tidy" }
 e2e       = { kind = "e2e", team = "core", reports_to = "lead", repo = "me/tidy" }

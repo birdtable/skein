@@ -1,0 +1,9 @@
+$ skein fleet start
+acme: starting the fleet, 13 agents
+
+  Engine    ✓ up · start at login: off (skein engine enable)
+  hub       ✓ started, resumed its conversation
+  steward   ✓ started
+  e2e       ✓ started once hub was ready
+
+3 started, 10 queued.  2 warnings

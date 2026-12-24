@@ -31,8 +31,8 @@ func fullAutoRestart(t *testing.T) {
 	}
 	most, _, gap := f.RestartBound()
 	// the first start, by name: a restart waits on no parent's prompt, and neither does this
-	if r := run("agent", "start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	// its lead runs, at its prompt after a turn: the restarts wait on that
 	if r := run("agent", "start", "lead", "--apply"); r.Code != 0 || !startedOrRuns(r, "lead") {
@@ -40,28 +40,28 @@ func fullAutoRestart(t *testing.T) {
 	}
 	hadATurn(t, env, "tidy", "lead", filepath.Join(agents, "lead"))
 	for i := 1; i < most; i++ {
-		downByItself(t, env, "builder", filepath.Join(agents, "builder"))
+		downByItself(t, env, "builder-1", filepath.Join(agents, "builder-1"))
 		pauseFor(t, gap<<(i-1))
-		if r := upApplied(t, run); r.Code != 0 || !strings.Contains(r.Out(), "started 1") || strings.Contains(r.Out(), restartHeld) {
-			t.Fatalf("start %d of %d, after builder went down: exit %d:\n%s", i+1, most, r.Code, r.Out())
+		if r := upApplied(t, run); r.Code != 0 || !strings.Contains(r.Out(), "1 started") || strings.Contains(r.Out(), restartHeld) {
+			t.Fatalf("start %d of %d, after builder-1 went down: exit %d:\n%s", i+1, most, r.Code, r.Out())
 		}
 	}
-	downByItself(t, env, "builder", filepath.Join(agents, "builder"))
+	downByItself(t, env, "builder-1", filepath.Join(agents, "builder-1"))
 	r := run("fleet", "start", "-n")
 	if !strings.Contains(r.Out(), restartHeld) || !strings.Contains(r.Out(), "skein agent start starts it") {
-		t.Fatalf("after %d starts that each went down, the plan does not hold builder:\n%s", most, r.Out())
+		t.Fatalf("after %d starts that each went down, the plan does not hold builder-1:\n%s", most, r.Out())
 	}
 
 	// the Engine's round holds it and tells its lead, once
 	keptByTheEngine(t, dir, env, run)
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	told := noticesWhere(t, engine, 2*time.Minute, func(n spec.Notice) bool {
-		return n.Agent == "builder" && n.To == "lead" && strings.Contains(n.Ask, "held by the restart bound")
+		return n.Agent == "builder-1" && n.To == "lead" && strings.Contains(n.Ask, "held by the restart bound")
 	})
 	if told != 1 {
-		t.Fatalf("the lead was told of builder's hold %d times, want once", told)
+		t.Fatalf("the lead was told of builder-1's hold %d times, want once", told)
 	}
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), restartHeld) {
-		t.Errorf("the Engine's round started builder past its bound:\n%s", r.Out())
+		t.Errorf("the Engine's round started builder-1 past its bound:\n%s", r.Out())
 	}
 }

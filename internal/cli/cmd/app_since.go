@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
@@ -69,13 +70,20 @@ func (s *appSource) since(ctx context.Context, fleet string) tui.Since {
 	return out
 }
 
+// startFailed is whether a failed line's reason is a start's: apply leads it
+// with what it was doing.
+func startFailed(reason string) bool {
+	did, _, _ := strings.Cut(reason, ":")
+	return did == plan.Start || did == plan.Resume || did == plan.Restart
+}
+
 // happened puts lines and ends in s: the newest line first, and each agent
 // whose session ended once. A session that ended to be cleared or resumed is
 // still its agent's, so that is no exit.
 func happened(s *tui.Since, lines []ledger.Line, ends []spec.SpoolEvent) {
 	for _, l := range slices.Backward(lines) {
 		reason, _, _ := strings.Cut(l.Reason, "\n")
-		h := tui.Happened{Agent: l.Agent, Reason: reason, At: l.At}
+		h := tui.Happened{Agent: l.Agent, Reason: reason, At: l.At, Start: startFailed(reason)}
 		if l.Action == ledger.FailedAction {
 			s.Failed = append(s.Failed, h)
 		} else {

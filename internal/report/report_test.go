@@ -312,11 +312,11 @@ func TestAReportWithNoVerdictReaderSaysItReadNone(t *testing.T) { //nolint:paral
 
 // Needs you is contract.NeedFor's whole rule, as the view reads it: a start
 // a guard holds that only a person lifts, a stalled slot and the Engine
-// down are listed, and a start behind its lead, the phase or an account is
-// not.
+// down are listed, and a start behind its lead, the cap, the phase or an
+// account is not.
 //
 // What it costs when this fails: the report says nothing needs the operator
-// while the app says a fleet is full at its cap or refusing every tool call.
+// while the app says the disk is full or every tool call is refused.
 func TestNeedsYouReadsTheWholeRule(t *testing.T) {
 	t.Parallel()
 	queued := func(name, heldBy string) Agent {
@@ -325,7 +325,7 @@ func TestNeedsYouReadsTheWholeRule(t *testing.T) {
 	r := Build(Inputs{
 		Project: "acme", Since: since, Now: now, EngineDown: true,
 		Agents: []Agent{
-			queued("builder-1", "cap"), queued("builder-2", "queue"), queued("builder-3", "phase"),
+			queued("builder-1", "disk"), queued("builder-2", "queue"), queued("builder-6", "cap"), queued("builder-3", "phase"),
 			queued("builder-4", "account"), queued("builder-5", ""),
 			{Name: "e2e", State: contract.Working},
 		},

@@ -1,0 +1,4 @@
+body: |-
+  - Changed: `skein help` opens with what each verb is under its noun, what holds for every command, and what each exit code means. A start of an agent that already works says for how long, a start that waits at the fleet's share says how many run and which idle agents to pause, and a fleet start counts its fleet once and, where its agents only wait, ends on no reason line.
+  - Changed: where a start finds no room, the idle agents offered for a pause are listed with the one idle the shortest first, in the app and in a typed start.
+time: 2026-12-24T03:00:00.000000Z

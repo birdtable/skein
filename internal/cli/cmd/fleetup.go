@@ -81,9 +81,13 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	end := runcost.Trace("step up moves")
 	moves := fl.moves(ctx)
 	end()
-	printPlan(p)
-	if !again {
-		fl.sayAfter(ctx)
+	if startsAloud(ctx, fl, p) {
+		fl.starting = startingLines(fl, p)
+	} else {
+		printPlan(p)
+		if !again {
+			fl.sayAfter(ctx)
+		}
 	}
 	// before the Engine owns the fleet, so a name another fleet has is refused first
 	if err := readyFor(ctx, fl, p); err != nil {
@@ -92,6 +96,9 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	settled, code := ownsUp(ctx, fl, p.Blind())
 	if code != 0 {
 		return code, false
+	}
+	if fl.starting != nil {
+		fl.starting.engine(ctx)
 	}
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
@@ -227,6 +234,9 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	return closed(ctx, ui.Done(startedAll(fl, p, started)))
 }
 
+// rosterRuns is a start that left nothing down.
+const rosterRuns = "the roster runs"
+
 // startedAll is how a start that held nothing back ends: with the agents it
 // left paused, and what starts one, and with none started, why.
 func startedAll(fl *crew, p plan.Plan, started int) string {
@@ -244,7 +254,7 @@ func startedAll(fl *crew, p plan.Plan, started int) string {
 	case started > 0 && paused > 0:
 		return fmt.Sprintf("started %d; %s", started, pausedStay(paused))
 	case started > 0:
-		return fmt.Sprintf("started %d; the roster runs", started)
+		return fmt.Sprintf("started %d; %s", started, rosterRuns)
 	case paused > 0:
 		return "nothing was started: " + pausedStay(paused)
 	case run > 0:

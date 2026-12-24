@@ -9,7 +9,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,7 +43,8 @@ const (
 // AnswerFirst prints the count line of the fleet whose roster is file, as ask
 // picked it, and under it what picked the fleet where this folder did not. A
 // roster that does not load has none: the command says what is wrong with it.
-// It gives how many rows of the terminal that took, which skein agent's tree
+// A command whose own first line counts the fleet (ask.Counts) has the line
+// under it alone. It gives how many rows of the terminal that took, which skein agent's tree
 // leaves free (StatusOptions.Above).
 func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) (rows int) {
 	if EngineReadings == nil || d.State == "" {
@@ -50,9 +54,16 @@ func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) 
 	if err != nil {
 		return 0
 	}
-	count, picked := countLine(ctx, d, f.Project), pickedLine(d, ask, file, f.Project)
+	count, picked := "", pickedLine(d, ask, file, f.Project)
+	if !ask.Counts {
+		count = countLine(ctx, d, f.Project, full{ask.Starts, f.Cap})
+	} else if picked == "" {
+		return 0
+	}
 	say := func() {
-		con.Log("%s", con.Bold(f.Project)+"   "+count)
+		if count != "" {
+			con.Log("%s", con.Bold(f.Project)+"   "+count)
+		}
 		if picked != "" {
 			con.Log("%s", con.Note(picked))
 		}
@@ -66,7 +77,7 @@ func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) 
 // countLine is project's agents counted, from the reading the Engine keeps:
 // unread where it holds none young enough (R5). The Engine's state is before
 // them where it is not up, as the app's bar says it.
-func countLine(ctx context.Context, d paths.Dirs, project string) string {
+func countLine(ctx context.Context, d paths.Dirs, project string, at full) string {
 	rr, ok := EngineReadings(d.State).(statusread.FleetReadings)
 	if !ok {
 		return saysUnread + " · " + countsUnread
@@ -89,12 +100,68 @@ func countLine(ctx context.Context, d paths.Dirs, project string) string {
 	if err := json.Unmarshal(k.Reading.Report, &r); err != nil {
 		return countsUnread
 	}
-	keepCounted(d, project, k.Reading)
-	line := contract.Tally(countedOf(d, project, r.Agents, k.World), false).Line()
+	keepCounted(d, project, k.Reading, workingSince(r.Agents))
+	seen := countedOf(d, project, r.Agents, k.World)
+	c := contract.Tally(seen, false)
+	line := c.Line()
+	if at.holds(r.Agents, seen, c) {
+		line = fmt.Sprintf("%d running · share %d", c.Running, at.share)
+	}
+	if atRest(c) && !k.Older {
+		return restingLine(project, con.Width())
+	}
 	if k.Older {
 		line += " · read " + fleetNow().Sub(k.Reading.At).Round(time.Second).String() + " ago"
 	}
 	return line
+}
+
+// full is a start's agent and its fleet's share of this computer, for a count
+// line that says why the start will wait.
+type full struct {
+	starts string
+	share  int
+}
+
+// holds is whether the fleet, counted as c, is at its share and the agent to
+// start is one of agents that doesn't run: seen is each as the count takes it.
+func (f full) holds(agents []AgentStatus, seen []contract.Seen, c contract.Count) bool {
+	i := slices.IndexFunc(agents, func(a AgentStatus) bool { return a.Name == f.starts })
+	return i >= 0 && i < len(seen) && f.share > 0 && c.Running >= f.share && contract.Tally(seen[i:i+1], false).Running == 0
+}
+
+// workingSince is since when each of agents that works has, as its Engine row
+// says it: none for one whose row says another state than was read (R5).
+func workingSince(agents []AgentStatus) map[string]time.Time {
+	out := map[string]time.Time{}
+	for _, a := range agents {
+		if a.Engine != nil && a.State == string(contract.Working) && a.Engine.State == a.State && !a.Engine.Since.IsZero() {
+			out[a.Name] = a.Engine.Since
+		}
+	}
+	return out
+}
+
+// atRest is a fleet with every agent off: none up, queued, down, unread or
+// waiting on a person.
+func atRest(c contract.Count) bool {
+	return c.Off > 0 && c == contract.Count{Off: c.Off}
+}
+
+// restingWide is the cell the Engine's state ends at on a resting fleet's line,
+// where the screen is that wide.
+const restingWide = 70
+
+// restingLine is project's count line after its name when it is at rest: the
+// Engine answered, so it is up, said at the right of a screen width cells wide,
+// 0 where that is unknown.
+func restingLine(project string, width int) string {
+	const rests, up, gap = "nothing running", "Engine up", 3
+	to := restingWide
+	if width > 0 {
+		to = min(to, width)
+	}
+	return rests + strings.Repeat(" ", max(to-len(project)-gap-len(rests)-len(up), gap)) + up
 }
 
 // countedOf is seenOf with the guards that hold a start as world, the reading's
@@ -116,6 +183,7 @@ var counted struct { //nolint:gochecknoglobals // one run's, handed from its fir
 	sync.Mutex
 	state, project string
 	got            *spec.EngineReading
+	working        map[string]time.Time // since when each agent that works has
 	at             time.Time
 }
 
@@ -125,10 +193,22 @@ var counted struct { //nolint:gochecknoglobals // one run's, handed from its fir
 const countedYoung = 5 * time.Second
 
 // keepCounted keeps got, project's reading, for takeCounted.
-func keepCounted(d paths.Dirs, project string, got spec.EngineReading) {
+func keepCounted(d paths.Dirs, project string, got spec.EngineReading, working map[string]time.Time) {
 	counted.Lock()
 	defer counted.Unlock()
 	counted.state, counted.project, counted.got, counted.at = d.State, project, &got, fleetNow()
+	counted.working = working
+}
+
+// countedWorking is since when name has worked, as the count line read it of
+// project within countedYoung, zero where it did not.
+func countedWorking(d paths.Dirs, project, name string) time.Time {
+	counted.Lock()
+	defer counted.Unlock()
+	if counted.state != d.State || counted.project != project || fleetNow().Sub(counted.at) > countedYoung {
+		return time.Time{}
+	}
+	return counted.working[name]
 }
 
 // takeCounted is the reading the count line took of project within

@@ -1,0 +1,20 @@
+ :● skein  v0.5
+  Fleets  │  acme  +3
+╭─ This computer › Engine › Busy with ────────────────────────────── 1 busy ─╮
+│ Each job: what it's doing, how long its last one took, what waits.         │
+│                                                                            │
+│ Busy                                                                       │
+│▌› intake      acme's events, 6 s so far   last 0.4 s   1,204 waiting       │
+│ Idle                                                                       │
+│   backup      last at 11:02, took 3 s                                      │
+│   ledger      last at 12:00, took 1 s                                      │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+│                                                                            │
+╰────────────────────────────────────────────────────────────────────────────╯
+  esc  back   ↑↓  move   ↵  open   q  quit                     $ skein engine

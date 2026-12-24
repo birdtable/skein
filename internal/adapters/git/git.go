@@ -6,19 +6,21 @@
 // --ff-only` of the roster's own clone to its origin's default branch when
 // it is behind and has nothing of its own where those commits write, and `git
 // worktree remove` of an agent's folder skein added, never forced, on
-// `skein remove` once it stood down clean and pushed (R3). It
+// `skein remove` once it stood down clean and pushed (R3), and one `git
+// commit`, of the files a new fleet wrote, on a person's key in the app
+// (commit.go). It
 // reads nothing and decides nothing: what to add or remove, and whether to,
 // is internal/app/lifecycle's over gitread's reads, and whether to
 // fast-forward the watch's: one source, one effector. A repo test holds it
-// to its verbs: no push, checkout or reset, a merge only as --ff-only, and
-// a remove only as worktree remove, never forced.
+// to its verbs: no push, checkout or reset, a merge only as --ff-only,
+// a remove only as worktree remove, never forced, and that one commit.
 //
 // A clone runs with the login already on the machine, its credential
 // helper or its ssh agent, and never prompts: with none, git fails and says
 // so (R6).
 //
 // As internal/adapters/gitread does, it runs git with the repository's hooks and
-// fsmonitor off, so a clone's config runs no program as skein's user around
+// fsmonitor off, but for that commit, which is the person's own; so a clone's config runs no program as skein's user around
 // the agent's guards (#231), and with none of git's repository variables, so
 // a git hook's GIT_DIR never redirects it (#210). No command line here
 // states a hooks setting of its own: gitrun's holds (write).

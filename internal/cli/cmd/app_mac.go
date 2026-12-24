@@ -10,13 +10,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dustin/go-humanize"
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/projectscope"
+	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -32,17 +38,40 @@ func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 		return []tui.MacRow{{Name: "This computer", Unread: s.unread}}
 	}
 	now := time.Now()
-	rows := []tui.MacRow{s.engineRow(ctx, now), s.accountsRow(ctx), s.diskRow(), s.slotsRow(now), s.dataRow(ctx, now)}
+	rows := []tui.MacRow{s.readyRow(ctx), s.engineRow(ctx, now), s.accountsRow(ctx), s.diskRow(), s.slotsRow(now), s.dataRow(ctx, now)}
 	return append(rows, s.policyRows()...)
+}
+
+// readyRow is what skein needs that is there, said over the rows: Claude Code,
+// by its version, and how many fleets skein knows.
+func (s *appSource) readyRow(ctx context.Context) tui.MacRow {
+	fleets := -1
+	if ps, err := s.projects(); err == nil {
+		fleets = len(ps)
+	}
+	return tui.MacRow{Says: readyWords(s.claudeVersion(ctx), fleets)}
+}
+
+// readyWords is that sentence: claude is "" and fleets below 0 where unread,
+// and with Claude Code unread nothing is said to be ready (R5).
+func readyWords(claude string, fleets int) string {
+	knows := plural(fleets, "fleet", "fleets")
+	if fleets < 0 {
+		knows = "fleets unread"
+	}
+	if claude == "" {
+		return "Claude Code's version is unread, so skein can't tell whether it is ready: " + knows + "."
+	}
+	return "Ready for skein: claude " + claude + ", " + knows + "."
 }
 
 // engineRow is since when the Engine runs, and its page; or what starts it
 // while it is not up.
 func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
-	r := tui.MacRow{Name: "Engine"}
+	r := tui.MacRow{Name: "Engine", Opens: true}
 	switch s.engine(ctx) {
 	case tui.EngineUp:
-		r.Text = "running"
+		r.Text = "up"
 		if EngineLooks == nil {
 			return r
 		}
@@ -53,13 +82,13 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 		}
 		readAtLogin(ctx, &got)
 		countFleets(ctx, s.d, &got)
-		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, s.eventsWaiting(), s.engineLog(ctx), now)
+		r.Text, r.Page = engineWords(got, now), enginePage(got, s.eventsWaiting(), s.engineLog(ctx), now)
 	case tui.EngineNeverRan, tui.EngineDown:
 		// what needs it, and so whether that is a fault, the app says
 		r.Down = true
 		r.Page = &tui.MacPage{Lines: []tui.MacLine{{}}}
 		if !unitInstalled(ctx) {
-			r.Page.Lines = append(r.Page.Lines, tui.MacLine{Text: "Start at login   off · it stops by itself when nothing needs it"})
+			r.Page.Lines = append(r.Page.Lines, tui.MacLine{Text: loginRow(false).Text})
 		}
 		r.Page.Lines = append(r.Page.Lines, logLine(s.engineLog(ctx)))
 	case tui.EngineOther:
@@ -70,6 +99,21 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 	return r
 }
 
+// engineWords is the running Engine in one line: each fleet whose queue
+// stopped, and since when it is up where none did.
+func engineWords(got engine.Looked, now time.Time) string {
+	says := []string{"up"}
+	for _, f := range got.Fleets {
+		if at, err := time.Parse(time.RFC3339, f.QueueStoppedAt); err == nil {
+			says = append(says, f.Name+"'s queue stopped at "+clockWords(at, now))
+		}
+	}
+	if len(says) == 1 {
+		return "up since " + clockWords(got.Run().StartedAt, now)
+	}
+	return strings.Join(says, " · ")
+}
+
 // clockWords is at by the clock, with its day where that is not now's.
 func clockWords(at, now time.Time) string {
 	at = at.Local()
@@ -77,95 +121,6 @@ func clockWords(at, now time.Time) string {
 		return at.Format("15:04")
 	}
 	return at.Format("2 Jan 15:04")
-}
-
-// enginePage is what Engine opens: how it started and what keeps it up, each
-// fleet's count line, the events that wait, when it was last down, whether it starts at login, off
-// being no fault, its log, the rows that restart and stop it, and the jobs it does for itself, which take no job slot. A
-// row it gave no answer for is left out. While it takes in what was kept as it was down, that is said first.
-func enginePage(got engine.Looked, waits eventsWaiting, log *tui.MacPage, now time.Time) *tui.MacPage {
-	run := got.Run()
-	lines, edge := []tui.MacLine{{Start: true}}, "running since "+clockWords(run.StartedAt, now)
-	if says := waits.catchingUp(run, now); says != "" {
-		lines, edge = append(lines, tui.MacLine{Text: says}, tui.MacLine{}), "catching up"
-	}
-	row := func(name, says string) {
-		lines = append(lines, tui.MacLine{Text: fmt.Sprintf("%-17s%s", name, says)})
-	}
-	if run.StartedBy == spec.EngineStartedByService {
-		row("Started", "at login")
-	} else {
-		row("Started", "by a command")
-	}
-	switch {
-	case run.RestsAt != nil:
-		row("Stops by itself", "at "+clockWords(*run.RestsAt, now)+", nothing needs it")
-	case run.NeededBy != "":
-		row("Stays up because", run.NeededBy)
-	}
-	label := "Fleets"
-	for _, f := range got.Fleets {
-		row(label, f.Name+"  "+f.Says())
-		label = ""
-	}
-	row("Events waiting", waits.says(now))
-	if g := run.Gap; g != nil {
-		row("Last down", clockWords(g.From, now)+"–"+clockWords(g.To, now)+", "+agoWords(g.To.Sub(g.From)))
-	}
-	if on := got.AtLogin; on != nil { // nil is said among the unread below
-		says := "off · you start it, or a command that needs it"
-		if *on {
-			says = "on · it starts when you log in"
-		}
-		row("Start at login", says)
-		lines[len(lines)-1].Login, lines[len(lines)-1].On = true, *on
-	}
-	for _, u := range got.Unread {
-		lines = append(lines, tui.MacLine{Text: "unread: " + account.Pathless(errors.New(u)), Dim: true})
-	}
-	lines = append(lines, tui.MacLine{}, logLine(log), tui.MacLine{Text: fmt.Sprintf("%-17s", "Restart"), Restart: true}, tui.MacLine{Text: fmt.Sprintf("%-17s", "Stop"), Stop: true})
-	if len(got.Jobs) > 0 {
-		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "Its own jobs, which take no job slot", Head: true})
-		for _, j := range got.Jobs {
-			lines = append(lines, tui.MacLine{Text: ownJobName(j.Name) + "   " + ownJobWords(j, now), Dim: j.Unread != ""})
-		}
-	}
-	return &tui.MacPage{Edge: edge, Lines: lines, Typed: names.Tool + " " + names.Engine}
-}
-
-// ownJobName is one of the Engine's own jobs in plain words, "writer acme" as
-// "Saves changes, acme"; one with no words here keeps its own name.
-func ownJobName(name string) string {
-	kind, of, _ := strings.Cut(name, " ")
-	says, ok := map[string]string{"writer": "Saves changes", "intake": "Takes in events", "compaction": "Tidies its data"}[kind]
-	switch {
-	case !ok:
-		return name
-	case of == "":
-		return says
-	}
-	return says + ", " + of
-}
-
-// ownJobWords is what one of the Engine's own jobs does now.
-func ownJobWords(j engine.JobLook, now time.Time) string {
-	says := "idle"
-	switch {
-	case j.Unread != "":
-		return "unread: " + j.Unread
-	case j.BusyWith != "":
-		says = "busy"
-		if at, err := time.Parse(time.RFC3339, j.BusySince); err == nil {
-			says += " since " + clockWords(at, now)
-		}
-	}
-	if j.Waiting != nil && *j.Waiting > 0 {
-		says += fmt.Sprintf(" · %d waiting", *j.Waiting)
-		if j.LongestWaitS != nil {
-			says += fmt.Sprintf(", the oldest %d s", *j.LongestWaitS)
-		}
-	}
-	return says
 }
 
 // accountsRow is the accounts the switcher holds, as skein doctor reads them:
@@ -187,12 +142,41 @@ func (s *appSource) accountsRow(ctx context.Context) tui.MacRow {
 		r.Unread = found.Report.Unread[0]
 		return r
 	}
-	r.Text = plural(len(found.Report.Accounts), "account", "accounts")
-	for _, a := range found.Report.Accounts {
-		if a.Active {
-			r.More = append(r.More, a.Label()+" in use: "+usedWords(a.SessionPct, a.WeekPct))
-			r.Attn = nearlyUsed(a.SessionPct) || nearlyUsed(a.WeekPct)
+	return accountsUsed(found.Report.Accounts)
+}
+
+// accountsUsed is the account in use, how much of its week is used and of its
+// session where that is nearly all, and how many others are nearly out.
+func accountsUsed(all []account.Account) tui.MacRow {
+	r := tui.MacRow{Name: "Accounts", Text: "none in use"}
+	others, out, unread := 0, 0, 0
+	for _, a := range all {
+		nearly := nearlyUsed(a.SessionPct) || nearlyUsed(a.WeekPct)
+		switch {
+		case a.Active:
+			r.Attn, r.Text = nearly, a.Label()+" in use, "+usedShare(a.WeekPct)+" of its week"
+			if a.WeekPct == nil {
+				r.Text = a.Label() + " in use, its week unread"
+			}
+			if nearlyUsed(a.SessionPct) {
+				r.Text += " and " + usedShare(a.SessionPct) + " of its session"
+			}
+			continue
+		case nearly:
+			out++
+		case a.SessionPct == nil && a.WeekPct == nil:
+			unread++
 		}
+		others++
+	}
+	switch {
+	case others == 0:
+	case out > 0:
+		r.Text += "; " + plural(out, "other", "others") + " nearly out"
+	case unread == others:
+		r.Text += "; " + plural(others, "other", "others") + " unread"
+	default:
+		r.Text += "; " + plural(others, "other", "others")
 	}
 	return r
 }
@@ -202,18 +186,6 @@ func (s *appSource) accountsRow(ctx context.Context) tui.MacRow {
 const nearlyUsedFrom = 90
 
 func nearlyUsed(p *float64) bool { return p != nil && *p >= nearlyUsedFrom }
-
-// usedWords is how much of an account's session and week is used, each unread
-// where the switcher read none.
-func usedWords(session, week *float64) string {
-	of := func(p *float64, window, used string) string {
-		if p == nil {
-			return window + " " + usedShare(p)
-		}
-		return usedShare(p) + " of its " + window + used
-	}
-	return of(session, "session", " used") + ", " + of(week, "week", "")
-}
 
 // usedShare is a usage share as a whole percent, and unread where the switcher
 // read none.
@@ -231,13 +203,50 @@ func (s *appSource) diskRow() tui.MacRow {
 		return tui.MacRow{Name: "Disk", Unread: d.Unread}
 	}
 	free := fmt.Sprintf("%.0f GiB free", float64(*d.Free)/(1<<30))
-	return tui.MacRow{Name: "Disk", Text: free, Page: s.diskPage(free)}
+	return tui.MacRow{Name: "Disk", Text: free + " · " + s.scratchWords(), Page: s.diskPage(free)}
+}
+
+// scratchWords is what every fleet's agents hold in scratch and tmp, as the
+// Engine last weighed them: at least that where a fleet's was not read.
+func (s *appSource) scratchWords() string {
+	const unread = "scratch unread"
+	ps, err := s.projects()
+	if err != nil {
+		return unread
+	}
+	var total int64
+	read, atLeast := 0, false
+	for _, p := range ps {
+		m, err := prune.Kept(s.d, p.Name)
+		if err != nil || m.Unread != "" {
+			atLeast = true
+			continue
+		}
+		read++
+		for _, h := range m.Held {
+			total += h.Bytes
+			atLeast = atLeast || h.AtLeast
+		}
+	}
+	if read == 0 {
+		return unread
+	}
+	return scratchHeld(total, atLeast)
+}
+
+// scratchHeld is bytes of scratch in words.
+func scratchHeld(bytes int64, atLeast bool) string {
+	says := humanize.IBytes(uint64(max(bytes, 0))) + " of scratch"
+	if atLeast {
+		return "at least " + says
+	}
+	return says
 }
 
 // slotsRow is the machine's job slots, from their files, in one line, and its
 // page: who holds each and who waits.
 func (s *appSource) slotsRow(now time.Time) tui.MacRow {
-	r := tui.MacRow{Name: "Job slots"}
+	r := tui.MacRow{Name: "Job slots", Opens: true}
 	all, err := jobs.Machine(s.d)
 	if err != nil {
 		r.Unread = err.Error()
@@ -252,36 +261,48 @@ func (s *appSource) slotsRow(now time.Time) tui.MacRow {
 		r.Text = "machine.toml has no [jobs]"
 		return r
 	}
-	r.Text, r.Page = slotsWords(qs), slotsPage(qs, now)
+	r.Text, r.Page = slotsWords(qs, now), slotsPage(qs, now)
 	return r
 }
 
-// slotsWords is every queue in one line: the free slots of them all, or which
-// are full and how many wait.
-func slotsWords(qs []jobs.Queue) string {
-	var full []string
-	free, total, waiting := 0, 0, 0
+// slotsWords is every queue in one line: who has held a slot of each longest,
+// or how many wait where it is full, then the queues that are free, and how
+// many slots those in use have to spare.
+func slotsWords(qs []jobs.Queue, now time.Time) string {
+	var says, free []string
+	spare := 0
 	for _, q := range qs {
-		free, total, waiting = free+q.Status.Free, total+q.Rule.Slots, waiting+len(q.Status.Waiting)
-		if q.Status.Free == 0 {
-			full = append(full, q.Name)
+		held, waits := q.Status.Holders, len(q.Status.Waiting)
+		switch {
+		case len(held) == 0 && waits == 0:
+			free = append(free, q.Name)
+			continue
+		case waits > 0:
+			says = append(says, q.Name+": "+strconv.Itoa(waits)+" waiting")
+		default:
+			long := slices.MinFunc(held, func(a, b jobs.Holder) int { return a.Since.Compare(b.Since) })
+			who := cmp.Or(long.Agent, "not an agent")
+			if long.Command == spec.SlotUnread {
+				who = "held, by whom is unread"
+			}
+			says = append(says, q.Name+": "+who+", "+agoWords(now.Sub(long.Since)))
 		}
-	}
-	tail := ""
-	if waiting > 0 {
-		tail = fmt.Sprintf(", %d waiting", waiting)
+		spare += q.Status.Free
 	}
 	switch {
-	case len(full) == 0 && free == total:
-		return fmt.Sprintf("all %d free%s", total, tail)
-	case len(full) == 0:
-		return fmt.Sprintf("%d of %d free%s", free, total, tail)
-	case len(full) == 1 && len(qs) > 1:
-		return full[0] + " is full" + tail + " · the others have room"
-	case len(full) == 1:
-		return full[0] + " is full" + tail
+	case len(says) == 0:
+		return "all free"
+	case len(free) > 2:
+		says = append(says, strconv.Itoa(len(free))+" others free")
+	default:
+		for _, f := range free {
+			says = append(says, f+" free")
+		}
 	}
-	return strings.Join(full, " and ") + " are full" + tail
+	if spare > 0 {
+		says = append(says, strconv.Itoa(spare)+" spare")
+	}
+	return strings.Join(says, " · ")
 }
 
 // slotsPage is what Job slots opens: each queue, who holds its slots, longest
@@ -342,6 +363,9 @@ func agoWords(d time.Duration) string {
 	if m < 60 {
 		return fmt.Sprintf("%d min", m)
 	}
+	if m%60 == 0 {
+		return fmt.Sprintf("%d h", m/60)
+	}
 	return fmt.Sprintf("%d h %d min", m/60, m%60)
 }
 
@@ -396,10 +420,9 @@ func modeWords() [][2]string {
 // permissionsRow is how many agents run without permission prompts, and its
 // page: every mode an agent has, and who has it.
 func permissionsRow(fleets []modeFleet) tui.MacRow {
-	n, all := 0, 0
+	all := 0
 	var unread []string
 	for _, f := range fleets {
-		n += len(f.agents["bypassPermissions"])
 		for _, as := range f.agents {
 			all += len(as)
 		}
@@ -407,10 +430,7 @@ func permissionsRow(fleets []modeFleet) tui.MacRow {
 			unread = append(unread, f.name)
 		}
 	}
-	r := tui.MacRow{Name: "Permissions", Text: "no agent runs without permission prompts"}
-	if n > 0 {
-		r.Text = plural(n, "agent runs", "agents run") + " without permission prompts"
-	}
+	r := tui.MacRow{Name: "Permissions", Text: skipWords(fleets)}
 	if len(unread) == 1 {
 		r.Text += " · " + unread[0] + " is unread"
 	} else if len(unread) > 1 {
@@ -418,6 +438,28 @@ func permissionsRow(fleets []modeFleet) tui.MacRow {
 	}
 	r.Page = &tui.MacPage{Edge: plural(all, "agent", "agents"), Lines: modeLines(fleets), Typed: names.Tool + " " + names.Doctor}
 	return r
+}
+
+// skipWords is whose agents run without Claude's prompts, and how many.
+func skipWords(fleets []modeFleet) string {
+	var whose []string
+	n := 0
+	for _, f := range fleets {
+		if skip := len(f.agents["bypassPermissions"]); skip > 0 {
+			n += skip
+			whose = append(whose, f.name+"'s "+strconv.Itoa(skip))
+		}
+	}
+	if len(whose) > 2 {
+		return fmt.Sprintf("%d agents in %d fleets skip Claude's prompts (bypass)", n, len(whose))
+	}
+	switch n {
+	case 0:
+		return "no agent skips Claude's prompts"
+	case 1:
+		return whose[0] + " agent skips Claude's prompts (bypass)"
+	}
+	return andWords(whose) + " agents skip Claude's prompts (bypass)"
 }
 
 // modeLines is every mode an agent has, the most open first, with who has it,
@@ -449,9 +491,11 @@ func modeLines(fleets []modeFleet) []tui.MacLine {
 }
 
 // floorRow is who puts the policy floor in place, and its page: what it holds
-// and the step that places it. No row says it is in place: nothing reads it.
-func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
-	const name = "Policy floor"
+// and the step that places it. placed is what looking for a file at its place
+// gave, nil for one that is there: no row says it is the floor, since nothing
+// reads what it holds.
+func floorRow(f *DoctorFloor, bypass int, placed error) tui.MacRow {
+	const name = "Floor"
 	if f == nil {
 		return tui.MacRow{Name: name, Text: "none: no fleet's agents take one"}
 	}
@@ -472,13 +516,20 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 		r.Text = "none: skein knows no place for it on this system"
 		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "skein knows no place for it on this system, so it writes none."})
 	case f.Writes:
-		r.Text = setup + " writes it"
+		r.Text = "not installed · " + setup + " writes it"
 		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "To put it in place", Head: true}, tui.MacLine{Text: setup + " writes it at " + f.Path})
 	default:
-		r.Text = "optional, a person places it · ↵ says how"
+		r.Text = "not installed · optional, needs an admin"
 		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "To put it in place", Head: true},
 			tui.MacLine{Text: checks + " prints it. A person with admin rights saves it at " + f.Path},
 			tui.MacLine{}, tui.MacLine{Text: "To let skein write it", Head: true}, tui.MacLine{Text: "set write = true under [floor] in machine.toml"})
+	}
+	switch {
+	case f.Path == "" || errors.Is(placed, fs.ErrNotExist):
+	case placed != nil:
+		r.Unread = account.Pathless(placed)
+	default:
+		r.Text = "a settings file is at its place"
 	}
 	r.Page = &tui.MacPage{Lines: lines, Typed: checks}
 	return r
@@ -493,7 +544,7 @@ func (s *appSource) policyRows() []tui.MacRow {
 		if errors.Is(err, spec.ErrEngineDown) {
 			why = engineOff
 		}
-		return []tui.MacRow{{Name: "Policy floor", Unread: why}, {Name: "Permissions", Unread: why}}
+		return []tui.MacRow{{Name: "Permissions", Unread: why}, {Name: "Floor", Unread: why}}
 	}
 	fleets := s.modes(ps)
 	bypass := 0
@@ -506,5 +557,9 @@ func (s *appSource) policyRows() []tui.MacRow {
 			break
 		}
 	}
-	return []tui.MacRow{floorRow(floor, bypass), permissionsRow(fleets)}
+	placed := fs.ErrNotExist
+	if floor != nil && floor.Path != "" {
+		_, placed = os.Lstat(floor.Path)
+	}
+	return []tui.MacRow{permissionsRow(fleets), floorRow(floor, bypass, placed)}
 }
