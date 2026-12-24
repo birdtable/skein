@@ -10,3 +10,4 @@ cliclick t:hello
 /opt/homebrew/bin/cliclick c:1,1
 source .venv/bin/activate && cliclick c:1,1
 . venv/Scripts/activate; cliclick c:1,1
+$(command -v cliclick) c:1,1
