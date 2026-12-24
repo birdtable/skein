@@ -1,0 +1,3 @@
+body: |-
+    - skein now builds with go-proc v0.55.0.
+time: 2026-12-24T05:15:00Z
