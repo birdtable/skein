@@ -22,14 +22,14 @@ this, in order:
    name as required reading, once, when you start and after a compaction: those say what to
    read, and this skill never overrules them.
 2. Go to your ticket. It is in your first prompt, or in your last NOW line (the brief's
-   "left off"). If it is an issue, read it once, in two calls: ` + "`gh issue view <number>`" + ` for what it
-   asks, then ` + "`gh issue view <number> --comments`" + `, which prints the comments alone.
+   "left off"). Read it once, whole, what it asks and every comment on it, the way your role
+   card says.
 3. Fetch only what the brief marks ` + "`unread:`" + `: the one field, and nothing the brief did
    not mark. If a field says unread, say so to your lead once and carry on with what you have.
 4. On a resume, check only what moved since you stopped: ` + "`git fetch`" + `, and the ticket's
    new comments. Your last NOW line is where you were; do not rebuild it from the log.
 5. Take the first step on the ticket. Questions go to your lead, as the brief says.
 
-While you wait on a hosted run or a pull request, ask GitHub every 3 minutes or slower, with
-one call: every agent on this login shares one hourly limit.
+While you wait on something outside this machine, ask it every 3 minutes or slower, with
+one call: every agent on this login shares its limits.
 `

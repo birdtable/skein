@@ -66,7 +66,7 @@ func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
 		return "", spec.ServiceUnit{}, err
 	}
 	env := engine.Env(d.Home, os.Environ()) //nolint:forbidigo // where skein's folders are, as this shell has them, which the Engine's unit carries
-	if systemdHere {
+	if serviceWays.TellsNoName {
 		env[watchUnitVar] = launchd().EngineLabel()
 	}
 	return engine.Unit(launchd(), d.State, engine.Programs{Skein: skeinPath(), Engine: program, GitFolder: engine.GitFolder(os.Getenv("PATH"), Runnable)}, env, mc.Engine.ServiceRestart()) //nolint:forbidigo // cli.config.3: where this shell's git is, which nothing hands the surface
@@ -85,8 +85,11 @@ func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	if !loginServiceHere {
 		return false
 	}
-	con.Info("%s", con.Note(loginItemLine())) // starting at boot is off, and turning it on is a person's step (R6)
 	move, err := engine.Moving(ctx, launchd(), path, unit, err)
+	if errors.Is(err, spec.ErrNoLoginService) {
+		return false // no unit is written here, and the Engine's start says why start at login is off
+	}
+	con.Info("%s", con.Note(loginItemLine())) // starting at boot is off, and turning it on is a person's step (R6)
 	switch {
 	case err != nil:
 		con.Info("%s", con.Attn(err.Error()))

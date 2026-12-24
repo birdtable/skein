@@ -308,8 +308,7 @@ func TestAdoptWritesADirUnderHomeAsTilde(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("HOME", outside)
-	t.Setenv("USERPROFILE", outside) // where Windows has it
+	isolate.Home(t, outside)
 	if err := os.WriteFile(roster, []byte(hubRoster), 0o600); err != nil {
 		t.Fatal(err)
 	}

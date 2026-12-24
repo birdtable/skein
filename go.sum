@@ -56,8 +56,8 @@ github.com/birdtable/go-files v0.34.0 h1:SiEUGWkUqwNKbWEkFzgs6KSvZLxj8isTaguM98H
 github.com/birdtable/go-files v0.34.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
 github.com/birdtable/go-gitrun v0.10.0 h1:v5RLq0eynk5KHJOfIi8qobJFvNQWd6b8IpYdtBhmmZg=
 github.com/birdtable/go-gitrun v0.10.0/go.mod h1:Gja4XKKLLxEoje06hnMNd3gQrfu5NvNfwIG6thEWCO4=
-github.com/birdtable/go-proc v0.52.0 h1:3tfDS/H2e1jm10gmoehlZURRxntOfegKYFtRp5/ZTrY=
-github.com/birdtable/go-proc v0.52.0/go.mod h1:vM365kpBKXJdtrGv7CQBYVvJ298nu8Yq10GroUbzzQA=
+github.com/birdtable/go-proc v0.53.0 h1:bu902mAI9xyhMGx1EWGXF65KDtlGA6Ja/tnxagQ3uXo=
+github.com/birdtable/go-proc v0.53.0/go.mod h1:vM365kpBKXJdtrGv7CQBYVvJ298nu8Yq10GroUbzzQA=
 github.com/birdtable/go-run v0.12.2 h1:XHdSn6BQPVENDKc/TZg9oGN7tV29JhZBB4xcgK83KM8=
 github.com/birdtable/go-run v0.12.2/go.mod h1:zxJT6UZK7PujCMVpzu0P1S/reCa9ZeW4g4/49b0f690=
 github.com/birdtable/go-shell v0.5.1 h1:t9nd8xGBjDAzsUV0r/cZrs/+ltda/pr5IGn4PmN06Wk=
@@ -66,8 +66,8 @@ github.com/birdtable/go-socket v0.10.0 h1:ETOZIIFZbfTg9BC3bsqyCn6RCqFh6++atFwgFS
 github.com/birdtable/go-socket v0.10.0/go.mod h1:3Zdhcup89//b8E1rWAiUjGVWboKK1hEh+bHPhkQYu3s=
 github.com/birdtable/go-sql v0.4.1 h1:ScGtG6zODNbu8jW7IJGMEo4eSSVWJlRFW5OcT7zjPnA=
 github.com/birdtable/go-sql v0.4.1/go.mod h1:SGUQJHq08sUr3GfLte48fgZg8gm5PLcW5FfGskViDn8=
-github.com/birdtable/go-testkit v0.16.0 h1:zgzlwxTdoZ9/QZG91K5M5fH5TQ9j/9lO0fkT8MyGwtw=
-github.com/birdtable/go-testkit v0.16.0/go.mod h1:Ul+pTh6rbkqEP+37tSWglPF3lje+5kkU/kFcn3FYViA=
+github.com/birdtable/go-testkit v0.17.0 h1:Lx+ouYhQHa+1EjtaUjv1HT6cnfar59BC7pt2e9jc4bI=
+github.com/birdtable/go-testkit v0.17.0/go.mod h1:Ul+pTh6rbkqEP+37tSWglPF3lje+5kkU/kFcn3FYViA=
 github.com/bored-engineer/go-launchd v0.0.0-20241220214420-b514778f4f80 h1:O7c0CDkfGaIa7eNktOIBoPpuaq0zazOqB3iTghXIySw=
 github.com/bored-engineer/go-launchd v0.0.0-20241220214420-b514778f4f80/go.mod h1:fuBezjGxBjQFkJeCIN1eTo9c27q2WxjHK7tRlfBkyQk=
 github.com/catppuccin/go v0.2.0 h1:ktBeIrIP42b/8FGiScP9sgrWOss3lw0Z5SktRoithGA=

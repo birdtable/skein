@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: `skein job --shell` no longer promises the aliases of your shell's startup files, which never applied. Their functions do apply, so write an alias a job needs as a function.
+time: 2026-12-23T17:45:00Z

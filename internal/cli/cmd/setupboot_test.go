@@ -1,11 +1,14 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // setup says, where a login service runs the Engine, that the Engine starts
@@ -32,6 +35,27 @@ func TestSetupSaysTheStartAtBootStep(t *testing.T) { //nolint:paralleltest // se
 		out, _ := capture(t, func() int { return Setup(t.Context(), SetupOptions{File: p.file}) })
 		if said := strings.Contains(strings.Join(strings.Fields(out), " "), step); said != c.service {
 			t.Errorf("%s: setup says the start-at-boot step %v, want %v:\n%s", c.name, said, c.service, out)
+		}
+	}
+}
+
+// An account for which no login service runs, as in a container, is not told
+// how to start at boot: no unit is written there, so the step would do nothing.
+func TestTheStartAtBootStepIsNotForAnAccountWithNoLoginService(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere and launchd
+	serviceHere(t)
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	for name, c := range map[string]struct {
+		state error
+		says  bool
+	}{
+		"none runs":  {fmt.Errorf("%w: no bus", spec.ErrNoLoginService), false},
+		"one runs":   {nil, true},
+		"can't tell": {errors.New("its socket is there"), true},
+	} {
+		swap(t, &launchd, func() spec.Service { return &fakeEngineUnit{stateErr: c.state} })
+		out, _ := capture(t, func() int { moveEngine(t.Context(), d, "acme"); return 0 })
+		if said := strings.Contains(strings.Join(strings.Fields(out), " "), loginItemLine()); said != c.says {
+			t.Errorf("%s: the start-at-boot step is said %v, want %v:\n%s", name, said, c.says, out)
 		}
 	}
 }

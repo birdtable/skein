@@ -1,7 +1,9 @@
 package claude
 
 import (
+	"bytes"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +18,9 @@ import (
 // pluginGolden is the hooks.json the plugin writes for the hook's own spec.
 const pluginGolden = "testdata/golden/plugin-hooks.json"
 
+// installed is where the golden file says skein is.
+const installed = "/usr/local/bin/skein"
+
 // The plugin's hooks.json, for the hook's spec, is a golden file, byte for
 // byte the one internal/hook wrote before the writer moved here (#947):
 // every hook event skein registers, in exec form, the same for every agent
@@ -28,10 +33,13 @@ const pluginGolden = "testdata/golden/plugin-hooks.json"
 // push or question through.
 func TestHooksJSON(t *testing.T) {
 	t.Parallel()
-	b, err := HooksJSON(hook.Plugin("/usr/local/bin/skein"))
+	program := filepath.ToSlash(abs(installed))
+	b, err := HooksJSON(hook.Plugin(program))
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The golden file names the program as Linux holds it.
+	b = bytes.ReplaceAll(b, []byte(program), []byte(installed))
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
 		if err := os.WriteFile(pluginGolden, b, 0o600); err != nil {
 			t.Fatal(err)
@@ -44,14 +52,14 @@ func TestHooksJSON(t *testing.T) {
 	if string(b) != string(want) {
 		t.Errorf("hooks.json is not %s (SKEIN_GOLDEN=write writes it again):\n--- got\n%s\n--- want\n%s", pluginGolden, b, want)
 	}
-	if again, _ := HooksJSON(hook.Plugin("/usr/local/bin/skein")); string(again) != string(b) {
+	if again, _ := HooksJSON(hook.Plugin(program)); strings.ReplaceAll(string(again), program, installed) != string(b) {
 		t.Error("two writes differ")
 	}
 }
 
 // madeUp is a made-up plugin spec, for the writer's own tests.
 func madeUp() spec.PluginSpec {
-	return spec.PluginSpec{Program: "/opt/acme/skein", Events: []string{"SessionStart", "PreToolUse", "Stop", "FileChanged"},
+	return spec.PluginSpec{Program: abs("/opt/acme/skein"), Events: []string{"SessionStart", "PreToolUse", "Stop", "FileChanged"},
 		Budget:   func(ev, word string) int { return len(ev) + len(word) },
 		Rewake:   map[string]string{"SessionStart": "wake", "FileChanged": ""},
 		Closed:   map[string]string{"gate": "Bash", "ask": "AskUserQuestion"},
@@ -141,9 +149,8 @@ func TestWritePlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"hooks/hooks.json", ".claude-plugin/plugin.json", "skills/standdown/SKILL.md"} {
-		st, err := os.Stat(filepath.Join(dir, p))
-		if err != nil || st.Mode().Perm() != 0o600 {
-			t.Errorf("%s: %v", p, err)
+		if !asKept(t, filepath.Join(dir, p), 0o600) {
+			t.Errorf("%s is missing, or not kept as 0600", p)
 		}
 	}
 	if got := (Plugin{}).HooksFile(dir); got != filepath.Join(dir, "hooks", "hooks.json") {
@@ -153,4 +160,26 @@ func TestWritePlugin(t *testing.T) {
 	if !strings.Contains(string(m), `"hookContract": 7`) || !strings.Contains(string(m), `"name": "skein"`) {
 		t.Errorf("the manifest:\n%s", m)
 	}
+}
+
+// asKept reports the file at path there with the permissions this system keeps
+// of one written with perm, which where it keeps none is not perm.
+func asKept(t *testing.T, path string, perm fs.FileMode) bool {
+	t.Helper()
+	probe := filepath.Join(isolate.TempDir(t), "kept")
+	if err := os.WriteFile(probe, nil, perm); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(probe, perm); err != nil {
+		t.Fatal(err)
+	}
+	var had [2]fs.FileMode
+	for i, p := range []string{path, probe} {
+		st, err := os.Stat(p)
+		if err != nil {
+			return false
+		}
+		had[i] = st.Mode().Perm()
+	}
+	return had[0] == had[1]
 }

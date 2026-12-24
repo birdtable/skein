@@ -73,7 +73,7 @@ func contextLimits(d paths.Dirs, f *formation.Formation) map[string]statusread.C
 		if err != nil {
 			continue
 		}
-		if e, err := t.Resolve(a.Name); err == nil {
+		if e, err := t.Peek(a.Name); err == nil {
 			out[a.Name] = statusread.ContextLimit{Tokens: e.Context, WarnShare: e.WarnShare(), Window: e.RiseWindow(), Model: e.Model, Effort: e.Effort}
 		}
 	}

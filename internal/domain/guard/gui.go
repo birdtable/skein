@@ -1,19 +1,22 @@
 package guard
 
 // The GUI guard's decision: a call that drives the machine's screen
-// is held while the screen is locked, while a person used the keyboard or
-// pointer in the last Idle, and, for keystrokes or clicks a shell line sends
-// to an app it names, while another app is in front. It reads nothing: the
-// hook reads machine.toml's [guards.gui] and the screen and hands them in.
-// It fails open (R9): a reading it does not have lets the call through, and
-// the decision says what was unread, never that the screen was free.
+// is held while the screen is locked or a person used the keyboard or pointer
+// in the last Idle, and a shell line that sends keystrokes or clicks without
+// activating an app is held whatever the screen says, so no line types into
+// whatever a person has in front. It reads nothing: the hook reads
+// machine.toml's [guards.gui] and the screen and hands them in. It fails open
+// (R9): a reading it does not have does not hold the call, and the decision
+// says what was unread, never that the screen was free.
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -34,8 +37,8 @@ type GUIRule struct {
 	// Tools are the MCP tools that drive a screen: a name, or a prefix
 	// ending in *.
 	Tools []string
-	// Commands are regular expressions: a shell line matching one sends
-	// keystrokes or clicks.
+	// Commands are regular expressions: a shell line that runs a program one
+	// names sends keystrokes or clicks.
 	Commands []string
 	// Idle is how long a person must have left the keyboard and pointer.
 	Idle time.Duration
@@ -53,36 +56,63 @@ type GUIInput struct {
 	Screen  spec.Screen
 }
 
-// targetApp is the app a shell line's AppleScript tells; activates is a line
-// that brings it to the front itself.
-var (
-	targetApp = regexp.MustCompile(`tell application "([^"]+)"`)
-	activates = regexp.MustCompile(`\bactivate\b`)
-)
+// activates is a line that brings an app to the front itself, as AppleScript
+// says it. A path ending in activate, a Python environment's, is not one.
+var activates = regexp.MustCompile(`(^|[^-./\\\w])activate\b`)
 
 // Drives is whether r holds tool, with a shell tool's command: an MCP tool
-// its Tools name, or a shell line one of its Commands matches; target is the
-// app the line sends input to when it names one and does not bring it to the
-// front itself, "" otherwise. A Commands entry that does not compile matches
+// its Tools name, or a shell line that runs a program one of its Commands names; bare is such a
+// line that activates no app. A Commands entry that does not compile matches
 // nothing: machine.toml's check refuses one before the guard reads it.
-func (r GUIRule) Drives(tool, command string) (drives bool, target string) {
+func (r GUIRule) Drives(tool, command string) (drives, bare bool) {
 	if tool != BashTool {
 		for _, t := range r.Tools {
 			if p, ok := strings.CutSuffix(t, "*"); (ok && strings.HasPrefix(tool, p)) || tool == t {
-				return true, ""
+				return true, false
 			}
 		}
-		return false, ""
+		return false, false
 	}
 	for _, c := range r.Commands {
-		if re, err := regexp.Compile(c); err == nil && re.MatchString(command) {
-			if m := targetApp.FindStringSubmatch(command); m != nil && !activates.MatchString(command) {
-				return true, m[1]
-			}
-			return true, ""
+		if re, err := regexp.Compile(c); err == nil && runs(re, command) {
+			return true, !activates.MatchString(command)
 		}
 	}
-	return false, ""
+	return false, false
+}
+
+// lookup is a command -v or -V standing as a command of its own: it names a
+// program and runs none, and a shell reading takes command for a wrapper.
+var lookup = regexp.MustCompile(`(^|[;&|!\n]|\bif\b)\s*command\s+-[vV]\b[^;&|\n]*`)
+
+// runs is whether line runs a program re names: a match that begins in the
+// name of a command's program, its words read as the gate reads them, so a
+// word that only stands in the line, as in which or an install, is none. A
+// program fed a heredoc or a here-string is matched against the whole line,
+// which holds the text it reads. A line that can't be read is matched whole.
+func runs(re *regexp.Regexp, line string) bool {
+	cmds, err := gate.Commands(lookup.ReplaceAllString(line, "${1} true"))
+	if err != nil {
+		return re.MatchString(line)
+	}
+	fed := strings.Contains(line, "<<")
+	for _, c := range cmds {
+		if len(c) == 0 {
+			continue
+		}
+		program := path.Base(c[0])
+		rest := []string{strings.Join(c[1:], " ")}
+		if fed {
+			rest = append(rest, line)
+		}
+		for _, r := range rest {
+			at := re.FindStringIndex(program + " " + strings.ReplaceAll(r, "\n", " "))
+			if at != nil && at[0] < len(program) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // GUI is the GUI guard's decision on in: a call it does not hold passes
@@ -98,7 +128,7 @@ func GUI(in GUIInput) Decision {
 	case !in.Rule.On:
 		return Decision{}
 	}
-	drives, target := in.Rule.Drives(in.Tool, in.Command)
+	drives, bare := in.Rule.Drives(in.Tool, in.Command)
 	if !drives {
 		return Decision{}
 	}
@@ -113,17 +143,18 @@ func GUI(in GUIInput) Decision {
 	}
 	if s.Idle != nil {
 		if *s.Idle < in.Rule.Idle {
-			holds = append(holds, fmt.Sprintf("a person used the keyboard or pointer %s ago, under the %s the screen must be left", s.Idle.Round(time.Second), in.Rule.Idle))
+			holds = append(holds, fmt.Sprintf("a person used the keyboard or pointer within the last %s", in.Rule.Idle))
 		} else {
 			read = append(read, "idle "+s.Idle.Round(time.Second).String())
 		}
 	}
-	if target != "" && s.Front != "" {
-		if s.Front != target {
-			holds = append(holds, fmt.Sprintf("%s is in front, not %s, which the line sends input to", s.Front, target))
-		} else {
-			read = append(read, target+" in front")
+	advice := "Try again when the screen is free."
+	if bare {
+		advice = "Bring the app it is for to the front in the same line (osascript -e 'tell application \"NAME\" to activate')."
+		if len(holds) > 0 {
+			advice += " Then try again when the screen is free."
 		}
+		holds = append(holds, "the line sends keystrokes or clicks and activates no app, so they would go to whatever is in front")
 	}
 	unread := ""
 	if len(s.Unread) > 0 {
@@ -135,5 +166,5 @@ func GUI(in GUIInput) Decision {
 	case in.Rule.Measure:
 		return Decision{Held: true, Reason: MeasureWords + strings.Join(holds, "; ") + unread}
 	}
-	return Decision{Deny: true, Held: true, Reason: "skein holds this call, which drives the screen: " + strings.Join(holds, "; ") + unread + ". Try again when the screen is free."}
+	return Decision{Deny: true, Held: true, Reason: "skein holds this call, which drives the screen: " + strings.Join(holds, "; ") + unread + ". " + advice}
 }

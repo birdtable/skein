@@ -29,7 +29,7 @@ var ErrNotTheEngine = errors.New("the socket is not shown to be skein-engine's")
 // system names the answering process (Linux alone, as go-socket's peer
 // says), the lock's note must name that process too.
 //
-// A named pipe (spec.IsPipe) is no file, so there is no folder and no
+// A named pipe (overPipe) is no file, so there is no folder and no
 // socket to judge: any account may make a pipe at a name nobody serves. What
 // stands in is the pipe's owner, which go-socket's peer reads on the dialling
 // side and which alone may make a server end of it: it must be this account,
@@ -105,11 +105,18 @@ func (p Proven) keep(c net.Conn, addr string, err error) (net.Conn, error) {
 	return c, nil
 }
 
+// overPipe is whether c is a named pipe's, as the connection says itself: a
+// Unix socket's says "unix". Any other kind is judged as a socket is, by its
+// folder and its file, and so refused where it has neither. The address is
+// not asked: what reads its spelling is go-socket's listen, a listener the
+// hook does not link.
+func overPipe(c net.Conn) bool { return c.RemoteAddr().Network() == "pipe" }
+
 // prove is nil where c, dialled at addr, is shown to be the engine's. The
 // lock is looked at only after a call was taken, so a look never meets an
 // engine that is still starting.
 func (p Proven) prove(c net.Conn, addr string) error {
-	if !spec.IsPipe(addr) {
+	if !overPipe(c) {
 		if _, err := trust.Path(filepath.Dir(addr), trust.PrivateFolder, trust.Who{}); err != nil {
 			return err
 		}

@@ -1,11 +1,12 @@
 package jobs
 
 // A run through the caller's shell: skein job runs a command's
-// program itself, so a shell function or alias the caller's startup files
-// define, such as an npm that sets a registry's token for npm alone, never
-// runs under it. A job with shell = true, or a run with --shell, runs the
+// program itself, so a shell function the caller's startup files define,
+// such as an npm that sets a registry's token for npm alone, never runs
+// under it. A job with shell = true, or a run with --shell, runs the
 // command through the caller's $SHELL, interactive, which reads those files
-// first.
+// first. Their functions apply. Their aliases do not: a shell expands an
+// alias as it reads a line, and the command is handed to it as parameters.
 
 import (
 	"fmt"
@@ -66,7 +67,7 @@ func ShellArgv(shell, path string, argv []string) []string {
 
 // ShellNote is skein job's line for a run through shell, which Hold says.
 func ShellNote(shell string) string {
-	return fmt.Sprintf("runs through %s -i +m, so the functions and aliases its startup files define apply; each run pays the shell's start", shell)
+	return fmt.Sprintf("runs through %s -i +m, so the functions its startup files define apply, and their aliases do not (write one as a function); each run pays the shell's start", shell)
 }
 
 // ShellMark is what the slots' listing adds to a holder whose command runs

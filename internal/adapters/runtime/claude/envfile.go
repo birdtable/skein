@@ -36,11 +36,11 @@ func putPath(file string, dirs []string) error {
 		if d == "" || strings.ContainsAny(d, "\n\x00") {
 			return fmt.Errorf("%q is no folder to put on the PATH", d)
 		}
-		named, err := shell.ShellPath(shell.LocalSystem(), d)
+		way, err := shell.ShellPath(shell.LocalSystem(), d)
 		if err != nil {
 			return fmt.Errorf("%q is no folder to put on the PATH: %w", d, err)
 		}
-		quoted = append(quoted, "'"+strings.ReplaceAll(named, "'", `'\''`)+"'")
+		quoted = append(quoted, "'"+strings.ReplaceAll(way, "'", `'\''`)+"'")
 	}
 	line := []byte("export PATH=" + strings.Join(quoted, ":") + `:"$PATH"` + "\n")
 	held, err := os.ReadFile(file) //nolint:gosec // the file Claude named for this session's hooks

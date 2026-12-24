@@ -11,7 +11,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
+
+	"github.com/birdtable/go-proc/proc"
 )
 
 func main() {
@@ -66,7 +70,25 @@ func bench(ctx context.Context, bin string, runs int, emptyHome bool) (Result, e
 			return Result{}, err
 		}
 		defer func() { _ = os.RemoveAll(home) }() //nolint:errcheck // a temporary home left behind costs nothing
-		env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "XDG_STATE_HOME=" + home, "CLAUDE_CONFIG_DIR=" + home}
+		if env, err = homeIn(home); err != nil {
+			return Result{}, err
+		}
 	}
 	return Run(ctx, bin, runs, env...)
+}
+
+// homeIn is the variables that place every folder a program on this system
+// looks for, its home, its state and its temp folder among them, beneath
+// root, each folder made, and Claude's config home at root.
+func homeIn(root string) ([]string, error) {
+	env := proc.HomeEnv(root)
+	for _, kv := range env {
+		// HOMEDRIVE and HOMEPATH name the home in two parts, neither a path
+		if _, dir, _ := strings.Cut(kv, "="); filepath.IsAbs(dir) {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return append(env, "CLAUDE_CONFIG_DIR="+root), nil
 }

@@ -73,7 +73,7 @@ func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 	t.Parallel()
 	d, folder := opened(t)
 	modes := map[string]fs.FileMode{folder: FolderMode, d.Addr(): Mode}
-	if spec.IsPipe(d.Addr()) {
+	if listen.IsPipe(d.Addr()) {
 		// A pipe is no file and has no mode: its name and its owner are read.
 		modes = nil
 		if want, err := listen.Local(folder, Name); err != nil || !strings.HasPrefix(d.Addr(), `\\.\pipe\`+Name+"-") || len(d.Addr()) != len(want) {
@@ -95,7 +95,7 @@ func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
 
-	if spec.IsPipe(d.Addr()) {
+	if listen.IsPipe(d.Addr()) {
 		bound, stop := context.WithTimeout(t.Context(), 10*time.Second)
 		c, err := dial.Local(bound, d.Addr())
 		stop()
@@ -139,7 +139,7 @@ func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 		}
 		t.Errorf("the address after the stop: %v, want nothing serving", err)
 	}
-	if spec.IsPipe(d.Addr()) {
+	if listen.IsPipe(d.Addr()) {
 		return
 	}
 	if _, err := os.Lstat(d.Addr()); !errors.Is(err, fs.ErrNotExist) {
@@ -184,7 +184,7 @@ func TestAFolderOthersMayEnterIsRefused(t *testing.T) {
 	}
 	if addr, err := listen.Local(folder, Name); err != nil {
 		t.Fatal(err)
-	} else if !spec.IsPipe(addr) {
+	} else if !listen.IsPipe(addr) {
 		d, err := Open(t.Context(), folder, &keeper{})
 		if err == nil {
 			_ = d.Close()

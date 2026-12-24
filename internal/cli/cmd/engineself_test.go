@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -32,6 +33,56 @@ func programHere(t *testing.T, door *fakeDoor, fail error) *[]string {
 		return spec.EngineStarted{PID: 42}, nil
 	})
 	return &ran
+}
+
+// serviceHere has this machine run the Engine under a login service, whatever
+// system it is.
+func serviceHere(t *testing.T) {
+	t.Helper()
+	swap(t, &loginServiceHere, true)
+}
+
+// Where the login service's unit can't be read, a plain no from the service
+// starts the program beside skein and says that start at login is off and
+// why; a service that may run and could not be asked starts nothing, and says
+// what a person does; and so does any other failure, without those words.
+//
+// What it costs when this fails: a container or a bare login has no Engine
+// though one could run, or one is started beside the login service's own.
+func TestAStartFollowsWhatTheLoginServiceAnswers(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, Runnable and RunEngine
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	dryRun(t, false)
+	for _, c := range []struct { //nolint:paralleltest // serial: as its test
+		name        string
+		err         error
+		runs, code  int
+		says, lacks string
+	}{
+		{"none runs", fmt.Errorf("%w: no bus", spec.ErrNoLoginService), 1, 0, "start at login is off: no login service runs for this account: no bus", "sign in to the account"},
+		{"can't tell", fmt.Errorf("%w: its socket is there", spec.ErrLoginServiceUnread), 0, ending.Code(ending.Failed), "sign in to the account itself", "start at login is off"},
+		{"another failure", errors.New("exit 5"), 0, ending.Code(ending.Failed), "exit 5", "sign in to the account"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			door := &fakeDoor{}
+			engineHere(t, door, &fakeEngineUnit{stateErr: c.err})
+			serviceHere(t)
+			ran := programHere(t, door, nil)
+			out, code := capture(t, func() int { return engineStart(t.Context(), d, "") })
+			out = strings.Join(strings.Fields(out), " ")
+			if code != c.code || len(*ran) != c.runs || !strings.Contains(out, c.says) || strings.Contains(out, c.lacks) {
+				t.Errorf("engine start: exit %d, programs run %v, want %d and %d runs, saying %q and not %q:\n%s", code, *ran, c.code, c.runs, c.says, c.lacks, out)
+			}
+			door = &fakeDoor{}
+			engineHere(t, door, &fakeEngineUnit{stateErr: c.err})
+			ran = programHere(t, door, nil)
+			capture(t, func() int {
+				if err := BringUp(t.Context(), d, door); (err == nil) != (c.runs == 1) || len(*ran) != c.runs || err != nil && !strings.Contains(err.Error(), c.says) {
+					t.Errorf("a command's own start: %v, programs run %v, want %d runs", err, *ran, c.runs)
+				}
+				return 0
+			})
+		})
+	}
 }
 
 // An Engine that can't be brought up says what failed and how to start it
@@ -182,7 +233,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 	})
 	t.Run("doctor", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		engineHere(t, &fakeDoor{upAt: 1}, &fakeEngineUnit{})
-		swap(t, &loginServiceHere, true)
+		serviceHere(t)
 		if w := looseEngine(t.Context(), d); len(w) != 1 || !strings.Contains(w[0], "start at login is off: skein engine enable turns it on") {
 			t.Errorf("doctor with an Engine and no unit: %q", w)
 		}
