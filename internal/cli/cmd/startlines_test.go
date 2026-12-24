@@ -89,7 +89,7 @@ func TestAFleetStartSaysEachStartThenTheCount(t *testing.T) { //nolint:parallelt
 	}
 
 	fell := startSaid(t, ending.Code(ending.Failed), applyFailed(1, 0, 0, []string{"hub"}), []string{"one", "two"},
-		queued, did("failed", "hub", spec.EngineActionFailed, "skein waited 30 s for the Engine"), steward)
+		queued, did("failed", "hub", spec.EngineActionFailed, "start: skein waited 30 s for the Engine"), steward)
 	golden(t, "screen-fleet-start-failed.txt", fell)
 	if strings.Count(fell, "hub  ") != 1 || strings.Count(fell, "queued") != 1 {
 		t.Errorf("a failure or a queue is said twice:\n%s", fell)
@@ -99,5 +99,29 @@ func TestAFleetStartSaysEachStartThenTheCount(t *testing.T) { //nolint:parallelt
 		queued, did("started", "hub", spec.EngineActionDone, ""), steward)
 	if !strings.HasSuffix(held, "\n\n2 started, 1 queued.  1 warning\n") || strings.Contains(held, "e2e") {
 		t.Errorf("with one queued and none failed it says:\n%s", held)
+	}
+}
+
+// An agent has one line in a fleet's start, its start's own: a step beside the
+// start that failed, as arming its repo's hooks, is none of it, and holds
+// nobody back. A folder not made is its start's failure, since nothing else
+// says that the start did not go.
+//
+// What it costs when this fails: a person reads that an agent didn't start, and
+// on the next line that it did.
+func TestAFailedStepBesideAStartIsNotItsLine(t *testing.T) { //nolint:paralleltest // capture swaps the console
+	failed := func(why string) spec.EngineAction { return did("failed", "hub", spec.EngineActionFailed, why) }
+	started := did("started", "hub", spec.EngineActionDone, "declared, not running")
+	waits := did("queued", "e2e", spec.EngineActionRefused, "hub is not up")
+	for _, why := range []string{"arm: me/tidy's default branch: no such file", "telling lead it started: no answer", "keeping its session id s1: disk full"} {
+		out := startSaid(t, 0, heldEnding(1, 1), nil, failed(why), started, waits)
+		if strings.Count(out, "hub  ") != 1 || !strings.Contains(out, "✓ started") || strings.Contains(out, "didn't start") || strings.Contains(out, "e2e") {
+			t.Errorf("%q beside a start that took says:\n%s", why, out)
+		}
+	}
+	for _, why := range []string{"worktree: the folder is there", "clone: no access", "include: disk full"} {
+		if out := startSaid(t, ending.Code(ending.Failed), applyFailed(0, 0, 0, []string{"hub"}), nil, failed(why)); !strings.Contains(out, "didn't start: "+why+".") {
+			t.Errorf("%q says:\n%s", why, out)
+		}
 	}
 }

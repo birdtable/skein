@@ -39,7 +39,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 	if err := os.WriteFile(filepath.Join(home, "fake-agents.json"), []byte("["+session+"]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "import", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "builder-1", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	builder := func(step string) (string, string) {

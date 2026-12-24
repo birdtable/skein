@@ -44,12 +44,12 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	ops := isolate.TempDir(t) // builder's session, adopted, so status reads its hook events
+	ops := isolate.TempDir(t) // builder-1's session, adopted, so status reads its hook events
 	session := fmt.Sprintf(`{"sessionId":"eeeeeeee-3333-4333-8333-333333333333","pid":%d,"cwd":%q,"name":"ops","kind":"interactive","status":"idle","startedAt":1}`, os.Getpid(), ops)
 	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"), []byte("["+session+"]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "import", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "builder-1", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	newer := newerFleetDatabase(t, dir, env)

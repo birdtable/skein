@@ -17,10 +17,14 @@ import (
 // read. A command's plan, a send's or an up's, reads only the clones of
 // the repos it starts in: the rounds rearm the rest, and a send to one
 // agent read every repo's clone. A folder a launcher makes on its own
-// machine is not armed here.
+// machine is not armed here, nor a clone that is not there and that out does
+// not make: its agent has a folder already, and no push runs from the clone.
 func (c *Crew) arms(ctx context.Context, out []plan.Action, p *plan.Plan) []plan.Action {
-	starts := map[string]bool{}
+	starts, clones := map[string]bool{}, map[string]bool{}
 	for _, act := range out {
+		if act.Do == plan.Clone && act.Clone != nil {
+			clones[act.Clone.Dir] = true
+		}
 		if ag, ok := c.Roster.Agent(act.Agent); ok && act.Starts() {
 			starts[ag.Repo] = true
 		}
@@ -32,7 +36,7 @@ func (c *Crew) arms(ctx context.Context, out []plan.Action, p *plan.Plan) []plan
 		case !ok || done[repo]:
 		case act.Starts():
 			done[repo] = true
-			with = append(with, c.startArm(ctx, act, repo, p)...)
+			with = append(with, c.startArm(ctx, act, repo, clones, p)...)
 		case !starts[repo] && c.Watching && c.Roster.RepoRearms(repo):
 			done[repo] = true
 			with = append(with, c.rearm(ctx, act, repo)...)
@@ -56,8 +60,8 @@ func (c *Crew) armRepo(act plan.Action) (string, bool) {
 
 // startArm is the arm step ahead of act, a start of repo's first agent,
 // where its main clone is not armed, and what could not be read goes into
-// p's warnings.
-func (c *Crew) startArm(ctx context.Context, act plan.Action, repo string, p *plan.Plan) []plan.Action {
+// p's warnings. clones are the folders the plan clones into.
+func (c *Crew) startArm(ctx context.Context, act plan.Action, repo string, clones map[string]bool, p *plan.Plan) []plan.Action {
 	main, err := c.Roster.CloneDir(c.Dirs, repo)
 	a, warn := c.Host.ArmStep(ctx, repo, main, c.Roster.RepoHooks(repo))
 	if err != nil {
@@ -66,7 +70,7 @@ func (c *Crew) startArm(ctx context.Context, act plan.Action, repo string, p *pl
 	if warn != "" {
 		p.Warnings = append(p.Warnings, warn)
 	}
-	if a == nil {
+	if a == nil || a.Folder == "" && !clones[main] { // no folder read: the clone is not there
 		return nil
 	}
 	return []plan.Action{{Do: plan.Arm, Agent: act.Agent, Kind: act.Kind, Reason: c.Words.ArmLine(*a), Arm: a}}

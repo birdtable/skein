@@ -144,6 +144,12 @@ b = { kind = "builder", repo = "me/acme" }
 	if code != 0 || !strings.Contains(out, "b   queued: acme's share of this computer is 1 agent, and 1 is running") {
 		t.Errorf("start b: exit %d\n%s", code, out)
 	}
+	dryRun(t, true)
+	const share = "acme's share of this computer is 1 agent, and 1 is running"
+	if kept, _ := keptPlan(t, func() int { return Start(StartOptions{File: p.file, Name: "b"}) }); len(kept.Actions) != 1 || kept.Actions[0].Reason != share {
+		t.Errorf("start b's dry run: --json's plan is %+v, want the text's reason, %q", kept.Actions, share)
+	}
+	dryRun(t, false)
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "a"}) })
 	if code != 0 || !strings.Contains(out, "a   already running, starting.  talk to it: skein agent attach a") {
 		t.Errorf("start a, running: exit %d\n%s", code, out)

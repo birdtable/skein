@@ -66,7 +66,7 @@ func sendFleet(t *testing.T, parked bool) (string, map[string]string, func(args 
 
 func inboxOf(t *testing.T, env map[string]string) string {
 	t.Helper()
-	return enginetest.Inbox(t, env, "tidy", "builder")
+	return enginetest.Inbox(t, env, "tidy", "builder-1")
 }
 
 // postedID is the id send says it posted the note as.
@@ -131,11 +131,11 @@ func sendWakes(t *testing.T, _ string, env map[string]string, run func(args ...s
 	}
 }
 
-// bodyKept checks that body is kept in a file beside the builder's inbox and that the note posted
+// bodyKept checks that body is kept in a file beside builder-1's inbox and that the note posted
 // as id is a pointer to it, not the body.
 func bodyKept(t *testing.T, env map[string]string, id, body string) {
 	t.Helper()
-	notes := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "notes")
+	notes := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder-1", "notes")
 	ents, err := os.ReadDir(notes)
 	if err != nil || len(ents) != 1 {
 		t.Fatalf("the notes beside the inbox: %v %v", ents, err)

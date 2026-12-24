@@ -27,8 +27,8 @@ func (c countReading) Reading(context.Context, string) (spec.EngineReading, erro
 }
 
 // The count line says the fleet, the Engine's state and its agents counted,
-// from the reading the Engine keeps, and unread where it has none young
-// enough or does not answer.
+// from the reading the Engine keeps: the fleet alone where it has none young
+// enough, and why where it does not answer.
 //
 // What it costs when this fails: a fleet nobody could read shows as 0
 // running, or a person acts on a fleet the command never named.
@@ -52,17 +52,49 @@ func TestACommandOpensOnTheFleetsCount(t *testing.T) { //nolint:paralleltest // 
 	}{
 		{"young", countReading{got: at(time.Second)}, "acme   2 running (1 needs you) · 1 off\n\n"},
 		{"older", countReading{got: at(40 * time.Second)}, "acme   2 running (1 needs you) · 1 off · read 40s ago\n\n"},
-		{"too old", countReading{got: at(time.Hour)}, "acme   counts unread\n\n"},
-		{"none", countReading{got: spec.EngineReading{None: true}}, "acme   counts unread\n\n"},
-		{"down", countReading{err: spec.ErrEngineDown}, "acme   Engine down · counts unread\n\n"},
-		{"another version", countReading{err: spec.ErrDoorMismatch}, "acme   Engine: another version · counts unread\n\n"},
-		{"slow", countReading{err: errors.New("no answer")}, "acme   Engine unread · counts unread\n\n"},
+		{"too old", countReading{got: at(time.Hour)}, "acme\n\n"},
+		{"none", countReading{got: spec.EngineReading{None: true}}, "acme\n\n"},
+		{"down", countReading{err: spec.ErrEngineDown}, "acme   Engine down\n\n"},
+		{"never started", countReading{err: spec.ErrEngineNeverRan}, "acme   Engine not started\n\n"},
+		{"another version", countReading{err: spec.ErrDoorMismatch}, "acme   Engine: another version\n\n"},
+		{"slow", countReading{err: errors.New("no answer")}, "acme   Engine unread\n\n"},
 	} {
 		swap(t, &EngineReadings, func(string) ReadingRows { return c.is })
 		out, rows := capture(t, func() int { return AnswerFirst(t.Context(), envDirs(t), RosterAsk{File: p.file}, p.file) })
 		if out != c.want || rows != 2 {
 			t.Errorf("%s: the line reads %q in %d rows, want %q in 2", c.name, out, rows, c.want)
 		}
+	}
+}
+
+// A command that ends on an error of its line, or of the fleet's files, has no
+// count line: the error is all it says.
+//
+// What it costs when this fails: a person who mistyped a name reads the fleet's
+// line first, and the error under it.
+func TestAnErrorHasNoCountLine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReadings
+	p := newProject(t, parkRoster)
+	swap(t, &EngineReadings, func(string) ReadingRows { return countReading{got: spec.EngineReading{None: true}} })
+	opens := func(name string) string {
+		out, _ := capture(t, func() int { return AnswerFirst(t.Context(), envDirs(t), RosterAsk{File: p.file, Names: name}, p.file) })
+		return out
+	}
+	for name, want := range map[string]string{
+		"": "acme\n\n", "builder": "acme\n\n", "builder-1": "",
+	} {
+		if got := opens(name); got != want {
+			t.Errorf("a command on %q opens on %q, want %q", name, got, want)
+		}
+	}
+	agents := filepath.Join(filepath.Dir(p.file), "agents")
+	if err := os.MkdirAll(agents, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agents, "nobody.toml"), []byte("effort = \"high\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := opens(""); got != "" {
+		t.Errorf("a fleet with a file that does not load opens on %q", got)
 	}
 }
 

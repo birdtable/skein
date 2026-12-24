@@ -238,7 +238,9 @@ func sayStatus(d paths.Dirs, r StatusReport, o StatusOptions, line []string, res
 		return printPlain(r, o.AllFleets)
 	}
 	if o.Fleet && r.NoList == "" && atRest(contract.Tally(seenOf(d, r.Project, r.Agents), false)) {
+		printEach(con.Note, "", oldReading(r, line)) // status_resting.go
 		con.Log("%s", restingFleet(r.Project, r.Agents))
+		printRestNotes(r.Agents)
 		underAgents(r, o)()
 		return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "") //nolint:forbidigo // as below
 	}

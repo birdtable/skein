@@ -80,9 +80,22 @@ func (m *Model) readSoon() tea.Cmd {
 	}
 }
 
+// heldNoteRows is the notes that wait for f's agents, the first few and how many
+// more there are.
+func (m *Model) heldNoteRows(f Fleet) []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	for i, h := range f.Held {
+		if i == listedShown && len(f.Held) > listedShown+1 {
+			return append(rows, m.says(strconv.Itoa(len(f.Held)-i)+" more notes held: skein fleet show "+f.Name, true)...)
+		}
+		rows = append(rows, m.says(h, true)...)
+	}
+	return rows
+}
+
 // restingRows is what f's overview says of a fleet at rest: that nothing runs,
-// who a start brings up where that is known, and its folder where it is not
-// this one.
+// who a start brings up where that is known, the notes that wait for its
+// agents, and its folder where it is not this one.
 func (m *Model) restingRows(f Fleet) []widgets.PanelRow {
 	if ready := m.readyRows(f); ready != nil {
 		return ready
@@ -97,6 +110,7 @@ func (m *Model) restingRows(f Fleet) []widgets.PanelRow {
 			rows = append(rows, m.says(l, false)...)
 		}
 	}
+	rows = append(rows, m.heldNoteRows(f)...)
 	if !f.Here && f.Dir != "" {
 		rows = append(rows, widgets.PanelRow{Text: f.Dir, Dim: true, Says: true})
 	}

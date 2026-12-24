@@ -1,6 +1,6 @@
 exit 1
 --- stdout
-acme   Engine down · counts unread
+acme   Engine not started
 picked by --file · this folder has no fleet
 
 --- stderr

@@ -407,3 +407,26 @@ func TestAFleetsSettingsAreThePages(t *testing.T) {
 		t.Errorf("an app that opens no file offers to:\n%s", f)
 	}
 }
+
+// A fleet at rest says the notes that wait for its agents, three of them and
+// how many more: no row of an agent is there to say them.
+//
+// What it costs when this fails: a note sent to an agent that doesn't run is
+// seen by nobody until the agent starts.
+func TestAFleetAtRestSaysItsHeldNotes(t *testing.T) {
+	t.Parallel()
+	draws := func(held ...string) string {
+		w := pageWorld()
+		for i := range w.Fleets {
+			if w.Fleets[i].Here {
+				w.Fleets[i].Held = held
+			}
+		}
+		return pageDraws(pageApp(t, w).OpenHere())
+	}
+	uitest.Golden(t, "frame-held-at-rest-80", draws("hub   held: send-1 from operator, held 2h5m"))
+	five := draws("hub   held: a", "hub   held: b", "e2e   held: c", "e2e   held: d", "e2e   held: e")
+	if !strings.Contains(five, "held: c") || strings.Contains(five, "held: d") || !strings.Contains(five, "2 more notes held: skein fleet show") {
+		t.Errorf("five notes are drawn as:\n%s", five)
+	}
+}
