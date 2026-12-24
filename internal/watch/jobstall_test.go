@@ -65,10 +65,10 @@ func TestJobStallNote(t *testing.T) {
 	}
 }
 
-// A red run kept as load-suspect is told to its agent and its lead, once as
+// A red run kept as load-suspect is told to its agent's lead, once as
 // the run's end dates it; a green one, a run past the window and an agent
 // the roster does not name are told to no one.
-func TestALoadSuspectRunIsToldToItsAgentAndLead(t *testing.T) {
+func TestALoadSuspectRunIsToldToItsAgentsLead(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 12, 20, 0, 0, 0, time.UTC)
 	end, old := now.Add(-time.Minute), now.Add(-3*time.Hour)

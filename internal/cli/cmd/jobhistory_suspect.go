@@ -17,13 +17,13 @@ import (
 )
 
 // jobRunFindings are the findings of the slots stalled and the runs the history
-// marked load-suspect, told to their agent and its lead.
+// marked load-suspect, told to their agent's lead.
 func jobRunFindings(ctx context.Context, d paths.Dirs, f *formation.Formation, c map[string]roster.Job, from, now time.Time) []watch.Finding {
 	return append(watch.SlotStallFindings(jobs.StalledRuns(d, f.Project, c, now), f.Agent), loadSuspectRuns(ctx, d, f, from, now)...)
 }
 
 // loadSuspectRuns are the findings for the runs the job history kept as
-// load-suspect lately and not before from, told to their agent and its lead. A history that
+// load-suspect lately and not before from, told to their agent's lead. A history that
 // cannot be read tells none (R9: it fails open).
 func loadSuspectRuns(ctx context.Context, d paths.Dirs, f *formation.Formation, from, now time.Time) []watch.Finding {
 	if EngineJobHistory == nil {

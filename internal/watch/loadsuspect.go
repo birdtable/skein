@@ -71,10 +71,10 @@ func oneRedRunNote(findings []Finding) []Finding {
 // LoadSuspectFindings are one finding for each agent whose kept runs marked
 // load_suspect ended within LoadSuspectWindow of now and not before from,
 // when the fleet's loop began (zero for a round of no loop): told to the
-// agent and to its lead, the operator where that is its lead, with how many
-// runs and their span, and dated by the latest one's end. A run whose agent
-// the roster (agent) does not name is told to no one. Reads only: nothing is
-// rerun.
+// agent's lead, the operator where that is its lead, and not to the agent,
+// which saw its own run end. It says how many runs and their span, and is
+// dated by the latest one's end. A run whose agent the roster (agent) does not
+// name is told to no one. Reads only: nothing is rerun.
 func LoadSuspectFindings(runs []spec.JobRun, agent func(name string) (formation.Agent, bool), from, now time.Time) []Finding {
 	type red struct {
 		a     formation.Agent
