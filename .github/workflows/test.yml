@@ -22,8 +22,9 @@
 #   release (release.yml, birdtable/ci's go-release) reads the proved-tree artifact of this workflow's
 #   green drain or merge-queue run for the tag's tree, and is red without one.
 # - ci:full gives the whole tree with race-all: it carries ci:race-all (race on every reached domain)
-#   with it, through the call's label-implies. A drain's proof is Linux alone: macOS is
-#   the label ci:os, on any pull request, and the nightly and the release run it. Windows,
+#   with it, through the call's label-implies. A drain's proof is Linux alone, and the
+#   call says so (macos: never): macOS is no part of it. The label ci:os still adds it by hand, on any
+#   pull request, the nightly runs it and the release installs its archive there. Windows,
 #   race on every package and the long runs are long-runs.yml's, every night.
 #
 # A pull request's run starts when it is labelled, marked ready or pushed to. Opening and reopening
@@ -97,7 +98,7 @@ jobs:
       batch-branch: drain-*
       os-pr: '["ubuntu-latest"]'
       os-label: '["macos-latest"]'
-      macos: label
+      macos: never
       # ci:full carries ci:race-all: a drain's proof runs the race on every domain, on Linux; macOS is ci:os.
       label-implies: '{"ci:full": ["ci:race-all"]}'
       prepare: .github/ci/prepare.sh

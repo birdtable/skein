@@ -288,11 +288,11 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's ci job lacks %q", want)
 		}
 	}
-	// A drain is proven on Linux: macOS takes a runner only by its label, and every night. Windows is
+	// A drain is proven on Linux, and the call says so: macOS is never part of its proof, and ci:os adds a runner by hand. Windows is
 	// WSL's, as Linux (docs/wsl.md), so it is a build target and nothing else.
-	for _, want := range []string{`os-pr: '["ubuntu-latest"]'`, `os-label: '["macos-latest"]'`, "macos: label"} {
+	for _, want := range []string{`os-pr: '["ubuntu-latest"]'`, `os-label: '["macos-latest"]'`, "macos: never"} {
 		if !strings.Contains(call, want) {
-			t.Errorf("test.yml's ci job lacks %q: macOS is asked for by a label", want)
+			t.Errorf("test.yml's ci job lacks %q: macOS is no part of a drain's proof, and ci:os adds it", want)
 		}
 	}
 	// ci:full carries ci:race-all alone, and the header says so: a drain's proof is Linux, and macOS is the
