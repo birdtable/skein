@@ -18,13 +18,63 @@ const LoadSuspect = "red run under load"
 // older one stays in the job history alone.
 const LoadSuspectWindow = 15 * time.Minute
 
+// redLoaded ends a red run under load's detail: what to do about it.
+const redLoaded = ": the machine was loaded, rerun alone before you diagnose"
+
+// redRuns are the runs one finding counts: how many, the first one's end and
+// the latest as redRun says it. Its latest end is the finding's Since.
+type redRuns struct {
+	n      int
+	first  time.Time
+	latest string
+}
+
+// oneRedRunNote is findings with the red runs under load of one lead's
+// agents, or of the operator's, as one finding, so a round tells a lead one
+// note however many of its reports had one: the latest agent's, counting all.
+func oneRedRunNote(findings []Finding) []Finding {
+	type group struct {
+		at, agents int
+		redRuns
+	}
+	by := map[string]*group{}
+	var out []Finding
+	for _, f := range findings {
+		if f.Kind != LoadSuspect {
+			out = append(out, f)
+			continue
+		}
+		g := by[f.Lead]
+		if g == nil {
+			by[f.Lead] = &group{at: len(out), agents: 1, redRuns: f.red}
+			out = append(out, f)
+			continue
+		}
+		g.agents++
+		g.n += f.red.n
+		if f.red.first.Before(g.first) {
+			g.first = f.red.first
+		}
+		if f.Since.After(out[g.at].Since) {
+			out[g.at], g.latest = f, f.red.latest
+		}
+	}
+	for _, g := range by {
+		if g.agents > 1 {
+			f := &out[g.at]
+			f.Detail = fmt.Sprintf("the latest of %d red runs by %d agents from %s to %s: %s%s", g.n, g.agents, minute(g.first), minute(f.Since), g.latest, redLoaded)
+		}
+	}
+	return out
+}
+
 // LoadSuspectFindings are one finding for each agent whose kept runs marked
 // load_suspect ended within LoadSuspectWindow of now and not before from,
 // when the fleet's loop began (zero for a round of no loop): told to the
-// agent and to its lead, the operator where that is its lead, with how many
-// runs and their span, and dated by the latest one's end. A run whose agent
-// the roster (agent) does not name is told to no one. Reads only: nothing is
-// rerun.
+// agent's lead, the operator where that is its lead, and not to the agent,
+// which saw its own run end. It says how many runs and their span, and is
+// dated by the latest one's end. A run whose agent the roster (agent) does not
+// name is told to no one. Reads only: nothing is rerun.
 func LoadSuspectFindings(runs []spec.JobRun, agent func(name string) (formation.Agent, bool), from, now time.Time) []Finding {
 	type red struct {
 		a     formation.Agent
@@ -63,13 +113,15 @@ func LoadSuspectFindings(runs []spec.JobRun, agent func(name string) (formation.
 		if lead == formation.Operator {
 			lead = ""
 		}
-		detail := redRun(g.last)
+		latest := redRun(g.last)
+		detail := latest
 		if g.n > 1 {
 			detail = fmt.Sprintf("%d red runs from %s to %s, the latest %s", g.n, minute(g.first), minute(*g.last.EndedAt), detail)
 		}
 		out = append(out, Finding{
 			Agent: name, Kind: LoadSuspect, Since: *g.last.EndedAt, Lead: lead, Operator: lead == "",
-			Detail: detail + ": the machine was loaded, rerun alone before you diagnose",
+			Detail: detail + redLoaded,
+			red:    redRuns{g.n, g.first, latest},
 		})
 	}
 	return out

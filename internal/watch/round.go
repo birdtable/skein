@@ -103,6 +103,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 		return nil, fmt.Errorf("no notices are wired, so none is told: %w", spec.ErrEngineDown)
 	}
 	now := d.Now()
+	findings = oneRedRunNote(findings)
 	byKey := map[string]Finding{}
 	asks := make([]notice.Ask, 0, len(findings))
 	for _, f := range findings {

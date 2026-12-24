@@ -184,6 +184,9 @@ type Finding struct {
 	// Wait is the wait a CI wait's finding answers: Round removes it once the
 	// finding is told, and keeps it while a post has failed.
 	Wait *spec.Wait `json:"-"`
+	// red is the runs a red run under load's finding counts, which Round
+	// puts together for a lead with several (oneRedRunNote).
+	red redRuns
 }
 
 // Key is the finding's episode: one push per agent, kind and start.
