@@ -68,7 +68,7 @@ func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps E
 		if least := spec.ServicePause + spec.EngineStartWait; door.by.Before(before.Add(least)) {
 			t.Errorf("waited until %s, before the %s the unit's pause and the start take", door.by, least)
 		}
-		says(t, "the start", out, "waiting for dev.skein.engine to run the Engine, until "+door.by.Format(time.TimeOnly)+" at most", "resumed acme  hub", "the Engine is up")
+		says(t, "the start", out, "waiting for dev.skein.engine to run the Engine, until "+door.by.Format(time.TimeOnly)+" at most", "acme: no agent runs", "the Engine is up")
 	})
 	t.Run("at once", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		if out, _ := run(t, &waitDoor{fakeDoor: &fakeDoor{}}, stopped(), false, ""); strings.Contains(out, "waiting for") {
@@ -86,7 +86,7 @@ func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps E
 		if unit.starts != 0 || !door.by.IsZero() {
 			t.Errorf("a dry run: %d starts, waited %v", unit.starts, door.by)
 		}
-		says(t, "the dry run", out, "would start", "would resume acme", "nothing started")
+		says(t, "the dry run", out, "would start", "would resume acme: no agent runs", "nothing started")
 	})
 	t.Run("no answer", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		door, unit := &waitDoor{fakeDoor: &fakeDoor{}, never: true}, stopped()
