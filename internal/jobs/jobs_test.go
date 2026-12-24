@@ -76,17 +76,19 @@ func TestMatchHonoursExcept(t *testing.T) {
 
 func TestMatchReadsThePermissionRuleForm(t *testing.T) {
 	for cmd, want := range map[string]string{
-		"npm test":                         "heavy-test",
-		"npm test -- --run":                "heavy-test",
-		"  npm test --watch=false  ":       "heavy-test",
-		"make journeys":                    "heavy-test",
-		"make journeys SUITE=sell":         "heavy-test",
-		"make journeystest":                "",
-		"npm testing":                      "",
-		"go build ./...":                   "build",
-		"skein job heavy-test -- npm test": "",
+		"npm test":                                        "heavy-test",
+		"npm test -- --run":                               "heavy-test",
+		"  npm test --watch=false  ":                      "heavy-test",
+		"make journeys":                                   "heavy-test",
+		"make journeys SUITE=sell":                        "heavy-test",
+		"make journeystest":                               "",
+		"npm testing":                                     "",
+		"go build ./...":                                  "build",
+		"skein job heavy-test -- npm test":                "",
+		"skein --fleet f job heavy-test -- npm test":      "",
+		"skein --json job heavy-test -- npm test":         "",
 		"/usr/local/bin/skein job heavy-test -- npm test": "",
-		"echo npm test": "",
+		"echo npm test":                                   "",
 	} {
 		got, _ := Match(heavy, cmd)
 		if got != want {

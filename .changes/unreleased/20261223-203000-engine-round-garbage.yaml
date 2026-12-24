@@ -1,5 +1,0 @@
-body: |-
-  - Fixed: the Engine sends an agent's configuration to its record when it changed, or once an hour, and no longer each round. With 26 agents of 1,200 deny rules each a round now allocates 21 MB, where it was 149 MB.
-  - Fixed: a command an agent runs is read once for all of the agent's deny rules, not once for each rule.
-  - Fixed: a transcript nothing was written to is no longer read again each round.
-time: 2026-12-23T20:30:00.000000Z

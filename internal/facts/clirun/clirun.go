@@ -119,7 +119,7 @@ func (r *run) Finish(code int, outcome, summary string) error {
 // stopsEngine is whether argv is `skein engine stop`, flags aside.
 func stopsEngine(argv []string) bool {
 	var words []string
-	for _, a := range argv[min(1, len(argv)):] {
+	for _, a := range names.Unflagged(argv[min(1, len(argv)):]) {
 		if !strings.HasPrefix(a, "-") {
 			words = append(words, a)
 		}

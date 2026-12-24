@@ -61,6 +61,30 @@ func bashRule(rule string) (string, bool) {
 // one simple command: as it is written (exact), or with the program of both
 // in small letters, since Windows and a Mac's disk find one in any case.
 func Pattern(p string, words []string) bool {
+	if asCommand(p, words) {
+		return true
+	}
+	// the program by each command name it can mean (gate.CommandWords)
+	prog, rest, more := strings.Cut(p, " ")
+	prog, prefix := strings.CutSuffix(prog, ":*")
+	readings := gate.CommandWords(words)
+	for _, named := range gate.PatternWords([]string{prog}) {
+		rule := named[0]
+		if prefix {
+			rule += ":*"
+		}
+		if more {
+			rule += " " + rest
+		}
+		if slices.ContainsFunc(readings, func(w []string) bool { return asCommand(rule, w) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// asCommand is Pattern with both programs as they are named.
+func asCommand(p string, words []string) bool {
 	if exact(p, words) {
 		return true
 	}

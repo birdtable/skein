@@ -1,0 +1,10 @@
+npm.cmd publish x
+npm.bat publish x
+NPM.COM publish x
+Npm.Cmd publish x
+/c/tools/npm.cmd publish x
+'C:\tools\npm.cmd' publish x
+bash -c 'npm.cmd publish x'
+npm.exe::$DATA publish x
+npm.cmd:x publish x
+npm::$DATA publish x

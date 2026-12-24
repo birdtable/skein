@@ -115,12 +115,12 @@ func (r Reader) Read(ctx context.Context, ticket string) (State, error) {
 	return State{}, err
 }
 
-// writes are gh api's flags that make a call write: a method other than
-// GET, or a field or input, which turns the call into a POST.
+// writes are gh api's flags that make a call write: first the two that name a
+// method, then the fields and the input, which turn a call into a POST.
 var writes = []string{"-X", "--method", "-f", "--raw-field", "-F", "--field", "--input"}
 
 // readOnly is what is wrong with args as a gh call, "" for a read: only gh
-// api, with no flag that writes (R8, D25).
+// api, with no field or input and no method but GET or HEAD (R8).
 func readOnly(args []string) string {
 	if len(args) == 0 || args[0] != "api" {
 		return fmt.Sprintf("gh %s is not a gh api read", strings.Join(args, " "))
@@ -128,9 +128,13 @@ func readOnly(args []string) string {
 	if len(args) > 1 && args[1] == "graphql" {
 		return graphqlRead(args)
 	}
-	for _, a := range args[1:] {
-		flag, _, _ := strings.Cut(a, "=")
-		if slices.Contains(writes, flag) {
+	for i := 1; i < len(args); i++ {
+		flag, value, inline := APIArg(args[i])
+		method := slices.Contains(MethodFlags(), flag)
+		if method && !inline && i+1 < len(args) {
+			value = args[i+1]
+		}
+		if slices.Contains(FieldFlags(), flag) || method && !ReadMethod(value) {
 			return fmt.Sprintf("gh %s writes (%s), and the forge only reads", strings.Join(args, " "), flag)
 		}
 	}

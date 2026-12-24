@@ -34,12 +34,16 @@ holds the floors to it. In a Linux container the memory that is derived from,
 **A screen is driven only while nobody is at it.** On a machine whose `machine.toml` has
 `[guards.gui]`, a call that drives the screen (a computer-use or browser tool, or a shell line
 that runs a program which sends keystrokes or clicks) is held while the screen is locked or a person used the
-keyboard or pointer within `idle`. A shell line that sends them without `activate` in it is held
-however free the screen is, since they would go to whatever is in front: bring the app to the front
-in the same line, `osascript -e 'tell application "Notes" to activate' && cliclick c:200,300`. A
-`commands` name programs: a pattern holds a line only where its match begins in the name of a
-program the line runs, so `which cliclick` and an install pass. A program fed a heredoc is matched
-against the whole line. A
+keyboard or pointer within `idle`. A shell line that sends them is held however free the screen is,
+unless it first activates the app they are for, since they would go to whatever is in front: bring
+that app to the front earlier in the same line, `osascript -e 'tell application "Notes" to activate' &&
+cliclick c:200,300`. An `activate` after the click, or of another app than the one the line tells to
+type, does not count, nor does the word alone, as in `conda activate`. `commands`
+name programs: a pattern holds a line only where its match begins in the name of a program the line
+runs, so `which cliclick` and an install pass. A program that `xargs`, `find -exec` or `caffeinate`
+runs counts as run. A program given no script of its own, as `osascript` at the end of a pipe or
+before a heredoc, is matched against the whole line, and so are one that `xargs` runs, a shell
+reading a pipe and a program that is a variable. A
 reading the system doesn't give doesn't hold a call, and the event record says what was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
 been held is recorded as `measure` under the agent's name, so you can count what holding would
 cost.
@@ -526,6 +530,8 @@ tell       = ["approval"]   # an approval still reaches a person at night
 ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
 ```
 
+Where the phase holds a repo, skein's gate refuses an agent's push to it.
+
 ## What proves a tree
 
 An e2e agent's train line in the run logs proves a tree when it holds every tier the fleet owes,
@@ -736,6 +742,8 @@ did ([commands.md](./commands.md#names-06-changed) has the example). A deny of t
 Claude's own list holds it bare or with `--json` or `--unmanaged` alone, and misses
 `skein agent --fleet acme`, which only the hook refuses.
 Only `Bash` and `PowerShell` rules are read as commands.
+
+Deny, gate and heavy-job rules read a program by its command name.
 
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file
 (`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an

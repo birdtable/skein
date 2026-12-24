@@ -1,3 +1,0 @@
-body: |-
-  - Changed: `skein help` opens with every command under its noun, then what holds for all of them and the exit codes. It no longer lists each name 0.6 retired: typing one names the new one, and `skein fleet check` finds them in a roster.
-time: 2026-12-23T19:40:00.000000Z

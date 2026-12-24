@@ -1,3 +1,0 @@
-body: |-
-  - `skein engine restart`, `start` and `stop` say one count for each fleet, such as `acme: 24 agents resumed`, in place of every agent's name, which a restart printed twice. Only an agent that did not come back is named, and one that can't be read is counted as unread. `--json` still names every agent.
-time: 2026-12-24T02:45:00.000000+01:00

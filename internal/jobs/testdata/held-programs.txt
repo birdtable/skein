@@ -1,0 +1,5 @@
+npm.cmd
+NPM.BAT
+npm.com
+/c/tools/npm.cmd
+npm.exe::$DATA

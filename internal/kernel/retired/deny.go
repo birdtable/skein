@@ -222,7 +222,7 @@ func envNow(text string) string {
 // took under its 0.6 name, up to where another program could start.
 func today(text string) string {
 	own, others := text, ""
-	if i := strings.IndexAny(text, ";&|"); i >= 0 {
+	if i := strings.IndexAny(text, separators); i >= 0 {
 		own, others = text[:i], text[i:]
 	}
 	if strings.Contains(own, projectFlag) {
@@ -232,8 +232,12 @@ func today(text string) string {
 }
 
 // A line is a rule's pattern cut where it types skein: the program, and all
-// that comes after it.
-type line struct{ head, tail []string }
+// that comes after it. anyProgram is that the rule does not say skein there:
+// a * of it can stand for skein as for any program.
+type line struct {
+	head, tail []string
+	anyProgram bool
+}
 
 // now is l with tail after its program, under the 0.6 names of the flag and
 // the variables any command takes. A flag before the program is another's.
@@ -255,8 +259,9 @@ func (l line) lists() bool {
 // isNoun is whether to, a 0.6 form, is a noun with no verb.
 func isNoun(to string) bool { return to == names.Agent || to == names.Fleet }
 
-// typed is each place body types skein, or could: where the name stands, and
-// at its start for a rule that opens with a * and names no program after it.
+// typed is each place body types skein, or could: where the name stands, at its
+// start for a rule that opens with a * and names no program after it, and at a
+// * behind a ; of the rule's own, where another command starts.
 func typed(body string) []line {
 	p := strings.Split(spaces.ReplaceAllString(body, " "), "")
 	tool := strings.Split(names.Tool, "")
@@ -267,16 +272,25 @@ func typed(body string) []line {
 			out = append(out, programAt(p, p[:at], own, at)...)
 		}
 	}
-	if len(out) > 0 || len(p) == 0 {
-		return out
+	if len(out) == 0 && len(p) > 0 && p[0] != star { // a * within the name
+		out = programAt(p, p[:0], tool, 0)
 	}
-	// a * within the name, or before it
-	before := p[:0]
-	if p[0] == star {
-		before = p[:1]
+	named, behind := len(out) > 0, false
+	for at, c := range p {
+		behind = behind || strings.Contains(separators, c)
+		if c != star || !behind && (named || at > 0) {
+			continue
+		}
+		for _, l := range programAt(p, p[:at+1], tool, at) {
+			l.anyProgram = true
+			out = append(out, l)
+		}
 	}
-	return programAt(p, before, tool, 0)
+	return out
 }
+
+// separators end one command and start the next.
+const separators = ";&|"
 
 // programAt is each line p is where it types the program at at, before being
 // what stands in front of it and name how the rule writes it.
@@ -312,24 +326,73 @@ func (l line) commands(r reader, said []string) []place {
 	})
 }
 
-// renamed is each 0.6 form of the old commands l runs.
+// ownText is whether what stands before the command at p is flags alone, and
+// whether the rule's own text says a part of that command. Behind a ; it is
+// another program's.
+func (l line) ownText(r reader, p place) (flags, said bool) {
+	before := r.join(p.before)
+	if strings.ContainsAny(before, separators) {
+		return false, false
+	}
+	flag := false
+	for w := range strings.FieldsSeq(strings.ReplaceAll(before, star, " ")) {
+		if w[0] != '-' && !flag {
+			return false, false
+		}
+		flag = w[0] == '-'
+	}
+	return true, says(l.tail, p)
+}
+
+// says is whether p's words are said by text of the pattern they were found in,
+// and not by a * alone.
+func says(pattern []string, p place) bool {
+	from, to := len(p.before), len(pattern)-len(p.rest)
+	return from < to && slices.ContainsFunc(pattern[from:to], func(w string) bool { return w != star && w != " " })
+}
+
+// moves is whether row's new form puts the name the old one gave behind a
+// flag or before one, so that what a rule says around it stands elsewhere.
+func (n Name) moves() bool {
+	old, now := formOf(n.Old), formOf(n.New)
+	return old.named && now.flag != ""
+}
+
+// renamed is each 0.6 form of the old commands l runs. A rule for any program,
+// as "*python3 *", gains the form only where its own text says the command or
+// the command's flag, or where the new form moves what it says: its * can stand
+// for an old command whole, and then it holds what follows as it is written.
 func (l line) renamed(r reader) []string {
 	var out []string
 	for _, row := range rows {
 		if row.Kind != Command && (row.Kind != Flag || strings.HasPrefix(row.Old, "-")) {
 			continue
 		}
-		old := formOf(row.Old)
-		for _, p := range l.commands(r, old.words) {
-			gap := l.gap(r, p, old.words)
-			if slices.Equal(old.words, formOf(row.New).words) { // the same command, its flag renamed
-				gap = nil
-			}
-			for _, h := range old.held(r, p.rest) {
-				for _, to := range h.forms(r, row) {
-					out = append(out, l.asked(r, p.before, h.under(r, to), gap, to)...)
-				}
-			}
+		for _, p := range l.commands(r, formOf(row.Old).words) {
+			out = append(out, l.renamedAt(r, row, p)...)
+		}
+	}
+	return out
+}
+
+// renamedAt is renamed for row's old command where l runs it, at p.
+func (l line) renamedAt(r reader, row Name, p place) []string {
+	flags, said := l.ownText(r, p)
+	if l.anyProgram && !flags {
+		return nil
+	}
+	old := formOf(row.Old)
+	gap := l.gap(r, p, old.words)
+	if l.anyProgram && !said || slices.Equal(old.words, formOf(row.New).words) { // the latter is the same command, its flag renamed
+		gap = nil
+	}
+	var out []string
+	for _, h := range old.held(r, p.rest) {
+		if l.anyProgram && !said && !h.said && !row.moves() {
+			continue
+		}
+		for _, to := range h.forms(r, row) {
+			out = append(out, l.asked(r, p.before, h.under(r, to), gap, to)...)
 		}
 	}
 	return out
@@ -418,6 +481,7 @@ type held struct {
 	named        bool
 	name         []string
 	flagged      bool
+	said         bool // the rule's own text says the flag
 	before, rest []string
 }
 
@@ -432,14 +496,19 @@ func (f form) held(r reader, rest []string) []held {
 		}
 	}
 	if f.flag == "" {
-		return []held{h}
+		out := []held{h}
+		if at, ok := r.nameEnd(rest); ok && f.named {
+			out = append(out, held{named: true, name: rest[:at], rest: rest[at:]})
+		}
+		return out
 	}
 	var out []held
 	for _, p := range r.places(h.rest, r.cut(f.flag)) {
+		said := says(h.rest, p)
 		if len(p.rest) > 0 && p.rest[0] == "=" {
 			p.rest = []string{star} // the flag's value, which goes with it
 		}
-		out = append(out, held{named: h.named, name: h.name, flagged: true, before: p.before, rest: p.rest})
+		out = append(out, held{named: h.named, name: h.name, flagged: true, said: said, before: p.before, rest: p.rest})
 	}
 	return out
 }

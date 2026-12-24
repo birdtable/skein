@@ -1,0 +1,5 @@
+scripts/deploy.cmd
+other/deploy.cmd
+other/deploy
+deploy.cmd
+deploy

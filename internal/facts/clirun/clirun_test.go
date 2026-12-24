@@ -180,3 +180,17 @@ func TestARunWithNoEngineKeepsItsRecordAndSaysSo(t *testing.T) {
 		t.Errorf("%d records kept, want 1", len(kept))
 	}
 }
+
+// The flags every command takes leave `engine stop` read as itself.
+func TestAnEngineStopIsReadAsItselfWithAFlagBeforeIt(t *testing.T) {
+	t.Parallel()
+	for _, argv := range [][]string{
+		{"skein", "engine", "stop"},
+		{"skein", "--fleet", "acme", "engine", "stop"},
+		{"skein", "--json", "engine", "-q", "stop"},
+	} {
+		if !stopsEngine(argv) {
+			t.Errorf("%q is not read as an engine stop", argv)
+		}
+	}
+}

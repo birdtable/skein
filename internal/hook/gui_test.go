@@ -11,6 +11,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// aimedClick brings a window to the front, then clicks in it.
+const aimedClick = "xdotool windowactivate 7 && cliclick c:200,300"
+
 // guiFixture is the acme fixture on a machine whose machine.toml says
 // toml, its screen read as screen, and the times it was read counted.
 func guiFixture(t *testing.T, toml string, screen spec.Screen) (*fixture, *int) {
@@ -60,7 +63,7 @@ func screenOf(locked bool, idle time.Duration) spec.Screen {
 // asks it, or asks with a screen it never read, and an agent types into the
 // operator's frontmost app.
 func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	click := bash("notes activate && cliclick c:200,300")
+	click := bash(aimedClick)
 	const hold = "[guards.gui]\nidle = \"60s\"\n"
 	for _, tc := range []struct {
 		name, toml, decision string
@@ -108,7 +111,7 @@ func TestTheHookHoldsAGUICallWhileTheScreenIsNotFree(t *testing.T) { //nolint:pa
 // What it costs when this fails: a Linux box, with no ioreg, holds every
 // click, or a broken machine.toml stops every agent's shell.
 func TestTheGUIGuardFailsOpen(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	click := bash("notes activate && cliclick c:1,1")
+	click := bash(aimedClick)
 	x, _ := guiFixture(t, "[guards.gui]\nmode = \"block\"\n", spec.Screen{})
 	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "machine.toml could not be read") {
 		t.Errorf("broken machine.toml: %s %+v", x.out.String(), x.events)

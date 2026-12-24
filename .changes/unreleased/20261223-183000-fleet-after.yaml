@@ -1,3 +1,0 @@
-body: |-
-  - Added: `skein fleet show`, `check`, `start`, `stop`, `report`, `history` and `usage` take the fleet's name after them, as `--fleet` does. Two names that differ are refused.
-time: 2026-12-23T18:30:00.000000Z

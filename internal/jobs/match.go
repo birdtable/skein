@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/clock"
+	"github.com/birdtable/skein/internal/kernel/names"
 )
 
 // DefaultFirst are the kinds whose runs go ahead of every other waiting
@@ -229,6 +230,7 @@ func carried(jobs map[string]roster.Job, command string) (string, Need, bool) {
 		return "", Need{}, false
 	}
 	for _, w := range parts {
+		w = bare(w)
 		dash := slices.Index(w, "--")
 		if !wrapped(strings.Join(w, " ")) || dash < 3 || dash == len(w)-1 {
 			continue
@@ -280,8 +282,17 @@ func wrapsOwn(jobs map[string]roster.Job, command string) string {
 
 // wrapped is a command that already runs through skein job.
 func wrapped(cmd string) bool {
-	f := strings.Fields(cmd)
-	return len(f) >= 2 && (f[0] == "skein" || strings.HasSuffix(f[0], "/skein")) && f[1] == jobWord
+	f := bare(strings.Fields(cmd))
+	return len(f) >= 2 && (f[0] == names.Tool || strings.HasSuffix(f[0], "/"+names.Tool)) && f[1] == jobWord
+}
+
+// bare is words without the flags every skein command takes, where they are
+// a skein line's.
+func bare(words []string) []string {
+	if len(words) < 2 || gate.Program(words[0]) != names.Tool {
+		return words
+	}
+	return append([]string{words[0]}, names.Unflagged(words[1:])...)
 }
 
 // jobWord is skein job's name on its command line.

@@ -64,6 +64,38 @@ func TestAPushByAProgramTheGateCannotReadIsHeld(t *testing.T) {
 	}
 }
 
+// A gated command in a variable's text is held where the line runs it, and the refusal names the
+// variable and says to write the command out; a message that only speaks of a push goes through.
+//
+// What it costs when this fails: a push the phase holds goes unjudged, or a commit is refused for
+// its message.
+func TestAPushInAVariablesTextIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		line   string
+		denied bool
+	}{
+		{"x='git push'; $x", true},
+		{`x='git push'; eval "$x"`, true},
+		{"x='a[$(git push)]'; echo $((x))", true},
+		{"x='a[$(git push)]'; [[ x -eq 0 ]]", true},
+		{"x='a[$(git push)]'; declare -i y=x", true},
+		{`m='git push later'; git commit -m "$m"`, false},
+		{"x='git status'; $x", false},
+	} {
+		t.Run(c.line, func(t *testing.T) {
+			t.Parallel()
+			r := pausedGate(t, c.line)
+			if (r.Deny != "") != c.denied {
+				t.Fatalf("%q: denied %q, want denied %v", c.line, r.Deny, c.denied)
+			}
+			if c.denied && (!strings.Contains(r.Deny, "the text of $x") || !strings.Contains(r.Deny, "write the command itself on the line")) {
+				t.Errorf("%q: the refusal does not name the variable, or what to write: %q", c.line, r.Deny)
+			}
+		})
+	}
+}
+
 // After a shell setting that changes where cd goes, the folder a cd leads to
 // is not known, so a push there is held.
 //

@@ -1,3 +1,0 @@
-body: |-
-  - `TMPDIR`, `TMP` and `TEMP` in a job's `env` table in machine.toml are ignored now, in small letters too, and so are `skein_cores` and `skein_job`: each run keeps the temp folder, the cores and the slot that `skein job` gives it. `skein doctor` and `skein fleet check` name such a line. Before, `TMPDIR` there was an error in the file.
-time: 2026-12-24T00:55:00.000000Z

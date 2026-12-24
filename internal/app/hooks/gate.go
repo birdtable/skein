@@ -142,6 +142,9 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 		if g.Rule == "" && gate.Hidden(gate.Unread, in.Command) != "" {
 			g.Rule = gate.Unread[0]
 		}
+		if g.Rule == "" {
+			g.Rule, _ = gate.Valued(gate.Unread, in.Command)
+		}
 		return verdictOf(guard.Gate(g))
 	}
 	f := p.Tree.Formation
@@ -156,13 +159,18 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 		g.Words = nil // a line no shell reads is held by its rule's literal words alone
 	}
 	hidden := gate.Hidden(patterns, in.Command)
-	if g.Rule == "" && hidden == "" {
+	inValue, name := gate.Valued(patterns, in.Command)
+	if g.Rule == "" && hidden == "" && inValue == "" {
 		return verdict{}
 	}
 	g.Phase = guardPhase(d.readPhase(f))
-	// A push no pattern can be matched against is held wherever a push could be refused.
+	// A push no pattern can be matched against is held wherever a push could be refused, and so is
+	// a gated command in a variable's text.
 	if hidden != "" && (limits(g.Phase) || strict(f)) {
 		return unreadProgram(hidden)
+	}
+	if inValue != "" && (limits(g.Phase) || strict(f)) {
+		return commandInValue(inValue, name)
 	}
 	// Each gated command is judged where it runs: the first refusal answers,
 	// else every reason is kept, once.

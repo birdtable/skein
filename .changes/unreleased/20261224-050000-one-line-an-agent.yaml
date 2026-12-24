@@ -1,4 +1,0 @@
-body: |-
-  - Fixed: a fleet's start gives each agent one line. An agent whose repo's push hooks could not be armed was said not to have started, and on the next line that it had.
-  - Fixed: a start no longer tries to arm the push hooks of a clone that is not there and that it does not make.
-time: 2026-12-24T05:00:00Z

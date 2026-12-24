@@ -66,6 +66,8 @@ func TestTheForgeOnlyReads(t *testing.T) {
 		{"issue", "close", "1"}, {"pr", "merge", "2"}, {"api", "-X", "POST", "repos/a/b/issues"},
 		{"api", "--method=PATCH", "repos/a/b"}, {"api", "-f", "body=x", "repos/a/b/issues/1/comments"},
 		{"api", "--input", "x.json", "repos/a/b"}, {},
+		{"api", "-XDELETE", "repos/a/b"}, {"api", "-XPUT", "repos/a/b"}, {"api", "-iXPOST", "repos/a/b"},
+		{"api", "repos/a/b", "-fbody=x"}, {"api", "repos/a/b", "-Fn=1"},
 	} {
 		if _, err := run(context.Background(), "x", args...); err == nil || strings.Contains(err.Error(), "nonexistent") {
 			t.Errorf("gh %v was run, or refused only by the missing gh: %v", args, err)
@@ -73,6 +75,9 @@ func TestTheForgeOnlyReads(t *testing.T) {
 	}
 	if why := readOnly([]string{"api", "repos/a/b/issues/1"}); why != "" {
 		t.Errorf("a read refused: %s", why)
+	}
+	if why := readOnly([]string{"api", "-XGET", "repos/a/b/issues"}); why != "" {
+		t.Errorf("a glued GET refused: %s", why)
 	}
 	for _, args := range [][]string{
 		{"api", "-X", "PUT", "repos/a/b/contents/docs/runs/2026-12-09.md", "--input", "-"},
