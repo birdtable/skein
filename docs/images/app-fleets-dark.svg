@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="819" height="571" viewBox="0 0 819 571" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein">
+<rect x="0.5" y="0.5" width="818" height="570" rx="10" fill="#1e1e1e" stroke="#2d2d2d"/>
+<path d="M0 10a10 10 0 0 1 10-10h799a10 10 0 0 1 10 10v24H0z" fill="#2d2d2d"/>
+<circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
+<text x="409" y="22" fill="#8b9099" font-size="12" text-anchor="middle">skein</text>
+<text x="30.43" y="64" fill="#22d3ee" font-weight="700">:</text>
+<text x="38.86" y="64" fill="#818cf8" font-weight="700">●</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="64" fill="#d4d4d4" font-weight="700">skein</text>
+<text x="38.86 47.29 55.72 64.15 72.58 81.01" y="85" fill="#22d3ee" font-weight="700">Fleets</text>
+<text x="106.30" y="85" fill="#8b9099">│</text>
+<text x="131.59 140.02 148.45 156.88" y="85" fill="#8b9099">acme</text>
+<text x="182.17" y="85" fill="#fbbf24" font-weight="700">2</text>
+<text x="215.89 224.32 232.75 241.18" y="85" fill="#8b9099">shop</text>
+<text x="266.47" y="85" fill="#fbbf24" font-weight="700">1</text>
+<text x="291.76 300.19" y="85" fill="#8b9099">+2</text>
+<text x="22.00 30.43" y="106" fill="#8b9099">╭─</text>
+<text x="47.29 55.72 64.15 72.58 81.01 89.44" y="106" fill="#d4d4d4" font-weight="700">Fleets</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20 367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50 451.93 460.36 468.79 477.22 485.65 494.08 502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11 679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55" y="106" fill="#8b9099">────────────────────────────────────────────────────────────────────────────</text>
+<text x="746.98 755.41" y="106" fill="#8b9099">─╮</text>
+<text x="22.00" y="127" fill="#8b9099">│</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="127" fill="#d4d4d4" font-weight="700">Needs</text>
+<text x="89.44 97.87 106.30 114.73" y="127" fill="#d4d4d4" font-weight="700">you,</text>
+<text x="131.59 140.02 148.45 156.88 165.31" y="127" fill="#d4d4d4" font-weight="700">every</text>
+<text x="182.17 190.60 199.03 207.46 215.89" y="127" fill="#d4d4d4" font-weight="700">fleet</text>
+<text x="755.41" y="127" fill="#8b9099">│</text>
+<text x="22.00" y="148" fill="#8b9099">│</text>
+<rect x="30.43" y="132.50" width="4.51" height="21.30" fill="#22d3ee"/>
+<text x="38.86" y="148" fill="#22d3ee" font-weight="700">›</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73" y="148" fill="#22d3ee" font-weight="700">acme/hub</text>
+<text x="199.03 207.46 215.89 224.32 232.75" y="148" fill="#22d3ee" font-weight="700">asks:</text>
+<text x="249.61 258.04 266.47 274.90 283.33" y="148" fill="#22d3ee" font-weight="700">merge</text>
+<text x="300.19 308.62 317.05" y="148" fill="#22d3ee" font-weight="700">the</text>
+<text x="333.91 342.34 350.77 359.20 367.63 376.06 384.49 392.92" y="148" fill="#22d3ee" font-weight="700">checkout</text>
+<text x="409.78 418.21 426.64" y="148" fill="#22d3ee" font-weight="700">fix</text>
+<text x="443.50 451.93 460.36 468.79" y="148" fill="#22d3ee" font-weight="700">now?</text>
+<text x="502.51 510.94" y="148" fill="#22d3ee" font-weight="700">14</text>
+<text x="527.80 536.23 544.66" y="148" fill="#22d3ee" font-weight="700">min</text>
+<text x="755.41" y="148" fill="#8b9099">│</text>
+<text x="22.00" y="169" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="169" fill="#d4d4d4">acme/builder-3</text>
+<text x="199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90" y="169" fill="#d4d4d4">permission</text>
+<text x="291.76 300.19 308.62 317.05 325.48 333.91" y="169" fill="#d4d4d4">prompt</text>
+<text x="502.51" y="169" fill="#d4d4d4">6</text>
+<text x="519.37 527.80 536.23" y="169" fill="#d4d4d4">min</text>
+<text x="755.41" y="169" fill="#8b9099">│</text>
+<text x="22.00" y="190" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73 123.16" y="190" fill="#d4d4d4">shop/lead</text>
+<text x="199.03 207.46 215.89 224.32 232.75" y="190" fill="#d4d4d4">asks:</text>
+<text x="249.61 258.04 266.47 274.90" y="190" fill="#d4d4d4">ship</text>
+<text x="291.76 300.19 308.62" y="190" fill="#d4d4d4">the</text>
+<text x="325.48 333.91 342.34 350.77 359.20 367.63 376.06" y="190" fill="#d4d4d4">release</text>
+<text x="392.92 401.35 409.78 418.21 426.64 435.07" y="190" fill="#d4d4d4">notes?</text>
+<text x="502.51" y="190" fill="#d4d4d4">3</text>
+<text x="519.37 527.80 536.23" y="190" fill="#d4d4d4">min</text>
+<text x="755.41" y="190" fill="#8b9099">│</text>
+<text x="22.00" y="211" fill="#8b9099">│</text>
+<text x="755.41" y="211" fill="#8b9099">│</text>
+<text x="22.00" y="232" fill="#8b9099">│</text>
+<text x="38.86 47.29 55.72 64.15 72.58 81.01" y="232" fill="#d4d4d4" font-weight="700">Fleets</text>
+<text x="755.41" y="232" fill="#8b9099">│</text>
+<text x="22.00" y="253" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01" y="253" fill="#d4d4d4">acme</text>
+<text x="165.31 173.74" y="253" fill="#d4d4d4">12</text>
+<text x="190.60 199.03 207.46 215.89 224.32 232.75" y="253" fill="#d4d4d4">agents</text>
+<text x="274.90" y="253" fill="#d4d4d4">5</text>
+<text x="291.76 300.19 308.62 317.05 325.48 333.91 342.34" y="253" fill="#d4d4d4">running</text>
+<text x="359.20 367.63" y="253" fill="#d4d4d4">(2</text>
+<text x="384.49 392.92 401.35 409.78" y="253" fill="#d4d4d4">need</text>
+<text x="426.64 435.07 443.50 451.93" y="253" fill="#d4d4d4">you)</text>
+<text x="485.65" y="253" fill="#d4d4d4">←</text>
+<text x="502.51 510.94 519.37 527.80" y="253" fill="#d4d4d4">this</text>
+<text x="544.66 553.09 561.52 569.95 578.38 586.81" y="253" fill="#d4d4d4">folder</text>
+<text x="755.41" y="253" fill="#8b9099">│</text>
+<text x="22.00" y="274" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01" y="274" fill="#d4d4d4">shop</text>
+<text x="165.31" y="274" fill="#d4d4d4">8</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32" y="274" fill="#d4d4d4">agents</text>
+<text x="274.90" y="274" fill="#d4d4d4">4</text>
+<text x="291.76 300.19 308.62 317.05 325.48 333.91 342.34" y="274" fill="#d4d4d4">running</text>
+<text x="359.20 367.63" y="274" fill="#d4d4d4">(1</text>
+<text x="384.49 392.92 401.35 409.78 418.21" y="274" fill="#d4d4d4">needs</text>
+<text x="435.07 443.50 451.93 460.36" y="274" fill="#d4d4d4">you)</text>
+<text x="755.41" y="274" fill="#8b9099">│</text>
+<text x="22.00" y="295" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01" y="295" fill="#d4d4d4">tidy</text>
+<text x="165.31" y="295" fill="#d4d4d4">6</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32" y="295" fill="#d4d4d4">agents</text>
+<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="295" fill="#d4d4d4">nothing</text>
+<text x="342.34 350.77 359.20 367.63 376.06 384.49 392.92" y="295" fill="#d4d4d4">running</text>
+<text x="755.41" y="295" fill="#8b9099">│</text>
+<text x="22.00" y="316" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01" y="316" fill="#d4d4d4">docs</text>
+<text x="165.31" y="316" fill="#d4d4d4">3</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32" y="316" fill="#d4d4d4">agents</text>
+<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="316" fill="#d4d4d4">nothing</text>
+<text x="342.34 350.77 359.20 367.63 376.06 384.49 392.92" y="316" fill="#d4d4d4">running</text>
+<text x="755.41" y="316" fill="#8b9099">│</text>
+<text x="22.00" y="337" fill="#8b9099">│</text>
+<text x="55.72" y="337" fill="#d4d4d4">+</text>
+<text x="72.58 81.01 89.44" y="337" fill="#d4d4d4">New</text>
+<text x="106.30 114.73 123.16 131.59 140.02" y="337" fill="#d4d4d4">fleet</text>
+<text x="156.88" y="337" fill="#d4d4d4">…</text>
+<text x="755.41" y="337" fill="#8b9099">│</text>
+<text x="22.00" y="358" fill="#8b9099">│</text>
+<text x="755.41" y="358" fill="#8b9099">│</text>
+<text x="22.00" y="379" fill="#8b9099">│</text>
+<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="379" fill="#d4d4d4" font-weight="700">Something</text>
+<text x="123.16 131.59 140.02 148.45" y="379" fill="#d4d4d4" font-weight="700">else</text>
+<text x="755.41" y="379" fill="#8b9099">│</text>
+<text x="22.00" y="400" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01" y="400" fill="#d4d4d4">This</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88" y="400" fill="#d4d4d4">computer</text>
+<text x="173.74" y="400" fill="#d4d4d4">…</text>
+<text x="207.46 215.89 224.32 232.75 241.18 249.61" y="400" fill="#d4d4d4">Engine</text>
+<text x="266.47 274.90" y="400" fill="#d4d4d4">up</text>
+<text x="291.76" y="400" fill="#d4d4d4">·</text>
+<text x="308.62 317.05 325.48 333.91" y="400" fill="#d4d4d4">work</text>
+<text x="350.77 359.20" y="400" fill="#d4d4d4">at</text>
+<text x="376.06 384.49 392.92" y="400" fill="#d4d4d4">34%</text>
+<text x="409.78" y="400" fill="#d4d4d4">·</text>
+<text x="426.64 435.07 443.50" y="400" fill="#d4d4d4">212</text>
+<text x="460.36 468.79 477.22" y="400" fill="#d4d4d4">GiB</text>
+<text x="494.08 502.51 510.94 519.37" y="400" fill="#d4d4d4">free</text>
+<text x="755.41" y="400" fill="#8b9099">│</text>
+<text x="22.00" y="421" fill="#8b9099">│</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="421" fill="#d4d4d4">Every</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88" y="421" fill="#d4d4d4">command</text>
+<text x="173.74" y="421" fill="#d4d4d4">…</text>
+<text x="755.41" y="421" fill="#8b9099">│</text>
+<text x="22.00" y="442" fill="#8b9099">│</text>
+<text x="755.41" y="442" fill="#8b9099">│</text>
+<text x="22.00" y="463" fill="#8b9099">│</text>
+<text x="755.41" y="463" fill="#8b9099">│</text>
+<text x="22.00" y="484" fill="#8b9099">│</text>
+<text x="755.41" y="484" fill="#8b9099">│</text>
+<text x="22.00" y="505" fill="#8b9099">│</text>
+<text x="755.41" y="505" fill="#8b9099">│</text>
+<text x="22.00 30.43 38.86 47.29 55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20 367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50 451.93 460.36 468.79 477.22 485.65 494.08 502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11 679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55 746.98 755.41" y="526" fill="#8b9099">╰──────────────────────────────────────────────────────────────────────────────────────╯</text>
+<rect x="30.43" y="531.50" width="33.72" height="21.00" fill="#d4d4d4"/>
+<text x="38.86 47.29" y="547" fill="#1e1e1e" font-weight="700">↑↓</text>
+<text x="72.58 81.01 89.44 97.87" y="547" fill="#d4d4d4">move</text>
+<rect x="123.16" y="531.50" width="25.29" height="21.00" fill="#d4d4d4"/>
+<text x="131.59" y="547" fill="#1e1e1e" font-weight="700">↵</text>
+<text x="156.88 165.31 173.74 182.17" y="547" fill="#d4d4d4">open</text>
+<rect x="207.46" y="531.50" width="25.29" height="21.00" fill="#d4d4d4"/>
+<text x="215.89" y="547" fill="#1e1e1e" font-weight="700">/</text>
+<text x="241.18 249.61 258.04 266.47" y="547" fill="#d4d4d4">find</text>
+<rect x="291.76" y="531.50" width="25.29" height="21.00" fill="#d4d4d4"/>
+<text x="300.19" y="547" fill="#1e1e1e" font-weight="700">n</text>
+<text x="325.48 333.91 342.34" y="547" fill="#d4d4d4">new</text>
+<text x="359.20 367.63 376.06 384.49 392.92" y="547" fill="#d4d4d4">fleet</text>
+<rect x="418.21" y="531.50" width="25.29" height="21.00" fill="#d4d4d4"/>
+<text x="426.64" y="547" fill="#1e1e1e" font-weight="700">q</text>
+<text x="451.93 460.36 468.79 477.22" y="547" fill="#d4d4d4">quit</text>
+<text x="645.82" y="547" fill="#8b9099">$</text>
+<text x="662.68 671.11 679.54 687.97 696.40" y="547" fill="#22d3ee">skein</text>
+<text x="713.26 721.69 730.12 738.55 746.98" y="547" fill="#22d3ee">fleet</text>
+</svg>
