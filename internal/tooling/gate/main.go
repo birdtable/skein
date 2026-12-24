@@ -173,7 +173,9 @@ func commands() map[string]command {
 		"r7list":    {n(1), func(_ cfg, r []string, o, e *lines) int { return r7list(r[0], o, e) }},
 		"linktmp":   {n(0), func(_ cfg, _ []string, o, e *lines) int { return linktmp(o, e) }},
 		"linkdone":  {n(1), func(_ cfg, r []string, _, e *lines) int { return linkdone(r[0], e) }},
-		"tools":     {atLeast(2), func(_ cfg, r []string, _, e *lines) int { return tools(r[0], r[1:], e) }},
+		"tools": {atLeast(2), func(_ cfg, r []string, _, e *lines) int {
+			return tools(context.Background(), r[0], r[1:], e) //nolint:forbidigo // the command's own root, as more's
+		}},
 		"notices": {atLeast(2), func(_ cfg, r []string, o, e *lines) int {
 			var targets, after []string
 			for _, a := range r[1:] {

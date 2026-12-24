@@ -1,13 +1,22 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/confine"
+	filewrite "github.com/birdtable/go-files/write"
+	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -45,7 +54,7 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	}
 	var buf bytes.Buffer
 	e := lines{w: &buf}
-	if code := tools(dir, []string{src}, &e); code != 0 {
+	if code := tools(t.Context(), dir, []string{src}, &e); code != 0 {
 		t.Fatalf("tools: exit %d: %s", code, buf.String())
 	}
 	dst := filepath.Join(dir, "hatch.exe")
@@ -59,7 +68,7 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code := tools(dir, []string{src}, &e); code != 0 {
+	if code := tools(t.Context(), dir, []string{src}, &e); code != 0 {
 		t.Fatalf("tools again: exit %d", code)
 	}
 	if after, err := os.Stat(dst); err != nil || !os.SameFile(before, after) {
@@ -68,7 +77,7 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	if err := os.WriteFile(src, []byte("two"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code := tools(dir, []string{src}, &e); code != 0 {
+	if code := tools(t.Context(), dir, []string{src}, &e); code != 0 {
 		t.Fatalf("tools after a change: exit %d", code)
 	}
 	if after, err := os.Stat(dst); err != nil || os.SameFile(before, after) || textOf(t, dst) != "two" {
@@ -77,8 +86,84 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(dir, ".hatch.*")); len(left) != 0 {
 		t.Errorf("temp files left: %v", left)
 	}
-	if code := tools(dir, []string{filepath.Join(cache, "missing")}, &e); code == 0 {
+	if code := tools(t.Context(), dir, []string{filepath.Join(cache, "missing")}, &e); code == 0 {
 		t.Error("a tool that is not there was not refused")
+	}
+}
+
+// A tool is replaced while the old copy runs, and by several runs at once: each ends well, the
+// new one is in place, and the old one runs on to its own end.
+//
+// What it costs when this fails: on Windows, which renames nothing over a program that runs, two
+// members that start side by side after a tool's pin moved are red, "Access is denied", and the
+// next run is green.
+func TestAToolIsReplacedWhileItRuns(t *testing.T) {
+	t.Parallel()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache, dir, name := isolate.TempDir(t), isolate.TempDir(t), proc.LocalFileName(heldTool)
+	src, dst := filepath.Join(cache, name), filepath.Join(dir, name)
+	if err := filewrite.File(dst, b, filewrite.Runnable()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
+	defer stop()
+	old := exec.CommandContext(ctx, dst) //nolint:gosec // this test binary, under the tool's name
+	old.Env = testkit.Clean(os.Environ())
+	in, err := old.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := old.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Start(); err != nil {
+		t.Fatal(err)
+	}
+	said := bufio.NewReader(out)
+	if l, err := said.ReadString('\n'); err != nil || l != "up\n" {
+		t.Fatalf("the tool said %q, %v", l, err)
+	}
+	if err := os.WriteFile(src, []byte("two"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() {
+			var buf bytes.Buffer
+			if code := tools(t.Context(), dir, []string{src}, &lines{w: &buf}); code != 0 {
+				t.Errorf("tools while the old copy runs: exit %d: %s", code, buf.String())
+			}
+		})
+	}
+	wg.Wait()
+	if got := textOf(t, dst); got != "two" {
+		t.Errorf("the copy holds %d bytes that are not the new tool's", len(got))
+	}
+	if err := in.Close(); err != nil {
+		t.Error(err)
+	}
+	if l, err := said.ReadString('\n'); err != nil || l != "ended\n" {
+		t.Errorf("the old tool said %q, %v, and did not run to its end", l, err)
+	}
+	if err := old.Wait(); err != nil {
+		t.Errorf("the old tool: %v", err)
+	}
+	if err := os.WriteFile(src, []byte("three"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := tools(t.Context(), dir, []string{src}, &lines{w: io.Discard}); code != 0 || textOf(t, dst) != "three" {
+		t.Errorf("tools once the old one ended: exit %d", code)
+	}
+	if left, err := filepath.Glob(filepath.Join(dir, "."+name+".*")); err != nil || len(left) != 0 {
+		t.Errorf("files left beside the tool: %v, %v", left, err)
 	}
 }
 
