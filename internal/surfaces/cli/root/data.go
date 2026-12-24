@@ -38,9 +38,9 @@ func dataRestoreCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   names.Last(names.Restore),
 		Short: "Put a backup in a database's place, once you type its name",
-		Long: names.Expand(`Names the newest backup of the fleet's database, its age and how many ledger
-lines were written after it, then asks for the backup's name. The replaced
-database is kept beside the restored one, and the ledger's chain is checked.
+		Long: names.Expand(`Names the newest backup of the fleet's database, its age and how many lines
+of history were written after it, then asks for the backup's name. The replaced
+database is kept beside the restored one, and the history's chain is checked.
 --backup names another backup in the folder. --yes answers in advance, and for
 a backup older than what is in the database only with --backup. With no
 terminal and no --yes it exits 2. An agent's is refused.

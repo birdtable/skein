@@ -15,10 +15,10 @@ const verifyRoster = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\n
 var verifyFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the tests read
 	{name: "verify --machine with no Engine is not ready", args: []string{"fleet", "history", "--check", "--file", "skein.toml", "--machine", "box"},
 		flags: []string{"--check", "--machine", "--file"}, files: map[string]string{"skein.toml": verifyRoster},
-		code: ending.Code(ending.NotReady), stderr: []string{"skein-engine is not running, so acme's ledger can't be read"}},
+		code: ending.Code(ending.NotReady), stderr: []string{"skein-engine is not running, so acme's history can't be read"}},
 	{name: "verify --json with no Engine is not ready, and prints no report", args: []string{"fleet", "history", "--check", "--file", "skein.toml", "--json"},
 		flags: []string{"--json"}, files: map[string]string{"skein.toml": verifyRoster},
-		code: ending.Code(ending.NotReady), stderr: []string{"skein-engine is not running, so acme's ledger can't be read"}},
+		code: ending.Code(ending.NotReady), stderr: []string{"skein-engine is not running, so acme's history can't be read"}},
 }
 
 // skein fleet history --check's flags hold through the binary.

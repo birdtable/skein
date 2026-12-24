@@ -30,7 +30,7 @@ func (r Report) Said() []Line {
 	var out []Line
 	say := func(m Mark, format string, args ...any) { out = append(out, Line{m, fmt.Sprintf(format, args...)}) }
 	if len(r.Chains) == 0 {
-		say(Plain, "%s's ledger in skein-engine holds no line", r.Project)
+		say(Plain, "%s's history in skein-engine holds no line", r.Project)
 	}
 	for _, c := range r.Chains {
 		if b := c.Breaks; b != nil {

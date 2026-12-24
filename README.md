@@ -138,7 +138,7 @@ or a registered fleet can't be read.
   conversation for its next start.
 - Runs one Engine per user, `skein-engine`, as a login service (launchd `dev.skein.engine` on
   macOS, a systemd user unit on Linux). It runs each fleet's rounds in a loop of its own and
-  keeps each fleet's record in a DuckDB database, with a hash-chained ledger `skein fleet history --check` checks.
+  keeps each fleet's record in a DuckDB database, with a hash-chained history `skein fleet history --check` checks.
   It starts at your login, not at boot; a fleet's loop applies its plan one round at a time.
 - Gates an agent's pushes: a fleet's phase can hold them, and a commit that skips its hooks
   is refused. A gate that can't run refuses.

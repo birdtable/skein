@@ -422,12 +422,12 @@ builder = { kind = "builder", repo = "me/acme" }
 }
 
 // holdSaid is B-330: a stop says what its hold means once its outcome is
-// known, in the singular for one agent: down when closed, held and still
+// known, in the singular for one agent: stopped when closed, still
 // running when refused.
 func holdSaid(t *testing.T, out, name string, down bool) {
 	t.Helper()
-	isDown := strings.Contains(out, "held "+name+" down: a running watch leaves it down until skein fleet start\n")
-	isUp := strings.Contains(out, name+" is not closed, and is held: once it ends, a running watch leaves it down until skein fleet start")
+	isDown := strings.Contains(out, name+" stays stopped until skein fleet start\n")
+	isUp := strings.Contains(out, name+" is not closed: once it ends, it stays stopped until skein fleet start")
 	if isDown != down || isUp == down {
 		t.Errorf("%s's hold, down %v:\n%s", name, down, out)
 	}
@@ -470,8 +470,8 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	// B-330: the hold is said per outcome: hub down, builder still running
-	if !strings.Contains(out, "held hub down: a running watch leaves it down until skein fleet start\n") ||
-		!strings.Contains(out, "builder is not closed, and is held: once it ends") || strings.Contains(out, "held builder, hub") {
+	if !strings.Contains(out, "hub stays stopped until skein fleet start\n") ||
+		!strings.Contains(out, "builder is not closed: once it ends") || strings.Contains(out, "builder, hub stay") {
 		t.Errorf("the holds:\n%s", out)
 	}
 	ls, _, err := ledger.Read(envDirs(t), "acme")
@@ -1506,7 +1506,7 @@ func TestStopAllLeavesOutTheCaller(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "hub")
 	t.Setenv("SKEIN_PROJECT", "acme")
 	out, code := dry()
-	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "would hold hub") || !strings.Contains(out, "would hold builder") {
+	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "hub would stay") || !strings.Contains(out, "builder would stay stopped") {
 		t.Errorf("SKEIN_AGENT: exit %d\n%s", code, out)
 	}
 
@@ -1514,19 +1514,19 @@ func TestStopAllLeavesOutTheCaller(t *testing.T) {
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", sid["hub"])
 	out, code = dry()
-	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "would hold hub") {
+	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "hub would stay") {
 		t.Errorf("adopted session: exit %d\n%s", code, out)
 	}
 
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "99999999-9999-4999-8999-999999999999")
 	out, code = dry()
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "no agent of the roster holds") || strings.Contains(out, "would hold") {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "no agent of the roster holds") || strings.Contains(out, "would stay stopped") {
 		t.Errorf("a stranger: exit %d\n%s", code, out)
 	}
 
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	out, code = dry()
-	if code != 0 || strings.Contains(out, "left out") || !strings.Contains(out, "would hold builder, hub") && !strings.Contains(out, "would hold hub, builder") {
+	if code != 0 || strings.Contains(out, "left out") || !strings.Contains(out, "builder, hub would stay") && !strings.Contains(out, "hub, builder would stay") {
 		t.Errorf("a person: exit %d\n%s", code, out)
 	}
 }

@@ -1,14 +1,22 @@
 package names
 
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
+
 // WordStatus is where one of skein's words stands.
 type WordStatus string
 
-// A word is free to use, for the code alone, or gone. A repo test refuses
-// the last two in what people read.
+// A word is free to use, for the code alone, gone, or still said in some places
+// and by no command's help. A repo test refuses Internal and Retired in what
+// people read, and a test of the command tree refuses OffHelp in the help too.
 const (
 	Keep     WordStatus = "keep"
 	Internal WordStatus = "internal only"
 	Retired  WordStatus = "retired"
+	OffHelp  WordStatus = "not in the help"
 )
 
 // Word is one of skein's words and its status.
@@ -25,6 +33,12 @@ type Word struct {
 // right use a person reads: Superset's and Claude's projects, Claude's worker
 // request, skein's tagline, Docker's daemon. The phrases that said them of a
 // fleet or the Engine are.
+//
+// Held, down and watch have a right use as well: a note is held until it is
+// delivered, the Engine is down where nobody stopped it, and a file is watched.
+// So the first two are kept, and the phrases that said them, or watch, of a
+// stopped agent or of the Engine's rounds are listed. Ledger is what the code
+// calls the history a person reads.
 func Words() []Word {
 	return []Word{
 		{"controller", Retired},
@@ -44,5 +58,31 @@ func Words() []Word {
 		{"the project's cap", Retired},
 		{"the project's home", Retired},
 		{"the project's room", Retired},
+		{"running watch", Retired},
+		{"held", Keep},
+		{"down", Keep},
+		{"ledger", OffHelp},
+		{"the watch", OffHelp},
+		{"a watch", OffHelp},
+		{"held down", OffHelp},
+		{"held off", OffHelp},
+		{"stays down", OffHelp},
 	}
+}
+
+// Said matches each word of the list with one of the given statuses: in any
+// case, plural or not, and across a wrapped line.
+func Said(statuses ...WordStatus) *regexp.Regexp {
+	var alts []string
+	for _, w := range Words() {
+		if !slices.Contains(statuses, w.Status) {
+			continue
+		}
+		parts := strings.Fields(w.Text)
+		for i, p := range parts {
+			parts[i] = regexp.QuoteMeta(p)
+		}
+		alts = append(alts, strings.Join(parts, `[\s-]+`))
+	}
+	return regexp.MustCompile(`(?i)\b(?:` + strings.Join(alts, "|") + `)s?\b`)
 }

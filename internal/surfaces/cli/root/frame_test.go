@@ -413,7 +413,7 @@ func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:parallelt
 	}
 }
 
-// up's help says what idle_timeout does now: asked, held off,
+// up's help says what idle_timeout does now: asked, left off,
 // closed once clean and pushed, and never an adopted agent; and neither help
 // keeps the old loose promise of standing down "what is idle".
 //
@@ -433,7 +433,7 @@ func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"idle_timeout", "held off", "imported", "R3"} {
+	for _, want := range []string{"idle_timeout", "left off", "imported", "R3"} {
 		if !strings.Contains(up.Long, want) {
 			t.Errorf("skein fleet start --help does not say %q of the idle stand-down:\n%s", want, up.Long)
 		}

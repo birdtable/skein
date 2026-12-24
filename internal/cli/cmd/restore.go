@@ -77,7 +77,7 @@ type written struct {
 // database has no ledger to count.
 func linesSince(ctx context.Context, d paths.Dirs, t restoreTarget, found spec.DatabaseBackup) written {
 	if t.name == "" {
-		return written{why: "the machine's database keeps no ledger"}
+		return written{why: "the machine's database keeps no history"}
 	}
 	n, err := ledgercheck.Since(ctx, EngineLedger(d.State), t.name, found.Taken)
 	if err != nil {
@@ -97,7 +97,7 @@ func sayRestore(t restoreTarget, found spec.DatabaseBackup, since written) {
 	case since.why != "":
 		con.Info("%s", con.Attn("what was written since it was taken can't be read: "+since.why))
 	default:
-		con.Info("%s", con.Attn(plural(since.lines, "ledger line", "ledger lines")+" written since it was taken will not be in the restored database; the replaced one is kept beside it"))
+		con.Info("%s", con.Attn(plural(since.lines, "line of history", "lines of history")+" written since it was taken will not be in the restored database; the replaced one is kept beside it"))
 	}
 }
 
@@ -117,12 +117,12 @@ func restored(ctx context.Context, d paths.Dirs, t restoreTarget, backup string)
 	}
 	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), project, "")
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its ledger's chain could not be checked: %v", project, err))
+		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its history's chain could not be checked: %v", project, err))
 	}
 	rep := ledgercheck.Summary(project, chains)
 	rep.Say(con.Info, con.Good, con.Bad, con.Attn)
 	if rep.Broken() {
-		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its ledger's chain breaks", project))
+		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its history's chain breaks", project))
 	}
 	return ui.End(ui.Done("restored " + project + "'s database"))
 }

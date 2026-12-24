@@ -254,8 +254,8 @@ unsaved work. The Engine goes on looking after the fleet of an agent left
 running, and once none is left, its rounds of the fleet end. The Engine runs on
 while another fleet needs it.
 
-Before it asks, it holds each agent down (a row of the fleet's database),
-so no round starts it again. The next {up} releases every hold.
+Before it asks, it marks each agent stopped (a row of the fleet's database),
+so no round starts it again. The next {up} clears every mark.
 
   skein {down}
   skein {down} --wait 20m`),
@@ -287,29 +287,29 @@ brings it back. It asks first; with no terminal and no --yes it exits 2.
 	})
 }
 
-// historyCmd is the fleet's ledger as the Engine keeps it: --check checks it,
+// historyCmd is the fleet's history (the ledger) as the Engine keeps it: --check checks it,
 // and its lines are not listed yet.
 func historyCmd() *cobra.Command {
 	var o cmd.VerifyOptions
 	var check bool
 	c := &cobra.Command{
 		Use:   names.Last(names.History) + " [fleet]",
-		Short: "Check the ledger the Engine keeps, with --check",
-		Long: names.Expand(`With --check it asks skein-engine for the fleet's ledger, as the Engine keeps it
+		Short: "Check the history the Engine keeps, with --check",
+		Long: names.Expand(`With --check it asks skein-engine for the fleet's history, as the Engine keeps it
 in the fleet's database, and checks each machine's chain on its own: every
 line's digest is its payload's, and every line is chained to the one before it.
 It prints one line a machine, the chain whole with its head, or the line where
 it breaks. It asks the Engine through its socket, never opens the database, and
 only reads. Exits 0 when every chain holds, 1 when one breaks, 4 when the Engine
-could not be read. Without --check it refuses: the ledger's lines are not listed
-yet.
+could not be read. Without --check it refuses: the history's lines are not
+listed yet.
 
   skein {history} --check
   skein {history} --check --machine box`),
 		Args: fleetAfter,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if !check {
-				return errors.New("the ledger's lines are not listed yet: " + names.Tool + " " + names.History + " --check checks it")
+				return errors.New("the history's lines are not listed yet: " + names.Tool + " " + names.History + " --check checks it")
 			}
 			o.File = file(c)
 			return withDirs(func(d paths.Dirs) int { return cmd.Verify(c.Context(), d, o) })
