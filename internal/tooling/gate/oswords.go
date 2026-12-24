@@ -115,6 +115,8 @@ const (
 //	home      a test sets the first of the row's two variables and not the second (homeAlone)
 //	output    a Taskfile or a script builds a program under a name with no .exe (recipeHits)
 //	slash     a test compares a path with one written with / (slashPath)
+//	given     a test gives the variable a value of its own (given)
+//	built     a test builds the program itself, by testkit.Build (startedByHand)
 //	id        no hit of its own: the word is an id that a new test file may still be listed with
 func osMatch(match, word string) (*regexp.Regexp, bool) {
 	q := regexp.QuoteMeta(word)
@@ -142,7 +144,7 @@ func osMatch(match, word string) (*regexp.Regexp, bool) {
 		return re, err == nil
 	case matchFile, matchBuild:
 		return anchored(word)
-	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "output", "id":
+	case "import", "selector", "compared", "name", "mode", "octal", "home", "slash", "output", "id", "given", "built":
 		return nil, true
 	}
 	return nil, false
@@ -188,7 +190,7 @@ func parseOSFile(rel string, src []byte) (osFile, error) {
 		if p, err := strconv.Unquote(im.Path.Value); err == nil {
 			switch {
 			case im.Name == nil:
-				f.names[path.Base(p)] = p
+				f.names[strings.TrimPrefix(path.Base(p), "go-")] = p // go-testkit's package is testkit
 			case im.Name.Name == ".":
 				f.bare = append(f.bare, p)
 			default:
@@ -381,6 +383,7 @@ func (r *osReader) node(n ast.Node) bool {
 	if n == nil || r.skip[n] {
 		return false
 	}
+	r.startedByHand(n)
 	switch x := n.(type) {
 	case *ast.Field: // a tag is a name for a file's reader, not a string of the program's
 		if x.Tag != nil {

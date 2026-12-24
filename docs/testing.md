@@ -260,6 +260,12 @@ These rows of the table are for tests alone:
 - **HOME set without USERPROFILE.** Windows reads the second. `isolate.Home(t, dir)` sets both.
 - **An XDG folder set without LOCALAPPDATA**, for the test's own process. Take the folder `dirs.ReadHere` gives: it
   is the tests' own already. This one does not wait in a new test file, though the variable's name does.
+- **An Engine started by hand.** Its socket is in the runtime folder, and a socket's path is short on Linux
+  and macOS and not on Windows, so a folder that is too long is green on one and red on the others. A test
+  starts the Engine with `enginetest.Start`, and runs `fleet init` through `clitest`: each gives the case a
+  short folder of its own. A test that sets `XDG_RUNTIME_DIR` itself, starts the Engine's program or runs it
+  in its own process, or builds skein or the Engine again is a hit. Handing on the folder `enginetest` gave is
+  none. The check can't see `clitest.Binary` run by hand, nor a socket a test opens in a long folder.
 - **A path compared with text written with `/`.** Turn the path over with `filepath.ToSlash` first.
 
 The check also reads each Taskfile and shell script. A program that `go build -o` names there ends in

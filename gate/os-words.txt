@@ -17,6 +17,8 @@
 #          id   no hit: a new test file may be listed with that id's hits, until the row goes
 #          home, slash   a test's own faults: a folder's variable set without its twin, which the other
 #                     system reads, and a path compared with one written with /
+#          given, built   a test's own way to start the Engine: a variable it gives a value of its own,
+#                     and a program it builds
 #          output     a program a Taskfile, or a script a task runs, builds under a name with no .exe
 #   home   the packages a value belongs to, where naming it is no hit; - for none
 #   instead  the call that answers it, printed when a file is refused
@@ -134,6 +136,11 @@ test-XDG-data | code | XDG_DATA_HOME LOCALAPPDATA | home | - | a folder of skein
 test-XDG-cache | code | XDG_CACHE_HOME LOCALAPPDATA | home | - | a folder of skein's on Unix alone, so on Windows the test reads another | clitest's environment for a run of skein; in this process the folder dirs.ReadHere gives, which is the tests' own
 build-exe | program | go build -o | output | - | a program with no .exe, which Windows does not start | {{exeExt}} at the end of its name, or a folder ending in / for go to name it in
 new-test-XDG | waits | env-XDG | id | - | a test gives a child its folders by hand, as nothing shared gives it a short runtime folder yet | go-testkit's child environment with a short runtime folder of the test's own, once it has one: then this row goes
+test-run-folder | code | XDG_RUNTIME_DIR | given | internal/tooling/clitest,internal/tooling/acceptance/enginetest,internal/adapters/dirs | a test gives an Engine its runtime folder by hand, and a long one holds no socket on Linux and macOS | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-engine-program | code | github.com/birdtable/skein/internal/tooling/clitest.StartOther | selector | internal/tooling/clitest,internal/tooling/acceptance/enginetest | a test starts the Engine by itself, so on Linux and macOS its socket may have a path too long to listen at | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-engine-here | code | github.com/birdtable/skein/internal/engine/host/process.Run | selector | cmd/skein-engine | a test starts the Engine by itself, so on Linux and macOS its socket may have a path too long to listen at | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-engine-built | code | cmd/skein-engine | built | internal/tooling/clitest,internal/tooling/acceptance/enginetest | a test starts the Engine by itself, so on Linux and macOS its socket may have a path too long to listen at | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
+test-skein-built | code | cmd/skein | built | internal/tooling/clitest,internal/tooling/acceptance/enginetest | a test builds skein a second time and runs it with no runtime folder given, where fleet init starts an Engine | enginetest.Start for a test with an Engine, clitest's Run for a run of skein: each gives the case a short runtime folder of its own
 test-slash | code | / | slash | - | a path as Unix writes it, which is never the same on Windows | filepath.FromSlash of the one written, or filepath.ToSlash of the other
 file-system | code | .*_(aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix|other)(_[a-z0-9]+)?(_test)?\.go | file | - | a file for one system | the platform library that holds what differs
 build-system | code | aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix | build | - | a file built on some systems | the platform library that holds what differs

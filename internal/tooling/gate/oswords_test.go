@@ -209,6 +209,7 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		return l
 	}
 	calls := "package p\n\nimport \"syscall\"\n"
+	const start = "test-run-folder | code | XX | given | - | why | use\n"
 	for _, c := range []struct {
 		name             string
 		files, now, base map[string]string
@@ -248,6 +249,7 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		{"an old test file whose word waits", map[string]string{"p/a_test.go": other + "\nvar b = \"yy\"\n"}, lists(linux+wait, "", "2 p/a_test.go\n"), lists(linux+wait, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
 		{"a new test file that sets a word that waits for itself", map[string]string{"p/a_test.go": "package p\n\nfunc TestA(t *testing.T) { t.Setenv(\"yy\", \"\") }\n"}, lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", "2 p/a_test.go\n"), lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
 		{"a new test file that asks a mode", map[string]string{"p/a_test.go": "package p\n\nvar m = fi.Mode()\n\nvar b = m.Perm()\n"}, lists("code-mode | code | Mode | mode | - | why | use\n", "", "1 p/a_test.go\n"), lists("code-mode | code | Mode | mode | - | why | use\n", "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a new test file that starts an Engine by hand", map[string]string{"p/a_test.go": "package p\n\nvar env = map[string]string{\"XX\": dir}\n"}, lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", "2 p/a_test.go\n"), lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
 		{"a Taskfile's program with no row", map[string]string{"Taskfile.yml": "tasks:\n  a:\n    cmds: [go build -o x ./x]\n"}, lists("build-exe | program | go build -o | output | - | why | {{exeExt}}\n", "", ""), nil, `line 3, build-exe "x": why. Use {{exeExt}}`, ""},
 		{"a word new to the table", map[string]string{"p/a.go": other}, lists(etc+linux, "p/a.go name-linux 1 - x\n", ""), lists(etc, "", ""), "", ""},
 		{"a word new to the table, in a test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "", ""},
