@@ -276,6 +276,10 @@ system this is. Splitting, joining and trimming a path with it are fine. The che
 step into a function it is given to, and no further. A place it misses that you know of gets a row
 with a count of 0, which allows nothing and says why the check can't see it.
 
+A new row of the table needs a plant that is red for it. Where the word is a plain one,
+`TestEveryOSRowHasARedPlant` makes it. Where it is a pattern, or the match reads the code, add one to
+`internal/tooling/gate/testdata/oswords`, with the near miss beside it.
+
 In a test, take `clitest`'s environment for a run of skein, `enginetest` for one with an Engine, and
 put a path or a line that is only read under `testdata`, which the scan skips. After a merge, `git
 ls-files | go run ./internal/tooling/gate oswords -write` counts both lists again. It leaves

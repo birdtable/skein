@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -79,7 +80,7 @@ func osPlants(t *testing.T, file string) []osPlant {
 func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
 	t.Parallel()
 	table := osRealTable(t)
-	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
+	for _, file := range osPlantFiles() {
 		for _, p := range osPlants(t, file) {
 			if got := strings.Join(osIDs(t, table, map[string]string{p.rel: p.src})[p.rel], " "); got != p.want {
 				t.Errorf("%s, %s: the scan reads %q, want %q in\n%s", file, p.name, got, p.want, p.src)
@@ -88,24 +89,61 @@ func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
 	}
 }
 
-// Every kind of the table has a plant that is red for it, so a kind cannot stop being read unseen.
-func TestEveryOSKindAndMatchHasARedPlant(t *testing.T) {
+// osPlantFiles are the files of plants, each red by its own ids.
+func osPlantFiles() []string {
+	return []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"}
+}
+
+// osMadePlant is a file that names w, made from its own word, and false where the word is a pattern, or
+// is looked for in more than a name: such a row has a plant by hand.
+func osMadePlant(w osWord) (string, bool) {
+	text := func(s string) string { return "package p\n\nvar v = " + strconv.Quote(s) + "\n" }
+	switch w.match {
+	case "rooted":
+		return text(w.word + "/x"), true
+	case "first", "first-any", "env", "env-any":
+		return text(w.word), true
+	case "envs":
+		return text(w.word + "X"), true
+	case "suffix":
+		return text("x" + w.word), true
+	case "name":
+		return "package p\n\nvar v = spec." + w.word + "\n", true
+	case "import":
+		return "package p\n\nimport _ " + strconv.Quote(w.word) + "\n", true
+	case "selector":
+		dot := strings.LastIndex(w.word, ".")
+		return "package p\n\nimport x " + strconv.Quote(w.word[:dot]) + "\n\nvar v = x" + w.word[dot:] + "\n", true
+	}
+	return "", false
+}
+
+// Every row of the table has a plant that is red for it, and not every kind alone: one made from the
+// row's own word, or one by hand. A row that waits hits nothing (TestTheOSListsAreExactAndOnlyFall).
+//
+// What it costs when this fails: a row whose word is written wrong finds nothing, and the check is
+// green over what it was put there to refuse.
+func TestEveryOSRowHasARedPlant(t *testing.T) {
 	t.Parallel()
 	red := map[string]bool{}
-	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
+	for _, file := range osPlantFiles() {
 		for _, p := range osPlants(t, file) {
 			for id := range strings.FieldsSeq(p.want) {
 				red[id] = true
 			}
 		}
 	}
-	kinds := map[string]bool{}
-	for _, w := range osRealTable(t) {
-		kinds[w.kind+", "+w.match] = kinds[w.kind+", "+w.match] || red[w.id]
-	}
-	for kind, planted := range kinds {
-		if !planted && kind != "waits, id" { // it hits nothing: TestTheOSListsAreExactAndOnlyFall holds it
-			t.Errorf("no plant is red for a row of %s", kind)
+	table := osRealTable(t)
+	for _, w := range table {
+		src, made := osMadePlant(w)
+		switch {
+		case w.match == "id":
+		case made:
+			if got := osIDs(t, table, map[string]string{"p/a.go": src})["p/a.go"]; !slices.Contains(got, w.id) {
+				t.Errorf("%s is not red for its own word: the scan reads %q in\n%s", w.id, got, src)
+			}
+		case !red[w.id]:
+			t.Errorf("no plant is red for %s, %s %s: add one to testdata/oswords", w.id, w.match, w.word)
 		}
 	}
 }

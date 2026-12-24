@@ -221,3 +221,11 @@ import _ "syscall"
 package p
 
 import _ "github.com/shirou/gopsutil/v3/mem"
+-- p/a.go | code-backslashes | a path joined with Windows's separator
+package p
+
+var v = `docs\runs\a.md`
+-- p/a.go | - | a pattern's backslash
+package p
+
+var v = `^\d+\.md$`
