@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"slices"
 	"strings"
 
@@ -197,6 +196,10 @@ func Execute(stamped, commit string) int {
 	answered := false
 	err := look.Execute(context.Background(), tree, cmd.Console(), cmd.Brand(), //nolint:forbidigo // the entry point: the run's context starts here, as it did under fang
 		look.WithoutVersionFlag(),
+		// Ctrl-C and SIGTERM keep their default, which ends the process: a
+		// listener here would keep a command that never reads its context
+		// running past them. A command that wants the signal listens itself.
+		look.WithoutSignals(),
 		// help stays fang's page, as skein drew it: go-console's lists its
 		// own help command under a second "commands" heading and pads the
 		// usage block twice. The tree's help flag, help command and
@@ -224,15 +227,6 @@ func Execute(stamped, commit string) int {
 	total()
 	return code
 }
-
-// keepInterrupt gives Ctrl-C and SIGTERM back their default, which ends the
-// process, as they had under fang. go-console's Execute listens for both, to
-// cancel the context its commands get, and so would keep a command that
-// never reads that context running past a Ctrl-C. A command that wants the
-// signal (view, run --wait, job) asks for it itself, after this.
-// Reset names no signal: go-console's two are the only ones registered by
-// then, and naming SIGTERM would take syscall, which no folder imports.
-func keepInterrupt() { signal.Reset() }
 
 // wantsBanner is the hello: help, a run with no command where that prints it,
 // and fleet init draw the banner (version draws its own). Bare skein at a
@@ -377,7 +371,6 @@ it would do and changes nothing. At a terminal skein on its own opens the app.
 	// Before any command reads or writes: the hook is the runtime's, and
 	// answers root itself (cmd.Hook).
 	root.PersistentPreRunE = func(c *cobra.Command, args []string) error {
-		keepInterrupt()
 		if isUnder(c, names.Hook) {
 			if is(c, flagDryRun) {
 				return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")
