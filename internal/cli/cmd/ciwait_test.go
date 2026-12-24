@@ -21,7 +21,7 @@ func TestCIWaitSaysWhatStopsItBeforeItWaits(t *testing.T) { //nolint:paralleltes
 		{"acme/shop", "reads no forge", ending.Code(ending.NotReady)},
 	} {
 		out, code := capture(t, func() int {
-			return CIWait(t.Context(), CIWaitOptions{Repo: c.repo, IDs: []string{"7"}, For: time.Minute})
+			return CIWait(t.Context(), CIWaitOptions{Repo: c.repo, IDs: []string{"7"}, Timeout: time.Minute})
 		})
 		if code != c.code || !strings.Contains(out, c.want) {
 			t.Errorf("%s: exit %d, want %d: %q", c.repo, code, c.code, out)

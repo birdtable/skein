@@ -18,14 +18,14 @@ import (
 // CIWaitOptions are ci wait's arguments: a repo, its runs' ids, and how long
 // to wait at most.
 type CIWaitOptions struct {
-	Repo string
-	IDs  []string
-	For  time.Duration
+	Repo    string
+	IDs     []string
+	Timeout time.Duration
 }
 
 // CIWait waits for o's runs and exits by how they ended (ciwait.Wait).
 func CIWait(ctx context.Context, o CIWaitOptions) int {
-	ask := ciwait.Ask{Repo: o.Repo, IDs: o.IDs, For: o.For}
+	ask := ciwait.Ask{Repo: o.Repo, IDs: o.IDs, Timeout: o.Timeout}
 	if wrong := ask.Wrong(); wrong != "" {
 		return ending.As(ending.Usage, ui.Die("%s", wrong))
 	}

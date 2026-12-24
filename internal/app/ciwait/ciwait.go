@@ -39,9 +39,9 @@ type Forge interface {
 
 // An Ask is the runs waited for, by id, and for how long at most.
 type Ask struct {
-	Repo string
-	IDs  []string
-	For  time.Duration
+	Repo    string
+	IDs     []string
+	Timeout time.Duration
 }
 
 // Wrong is what is wrong with a as it was typed, "" for nothing.
@@ -57,8 +57,8 @@ func (a Ask) Wrong() string {
 	switch {
 	case len(a.IDs) == 0:
 		return "no run's id was given"
-	case a.For <= 0:
-		return fmt.Sprintf("--for %s is no time to wait", a.For)
+	case a.Timeout <= 0:
+		return fmt.Sprintf("--timeout %s is no time to wait", a.Timeout)
 	}
 	return ""
 }
@@ -83,7 +83,7 @@ type waiting struct {
 	red  []string
 }
 
-// Wait asks for a's runs until each has ended or a.For is over, says each as
+// Wait asks for a's runs until each has ended or a.Timeout is over, says each as
 // it ends and then how they stand, and is the exit code: done for all green,
 // failed for any that ended another way, busy where time was up first, and
 // not ready where a run could not be read even once. A read that fails later
@@ -96,7 +96,7 @@ func Wait(ctx context.Context, d Deps, a Ask) int {
 			w.left = append(w.left, id)
 		}
 	}
-	all, end, said := len(w.left), d.Now().Add(a.For), ""
+	all, end, said := len(w.left), d.Now().Add(a.Timeout), ""
 	for {
 		next := Every
 		if err := w.turn(ctx); err != nil && ctx.Err() == nil {
@@ -204,7 +204,7 @@ func (w *waiting) ended(all int) int {
 
 // reds is the runs that ended other than green, of all.
 func (w *waiting) reds(all int) string {
-	return fmt.Sprintf("not green: %d of %d, %s", len(w.red), all, strings.Join(w.red, " "))
+	return fmt.Sprintf("not green: %s (%d of %d)", strings.Join(w.red, ", "), len(w.red), all)
 }
 
 // over says why the wait ended first, which runs had not, and the line that
@@ -214,11 +214,11 @@ func (w *waiting) over(why string, all int) int {
 	for _, id := range w.left {
 		state := "not read"
 		if r, ok := w.seen[id]; ok {
-			state = r.Status
+			state = strings.ReplaceAll(r.Status, "_", " ")
 		}
-		how = append(how, id+" ("+state+")")
+		how = append(how, id+" "+state)
 	}
-	w.d.Say(fmt.Sprintf("%s: %d of %d not ended, %s. To go on: %s %s %s %s", why, len(w.left), all, strings.Join(how, ", "),
+	w.d.Say(fmt.Sprintf("%s: %s (%d of %d). To go on: %s %s %s %s", why, strings.Join(how, ", "), len(w.left), all,
 		names.Tool, names.CIWait, w.repo, strings.Join(w.left, " ")))
 	if len(w.red) > 0 {
 		w.d.Say(w.reds(all))

@@ -1040,22 +1040,23 @@ func ciCmd() *cobra.Command {
 prints a line as each ends. A list that has not changed costs nothing of the
 hourly calls every fleet here shares, so use this and not gh run watch.
 
-Exits 0 when every run ended green, 1 when all ended and one is not green
-(skipped and cancelled are not), 3 when --for is over first, with the line
-that goes on waiting, and 4 when a run can't be read at all. A red run among
-others still going when time is up exits 1.
+Exits 0 when every run ended green. A run that ended not green, skipped and
+cancelled too, exits failed (1), even with others still running when time is
+up. --timeout bounds the wait: runs still going then are said to be, with the
+line that goes on waiting, and the wait exits busy (3). A run that can't be
+read at all exits not ready (4).
 
 Run it in the background: a wait can outlast one call of your shell.
 
   skein {ciwait} acme/shop 7012345678
-  skein {ciwait} acme/shop 7012345678 7012345679 --for 1h`),
+  skein {ciwait} acme/shop 7012345678 7012345679 --timeout 1h`),
 		Args: cobra.MinimumNArgs(2),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.Repo, o.IDs = a[0], a[1:]
 			return exitErr(cmd.CIWait(c.Context(), o))
 		},
 	}
-	wait.Flags().DurationVar(&o.For, "for", 40*time.Minute, "Wait no longer than this, such as 1h; the runs go on")
+	wait.Flags().DurationVar(&o.Timeout, "timeout", 40*time.Minute, "Wait no longer than this, such as 1h; the runs go on")
 	c := &cobra.Command{Use: names.CI, Short: "What an agent asks of a repo's CI runs", Hidden: true}
 	c.AddCommand(wait)
 	return c

@@ -78,7 +78,7 @@ func (f *aForge) wait(ctx context.Context, most time.Duration, ids ...string) (c
 	code = ciwait.Wait(ctx, ciwait.Deps{Forge: f, Now: func() time.Time { return f.now },
 		Sleep: func(ctx context.Context, d time.Duration) error { f.now = f.now.Add(d); return ctx.Err() },
 		Say:   func(s string) { out = append(out, s) }, Note: func(s string) { notes = append(notes, s) },
-	}, ciwait.Ask{Repo: "acme/shop", IDs: ids, For: most})
+	}, ciwait.Ask{Repo: "acme/shop", IDs: ids, Timeout: most})
 	return code, strings.Join(out, "\n"), strings.Join(notes, "\n")
 }
 
@@ -112,14 +112,14 @@ func TestAWaitEndsAsItsRunsDo(t *testing.T) {
 			[]string{"7 test: success at 05:04Z, https://ci.example.com/7", "8 test: success at 05:07Z, https://ci.example.com/8", "green: 2 of 2"},
 			[]string{"0s", "3m0s 04:40..04:50", "6m0s 04:40..04:50", "9m0s 04:50..04:50"}},
 		"one red": {[]string{"7", "9"}, time.Hour, 1,
-			[]string{"9 test: failure at 05:01Z, https://ci.example.com/9", "7 test: success at 05:04Z, https://ci.example.com/7", "not green: 1 of 2, 9"},
+			[]string{"9 test: failure at 05:01Z, https://ci.example.com/9", "7 test: success at 05:04Z, https://ci.example.com/7", "not green: 9 (1 of 2)"},
 			[]string{"0s", "3m0s 04:40..04:55", "6m0s 04:40..04:40"}},
-		"one skipped": {[]string{"5"}, time.Hour, 1, []string{"5 test: skipped at 04:59Z, https://ci.example.com/5", "not green: 1 of 1, 5"}, []string{"0s"}},
+		"one skipped": {[]string{"5"}, time.Hour, 1, []string{"5 test: skipped at 04:59Z, https://ci.example.com/5", "not green: 5 (1 of 1)"}, []string{"0s"}},
 		"time up": {[]string{"7", "8"}, 5 * time.Minute, 3,
-			[]string{"7 test: success at 05:04Z, https://ci.example.com/7", "time up: 1 of 2 not ended, 8 (in_progress). To go on: skein ci wait acme/shop 8"},
+			[]string{"7 test: success at 05:04Z, https://ci.example.com/7", "time up: 8 in progress (1 of 2). To go on: skein ci wait acme/shop 8"},
 			[]string{"0s", "3m0s 04:40..04:50", "5m0s 04:40..04:50"}},
 		"time up with a red one": {[]string{"9", "8"}, 3 * time.Minute, 1,
-			[]string{"9 test: failure at 05:01Z, https://ci.example.com/9", "time up: 1 of 2 not ended, 8 (in_progress). To go on: skein ci wait acme/shop 8", "not green: 1 of 2, 9"},
+			[]string{"9 test: failure at 05:01Z, https://ci.example.com/9", "time up: 8 in progress (1 of 2). To go on: skein ci wait acme/shop 8", "not green: 9 (1 of 2)"},
 			[]string{"0s", "3m0s 04:50..04:55"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -178,7 +178,7 @@ func TestAWaitOnAForgeThatDoesNotAnswer(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
 	f = &aForge{runs: old}
-	if code, said, _ := f.wait(ctx, time.Hour, "7"); code != 3 || !strings.HasPrefix(said, "stopped: 1 of 1 not ended") {
+	if code, said, _ := f.wait(ctx, time.Hour, "7"); code != 3 || !strings.HasPrefix(said, "stopped: 7 in progress (1 of 1)") {
 		t.Errorf("an interrupt: exit %d, said %q", code, said)
 	}
 }
@@ -200,12 +200,12 @@ func TestAnAskThatIsWrong(t *testing.T) {
 		{"acme/shop", "-7", time.Minute, "not a CI run's id"},
 		{"acme/shop", "7", 0, "no time to wait"},
 	} {
-		got := ciwait.Ask{Repo: c.repo, IDs: []string{c.id}, For: c.most}.Wrong()
+		got := ciwait.Ask{Repo: c.repo, IDs: []string{c.id}, Timeout: c.most}.Wrong()
 		if (got == "") != (c.want == "") || !strings.Contains(got, c.want) {
 			t.Errorf("%s %s %s: %q, want %q", c.repo, c.id, c.most, got, c.want)
 		}
 	}
-	if (ciwait.Ask{Repo: "acme/shop", For: time.Minute}).Wrong() == "" {
+	if (ciwait.Ask{Repo: "acme/shop", Timeout: time.Minute}).Wrong() == "" {
 		t.Error("a wait for no run is not wrong")
 	}
 }
