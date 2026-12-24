@@ -12,11 +12,14 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// aimedClick brings a window to the front, then clicks in it.
+const aimedClick = "xdotool windowactivate 7 && cliclick c:200,300"
+
 // plant is a GUI call as an agent sends it: a click by cliclick, under a
 // rule that names it and wants a minute away from the keyboard.
 func plant(locked bool, idle time.Duration, measure bool) GUIInput {
 	return GUIInput{
-		Tool: BashTool, Command: "notes activate && cliclick c:200,300",
+		Tool: BashTool, Command: aimedClick,
 		Rule:   GUIRule{On: true, Measure: measure, Commands: []string{`\bcliclick\b`}, Idle: time.Minute},
 		Screen: spec.Screen{Locked: &locked, Idle: &idle},
 	}
@@ -85,13 +88,14 @@ func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 	}
 }
 
-// Every line the default commands read is held on a free screen while it
-// activates no app, and passes once it does; a Python environment's activate
-// script is not an app's activate.
+// Every line the default commands read is held on a free screen unless it first
+// activates the app its keys or clicks are for, and passes once it does; an
+// activate after the click, for another app, only printed, or a Python
+// environment's script is none.
 //
 // What it costs when this fails: keystrokes meant for one app land in the
 // one a person has in front (1 Dec).
-func TestTheGUIGuardHoldsEveryKeyOrClickLineThatActivatesNoApp(t *testing.T) {
+func TestTheGUIGuardHoldsEveryKeyOrClickLineThatDoesNotFirstActivateItsApp(t *testing.T) {
 	t.Parallel()
 	idle, unlocked := time.Hour, false
 	r := GUIRule{On: true, Commands: roster.GUICommands(), Idle: time.Minute}
@@ -99,8 +103,8 @@ func TestTheGUIGuardHoldsEveryKeyOrClickLineThatActivatesNoApp(t *testing.T) {
 		return GUI(GUIInput{Tool: BashTool, Command: line, Rule: r, Screen: spec.Screen{Locked: &unlocked, Idle: &idle}})
 	}
 	for _, line := range guiLines(t, "gui-held.txt") {
-		if d := gui(line); !d.Deny || !strings.Contains(d.Reason, "activates no app") || !strings.Contains(d.Reason, "to activate") {
-			t.Errorf("%q: %+v, want held for activating no app", line, d)
+		if d := gui(line); !d.Deny || !strings.Contains(d.Reason, "does not first activate the app") || !strings.Contains(d.Reason, "to activate") {
+			t.Errorf("%q: %+v, want held for not activating its app first", line, d)
 		}
 	}
 	for _, line := range guiLines(t, "gui-activated.txt") {
@@ -155,7 +159,7 @@ func TestTheGUIGuardKnowsTheCalls(t *testing.T) {
 		{"mcp__shot__take", "", true, false},
 		{"mcp__shot__list", "", false, false},
 		{BashTool, "cliclick c:1,1", true, true},
-		{BashTool, "notes activate && cliclick c:1,1", true, false},
+		{BashTool, aimedClick, true, false},
 		{BashTool, "go test ./...", false, false},
 	} {
 		if drives, bare := r.Drives(tc.tool, tc.line); drives != tc.drives || bare != tc.bare {

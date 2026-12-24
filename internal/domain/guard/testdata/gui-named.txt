@@ -13,3 +13,6 @@ ls | xargs grep cliclick
 echo cliclick | xargs -n 1 which
 caffeinate -t 60 brew install cliclick
 find . -exec grep cliclick {} +
+osascript notes.applescript && echo click
+cat > notes.applescript <<<'keystroke' && osascript notes.applescript
+osascript -e 'get version' | grep click

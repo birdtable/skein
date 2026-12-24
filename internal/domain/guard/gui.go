@@ -3,15 +3,14 @@ package guard
 // The GUI guard's decision: a call that drives the machine's screen
 // is held while the screen is locked or a person used the keyboard or pointer
 // in the last Idle, and a shell line that sends keystrokes or clicks without
-// activating an app is held whatever the screen says, so no line types into
-// whatever a person has in front. It reads nothing: the hook reads
+// first activating the app they are for is held whatever the screen says, so
+// no line types into whatever a person has in front. It reads nothing: the hook reads
 // machine.toml's [guards.gui] and the screen and hands them in. It fails open
 // (R9): a reading it does not have does not hold the call, and the decision
 // says what was unread, never that the screen was free.
 
 import (
 	"fmt"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -41,7 +40,7 @@ type GUIRule struct {
 	// ending in *.
 	Tools []string
 	// Commands are regular expressions: a shell line that runs a program one
-	// names sends keystrokes or clicks.
+	// names, a program fed its script by the line among them, sends keystrokes or clicks.
 	Commands []string
 	// Idle is how long a person must have left the keyboard and pointer.
 	Idle time.Duration
@@ -59,94 +58,134 @@ type GUIInput struct {
 	Screen  spec.Screen
 }
 
-// activates is a line that brings an app to the front itself, as AppleScript
-// says it. A path ending in activate, a Python environment's, is not one.
-var activates = regexp.MustCompile(`(^|[^-./\\\w])activate\b`)
+// toldApp is an app a script tells; activates is a script that brings one to
+// the front, or a program's windowactivate. The word alone, a Python
+// environment's or a message's, is none.
+var (
+	toldApp   = regexp.MustCompile(`tell app(?:lication)? "([^"]+)"`)
+	activates = regexp.MustCompile(`tell app(?:lication)? "[^"]+".*?\bactivate\b|\bactivate app(?:lication)?\b|\.activate\(|\bwindowactivate\b`)
+)
 
 // Drives is whether r holds tool, with a shell tool's command: an MCP tool
-// its Tools name, or a shell line that runs a program one of its Commands names; bare is such a
-// line that activates no app. A Commands entry that does not compile matches
-// nothing: machine.toml's check refuses one before the guard reads it.
+// its Tools name, or a shell line that runs a program one of its Commands
+// names; bare is such a line that does not bring the app its first keystroke
+// or click is for to the front before it. A Commands entry that does not
+// compile matches nothing: machine.toml's check refuses one before the guard
+// reads it.
 func (r GUIRule) Drives(tool, command string) (drives, bare bool) {
 	if tool != BashTool {
-		for _, t := range r.Tools {
-			if p, ok := strings.CutSuffix(t, "*"); (ok && strings.HasPrefix(tool, p)) || tool == t {
-				return true, false
-			}
-		}
-		return false, false
+		return slices.ContainsFunc(r.Tools, func(t string) bool {
+			p, ok := strings.CutSuffix(t, "*")
+			return tool == t || ok && strings.HasPrefix(tool, p)
+		}), false
 	}
+	var res []*regexp.Regexp
 	for _, c := range r.Commands {
-		if re, err := regexp.Compile(c); err == nil && runs(re, command) {
-			return true, !activates.MatchString(command)
+		if re, err := regexp.Compile(c); err == nil {
+			res = append(res, re)
+		}
+	}
+	line := strings.ReplaceAll(command, "\n", " ")
+	first := firstEnd(res, line, len(line))
+	cmds, err := commandsOf(lookup.ReplaceAllString(command, "${1} true"), false)
+	if err != nil { // no shell reads it, so its text is all there is
+		return first >= 0, first >= 0 && !fronts(line[:first])
+	}
+	return drivenBy(res, cmds, line, first)
+}
+
+// drivenBy is Drives for the commands cmds of line, whose first match of res
+// ends at first, -1 for none.
+func drivenBy(res []*regexp.Regexp, cmds []guiCommand, line string, first int) (drives, bare bool) {
+	told := "" // what the line told the screen's apps so far
+	for _, c := range cmds {
+		if first >= 0 && c.variable() {
+			return true, !fronts(told)
+		}
+		if first >= 0 && c.readsPipe(line) {
+			return true, !fronts(told + line[:first])
+		}
+		own, reads := c.program+" "+strings.ReplaceAll(strings.Join(c.args, " "), "\n", " ")+" ", c.handed || fed(c.args, line)
+		text := own
+		if reads {
+			text += line
+		}
+		if end := firstEnd(res, text, len(c.program)); end >= 0 {
+			return true, !fronts(told + text[:end])
+		}
+		if tellsNothing(c.program) {
+			continue
+		}
+		told += own
+		if reads && first >= 0 { // no further than the first key or click: what follows it comes too late
+			told += line[:first] + " "
 		}
 	}
 	return false, false
 }
 
-// lookup is a command -v or -V standing as a command of its own: it names a
-// program and runs none, and a shell reading takes command for a wrapper.
-var lookup = regexp.MustCompile(`(^|[;&|!\n]|\bif\b)\s*command\s+-[vV]\b[^;&|\n]*`)
+// xargs is the one program that hands the command it runs words of its input.
+const xargs = "xargs"
 
-// variable is a program word that is one variable and nothing else.
-var variable = regexp.MustCompile(`^\$\{?\w+\}?$`)
-
-// runs is whether line runs a program re names: a match that begins in the
-// name of a command's program, its words read as the gate reads them, so a
-// word that only stands in the line, as in which or an install, is none. A
-// program fed a heredoc, a here-string or xargs's input is matched against
-// the whole line, which holds the text it reads, and so is a line whose
-// program is a variable or a shell reading a pipe. A line that can't be read
-// is matched whole.
-func runs(re *regexp.Regexp, line string) bool {
-	cmds, err := gate.Commands(lookup.ReplaceAllString(line, "${1} true"))
-	if err != nil {
-		return re.MatchString(line)
-	}
-	fed := strings.Contains(line, "<<")
-	return slices.ContainsFunc(cmds, func(c []string) bool { return commandRuns(re, c, line, fed) })
-}
-
-// commandRuns is runs for one command c of line, and for the command c runs
-// where its program is one that runs another.
-func commandRuns(re *regexp.Regexp, c []string, line string, fed bool) bool {
-	if len(c) == 0 {
-		return false
-	}
-	program := path.Base(c[0])
-	if variable.MatchString(c[0]) || (strings.Contains(line, "|") && readsPipe(program, c[1:])) {
-		return re.MatchString(line)
-	}
-	rest := []string{strings.Join(c[1:], " ")}
-	if fed {
-		rest = append(rest, line)
-	}
-	for _, r := range rest {
-		at := re.FindStringIndex(program + " " + strings.ReplaceAll(r, "\n", " "))
-		if at != nil && at[0] < len(program) {
-			return true
-		}
-	}
-	for _, words := range carried(program, c[1:]) {
-		script, err := shell.Quote(shell.POSIX, words)
-		if err != nil {
-			return re.MatchString(line)
-		}
-		inner, err := gate.Commands(script)
-		if err != nil {
-			return re.MatchString(line)
-		}
-		// xargs hands its command words from its input, which the line holds
-		if slices.ContainsFunc(inner, func(in []string) bool { return commandRuns(re, in, line, fed || program == "xargs") }) {
-			return true
-		}
+// tellsNothing is whether program's words bring no app to the front: it
+// prints them, or they are another command, which commandsOf gives after it.
+func tellsNothing(program string) bool {
+	switch program {
+	case "echo", "printf", "cat", "skein", xargs, "find", "caffeinate":
+		return true
 	}
 	return false
 }
 
-// readsPipe is a shell given no script of its own, which runs what it reads.
-func readsPipe(program string, args []string) bool {
-	return slices.Contains(gate.Shells(), program) &&
+// A guiCommand is one command a line runs: its program, by name, and its
+// arguments. handed is one xargs runs, whose further words come from the line.
+type guiCommand struct {
+	program string
+	args    []string
+	handed  bool
+}
+
+// commandsOf is the commands line runs as the gate judges them, each that
+// runs another out of its arguments followed by that one.
+func commandsOf(line string, handed bool) ([]guiCommand, error) {
+	cmds, err := gate.Judged(line)
+	if err != nil {
+		return nil, err
+	}
+	var out []guiCommand
+	for _, c := range cmds {
+		if len(c) == 0 {
+			continue
+		}
+		g := guiCommand{program: gate.Program(c[0]), args: c[1:], handed: handed}
+		out = append(out, g)
+		for _, words := range carried(g.program, g.args) {
+			script, err := shell.Quote(shell.POSIX, words)
+			if err != nil {
+				return nil, err
+			}
+			inner, err := commandsOf(script, handed || g.program == xargs)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, inner...)
+		}
+	}
+	return out, nil
+}
+
+// variableWord is a program word that is one variable and nothing else.
+var variableWord = regexp.MustCompile(`^\$\{?\w+\}?$`)
+
+// variable is whether c's program is a variable, so that any the line names
+// may be the one it runs.
+func (c guiCommand) variable() bool { return variableWord.MatchString(c.program) }
+
+// readsPipe is whether c is a shell given no script of its own in a line with
+// a pipe, which runs what it reads.
+func (c guiCommand) readsPipe(line string) bool {
+	name, args := gate.Shell(append([]string{c.program}, c.args...))
+	return name != "" && strings.Contains(line, "|") &&
 		!slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") || a == "-c" })
 }
 
@@ -154,7 +193,7 @@ func readsPipe(program string, args []string) bool {
 // options of xargs and caffeinate, and each of find's -exec and -ok.
 func carried(program string, args []string) [][]string {
 	switch program {
-	case "xargs":
+	case xargs:
 		return afterOptions(args, "adEIJLnPRSs", "--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var")
 	case "caffeinate":
 		return afterOptions(args, "tw")
@@ -205,6 +244,74 @@ func afterOptions(args []string, valued string, long ...string) [][]string {
 	return [][]string{args[i:]}
 }
 
+// lookup is a command -v or -V standing as a command of its own: it names a
+// program and runs none, and a shell reading takes command for a wrapper.
+var lookup = regexp.MustCompile(`(^|[;&|!\n]|\bif\b)\s*command\s+-[vV]\b[^;&|\n]*`)
+
+// fed is whether a program given args may read what it runs from the text of
+// line, by a pipe, a heredoc or a here-string: it is given no script of its
+// own, by -e or as a file.
+func fed(args []string, line string) bool {
+	if !strings.Contains(line, "<<") && !strings.Contains(line, "|") {
+		return false
+	}
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "-":
+			return true
+		case strings.HasPrefix(a, "-e"), !strings.HasPrefix(a, "-"):
+			return false
+		case a == "-l", a == "-s": // AppleScript's language and output form, each a word of its own
+			i++
+		}
+	}
+	return true
+}
+
+// maxEnds is how many matches of one pattern firstEnd looks back through.
+const maxEnds = 200
+
+// firstEnd is where the first match of any of res in s ends, -1 for none: a
+// greedy pattern's own match runs to the last keystroke. A match counts only
+// where it begins before within, in the program's name, so a word that only
+// stands in the line, as in which or an install, is none.
+func firstEnd(res []*regexp.Regexp, s string, within int) int {
+	end := -1
+	for _, re := range res {
+		at := len(s)
+		for range maxEnds {
+			m := re.FindStringIndex(s[:at])
+			if m == nil || m[0] >= within || m[1] == 0 {
+				break
+			}
+			if end < 0 || m[1] < end {
+				end = m[1]
+			}
+			at = m[1] - 1
+		}
+	}
+	return end
+}
+
+// fronts is whether text, up to and with its first keystroke or click, brings
+// the app it tells to the front: any app, where it tells none or System
+// Events, which types into the one in front.
+func fronts(text string) bool {
+	app := lastTold(text)
+	return slices.ContainsFunc(activates.FindAllStringIndex(text, -1), func(m []int) bool {
+		return app == "" || app == "System Events" || lastTold(text[:m[1]]) == app
+	})
+}
+
+// lastTold is the last app text tells, "" for none.
+func lastTold(text string) string {
+	all := toldApp.FindAllStringSubmatch(text, -1)
+	if len(all) == 0 {
+		return ""
+	}
+	return all[len(all)-1][1]
+}
+
 // GUI is the GUI guard's decision on in: a call it does not hold passes
 // unrecorded; one it holds is denied with every reason it is held, or, in
 // measure mode, let through with them; one it would let through passes,
@@ -240,11 +347,11 @@ func GUI(in GUIInput) Decision {
 	}
 	advice := "Try again when the screen is free."
 	if bare {
-		advice = "Bring the app it is for to the front in the same line (osascript -e 'tell application \"NAME\" to activate')."
+		advice = "Bring that app to the front earlier in the same line (osascript -e 'tell application \"NAME\" to activate')."
 		if len(holds) > 0 {
 			advice += " Then try again when the screen is free."
 		}
-		holds = append(holds, "the line sends keystrokes or clicks and activates no app, so they would go to whatever is in front")
+		holds = append(holds, "the line sends keystrokes or clicks and does not first activate the app they are for, so they would go to whatever is in front")
 	}
 	unread := ""
 	if len(s.Unread) > 0 {

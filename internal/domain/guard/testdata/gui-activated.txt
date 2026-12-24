@@ -1,3 +1,15 @@
 osascript -e 'tell application "Notes" to activate' -e 'tell application "System Events" to keystroke "a"'
 osascript -e 'tell application "Notes"' -e 'activate' -e 'end tell' && cliclick c:1,1
 osascript -e 'tell application "Notes" to activate' && cliclick kp:return
+osascript -e 'tell application "Notes" to activate' -e 'tell application "Notes" to keystroke "a"'
+osascript -e 'tell app "Notes" to activate' && sleep 1 && cliclick c:1,1 c:2,2
+osascript -l JavaScript -e 'Application("Notes").activate(); Application("System Events").keystroke("a")'
+echo 'tell application "Notes" to activate' | osascript && cliclick c:1,1
+osascript -e 'activate application "Notes"' && cliclick c:1,1
+xdotool windowactivate --sync 7 && cliclick c:1,1
+osascript -e 'tell application "Notes" to activate' && echo c:1,1 | xargs cliclick
+osascript -e 'tell application "Notes" to activate' && find . -exec cliclick c:1,1 \;
+caffeinate osascript -e 'tell application "Notes" to activate' && caffeinate cliclick c:1,1
+osascript -e 'tell application "Notes" to activate' && echo "cliclick c:1,1" | sh
+osascript -e 'tell application "Notes" to activate'; P=cliclick; $P c:1,1
+skein job tests -- osascript -e 'tell application "Notes" to activate' && cliclick c:1,1

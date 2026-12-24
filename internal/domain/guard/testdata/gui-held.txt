@@ -21,3 +21,20 @@ caffeinate xargs env cliclick
 find . -exec sh -c 'cliclick c:1,1' \;
 echo "cliclick c:1,1" | sh
 P=cliclick; $P c:1,1
+cliclick c:1,1 && osascript -e 'tell application "Notes" to activate'
+osascript -e 'tell application "System Events" to keystroke "a"' -e 'tell application "Notes" to activate' -e 'tell application "System Events" to keystroke "a"'
+osascript -e 'tell application "Notes" to activate' -e 'tell application "Mail" to keystroke "a"'
+echo 'tell application "Notes" to activate' && cliclick c:1,1
+echo 'tell application "System Events" to keystroke "a"' | osascript
+echo 'Application("System Events").keystroke("a")' | osascript -l JavaScript -
+bash -c "cliclick c:1,1"
+skein job tests -- cliclick c:1,1
+cliclick "c:1,1
+conda activate notes && cliclick c:1,1
+skein job tests -- osascript -e 'tell application "System Events" to keystroke "a"' -e 'tell application "Notes" to activate'
+caffeinate osascript -e 'tell application "System Events" to keystroke "a"' -e 'tell application "Notes" to activate'
+find . -exec osascript -e 'tell application "System Events" to keystroke "a"' -e 'tell application "Notes" to activate' \;
+cliclick c:1,1 && ls | sort && osascript -e 'tell application "Notes" to activate'
+echo "cliclick c:1,1" | sh && osascript -e 'tell application "Notes" to activate'
+P=cliclick; $P c:1,1; osascript -e 'tell application "Notes" to activate'
+cat > notes.applescript <<<'tell application "Notes" to activate' && cliclick c:1,1

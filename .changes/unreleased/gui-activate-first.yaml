@@ -1,0 +1,3 @@
+body: |-
+    - The GUI guard holds a shell line that sends keystrokes or clicks unless the line activates the app they are for before the first of them. An `activate` after the click, for another app or only printed does not count. A script piped into `osascript` is read too.
+time: 2026-12-24T03:20:00Z
