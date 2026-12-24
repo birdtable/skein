@@ -447,16 +447,14 @@ func (h Host) unread(ctx context.Context, err error) error {
 // alone and shares no code with the launchers. Under go test only the
 // fakes run.
 
-const launchctlProgram, systemctlProgram = "launchctl", "systemctl"
-
 // fakeVar is the variable that names program's fake, and false for a
 // program the runner does not run: under go test only the fake runs, as
 // tmux's does.
 func fakeVar(program string) (string, bool) {
 	switch program {
-	case launchctlProgram:
+	case gp.ManagerLaunchd.Tool():
 		return "SKEIN_LAUNCHCTL", true
-	case systemctlProgram:
+	case gp.ManagerSystemd.Tool():
 		return "SKEIN_SYSTEMCTL", true
 	default:
 		return "", false

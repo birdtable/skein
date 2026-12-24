@@ -33,20 +33,14 @@ internal/adapters/runtime/claude/floor.go name-windows 1 - stays: Claude Code's 
 internal/adapters/runtime/claude/floor.go path-etc 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-library 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/trustwrite.go code-mode 1 - stays: asks whether it is a link
-internal/adapters/service/plist.go path-bin 1 - stays: the standard folders a unit's PATH ends with, for a system tool a short PATH leaves out
-internal/adapters/service/plist.go path-sbin 1 - stays: the standard folders a unit's PATH ends with, for a system tool a short PATH leaves out
-internal/adapters/service/plist.go path-usr 1 - stays: the standard folders a unit's PATH ends with, for a system tool a short PATH leaves out
-internal/adapters/service/retry.go name-launchd 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/retry.go prog-launchctl 2 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go prog-launchctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
-internal/adapters/service/service.go prog-systemctl 1 - go-proc's service answers for the unit: its tool, its file, its name and its PATH
+internal/adapters/service/plist.go path-bin 1 - asked of platform: the PATH a manager gives a unit that sets none
+internal/adapters/service/plist.go path-sbin 1 - asked of platform: the PATH a manager gives a unit that sets none
+internal/adapters/service/plist.go path-usr 1 - asked of platform: the PATH a manager gives a unit that sets none
 internal/app/doctor/ssh.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go env-HOME 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go name-systemd 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go path-home 1 - stays: words for a person about one system, or another program's own script
-internal/app/edges/wrap_machine.go path-proc 1 - stays: words for a person about one system, or another program's own script
-internal/app/edges/wrap_machine.go prog-sysctl 1 - stays: words for a person about one system, or another program's own script
 internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one system, or another program's own script
 internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer handed in is given
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
