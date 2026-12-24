@@ -83,3 +83,23 @@ func TestAWarningIsSeenOnceTheSettingsAreOpen(t *testing.T) {
 		t.Errorf("after its settings were open the warning is not seen:\n%s", f)
 	}
 }
+
+// A fleet whose run-log lines wait for the forge says so on its overview, and
+// one with none waiting says nothing of it.
+//
+// What it costs when this fails: lines a person wrote are missing from the run
+// log and the app gives no reason.
+func TestAFleetsOverviewSaysItsLinesWaitForTheForge(t *testing.T) {
+	t.Parallel()
+	const said = "2 run-log lines wait here"
+	for _, waits := range []bool{true, false} {
+		w := fourFleets()
+		if waits {
+			w.Fleets[1].Forge = said
+		}
+		m := New(widgets.Look{Plain: true}).OpenHere().Showing(w)
+		if f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; strings.Contains(f, said) != waits {
+			t.Errorf("lines waiting %v, the overview says it %v:\n%s", waits, !waits, f)
+		}
+	}
+}

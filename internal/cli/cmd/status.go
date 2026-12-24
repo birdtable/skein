@@ -69,7 +69,7 @@ type StatusReport struct {
 	RunLog  string `json:"runLog,omitempty"`  // the run-log lines held too long and why; "" while they go
 	// OrcaDown says Orca is not running, so its agents can't be acted on.
 	OrcaDown string `json:"orcaDown,omitempty"`
-	// ForgeLimit is that GitHub's limit for the login is used up, and until when skein asks nothing; "" while it may.
+	// ForgeLimit is that GitHub's limit for the login is used up, until when skein asks nothing and how many run-log lines wait; "" while it may.
 	ForgeLimit string `json:"forgeLimit,omitempty"`
 	Channel    string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
 	// Engine is whether the Engine starts at login and why it is up or down,

@@ -23,6 +23,7 @@ const (
 	Engine = "engine"
 	Data   = "data"
 	Job    = "job"
+	CI     = "ci" // hidden: what an agent asks of a repo's CI runs
 )
 
 // The commands, keyed by what each does. The values are what is typed.
@@ -81,6 +82,7 @@ var (
 	Version = "version" // this build
 	Proven  = "proven"  // hidden: whether the run logs hold a proof of a tree, which the pre-push hook asks
 	Forge   = "forge"   // hidden: the forge program's shim on an agent's PATH, which counts each call
+	CIWait  = "ci wait" // hidden: how CI runs ended, read at a pace every fleet's shared quota bears
 	Log     = "log"     // your team's run log; engine logs is the Engine's own
 )
 
@@ -151,7 +153,7 @@ func byKey() map[string]string {
 		"backup": Backup, "restore": Restore, "export": Export, "data": Data,
 		"engine": Engine, "restart": EngineRestart,
 		"assign": Assign, "prune": Prune, "doctor": Doctor, "hook": Hook, "job": Job, "confine": Confine, "warm": Warm,
-		"version": Version, "proven": Proven, "forge": Forge, "log": Log,
+		"version": Version, "proven": Proven, "forge": Forge, "ciwait": CIWait, "log": Log,
 	}
 }
 

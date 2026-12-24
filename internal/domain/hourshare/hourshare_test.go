@@ -37,6 +37,18 @@ func TestAWatchAndACallPastTheShareAreRefused(t *testing.T) {
 	}
 }
 
+// A watch refused is told the command that waits for CI runs instead.
+//
+// What it costs when this fails: an agent refused gh run watch writes a loop
+// of its own, which is no watch and spends the same calls.
+func TestARefusedWatchIsToldWhatWaits(t *testing.T) {
+	t.Parallel()
+	got := hourshare.Of(spec.ForgeCall{API: spec.ForgeREST, Watch: true}, 0, 500, time.Time{})
+	if !strings.Contains(got.Why, "skein ci wait <owner/repo> <run-id>") {
+		t.Errorf("Why = %q", got.Why)
+	}
+}
+
 // TestARefusalPastTheShareSaysWhenTheNextCallGoesThrough: the reason names
 // the time, this machine's, and what to do until then.
 //

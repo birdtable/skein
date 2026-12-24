@@ -91,6 +91,7 @@ func TestAnUnreadRegistryStopsACommandAndNeverFallsToTheFolder(t *testing.T) {
 		{name: "data's restore of a fleet's", project: "acme", args: names.Argv(names.Restore)},
 		{name: "data's export of this folder's fleet", project: "acme", args: names.Argv(names.Export, "--apply")},
 		{name: "a tier's proof", project: "acme", args: []string{names.Proven, "--tier", "stop", "abc"}, ran: true},
+		{name: "a wait for CI", project: "acme", args: names.Argv(names.CIWait, "acme/shop", "7"), ran: true},
 	} {
 		t.Setenv("SKEIN_PROJECT", c.project)
 		t.Setenv("SKEIN_FLEET", c.fleet)
