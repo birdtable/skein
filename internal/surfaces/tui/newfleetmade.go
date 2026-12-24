@@ -130,6 +130,9 @@ func (m *Model) setupRows() []widgets.PanelRow {
 	if len(n.made.Agents) != 1 {
 		starts = "made and trusted as each starts"
 	}
+	if n.made.AsksTrust {
+		starts = strings.Replace(starts, "made and trusted", "made", 1) + "; you trust it in Claude"
+	}
 	did("✓", "skein.toml", who)
 	did("✓", "run log", "docs/runs/")
 	did("✓", "this computer", here)

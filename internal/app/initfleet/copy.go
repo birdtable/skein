@@ -52,7 +52,7 @@ func (m Maker) copied(p Plan, name, from string) (_ Plan, left []string, err err
 			return p, nil, fmt.Errorf("%s/%s is there already, and a copy writes over nothing", kindsDir, file)
 		}
 	}
-	p.Body, p.Launcher, p.Cap, p.Names = body, f.Launcher, f.Cap, namesOf(f)
+	p.Body, p.Launcher, p.Cap, p.Names, p.AsksTrust = body, f.Launcher, f.Cap, namesOf(f), !f.Trusts()
 	p.Who = fmt.Sprintf("%d agents, as %s has them", len(f.Agents), from)
 	if len(f.Agents) == 1 {
 		p.Who = "one agent, " + f.Agents[0].Name

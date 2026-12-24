@@ -50,6 +50,9 @@ type Made struct {
 	// Dir is its folder, and Agents who it lists, by name.
 	Dir    string
 	Agents []string
+	// AsksTrust is whether Claude asks a person to trust their folders, since a
+	// start here writes no trust.
+	AsksTrust bool
 	// Repo is whether Dir is in a git repo: with none there is nothing to commit.
 	Repo spec.Tri
 	// Branch is the branch skein offers to commit it on, the repo's main one, and
@@ -69,7 +72,7 @@ type wrote struct {
 // before is what p will leave in its folder, read while nothing is written: what
 // a person had there is told from what setup makes only now.
 func (m Maker) before(ctx context.Context, p Plan) (Made, error) {
-	made := Made{Dir: p.Dir, Agents: p.Names,
+	made := Made{Dir: p.Dir, Agents: p.Names, AsksTrust: p.AsksTrust,
 		files: []wrote{{formation.FileName, p.Body}}}
 	for _, name := range slices.Sorted(maps.Keys(p.Kinds)) {
 		made.files = append(made.files, wrote{kindsDir + "/" + name, p.Kinds[name]})

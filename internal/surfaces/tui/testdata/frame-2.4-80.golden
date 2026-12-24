@@ -4,6 +4,7 @@
 │ What setting up acme will write                                              │
 │                                                                              │
 │   skein.toml        at the folder's top: one agent, builder-1                │
+│   docs/runs/        the run log, where agents say what they do               │
 │   .claude plugin    skein's plugin for Claude, on this computer              │
 │   Claude's trust    each agent's folder, as it starts                        │
 │                                                                              │
@@ -11,7 +12,6 @@
 │   Back                                                                       │
 │                                                                              │
 │   Nothing is written until you set it up.                                    │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

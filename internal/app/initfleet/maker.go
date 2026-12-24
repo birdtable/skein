@@ -114,10 +114,17 @@ func (m Maker) Plan(ctx context.Context, a Ask) ([]Line, error) {
 		}
 		lines = append(lines, Line{kindsDir + "/", what})
 	}
-	lines = append(lines, []Line{
-		{".claude plugin", "skein's plugin for Claude, on this computer"},
-		{"Claude's trust", "each agent's folder, as it starts"},
-	}...)
+	log := filepath.Join(p.Dir, filepath.FromSlash(p.Runlog))
+	if there, err := starterfile.Exists(log); err != nil {
+		return nil, &Failure{Kind: FailRead, Path: log, Cause: err}
+	} else if !there { // Apply leaves one that is there as it is
+		lines = append(lines, Line{"docs/runs/", "the run log, where agents say what they do"})
+	}
+	trust := "each agent's folder, as it starts"
+	if p.AsksTrust {
+		trust = "not written: trust_folders is off, so Claude asks you"
+	}
+	lines = append(lines, Line{".claude plugin", "skein's plugin for Claude, on this computer"}, Line{"Claude's trust", trust})
 	if len(left) > 0 {
 		lines = append(lines, Line{"left out", a.From + "'s own " + strings.Join(left, ", ")})
 	}

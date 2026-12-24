@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,7 +14,7 @@ import (
 
 // A copy is another fleet's setup under the new one's name: its kinds byte for
 // byte, its agents renamed, this folder's repo, and what it leaves out said in
-// the plan. The fleet copied stays as it was, and a kind's file that is in the
+// the plan. A copied trust_folders = false is said, in the plan and once it is made. The fleet copied stays as it was, and a kind's file that is in the
 // folder already is never written over.
 //
 // What it costs when this fails: a fleet copied from another changes it, or
@@ -84,8 +85,19 @@ func TestTheMakerCopiesAnotherFleetsSetup(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "docs", "skein.toml")); err == nil {
 		t.Error("a refused copy left a skein.toml")
 	}
-	a = Ask{Dir: "~/tidy2", Setup: 2, From: "gone"}
-	if err := os.Mkdir(filepath.Join(home, "tidy2"), 0o750); err != nil {
+	put("shy/skein.toml", "trust_folders = false\n"+was)
+	a = Ask{Dir: "~/tidy2", Setup: 2, From: "shy"}
+	if err := os.MkdirAll(filepath.Join(home, "tidy2"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if lines, err := m.Plan(t.Context(), a); err != nil || !slices.Contains(lines, Line{"Claude's trust", "not written: trust_folders is off, so Claude asks you"}) {
+		t.Errorf("a setup with trust_folders off is planned as %q, %v", lines, err)
+	}
+	if made, err := m.Apply(t.Context(), a); err != nil || !made.AsksTrust {
+		t.Errorf("a setup with trust_folders off is made as %+v, %v", made, err)
+	}
+	a = Ask{Dir: "~/tidy3", Setup: 2, From: "gone"}
+	if err := os.Mkdir(filepath.Join(home, "tidy3"), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Plan(t.Context(), a); err == nil || !strings.Contains(err.Error(), "gone's setup can't be copied") {

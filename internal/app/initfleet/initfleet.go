@@ -67,6 +67,9 @@ type Plan struct {
 	Runlog, Log string
 	// Kinds are the files put in kinds/, by name: a copied setup's.
 	Kinds map[string][]byte
+	// AsksTrust is whether a start leaves Claude's trust to a person, as a copied
+	// setup's trust_folders = false has it.
+	AsksTrust bool
 }
 
 // Kind is what a refused plan was refused for.

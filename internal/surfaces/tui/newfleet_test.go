@@ -68,6 +68,7 @@ func (f *fakeMaker) Plan(_ context.Context, a initfleet.Ask) ([]initfleet.Line, 
 	who := []string{"one agent, builder-1", "4 agents, a lead, 2 builders and e2e", "as " + a.From + " has them"}[a.Setup]
 	return []initfleet.Line{
 		{Name: "skein.toml", What: "at the folder's top: " + who},
+		{Name: "docs/runs/", What: "the run log, where agents say what they do"},
 		{Name: ".claude plugin", What: "skein's plugin for Claude, on this computer"},
 		{Name: "Claude's trust", What: "each agent's folder, as it starts"},
 	}, nil
@@ -327,6 +328,18 @@ func TestTheNewFleetStepsAreThePages(t *testing.T) {
 		pageframe.Same(t, id, got)
 		uitest.Golden(t, "frame-"+id+"-80", got)
 	}
+}
+
+// A fleet whose starts write no trust is not said to have its folders trusted.
+//
+// What it costs when this fails: the first agent waits at Claude's trust dialog,
+// and the app said nothing would ask.
+func TestAFleetThatWritesNoTrustSaysWhoDoes(t *testing.T) {
+	t.Parallel()
+	mk := newFleetOf()
+	mk.made.AsksTrust = true
+	m := New(pageLook()).Making(mk).Showing(World{Version: "v0.5", Engine: EngineUp, Counted: true})
+	has(t, pageDraws(m, "n", "enter", "enter", "enter"), "made when it starts; you trust it in Claude")
 }
 
 // tab goes from the folder to the name and back, e changes the one it is on, and

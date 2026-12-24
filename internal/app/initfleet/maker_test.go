@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -30,11 +31,19 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 	lines, err := m.Plan(t.Context(), Ask{Dir: "~/acme", Setup: 1})
 	if want := []Line{
 		{"skein.toml", "at the folder's top: 4 agents, a lead, 2 builders and e2e"},
+		{"docs/runs/", "the run log, where agents say what they do"},
 		{".claude plugin", "skein's plugin for Claude, on this computer"},
 		{"Claude's trust", "each agent's folder, as it starts"},
 		{"the repo", "me/acme stands in for yours: no origin was read here"},
 	}; err != nil || !slices.Equal(lines, want) {
 		t.Fatalf("the plan is %q, %v, not %q", lines, err, want)
+	}
+	today := filepath.Join(home, "logged", "docs", "runs", time.Now().Format("2006-01-02")+".md")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(today), 0o750), os.WriteFile(today, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if lines, err := m.Plan(t.Context(), Ask{Dir: "~/logged"}); err != nil || slices.ContainsFunc(lines, func(l Line) bool { return l.Name == "docs/runs/" }) {
+		t.Errorf("a run log that is there already is planned as written: %q, %v", lines, err)
 	}
 	if lines, err := m.Plan(t.Context(), Ask{Dir: "~/acme"}); err != nil || lines[0].What != "at the folder's top: one agent, builder-1" {
 		t.Errorf("a fleet of one is planned as %q, %v", lines, err)

@@ -72,7 +72,7 @@ func TestTheMakerTakesTheFoldersOrigin(t *testing.T) {
 	m := Maker{RepoAt: func(context.Context, string) Repo { return Repo{Is: spec.Yes, Origin: origin} }}
 	dir := isolate.TempDir(t)
 	lines, err := m.Plan(t.Context(), Ask{Dir: dir, Name: "tidy"})
-	if err != nil || len(lines) != 3 {
+	if err != nil || len(lines) != 4 {
 		t.Fatalf("the plan is %q, %v", lines, err)
 	}
 	if _, err := m.Apply(t.Context(), Ask{Dir: dir, Name: "tidy"}); err != nil {
@@ -89,7 +89,7 @@ func TestTheMakerTakesTheFoldersOrigin(t *testing.T) {
 		}
 	}
 	origin = "not a repo's name"
-	if lines, err := m.Plan(t.Context(), Ask{Dir: isolate.TempDir(t), Name: "tidy"}); err != nil || len(lines) != 4 {
+	if lines, err := m.Plan(t.Context(), Ask{Dir: isolate.TempDir(t), Name: "tidy"}); err != nil || len(lines) != 5 {
 		t.Errorf("an origin that names no repo plans %q, %v", lines, err)
 	}
 }
