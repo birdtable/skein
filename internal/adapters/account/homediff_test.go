@@ -30,6 +30,7 @@ func put(t *testing.T, path, body string) {
 // What it costs when this fails: a licence's missing subagents go unsaid, or
 // a home that was not read is reported as empty.
 func TestAHomeIsComparedWithTheDefaultByCountsAlone(t *testing.T) {
+	t.Parallel()
 	def, work := t.TempDir(), t.TempDir()
 	put(t, filepath.Join(def, "agents", "scout.md"), "made up")
 	put(t, filepath.Join(def, "agents", "writer.md"), "made up")
@@ -61,6 +62,7 @@ func TestAHomeIsComparedWithTheDefaultByCountsAlone(t *testing.T) {
 
 // The policy file is found by its name and never opened: skein opens no credential.
 func TestThePolicyFileIsFoundAndNotOpened(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if has, un := HasPolicy(dir); has || un != "" {
 		t.Errorf("an empty home: %v %q", has, un)
