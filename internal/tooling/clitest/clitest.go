@@ -250,7 +250,7 @@ type ran struct {
 // maxOutput, ended with ctx too.
 func run(ctx context.Context, c proc.Cmd) (ran, error) {
 	c.MaxOutput = maxOutput
-	c.AllowBreakaway = true // a session host skein starts breaks out of its run, as under a real Engine (go-proc v0.42.0); off Windows this changes nothing
+	c.AllowBreakaway = true // a session host skein starts breaks out of its run, as under a real Engine; off Windows this changes nothing
 	r, err := proc.Run(ctx, c)
 	out := ran{Result{Stdout: string(r.Stdout), Stderr: string(r.Stderr), Code: r.Code}, r.Left}
 	var ended proc.Ended
@@ -630,7 +630,7 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 	}
 	defer out.Close() //nolint:errcheck // the child holds its own copy
 	// AllowBreakaway so a session host a started skein-engine's worker brings up
-	// can leave the Engine's tree, as under a person's Engine (go-proc v0.42.0);
+	// can leave the Engine's tree, as under a person's Engine;
 	// off Windows this changes nothing.
 	// A test killed by its time limit runs no cleanup, so the system ends the
 	// tree. It ties it to the thread of control it knows: on Linux and macOS a

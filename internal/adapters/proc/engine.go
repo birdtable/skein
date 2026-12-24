@@ -34,13 +34,21 @@ func StartEngine(program, log string, env []string) (spec.EngineStarted, error) 
 	if tree.Leader == nil {
 		return spec.EngineStarted{}, fmt.Errorf("%s was not started", program)
 	}
+	s := started(tree)
+	s.Said = said
+	return s, nil
+}
+
+// started is the Engine tree leads, its Ended closed once its process has
+// ended.
+func started(tree gp.Tree) spec.EngineStarted {
 	ended := make(chan struct{})
 	go func() {
 		if _, err := tree.Leader.Wait(); err == nil { // a wait that failed says nothing of the process
 			close(ended)
 		}
 	}()
-	return spec.EngineStarted{PID: tree.Leader.Pid(), Ended: ended, Said: said}, nil
+	return spec.EngineStarted{PID: tree.Leader.Pid(), Ended: ended}
 }
 
 // NoWayOut is how the refusal opens where a Windows job lets nothing leave it:

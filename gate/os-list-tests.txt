@@ -164,7 +164,6 @@
 7 internal/cli/cmd/doctor_hooks_test.go
 2 internal/cli/cmd/doctor_host_test.go
 4 internal/cli/cmd/doctor_test.go
-5 internal/cli/cmd/engineatlogin_test.go
 1 internal/cli/cmd/enginedoor_test.go
 2 internal/cli/cmd/enginewake_test.go
 2 internal/cli/cmd/engineworker_notkept_test.go
@@ -284,7 +283,6 @@
 1 internal/kernel/spec/contract/runtime_test.go
 11 internal/kernel/spec/contract/simple_test.go
 2 internal/kernel/spec/enginehook_test.go
-6 internal/kernel/spec/localaddr_test.go
 1 internal/kernel/spec/runtime_standin_test.go
 2 internal/kernel/spec/runtime_test.go
 3 internal/kernel/spec/slots_sat_test.go

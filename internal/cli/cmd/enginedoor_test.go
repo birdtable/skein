@@ -100,7 +100,7 @@ type fakeEngineUnit struct {
 	offErr   error // what Install and Enable return
 	starts   int
 	door     *fakeDoor
-	manager  spec.ServiceManager
+	forgets  bool // Ways' ForgetsOff
 	wrote    string
 	differs  bool
 }
@@ -130,7 +130,7 @@ func (f *fakeEngineUnit) Install(context.Context, spec.ServiceUnit) error {
 	return f.offErr
 }
 
-func (f *fakeEngineUnit) Manager() spec.ServiceManager { return f.manager }
+func (f *fakeEngineUnit) Ways() spec.ServiceWays { return spec.ServiceWays{ForgetsOff: f.forgets} }
 
 func (f *fakeEngineUnit) Enable(context.Context, spec.ServiceUnit) error {
 	f.wrote = "enable"

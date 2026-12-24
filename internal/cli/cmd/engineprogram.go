@@ -66,7 +66,7 @@ func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
 		return "", spec.ServiceUnit{}, err
 	}
 	env := engine.Env(d.Home, os.Environ()) //nolint:forbidigo // where skein's folders are, as this shell has them, which the Engine's unit carries
-	if systemdHere {
+	if serviceWays.TellsNoName {
 		env[watchUnitVar] = launchd().EngineLabel()
 	}
 	return engine.Unit(launchd(), d.State, engine.Programs{Skein: skeinPath(), Engine: program, GitFolder: engine.GitFolder(os.Getenv("PATH"), Runnable)}, env, mc.Engine.ServiceRestart()) //nolint:forbidigo // cli.config.3: where this shell's git is, which nothing hands the surface
