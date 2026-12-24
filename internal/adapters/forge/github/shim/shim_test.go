@@ -88,12 +88,12 @@ func TestRealIsTheFirstGhPastTheShim(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, f := range []string{self, filepath.Join(bin, Program)} {
+	for _, f := range []string{self, filepath.Join(bin, Name())} {
 		if err := os.WriteFile(f, []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Symlink(self, filepath.Join(shims, Program)); err != nil {
+	if err := os.Symlink(self, filepath.Join(shims, Name())); err != nil {
 		t.Fatal(err)
 	}
 	self, err := filepath.EvalSymlinks(self)
@@ -102,7 +102,7 @@ func TestRealIsTheFirstGhPastTheShim(t *testing.T) {
 	}
 	sep := string(filepath.ListSeparator)
 	got, err := realIn(filepath.Join(dir, "none")+sep+shims+sep+bin, self, lookIn)
-	if want := mustEval(t, filepath.Join(bin, Program)); err != nil || mustEval(t, got) != want {
+	if want := mustEval(t, filepath.Join(bin, Name())); err != nil || mustEval(t, got) != want {
 		t.Errorf("realIn = %q, %v, want the gh in %s", got, err, bin)
 	}
 	if got, err := realIn(shims, self, lookIn); !errors.Is(err, ErrNoGH) {
@@ -133,12 +133,12 @@ func TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins(t *testing.T) {
 		if err := linkIn(dir, self); err != nil {
 			t.Fatal(err)
 		}
-		if to, err := os.Readlink(filepath.Join(dir, Program)); err != nil || to != self {
+		if to, err := os.Readlink(filepath.Join(dir, Name())); err != nil || to != self {
 			t.Fatalf("the link = %q, %v, want %s", to, err, self)
 		}
 	}
 	other := t.TempDir()
-	if err := os.WriteFile(filepath.Join(other, Program), []byte("#!/bin/sh\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(other, Name()), []byte("#!/bin/sh\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := linkIn(other, self); err == nil {
