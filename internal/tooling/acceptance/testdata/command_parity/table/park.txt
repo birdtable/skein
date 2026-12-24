@@ -1,8 +1,8 @@
 action park
-run    skein agent pause builder --apply
+run    skein agent pause builder-1 --apply
 exit   5
 --- stdout
-  refused    builder is not running
+  refused    builder-1 is not running
 --- stderr
 --apply isn't needed: skein acts without it. From v0.7 it's refused.
 reason: refused · retry: no

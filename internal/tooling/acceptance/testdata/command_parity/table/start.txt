@@ -1,10 +1,10 @@
 action start
-run    skein agent start builder --apply
+run    skein agent start builder-1 --apply
 exit   0
 --- stdout
-  builder   queued: this computer runs 0 agents at most, and 0 are running. It starts by itself when room frees.
+  builder-1   queued: this computer runs 0 agents at most, and 0 are running. It starts by itself when room frees.
 --- stderr
 --apply isn't needed: skein acts without it. From v0.7 it's refused.
 reason: queued · retry: no
 --- ledger
-{"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"queued","reason":"machine cap 0 reached (none counted)","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}
+{"schema":2,"at":"<time>","project":"tidy","agent":"builder-1","action":"queued","reason":"machine cap 0 reached (none counted)","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}

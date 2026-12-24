@@ -1,10 +1,10 @@
 action stop
-run    skein agent stop builder --apply
+run    skein agent stop builder-1 --apply
 exit   0
 --- stdout
-  held builder down: a running watch leaves it down until skein fleet start
+  held builder-1 down: a running watch leaves it down until skein fleet start
 
-  done       builder is not running
+  done       builder-1 is not running
 --- stderr
 --apply isn't needed: skein acts without it. From v0.7 it's refused.
 --- ledger
