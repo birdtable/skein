@@ -125,7 +125,11 @@ func pruneStopped(ctx context.Context, fl *crew, s loop.Stopping, stood bool) {
 func planPrune(to *look.Session, items []prune.Item) int {
 	n := 0
 	for _, it := range items {
-		what := fmt.Sprintf("%s, last touched %s", sizeOf(it.Bytes), it.Touched.UTC().Format("2 Jan 15:04Z"))
+		size := sizeOf(it.Bytes)
+		if it.Unsized {
+			size = "size not read"
+		}
+		what := fmt.Sprintf("%s, last touched %s", size, it.Touched.UTC().Format("2 Jan 15:04Z"))
 		if it.Delete {
 			n++
 			to.Change("delete %s  %s: %s", ui.Name(it.Path), what, it.Why)

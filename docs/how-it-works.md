@@ -212,8 +212,8 @@ folders, runs beside a fleet's rounds in its loop, never in one: the round that 
 takes the machine's one prune (a lock in skein's state, so one fleet's loop prunes for all,
 and a prune that dies lets it go with its process), starts it, and goes on. It runs one at a
 time, under its own bound, `round_limit` again, which stops it and never ends the loop: it
-keeps the weights it walked, and ten minutes later a prune goes on from them, until one ends and
-writes its mark. A folder whose walk alone takes the whole bound is left out for a week, so the ones
+deletes what it had judged by then (the last tenth of the bound is for that), keeps the weights it
+walked, and ten minutes later a prune goes on from them, until one ends and writes its mark. A folder whose walk alone takes the whole bound is left out for a week, so the ones
 after it have their turn. A running agent's folder is not walked. In a loop's first 30 minutes (or
 `prune_every`, where that is shorter) a prune starts only when the disk is below its floor or a start or a job waits on it.
 Each delete takes the fleet's turn. `skein agent` says a prune its fleet's loop runs, and

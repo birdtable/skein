@@ -18,13 +18,13 @@ import (
 
 // limited is a Scheduled over tidy's builder whose runs each end at a limit
 // counted in files walked, not in time: the walk that reaches it ends the
-// run's context, as engine.round_limit does.
+// walk's context, as nine tenths of engine.round_limit do.
 type limited struct {
 	s Scheduled
-	// limit is the files one run walks before its context ends.
+	// limit is the files one run walks before the walk's context ends.
 	limit int
 	// walked are the files this run walked, and past the folders it began to
-	// weigh once its context had ended.
+	// weigh once that had ended.
 	walked, past int
 	// onPast, when not nil, is what such a weigh does first, and atLimit what
 	// is done as the limit comes.
@@ -37,10 +37,19 @@ func newLimited(t *testing.T, d paths.Dirs, limit int, runs bool) *limited {
 	l := &limited{limit: limit}
 	kept := &Weights{}
 	l.s = Scheduled{Dirs: d, Roster: fixtures.Roster("tidy"), Registry: alone{}, Every: 24 * time.Hour, OnFloor: time.Hour, Weights: kept,
+		Walk: func(ctx context.Context) (context.Context, context.CancelFunc) {
+			ctx, l.cancel = context.WithCancel(ctx)
+			return ctx, l.cancel
+		},
 		Plan: func(ctx context.Context, roster string) ([]Item, error) {
 			return ForRoster(ctx, Deps{Project: "tidy", Roster: roster, Registry: alone{}, Dirs: d, After: 7 * 24 * time.Hour, Git: fakeGit{},
 				Named: func(a string) bool { return a == "builder" }, Now: l.s.Now,
-				Alive: func(context.Context, string, string) (bool, string) { return runs, "" },
+				Alive: func(ctx context.Context, _, _ string) (bool, string) {
+					if ctx.Err() != nil {
+						return false, "its processes were not read: " + ctx.Err().Error()
+					}
+					return runs, ""
+				},
 				Weigh: func(ctx context.Context, path string, fresh bool) (agentdir.Weight, bool, error) {
 					if ctx.Err() != nil {
 						l.past++
@@ -66,8 +75,6 @@ func newLimited(t *testing.T, d paths.Dirs, limit int, runs bool) *limited {
 
 // prune is one round's prune at at, under ctx and the limit.
 func (l *limited) prune(ctx context.Context, at time.Time) {
-	ctx, l.cancel = context.WithCancel(ctx)
-	defer l.cancel()
 	l.walked, l.past, l.s.Now = 0, 0, at
 	l.s.Run(ctx)
 }
@@ -88,12 +95,12 @@ func files(t *testing.T, path string) int {
 }
 
 // tenFolders is builder's folder in d's state, its scratch ten folders of a
-// file each, written an hour before now.
-func tenFolders(t *testing.T, d paths.Dirs, now time.Time) string {
+// file each, written age before now.
+func tenFolders(t *testing.T, d paths.Dirs, now time.Time, age time.Duration) string {
 	t.Helper()
 	dir := filepath.Join(d.State, "tidy", "agents", "builder")
 	for i := range 10 {
-		write(t, filepath.Join(dir, "scratch", fmt.Sprintf("d%d", i), "f"), "x", now.Add(-time.Hour))
+		write(t, filepath.Join(dir, "scratch", fmt.Sprintf("d%d", i), "f"), "x", now.Add(-age))
 	}
 	return dir
 }
@@ -101,26 +108,30 @@ func tenFolders(t *testing.T, d paths.Dirs, now time.Time) string {
 // A prune whose walk outlasts its limit goes on from what it walked and ends
 // after a few runs, whether its agent is off or runs, and where the agent's
 // own folder is written in between two runs, as skein writes a running
-// agent's wake file and settings.
+// agent's wake file and settings. What goes is walked fresh by every run, so
+// each deletes what it judged before its walk was cut.
 //
 // What it costs when this fails: no run writes the mark, so each round finds
-// the prune due and walks the same folders again. On a Mac with 45 agents
+// the prune due and walks the same folders again, and old scratch longer to
+// walk than the limit is never deleted. On a Mac with 45 agents
 // that was over a third of the Engine's CPU.
 func TestAPruneLongerThanItsLimitEndsAfterAFewRuns(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name          string
 		runs, written bool
+		age           time.Duration
 	}{
-		{"an agent that is off", false, false},
-		{"an agent that runs", true, false},
-		{"an agent that runs, its folder written in", true, true},
+		{"an agent that is off", false, false, time.Hour},
+		{"an agent that is off, its folders old enough to go", false, false, 10 * 24 * time.Hour},
+		{"an agent that runs", true, false, time.Hour},
+		{"an agent that runs, its folder written in", true, true, time.Hour},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			d := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t), Config: isolate.TempDir(t)}
 			at := time.Now()
-			dir := tenFolders(t, d, at)
+			dir := tenFolders(t, d, at, c.age)
 			l := newLimited(t, d, 8, c.runs)
 			const most = 6
 			var walked []int
@@ -131,6 +142,10 @@ func TestAPruneLongerThanItsLimitEndsAfterAFewRuns(t *testing.T) {
 				if done, err := agentdir.LastPruned(d.State); err != nil {
 					t.Fatal(err)
 				} else if !done.IsZero() {
+					left, err := agentdir.List(filepath.Join(dir, "scratch"))
+					if goes := c.age > 7*24*time.Hour; err != nil || (len(left) == 0) != goes {
+						t.Errorf("done, with %d folders left (%v), want them gone %v", len(left), err, goes)
+					}
 					return
 				}
 				at = at.Add(15 * time.Minute)
@@ -152,7 +167,7 @@ func TestAPruneWeighsNothingPastItsLimit(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t), Config: isolate.TempDir(t)}
 	now := time.Now()
-	tenFolders(t, d, now)
+	tenFolders(t, d, now, time.Hour)
 	l := newLimited(t, d, 3, false)
 	l.prune(t.Context(), now)
 	if l.past != 0 {
@@ -170,7 +185,7 @@ func TestAPruneCutByTheEnginesStopKeepsWhatItWalked(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t), Config: isolate.TempDir(t)}
 	now := time.Now()
-	tenFolders(t, d, now)
+	tenFolders(t, d, now, time.Hour)
 	l := newLimited(t, d, 3, false)
 	left := make(chan struct{})
 	l.onPast = func() { <-left } // a folder too large to walk in the grace

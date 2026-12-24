@@ -59,9 +59,11 @@ type Item struct {
 	Path  string
 	// Orphan is a folder no roster names (or remove's).
 	Orphan bool
-	// Bytes are the disk its files take, read only for an item that goes;
-	// Touched is when it was last written, zero where it was not weighed.
+	// Bytes are the disk its files take, read only for an item that goes, and
+	// Unsized is whether the plan ended before they were; Touched is when it
+	// was last written, zero where it was not weighed.
 	Bytes   int64
+	Unsized bool
 	Touched time.Time
 	Delete  bool
 	Why     string
@@ -73,7 +75,8 @@ type Item struct {
 
 // Plan is every item of o.Agents and whether it goes, and why. A missing
 // agents folder is nothing to prune; one that can't be listed is an error, and
-// so is a plan that ctx ended, which weighs no further item.
+// so is a plan that ctx ended: it weighs no further item, and answers beside
+// ctx's error the items it had judged, so a caller may still act on those.
 func Plan(ctx context.Context, o Options) ([]Item, error) {
 	ents, err := agentdir.List(o.Agents)
 	if err != nil {
@@ -87,7 +90,7 @@ func Plan(ctx context.Context, o Options) ([]Item, error) {
 		}
 		out = append(out, agent(ctx, o, name)...)
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return out, err
 		}
 	}
 	return out, nil
@@ -101,7 +104,8 @@ func held() []string { return []string{"scratch", "tmp"} }
 // weighed not at all: nothing of it goes, and skein writes in it while the
 // agent runs, so a kept weight of it would never do. Whether the agent runs is
 // read before the walk, which it spares, and again before anything goes, since
-// an agent may have started while its folders were walked.
+// an agent may have started while its folders were walked. Where ctx ends, the
+// items are those judged before.
 func agent(ctx context.Context, o Options, name string) []Item {
 	dir := filepath.Join(o.Agents, name)
 	orphan := (o.Gone && o.Only == name) || (!o.Gone && (o.Named == nil || !o.Named(name)))
@@ -129,17 +133,25 @@ func agent(ctx context.Context, o Options, name string) []Item {
 	}
 	for i := range items {
 		if ctx.Err() != nil {
-			return nil
+			items = items[:i]
+			break
 		}
 		items[i] = o.judge(ctx, items[i])
 	}
 	if slices.ContainsFunc(items, func(it Item) bool { return it.Delete }) {
-		if whole.Why = o.inUse(ctx, name); whole.Why != "" {
+		// a walk that took all of ctx's time still has what it judged read again
+		again, end := context.WithTimeout(context.WithoutCancel(ctx), lastLook)
+		defer end()
+		if whole.Why = o.inUse(again, name); whole.Why != "" {
 			return []Item{whole}
 		}
 	}
 	return items
 }
+
+// lastLook is how long the read before a delete, whether the agent runs, may
+// take.
+const lastLook = 10 * time.Second
 
 // inUse is why name's folder stays whatever is in it: it runs, or that could
 // not be read; "" where it does not run.
@@ -156,13 +168,17 @@ func (o Options) inUse(ctx context.Context, name string) string {
 
 // judge is it weighed and decided, and sized where it goes. A kept weight may
 // be older than the folder's newest file: what goes is decided again on a
-// fresh walk.
+// fresh walk. The size is a second walk, which go-files' can't be ended in: it
+// is not begun once ctx ended, and the item goes unsized.
 func (o Options) judge(ctx context.Context, it Item) Item {
 	got := o.decide(ctx, o.weigh(ctx, it, false))
 	if got.Delete && got.kept {
 		got = o.decide(ctx, o.weigh(ctx, it, true))
 	}
 	if !got.Delete {
+		return got
+	}
+	if got.Unsized = ctx.Err() != nil; got.Unsized {
 		return got
 	}
 	sz, err := agentdir.Size(got.Path, math.MaxInt)

@@ -115,7 +115,7 @@ func (r *Runner) run(ctx context.Context, p Piece, work Work) {
 	if err != nil {
 		p.Failed = err.Error()
 	}
-	p.Cut = wctx.Err() != nil
+	p.Cut = wctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) // work may end a little before its bound, for it
 	r.mu.Lock()
 	r.pieces[p.Name] = p
 	r.mu.Unlock()

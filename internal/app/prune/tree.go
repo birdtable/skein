@@ -75,15 +75,12 @@ func forRoster(ctx context.Context, only string, gone bool, d Deps) ([]Item, err
 			return d.Alive(ctx, agent, filepath.Join(home, "agents", agent))
 		},
 	})
-	if err != nil {
-		return nil, err
-	}
 	if why := notOurs(d); why != "" {
 		for i := range items {
 			items[i].Delete, items[i].Why = false, why
 		}
 	}
-	return items, nil
+	return items, err // beside a plan ctx ended, what it had judged
 }
 
 // notOurs is why d's project's folder in skein's state is not d's roster's

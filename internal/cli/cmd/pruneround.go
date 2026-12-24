@@ -55,13 +55,13 @@ func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runne
 	began := s.Now
 	if !bg.Start(ctx, prunePiece, m.Engine.Rounds(), func(ctx context.Context) (string, error) {
 		defer release()
-		gone, failed := s.Prune(ctx)
+		gone, failed, cut := s.Prune(ctx)
 		planPrune(to, gone)
 		for _, f := range failed {
 			to.Info("%s", to.Attn(f))
 		}
 		return fmt.Sprintf("walked %d folders and took %d from the last prune's weights, in %s",
-			w.Walked, w.Reused, now().Sub(began).Round(time.Second)), ctx.Err()
+			w.Walked, w.Reused, now().Sub(began).Round(time.Second)), cut
 	}) {
 		release()
 		return again
