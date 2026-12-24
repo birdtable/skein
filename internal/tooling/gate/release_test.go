@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit/fake"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -45,11 +46,12 @@ func identify(t *testing.T, dir string) {
 // skeinSays is a fake skein whose proven names every tree, or none.
 func skeinSays(t *testing.T, proven bool) string {
 	t.Helper()
-	body := "#!/bin/sh\nexit 1\n"
+	var steps []fake.Step
 	if proven {
-		body = "#!/bin/sh\n[ \"$1\" = proven ] && echo \"E2E (box): proven acme#1 at abcdef1, note: go=1 fuzz=1 load=1 fuzz-long=9\" && exit 0\nexit 1\n"
+		steps = append(steps, fake.When("proven *", fake.Out("E2E (box): proven acme#1 at abcdef1, note: go=1 fuzz=1 load=1 fuzz-long=9\n")))
 	}
-	return program(t, t.TempDir(), "skein", body)
+	// slashes: the release names it unquoted, in a shell line
+	return filepath.ToSlash(fake.Program(t, t.TempDir(), "skein", append(steps, fake.Exit(1))...))
 }
 
 // Test 29: the release task tags main after the Mac's
@@ -70,7 +72,7 @@ func TestReleaseTakesTheLinuxProofOfTheGoTiers(t *testing.T) {
 	tree := func(p plant) string { return strings.TrimSpace(gitIn(t, p.dir, "rev-parse", "HEAD^{tree}")) }
 	tags := func(p plant) string { return strings.TrimSpace(gitIn(t, p.dir, "tag", "--list")) }
 	// a proof line of a tree no Linux machine ran the long fuzz on
-	const noLongFuzz = "#!/bin/sh\necho \"E2E (mac): proven acme#1 at abcdef1, note: go=1 fuzz=1 load=1\"\n"
+	const noLongFuzz = "E2E (mac): proven acme#1 at abcdef1, note: go=1 fuzz=1 load=1\n"
 	cases := []struct {
 		name   string
 		proven bool
@@ -148,7 +150,7 @@ func TestReleaseTakesTheLinuxProofOfTheGoTiers(t *testing.T) {
 			}
 			bin := skeinSays(t, c.proven)
 			if c.bin != "" {
-				bin = program(t, t.TempDir(), "skein", c.bin)
+				bin = filepath.ToSlash(fake.Program(t, t.TempDir(), "skein", fake.Out(c.bin)))
 			}
 			env := pushEnv(bin)
 			if c.env != nil {
@@ -374,22 +376,30 @@ func TestInstallReplacesTheBinaryInOneRename(t *testing.T) {
 	src, dir := filepath.Join(t.TempDir(), "skein"), filepath.Join(t.TempDir(), "bin")
 	write(t, filepath.Dir(src), "skein", "new\n")
 	write(t, dir, "skein", "old\n")
-	old, err := os.Open(filepath.Join(dir, "skein"))
-	if err != nil {
+	kept := filepath.Join(filepath.Dir(src), "kept")
+	if err := os.Link(filepath.Join(dir, "skein"), kept); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = old.Close() }()
 	var o bytes.Buffer
 	if got := install(src, dir, &lines{w: &o}, &lines{w: io.Discard}); got != 0 {
 		t.Fatalf("install: exit %d\n%s", got, o.String())
 	}
-	if b, _ := io.ReadAll(old); string(b) != "old\n" {
-		t.Errorf("the file open before the install reads %q, want old: it was written over in place", b)
+	if got := textOf(t, kept); got != "old\n" {
+		t.Errorf("the file there before the install reads %q, want old: it was written over in place", got)
 	}
 	if got := textOf(t, filepath.Join(dir, "skein")); got != "new\n" {
 		t.Errorf("the installed binary is %q, want new", got)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, "skein")); err != nil || fi.Mode().Perm() != 0o755 {
+	// the mode this system reports for a file given 0755
+	write(t, filepath.Dir(src), "like", "")
+	if err := os.Chmod(filepath.Join(filepath.Dir(src), "like"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	like, err := os.Stat(filepath.Join(filepath.Dir(src), "like"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "skein")); err != nil || fi.Mode().Perm() != like.Mode().Perm() {
 		t.Errorf("the installed binary: %v, want mode 0755", err)
 	}
 	if es, _ := os.ReadDir(dir); len(es) != 1 {

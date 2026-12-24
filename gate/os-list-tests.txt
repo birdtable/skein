@@ -425,7 +425,7 @@
 2 internal/tooling/gate/ports_test.go
 16 internal/tooling/gate/push_proof_test.go
 5 internal/tooling/gate/push_test.go
-13 internal/tooling/gate/release_test.go
+10 internal/tooling/gate/release_test.go
 1 internal/tooling/gate/releasedry_test.go
 6 internal/tooling/gate/taskfile_test.go
 2 internal/tooling/gate/tools_test.go
