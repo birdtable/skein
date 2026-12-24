@@ -389,3 +389,21 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 		})
 	}
 }
+
+// A stop whose Engine's end ran past its limit, or failed, says so in its last
+// line, with what it ended without or failed on; any other says nothing of it.
+//
+// What it costs when this fails: a person who stopped the Engine is not told
+// that a job or a database's close never returned, or failed.
+func TestAStopSaysHowTheEnginesEndWentWrong(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineTraces
+	for want, stop := range map[string]spec.EngineStop{
+		"": {},
+		"; its end was cut, as it still waited for the clock, and what was committed is read at its next start": {Cut: "the clock"},
+		"; it failed as it stopped: no space left":                                                              {Error: "no space left"},
+	} {
+		swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{stop: &stop} })
+		if got := wentWrong("state"); got != want {
+			t.Errorf("%+v: %q, want %q", stop, got, want)
+		}
+	}
+}

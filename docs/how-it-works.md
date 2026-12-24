@@ -158,7 +158,10 @@ the deny, its token as `reason_code`, and the entry it came through. The Engine 
 lines in once it answers, so refusals while it was down can be counted.
 
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
-stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the
+stopped after a clean exit. An end that was asked for is a clean exit to it also where it fails,
+or runs past its 40 s limit and is cut, so a stopped Engine stays stopped; `skein engine stop`
+then says what it failed on or ended without. Where the exit itself does not return within a second, the process is
+killed, and the service manager starts it again. `[engine]` in machine.toml changes that: `restart_pause` is the
 one pause before each start again (`"60s"` unless set, at least `"5s"`), and `restart =
 "off"` leaves a dead Engine stopped until the next login. `skein fleet init` writes both
 into an installed unit. A fleet's loop that ends is run again by the Engine after

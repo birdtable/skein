@@ -62,11 +62,13 @@ func TestAnEndingEngineLeavesACloseThatDoesNotReturn(t *testing.T) {
 	heard := make(chan string, 1)
 	done := make(chan error, 1)
 	var said, abandoned []string // read once Run has returned
+	var kept spec.EngineStop     // the same
 	folder := filepath.Join(testkit.ShortDir(t), door.Folder)
 	go func() {
 		done <- Run(ctx, Config{Folder: folder, Databases: dbs, CloseLimit: 50 * time.Millisecond,
 			Say:       func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) },
-			Abandon:   func() { abandoned = append(abandoned, "abandoned") },
+			Stopped:   func(s spec.EngineStop) error { kept = s; return nil },
+			Abandon:   func(asked bool) { abandoned = append(abandoned, fmt.Sprintf("asked %t", asked)) },
 			Listening: func(addr string) { heard <- addr }})
 	}()
 	var addr string
@@ -88,8 +90,8 @@ func TestAnEndingEngineLeavesACloseThatDoesNotReturn(t *testing.T) {
 	cancel()
 	select {
 	case err := <-done:
-		if !errors.Is(err, spec.ErrNotClosed) {
-			t.Errorf("the stop: %v, want %v", err, spec.ErrNotClosed)
+		if !errors.Is(err, spec.ErrNotClosed) || !EndWasAsked(err) || kept.Error == "" {
+			t.Errorf("the stop: %v, kept as %+v, want %v, as an end that was asked for", err, kept, spec.ErrNotClosed)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("Run did not end within 10 s with a close that does not return")
@@ -97,8 +99,8 @@ func TestAnEndingEngineLeavesACloseThatDoesNotReturn(t *testing.T) {
 	if !slices.ContainsFunc(said, func(l string) bool { return strings.Contains(l, "acme's database") }) {
 		t.Errorf("it said %q, naming no database", said)
 	}
-	if len(abandoned) != 1 {
-		t.Errorf("abandoned %d times, want once", len(abandoned))
+	if !slices.Equal(abandoned, []string{"asked true"}) || kept.Reason != spec.EngineStopSignal || !strings.Contains(kept.Cut, "acme's database") {
+		t.Errorf("abandoned %v and kept as %+v, want once, as a signal's, cut at acme's database", abandoned, kept)
 	}
 }
 
@@ -164,7 +166,7 @@ func TestAnEngineStoppedWhileACloseHoldsItsFleetsStillEnds(t *testing.T) {
 	folder := filepath.Join(testkit.ShortDir(t), door.Folder)
 	go func() {
 		done <- Run(ctx, Config{Folder: folder, Databases: dbs, CloseLimit: 2 * time.Second, // half of it is the other databases', which a loaded machine needs
-			Abandon:   func() { abandoned <- dbs.said() },
+			Abandon:   func(bool) { abandoned <- dbs.said() },
 			Listening: func(addr string) { heard <- addr }})
 	}()
 	var addr string
@@ -274,7 +276,7 @@ func TestOneStuckCloseKeepsNoOtherDatabaseOpen(t *testing.T) {
 				t.Cleanup(func() { let(); <-done })
 				<-dbs.closing
 			}
-			if err := endCloses(c, f, closes); !errors.Is(err, spec.ErrNotClosed) {
+			if err := endCloses(c, f, closes, func(string) bool { return true }); !errors.Is(err, spec.ErrNotClosed) {
 				t.Errorf("the closes: %v, want %v", err, spec.ErrNotClosed)
 			}
 			got := dbs.said()

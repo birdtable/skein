@@ -15,8 +15,9 @@ import (
 // once. Between them fl.leavesEnding leaves, for the command that waits on
 // the stop, which workers it still waits for. A write that fails is said and stops nothing, and an engine with no
 // machine's name or database writes none. leaves keeps only the stop a client
-// reads, for an end given up on, and touches no database (endwhole.go).
-func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time) (seen func(), stopped func(ended error), leaves func(ended error)) {
+// reads, for an end given up on as it waited for cut, is whether that end was
+// asked for, and touches no database (endwhole.go).
+func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time) (seen func(), stopped func(ended error), leaves func(ended error, cut string) (asked bool)) {
 	at := func() time.Time { return now().UTC().Truncate(time.Microsecond) }
 	run := spec.EngineRun{Machine: c.Machine, StartedAt: at(), StartedBy: cmp.Or(c.StartedBy, spec.EngineStartedByHand)}
 	run.LastSeenAt = run.StartedAt
@@ -57,8 +58,14 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 			run.StopReason = stopReason(ctx, ended)
 			put(run)
 			left(lastStop(c, run))
-		}, func(ended error) {
-			left(lastStop(c, spec.EngineRun{StoppedAt: at(), StopReason: stopReason(ctx, ended)}))
+		}, func(ended error, cut string) bool {
+			last := lastStop(c, spec.EngineRun{StoppedAt: at(), StopReason: stopReason(ctx, ended)})
+			last.Cut = cut
+			if ended != nil && spec.AskedStop(last.Reason) {
+				last.Error = ended.Error()
+			}
+			left(last)
+			return spec.AskedStop(last.Reason)
 		}
 }
 

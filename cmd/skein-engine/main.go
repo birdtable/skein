@@ -193,7 +193,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	defer held.letGo()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
-		Abandon: endNow,
+		Abandon: abandons(startedBy(getenv)),
 		Log:     errw,
 		Folder:  door.Dir(sockets),
 		Record: func(addr string) error {
@@ -268,16 +268,27 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("%v: it ends, and its login unit starts the new one", why)
 		return replaced()
 	}
-	switch {
-	case errors.Is(err, process.ErrRunning):
+	if err != nil {
 		say("%v", err)
-		return busy
-	case err != nil:
-		say("%v", err)
-		return 1
 	}
-	say("stopped")
-	return 0
+	code := codeOf(err, c.StartedBy)
+	if code == 0 {
+		say("stopped")
+	}
+	return code
+}
+
+// codeOf is the exit code of a run that by started and that ended on err. One
+// whose end was asked for is 0 to its login unit though it failed as it
+// stopped, since the unit starts it again after any other code.
+func codeOf(err error, by string) int {
+	switch {
+	case err == nil || cleanly(by, process.EndWasAsked(err)):
+		return 0
+	case errors.Is(err, process.ErrRunning):
+		return busy
+	}
+	return 1
 }
 
 // whenReplaced ends ctx, with spec.ErrEngineReplaced naming how, once one of runs is

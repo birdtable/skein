@@ -75,7 +75,7 @@ func (c *closings) running() string {
 // says which database, and calls c.Abandon, which ends the process with the
 // database open and the lock held until the process is gone. What was
 // committed is in the database's log, which the next open reads.
-func endCloses(c Config, fl *Fleets, closes func() error) error {
+func endCloses(c Config, fl *Fleets, closes func() error, cuts func(what string) (asked bool)) error {
 	done := make(chan error, 1)
 	go func() { done <- closes() }()
 	limit := cmp.Or(c.CloseLimit, closeLimit)
@@ -86,18 +86,20 @@ func endCloses(c Config, fl *Fleets, closes func() error) error {
 		return err
 	case <-t.C:
 	}
-	return abandon(c, fl, limit)
+	return abandon(c, fl, limit, cuts)
 }
 
-// abandon says which database did not close and calls c.Abandon.
-func abandon(c Config, fl *Fleets, limit time.Duration) error {
+// abandon says which database did not close, keeps by cuts that the end is
+// cut for it, and calls c.Abandon.
+func abandon(c Config, fl *Fleets, limit time.Duration, cuts func(what string) (asked bool)) error {
+	open := fl.ends.running()
 	err := fmt.Errorf("%w within %s: %s; the engine ends without it, and what was committed is read at its next open",
-		spec.ErrNotClosed, limit, fl.ends.running())
+		spec.ErrNotClosed, limit, open)
 	if c.Say != nil {
 		c.Say("%v", err)
 	}
-	if c.Abandon != nil {
-		c.Abandon()
+	if asked := cuts("the close of " + open); c.Abandon != nil {
+		c.Abandon(asked)
 	}
 	return err
 }
@@ -107,7 +109,7 @@ func abandon(c Config, fl *Fleets, limit time.Duration) error {
 // reaching endCloses. From ctx's end until reached is closed, a close that
 // has run for the limit is given up on, once closes has had half the limit
 // more to close what still can be.
-func leaveHeld(ctx context.Context, c Config, fl *Fleets, closes func() error, reached <-chan struct{}) {
+func leaveHeld(ctx context.Context, c Config, fl *Fleets, closes func() error, cuts func(what string) (asked bool), reached <-chan struct{}) {
 	select {
 	case <-ctx.Done():
 	case <-reached:
@@ -134,7 +136,7 @@ func leaveHeld(ctx context.Context, c Config, fl *Fleets, closes func() error, r
 			case <-done:
 			case <-time.After(limit / 2):
 			}
-			_ = abandon(c, fl, limit) //nolint:errcheck // said, and the process ends
+			_ = abandon(c, fl, limit, cuts) //nolint:errcheck // said, and the process ends
 			return
 		}
 	}

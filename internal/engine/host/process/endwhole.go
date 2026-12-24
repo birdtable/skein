@@ -3,6 +3,7 @@ package process
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -21,7 +22,8 @@ type awaited struct {
 	jobs  sync.WaitGroup
 	// leaves keeps how this run ended where a client reads it with the
 	// engine down, for an end that never reaches the stop's own record.
-	leaves func(ended error)
+	leaves func(ended error, cut string) (asked bool)
+	cut    string // what the end was given up on for, "" while it is not
 }
 
 // begins notes that what is waited for, until ended is called.
@@ -58,7 +60,7 @@ func (a *awaited) left() string {
 }
 
 // leavesBy has leaves keep how this run ended, where its end is given up on.
-func (a *awaited) leavesBy(leaves func(ended error)) {
+func (a *awaited) leavesBy(leaves func(ended error, cut string) (asked bool)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.leaves = leaves
@@ -87,16 +89,44 @@ func (a *awaited) limited(ctx context.Context, c Config, told <-chan error, over
 	case <-t.C:
 	}
 	said(c.Say)("the engine was told to end %s ago and still waits for: %s; it ends without them, and what was committed is read at its next open", limit, a.left())
-	a.mu.Lock()
-	leaves := a.leaves
-	a.mu.Unlock()
-	if leaves != nil {
-		leaves(ended)
-	}
+	asked := a.cuts(ended, a.left())
 	if c.Log != nil {
 		worker.Stacks(c.Log, fmt.Sprintf("the engine's end ran past %s", limit), "the process ends")
 	}
 	if c.Abandon != nil {
-		c.Abandon()
+		c.Abandon(asked)
 	}
+}
+
+// cuts keeps that the run, ended on the error ended, is cut while it waits for
+// what, and is whether its end was asked for: false for a run whose start was
+// not recorded yet.
+func (a *awaited) cuts(ended error, what string) (asked bool) {
+	a.mu.Lock()
+	a.cut = cmp.Or(what, a.cut)
+	leaves, cut := a.leaves, a.cut
+	a.mu.Unlock()
+	return leaves != nil && leaves(ended, cut)
+}
+
+// askedError is the error of a run whose end was asked for.
+type askedError struct{ error }
+
+func (e askedError) Unwrap() error { return e.error }
+
+// EndWasAsked is whether err is what a run returned whose end was asked for,
+// so that it failed as it stopped, and did not stop because it failed.
+func EndWasAsked(err error) bool {
+	var asked askedError
+	return errors.As(err, &asked)
+}
+
+// failsAsAsked is err as Run returns it: where the end in ctx was asked for,
+// one that EndWasAsked knows, kept in the stop's record.
+func (a *awaited) failsAsAsked(ctx context.Context, err error) error {
+	if err == nil || !spec.AskedStop(stopReason(ctx, err)) {
+		return err
+	}
+	a.cuts(err, "")
+	return askedError{err}
 }
