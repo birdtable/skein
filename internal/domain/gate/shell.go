@@ -18,6 +18,7 @@ import (
 
 	"github.com/birdtable/go-shell/shell/bash"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
@@ -182,11 +183,22 @@ func ReadCommand(words []string) Command {
 	return Command{named: readListed(words), byName: byName}
 }
 
-// readListed is words and their old names, each read for its options.
+// readListed is words and their old names, each read for its options. skein's
+// own line is read without the flags every command takes too, which may stand
+// before the noun or the verb.
 func readListed(words []string) []argv {
-	out := []argv{readArgv(words)}
-	for _, old := range retired.Listed(words) {
-		out = append(out, readArgv(old))
+	lines := [][]string{words}
+	if len(words) > 1 && isSkein(words[0]) {
+		if bare := append([]string{words[0]}, names.Unflagged(words[1:])...); !slices.Equal(bare, words) {
+			lines = append(lines, bare)
+		}
+	}
+	var out []argv
+	for _, line := range lines {
+		out = append(out, readArgv(line))
+		for _, old := range retired.Listed(line) {
+			out = append(out, readArgv(old))
+		}
 	}
 	return out
 }

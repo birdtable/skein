@@ -3,8 +3,12 @@ package gate
 import (
 	"slices"
 
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-shell/shell"
+
 	"github.com/birdtable/go-shell/shell/bash"
+
+	"github.com/birdtable/skein/internal/kernel/names"
 )
 
 // Read is bash.Commands of line as a guard judges it: each skein job line is followed by the
@@ -54,14 +58,20 @@ func read(line string, depth int) ([]bash.Command, error) {
 	return out, nil
 }
 
+// isSkein is whether word names skein, by any command name it can mean.
+func isSkein(word string) bool {
+	return slices.ContainsFunc(proc.CommandNames(word), func(name string) bool { return Program(name) == names.Tool })
+}
+
 // jobArgv is the command a skein job line runs, nil for any other command.
 func jobArgv(words []string) []string {
-	if len(words) < 2 || Program(words[0]) != "skein" || words[1] != "job" {
+	if len(words) < 2 || !isSkein(words[0]) {
 		return nil
 	}
-	i := slices.Index(words, "--")
-	if i < 0 {
+	rest := names.Unflagged(words[1:])
+	i := slices.Index(rest, "--")
+	if i < 0 || rest[0] != names.Job {
 		return nil
 	}
-	return words[i+1:]
+	return rest[i+1:]
 }

@@ -17,6 +17,11 @@ func TestAPushInASkeinJobIsGated(t *testing.T) {
 		"skein job push -- sh -c 'git push origin x'",
 		"skein job a -- skein job b -- git push",
 		"FOO=1 timeout 60 skein job push -- env git push",
+		"skein --fleet f job push -- git push",
+		"skein --json -q job push -- git push",
+		"skein --shell=true job push -- git push",
+		`"acme\skein.cmd" --fleet f job push -- git push`,
+		"/acme/tools/skein.cmd --json job push -- git push",
 	} {
 		rule, words, err := Gated([]string{"git push", "git push *"}, line)
 		if err != nil || rule == "" || len(words) < 2 || words[1] != "push" {
