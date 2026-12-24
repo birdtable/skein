@@ -7,7 +7,7 @@
 # A count of 0 is a place a person found and the check can't see: it allows nothing, and goes with it.
 # "asked of platform" is a call one of birdtable's libraries was asked for, "answered" one that has it.
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
-Taskfile.yml build-exe 1 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
+Taskfile.yml build-exe 1 - stays: skein-engine is built for a release's system and never for Windows; skein-gtaselect takes {{exeExt}}
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
 internal/adapters/forge/github/github.go env-APPDATA 1 - stays: a variable gh itself reads, for where it keeps its login
 internal/adapters/forge/github/github.go env-XDG 1 - stays: a variable gh itself reads, for where it keeps its login
@@ -46,9 +46,8 @@ internal/cli/cmd/launchd.go value-ManagerSystemd 1 - goes with doctor_floor.go's
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
 internal/domain/gate/dir/dir.go value-SystemWindows 1 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to
 internal/domain/gate/dir/dir.go value-answer 2 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to
-internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - answered: go-proc's TempEnv, by which skein job sets the run's folder; the check on the table's names takes them from there
 internal/jobs/shell.go env-SHELL 2 - asked of platform 24 Dec: go-shell to give the caller's login shell
-internal/kernel/retired/deny.go end-exe 1 - asked of platform: a Windows program's name read on every system, as a guard under WSL needs, without the system's name; the gate and listed.go take it from here
+internal/kernel/retired/deny.go end-exe 1 - answered: go-proc's CommandNames gives each name a file has on any system, for a guard under WSL; the gate and listed.go take it from here
 internal/kernel/spec/service.go name-launchd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
 internal/kernel/spec/service.go name-systemd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script
