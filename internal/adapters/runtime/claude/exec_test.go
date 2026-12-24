@@ -63,7 +63,9 @@ func TestEveryWayClaudeFailsIsSaid(t *testing.T) {
 		t.Fatalf("%q %v", out, err)
 	}
 
-	t.Setenv("SKEIN_CLAUDE", filepath.Join(filepath.Dir(p), "no-such-claude"))
+	// Named as the stand-in is, .exe and all on Windows, where go-proc refuses
+	// any other name as no program before it looks for the file.
+	t.Setenv("SKEIN_CLAUDE", filepath.Join(filepath.Dir(p), "no-such-"+filepath.Base(p)))
 	if _, err := Exec(ctx, list); !errors.Is(err, ErrMissing) {
 		t.Errorf("missing: %v", err)
 	}

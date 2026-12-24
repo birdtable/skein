@@ -65,14 +65,14 @@ func TestHeldUntilBind(t *testing.T) {
 
 // The bind's entry is SessionStart's rewake, the second entry the runtime
 // writes asyncRewake as FileChanged's is, after the brief's, which answers
-// first, within the brief's budget, and wakes nothing; the bind's runs
-// within the wake's.
+// first, within the brief's budget, and wakes nothing; the bind's has the
+// brief's budget and time to look after it.
 func TestHeldUntilBindEntry(t *testing.T) {
 	s := Plugin("/usr/local/bin/skein")
 	if w, ok := s.Rewake[EvSessionStart]; !ok || w != WakeAtBind {
 		t.Fatalf("SessionStart wakes by %q (%v)", w, ok)
 	}
-	if s.Budget(EvSessionStart, "") != timeoutBrief || s.Budget(EvSessionStart, WakeAtBind) != timeoutWake {
+	if s.Budget(EvSessionStart, "") != timeoutBrief || s.Budget(EvSessionStart, WakeAtBind) != timeoutBind {
 		t.Errorf("the brief's budget %d, the bind's %d", s.Budget(EvSessionStart, ""), s.Budget(EvSessionStart, WakeAtBind))
 	}
 }

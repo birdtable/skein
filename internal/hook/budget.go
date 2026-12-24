@@ -18,6 +18,7 @@ const (
 	timeoutGuard  = hookask.TimeoutGuard
 	timeoutEnd    = hookask.TimeoutEnd
 	timeoutWake   = hookask.TimeoutWake
+	timeoutBind   = hookask.TimeoutBind
 	timeoutWait   = hookask.TimeoutWait
 )
 

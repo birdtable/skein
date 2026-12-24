@@ -97,6 +97,7 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 		Record:   func(_ paths.Dirs, e spec.SpoolEvent) error { x.events = append(x.events, x.takeIn(e)); return nil },
 		Bind:     func(_ paths.Dirs, b state.Binding) error { x.bindings = append(x.bindings, b); return nil },
 	}}
+	x.d.AtBind.Sleep = func(time.Duration) {} // the bind's wake waits for no clock
 	return x
 }
 
