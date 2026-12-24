@@ -159,6 +159,7 @@ func TestATreesRowSaysTheFactThatMatters(t *testing.T) { //nolint:paralleltest /
 		"down since long": {down(contract.Exited, 48*time.Hour), "down since 21 Dec 12:00", ""},
 		"running":         {AgentStatus{State: string(contract.Idle), Context: &used}, "40,000", "down since"},
 		"needed":          {AgentStatus{State: string(contract.WaitingOnYou), Needs: "an answer", Context: &used}, "needs you: an answer", "40,000"},
+		"needed, noted":   {AgentStatus{State: string(contract.WaitingOnYou), Note: "permission prompt", Needs: "permission prompt", Context: &used}, "needs you: permission prompt", "permission prompt  needs"},
 	} {
 		c.a.Name, c.a.Role, c.a.ReportsTo = "builder", "builder", "operator"
 		out := strings.Join(drawn(t, StatusReport{Agents: []AgentStatus{c.a}}, 0), "\n")
