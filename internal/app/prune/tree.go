@@ -39,7 +39,7 @@ type Deps struct {
 	Named func(agent string) bool
 	Git   spec.Git
 	Now   time.Time
-	// Weigh is what a folder weighs (Options.Weigh); nil walks each fresh.
+	// Weigh is a folder's weight (Options.Weigh); nil walks each fresh.
 	Weigh Weigher
 }
 

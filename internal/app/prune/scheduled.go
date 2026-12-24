@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/agentdir"
+	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/step"
 )
@@ -28,6 +29,11 @@ type Scheduled struct {
 	Every, OnFloor time.Duration
 	Below          bool
 	Now            time.Time
+	// Began is when the fleet's loop began, which holds back a prune the disk
+	// does not wait for (calm); zero holds none back. Clock, when not nil, is
+	// the time as a run ends, Now without it.
+	Began time.Time
+	Clock func() time.Time
 	// Queued is the fleet's starts its round's plan queues on the disk
 	// floor, and Waits when each began to wait there, kept across the
 	// fleet's rounds: Run keeps it. JobWait is when the latest run waiting
@@ -52,18 +58,42 @@ type Scheduled struct {
 	Turn func(ctx context.Context) (release func(), ok bool)
 }
 
-// Due is why a prune is due now, "" where none is: the round's cheap look,
-// which reads the mark the last prune wrote as it ended and keeps Waits,
-// and walks nothing.
+// Due is why a prune is due now, "" where none is, or where one is held back
+// (notBefore): the round's cheap look, which reads the marks the last prune
+// wrote as it ended and keeps Waits, and walks nothing.
 func (s Scheduled) Due() string {
-	last, _ := agentdir.LastPruned(s.Dirs.State) //nolint:errcheck // a mark that does not read is zero, no prune yet, and the prune's end writes it again
-	return Due(last, s.Below, s.Now, s.Every, s.OnFloor, s.asked())
+	last, cut := s.marks()
+	asked := s.asked()
+	why := Due(last, s.Below, s.Now, s.Every, s.OnFloor, asked)
+	if why == "" || s.Now.Before(notBefore(last, cut, s.Began, s.Every, s.Below || asked.At.After(last))) {
+		return ""
+	}
+	if cut.After(last) {
+		why += "; it goes on from what the one cut at " + clock.HM(cut) + " walked"
+	}
+	return why
 }
 
-// Next is when Due next says a prune is due by the clock alone (Next).
+// Next is when Due next says a prune is due by the clock alone (Next), or when
+// one held back may begin.
 func (s Scheduled) Next() time.Time {
-	last, _ := agentdir.LastPruned(s.Dirs.State) //nolint:errcheck // as Due's: zero, and one is due now
-	return Next(last, s.Below, s.Every, s.OnFloor)
+	last, cut := s.marks()
+	next := Next(last, s.Below, s.Every, s.OnFloor)
+	if at := notBefore(last, cut, s.Began, s.Every, s.Below); at.After(next) {
+		return at
+	}
+	return next
+}
+
+// marks are when the last prune ran and when one was last cut. A cut later
+// than now is a clock set back, and holds nothing.
+func (s Scheduled) marks() (last, cut time.Time) {
+	last, _ = agentdir.LastPruned(s.Dirs.State) //nolint:errcheck // a mark that does not read is zero, no prune yet, and the prune's end writes it again
+	cut, _ = agentdir.LastCut(s.Dirs.State)     //nolint:errcheck // one that does not read holds nothing back, and the next cut writes it again
+	if cut.After(s.Now) {
+		cut = time.Time{}
+	}
+	return last, cut
 }
 
 // Hold takes the machine's one Engine's prune for a prune Due says runs:
@@ -84,10 +114,10 @@ func (s Scheduled) Hold(ctx context.Context) (release func(), err error) {
 // registered project's, a stopped fleet's too, and deletes what each plan
 // says goes, each delete through Turn where it is set. It returns what went
 // and what it could not do, and marks the prune as run at s.Now once it
-// ended: a prune that ctx ended first (its bound, or the worker's end)
-// writes no mark, so the next round prunes again, from the weights this one
-// kept, and so does one that died. A run whose mark could not be written
-// says so: every round would prune.
+// ended: a prune that ctx ended first (its bound, or the worker's end) is
+// marked as cut, so another goes on cutPause later, from the weights this one
+// kept; one that died writes neither, and the next round prunes again. A run
+// whose mark could not be written says so: every round would prune.
 func (s Scheduled) Prune(ctx context.Context) (gone []Item, failed []string) {
 	if s.Weights != nil {
 		if err := s.Weights.Load(s.Dirs.State, s.Now); err != nil {
@@ -99,6 +129,9 @@ func (s Scheduled) Prune(ctx context.Context) (gone []Item, failed []string) {
 			break
 		}
 		items, err := s.Plan(ctx, r)
+		if ctx.Err() != nil {
+			break // cut, which its caller says: a plan cut short deletes nothing
+		}
 		if err != nil {
 			failed = append(failed, "the prune left "+r+"'s folders: "+err.Error())
 			continue
@@ -111,17 +144,28 @@ func (s Scheduled) Prune(ctx context.Context) (gone []Item, failed []string) {
 		gone = append(gone, went...)
 	}
 	if s.Weights != nil {
-		if err := step.Act(ctx, func(context.Context) error { return s.Weights.Save(s.Dirs.State) }); err != nil {
+		failed = append(failed, s.Weights.leftOut()...)
+		if err := step.Act(ctx, func(context.Context) error { return s.Weights.Save(s.Dirs.State, ctx.Err() == nil) }); err != nil {
 			failed = append(failed, "the prune's weights were not kept, so the next one walks every folder: "+err.Error())
 		}
 	}
+	return gone, append(failed, s.markEnd(ctx)...)
+}
+
+// markEnd writes how the prune ended, cut or done, and answers what could not
+// be written.
+func (s Scheduled) markEnd(ctx context.Context) (failed []string) {
+	mark, at, lost := agentdir.MarkPruned, s.Now, "the prune's mark was not written, so the next round prunes again: "
 	if ctx.Err() != nil {
-		return gone, failed
+		mark, lost = agentdir.MarkCut, "that the prune was cut was not kept, so the next round prunes again: "
+		if s.Clock != nil {
+			at = s.Clock()
+		}
 	}
-	if err := step.Act(ctx, func(context.Context) error { return agentdir.MarkPruned(s.Dirs.State, s.Now) }); err != nil {
-		failed = append(failed, "the prune's mark was not written, so the next round prunes again: "+err.Error())
+	if err := step.Act(ctx, func(context.Context) error { return mark(s.Dirs.State, at) }); err != nil {
+		failed = append(failed, lost+err.Error())
 	}
-	return gone, failed
+	return failed
 }
 
 // apply deletes items one at a time, each in the fleet's turn where Turn is

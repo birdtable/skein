@@ -41,14 +41,14 @@ func newLimited(t *testing.T, d paths.Dirs, limit int, runs bool) *limited {
 			return ForRoster(ctx, Deps{Project: "tidy", Roster: roster, Registry: alone{}, Dirs: d, After: 7 * 24 * time.Hour, Git: fakeGit{},
 				Named: func(a string) bool { return a == "builder" }, Now: l.s.Now,
 				Alive: func(context.Context, string, string) (bool, string) { return runs, "" },
-				Weigh: func(path string) (agentdir.Weight, bool, error) {
+				Weigh: func(ctx context.Context, path string, fresh bool) (agentdir.Weight, bool, error) {
 					if ctx.Err() != nil {
 						l.past++
 						if l.onPast != nil {
 							l.onPast()
 						}
 					}
-					w, reused, err := kept.Weigh(path)
+					w, reused, err := kept.Weigh(ctx, path, fresh)
 					if err == nil && !reused {
 						l.walked += files(t, path)
 					}

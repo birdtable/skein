@@ -5,10 +5,10 @@
 package agentdir
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,20 +44,21 @@ func List(dir string) ([]Entry, error) {
 	return out, nil
 }
 
-// A Weight is what a path holds: the disk its files take (a hard link
-// counted once), when it was last written, and each folder in it that holds
-// a .git, a repository's folder or a worktree's file.
+// A Weight is what one walk of a path reads: when it was last written, and
+// each folder in it that holds a .git, a repository's folder or a worktree's
+// file. The disk it takes is Size's, a second walk.
 type Weight struct {
-	Bytes   int64
 	Touched time.Time
 	Repos   []string
 }
 
-// Weigh is path's size and the repositories in it, never following a link.
-func Weigh(path string) (Weight, error) {
+// Weigh is when path was last written and the repositories in it, from one
+// walk, never following a link. The walk ends with ctx, and its error is then
+// ctx's.
+func Weigh(ctx context.Context, path string) (Weight, error) {
 	var w Weight
 	err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
+		if err := errors.Join(ctx.Err(), err); err != nil {
 			return err
 		}
 		if d.Name() == ".git" {
@@ -75,11 +76,6 @@ func Weigh(path string) (Weight, error) {
 	if err != nil {
 		return Weight{}, err
 	}
-	sz, err := Size(path, math.MaxInt)
-	if err != nil {
-		return Weight{}, err
-	}
-	w.Bytes = sz.Bytes
 	if w.Touched.IsZero() {
 		fi, err := os.Lstat(path)
 		if err != nil {
@@ -158,10 +154,28 @@ func Move(from, to string) error {
 // prune last ran.
 const pruned = "pruned"
 
+// cut is the file beside it that holds when a prune last ended before it was
+// done.
+const cut = "prune-cut"
+
 // LastPruned is when the Engine's prune last ran, from state's file: zero
 // where none has, and an error where the file can't be read.
-func LastPruned(state string) (time.Time, error) {
-	b, err := os.ReadFile(filepath.Join(state, pruned)) //nolint:gosec // skein's own file in its state folder
+func LastPruned(state string) (time.Time, error) { return markedAt(state, pruned) }
+
+// MarkPruned writes at as when the Engine's prune last ran, whole, to the
+// nanosecond: a wait on the disk floor that began in the same second, before
+// it, is not read as one after it.
+func MarkPruned(state string, at time.Time) error { return mark(state, pruned, at) }
+
+// LastCut is when a prune last ended before it was done, as LastPruned reads
+// its own.
+func LastCut(state string) (time.Time, error) { return markedAt(state, cut) }
+
+// MarkCut writes at as when a prune ended before it was done.
+func MarkCut(state string, at time.Time) error { return mark(state, cut, at) }
+
+func markedAt(state, name string) (time.Time, error) {
+	b, err := os.ReadFile(filepath.Join(state, name)) //nolint:gosec // skein's own file in its state folder
 	if errors.Is(err, fs.ErrNotExist) {
 		return time.Time{}, nil
 	}
@@ -171,11 +185,8 @@ func LastPruned(state string) (time.Time, error) {
 	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 }
 
-// MarkPruned writes at as when the Engine's prune last ran, whole, to the
-// nanosecond: a wait on the disk floor that began in the same second, before
-// it, is not read as one after it.
-func MarkPruned(state string, at time.Time) error {
-	return write.File(filepath.Join(state, pruned), []byte(at.UTC().Format(time.RFC3339Nano)+"\n"), write.Mode(0o600))
+func mark(state, name string, at time.Time) error {
+	return write.File(filepath.Join(state, name), []byte(at.UTC().Format(time.RFC3339Nano)+"\n"), write.Mode(0o600))
 }
 
 // pruning is the lock file a running Engine's prune holds in skein's state

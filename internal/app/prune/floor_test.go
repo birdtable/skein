@@ -2,6 +2,7 @@ package prune
 
 import (
 	"context"
+	"math"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,7 +34,7 @@ func TestAStartOnTheDiskFloorStartsOnceThePruneFreesSpace(t *testing.T) {
 	const capacity, floor = 6 << 10, 3 << 10
 	disk := guard.Disk{Limits: &spec.DiskLimits{Available: spec.Size{Text: "3K", Bytes: floor, OK: true}},
 		Read: func() spec.DiskReading {
-			w, err := agentdir.Weigh(filepath.Join(d.State, "tidy"))
+			w, err := agentdir.Size(filepath.Join(d.State, "tidy"), math.MaxInt)
 			if err != nil {
 				return spec.DiskReading{Path: d.State, Unread: err.Error()}
 			}

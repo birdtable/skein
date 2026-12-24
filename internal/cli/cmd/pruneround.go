@@ -27,7 +27,8 @@ const prunePiece = "prune"
 // deletion, what it could not do, and what it walked and in how long. A round with nothing due
 // weighs nothing, and one whose prune another process runs leaves it to that one.
 // It returns when to look again: when the next is due, and prune_floor_every from now at the
-// latest, since nothing says that the disk fell below its floor.
+// latest, since nothing says that the disk fell below its floor. A prune cut at its bound goes on
+// some minutes later, and one the disk does not wait for holds back while the loop is new.
 func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runner) (again time.Time) {
 	m := machineOf(fl.Tree.Machine)
 	every, onFloor := m.PruneTimes()
@@ -36,7 +37,7 @@ func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runne
 	// takes what it reads of this one now
 	w, dirs, now, project, to := &prune.Weights{}, fl.Dirs, fl.Now, fl.Roster.Project, fl.out()
 	s := prune.Scheduled{Dirs: fl.Dirs, Roster: fl.Roster.Path(), Registry: doctor.Registry{}, Every: every, OnFloor: onFloor,
-		Below: below != "", Now: fl.Now(), Queued: onDisk, Waits: &fl.DiskWaits, JobWait: jobs.DiskWaitBegan,
+		Below: below != "", Now: fl.Now(), Began: bg.Began(), Clock: now, Queued: onDisk, Waits: &fl.DiskWaits, JobWait: jobs.DiskWaitBegan,
 		Plan: rosterPrune(dirs, w.Weigh), Weights: w,
 		Turn: func(ctx context.Context) (func(), bool) { return loop.Turn(ctx, project) }}
 	again = s.Now.Add(onFloor)
