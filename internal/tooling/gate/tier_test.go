@@ -104,7 +104,7 @@ func TestAMemberOverItsLimitIsRedAndALoadedBoxIsNotMeasured(t *testing.T) {
 	t.Run("measured", func(t *testing.T) {
 		t.Parallel()
 		p := slowPlant(t)
-		out, code := p.run(t, nil, "slow-tier", "LOAD=1000")
+		out, code := p.run(t, nil, "slow-tier", "LOAD=1000", "BUSY=")
 		if code == 0 || !strings.Contains(out, "slow               red: over its limit") {
 			t.Errorf("a 3 s test against a 1 s limit: exit %d, want red over its limit\n%s", code, out)
 		}
@@ -118,7 +118,7 @@ func TestAMemberOverItsLimitIsRedAndALoadedBoxIsNotMeasured(t *testing.T) {
 	t.Run("loaded", func(t *testing.T) {
 		t.Parallel()
 		p := slowPlant(t)
-		out, code := p.run(t, nil, "slow-tier", "LOAD=0.001")
+		out, code := p.run(t, nil, "slow-tier", "LOAD=0.001", "BUSY=0.000001")
 		if code != 0 || !strings.Contains(out, "ok, "+excused) {
 			t.Errorf("the same member, with the load past its limit's: exit %d, want ok, %s\n%s", code, excused, out)
 		}
