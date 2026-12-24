@@ -202,7 +202,7 @@ func (r *osReader) homeAlone(fn *ast.FuncDecl) {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CallExpr:
-			if calledName(x) == "Setenv" && len(x.Args) == 2 {
+			if setsVariable(x) {
 				if s, ok := r.fold(x.Args[0], nil); ok {
 					set[s] = x
 				}
@@ -232,7 +232,7 @@ func (r *osReader) setInTurn(x *ast.RangeStmt) []string {
 		id, ok := e.(*ast.Ident)
 		found := false
 		ast.Inspect(x.Body, func(n ast.Node) bool {
-			if call, is := n.(*ast.CallExpr); is && ok && calledName(call) == "Setenv" && len(call.Args) == 2 {
+			if call, is := n.(*ast.CallExpr); is && ok && setsVariable(call) {
 				a, is := call.Args[0].(*ast.Ident)
 				found = found || is && a.Obj != nil && a.Obj == id.Obj
 			}

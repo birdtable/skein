@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -72,14 +73,15 @@ func osPlants(t *testing.T, file string) []osPlant {
 // into a function it is given to included, and none where it splits, joins or trims (separators.txt,
 // as the rule's owner has it); a test that sets a folder's variable without its twin, reads a file's
 // mode, or compares a path with one written with / (tests.txt); a program a Taskfile or a script
-// builds with no .exe (recipes.txt).
+// builds with no .exe (recipes.txt); a value that stands for a system, compared, and each reading of the
+// name that holds the answer (values.txt).
 //
 // What it costs when this fails: a system's folder, program or name goes into skein with no row, or
 // a file that knows no system is refused.
 func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
 	t.Parallel()
 	table := osRealTable(t)
-	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
+	for _, file := range osPlantFiles() {
 		for _, p := range osPlants(t, file) {
 			if got := strings.Join(osIDs(t, table, map[string]string{p.rel: p.src})[p.rel], " "); got != p.want {
 				t.Errorf("%s, %s: the scan reads %q, want %q in\n%s", file, p.name, got, p.want, p.src)
@@ -88,24 +90,61 @@ func TestEachOSPlantIsRedByItsOwnID(t *testing.T) {
 	}
 }
 
-// Every kind of the table has a plant that is red for it, so a kind cannot stop being read unseen.
-func TestEveryOSKindAndMatchHasARedPlant(t *testing.T) {
+// osPlantFiles are the files of plants, each red by its own ids.
+func osPlantFiles() []string {
+	return []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt", "values.txt"}
+}
+
+// osMadePlant is a file that names w, made from its own word, and false where the word is a pattern, or
+// is looked for in more than a name: such a row has a plant by hand.
+func osMadePlant(w osWord) (string, bool) {
+	text := func(s string) string { return "package p\n\nvar v = " + strconv.Quote(s) + "\n" }
+	switch w.match {
+	case "rooted":
+		return text(w.word + "/x"), true
+	case "first", "first-any", "env", "env-any":
+		return text(w.word), true
+	case "envs":
+		return text(w.word + "X"), true
+	case "suffix":
+		return text("x" + w.word), true
+	case "name":
+		return "package p\n\nvar v = spec." + w.word + "\n", true
+	case "import":
+		return "package p\n\nimport _ " + strconv.Quote(w.word) + "\n", true
+	case "selector":
+		dot := strings.LastIndex(w.word, ".")
+		return "package p\n\nimport x " + strconv.Quote(w.word[:dot]) + "\n\nvar v = x" + w.word[dot:] + "\n", true
+	}
+	return "", false
+}
+
+// Every row of the table has a plant that is red for it, and not every kind alone: one made from the
+// row's own word, or one by hand. A row that waits hits nothing (TestTheOSListsAreExactAndOnlyFall).
+//
+// What it costs when this fails: a row whose word is written wrong finds nothing, and the check is
+// green over what it was put there to refuse.
+func TestEveryOSRowHasARedPlant(t *testing.T) {
 	t.Parallel()
 	red := map[string]bool{}
-	for _, file := range []string{"words.txt", "separators.txt", "tests.txt", "recipes.txt"} {
+	for _, file := range osPlantFiles() {
 		for _, p := range osPlants(t, file) {
 			for id := range strings.FieldsSeq(p.want) {
 				red[id] = true
 			}
 		}
 	}
-	kinds := map[string]bool{}
-	for _, w := range osRealTable(t) {
-		kinds[w.kind+", "+w.match] = kinds[w.kind+", "+w.match] || red[w.id]
-	}
-	for kind, planted := range kinds {
-		if !planted && kind != "waits, id" { // it hits nothing: TestTheOSListsAreExactAndOnlyFall holds it
-			t.Errorf("no plant is red for a row of %s", kind)
+	table := osRealTable(t)
+	for _, w := range table {
+		src, made := osMadePlant(w)
+		switch {
+		case w.match == "id":
+		case made:
+			if got := osIDs(t, table, map[string]string{"p/a.go": src})["p/a.go"]; !slices.Contains(got, w.id) {
+				t.Errorf("%s is not red for its own word: the scan reads %q in\n%s", w.id, got, src)
+			}
+		case !red[w.id]:
+			t.Errorf("no plant is red for %s, %s %s: add one to testdata/oswords", w.id, w.match, w.word)
 		}
 	}
 }
@@ -200,6 +239,16 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		return map[string]string{osTableFile: table, osListFile: rows, osTestsFile: tests}
 	}
 	row := func(p, n string) string { return p + " path-etc " + n + " - the move\n" }
+	// a tree of one file with a system's code, whose rows in the exemptions are of paths
+	code := func(file string, paths ...string) map[string]string {
+		l := lists("import-syscall | code | syscall | import | - | why | use\n", file+" import-syscall 1 - x\n", "")
+		for _, p := range paths {
+			l[osExemptFile] += "    path: " + p + "\n"
+		}
+		return l
+	}
+	calls := "package p\n\nimport \"syscall\"\n"
+	const start = "test-run-folder | code | XX | given | - | why | use\n"
 	for _, c := range []struct {
 		name             string
 		files, now, base map[string]string
@@ -227,6 +276,11 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		{"a file that moved and grew", map[string]string{"q/a.go": two}, lists(etc, row("q/a.go", "2"), ""), lists(etc, row("p/a.go", "1"), ""), "q/a.go path-etc: 1 more than", "R090\tp/a.go\tq/a.go\n"},
 		{"a file that was copied", map[string]string{"p/a.go": one, "q/a.go": one}, lists(etc, row("p/a.go", "1")+row("q/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "q/a.go path-etc: 1 more than", "A\tq/a.go\n"},
 		{"a move onto a file that had a row", map[string]string{"q/a.go": two}, lists(etc, row("q/a.go", "2"), ""), lists(etc, row("p/a.go", "1")+row("q/a.go", "1"), ""), "q/a.go path-etc: 1 more than", ""},
+		{"a system's code with its row", map[string]string{"p/a.go": calls}, code("p/a.go", "p/a.go"), code("p/a.go", "p/a.go"), "", ""},
+		{"a system's code with no row", map[string]string{"p/a.go": calls}, code("p/a.go"), nil, "p/a.go carries a system's own code with no row in gate/exemptions.yaml", ""},
+		{"a row for a file with none", map[string]string{"p/a.go": calls, "p/b.go": "package p\n"}, code("p/a.go", "p/a.go", "p/b.go"), nil, "p/b.go has a row in gate/exemptions.yaml and carries no system's code now", ""},
+		{"a row the base's exemptions lack", map[string]string{"p/a.go": calls}, code("p/a.go", "p/a.go"), code("p/a.go"), "gate/exemptions.yaml adds p/a.go", ""},
+		{"a system's code that moved", map[string]string{"q/a.go": calls}, code("q/a.go", "q/a.go"), code("p/a.go", "p/a.go"), "", "R090\tp/a.go\tq/a.go\n"},
 		{"a file that was split", map[string]string{"p/a.go": one, "p/b.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1"), ""), lists(etc, row("p/a.go", "2"), ""), "", "A\tp/b.go\n"},
 		{"a split that grew", map[string]string{"p/a.go": one, "p/b.go": two}, lists(etc, row("p/a.go", "1")+row("p/b.go", "2"), ""), lists(etc, row("p/a.go", "2"), ""), "p/b.go path-etc: 2 more than", "A\tp/b.go\n"},
 		{"a new test file whose word waits", map[string]string{"p/a_test.go": other}, lists(linux+wait, "", "1 p/a_test.go\n"), lists(linux+wait, "", ""), "", "A\tp/a_test.go\n"},
@@ -234,6 +288,7 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		{"an old test file whose word waits", map[string]string{"p/a_test.go": other + "\nvar b = \"yy\"\n"}, lists(linux+wait, "", "2 p/a_test.go\n"), lists(linux+wait, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
 		{"a new test file that sets a word that waits for itself", map[string]string{"p/a_test.go": "package p\n\nfunc TestA(t *testing.T) { t.Setenv(\"yy\", \"\") }\n"}, lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", "2 p/a_test.go\n"), lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
 		{"a new test file that asks a mode", map[string]string{"p/a_test.go": "package p\n\nvar m = fi.Mode()\n\nvar b = m.Perm()\n"}, lists("code-mode | code | Mode | mode | - | why | use\n", "", "1 p/a_test.go\n"), lists("code-mode | code | Mode | mode | - | why | use\n", "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a new test file that starts an Engine by hand", map[string]string{"p/a_test.go": "package p\n\nvar env = map[string]string{\"XX\": dir}\n"}, lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", "2 p/a_test.go\n"), lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
 		{"a Taskfile's program with no row", map[string]string{"Taskfile.yml": "tasks:\n  a:\n    cmds: [go build -o x ./x]\n"}, lists("build-exe | program | go build -o | output | - | why | {{exeExt}}\n", "", ""), nil, `line 3, build-exe "x": why. Use {{exeExt}}`, ""},
 		{"a word new to the table", map[string]string{"p/a.go": other}, lists(etc+linux, "p/a.go name-linux 1 - x\n", ""), lists(etc, "", ""), "", ""},
 		{"a word new to the table, in a test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "", ""},
@@ -276,6 +331,59 @@ func TestTheTreeIsWithinItsOSLists(t *testing.T) {
 	var out bytes.Buffer
 	if code := oswords(osTree(), isolate.TempDir(t), "", strings.NewReader(files), &lines{w: &out}, &lines{w: &out}); code != 0 {
 		t.Errorf("%s\nafter a merge: git ls-files | go run ./internal/tooling/gate oswords -write", out.String())
+	}
+}
+
+// Each id a row of gate/exemptions.yaml is owed for is a word of the table, and a file its plant puts
+// in the tree with no row is named, by the check a branch push runs.
+//
+// What it costs when this fails: the scan sees a system's code and never asks for its row, so gragas
+// and the linter's exclusion hold a list that is not the tree's.
+func TestEachKindOfSystemCodeWantsItsRow(t *testing.T) {
+	t.Parallel()
+	table, plants := osRealTable(t), osPlants(t, "words.txt")
+	for _, id := range osCode() {
+		i := slices.IndexFunc(plants, func(p osPlant) bool { return p.want == id })
+		if i < 0 {
+			t.Errorf("no plant is red for %s alone", id)
+			continue
+		}
+		p := plants[i]
+		hits, err := osScan(table, []string{p.rel}, func(string) ([]byte, error) { return []byte(p.src), nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(exemptProblems(hits, nil), "\n"); !strings.Contains(got, p.rel+" carries a system's own code") || !strings.Contains(got, id) {
+			t.Errorf("%s: a file with no row is not named: %q", id, got)
+		}
+		if got := exemptProblems(hits, []string{p.rel}); len(got) > 0 {
+			t.Errorf("%s: a file with its row is refused: %q", id, got)
+		}
+	}
+	hits := map[string][]osHit{"p/a.go": {{id: "path-etc", text: "/zz", line: 1}}}
+	if got := exemptProblems(hits, nil); len(got) > 0 {
+		t.Errorf("a system's word that is no code of its is asked for a row: %q", got)
+	}
+}
+
+// A drain's own push runs no os-words, and a builder's machine may have pushed nothing, so the drain's
+// hosted run holds the three files to main's, and the member hands the check each of them.
+//
+// What it costs when this fails: a row added on a branch nobody pushed lands with the drain.
+func TestTheHostedRunHoldsTheOSLists(t *testing.T) {
+	t.Parallel()
+	taskfile := read(t, "Taskfile.yml")
+	hosted := taskBlock(taskfile, "ci-os-files")
+	for _, want := range []string{"os-files os-words {{.PASS}} BASE={{shellQuote .CI_BASE}}", "judge os-files os-words"} {
+		if !strings.Contains(hosted, want) {
+			t.Errorf("task ci-os-files has no %q:\n%s", want, hosted)
+		}
+	}
+	member := taskBlock(taskfile, "os-words")
+	for _, f := range []string{osTableFile, osListFile, osTestsFile, osExemptFile} {
+		if !strings.Contains(member, filepath.Base(filepath.FromSlash(f))) {
+			t.Errorf("task os-words does not write the merge base's %s", f)
+		}
 	}
 }
 

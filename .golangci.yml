@@ -1416,7 +1416,7 @@ linters:
         text: "arch\\.shared\\.8: register row config:"
       # shared-calls spared end
       # skein: the files gate/exemptions.yaml holds for arch.ports.24, one row each; the list
-      # only falls, and TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds the two together.
+      # only falls, and TestTheExemptionRowsAreWhole holds the two together.
       - path: ^(internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop_test\.go)$
         linters: [depguard]
         text: "arch\\.ports\\.24:"

@@ -229,8 +229,7 @@ x-select: &select
     {{range splitLines .MACHINE_READS}}{{if .}}{{trimPrefix "# package " .}} {{end}}{{end}}
     {{range splitLines .MACHINE_TAGGED}}{{if .}}{{dir .}} {{end}}{{end}}
     {{range splitLines .LEGACY}}{{if .}}{{first (splitArgs .)}} {{end}}{{end}}
-  # tooling/repo is docs-tests' on a full push (its tests read every tracked file: minutes at load),
-  # and its os-code tests are a member of their own, on a full push too.
+  # tooling/repo is docs-tests' on a full push (its tests read every tracked file: minutes at load).
   CACHEABLE: >-
     {{range $p := splitArgs .PKGS | uniq}}{{$r := trimPrefix (print $.MODULE "/") $p}}{{if not (or
     (regexMatch "^internal/(adapters|tooling/clitest|tooling/acceptance|tooling/standin)(/|$)" $r) (has $r (splitArgs $.MACHINE)) (eq $r "internal/tooling/repo"))}}{{$p}} {{end}}{{end}}
@@ -341,14 +340,14 @@ tasks:
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, os-words, secrets, lint, tests, tests-machine,
-           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build]
+           vet-cross, repeat, tool-mods, actionlint, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build]
     cmds:
       - '{{if .PROVEN}}echo {{shellQuote (print "pre-push: " .PROVEN "; the check is skipped")}}{{end}}'
       - {task: summary, vars: {TIER: pre-push, WALL: '{{if not .FULL}}{{.BUDGETS}}{{end}}'}}
   tier-verify:
     desc: The verify tier's members, then their summary
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, os-words, secrets, lint, tests, tests-machine,
-           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls]
+           vet-cross, repeat, tool-mods, actionlint, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls]
     cmds: [{task: summary, vars: {TIER: verify}}]
   tier-release:
     desc: The release tier, every member of every tier; it needs FULL=1
@@ -356,7 +355,7 @@ tasks:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, os-words, secrets, lint, tests, tests-machine,
-           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls, fuzz, secrets-history,
+           vet-cross, repeat, tool-mods, actionlint, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls, fuzz, secrets-history,
            smoke-install, licences]
     cmds: [{task: summary, vars: {TIER: release}}]
 
@@ -546,8 +545,9 @@ tasks:
             {{if not .FULL}}[ -n "$(git diff -U0 --no-renames {{.BASE}}...HEAD -- '*.go' gate/exemptions.yaml go.mod go.sum | {{.GATE}} osreach)" ] || { echo "os-files: no Go file added or removed, no build constraint changed"; exit 0; };{{end}}
             {{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows
   os-words:
-    desc: No Go file names what a system alone knows, a folder, a program, a variable or a name of its own, and no recipe builds a program with no .exe, past its row in gate/os-list.txt or its test file's count, and both only fall (arch.ports.24)
-    # The lists are held to the ones at the fork point; a fork point from before them holds none.
+    desc: No Go file names what a system alone knows, a folder, a program, a variable or a name of its own, and no recipe builds a program with no .exe, past its row in gate/os-list.txt or its test file's count, no file carries a system's own code without its row in gate/exemptions.yaml, and all three only fall (arch.ports.24)
+    # The lists are held to the ones at the fork point; a fork point from before them holds none. One
+    # pass over the tree, no test and no compile, so every branch push runs it, a light one too.
     vars:
       FORK: {sh: 'git merge-base {{.BASE}} HEAD'}
     cmds:
@@ -556,8 +556,8 @@ tasks:
           ID: os-words
           CMD: >-
             l=$(git ls-tree --name-only {{.FORK}} gate/) || exit 1;
-            for f in os-words os-list os-list-tests; do : > {{.OUT}}/base-$f.txt;
-            case "$l" in *"gate/$f.txt"*) git show {{.FORK}}:"gate/$f.txt" > {{.OUT}}/base-$f.txt || exit 1;; esac; done;
+            for f in os-words.txt os-list.txt os-list-tests.txt exemptions.yaml; do : > {{.OUT}}/base-$f;
+            case "$l" in *"gate/$f"*) git show {{.FORK}}:"gate/$f" > {{.OUT}}/base-$f || exit 1;; esac; done;
             git diff -M -l0 --diff-filter=AR --name-status {{.FORK}} > {{.OUT}}/base-os-changes.txt || exit 1;
             git ls-files | {{.GATE}} oswords {{.OUT}}
   budget-rise:
@@ -619,19 +619,6 @@ tasks:
           CMD: >-
             {{if trim .UNCACHED}}{{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
             --json {{.OUT}}/tests-machine.json -count=1 -timeout {{.TEST_TIMEOUT}} {{.UNCACHED}}{{else}}echo "tests-machine: no machine package to run"{{end}}
-  # arch.ports.24's OS-code scan over every tracked Go file: seconds, a member of the
-  # full push (a branch push runs no test). -count=1: the rows
-  # are held to the list at the fork point, which git reads and Go's test cache does not.
-  os-code:
-    desc: No Go file carries operating-system code without its row, the rows only fall, and each kind's plant is red
-    vars: *tools
-    cmds:
-      - task: member
-        vars:
-          ID: os-code
-          CMD: >-
-            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.TEST_TIMEOUT}}
-            -run '^(TestEveryOSFileHasAnExemptionRowAndEveryRowAFile|TestTheOSCodeCheckSeesEachKindRed|TestAPlantedOSFileWithNoRowIsRed|TestTheOSCodeRowsOnlyFall)$' ./internal/tooling/repo
   vet-cross:
     desc: Build and vet for every system skein ships or keeps building
     vars:
@@ -1445,10 +1432,10 @@ tasks:
       - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=20/20'
       - '{{.G}} judge new-tests'
   ci-os-files:
-    desc: test.yml's OS files (a go-lib extra-check) - no Go file built on some systems and not on others without its row in gate/exemptions.yaml, go list for four systems (os-files, which a light push leaves to it)
+    desc: test.yml's OS files (a go-lib extra-check) - no Go file built on some systems and not on others without its row in gate/exemptions.yaml, go list for four systems (os-files, which a light push leaves to it), and the lists of what a system alone knows held to the base's (os-words, which a drain's push does not run)
     cmds:
-      - '{{.CHILD}} os-files {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
-      - '{{.G}} judge os-files'
+      - '{{.CHILD}} os-files os-words {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
+      - '{{.G}} judge os-files os-words'
   # The release's own link of the engine, in a drain: birdtable/ci's engine-check.sh, which builds an
   # engine target as go-release does (go-lib's checkout holds it), in release.yml's image, for the
   # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.

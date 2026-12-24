@@ -37,8 +37,8 @@ func osfilesRun(t *testing.T, left map[string]string, rows ...string) (int, stri
 // name or on a //go:build line, and wants its row in gate/exemptions.yaml; a file built
 // on no system, for cgo or a tag, is not that; a row spares the file it names.
 //
-// What it costs when this fails: a file that names a system lands on a branch push unseen and
-// waits for the drain's os-code scan, or a cgo file is held to a row it cannot have.
+// What it costs when this fails: a file that names a system lands on a branch push unseen, or a
+// cgo file is held to a row it cannot have.
 func TestAGoFileThatDiffersBySystemWantsItsRow(t *testing.T) {
 	t.Parallel()
 	differs := map[string]string{"linux": "ROOT/pkg|a_linux.go b.go \n", "windows": "ROOT/pkg|a_windows.go b.go \n"}
