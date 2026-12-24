@@ -264,6 +264,20 @@ func run(ctx context.Context, c proc.Cmd) (ran, error) {
 // sessions in, where the case sets no SKEIN_FAKE_TMUX_DIR of its own.
 const FakeTmuxDir = "fake-tmux"
 
+// The variables a case names its folders by, in the env it gives a run, on every
+// system: a run of skein where the system reads another one gets that one too
+// (runEnvFor), so a case names no system. They are written here alone.
+const (
+	VarHome   = "HOME"
+	VarConfig = "XDG_CONFIG_HOME"
+	VarState  = "XDG_STATE_HOME"
+	VarData   = "XDG_DATA_HOME"
+	VarCache  = "XDG_CACHE_HOME"
+	VarRun    = "XDG_RUNTIME_DIR"
+	// VarLocal is the one Windows reads for all of them but the home.
+	VarLocal = "LOCALAPPDATA"
+)
+
 // confined is what a run reads unless the test says otherwise: Claude's
 // session records from an empty folder of the test's own, never the
 // machine's ~/.claude; claude, Superset, launchctl, systemctl and hatch skein's Go stand-ins,
@@ -284,7 +298,7 @@ func confined(t testing.TB) map[string]string {
 		// HOME is the case's own, the same for each of its runs and never
 		// another case's (#823): Main's is the whole package's, and a
 		// ~/.claude.json one case's start writes is not another's to read
-		"HOME":              home,
+		VarHome:             home,
 		"CLAUDE_CONFIG_DIR": SignedIn(t, t.TempDir()),
 		"SKEIN_CLAUDE":      stand["claude"],
 		// gh is never the machine's: no ticket is read, and a held note is kept
@@ -292,12 +306,12 @@ func confined(t testing.TB) map[string]string {
 		// hatch only ever the fake: a clone reads armed, and nothing is installed
 		"SKEIN_HATCH":     stand["hatch"],
 		"SKEIN_CSWAP_DIR": filepath.Join(home, "no-switcher"),
-		"XDG_CONFIG_HOME": t.TempDir(),
-		"XDG_STATE_HOME":  t.TempDir(),
+		VarConfig:         t.TempDir(),
+		VarState:          t.TempDir(),
 		// skein's plugin and agents land under XDG_DATA_HOME: the harness's
 		// own would be shared by every parallel case
-		"XDG_DATA_HOME": t.TempDir(),
-		"NO_COLOR":      "1",
+		VarData:    t.TempDir(),
+		"NO_COLOR": "1",
 		// tmux only ever the fake, holding its sessions in the case's home,
 		// the same folder for each of the case's runs: the child is no test
 		// binary, so tmuxexec's own guard (testing.Testing) does not reach
@@ -467,31 +481,31 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	// what skein measures again (facts/derived) is under the run's own
 	// HOME, as with no XDG_CACHE_HOME: the test binary's is the whole
 	// package's
-	if _, set := env["XDG_CACHE_HOME"]; !set {
-		out = append(out, "XDG_CACHE_HOME="+filepath.Join(homes["HOME"], ".cache"))
+	if _, set := env[VarCache]; !set {
+		out = append(out, VarCache+"="+filepath.Join(homes[VarHome], ".cache"))
 	}
 	// An Engine a run starts puts its socket in the run folder, and with none
 	// in the package's one temp folder, where the first case's Engine holds the
 	// name and every other's ends. Each run has its own, as it has its own
 	// state folder: a client reads the socket's place from the state folder.
-	if _, set := env["XDG_RUNTIME_DIR"]; !set && appdirs.HomeVar == "HOME" {
-		out = append(out, "XDG_RUNTIME_DIR="+testkit.ShortDir(t))
+	if _, set := env[VarRun]; !set && appdirs.HomeVar == VarHome {
+		out = append(out, VarRun+"="+testkit.ShortDir(t))
 	}
 	// Where appdirs.HomeVar is not HOME, appdirs reads no XDG variable either,
 	// only LOCALAPPDATA: it follows the state folder the case names, so a
 	// case that changes its HOME, or runs two machines, keeps each one's folders.
 	if _, set := homes[appdirs.HomeVar]; !set {
-		out = append(out, appdirs.HomeVar+"="+homes["HOME"])
-		if _, set := env["LOCALAPPDATA"]; !set {
+		out = append(out, appdirs.HomeVar+"="+homes[VarHome])
+		if _, set := env[VarLocal]; !set {
 			base := filepath.Join(caseHome(t), "AppData", "Local")
-			if state, named := env["XDG_STATE_HOME"]; named && filepath.IsAbs(state) {
+			if state, named := env[VarState]; named && filepath.IsAbs(state) {
 				base = filepath.Join(state, "local")
 			}
-			out = append(out, "LOCALAPPDATA="+base)
+			out = append(out, VarLocal+"="+base)
 		}
 	}
 	hold(t, homes)
-	noRemote(t, homes["HOME"])
+	noRemote(t, homes[VarHome])
 	path, set := env["PATH"]
 	if !set {
 		path = os.Getenv("PATH")
@@ -530,11 +544,11 @@ func Dirs(t testing.TB, env map[string]string) paths.Dirs {
 func OnThisOS(t testing.TB, env map[string]string) map[string]string {
 	t.Helper()
 	d := Dirs(t, env)
-	if filepath.Join(env["XDG_CONFIG_HOME"], names.Tool) != d.Config {
-		env["LOCALAPPDATA"] = filepath.Dir(d.Config)
+	if filepath.Join(env[VarConfig], names.Tool) != d.Config {
+		env[VarLocal] = filepath.Dir(d.Config)
 	}
-	env["XDG_CONFIG_HOME"] = filepath.Dir(d.Config)
-	env["XDG_DATA_HOME"] = filepath.Dir(d.Data)
+	env[VarConfig] = filepath.Dir(d.Config)
+	env[VarData] = filepath.Dir(d.Data)
 	return env
 }
 
@@ -546,7 +560,9 @@ func cacheKeys() []string {
 
 // homeKeys are the folders a run writes as its case's own: its HOME, its
 // config, state and data folders, and Claude's config home (#823).
-var homeKeys = []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "CLAUDE_CONFIG_DIR"}
+func homeKeys() []string {
+	return []string{VarHome, VarConfig, VarState, VarData, "CLAUDE_CONFIG_DIR"}
+}
 
 // held is each live case's own HOME. Cases run side by side under
 // t.Parallel, so it is read and written under mu.
@@ -589,7 +605,7 @@ func caseHome(t testing.TB) string {
 func hold(t testing.TB, env map[string]string) {
 	t.Helper()
 	var dirs []string
-	for _, k := range homeKeys {
+	for _, k := range homeKeys() {
 		if env[k] != "" {
 			dirs = append(dirs, env[k])
 		}

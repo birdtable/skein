@@ -55,13 +55,13 @@ internal/kernel/retired/deny.go end-exe 1 - asked of platform: a Windows program
 internal/kernel/spec/service.go name-launchd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/kernel/spec/service.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script
-internal/tooling/acceptance/enginetest/enginetest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/acceptance/journey/journey.go env-HOME 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/acceptance/journey/journey.go env-XDG 4 - go-testkit gives a child an environment with a short runtime folder of the test's own
 internal/tooling/clitest/clitest.go env-APPDATA 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-HOME 6 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/tooling/clitest/clitest.go env-HOME 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/tooling/clitest/clitest.go env-HOME 0 - journey sets a case's home by VarHome: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
+internal/tooling/clitest/clitest.go env-LOCALAPPDATA 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/tooling/clitest/clitest.go env-XDG 5 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/tooling/clitest/clitest.go env-XDG 0 - enginetest names a case's folders by VarState, VarRun and VarConfig: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
+internal/tooling/clitest/clitest.go env-XDG 0 - journey names a case's folders by VarConfig, VarData and VarState: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' names, which go-proc's service would give
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' names, which go-proc's service would give
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
