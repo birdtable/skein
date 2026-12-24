@@ -17,17 +17,18 @@ func widest(t *testing.T, edit func(string) string) (int, string) {
 	t.Helper()
 	dir := filepath.ToSlash(t.TempDir()) // the tasks' shell reads a backslash as its own
 	tasks := "  wide:\n    cmds: [{task: held, vars: {RUN: tier-wide, TAKE: ''}}]\n  tier-wide:\n    deps: [w1, w2, w3, w4]\n"
-	for _, id := range []string{"w1", "w2", "w3", "w4"} {
+	ids := []string{"w1", "w2", "w3", "w4"}
+	for _, id := range ids {
 		// each counts the members running beside it, keeps the count, and gives its place back
-		// (the shell's own echo appends it: a program cannot write go-task's append handle everywhere)
-		tasks += "  " + id + ":\n    cmds: ['mkdir " + dir + "/run." + id + " && echo $(ls -d " + dir + "/run.* | wc -l) >> " + dir +
-			"/seen; sleep 0.4; rmdir " + dir + "/run." + id + "']\n"
+		// in a file of its own: two appending to one at once can write both digits before either line end
+		tasks += "  " + id + ":\n    cmds: ['mkdir " + dir + "/run." + id + " && echo $(ls -d " + dir + "/run.* | wc -l) > " + dir +
+			"/seen." + id + "; sleep 0.4; rmdir " + dir + "/run." + id + "']\n"
 	}
 	p := newPlant(t, spec{edit: edit, tasks: tasks})
 	out, _ := p.run(t, append(testkit.Clean(os.Environ()), "SKEIN_GATES=2"), "wide")
 	most := 0
-	for n := range strings.FieldsSeq(textOf(t, filepath.Join(dir, "seen"))) {
-		if v, err := strconv.Atoi(n); err == nil {
+	for _, id := range ids {
+		if v, err := strconv.Atoi(strings.TrimSpace(textOf(t, filepath.Join(dir, "seen."+id)))); err == nil {
 			most = max(most, v)
 		}
 	}
