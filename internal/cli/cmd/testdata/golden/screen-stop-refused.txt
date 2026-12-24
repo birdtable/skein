@@ -1,8 +1,8 @@
-  core-builder   not stopped: 1 changed path and 2 commits not pushed on main. Nothing was touched.
+  core-builder   not stopped: 2 commits aren't pushed, and 1 file is changed. Nothing was touched.
 
   keep it all, close it  skein agent pause core-builder
   or let it finish       skein agent send core-builder "push and stand down"
-  core-builder   not stopped: 2 changed paths not committed; 1 file the hook names. Nothing was touched.
+  core-builder   not stopped: 2 files are changed; 1 file the hook names. Nothing was touched.
 
   keep it all, close it  skein agent pause core-builder
   or let it finish       skein agent send core-builder "push and stand down"

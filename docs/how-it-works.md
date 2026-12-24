@@ -93,7 +93,7 @@ login or `skein engine start`. Command by command:
 | `skein agent stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein fleet stop` | as `skein agent stop`, for every agent; the fleet stays on the Engine's list, and it says to run it again once the Engine is up |
 | `skein agent send --held` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
-| `skein fleet history --check` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
+| `skein fleet history --check` | starts no Engine: the history is unread, and it ends not ready (exit 4) |
 | `skein agent` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine, and a person's `skein fleet start -n` says it would start it, with each agent's start checked once it answers |
 | `skein engine start` | starts it; `--dry-run` shows what it would start |

@@ -205,8 +205,21 @@ func stateFor(fl *crew, name, state string) string {
 
 // sayUnder says text beside name, its next lines under its first.
 func sayUnder(name, text string) {
-	width := len(name) + 3
-	con.Info("%s%s", con.Column(name, width), con.Wrap(width+2, text)) // 2 is Info's own indent
+	sayBeside(name, len(name)+3, 0, text)
+}
+
+// sayBeside says text beside name in a column width wide, its next lines hang
+// further in than its first. Each line is printed by itself: the console shows
+// a newline inside an argument as \n and breaks the line at its own margin.
+func sayBeside(name string, width, hang int, text string) {
+	in := width + hang
+	for i, l := range strings.Split(con.Wrap(in+2, text), "\n") { // 2 is Info's own indent
+		if i == 0 {
+			con.Info("%s%s", con.Column(name, width), l)
+			continue
+		}
+		con.Info("%s%s", strings.Repeat(" ", in), strings.TrimLeft(l, " "))
+	}
 }
 
 // logQueued writes a's queued line to the run log, and returns what its

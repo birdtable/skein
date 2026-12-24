@@ -996,7 +996,7 @@ neither repeats a run nor skips one; `skein fleet start -n` names each one. Whil
 a probe, the Engine does not stop by itself, whatever `rest_after` says, since nothing else would
 run it. A command that exits 0 tells nobody. A non-zero exit sends its agent one note, with the exit code and the end of the output,
 redacted, as much of it as fits the note's 1,000 bytes, and wakes the agent as `skein agent send --held`
-does, inside the checks on a start; a stop still holds it down. It sends no more while the failure
+does, inside the checks on a start; a stop still keeps it stopped. It sends no more while the failure
 lasts, whatever the exit code becomes; the next pass re-arms it. A run that reads nothing (a
 program not found, a timeout, output past 8 MiB) wakes
 nobody: the first and the third in a row are a `probe.unread` line in the ledger.

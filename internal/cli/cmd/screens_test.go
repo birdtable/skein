@@ -1,12 +1,13 @@
 package cmd
 
 // The README's pictures: what each command prints at a terminal on the
-// made-up project acme, init with the banner first. `make screens` draws
-// them again.
+// made-up project acme, init with the banner first. `task screens` draws
+// them again. The app's are in app_screens_test.go.
 
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/screens"
@@ -25,53 +27,103 @@ import (
 func painted(t *testing.T, hello bool, run func() int) string {
 	t.Helper()
 	useConsole(t, NewConsole(ui.On(ui.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: screens.Width, Unicode: true})))
-	out, _ := capture(t, func() int {
+	out, code := capture(t, func() int {
 		if hello {
 			con.Arrive(Brand(), "dev")
 		}
 		return run()
 	})
+	if code != 0 {
+		t.Fatalf("exit %d, so this is no picture of it:\n%s", code, out)
+	}
 	return out
 }
 
-// acme is the README's machine: the hub busy, the shop's lead idle, a
-// builder Claude's list does not name, and a session skein did not start,
-// in the project's main clone, so it is here, though not the project's.
-// The list names each session, and the records give it procStart.
+// atWork is the README's agents past the three acme.toml has.
+const atWork = `
+[[agent]]
+name       = "builder-3"
+role       = "builder"
+team       = "shop"
+reports_to = "shop-lead"
+repo       = "acme/shop"
+worktree   = "builder-3"
+
+[[agent]]
+name       = "reviewer"
+role       = "reviewer"
+team       = "shop"
+reports_to = "shop-lead"
+repo       = "acme/shop"
+worktree   = "reviewer"
+`
+
+// acme is the README's machine: a fleet at work, each agent's context read from
+// its transcript and one builder waiting on a person, and a session skein did
+// not start, in the project's main clone, so it is here, though not the
+// project's. The list names each session, and the records give it procStart.
 func acme(t *testing.T) string {
 	t.Helper()
 	t.Setenv("FAKE_CLAUDE_MODE", "")
 	home := t.TempDir()
-	data := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
-	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
-	agents := filepath.Join(envDirs(t).Data, "acme", "agents")
-	clone := filepath.Join(envDirs(t).Data, "acme", "repos", "me", "acme")
-	sessions := filepath.Join(home, "sessions")
-	if err := os.MkdirAll(sessions, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for name, body := range map[string]string{
-		"101.json": `{"pid":101,"cwd":` + js(filepath.Join(agents, "hub")) + `,"sessionId":"s-hub","status":"busy","procStart":"a"}`,
-		"102.json": `{"pid":102,"cwd":` + js(filepath.Join(agents, "shop-lead")) + `,"sessionId":"s-lead","status":"idle","procStart":"b"}`,
-		"103.json": `{"pid":103,"cwd":` + js(clone) + `,"status":"waiting","procStart":"c"}`,
-	} {
-		if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	list := `[{"pid":101,"cwd":` + js(filepath.Join(agents, "hub")) + `,"sessionId":"s-hub","kind":"interactive","status":"busy"},` +
-		`{"pid":102,"cwd":` + js(filepath.Join(agents, "shop-lead")) + `,"sessionId":"s-lead","kind":"interactive","status":"idle"},` +
-		`{"pid":103,"cwd":` + js(clone) + `,"kind":"interactive","status":"waiting"}]`
-	if err := os.WriteFile(filepath.Join(home, "fake-agents.json"), []byte(list), 0o600); err != nil {
+	fleet := filepath.Join(envDirs(t).Data, "acme")
+	var list []string
+	for i, a := range []struct {
+		name, state string // state is the list's, as claude writes it
+		context     int
+	}{
+		{"hub", `"status":"busy"`, 182_400},
+		{"shop-lead", `"status":"idle"`, 96_100},
+		{"builder-2", `"status":"busy"`, 121_700},
+		{"builder-3", `"status":"waiting","waitingFor":"permission prompt"`, 58_300},
+		{"reviewer", `"status":"idle"`, 24_900},
+		{"", `"status":"waiting"`, 0}, // the session skein did not start
+	} {
+		dir, session := filepath.Join(fleet, "repos", "me", "acme"), ""
+		if a.name != "" {
+			id := "11111111-1111-4111-8111-11111111111" + strconv.Itoa(i)
+			dir, session = filepath.Join(fleet, "agents", a.name), `"sessionId":"`+id+`",`
+			write(transcript.Path(home, dir, id), `{"sessionId":"`+id+`","type":"assistant","timestamp":"2026-10-21T08:00:00Z","message":{"id":"m1","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":`+strconv.Itoa(a.context)+`,"output_tokens":5}}}`+"\n")
+		}
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		one := `{"pid":` + strconv.Itoa(101+i) + `,"cwd":` + js(dir) + `,` + session + `"kind":"interactive",` + a.state
+		write(filepath.Join(home, "sessions", strconv.Itoa(101+i)+".json"), one+`,"procStart":"x"}`)
+		list = append(list, one+"}")
+	}
+	write(filepath.Join(home, "fake-agents.json"), "["+strings.Join(list, ",")+"]")
+	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
+	const testdata = "../../app/rostertree/testdata"
+	roster, err := os.ReadFile(filepath.Join(testdata, "acme.toml"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	swap(t, &proc.StartOf, func(pid int) (string, error) {
-		return map[int]string{101: "a", 102: "b", 103: "c"}[pid], nil
-	})
-	return "../../app/rostertree/testdata/acme.toml"
+	dir := isolate.TempDir(t)
+	for _, beside := range []string{"agents", "kinds"} { // each agent's context limit is in its own file
+		if err := os.CopyFS(filepath.Join(dir, beside), os.DirFS(filepath.Join(testdata, beside))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"builder-3", "reviewer"} { // atWork's
+		write(filepath.Join(dir, "agents", name+".toml"), "context = 200_000\n")
+	}
+	file := filepath.Join(dir, "skein.toml")
+	write(file, string(roster)+atWork)
+	return file
 }
 
 // Every picture the README shows is what the command prints now.

@@ -136,7 +136,7 @@ func TestDataRestoreAsksForTheBackupsName(t *testing.T) {
 		from               string // the backup restored, "" for none
 		says               []string
 	}{
-		{name: "the name typed", lines: after, terminal: true, reply: newest, from: newest, says: []string{"3 hours ago", "1 ledger line written since"}},
+		{name: "the name typed", lines: after, terminal: true, reply: newest, from: newest, says: []string{"3 hours ago", "1 line of history written since"}},
 		{name: "a wrong name typed", lines: after, terminal: true, reply: "yes", says: []string{"nothing restored"}},
 		{name: "--yes over lines since", lines: after, o: RestoreOptions{Yes: true}, code: ending.Code(ending.Refused), says: []string{"--backup " + newest + " --yes"}},
 		{name: "--yes and the name", lines: after, o: RestoreOptions{Yes: true, Backup: newest}, from: newest},

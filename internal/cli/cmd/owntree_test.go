@@ -230,14 +230,14 @@ func TestAnAgentsFleetStopAsksItsOwnTree(t *testing.T) {
 	p.session(t, idle)
 	dryRun(t, true)
 	for _, c := range []struct{ who, hold string }{
-		{"lead-a", "would hold a1"}, {"a1", ""}, {"hub", "would hold a1, b1, lead-a, lead-b"},
+		{"lead-a", "a1 would stay stopped"}, {"a1", ""}, {"hub", "a1, b1, lead-a, lead-b would stay stopped"},
 	} {
 		asAgent(t, c.who)
 		out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
 		if code != 0 || !strings.Contains(out, "left out: "+c.who) || strings.Contains(out, ownTreeOf(c.who, "stop")) != (c.who != "hub") {
 			t.Errorf("%s's fleet stop: exit %d\n%s", c.who, code, out)
 		}
-		if hold := strings.Contains(out, "would hold"); hold != (c.hold != "") || !strings.Contains(out, c.hold) || c.who != "hub" && strings.Contains(out, "b1") {
+		if hold := strings.Contains(out, "would stay stopped"); hold != (c.hold != "") || !strings.Contains(out, c.hold) || c.who != "hub" && strings.Contains(out, "b1") {
 			t.Errorf("%s's fleet stop holds others than %q:\n%s", c.who, c.hold, out)
 		}
 	}

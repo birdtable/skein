@@ -41,14 +41,14 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 		return code
 	}
 	if EngineLedger == nil || d.State == "" {
-		return ending.As(ending.NotReady, ui.Die("this skein has no client of skein-engine, so %s's ledger can't be read", f.Project))
+		return ending.As(ending.NotReady, ui.Die("this skein has no client of skein-engine, so %s's history can't be read", f.Project))
 	}
 	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), f.Project, o.Machine)
 	if errors.Is(err, spec.ErrEngineDown) {
-		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: %s starts it", f.Project, reasons.StartEngine())))
+		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's history can't be read: %s starts it", f.Project, reasons.StartEngine())))
 	}
 	if err != nil {
-		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%s's ledger could not be read from skein-engine: %v", f.Project, err)))
+		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("%s's history could not be read from skein-engine: %v", f.Project, err)))
 	}
 	rep := ledgercheck.Summary(f.Project, chains)
 	if anchoring.Door != nil {

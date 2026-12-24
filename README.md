@@ -16,7 +16,26 @@ skein runs a fleet's Claude Code agents from one file. You list the agents in `s
 skein starts the ones that are missing, tells each session who it is and who it reports to,
 holds starts to what the machine can take, and stops an agent only once its work is pushed.
 
-<p align="center"><img width="760" alt="skein agent: the reporting tree from the person at the top, the hub working, the shop's lead idle, a builder not started, and a session skein did not start" src="docs/images/status.svg" /></p>
+<p align="center">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-fleets-dark.svg" />
+        <img width="760" alt="skein's app on its Fleets screen: three agents that need a person first, then four fleets with how many of their agents run" src="docs/images/app-fleets-light.svg" />
+    </picture>
+</p>
+
+`skein` opens the app: what needs you in every fleet, then the fleets. A fleet's own screen
+lists who runs, those that wait for you first.
+
+<p align="center">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-overview-dark.svg" />
+        <img width="760" alt="A fleet's overview in the app: five agents run, the hub asks a question and a builder waits at a permission prompt" src="docs/images/app-overview-light.svg" />
+    </picture>
+</p>
+
+`skein agent` prints the same fleet as a tree, each agent under its lead:
+
+<p align="center"><img width="760" alt="skein agent: the reporting tree from the person at the top, the hub and a builder working, a builder waiting at a permission prompt, each other agent with the context it has used, and a session skein did not start" src="docs/images/status.svg" /></p>
 
 ## Installation
 
@@ -138,7 +157,7 @@ or a registered fleet can't be read.
   conversation for its next start.
 - Runs one Engine per user, `skein-engine`, as a login service (launchd `dev.skein.engine` on
   macOS, a systemd user unit on Linux). It runs each fleet's rounds in a loop of its own and
-  keeps each fleet's record in a DuckDB database, with a hash-chained ledger `skein fleet history --check` checks.
+  keeps each fleet's record in a DuckDB database, with a hash-chained history `skein fleet history --check` checks.
   It starts at your login, not at boot; a fleet's loop applies its plan one round at a time.
 - Gates an agent's pushes: a fleet's phase can hold them, and a commit that skips its hooks
   is refused. A gate that can't run refuses.

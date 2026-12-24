@@ -73,9 +73,9 @@ func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltes
 		t.Errorf("an unanswered close: exit %d, want 4 with the line to type\n%s", code, out)
 	}
 	out, code = stop(agentStopDoor(asked, func() (spec.EngineApplied, bool) {
-		return spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "builder is left running: 1 changed path not committed (R3)", Outcome: spec.EngineActionRefused, Reason: "left running: 1 changed path not committed (R3)"}}}, true
+		return spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "builder is left running: 1 file is changed (R3)", Outcome: spec.EngineActionRefused, Reason: "left running: 1 file is changed (R3)"}}}, true
 	}))
-	if code != 5 || !strings.Contains(out, "builder   not stopped: 1 changed path not committed. Nothing was touched.\n") {
+	if code != 5 || !strings.Contains(out, "builder   not stopped: 1 file is changed. Nothing was touched.\n") {
 		t.Errorf("an R3 refusal: exit %d\n%s", code, out)
 	}
 	out, code = stop(&fakeDoor{})

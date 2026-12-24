@@ -20,8 +20,8 @@ import (
 func TestGoldenStopRefused(t *testing.T) { //nolint:paralleltest // serial: it captures stdout
 	var out strings.Builder
 	for _, o := range []stopOutcome{
-		{Unsaved: true, Why: "1 changed path and 2 commits not pushed on main"},
-		{Unsaved: true, Why: "2 changed paths not committed\n1 file the hook names\n"},
+		{Unsaved: true, Why: "2 commits aren't pushed, and 1 file is changed"},
+		{Unsaved: true, Why: "2 files are changed\n1 file the hook names\n"},
 		{Unsaved: true, Unchecked: true, Why: "the worktree's changes could not be read"},
 	} {
 		why, code, said := causeOf(t, func() int { return endUnsaved("core-builder", o) })
@@ -41,7 +41,7 @@ func TestGoldenStopRefused(t *testing.T) { //nolint:paralleltest // serial: it c
 func TestTheLinesAnAgentIsGivenActForIt(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "hub")
 	out, _ := capture(t, func() int {
-		return endUnsaved("builder", stopOutcome{Unsaved: true, Why: "1 changed path not committed"})
+		return endUnsaved("builder", stopOutcome{Unsaved: true, Why: "1 file is changed"})
 	})
 	for _, want := range []string{"skein agent pause builder --apply\n", `skein agent send builder "push and stand down" --apply` + "\n"} {
 		if !strings.Contains(out, want) {
@@ -62,7 +62,7 @@ func TestTheLinesAnAgentIsGivenActForIt(t *testing.T) {
 func TestAWorkersRefusalReadsBackAsItWas(t *testing.T) {
 	t.Parallel()
 	for _, o := range []stopOutcome{
-		{Unsaved: true, Why: "1 changed path not committed", Code: ending.Code(ending.Refused)},
+		{Unsaved: true, Why: "1 file is changed", Code: ending.Code(ending.Refused)},
 		{Unsaved: true, Unchecked: true, Why: "the worktree could not be read: no such folder", Code: ending.Code(ending.Refused)},
 	} {
 		if got, ok := refusedFrom(spec.EngineAction{Reason: refusedReason(o)}); !ok || got != o {
@@ -91,10 +91,10 @@ func TestARefusedStopsAgentCanBePaused(t *testing.T) { //nolint:paralleltest // 
 	}
 	tellNextRequest("acme", "builder")
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder   not stopped: 1 changed path not committed. Nothing was touched.\n") || p.closes() != 0 {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder   not stopped: 1 file is changed. Nothing was touched.\n") || p.closes() != 0 {
 		t.Fatalf("stop: exit %d closes %d\n%s", code, p.closes(), out)
 	}
-	if n := strings.Count(out, "1 changed path not committed"); n != 1 {
+	if n := strings.Count(out, "1 file is changed"); n != 1 {
 		t.Errorf("what the check answered is said %d times, want once:\n%s", n, out)
 	}
 	noGates(t)

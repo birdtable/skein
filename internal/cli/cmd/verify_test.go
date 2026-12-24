@@ -131,8 +131,8 @@ func TestVerifySaysEachChainWholeOrWhereItBreaks(t *testing.T) { //nolint:parall
 	}{
 		{"whole", engineLedger{lines: whole}, 0, "acme on box: 3 lines, the chain whole, head "},
 		{"changed", engineLedger{lines: changed}, ending.Code(ending.Failed), "acme on box: the chain breaks at line 2, seq 2: its digest does not hold"},
-		{"empty", engineLedger{}, 0, "acme's ledger in skein-engine holds no line"},
-		{"down", engineLedger{err: spec.ErrEngineDown}, ending.Code(ending.NotReady), "skein-engine is not running, so acme's ledger can't be read: skein engine start starts it"},
+		{"empty", engineLedger{}, 0, "acme's history in skein-engine holds no line"},
+		{"down", engineLedger{err: spec.ErrEngineDown}, ending.Code(ending.NotReady), "skein-engine is not running, so acme's history can't be read: skein engine start starts it"},
 	} {
 		EngineLedger = func(string) spec.EngineLedger { return c.e }
 		out, code := capture(t, func() int { return Verify(t.Context(), envDirs(t), VerifyOptions{File: roster}) })

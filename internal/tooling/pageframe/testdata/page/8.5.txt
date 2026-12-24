@@ -1,12 +1,8 @@
 $ skein agent --plain | cat
-fleet acme   6 running  2 need you  10 queued  11 off  1 down
-hub              working   needs you: asks merge drain 51 now? (31 min)
-  web-lead       working
-    web-builder stalled   needs you: 25 min, no event
-  ops-lead       idle
-    ops-designer working
-  api-lead       off
-  api-fixer-2    down      exited 10:02
-
-$ skein | cat
-skein: run a command; skein --help lists them. (exit 0)
+hub	hub	operator	waiting on you	needs you: question
+web-lead	lead	hub	working	context 123,000 of 300,000
+web-builder	builder	web-lead	working	needs you: stalled
+ops-lead	lead	hub	idle	context 36,000 of 300,000
+ops-designer	designer	ops-lead	working	context 189,000 of 300,000
+api-lead	lead	hub	exited	down since 09:40
+api-fixer-2	fixer	hub	stopped unexpectedly	down since 10:02

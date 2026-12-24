@@ -162,7 +162,7 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 	defer done()
 	wip := filepath.Join(agents, "builder-1", "wip.txt")
 	_ = os.WriteFile(wip, []byte("x"), 0o600)
-	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder-1   not stopped: 1 changed path not committed. Nothing was touched.\n") || strings.Contains(calls(t, env), "kill-session") {
+	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder-1   not stopped: 1 file is changed. Nothing was touched.\n") || strings.Contains(calls(t, env), "kill-session") {
 		t.Fatalf("a dirty stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	_ = os.Remove(wip)
@@ -324,7 +324,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	r := run("fleet", "stop", "--dry-run")
 	out := r.Out()
 	if r.Code != 0 || strings.Index(out, "e2e to stand down") > strings.Index(out, "lead to stand down") || !strings.Contains(out, "builder-1 to stand down") ||
-		!strings.Contains(out, "its worktree now: 1 changed path not committed") || !strings.Contains(out, "3 agents to stand down") {
+		!strings.Contains(out, "its worktree now: 1 file is changed") || !strings.Contains(out, "3 agents to stand down") {
 		t.Fatalf("dry, leaves first: exit %d:\n%s", r.Code, out)
 	}
 	if reqs, _ := filepath.Glob(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "*", "standdown")); len(reqs) != 0 {
@@ -335,7 +335,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	defer done()
 	r = run("fleet", "stop", "--apply", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "2 stood down clean, 1 refused, 0 not running") ||
-		!strings.Contains(r.Out(), "builder-1  left running: 1 changed path not committed (R3)") {
+		!strings.Contains(r.Out(), "builder-1  left running: 1 file is changed (R3)") {
 		t.Fatalf("apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := calls(t, env)
@@ -347,7 +347,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	if n := strings.Count(log, `"standdown requested"`); n != 3 || strings.LastIndex(log, `"standdown requested"`) > strings.Index(log, `"closed"`) {
 		t.Errorf("%d requests in the ledger, each before any close:\n%s", n, log)
 	}
-	if n := strings.Count(log, `"closed: stood down clean"`); n != 2 || !strings.Contains(log, `"refused stop: 1 changed path not committed"`) {
+	if n := strings.Count(log, `"closed: stood down clean"`); n != 2 || !strings.Contains(log, `"refused stop: 1 file is changed"`) {
 		t.Errorf("the closes in the ledger:\n%s", log)
 	}
 

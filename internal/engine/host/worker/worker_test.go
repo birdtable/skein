@@ -508,13 +508,14 @@ func TestAWorkerThatRunsIsKeptSinceItStarted(t *testing.T) {
 	stop()
 }
 
-// Each end of a fleet's worker is told, with how it ended, before that
-// fleet's worker runs again: the Commands the ended one took are answered
-// for it before another asks.
+// Each start of a fleet's worker is told before it runs, and each end, with
+// how it ended, before that fleet's worker runs again: the Commands the ended
+// one took are answered for it before another asks.
 //
 // What it costs when this fails: a worker that dies with a Command in hand
 // leaves its caller waiting its whole bound, five minutes, for an answer no
-// worker will send.
+// worker will send, or a person's start is refused as having no loop while
+// the loop begins.
 func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
@@ -523,12 +524,17 @@ func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
 	var mu sync.Mutex
 	var ends []string
 	var endsAtStart []int
+	var began atomic.Int32
 	c := looping(func(context.Context, spec.Fleet) error {
 		mu.Lock()
 		defer mu.Unlock()
 		endsAtStart = append(endsAtStart, len(ends))
+		if n := int(began.Load()); n != len(endsAtStart) {
+			t.Errorf("start %d of acme's worker runs with %d starts told", len(endsAtStart), n)
+		}
 		return errors.New("a fault")
 	}, func() ([]spec.Fleet, error) { return []spec.Fleet{acme}, nil }, s)
+	c.Began = func(spec.Fleet) { began.Add(1) }
 	c.Ended = func(f spec.Fleet, why string) {
 		mu.Lock()
 		defer mu.Unlock()

@@ -1,20 +1,20 @@
  :● skein  v0.5
   Fleets  │  acme  +3
 ╭─ Overview ─────────────────────────────────────────────────────────────────╮
+│ 6 running · 22 off                                                         │
 │                                                                            │
-│   Talk to hub                                Superset, tab hub             │
-│   Start one agent …                                                        │
-│▌› Stop acme                    stands 6 down; none has unsaved work        │
-│                                                                            │
-│ Running                                                                    │
+│ Running 6                                                                  │
 │   hub                working   since just now                              │
-│   web-builder        working   for 2 min                                   │
 │   web-lead           idle      for 5 min                                   │
 │   ops-designer       idle      for 12 min                                  │
 │   e2e                idle      for 40 min                                  │
 │   steward            idle      for 2 h                                     │
+│   web-builder        working   for 2 min                                   │
+│   Not running 22 …   22 off                                                │
 │                                                                            │
-│                                                                            │
+│   Start one agent …                                                        │
+│▌› Stop acme          stands 6 down; none has unsaved work                  │
+│   Settings …         skein.toml · 2 warnings                               │
 │                                                                            │
 ╰────────────────────────────────────────────────────────────────────────────╯
   esc  fleets   ←→  fleet   ↵  stop   /  find   q  quit    $ skein fleet stop

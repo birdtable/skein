@@ -306,7 +306,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	defer endWorkers()
 	fl.tellsKept(d.Kept)
 	ended := make(chan error, 1)
-	loops := runWorkers(wctx, c, fl, d.Ended) // here, before the door and the jobs below read what it sets in fl
+	loops := runWorkers(wctx, c, fl, d) // here, before the door and the jobs below read what it sets in fl
 	left.beside("the fleets' loops", func() { ended <- <-loops })
 	left.beside("the scheduled backup", func() { fl.scheduled(wctx, c, now) })
 	left.beside("the sweep of old rows", func() { fl.sweeping(wctx, c, now) })                // sweep.go
@@ -401,17 +401,24 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 	return nil
 }
 
+// loopsTold is told each start and each end of a fleet's worker, as the door is.
+type loopsTold interface {
+	Began(fleet string)
+	Ended(fleet, why string)
+}
+
 // runWorkers runs c's worker over fl's fleets until ctx ends, following
-// the list as it changes where c has one, and tells answer each worker's
-// end by its fleet (Door.Ended); the channel gets its end, nil
+// the list as it changes where c has one, and tells d each worker's start and
+// end by its fleet; the channel gets its end, nil
 // at once where c runs no worker.
-func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, why string)) <-chan error {
+func runWorkers(ctx context.Context, c Config, fl *Fleets, d loopsTold) <-chan error {
 	w := c.Workers
 	if w.Keeping == nil {
 		w.Keeping = &spec.KeepingBook{} // a hand-over reads which worker is held (own)
 	}
 	fl.keeping = w.Keeping
-	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
+	w.Began = func(f spec.Fleet) { d.Began(f.Name) }
+	w.Ended = func(f spec.Fleet, why string) { d.Ended(f.Name, why) }
 	w.Ending = fl.leavesEnding
 	w.Fleets, w.Moved, w.RestedAt = fl.Workers, fl.listed, fl.restedAt
 	if list := listOf(c, fl); list != nil {

@@ -20,22 +20,9 @@ import (
 // wordsFile holds the list, so it is the one file that may spell the words.
 const wordsFile = "internal/kernel/names/words.go"
 
-// refusedWord matches one of names.Words that people no longer read: in any
-// case, plural or not, and across a wrapped line.
-func refusedWord() *regexp.Regexp {
-	var alts []string
-	for _, w := range names.Words() {
-		if w.Status == names.Keep {
-			continue
-		}
-		parts := strings.Fields(w.Text)
-		for i, p := range parts {
-			parts[i] = regexp.QuoteMeta(p)
-		}
-		alts = append(alts, strings.Join(parts, `[\s-]+`))
-	}
-	return regexp.MustCompile(`(?i)\b(?:` + strings.Join(alts, "|") + `)s?\b`)
-}
+// refusedWord matches one of names.Words that people no longer read. The words
+// the help alone may not say are the command tree's test's.
+func refusedWord() *regexp.Regexp { return names.Said(names.Internal, names.Retired) }
 
 // readWhole is a file a person reads as it is, a figure among them. The changelog, the register
 // and the run logs are history, and keep the words of their day.

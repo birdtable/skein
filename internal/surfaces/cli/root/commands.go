@@ -318,7 +318,7 @@ func upCmd() *cobra.Command {
 		SuggestFor: []string{"apply"}, // the scaffold's name for it
 		Short:      "Start every agent; crashes restart until you stop it",
 		Long: names.Expand(`Starts what is declared and not running, and starts again what crashed. An
-agent idle at least its idle_timeout is asked to stand down and held off,
+agent idle at least its idle_timeout is asked to stand down and left off,
 and closed once it has settled clean and pushed (R3): never one imported,
 or with idle_timeout never or unset, and never one whose last stand-down was
 refused over unsaved work until it works again. While a start waits for room
@@ -353,13 +353,13 @@ It says whether the Engine starts at login, which it never changes: that is
 off until {engine} enable turns it on, and while it is off the Engine stops by
 itself when nothing needs it.
 
-{up} releases the hold of every agent {stop} or {down} held down, and
-starts it. It starts the agents {engine} stop --pause-first paused too; one
+{up} starts every agent {stop} or {down} marked stopped, and clears
+the mark. It starts the agents {engine} stop --pause-first paused too; one
 paused for any other reason stays paused.
 
 In an agent's session it acts on that agent and the agents under it alone, the
-holds it releases among them, and says so. Where the Engine did not look after
-the fleet yet, the agents outside that tree who are down are left off, as
+marks it clears among them, and says so. Where the Engine did not look after
+the fleet yet, the agents outside that tree that don't run are left off, as
 {start} NAME leaves them. A top agent's acts on every one.
 
   skein {up} --dry-run
@@ -471,7 +471,7 @@ func startCmd() *cobra.Command {
 		Long: names.Expand(`Starts the agent the roster declares under that name, through the fleet's
 launcher, with Remote Control on unless the roster says otherwise. The Engine
 looks after the fleet from then on. In a fleet it did not look after yet, the
-other agents that are down stay off until skein {up} starts them.
+other agents that don't run stay off until skein {up} starts them.
 
   skein {start} builder
   skein {start} reviewer
@@ -544,10 +544,10 @@ NAME does, the agents that report to a lead before the lead. It ends on one
 summary: who stood down clean, who was refused and what each left unsaved, who
 was not running. Exit 5 when any was refused. {down} stands the whole fleet down.
 
-Before it asks, it holds each agent it names down (a row of the
-fleet's database): the plan leaves a held agent, so no round of the Engine's
-starts it again. The next {up} releases every hold, and
-{start} NAME releases its one.
+Before it asks, it marks each agent it names stopped (a row of the
+fleet's database): the plan leaves a marked agent, so no round of the Engine's
+starts it again. The next {up} clears every mark, and
+{start} NAME clears its one.
 
   skein {stop} builder --dry-run
   skein {stop} builder
@@ -581,7 +581,7 @@ its prompt is closed through its launcher with no stand-down: no NOW line, no
 commit, no push, so none of the repo's gates run. Its worktree is left exactly
 as it is, and its conversation is kept. Its place under the cap and its memory are free.
 
-A paused agent stays down: {up} leaves it. {start} NAME resumes
+A paused agent stays paused: {up} leaves it. {start} NAME resumes
 its conversation, and so does a note sent to it ({send}). A session that is
 working, mid tool call, waiting on a person, or whose state could not be read
 is refused, exit 5, and left running. {stop} is still the way to put away an
@@ -690,7 +690,7 @@ every fleet, and the commands that need a slot. skein {job} <name> -- <command>
 waits for a slot, in turn, runs the command holding it, and exits with its
 status. While the disk is below [disk] available it waits first, saying
 "disk below floor", the Engine's next round prunes the agents' folders for it,
-and a watch tells the agent's lead once. The turn is the machine's, the same from every fleet: the job's
+and the agent's lead is told once. The turn is the machine's, the same from every fleet: the job's
 first (first = ["e2e"] unless it names its own) from any fleet, then
 whoever asked first across every fleet; skein {job} prints each job's
 rule and why each waiter is where it is. A crash frees the slot. With no
@@ -925,7 +925,7 @@ each with its id, marks the ones you may take back, and says what delivering
 them would do. Without, every note held for the agent is delivered, oldest first: an agent that
 runs has its hook nudged, and one that does not is started, or resumed where it
 has a conversation, with them as its first prompt, inside the checks on a start,
-and queued when there is no room. A stop holds an agent down: the notes wait
+and queued when there is no room. An agent a stop closed is not woken: the notes wait
 until {start} or {up}. --withdraw takes a held note back and wakes nobody:
 your own, or one an agent sent to an agent under you. --withdraw all takes
 every one you may. A note a person sent is a person's to take back.
