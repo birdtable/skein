@@ -363,10 +363,14 @@ func WaitingFor(d paths.Dirs, project, agent string) (Waiting, error) {
 const NoteMark = "skein note"
 
 // Wake is what the FileChanged hook prints on stderr for notes: one line
-// each, so Claude reads them as one system reminder.
+// each, so Claude reads them as one system reminder. A note that an agent
+// is near its context limit goes first, since its reader has minutes; the rest
+// keep their order, and notes itself is left as it is.
 func Wake(notes []Note) string {
+	ordered := slices.Clone(notes)
+	slices.SortStableFunc(ordered, func(x, y Note) int { return urgency(x) - urgency(y) })
 	var b strings.Builder
-	for _, n := range notes {
+	for _, n := range ordered {
 		tag := ""
 		if n.Redelivered {
 			tag = ", redelivered"
@@ -374,6 +378,16 @@ func Wake(notes []Note) string {
 		fmt.Fprintf(&b, NoteMark+" (%s, %s%s): %s\n", n.From, n.At.UTC().Format("15:04Z"), tag, n.Text)
 	}
 	return b.String()
+}
+
+// urgency is n's place in a delivery, the lower the earlier: 0 for skein's own
+// note that its sender, the agent it is about, is near its context limit. A
+// note a person or an agent sent is never that, whatever it says.
+func urgency(n Note) int {
+	if !n.FromSender() && strings.HasPrefix(n.Text, n.From+" "+spec.ContextNearWords) {
+		return 0
+	}
+	return 1
 }
 
 // HeldFrom is the notes still held for agent that from sent, oldest first:

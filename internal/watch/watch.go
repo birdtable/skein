@@ -49,7 +49,7 @@ const (
 	// ContextNear is an agent whose context stands past its context_warn
 	// share: it and its lead are told once each climb, so it writes its
 	// queue state down before compaction rather than after.
-	ContextNear = "near its context limit"
+	ContextNear = spec.ContextNearWords
 	// RestartBound is an agent the restart bound holds: it went down by
 	// itself after each of its last starts, and no round starts it again
 	// until skein start does. Its lead is told once a hold.
