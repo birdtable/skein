@@ -5,6 +5,7 @@
 # row the list at the merge base with main does not cover is red, so the list only falls: a new word
 # in the table brings its rows, and a file that moves takes its own. Nothing here is a permission;
 # A count of 0 is a place a person found and the check can't see: it allows nothing, and goes with it.
+# "asked of platform" is a call one of birdtable's libraries was asked for, "answered" one that has it.
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
 Taskfile.yml build-exe 1 - skein-gtaselect takes {{exeExt}}, which leaves one; skein-engine stays, built for a release's system and never for Windows
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
@@ -17,15 +18,15 @@ internal/adapters/launcher/orca/startfile.go end-exe 1 - stays: the script skein
 internal/adapters/launcher/orca/startfile.go path-bin 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go path-dev 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go prog-cmd 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
-internal/adapters/launcher/orca/tabs.go name-wsl 1 - go-shell gives this machine's System and Dialect, and what runs a line in it
+internal/adapters/launcher/orca/tabs.go name-wsl 1 - answered, not released: go-shell's ErrOtherSystem says that a program runs another system's shell
 internal/adapters/launcher/superset/status.go path-bin 3 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a person about one system, or another program's own script
-internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - go-proc says whether a child's umask can be narrowed here
-internal/adapters/machine/screen.go prog-ioreg 1 - go-proc says whether a person is at the screen
+internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - asked of platform 24 Dec: go-proc to start a child with a narrower umask and say whether it was kept
+internal/adapters/machine/screen.go prog-ioreg 1 - asked of platform 23 Dec: go-proc to say whether a person is at the screen
 internal/adapters/runtime/claude/floor.go code-drive 1 - stays: Claude Code's documented managed settings folders
-internal/adapters/runtime/claude/floor.go name-darwin 1 - stays: Claude Code's documented managed settings folders, one for each system
-internal/adapters/runtime/claude/floor.go name-linux 1 - stays: Claude Code's documented managed settings folders, one for each system
-internal/adapters/runtime/claude/floor.go name-windows 1 - stays: Claude Code's documented managed settings folders, one for each system
+internal/adapters/runtime/claude/floor.go name-darwin 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
+internal/adapters/runtime/claude/floor.go name-linux 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
+internal/adapters/runtime/claude/floor.go name-windows 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
 internal/adapters/runtime/claude/floor.go path-etc 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-library 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/trustwrite.go code-mode 1 - stays: asks whether it is a link
@@ -41,30 +42,30 @@ internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one sy
 internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer handed in is given
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
-internal/cli/cmd/doctor_floor.go name-darwin 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/doctor_floor.go name-linux 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/cli/cmd/doctor_floor.go value-answer 1 - go-files' appdirs picks this system's path out of one given for each, and the runtime's adapter gives them
-internal/cli/cmd/launchd.go value-ManagerSystemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/cli/cmd/doctor_floor.go name-darwin 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
+internal/cli/cmd/doctor_floor.go name-linux 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
+internal/cli/cmd/doctor_floor.go value-answer 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
+internal/cli/cmd/launchd.go value-ManagerSystemd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
-internal/domain/gate/dir/dir.go value-SystemWindows 1 - go-shell says how a .. behind a link is read in its System
-internal/domain/gate/dir/dir.go value-answer 2 - go-shell says how a .. behind a link is read in its System
-internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - go-files' appdirs gives the names of the variables that move a folder here
+internal/domain/gate/dir/dir.go value-SystemWindows 1 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to
+internal/domain/gate/dir/dir.go value-answer 2 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to
+internal/domain/roster/machine_jobenv.go env-TMPDIR 1 - answered: go-proc's TempEnv, by which skein job sets the run's folder; the check on the table's names takes them from there
 internal/jobs/shell.go env-SHELL 2 - asked of platform 24 Dec: go-shell to give the caller's login shell
 internal/kernel/retired/deny.go end-exe 1 - asked of platform: a Windows program's name read on every system, as a guard under WSL needs, without the system's name; the gate and listed.go take it from here
-internal/kernel/spec/service.go name-launchd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
-internal/kernel/spec/service.go name-systemd 1 - go-proc's service says what the login service does, and skein's service adapter hands that on, not which one it is
+internal/kernel/spec/service.go name-launchd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
+internal/kernel/spec/service.go name-systemd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script
-internal/surfaces/cli/root/root.go import-signal 1 - proc.StopContext takes its place, or go-console leaves an interrupt alone
-internal/tooling/acceptance/enginetest/enginetest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/acceptance/journey/journey.go env-HOME 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/acceptance/journey/journey.go env-XDG 4 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-APPDATA 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-HOME 6 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go env-XDG 14 - go-testkit gives a child an environment with a short runtime folder of the test's own
-internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' names, which go-proc's service would give
-internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' names, which go-proc's service would give
-internal/tooling/clitest/clitest.go value-HomeVar 1 - go-testkit gives a child an environment with a short runtime folder of the test's own
+internal/surfaces/cli/root/root.go import-signal 1 - answered: go-console v0.26.1's WithoutSignals leaves an interrupt to the caller; waits for the pin
+internal/tooling/acceptance/enginetest/enginetest.go env-XDG 14 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/acceptance/journey/journey.go env-HOME 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/acceptance/journey/journey.go env-XDG 4 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/clitest/clitest.go env-APPDATA 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/clitest/clitest.go env-HOME 6 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/clitest/clitest.go env-LOCALAPPDATA 3 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/clitest/clitest.go env-XDG 14 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
+internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
+internal/tooling/clitest/clitest.go value-HomeVar 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
 internal/tooling/gate/osreach.go path-dev 2 - stays: git's own words in a diff
 internal/tooling/isolate/home.go env-HOME 1 - stays: the one place a test's home is set, for every system
