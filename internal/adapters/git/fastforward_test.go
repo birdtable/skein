@@ -51,7 +51,7 @@ func behind(t *testing.T) (clone, head string) {
 // holds, or holds the project's round while it waits for one.
 func TestAFastForwardLeavesAnotherGitsLockAndNeverRemovesIt(t *testing.T) {
 	argv, err := FastForwardArgv("/r/fleet", "main")
-	if err != nil || strings.Join(argv, " ") != "git -C /r/fleet merge --ff-only --quiet refs/remotes/origin/main" {
+	if err != nil || strings.Join(argv, " ") != "git -C /r/fleet merge --ff-only --no-overwrite-ignore --quiet refs/remotes/origin/main" {
 		t.Errorf("the command line: %q %v", argv, err)
 	}
 	for _, bad := range []string{"", "-x", "--upload-pack=x", "a..b"} {
@@ -91,5 +91,34 @@ func TestAFastForwardLeavesAnotherGitsLockAndNeverRemovesIt(t *testing.T) {
 	}
 	if n := gitIn(t, clone, "rev-list", "--count", "--merges", "HEAD"); n != "0" {
 		t.Errorf("%s merge commits made, want none", n)
+	}
+}
+
+// A fast-forward is refused where the new commits write over a file the clone
+// ignores, names it, and leaves it and the checkout as they are.
+func TestAFastForwardOverwritesNoIgnoredFile(t *testing.T) {
+	t.Parallel()
+	clone, head := behind(t)
+	seed := filepath.Join(filepath.Dir(clone), "seed")
+	_ = os.WriteFile(filepath.Join(seed, "notes.local"), []byte("origin's\n"), 0o600)
+	gitIn(t, seed, "add", ".")
+	gitIn(t, seed, "commit", "-q", "-m", "notes are tracked")
+	gitIn(t, seed, "push", "-q", "origin", "main")
+	gitIn(t, clone, "fetch", "-q", "origin")
+	_ = os.WriteFile(filepath.Join(clone, ".git", "info", "exclude"), []byte("notes.local\n"), 0o600)
+	mine := filepath.Join(clone, "notes.local")
+	if err := os.WriteFile(mine, []byte("mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := (Writer{}).FastForward(context.Background(), clone, "main", filepath.Join(clone, ".git", "index.lock"))
+	if err == nil || !strings.Contains(err.Error(), "notes.local") {
+		t.Errorf("a fast-forward over an ignored file: %v", err)
+	}
+	if b, _ := os.ReadFile(mine); string(b) != "mine\n" {
+		t.Errorf("the ignored file: %q", b)
+	}
+	if now := gitIn(t, clone, "rev-parse", "HEAD"); now != head {
+		t.Errorf("the clone moved: %s, was %s", now, head)
 	}
 }

@@ -45,7 +45,7 @@ const newFleetCommit = `r.run(ctx, index, "commit", "--quiet", "-m", c.Message)`
 // ffOnly is the one form a merge may take there, argument for argument:
 // FastForwardArgv's (#663's review: "merge", "--ff-only", "--no-ff" passed
 // a check that read the first two only).
-const ffOnly = `"merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch)`
+const ffOnly = `"merge", "--ff-only", "--no-overwrite-ignore", "--quiet", "refs/remotes/origin/"+branch)`
 
 // writesBeyondAdd is each string literal in src that names a git write
 // other than clone, worktree add, merge --ff-only and worktree remove, and
@@ -85,7 +85,7 @@ func writesBeyondAdd(src string) []string {
 // fast-forward its roster's clone and take away a clean worktree, and
 // nothing else (R3, R8).
 func TestTheGitAdapterRunsOnlyCloneAndWorktreeAdd(t *testing.T) {
-	ff := `append(x, "merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch)`
+	ff := `append(x, "merge", "--ff-only", "--no-overwrite-ignore", "--quiet", "refs/remotes/origin/"+branch)`
 	if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add", "-b"}; ` + ff + `; _ = []string{"worktree", "remove", "--"}`); len(got) != 0 {
 		t.Fatalf("a worktree remove is read as %v", got)
 	}
