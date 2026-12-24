@@ -85,8 +85,20 @@ func (s *startLines) engine(ctx context.Context) {
 	s.row("Engine", con.Good("✓")+" up · "+strings.ToLower(login[:1])+login[1:])
 }
 
+// whyNotStarted is why a start did not go, from a failed line's reason: the
+// start's own failure, or a step's that it needed, which nothing else says.
+// False is a step beside the start, as arming hooks or telling its lead: the
+// start went on, and the run log and doctor have the failure.
+func whyNotStarted(reason string) (string, bool) {
+	step, why, _ := strings.Cut(reason, ": ")
+	if startFailed(reason) {
+		return why, true
+	}
+	return reason, slices.Contains([]string{plan.Clone, plan.Worktree, plan.Include}, step)
+}
+
 // landed says x where it is an agent's start that took or failed, and is
-// whether it did. A queued one waits for the end.
+// whether nothing more is to be said of it. A queued one waits for the end.
 func (s *startLines) landed(x spec.EngineAction) bool {
 	verb, _, _ := strings.Cut(x.Action, " ")
 	switch {
@@ -96,8 +108,12 @@ func (s *startLines) landed(x spec.EngineAction) bool {
 		s.held = append(s.held, x.Agent)
 		return true
 	case x.Outcome == spec.EngineActionFailed:
+		why, fell := whyNotStarted(x.Reason)
+		if !fell {
+			return true
+		}
 		s.fell = append(s.fell, x.Agent)
-		s.row(x.Agent, con.Bad("✗")+" didn't start: "+strings.TrimSuffix(x.Reason, ".")+".")
+		s.row(x.Agent, con.Bad("✗")+" didn't start: "+strings.TrimSuffix(why, ".")+".")
 		s.row("", "  Trying again is safe.") // as its reason line says it: retry: safe
 		return true
 	case x.Outcome != spec.EngineActionDone:

@@ -16,6 +16,7 @@ import (
 type armHost struct {
 	FolderHost
 	armed map[string]bool
+	gone  map[string]bool // the repos whose clone is not there
 	reads map[string]int
 }
 
@@ -25,6 +26,9 @@ func (h armHost) ArmStep(_ context.Context, repo, main, hooks string) (*workspac
 	h.reads[repo]++
 	if h.armed[repo] {
 		return nil, ""
+	}
+	if h.gone[repo] {
+		return &workspace.Arm{Repo: repo, Main: main, Setting: hooks}, "" // as lifecycle.ArmOf: decided once it is cloned
 	}
 	return &workspace.Arm{Repo: repo, Main: main, Setting: hooks, Folder: "hooks", From: "refs/remotes/origin/main"}, ""
 }
@@ -103,5 +107,33 @@ func TestACommandsPlanReadsOnlyTheClonesItStartsIn(t *testing.T) {
 	}
 	if h.reads["acme/hq"] != 0 || h.reads["acme/shop"] != 0 || h.reads["acme/new"] != 1 {
 		t.Errorf("a command's plan read the clones %v, want acme/new's alone", h.reads)
+	}
+}
+
+// A main clone that is not there is armed only where the plan clones it: an
+// agent whose own folder is there starts with no clone made, and there is
+// nothing to arm.
+//
+// What it costs when this fails: each start of such an agent fails a step on a
+// folder that is not there, and a person reads that the agent didn't start.
+func TestACloneNeverMadeIsNotArmed(t *testing.T) {
+	t.Parallel()
+	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
+		"[agents]\nbuilder-1 = { kind = \"builder\", repo = \"acme/shop\" }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Crew{Dirs: paths.Dirs{Home: "/box"}, Roster: f, Host: armHost{gone: map[string]bool{"acme/shop": true}, reads: map[string]int{}}, Words: armWords{}}
+	main, err := f.CloneDir(c.Dirs, "acme/shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := plan.Action{Do: plan.Start, Agent: "builder-1"}
+	if out := c.arms(t.Context(), []plan.Action{start}, &plan.Plan{}); len(out) != 1 || out[0].Do != plan.Start {
+		t.Errorf("with no clone made or planned the plan is %+v", out)
+	}
+	cloned := plan.Action{Do: plan.Clone, Agent: "builder-1", Clone: &workspace.Clone{Repo: "acme/shop", Dir: main}}
+	if out := c.arms(t.Context(), []plan.Action{cloned, start}, &plan.Plan{}); len(out) != 3 || out[1].Do != plan.Arm {
+		t.Errorf("with the clone planned the plan is %+v, want it armed after", out)
 	}
 }

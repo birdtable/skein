@@ -131,7 +131,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		typedFrame(t, "8.2", "skein fleet start", func() int {
 			count("")
 			return startPlays(t, played{13, true}, ending.Code(ending.Failed), applyFailed(1, 0, 0, []string{"hub"}), nil,
-				did("queued", "e2e", spec.EngineActionRefused, "hub is not up"), did("failed", "hub", spec.EngineActionFailed, "skein waited 30 s for the Engine"), done("started", "steward"))
+				did("queued", "e2e", spec.EngineActionRefused, "hub is not up"), did("failed", "hub", spec.EngineActionFailed, "start: skein waited 30 s for the Engine"), done("started", "steward"))
 		})
 	})
 
