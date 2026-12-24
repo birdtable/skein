@@ -1,0 +1,8 @@
+$ skein agent --plain | cat
+hub	hub	operator	waiting on you	needs you: question
+web-lead	lead	hub	working	context 123,000 of 300,000
+web-builder	builder	web-lead	working	needs you: stalled
+ops-lead	lead	hub	idle	context 36,000 of 300,000
+ops-designer	designer	ops-lead	working	context 189,000 of 300,000
+api-lead	lead	hub	exited	down since 09:40
+api-fixer-2	fixer	hub	stopped unexpectedly	down since 10:02

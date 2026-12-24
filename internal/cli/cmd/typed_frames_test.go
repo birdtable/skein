@@ -173,3 +173,35 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		})
 	})
 }
+
+// The page's 8.5, the agents as a script reads them. The page draws a count
+// line over rows in columns; what is printed stays one line an agent, a tab
+// between its cells, because scripts read this output, so the page's file says
+// that. The page's second half, bare skein in a pipe, is left out of the file:
+// it prints its help, which frame 8.0 holds.
+//
+// What it costs when this fails: a script that cuts the lines at their tabs
+// reads the wrong cell, and nothing told its author.
+func TestThePlainAgentsAreThePages(t *testing.T) { //nolint:paralleltest // serial: captured output, and it swaps the clock
+	now := time.Date(2026, 12, 10, 12, 30, 0, 0, time.Local)
+	swap(t, &fleetNow, func() time.Time { return now })
+	used := func(tokens int) *int { return &tokens }
+	r := StatusReport{Project: "acme", Agents: []AgentStatus{
+		{Name: "hub", Role: "hub", ReportsTo: "operator", State: string(contract.WaitingOnYou), Needs: string(contract.NeedQuestion)},
+		{Name: "web-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Working), Context: used(123_000), agentRun: agentRun{ContextLimit: 300_000}},
+		{Name: "web-builder", Role: "builder", ReportsTo: "web-lead", State: string(contract.Working), Needs: string(contract.NeedStalled)},
+		{Name: "ops-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Idle), Context: used(36_000), agentRun: agentRun{ContextLimit: 300_000}},
+		{Name: "ops-designer", Role: "designer", ReportsTo: "ops-lead", State: string(contract.Working), Context: used(189_000), agentRun: agentRun{ContextLimit: 300_000}},
+		{
+			Name: "api-lead", Role: "lead", ReportsTo: "hub", State: string(contract.Exited),
+			Engine: &EngineAgent{State: spec.AgentStopped, Since: time.Date(2026, 12, 10, 9, 40, 0, 0, time.Local)},
+		},
+		{
+			Name: "api-fixer-2", Role: "fixer", ReportsTo: "hub", State: string(contract.StoppedUnexpectedly),
+			Engine: &EngineAgent{State: spec.AgentStopped, Since: time.Date(2026, 12, 10, 10, 2, 0, 0, time.Local)},
+		},
+	}}
+	typedFrame(t, "8.5", "skein agent --plain | cat", func() int {
+		return sayStatus(envDirs(t), r, StatusOptions{Tree: true, Plain: true}, nil, true)
+	})
+}

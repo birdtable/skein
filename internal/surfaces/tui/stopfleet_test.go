@@ -69,9 +69,8 @@ func TestStoppingAFleetIsThePages(t *testing.T) {
 	pageDraws(m)
 	m.act = slices.IndexFunc(m.overPicks(), func(p overPick) bool { return p.act.stops })
 	frame := pageDraws(m)
-	uitest.Golden(t, "stop-row-80", frame) // the page's 6.1, whose list 3.2 replaced
-	pageframe.Same(t, "6.1", frame, "brand", "tabs", "title", "keys", "command")
-	has(t, inLine(frame), "› Stop acme stands 6 down; none has unsaved work")
+	uitest.Golden(t, "frame-6.1-80", frame)
+	pageframe.Same(t, "6.1", frame) // the page's copy has 3.2's list, the later: the overview has one layout, as the hub ruled
 	cmd := pressed(m)
 	if cmd == nil {
 		t.Fatal("↵ does not stop the fleet")
