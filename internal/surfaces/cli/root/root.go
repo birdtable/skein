@@ -607,10 +607,16 @@ func answerFirst(c *cobra.Command, d paths.Dirs) {
 	countRows += cmd.AnswerFirst(c.Context(), d, firstLineOf(c, rosterAsk), rosterFile)
 }
 
-// firstLineOf is ask with what c's first line needs: the agent a start names,
-// and that a fleet start, which is no preview, counts its fleet itself.
+// firstLineOf is ask with what c's first line needs: the agent c names, and the
+// one a start does, and that a fleet start, which is no preview, counts its
+// fleet itself. A stop and an attach take the name of a running instance too,
+// and a send several names, which only the command itself can judge.
 func firstLineOf(c *cobra.Command, ask cmd.RosterAsk) cmd.RosterAsk {
-	switch pathOf(c) {
+	path := pathOf(c)
+	if _, ok := namesAgent()[path]; ok && path != names.Stop && path != names.Open && path != names.Send {
+		ask.Names = c.Flags().Arg(0)
+	}
+	switch path {
 	case names.Start:
 		ask.Starts = c.Flags().Arg(0)
 	case names.Up:

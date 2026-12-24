@@ -18,6 +18,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -32,17 +33,18 @@ const countWithin = time.Second
 // takes it.
 const rosterHere = "skein.toml"
 
-// The Engine's state as the count line says it.
+// The Engine's state as the count line says it, as the app's bar and its page do.
 const (
-	saysDown     = "Engine down"
-	saysOther    = "Engine: another version"
-	saysUnread   = "Engine unread"
-	countsUnread = "counts unread"
+	saysNever  = "Engine not started"
+	saysDown   = "Engine down"
+	saysOther  = "Engine: another version"
+	saysUnread = "Engine unread"
 )
 
 // AnswerFirst prints the count line of the fleet whose roster is file, as ask
 // picked it, and under it what picked the fleet where this folder did not. A
-// roster that does not load has none: the command says what is wrong with it.
+// fleet whose files do not load has none, nor has a command that names an agent
+// the fleet does not have: the command says what is wrong.
 // A command whose own first line counts the fleet (ask.Counts) has the line
 // under it alone. It gives how many rows of the terminal that took, which skein agent's tree
 // leaves free (StatusOptions.Above).
@@ -54,6 +56,9 @@ func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) 
 	if err != nil {
 		return 0
 	}
+	if misread(d, file, ask.Names) {
+		return 0
+	}
 	count, picked := "", pickedLine(d, ask, file, f.Project)
 	if !ask.Counts {
 		count = countLine(ctx, d, f.Project, full{ask.Starts, f.Cap})
@@ -61,8 +66,8 @@ func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) 
 		return 0
 	}
 	say := func() {
-		if count != "" {
-			con.Log("%s", con.Bold(f.Project)+"   "+count)
+		if !ask.Counts {
+			con.Log("%s", strings.TrimSuffix(con.Bold(f.Project)+"   "+count, "   "))
 		}
 		if picked != "" {
 			con.Log("%s", con.Note(picked))
@@ -74,31 +79,45 @@ func AnswerFirst(ctx context.Context, d paths.Dirs, ask RosterAsk, file string) 
 	return rows
 }
 
-// countLine is project's agents counted, from the reading the Engine keeps:
-// unread where it holds none young enough (R5). The Engine's state is before
-// them where it is not up, as the app's bar says it.
+// misread is whether the command ends on an error of its line or of the fleet's
+// files: one of them does not load, or name, "" for none, is no agent and no kind.
+func misread(d paths.Dirs, file, name string) bool {
+	t, _, err := treeOr(d, file, rostertree.LoadKept)
+	if err != nil || name == "" {
+		return err != nil
+	}
+	_, err = t.Resolve(name)
+	return errors.Is(err, roster.ErrNoAgent)
+}
+
+// countLine is project's agents counted, from the reading the Engine keeps, or
+// the Engine's state where it is not up, as the app's bar says it: that is why
+// nothing was counted. "" is an Engine that is up and holds no reading young
+// enough: a count is never guessed (R5), so the fleet's name is all there is.
 func countLine(ctx context.Context, d paths.Dirs, project string, at full) string {
 	rr, ok := EngineReadings(d.State).(statusread.FleetReadings)
 	if !ok {
-		return saysUnread + " · " + countsUnread
+		return saysUnread
 	}
 	ctx, cancel := context.WithTimeout(ctx, countWithin)
 	defer cancel()
 	asked := &onceRead{from: rr}
 	k := statusread.KeptOf(ctx, asked, project, fleetNow())
 	switch {
+	case errors.Is(asked.err, spec.ErrEngineNeverRan): // an ErrEngineDown too
+		return saysNever
 	case errors.Is(asked.err, spec.ErrEngineDown):
-		return saysDown + " · " + countsUnread
+		return saysDown
 	case errors.Is(asked.err, spec.ErrDoorMismatch):
-		return saysOther + " · " + countsUnread
+		return saysOther
 	case asked.err != nil:
-		return saysUnread + " · " + countsUnread
+		return saysUnread
 	case k.Live && !k.Older:
-		return countsUnread
+		return ""
 	}
 	var r StatusReport
 	if err := json.Unmarshal(k.Reading.Report, &r); err != nil {
-		return countsUnread
+		return ""
 	}
 	keepCounted(d, project, k.Reading, workingSince(r.Agents))
 	seen := countedOf(d, project, r.Agents, k.World)

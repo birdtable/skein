@@ -44,10 +44,11 @@ func TestTheFirstLineIsTheCommandsOwn(t *testing.T) { //nolint:paralleltest // b
 		argv []string
 		want cmd.RosterAsk
 	}{
-		{names.Argv(names.Start, "hub"), cmd.RosterAsk{Starts: "hub"}},
+		{names.Argv(names.Start, "hub"), cmd.RosterAsk{Names: "hub", Starts: "hub"}},
 		{names.Argv(names.Up), cmd.RosterAsk{Counts: true}},
 		{names.Argv(names.Up, "-n"), cmd.RosterAsk{}},
 		{names.Argv(names.Stop, "hub"), cmd.RosterAsk{}},
+		{names.Argv(names.Show, "hub"), cmd.RosterAsk{Names: "hub"}},
 	} {
 		at, rest, err := newRoot("", "").Find(c.argv)
 		if err != nil {
