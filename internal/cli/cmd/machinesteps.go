@@ -12,10 +12,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
+
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/roster"
@@ -167,7 +167,7 @@ func dropOldUnit(ctx context.Context, project string) {
 		con.Info("%s", con.Attn(label+" is left as it is: what it runs could not be read: "+err.Error()))
 		return
 	}
-	if strings.TrimSuffix(filepath.Base(program), ".exe") != names.Tool {
+	if proc.LocalProgramName(program) != names.Tool {
 		return
 	}
 	con.Change("remove %s  %s's own unit from before the Engine, which does its work now", label, project)

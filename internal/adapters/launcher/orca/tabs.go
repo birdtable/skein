@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/write"
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -229,10 +230,10 @@ func untouched(t terminal, sh spec.Proc) bool {
 	return after > -time.Second && after <= settling // a birth is read to the second on some systems
 }
 
-// bare is a program's name with no folder, .exe or login shell's dash.
+// bare is a program's name in small letters, with no folder, no ending this
+// system gives a program's file and no login shell's dash.
 func bare(name string) string {
-	name = strings.ToLower(name[strings.LastIndexAny(name, `/\`)+1:])
-	return strings.TrimPrefix(strings.TrimSuffix(name, ".exe"), "-")
+	return strings.TrimPrefix(strings.ToLower(proc.LocalProgramName(name)), "-")
 }
 
 // pids is the pid of each terminal's shell, by pane key: list leaves it out.

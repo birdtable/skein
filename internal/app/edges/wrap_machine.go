@@ -4,7 +4,7 @@ package edges
 var machineLink = Link{
 	Adapter:   "machine",
 	Direction: localExecAndFiles,
-	Protocol:  "sysctl and /proc reads; machine.toml",
+	Protocol:  "the system's own counts of memory, load and boot; machine.toml",
 	R9:        "memory: closed for a start when unreadable (R4)",
 }
 

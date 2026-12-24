@@ -63,13 +63,12 @@ var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
 // name it; git alone, which the gate reads itself, is git however the line
 // names it (Program).
 func Named(words []string) []string {
-	const exe = ".exe"
 	if len(words) == 0 {
 		return words
 	}
 	w := words[0]
 	bare := strings.TrimRight(w, ". ")
-	if at := len(bare) - len(exe); at > 0 && strings.EqualFold(bare[at:], exe) {
+	if at := len(bare) - len(retired.ProgramEnd); at > 0 && strings.EqualFold(bare[at:], retired.ProgramEnd) {
 		w = bare[:at]
 	}
 	if Program(w) == gitCmd {

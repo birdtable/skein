@@ -13,6 +13,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/birdtable/skein/internal/kernel/folder"
 )
 
 // PolicyFile is the file an organisation's policy is delivered in.
@@ -34,7 +36,7 @@ type Features struct {
 // not there counts 0; one that cannot be read says so.
 func ReadFeatures(dir string) Features {
 	var f Features
-	es, err := os.ReadDir(filepath.Join(dir, "agents"))
+	es, err := folder.Entries(filepath.Join(dir, "agents"))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
