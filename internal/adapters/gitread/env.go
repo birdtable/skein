@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -37,15 +38,29 @@ func lookup(ctx context.Context, name string) (string, bool) {
 	return e.Lookup(name)
 }
 
-// gitFor is gitOf the home WithEnv's env names, else the one of the environment
-// ctx carries.
+// gitFor is gitOf the home a person's own git takes from WithEnv's env, where
+// that names one, else from the environment ctx carries.
 func gitFor(ctx context.Context) (*gitrun.Git, error) {
 	if env, ok := ctx.Value(envKey{}).(map[string]string); ok && env[appdirs.HomeVar] != "" {
-		return gitOf(env[appdirs.HomeVar])
+		var list []string
+		for k, v := range env {
+			list = append(list, k+"="+v)
+		}
+		return gitOf(homeOf(list))
 	}
 	e, err := environ.From(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return gitOf(e.Home())
+	return gitOf(homeOf(e.List()))
+}
+
+// homeOf is the home git itself takes from environ, "" for one that names none
+// a child can be handed: on Windows HOME comes before the account's folder.
+func homeOf(environ []string) string {
+	home, err := gitenv.HomeOf(environ)
+	if err != nil {
+		return ""
+	}
+	return home
 }

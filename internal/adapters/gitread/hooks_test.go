@@ -160,44 +160,69 @@ func TestAnInterpreterThatIsNotThereAndAHookThatDoesNothingAreFound(t *testing.T
 	}
 }
 
-// On Windows git runs a hook by the last part of its first line's path, with
-// the sh Git for Windows ships, and finds a program and a script a package
-// manager put on the PATH. A .cmd alone is not found: that sh does not run it
-// by the bare name.
+// A hook's interpreter is looked for as git looks for it: git's own is there
+// whatever the PATH holds, and on Windows a path in the first line counts for
+// its last name alone. One git can't be asked about is said to be unread, unless
+// the PATH holds it. A .cmd alone is not found: git's sh does not run it by the
+// bare name.
 //
 // What it costs when this fails: every seat on Windows is told its hooks
-// can't run for want of /bin/sh while git runs them.
-func TestOnWindowsAHookRunsByItsInterpretersName(t *testing.T) {
+// can't run for want of a shell while git runs them.
+func TestAHooksInterpreterIsLookedForAsGitDoes(t *testing.T) {
 	t.Parallel()
 	dir := hookRepo(t)
 	hooks := filepath.Join(dir, ".git", "hooks")
 	write(t, filepath.Join(dir, "lefthook.yml"), "pre-commit:\n  commands: {}\n", 0o644)
 	gitIn(t, dir, "add", "lefthook.yml")
 	write(t, filepath.Join(hooks, "commit-msg"), "#!/nowhere/nosuchsh\nmake check\n", 0o755)
-	write(t, filepath.Join(hooks, "post-commit"), "#!/usr/local/bin/node\nconsole.log(1)\n", 0o755)
+	write(t, filepath.Join(hooks, "post-commit"), "#!/nowhere/node\nconsole.log(1)\n", 0o755)
 	write(t, filepath.Join(hooks, "pre-commit"), lefthookShim(t), 0o755)
-	write(t, filepath.Join(hooks, "pre-push"), "#!/usr/bin/env bash\nmake check\n", 0o755)
 	h, err := ReadHooks(context.Background(), "", dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bare := isolate.TempDir(t)
-	want := "commit-msg:interpreter:/nowhere/nosuchsh,post-commit:interpreter:/usr/local/bin/node,pre-commit:needs-program:lefthook"
-	if got := kinds(h.findings(bare, '\\')); got != want {
-		t.Errorf("nothing on the PATH: %s, want %s", got, want)
+	const absent = "commit-msg:interpreter:/nowhere/nosuchsh"
+	none := absent + ",post-commit:interpreter:/nowhere/node,pre-commit:needs-program:lefthook"
+	for _, path := range []string{isolate.TempDir(t), pathWith(t, "lefthook.cmd")} {
+		if got := kinds(h.Findings(path)); got != none {
+			t.Errorf("nothing on the PATH that runs: %s, want %s", got, none)
+		}
 	}
-	// Elsewhere the same interpreter is looked for by the path its line names.
-	if got := kinds(h.findings(bare, '/')); !strings.Contains(got, "commit-msg:interpreter:/nowhere/nosuchsh") {
-		t.Errorf("with another separator: %s, want the absent interpreter found", got)
+	want := absent
+	if strings.Contains(h.Hooks[1].look.file, "/") { // a system that takes the line's path as written
+		want += ",post-commit:interpreter:/nowhere/node"
 	}
-	cmd := pathWith(t, "lefthook.cmd")
-	if got := kinds(h.findings(cmd, '\\')); !strings.Contains(got, "pre-commit:needs-program:lefthook") {
-		t.Errorf("with lefthook.cmd alone: %s, want lefthook still needed", got)
+	if got := kinds(h.Findings(pathWith(t, proc.LocalFileName("node"), "lefthook"))); got != want {
+		t.Errorf("with node and lefthook: %s, want %s", got, want)
 	}
-	full := pathWith(t, proc.LocalFileName("node"), "lefthook")
-	want = "commit-msg:interpreter:/nowhere/nosuchsh"
-	if got := kinds(h.findings(full, '\\')); got != want {
-		t.Errorf("with node and a script lefthook: %s, want %s", got, want)
+}
+
+// What git answers of an interpreter decides, on every system: brought is
+// there, looked for is on the PATH or not, and unread is said as unread.
+func TestWhatGitSaysOfAnInterpreterDecides(t *testing.T) {
+	t.Parallel()
+	file := proc.LocalFileName("node")
+	with, without := pathWith(t, file), isolate.TempDir(t)
+	for _, c := range []struct {
+		what       string
+		look       look
+		path, want string
+	}{
+		{"git brings it", look{file: file, brought: true}, without, ""},
+		{"it is on the PATH", look{file: file}, with, ""},
+		{"it is nowhere", look{file: file}, without, "pre-push:interpreter:node"},
+		{"git takes no program from the name", look{}, with, "pre-push:interpreter:node"},
+		{"git was not asked, and the PATH has it", look{file: "node", unread: "no answer"}, with, ""},
+		{"git was not asked, and the PATH has none", look{file: "node", unread: "no answer"}, without, "pre-push:unreadable:node"},
+	} {
+		h := Hooks{Hooks: []Hook{{Name: "pre-push", Interpreter: "node", look: c.look}}}
+		fs := h.Findings(c.path)
+		if got := kinds(fs); got != c.want {
+			t.Errorf("%s: %q, want %q", c.what, got, c.want)
+		}
+		if len(fs) == 1 && strings.Contains(fs[0].Detail, "no answer") != (c.look.unread != "") {
+			t.Errorf("%s: the detail is %q", c.what, fs[0].Detail)
+		}
 	}
 }
 

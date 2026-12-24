@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	pathpkg "path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -62,6 +61,8 @@ type Hook struct {
 	// Interpreter is the program the hook's first line names ("sh", "node",
 	// "/bin/bash"), "" where it names none.
 	Interpreter string
+	// look is what git looks for as that interpreter.
+	look look
 	// Manager is the hook manager the hook is a shim of, "" for none.
 	Manager string
 	// NoOp is a hook that does nothing but succeed: it guards nothing.
@@ -71,6 +72,17 @@ type Hook struct {
 	ExitsWithout bool
 	// Unreadable is why the hook's text could not be read, "" for read.
 	Unreadable string
+}
+
+// A look is what git looks for as a hook's interpreter: on Windows a file by
+// its name alone, elsewhere the path the hook's first line names.
+type look struct {
+	file string
+	// brought is that git has the program in a folder of its own, whatever the
+	// PATH holds.
+	brought bool
+	// unread is why git's own folders could not be asked, "" for asked.
+	unread string
 }
 
 // Hooks are the hooks of a repo as an agent working in it would meet them.
@@ -102,11 +114,17 @@ func ReadHooks(ctx context.Context, home, dir string) (Hooks, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return h, err
 	}
+	looks := map[string]look{} // a repo's hooks mostly name one interpreter: git is asked once for each
 	for _, e := range entries {
 		if !slices.Contains(hookNames, e.Name()) {
 			continue
 		}
-		h.Hooks = append(h.Hooks, readHook(filepath.Join(h.Dir, e.Name()), e.Name()))
+		hk := readHook(filepath.Join(h.Dir, e.Name()), e.Name())
+		if _, ok := looks[hk.Interpreter]; !ok && hk.Interpreter != "" {
+			looks[hk.Interpreter] = lookFor(ctx, home, hk.Interpreter)
+		}
+		hk.look = looks[hk.Interpreter]
+		h.Hooks = append(h.Hooks, hk)
 	}
 	for _, m := range managers {
 		tracked, err := read(ctx, ShortTimeout(), dir, append([]string{"ls-files", "--"}, m.config...)...)
@@ -210,6 +228,20 @@ func interpreterOf(text string) string {
 	return f[0]
 }
 
+// lookFor is what git looks for as interpreter, by gitrun's answer. A name git
+// can take no program from is looked for as nothing, which no PATH holds.
+func lookFor(ctx context.Context, home, interpreter string) look {
+	g, err := gitOf(home)
+	l, err := withGit(ctx, g, err, ShortTimeout(), "--exec-path", func(ctx context.Context, g *gitrun.Git) (look, error) {
+		file, brings, err := g.Interpreter(ctx, interpreter)
+		return look{file: file, brought: brings}, err
+	})
+	if err != nil && !errors.Is(err, gitrun.ErrValue) {
+		return look{file: proc.LocalProgramName(interpreter), unread: err.Error()}
+	}
+	return l
+}
+
 // noCommand is whether a script has nothing in it that runs but a success:
 // no line but a comment, a blank, `exit 0`, `true` or `:`.
 func noCommand(text string) bool {
@@ -241,11 +273,6 @@ type HookFinding = spec.HookFinding
 // it, a shim of a manager the repo does not track, a hook that does nothing,
 // and a hook that could not be read. It reads nothing more and runs nothing.
 func (h Hooks) Findings(path string) []HookFinding {
-	return h.findings(path, filepath.Separator)
-}
-
-// findings is Findings on a system whose path separator is sep.
-func (h Hooks) findings(path string, sep rune) []HookFinding {
 	var out []HookFinding
 	for _, hk := range h.Hooks {
 		f := HookFinding{Hook: hk.Name, Path: hk.Path}
@@ -254,9 +281,12 @@ func (h Hooks) findings(path string, sep rune) []HookFinding {
 			out = append(out, f)
 			continue
 		}
-		if hk.Interpreter != "" && !interpreterFound(hk.Interpreter, path, sep) {
+		if hk.Interpreter != "" && !hk.look.brought && !OnPath(hk.look.file, path) {
 			g := f
 			g.Kind, g.Need = HookInterpreter, hk.Interpreter
+			if hk.look.unread != "" {
+				g.Kind, g.Detail = HookUnreadable, "whether git brings "+hk.Interpreter+" is not known: "+hk.look.unread
+			}
 			out = append(out, g)
 		}
 		switch {
@@ -278,30 +308,16 @@ func (h Hooks) findings(path string, sep rune) []HookFinding {
 	return out
 }
 
-// interpreterFound is whether a hook naming interpreter runs on path. Git for
-// Windows runs a hook by the last part of its first line's path, so /bin/sh
-// is its own sh and /usr/local/bin/node is the node on the PATH.
-func interpreterFound(interpreter, path string, sep rune) bool {
-	if sep != '\\' {
-		return OnPath(interpreter, path)
-	}
-	switch name := pathpkg.Base(interpreter); name {
-	case "bash", "dash", "perl", "sh": // Git for Windows ships these and finds them itself
-		return true
-	default:
-		return OnPath(name, path)
-	}
-}
-
 // OnPath is whether name resolves to a program: a full path in its own
 // folder, a name in a folder of path (a list as the OS writes it), each as
 // go-proc's OnPath finds one: what the system starts itself, and on Windows
-// a script that starts with #!, which Git's sh starts.
+// a script that starts with #!, which Git's sh starts. A name may be written
+// as its file is.
 func OnPath(name, path string) bool {
 	if strings.Contains(name, "/") {
 		name, path = filepath.Base(name), filepath.Dir(name)
 	}
-	hit, err := proc.OnPath(name, path)
+	hit, err := proc.OnPath(proc.LocalProgramName(name), path)
 	return err == nil && (hit.Program != "" || hit.Script != "")
 }
 

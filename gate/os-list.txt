@@ -12,7 +12,6 @@ internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's 
 internal/adapters/forge/github/github.go env-APPDATA 1 - stays: a variable gh itself reads, for where it keeps its login
 internal/adapters/forge/github/github.go env-XDG 1 - stays: a variable gh itself reads, for where it keeps its login
 internal/adapters/git/git.go code-mode 1 - stays: a copy keeps the file's own permission
-internal/adapters/gitread/hooks.go code-separator 0 - asked of platform 24 Dec: go-gitrun to say which interpreters Git for Windows's sh finds itself; until then interpreterFound compares the separator, which the check can't see handed on twice
 internal/adapters/launcher/orca/startfile.go end-cmd 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go end-exe 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/orca/startfile.go path-bin 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use

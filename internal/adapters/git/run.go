@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -23,7 +24,7 @@ import (
 )
 
 // git is the gitrun.Git a write runs through: the git on PATH and the
-// home of ctx's environment (HOME) for its global configuration and its login. The git
+// home a person's own git takes from ctx's environment, for its global configuration and its login. The git
 // is gitrun.Find's: the one on PATH, or else one in the system's known
 // places, as a login unit's minimal PATH misses Homebrew's.
 func git(ctx context.Context) (*gitrun.Git, error) {
@@ -35,13 +36,9 @@ func git(ctx context.Context) (*gitrun.Git, error) {
 	if err != nil {
 		return nil, err
 	}
-	home := e.Home() // none reads no global configuration
-	if !filepath.IsAbs(home) {
-		home = ""
-	}
 	opts := []gitrun.Option{gitrun.WithOnRun(func(r gitrun.Ran) { runcost.Started("git " + r.Verb) })}
-	if home != "" {
-		opts = append(opts, gitrun.WithHome(filepath.Clean(home)))
+	if home, err := gitenv.HomeOf(e.List()); err == nil { // none reads no global configuration
+		opts = append(opts, gitrun.WithHome(home))
 	}
 	return gitrun.New(p, opts...)
 }
