@@ -244,8 +244,9 @@ func TestChromeIsPassedAsTheAgentSetsIt(t *testing.T) {
 // relative one is refused.
 func TestAResumeByTranscriptNamesItsPath(t *testing.T) {
 	c := &Claude{}
-	got, err := c.Resume(spec.SessionRef{ID: sid, Transcript: "/old/projects/-x/" + sid + ".jsonl"}, spec.StartSpec{Agent: "hub"})
-	if want := "claude --resume /old/projects/-x/" + sid + ".jsonl"; err != nil || argvLine(got.Argv) != want {
+	path := abs("/old/projects/-x/" + sid + ".jsonl")
+	got, err := c.Resume(spec.SessionRef{ID: sid, Transcript: path}, spec.StartSpec{Agent: "hub"})
+	if want := []string{"claude", "--resume", path}; err != nil || !slices.Equal(got.Argv, want) {
 		t.Errorf("%v %v", got.Argv, err)
 	}
 	if _, err := c.Resume(spec.SessionRef{ID: sid, Transcript: "x/" + sid + ".jsonl"}, spec.StartSpec{Agent: "hub"}); err == nil {
@@ -295,5 +296,33 @@ func TestAResumePastTheAccountDialogCarriesClaudesSwitch(t *testing.T) {
 	start, err := c.Start(spec.StartSpec{Agent: "hub", SessionID: sid, PastAccountDialog: true})
 	if _, set := start.Env[AccountDialogVar]; err != nil || set {
 		t.Errorf("a fresh start, which meets no dialog: %v %v", start.Env, err)
+	}
+}
+
+// abs is the rooted path p made absolute on this system, which on Windows
+// gives it a drive.
+func abs(p string) string {
+	a, err := filepath.Abs(p)
+	if err != nil {
+		panic(err)
+	}
+	return a
+}
+
+// shutOff puts in the folder dir's place a link to itself, which no account
+// can list, root either, on any system, and which is not absent. The link is
+// made while dir is a folder: Windows tells a link to a folder from a link to
+// a file.
+func shutOff(t *testing.T, dir string) {
+	t.Helper()
+	link := dir + ".link"
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(link, dir); err != nil {
+		t.Fatal(err)
 	}
 }

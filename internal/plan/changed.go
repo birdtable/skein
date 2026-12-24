@@ -57,7 +57,7 @@ func ConfigChanges(ctx context.Context, w World, d paths.Dirs) ([]KeyChange, []s
 		if o := w.Observed[a.Name]; !o.Held || o.Dead {
 			continue
 		}
-		was, err := startconfig.Started(ctx, d, w.Project, a.Name)
+		changes, err := startconfig.Changes(ctx, d, w.Project, a.Name, a.Effective)
 		switch {
 		case errors.Is(err, startconfig.ErrNotStarted):
 			continue
@@ -65,7 +65,7 @@ func ConfigChanges(ctx context.Context, w World, d paths.Dirs) ([]KeyChange, []s
 			unread = append(unread, fmt.Sprintf("%s: the config its start recorded is unread, so a key that changed since is not shown: %v", a.Name, err))
 			continue
 		}
-		for _, c := range roster.Diff(was, a.Effective) {
+		for _, c := range changes {
 			out = append(out, KeyChange{Agent: a.Name, Field: c.Field, Old: c.Old, New: c.New, Applies: c.Applies})
 		}
 	}

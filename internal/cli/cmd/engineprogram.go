@@ -85,8 +85,11 @@ func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	if !loginServiceHere {
 		return false
 	}
-	con.Info("%s", con.Note(loginItemLine())) // starting at boot is off, and turning it on is a person's step (R6)
 	move, err := engine.Moving(ctx, launchd(), path, unit, err)
+	if errors.Is(err, spec.ErrNoLoginService) {
+		return false // no unit is written here, and the Engine's start says why start at login is off
+	}
+	con.Info("%s", con.Note(loginItemLine())) // starting at boot is off, and turning it on is a person's step (R6)
 	switch {
 	case err != nil:
 		con.Info("%s", con.Attn(err.Error()))

@@ -55,7 +55,7 @@ var Tools = []Tool{
 	NewTool("ask", Closed, AskTool, Ask, AskInput{Tool: AskTool, Roster: errUnread, Words: "unattended"}),
 	NewTool("rate", Open, RateTool, Rate, RateInput{To: "shop-lead", Limit: 1, Window: time.Minute, CountErr: errUnread}),
 	NewTool("held", Open, HeldTool, Held, HeldInput{Sender: "hub", Receiver: "builder-2", RunsErr: errUnread}),
-	NewTool("gui", Open, GUITools, GUI, GUIInput{Tool: BashTool, Command: "cliclick c:1,1", Rule: GUIRule{On: true, Commands: []string{`\bcliclick\b`}}, Screen: spec.Screen{Unread: []string{"the lock: unread", "the idle time: unread"}}}),
+	NewTool("gui", Open, GUITools, GUI, GUIInput{Tool: BashTool, Command: "notes activate && cliclick c:1,1", Rule: GUIRule{On: true, Commands: []string{`\bcliclick\b`}}, Screen: spec.Screen{Unread: []string{"the lock: unread", "the idle time: unread"}}}),
 }
 
 // ClosedTools are the Tools that fail closed, by name, with the tool each matches.

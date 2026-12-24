@@ -1,0 +1,3 @@
+osascript -e 'tell application "Notes" to activate' -e 'tell application "System Events" to keystroke "a"'
+osascript -e 'tell application "Notes"' -e 'activate' -e 'end tell' && cliclick c:1,1
+osascript -e 'tell application "Notes" to activate' && cliclick kp:return

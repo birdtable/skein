@@ -37,6 +37,8 @@ type Host struct {
 	Kind spec.ServiceManager
 	// Pause waits d between a bootstrap's tries; nil waits on the clock.
 	Pause func(ctx context.Context, d time.Duration) error
+	// Check is whether the manager runs here; nil is go-proc's own.
+	Check func(ctx context.Context, s gp.Scope, run gp.Runner) error
 }
 
 var _ spec.Service = Host{}
@@ -403,7 +405,7 @@ func (h Host) State(ctx context.Context, label string) (spec.ServiceJob, error) 
 	}
 	d, err := gp.Detail(ctx, p, h.Run)
 	if err != nil {
-		return spec.ServiceJob{}, err
+		return spec.ServiceJob{}, h.unread(ctx, err)
 	}
 	if !d.Installed {
 		// A plist launchd has not loaded reads as no unit here, as the plan
@@ -420,6 +422,23 @@ func (h Host) State(ctx context.Context, label string) (spec.ServiceJob, error) 
 		return spec.ServiceJob{}, err
 	}
 	return spec.ServiceJob{Enabled: d.Enabled, Installed: true, Phase: phase(d.Phase), PID: d.PID, Path: d.Path, Reason: d.Reason}, nil
+}
+
+// unread is why State failed on err: the manager does not run here, or it could
+// not be asked either, or, where it runs and answers, err as it is.
+func (h Host) unread(ctx context.Context, err error) error {
+	check := h.Check
+	if check == nil {
+		check = gp.Check
+	}
+	switch no := check(ctx, gp.User, h.Run); {
+	case no == nil:
+		return err
+	case errors.Is(no, gp.ErrNotRunning), errors.Is(no, gp.ErrAbsent):
+		return fmt.Errorf("%w: %w", spec.ErrNoLoginService, no)
+	default:
+		return fmt.Errorf("%w: %w; %w", spec.ErrLoginServiceUnread, no, err)
+	}
 }
 
 // What follows is the service tool's own runner (R8): the one place this

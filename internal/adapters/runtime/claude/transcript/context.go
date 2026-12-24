@@ -29,8 +29,8 @@ func ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.ContextRead
 	return contextOf(homes, q, at, nil)
 }
 
-// contextOf is ContextOf with its rise read through memo where it is not
-// nil.
+// contextOf is ContextOf with its context and its rise read through memo
+// where it is not nil.
 func contextOf(homes []string, q spec.ContextAsk, at time.Time, memo *Rises) spec.ContextReading {
 	out := spec.ContextReading{Agent: q.Agent}
 	if q.Mode {
@@ -56,7 +56,7 @@ func contextOf(homes []string, q spec.ContextAsk, at time.Time, memo *Rises) spe
 	}
 	bestAt := int64(-1)
 	for _, p := range paths {
-		used, last, ok := contextIn(p)
+		used, last, ok := memo.contextIn(p)
 		if ok && earlier(last, at).Unix() > bestAt {
 			out.Context, bestAt = new(int(used)), earlier(last, at).Unix()
 		}

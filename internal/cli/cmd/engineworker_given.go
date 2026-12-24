@@ -7,9 +7,12 @@ package cmd
 
 import (
 	"context"
+	"reflect"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -19,15 +22,45 @@ import (
 // in a state folder: nil sends none, as in a test that sets none.
 var EngineGiven func(state string) spec.GivenCopies //nolint:gochecknoglobals // the binary's wiring, as EngineRows
 
+// givenAgain is how long what the Engine was sent stands for it while nothing
+// changes: a database restored under the loop has it again within this.
+const givenAgain = time.Hour
+
+// lastGiven is what the Engine last took from a fleet's loop, and when.
+type lastGiven struct {
+	project string
+	configs []roster.Effective
+	limits  []spec.GivenLimit
+	at      time.Time
+}
+
+// stands is whether now, the round's, is what the Engine has: the same
+// configurations and limits, sent less than givenAgain ago.
+func (g lastGiven) stands(now lastGiven) bool {
+	return !g.at.IsZero() && now.at.Sub(g.at) < givenAgain && g.project == now.project &&
+		reflect.DeepEqual(g.limits, now.limits) && reflect.DeepEqual(g.configs, now.configs)
+}
+
 // givenAfter sends the round's configurations of c's agents, each with the
 // version versions gives it, kept across rounds so a runtime is probed once.
+// A round that has what the Engine took last sends nothing: with long deny
+// lists the whole send was most of what a round allocated.
 func givenAfter(ctx context.Context, versions *lifecycle.Recorder) func(c *crew) {
 	var told ui.Told
+	var last lastGiven
 	return func(c *crew) {
-		if EngineGiven != nil {
-			told.Tell(c.out(), sendGiven(ctx, c, versions, EngineGiven(c.Dirs.State)),
-				"the Engine was not sent the round's configurations, which the next round sends again: %s", "the Engine is sent the configurations again")
+		if EngineGiven == nil {
+			return
 		}
+		now := lastGiven{project: c.Roster.Project, configs: loop.Configs(c.Agents), limits: loop.Limits(c.Roster, machineOf(c.Tree.Machine).Cap, time.Time{}), at: c.Now()}
+		if last.stands(now) {
+			return
+		}
+		err := sendGiven(ctx, c, versions, EngineGiven(c.Dirs.State))
+		if err == nil {
+			last = now
+		}
+		told.Tell(c.out(), err, "the Engine was not sent the round's configurations, which the next round sends again: %s", "the Engine is sent the configurations again")
 	}
 }
 

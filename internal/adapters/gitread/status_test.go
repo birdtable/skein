@@ -19,8 +19,11 @@ import (
 func filtered(t *testing.T) (dir, program, mark string) {
 	t.Helper()
 	root := t.TempDir()
-	dir, mark = filepath.Join(root, "wt"), filepath.Join(root, "mark")
-	program = filepath.Join(root, "clean.sh")
+	dir = filepath.Join(root, "wt")
+	// with forward slashes: git's sh runs the program and reads the mark's
+	// path, and a config file reads a backslash as an escape
+	mark = filepath.ToSlash(filepath.Join(root, "mark"))
+	program = filepath.ToSlash(filepath.Join(root, "clean.sh"))
 	if err := os.WriteFile(program, []byte("#!/bin/sh\necho ran >>"+mark+"\ncat\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}

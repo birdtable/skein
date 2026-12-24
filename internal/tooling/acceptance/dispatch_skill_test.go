@@ -46,7 +46,7 @@ func TestTheDispatchSkillsSendLineStartsTheAgentWithTheIssueUrl(t *testing.T) {
 		t.Fatalf("the skill names no skein agent send --apply line:\n%s", hook.DispatchSkill)
 	}
 	url := "https://github.com/me/tidy/issues/41"
-	args := strings.Fields(strings.NewReplacer("<agent>", "builder", "<issue url>", url).Replace(line))[1:]
+	args := strings.Fields(strings.NewReplacer("<agent>", "builder", "<ticket>", url).Replace(line))[1:]
 	dry := run(append(slices.Clone(args[:len(args)-1]), "--dry-run")...)
 	if dry.Code != 0 || !strings.Contains(dry.Out(), "would post") || strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry send: exit %d:\n%s\n%s", dry.Code, dry.Out(), calls(t, env))

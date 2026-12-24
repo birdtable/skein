@@ -217,6 +217,18 @@ func (e Effective) Digested() string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
+// DiffKey holds all Diff reads of e: its hash, and of what Digested leaves out
+// how it starts and each instruction's level and path. Two configs with one key
+// differ from a third in the same fields. A config with no hash has a key that
+// says too little.
+func (e Effective) DiffKey() []string {
+	key := []string{e.Hash, e.Start}
+	for _, in := range e.Instructions {
+		key = append(key, in.Level, in.Path)
+	}
+	return key
+}
+
 // WarnShare is the share of its context limit, in percent, at which the
 // agent and its lead are told: its own, else DefaultContextWarn.
 func (e Effective) WarnShare() int { return cmp.Or(e.ContextWarn, DefaultContextWarn) }

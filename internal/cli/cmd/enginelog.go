@@ -6,9 +6,10 @@ package cmd
 import (
 	"context"
 	"os"
-	"os/signal"
 	"slices"
 	"time"
+
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -35,7 +36,7 @@ func EngineLog(ctx context.Context, d paths.Dirs, follow bool) int {
 
 // followLog prints what the log gains after what engineLog printed.
 func followLog(ctx context.Context, d paths.Dirs) int {
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	ctx, stop := proc.StopContext(ctx)
 	defer stop()
 	var shown []string
 	for first := true; ; first = false {
