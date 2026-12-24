@@ -91,6 +91,9 @@ func markKeptGit(ctx context.Context, d paths.Dirs, f *formation.Formation, r *S
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
 	cut := "git did not answer within " + within.String()
+	if within == 0 {
+		cut = "no time was left to ask git"
+	}
 	var lag, armed string
 	var g errgroup.Group
 	g.Go(step.Guard(ctx, func() error {

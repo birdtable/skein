@@ -75,11 +75,21 @@ func TestAGitCheckCutOffIsUnreadNeverArmed(t *testing.T) { //nolint:paralleltest
 	if f == nil {
 		t.Fatal(code)
 	}
-	var r StatusReport
-	markKeptGit(context.Background(), envDirs(t), f, &r)
-	want := "whether each clone's pushes run the armed hooks: git did not answer within 200ms"
-	if !slices.Contains(r.Unread, want) || len(r.Unarmed) != 0 {
-		t.Errorf("unread %q, unarmed %q; want %q and no clone named", r.Unread, r.Unarmed, want)
+	spent, cancel := context.WithDeadline(context.Background(), time.Now())
+	defer cancel()
+	for _, c := range []struct {
+		ctx context.Context
+		why string
+	}{
+		{context.Background(), "git did not answer within 200ms"},
+		{spent, "no time was left to ask git"},
+	} {
+		var r StatusReport
+		markKeptGit(c.ctx, envDirs(t), f, &r)
+		want := "whether each clone's pushes run the armed hooks: " + c.why
+		if !slices.Contains(r.Unread, want) || len(r.Unarmed) != 0 {
+			t.Errorf("unread %q, unarmed %q; want %q and no clone named", r.Unread, r.Unarmed, want)
+		}
 	}
 }
 
