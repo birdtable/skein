@@ -67,6 +67,8 @@ type Deps struct {
 	Says spec.StandDownSayer
 	// Wait is the Stop's wait's clock, zero in the binary.
 	Wait WaitClock
+	// AtBind is the clock of the bind's wake, zero in the binary.
+	AtBind BindClock
 	// Screen reads the machine's screen for the GUI guard; nil
 	// reads nothing, which the guard lets through.
 	Screen spec.ScreenReader

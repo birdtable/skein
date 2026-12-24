@@ -5,6 +5,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -13,10 +14,11 @@ import (
 // Encode, nothing when it says nothing.
 func sessionStart(in spec.Event, d Deps) {
 	r := hooks.SessionStart(d.ctx(), in, d.started())
-	if r.Brief == "" && len(r.Watch) == 0 && len(r.Path) == 0 {
-		return
+	if r.Brief != "" || len(r.Watch) > 0 || len(r.Path) > 0 {
+		_ = d.reply(EvSessionStart, r) //nolint:errcheck // fails open
 	}
-	_ = d.reply(EvSessionStart, r) //nolint:errcheck // fails open
+	// after the answer: the bind's wake looks for notes once it is out
+	_ = inbox.SaysAnswered(d.Dirs, d.Env.Project, d.Env.Agent, in.Session) //nolint:errcheck // unsaid, the bind's wake looks at its limit
 }
 
 // started is d's stores with what a start reads beyond them filled where a

@@ -45,8 +45,9 @@ const WaitAtStop = "wait"
 // leaves its session no brief and nothing watched; a gate may fetch
 // the phase within a fetch's limit, tried twice (D6, B-496), and then read
 // what a push carries; SessionEnd shares the runtime's 1.5 second budget;
-// the stop's wait lasts a day, past which a session at its prompt waits for
-// FileChanged alone.
+// the bind's wake waits for the brief's answer and then for the runtime's
+// watch; the stop's wait lasts a day, past which a session at its prompt
+// waits for FileChanged alone.
 const (
 	TimeoutRecord = 2
 	TimeoutTool   = 12
@@ -54,6 +55,7 @@ const (
 	TimeoutGuard  = 40
 	TimeoutEnd    = 1
 	TimeoutWake   = 5
+	TimeoutBind   = TimeoutBrief + 10
 	TimeoutWait   = 86400
 )
 
@@ -72,7 +74,7 @@ func Budget(event, guard string) int {
 	case event == EvPreToolUse:
 		return TimeoutTool
 	case event == EvSessionStart && guard == WakeAtBind:
-		return TimeoutWake
+		return TimeoutBind
 	case event == EvStop && guard == WaitAtStop:
 		return TimeoutWait
 	case event == EvSessionStart:

@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: a note sent to an agent in the first seconds of its session could wait until the end of its turn, 20 minutes in one case, while the sender was told that its hook had not delivered it. It now arrives as soon as the session has started.
+time: 2026-12-24T06:15:00Z
