@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/adapters/forge/github"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -86,12 +87,33 @@ func apiValueFlags() []string {
 		"-q", "--jq", "-t", "--template", flagCache, "-p", "--preview", "--hostname"}
 }
 
-// apiWrites are gh api's flags that make a call write: a field or an
-// input turns it into a POST.
-func apiWrites() []string { return []string{"-f", "--raw-field", "-F", "--field", "--input"} }
+// verbFirst is args with a -R or --repo that stands before gh's verb moved
+// behind it, as gh takes it in either place; args otherwise.
+func verbFirst(args []string) []string {
+	var words, repo []string
+	i := 0
+	for ; i < len(args) && len(words) < 2; i++ {
+		switch a := args[i]; {
+		case a == "-R" || a == "--repo":
+			repo = append(repo, args[i:min(i+2, len(args))]...)
+			i++
+		case strings.HasPrefix(a, "-R") || strings.HasPrefix(a, "--repo="):
+			repo = append(repo, a)
+		case strings.HasPrefix(a, "-"):
+			return args
+		default:
+			words = append(words, a)
+		}
+	}
+	if repo == nil {
+		return args
+	}
+	return slices.Concat(words, repo, args[min(i, len(args)):])
+}
 
 // Of is what args, gh's arguments, ask.
 func (CLI) Of(args []string) spec.ForgeCall {
+	args = verbFirst(args)
 	if local(args) {
 		return spec.ForgeCall{API: spec.ForgeREST, Local: true}
 	}
@@ -144,15 +166,15 @@ func apiCall(args []string) spec.ForgeCall {
 	endpoint, mutates := "", false
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		flag, value, inline := strings.Cut(a, "=")
+		flag, value, inline := github.APIArg(a)
 		switch {
-		case flag == "-X" || flag == "--method":
+		case slices.Contains(github.MethodFlags(), flag):
 			if !inline && i+1 < len(args) {
 				i++
 				value = args[i]
 			}
 			method = strings.ToUpper(value)
-		case slices.Contains(apiWrites(), flag):
+		case slices.Contains(github.FieldFlags(), flag):
 			c.Write = true
 			if !inline && i+1 < len(args) {
 				value = args[i+1]
@@ -175,7 +197,7 @@ func apiCall(args []string) spec.ForgeCall {
 		c.API = spec.ForgeGraphQL
 	}
 	if method != "" {
-		c.Write = method != "GET" && method != "HEAD"
+		c.Write = !github.ReadMethod(method)
 	}
 	c.Create = c.Write && (method == "" || method == "POST") && (c.API == spec.ForgeREST || mutates)
 	c.Once = c.Create && c.API == spec.ForgeREST

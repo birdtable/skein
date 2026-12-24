@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: skein reads a gh call that writes as a write also where a flag has its value glued on (-XDELETE, -fbody=x) or -R stands before the verb (gh pr -R owner/repo merge). Its count of an agent's writes holds them, and no --cache is put on them.
+time: 2026-12-24T01:20:00Z
