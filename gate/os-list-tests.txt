@@ -112,7 +112,7 @@
 3 internal/adapters/secret/oskeychain/keychain_test.go
 4 internal/adapters/service/contract_test.go
 10 internal/adapters/service/plist_test.go
-9 internal/adapters/service/retry_test.go
+5 internal/adapters/service/retry_test.go
 23 internal/adapters/service/service_test.go
 19 internal/adapters/service/systemd_test.go
 2 internal/adapters/service/unit_golden_test.go

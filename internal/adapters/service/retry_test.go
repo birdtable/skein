@@ -13,6 +13,25 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
+// fakeLaunchctl has the runner call the stand-in, in a HOME of the test's own,
+// and is the stand-in's folder.
+func fakeLaunchctl(t *testing.T) string {
+	t.Helper()
+	fake := standin.Place(t, isolate.TempDir(t), "launchctl")
+	t.Setenv("HOME", isolate.TempDir(t))
+	dir := isolate.TempDir(t)
+	t.Setenv("SKEIN_LAUNCHCTL", fake)
+	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
+	return dir
+}
+
+// acmeUnit is a unit h takes, which runs skein for acme.
+func acmeUnit(t *testing.T, h Host) spec.ServiceUnit {
+	t.Helper()
+	return spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
+		Log: filepath.Join(isolate.TempDir(t), "skein", "acme", "watch.log")}
+}
+
 // launchd's bootstrap exits 5 (Input/output error) while the label it
 // replaces is still going away, and 37 while that is under way: the same
 // call a moment later takes. Install, Restart and Start try again with a
@@ -24,17 +43,12 @@ import (
 func TestABootstrapThatExits5IsTriedAgainAndTakes(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
-	fake := standin.Place(t, isolate.TempDir(t), "launchctl")
-	t.Setenv("HOME", isolate.TempDir(t))
-	dir := isolate.TempDir(t)
-	t.Setenv("SKEIN_LAUNCHCTL", fake)
-	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
+	dir := fakeLaunchctl(t)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_BUSY", "1")
 	var waits []time.Duration
 	h := New()
 	h.Pause = func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
-	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
-		Log: filepath.Join(isolate.TempDir(t), "skein", "acme", "watch.log")}
+	u := acmeUnit(t, h)
 	if err := h.Install(ctx, u); err != nil {
 		t.Fatalf("the install after one exit 5: %v", err)
 	}
@@ -59,17 +73,12 @@ func TestABootstrapThatExits5IsTriedAgainAndTakes(t *testing.T) {
 func TestABootstrapThatKeepsExiting5SaysWhatIsStillLoaded(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
-	fake := standin.Place(t, isolate.TempDir(t), "launchctl")
-	t.Setenv("HOME", isolate.TempDir(t))
-	dir := isolate.TempDir(t)
-	t.Setenv("SKEIN_LAUNCHCTL", fake)
-	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
+	fakeLaunchctl(t)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_BUSY", "1000")
 	waits := 0
 	h := New()
 	h.Pause = func(context.Context, time.Duration) error { waits++; return nil }
-	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
-		Log: filepath.Join(isolate.TempDir(t), "skein", "acme", "watch.log")}
+	u := acmeUnit(t, h)
 	err := h.Install(ctx, u)
 	if err == nil {
 		t.Fatal("an install whose bootstrap never took succeeded")

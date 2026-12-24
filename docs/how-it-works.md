@@ -65,14 +65,16 @@ and the machine has one of its own.
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so, with `Engine started (0.8 s)` once it answers, and `skein doctor` says it while it runs that
-way; `skein engine enable` installs the unit. No start of a fleet or an agent installs, loads or
-removes a unit; `skein engine restart`, a person's, loads the one this shell writes, and an agent's session is refused any load, unload or run again of
+way; `skein engine enable` installs the unit. No start of a fleet or an agent installs or
+removes a unit, or loads one that is not loaded; `skein engine restart`, a person's, loads the one this shell writes, and an agent's session is refused any load, unload or run again of
 the Engine. A command refuses only where the Engine can't be brought up in its wait, or at once
 where the program it started ends before it answers and no other Engine is coming up: it ends
 not ready (exit 4), saying what failed and `skein engine start`, which
 starts it. The wait is 30 s, and through a unit the unit's `restart_pause`, taken for no less than
 its 60 s default, and 30 s more, since the service manager may sit that pause out before it runs
-the unit again; after a few seconds the command says what it waits for and until when. Past it,
+the unit again. A start or a restart asks it not to: on Linux a unit that waits to be run again is
+stopped before it is started, and on macOS one that has no process once launchd took the start is
+unloaded and loaded again from its file. After a few seconds the command says what it waits for and until when. Past it,
 while the service manager still holds the unit, it ends not ready with `engine_restarting`: the
 Engine may come up yet, `skein engine status` says when it has, and nothing needs starting. On macOS a reload
 that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
