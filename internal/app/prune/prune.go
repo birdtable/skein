@@ -44,7 +44,7 @@ type Options struct {
 	After time.Duration
 	Now   time.Time
 	// Weigh is a folder's weight, kept or walked (Weights.Weigh); nil walks
-	// every folder fresh.
+	// every folder fresh, and reads the disk that what goes takes.
 	Weigh Weigher
 }
 
@@ -59,11 +59,11 @@ type Item struct {
 	Path  string
 	// Orphan is a folder no roster names (or remove's).
 	Orphan bool
-	// Bytes are the disk its files take, read only for an item that goes, and
-	// Unsized is whether the plan ended before they were; Touched is when it
-	// was last written, zero where it was not weighed.
+	// Bytes are the disk its files take or, where About, the sum of their
+	// lengths as its walk read them; Touched is when it was last written, zero
+	// where it was not weighed.
 	Bytes   int64
-	Unsized bool
+	About   bool
 	Touched time.Time
 	Delete  bool
 	Why     string
@@ -168,24 +168,22 @@ func (o Options) inUse(ctx context.Context, name string) string {
 
 // judge is it weighed and decided, and sized where it goes. A kept weight may
 // be older than the folder's newest file: what goes is decided again on a
-// fresh walk. The size is a second walk, which go-files' can't be ended in: it
-// is not begun once ctx ended, and the item goes unsized.
+// fresh walk. The disk it takes is a second and much slower walk that nothing
+// ends part way, so only a plan by hand makes it: the Engine's, which has a
+// limit, says what its own walk added up.
 func (o Options) judge(ctx context.Context, it Item) Item {
 	got := o.decide(ctx, o.weigh(ctx, it, false))
 	if got.Delete && got.kept {
 		got = o.decide(ctx, o.weigh(ctx, it, true))
 	}
-	if !got.Delete {
-		return got
-	}
-	if got.Unsized = ctx.Err() != nil; got.Unsized {
+	if !got.Delete || o.Weigh != nil {
 		return got
 	}
 	sz, err := agentdir.Size(got.Path, math.MaxInt)
 	if err != nil {
 		got.Delete, got.Why = false, unreadStays+err.Error()
 	}
-	got.Bytes = sz.Bytes
+	got.Bytes, got.About = sz.Bytes, false
 	return got
 }
 
@@ -262,7 +260,7 @@ func (o Options) weigh(ctx context.Context, it Item, fresh bool) Item {
 		it.Why = unreadStays + err.Error()
 		return it
 	}
-	it.Touched, it.repos, it.kept = w.Touched, w.Repos, kept
+	it.Bytes, it.About, it.Touched, it.repos, it.kept = w.Bytes, true, w.Touched, w.Repos, kept
 	return it
 }
 

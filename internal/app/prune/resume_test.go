@@ -164,3 +164,39 @@ func TestAnAgentThatStartsDuringTheWalkKeepsItsFolders(t *testing.T) {
 		t.Errorf("planned %+v, want builder's folder kept, saying it runs now", items)
 	}
 }
+
+// The Engine's prune takes a folder's size from the walk it makes, the lengths
+// of its files, and says it is about; a prune by hand reads the disk the folder
+// takes, a file of two names once.
+//
+// What it costs when this fails: the Engine walks each folder that goes again,
+// opening every file of it, in a walk no limit ends. One large folder then
+// takes the time its delete needed, at every run, and nothing is ever deleted.
+func TestTheEnginesPruneSizesAFolderFromItsWalk(t *testing.T) {
+	t.Parallel()
+	agents, now := isolate.TempDir(t), time.Now()
+	const size = 64 << 10
+	one := filepath.Join(agents, "builder", "scratch", "old", "one")
+	write(t, one, strings.Repeat("x", size), now.Add(-10*24*time.Hour))
+	if err := os.Link(one, filepath.Join(filepath.Dir(one), "two")); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		weigh Weigher
+		about bool
+	}{
+		{"the Engine's", new(Weights).Weigh, true},
+		{"by hand", nil, false},
+	} {
+		items, err := Plan(t.Context(), Options{Agents: agents, After: 7 * 24 * time.Hour, Now: now, Git: fakeGit{}, Weigh: c.weigh,
+			Named: func(string) bool { return true },
+			Live:  func(context.Context, string) (bool, string) { return false, "" }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) != 1 || !items[0].Delete || items[0].About != c.about || items[0].Bytes == 0 || (items[0].Bytes == 2*size) != c.about {
+			t.Errorf("%s: %+v, want the folder to go, its size about %v, and two names' lengths only then", c.name, items, c.about)
+		}
+	}
+}

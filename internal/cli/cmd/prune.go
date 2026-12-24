@@ -126,8 +126,8 @@ func planPrune(to *look.Session, items []prune.Item) int {
 	n := 0
 	for _, it := range items {
 		size := sizeOf(it.Bytes)
-		if it.Unsized {
-			size = "size not read"
+		if it.About {
+			size = "about " + size
 		}
 		what := fmt.Sprintf("%s, last touched %s", size, it.Touched.UTC().Format("2 Jan 15:04Z"))
 		if it.Delete {

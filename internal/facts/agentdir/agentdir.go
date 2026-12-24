@@ -44,16 +44,18 @@ func List(dir string) ([]Entry, error) {
 	return out, nil
 }
 
-// A Weight is what one walk of a path reads: when it was last written, and
-// each folder in it that holds a .git, a repository's folder or a worktree's
-// file. The disk it takes is Size's, a second walk.
+// A Weight is what one walk of a path reads: the sum of its files' lengths, a
+// hard link's for each name it has, when it was last written, and each folder
+// in it that holds a .git, a repository's folder or a worktree's file. The disk
+// it takes is Size's, a walk of its own that opens each file on Windows and
+// can't be ended part way.
 type Weight struct {
+	Bytes   int64
 	Touched time.Time
 	Repos   []string
 }
 
-// Weigh is when path was last written and the repositories in it, from one
-// walk, never following a link. The walk ends with ctx, and its error is then
+// Weigh is path's Weight, from one walk, never following a link. The walk ends with ctx, and its error is then
 // ctx's.
 func Weigh(ctx context.Context, path string) (Weight, error) {
 	var w Weight
@@ -68,10 +70,14 @@ func Weigh(ctx context.Context, path string) (Weight, error) {
 			return nil
 		}
 		fi, err := d.Info()
-		if err == nil && fi.ModTime().After(w.Touched) {
+		if err != nil {
+			return err
+		}
+		w.Bytes += fi.Size()
+		if fi.ModTime().After(w.Touched) {
 			w.Touched = fi.ModTime()
 		}
-		return err
+		return nil
 	})
 	if err != nil {
 		return Weight{}, err
