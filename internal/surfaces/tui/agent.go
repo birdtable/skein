@@ -208,7 +208,7 @@ func (m *Model) agentRows() []agentRow {
 	if r.Wait == WaitPrompt {
 		out = append(out, pause) // a pause never cuts a turn, so it is not offered in one
 	}
-	return append(out, agentRow{actStop, "Stop", "closes it once its work is saved", names.Last(names.Stop)})
+	return append(out, agentRow{actStop, "Stop", "stands it down, clean, pushed", names.Last(names.Stop)})
 }
 
 // way is how a person gets to r's session and back.
@@ -217,7 +217,7 @@ func (r AgentRead) way() string {
 	case r.NoWay != "":
 		return "skein can't take you there: ↵ says how"
 	case r.Back == "":
-		return r.In + ", in its own window"
+		return r.In + ", tab " + r.Name
 	}
 	return r.In + "; " + r.Back + " comes back here"
 }

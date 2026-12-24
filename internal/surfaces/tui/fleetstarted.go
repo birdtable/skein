@@ -93,9 +93,6 @@ func (m *Model) seeTalk(msg talkMsg) {
 // session is where r's session is, in a few words: its program's tab, or the
 // keys that come back from it. "" where neither was read.
 func (r AgentRead) session() string {
-	if r.In != "" && r.NoWay == "" && r.Back == "" {
-		return r.In + ", tab " + r.Name
-	}
 	if r.In == "" {
 		return ""
 	}

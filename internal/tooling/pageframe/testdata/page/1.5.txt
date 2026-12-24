@@ -1,5 +1,5 @@
 skein brings Superset forward:
-  workspace acme, tab hub
+  workspace acme-hub, tab hub
 
 Under tmux, skein attaches to hub's session; ctrl-b d returns to skein.
 skein stays open where you left it.
