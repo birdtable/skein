@@ -37,6 +37,7 @@ func TestTheHelpScreenIsTheSameOnEveryRunInOneProcess(t *testing.T) {
 
 func helpScreen(t *testing.T) {
 	t.Helper()
+	ownRun(t)
 	pictureTerminal(t)
 	painted(t, screens.Width)
 	args := os.Args

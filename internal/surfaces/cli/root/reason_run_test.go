@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	look "github.com/birdtable/go-console/ui"
-
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // A run that fails ends on its reason line, last, on stderr: a command line
@@ -56,13 +54,13 @@ func runStreams(t *testing.T, args []string) (string, string, int) {
 // runOn is runStreams at a terminal that can do what term says.
 func runOn(t *testing.T, term look.Terminal, args []string) (string, string, int) {
 	t.Helper()
+	ownRun(t)
 	pictureTerminal(t)
 	painted(t, 0)
 	terminal = func() look.Terminal { return term }
 	was := os.Args
 	os.Args = append([]string{"skein"}, args...)
 	t.Cleanup(func() { os.Args = was })
-	t.Cleanup(ui.Fresh) // a run leaves what it said of itself, which the next test would answer with
 	read := func() (*os.File, chan string) {
 		r, w, err := os.Pipe()
 		if err != nil {

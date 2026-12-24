@@ -72,6 +72,7 @@ func TestTheErrorPageIsOnlyForAnErrorNobodyPrinted(t *testing.T) {
 // What it costs when this fails: `skein | head` reads the roster and the
 // session records, or prints nothing a person can act on.
 func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
+	ownRun(t)
 	r := newRoot("", "")
 	var out bytes.Buffer
 	r.SetOut(&out)
@@ -100,6 +101,7 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 // What it costs when this fails: a mistyped fleet ends 0 on the help, and a
 // script takes it for an answer.
 func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:paralleltest // swaps the session's console
+	ownRun(t)
 	for _, run := range []struct {
 		flag, want string
 		at         bool
@@ -152,6 +154,7 @@ func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
 // What it costs when this fails: a command works and the help a person reads
 // to find it never says so.
 func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	ownRun(t)
 	r := newRoot("", "")
 	var out bytes.Buffer
 	r.SetOut(&out)
@@ -253,8 +256,7 @@ func TestEveryCommandShowsHowItIsTyped(t *testing.T) {
 // What it costs when this fails: a person who asked what a command would do
 // has it done, or one who typed it is shown a plan and nothing happens.
 func TestOnlyDryRunMakesADryRun(t *testing.T) { //nolint:paralleltest // serial: it runs the tree on the one session
-	was := cmd.Console().DryRun()
-	t.Cleanup(func() { cmd.Console().SetDryRun(was) })
+	ownRun(t)
 	for line, want := range map[string]bool{"": false, "--dry-run": true, "--apply": false} {
 		saw := !want
 		c := acts(&cobra.Command{Use: "x", RunE: func(*cobra.Command, []string) error {
@@ -274,6 +276,7 @@ func TestOnlyDryRunMakesADryRun(t *testing.T) { //nolint:paralleltest // serial:
 
 // --file defaults to skein.toml, and an empty one is the default too.
 func TestTheFormationFileDefaultsToSkeinToml(t *testing.T) {
+	ownRun(t)
 	for _, c := range []struct {
 		args []string
 		want string
@@ -325,6 +328,7 @@ func TestTheBannerAndTheHelpHaveOneGap(t *testing.T) {
 // What it costs when this fails: a person asking a subcommand how it is typed
 // reads what skein is instead.
 func TestEverySubcommandsHelpIsItsOwn(t *testing.T) {
+	ownRun(t)
 	rootLong := strings.SplitN(newRoot("", "").Long, "\n", 2)[0]
 	var paths [][]string
 	var walk func(c *cobra.Command, path []string)

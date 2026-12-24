@@ -56,6 +56,7 @@ func asked(t *testing.T, yes bool, roster string, argv ...string) ([]string, boo
 // two trees copied, most of what a case cost.
 func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...string) ([]string, bool) {
 	t.Helper()
+	ownRun(t)
 	dir := t.TempDir()
 	t.Chdir(dir)
 	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR", "SKEIN_FAKE_SYSTEMCTL_DIR"} {
@@ -106,7 +107,6 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	tree.SetArgs(argv)
 	tree.SetOut(new(strings.Builder))
 	ui.Died.Store(nil)
-	t.Cleanup(ui.Fresh)
 	// What was asked and written is the test; a fake that does not answer in time is
 	// a timeout, said as one with the load it happened at.
 	err := tree.Execute()
@@ -511,6 +511,7 @@ func ownState(t *testing.T) string {
 // zeta to which project, and returns what it asked.
 func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 	t.Helper()
+	ownRun(t)
 	t.Setenv("SKEIN_AGENT", agent)
 	t.Chdir(t.TempDir())
 	state := ownState(t)
