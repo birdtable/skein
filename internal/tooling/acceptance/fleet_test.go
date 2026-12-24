@@ -405,7 +405,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 	t.Parallel()
 	dir, env, run, ss, agents := supersetFleetIn(t)
 	// A workspace a person made with skein's tag and name is never skein's.
-	byHand := exec.Command(env["SKEIN_SUPERSET"], "workspaces", "create", "--local", "--project", "p", "--name", "tidy-builder", "--tag", "skein:tidy", "--checkout", "local", "--json") //nolint:gosec // the test's own fake
+	byHand := exec.Command(env["SKEIN_SUPERSET"], "workspaces", "create", "--local", "--project", "p", "--name", "tidy-builder-1", "--tag", "skein:tidy", "--checkout", "local", "--json") //nolint:gosec // the test's own fake
 	byHand.Env = append(testkit.Clean(os.Environ()), "SKEIN_FAKE_SUPERSET_DIR="+env["SKEIN_FAKE_SUPERSET_DIR"])
 	if out, err := byHand.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
@@ -417,7 +417,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := ss()
-	if !strings.Contains(c, "workspaces create --local --project a0000000-0000-4000-8000-000000000002 --name tidy-builder --tag skein:tidy --checkout local --json") ||
+	if !strings.Contains(c, "workspaces create --local --project a0000000-0000-4000-8000-000000000002 --name tidy-builder-1 --tag skein:tidy --checkout local --json") ||
 		!strings.Contains(c, "terminals create --local --workspace 00000000-0000-4000-8000-000000000002 --cwd") || !strings.Contains(c, "claude --session-id") {
 		t.Fatalf("the launch:\n%s", c)
 	}
@@ -516,7 +516,7 @@ func TestASessionLayoutFleetStartsAndStops(t *testing.T) {
 	}
 	c := ss()
 	for _, want := range []string{
-		"workspaces create --local --session --name tidy-builder --json",
+		"workspaces create --local --session --name tidy-builder-1 --json",
 		"workspaces update 00000000-0000-4000-8000-000000000001 --local --tag skein:tidy --json",
 		"terminals create --local --workspace 00000000-0000-4000-8000-000000000001 --cwd " + filepath.Join(agents, "builder-1"),
 	} {

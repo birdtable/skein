@@ -28,7 +28,7 @@ func TestStatusNamesTheKindsContext(t *testing.T) {
 	if r := run("fleet", "check"); r.Code != 0 {
 		t.Fatalf("check: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "show"); !strings.Contains(r.Out(), "context unread of 120") {
-		t.Errorf("status: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent"); !strings.Contains(r.Out(), "context unread of 120") {
+		t.Errorf("skein agent: exit %d:\n%s", r.Code, r.Out())
 	}
 }

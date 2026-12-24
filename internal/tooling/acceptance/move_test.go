@@ -57,7 +57,7 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 	}
 	c := ss()
 	if strings.Count(c, "workspaces archive") != 2 || !strings.Contains(c, "workspaces archive "+old["tidy-e2e"]) ||
-		!strings.Contains(c, "workspaces archive "+old["tidy-hub"]) || strings.Contains(c, "workspaces archive "+old["tidy-builder"]) {
+		!strings.Contains(c, "workspaces archive "+old["tidy-hub"]) || strings.Contains(c, "workspaces archive "+old["tidy-builder-1"]) {
 		t.Fatalf("setup --apply's archives:\n%s", c)
 	}
 
@@ -76,7 +76,7 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 		t.Fatalf("builder-1's next start: exit %d:\n%s", r.Code, r.Out())
 	}
 	c = ss()
-	if !strings.Contains(c, "workspaces archive "+old["tidy-builder"]) || strings.Count(c, "workspaces create --local --session") != 3 {
+	if !strings.Contains(c, "workspaces archive "+old["tidy-builder-1"]) || strings.Count(c, "workspaces create --local --session") != 3 {
 		t.Errorf("builder-1's move at its next start:\n%s", c)
 	}
 	if r := run("fleet", "init", "--dry-run"); strings.Contains(r.Out(), "move ") {

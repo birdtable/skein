@@ -39,7 +39,7 @@ func deprecatedMachine(t *testing.T, roster string) (string, map[string]string, 
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	return dir, env, run
 }
 
@@ -64,7 +64,7 @@ func TestConfigMovedKeyIsRefused(t *testing.T) {
 			t.Errorf("check, old keys: no %q:\n%s", want, check.Out())
 		}
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code == 0 {
+	if r := run("agent", "start", "builder", "--apply"); r.Code == 0 {
 		t.Errorf("start over the old-key roster: exit 0:\n%s", r.Out())
 	}
 	if strings.Contains(calls(t, env), "new-session") {
@@ -78,7 +78,7 @@ func TestConfigMovedKeyIsRefused(t *testing.T) {
 	if r := runNew("fleet", "check"); r.Code != 0 || strings.Contains(r.Out(), "is now [runtime.claude]") {
 		t.Errorf("check, new keys: exit %d:\n%s", r.Code, r.Out())
 	}
-	show := runNew("agent", "show", "builder-1")
+	show := runNew("agent", "show", "builder")
 	for _, want := range []string{
 		`cross_session_inbound\s+accept\s+skein\.toml:9`,
 		`remote_control\s+false\s+skein\.toml:10`,

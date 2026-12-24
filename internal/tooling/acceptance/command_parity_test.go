@@ -147,7 +147,7 @@ var (
 	parityNote = regexp.MustCompile(`\bsend-[0-9a-f]{8}\b`)
 	// parityCount is the count line a command opens on, whose figures wait on
 	// whether a round has put its reading yet: cmd's tests hold its words.
-	parityCount = regexp.MustCompile(`(?m)^tidy   .*\n(picked by .*\n)?\n`)
+	parityCount = regexp.MustCompile(`(?m)^tidy(?:   .*)?\n(picked by .*\n)?\n`)
 	parityHHMM  = regexp.MustCompile(`\b\d\d:\d\dZ\b`)
 	// a chained line's digest and hashes cover its time and machine, so
 	// they move with each run; its seq is the row's own, and a first line's

@@ -90,7 +90,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	keep := stepsFor(p, o.Name)
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
 	if con.DryRun() {
-		toldPlan(keep)
+		toldPlan(saidPlan(fl, keep))
 	}
 	switch {
 	case a.Do == plan.Leave:
@@ -155,6 +155,18 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 	}
 	tellEnding(ctx, ui.StoppedAt(fmt.Sprintf("%s: %s is %s: %s", startedWords(0, 1), a.Agent, is, a.Reason), when).Because(reasons.CauseQueued))
 	return because(reasons.CauseQueued, 0)
+}
+
+// saidPlan is p with each start a guard holds told in limitWords, so --json
+// gives the reason the text does.
+func saidPlan(fl *crew, p plan.Plan) plan.Plan {
+	p.Actions = slices.Clone(p.Actions)
+	for i, a := range p.Actions {
+		if a.Do == plan.Queued || a.Do == plan.Wait {
+			p.Actions[i].Reason = limitWords(fl, a)
+		}
+	}
+	return p
 }
 
 // limitWords is why a waits, as a person reads it: the counted limit it meets,

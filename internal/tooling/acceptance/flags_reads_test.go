@@ -1,8 +1,6 @@
 package acceptance
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -18,8 +16,8 @@ import (
 // is stopped with the row, or a skein alone, which has none to start.
 // What differs between macOS and Linux is left out.
 var readsFlagRows = []flagRow{
-	{name: "status prints the table by default", engine: true, args: []string{"fleet", "show", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
-		stdout: []string{"context unread of", "not started"}},
+	{name: "status of a fleet at rest is one line and its start", engine: true, args: []string{"fleet", "show", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{"1 agent. Start them: skein fleet start tidy"}},
 	{name: "status --json is the machine-readable form", args: []string{"fleet", "show", "--json"}, flags: []string{"--json"}, files: roster(),
 		stdout: []string{`"schema": 1`, `"name": "builder"`}},
 	{name: "status --format skein/v1 is the default JSON", args: []string{"fleet", "show", "--format", "skein/v1"}, flags: []string{"--format"}, files: roster(),
@@ -183,9 +181,9 @@ func TestCheckReadsTheRostersVariables(t *testing.T) {
 // sessions, and a script that read the table finds its lines moved.
 func TestStatusDrawsNoTreeAndListsNoOthersUnlessAsked(t *testing.T) {
 	t.Parallel()
-	dir, _, run := grown(t)
-	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(setupRoster), 0o600); err != nil {
-		t.Fatal(err)
+	_, run, _ := startMachine(t)
+	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 { // a fleet at rest has no table
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	r := run("fleet", "show")
 	if r.Code != 0 || !strings.Contains(r.Out(), "context unread of") {

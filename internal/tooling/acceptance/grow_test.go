@@ -305,15 +305,15 @@ func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 	if r := run("fleet", "check"); r.Code != 0 {
 		t.Fatalf("check, the hub declared and bound to nothing: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "builder-1           waits for its parent hub to be at its prompt") {
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "builder             waits for its parent hub to be at its prompt") {
 		t.Errorf("plan before adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "import", "ops", "--as", "hub", "--dir", "--apply"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	// builder's folder is there, so its start needs no worktree
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "would start      builder-1") ||
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "would start      builder ") ||
 		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (imported, runs outside skein); restart through skein to turn them on") {
 		t.Errorf("plan after adopt: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -383,7 +383,7 @@ func TestABoundHubBesideAnotherSessionInItsFolderIsTheHub(t *testing.T) {
 	r = run("fleet", "start", "-n")
 	if strings.Contains(r.Out(), "start      hub") ||
 		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (imported, runs outside skein); restart through skein to turn them on") ||
-		!strings.Contains(r.Out(), "queued 1st   builder-1           cap 1 reached (1 running)") {
+		!strings.Contains(r.Out(), "queued 1st   builder             cap 1 reached (1 running)") {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 }

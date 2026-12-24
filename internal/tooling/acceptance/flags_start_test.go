@@ -150,10 +150,10 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "hub"); r.Code != 0 || !strings.Contains(r.Out(), "hub   queued: acme's share of this computer is 1 agent, and 1 is running") {
+	if r := run("agent", "start", "hub"); r.Code != 0 || !strings.Contains(r.Out(), "hub   queued: tidy's share of this computer is 1 agent, and 1 is running") {
 		t.Errorf("start hub: exit %d, want 0 and the cap's place:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "hub", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "hub   would be queued: acme's share of this computer is 1 agent, and 1 is running") {
+	if r := run("agent", "start", "hub", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "hub   would be queued: tidy's share of this computer is 1 agent, and 1 is running") {
 		t.Errorf("start hub --dry-run: exit %d, want 0 and the cap:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "start", "hub", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"guard": "cap"`) {
