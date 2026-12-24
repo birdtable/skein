@@ -128,7 +128,7 @@ type liveEngine struct {
 // upWithin is how long an Engine a person starts or restarts has to answer:
 // half the unit's pause, spec.ServicePause, which neither may wait out, so a
 // slow computer is not read as one that did. toolCallWaits is how long an
-// agent's tool call waits for it, and a start past that is said.
+// agent's tool call waits for it, said beside the time each start took.
 // firstWithin is the login's own start, inside the 30 s the first restart is
 // to fall in.
 const (
@@ -155,11 +155,7 @@ func (e liveEngine) up(limit context.Context, t *testing.T, step string, began t
 		job, stateErr := e.unit.State(limit, e.unit.label)
 		doorErr := e.door.Up(limit)
 		if stateErr == nil && doorErr == nil && job.PID != 0 && job.PID != before {
-			took := time.Since(began).Round(time.Millisecond)
-			t.Logf("%s: the Engine is up as process %d, %s after the step began", step, job.PID, took)
-			if took > toolCallWaits {
-				t.Logf("%s: that is past the %s a tool call waits for it", step, toolCallWaits)
-			}
+			t.Logf("%s: the Engine is up as process %d after %s; a tool call waits %s for it", step, job.PID, time.Since(began).Round(time.Millisecond), toolCallWaits)
 			return job.PID
 		}
 		if limit.Err() == nil { // a look the limit cut says nothing of the unit
