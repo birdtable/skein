@@ -9,10 +9,14 @@ import (
 	"testing"
 )
 
-// TestJobWaitProbe runs the commands' whole package once, as the hosted run
+// TestJobWaitProbe runs the red job's packages once, as the hosted run
 // does, and prints what the job's steps took. It fails so its output is kept.
 func TestJobWaitProbe(t *testing.T) {
-	out, err := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-timeout=8m", "../../cli/cmd").CombinedOutput()
+	// the packages the red job ran side by side, shuffled as it did
+	c := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-shuffle=on", "-timeout=8m",
+		"./cmd/internal/wire", "./cmd/skein", "./cmd/skein-hook", "./cmd/skein-plain", "./internal/cli/cmd", "./internal/surfaces/cli/root", "./internal/surfaces/cli/ui")
+	c.Dir = "../../.."
+	out, err := c.CombinedOutput()
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(nil, 8<<20)
 	for sc.Scan() {
