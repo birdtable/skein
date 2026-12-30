@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/go-files/confine"
 )
 
 // dirWriter is the edge a caller hands Hook, over a real folder, counting
@@ -62,8 +64,13 @@ func TestHookInstall(t *testing.T) {
 		if want := hex.EncodeToString(sum[:]) + "\n"; err != nil || string(got) != want {
 			t.Fatalf("the digest file holds %q (%v), want the copy's %q", got, err, want)
 		}
-		if fi, err := os.Stat(filepath.Join(bin, HookName)); err != nil || fi.Mode().Perm()&0o100 == 0 {
-			t.Fatalf("the installed copy is not executable: %v %v", fi, err)
+		root, err := os.OpenRoot(bin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = root.Close() }()
+		if runs, err := confine.IsRunnable(root, HookName); err != nil || !runs {
+			t.Fatalf("the installed copy is not executable: %v", err)
 		}
 	}
 

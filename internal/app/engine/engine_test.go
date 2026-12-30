@@ -29,7 +29,7 @@ func (svc) Label(project string) string { return "dev.skein." + project }
 func (svc) EngineLabel() string         { return "dev.skein.engine" }
 func (s svc) Units() ([]string, error)  { return s.units, nil }
 func (svc) UnitFile(label string) (string, error) {
-	return "/h/Library/LaunchAgents/" + label + ".plist", nil
+	return "/h/units/" + label + ".unit", nil
 }
 
 func (s svc) State(_ context.Context, label string) (spec.ServiceJob, error) {
@@ -37,7 +37,7 @@ func (s svc) State(_ context.Context, label string) (spec.ServiceJob, error) {
 }
 
 func (svc) UnitPath(skein, path string, _ ...string) string {
-	return filepath.Dir(skein) + ":" + path + ":/usr/bin"
+	return filepath.Dir(skein) + ":" + path + ":/os/bin"
 }
 
 // list is a FleetList that holds fleets.
@@ -58,19 +58,23 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	t.Parallel()
 	h := svc{units: []string{"dev.skein.engine", "dev.skein.acme", "dev.skein.view", "com.other.thing", "dev.skein.tidy"}}
 	off := spec.ServiceRestart{Off: true}
-	path, u, err := Unit(h, "/s/skein", Programs{Skein: "/opt/b/skein", Engine: "/usr/local/bin/skein-engine", GitFolder: "/opt/g/bin"}, map[string]string{"HOME": "/h"}, off)
-	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
-		u.Dir != filepath.FromSlash("/s/skein/engine") || u.Log != filepath.FromSlash("/s/skein/engine/engine-panic.log") || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
-		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/opt/g/bin:/usr/bin" || u.Env[spec.EngineServiceEnv] != "1" || u.Restart != off {
+	unit, err := h.UnitFile("dev.skein.engine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, u, err := Unit(h, "/s/skein", Programs{Skein: "/box/b/skein", Engine: "/box/bin/skein-engine", GitFolder: "/box/g/bin"}, map[string]string{appdirs.HomeVar: "/h"}, off)
+	if err != nil || path != unit || u.Label != "dev.skein.engine" ||
+		u.Dir != filepath.FromSlash("/s/skein/engine") || u.Log != filepath.FromSlash("/s/skein/engine/engine-panic.log") || u.Args == nil || len(u.Args) != 0 || u.Skein != "/box/bin/skein-engine" ||
+		u.Env["PATH"] != filepath.Dir("/box/b/skein")+":/box/g/bin:/os/bin" || u.Env[spec.EngineServiceEnv] != "1" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
 	for _, name := range []string{proc.LocalFileName("skein"), "skein-v1.2"} {
-		skein, want := filepath.Join("/opt/b", name), filepath.Join("/opt/b", proc.LocalFileName("skein-engine"))
+		skein, want := filepath.Join("/box/b", name), filepath.Join("/box/b", proc.LocalFileName("skein-engine"))
 		if got := Beside(skein); got != want {
 			t.Errorf("Beside(%s) = %s, want %s", skein, got, want)
 		}
 	}
-	if _, _, err := Unit(h, "", Programs{Skein: "/usr/local/bin/skein", Engine: "/usr/local/bin/skein-engine"}, nil, spec.ServiceRestart{}); err == nil {
+	if _, _, err := Unit(h, "", Programs{Skein: "/box/bin/skein", Engine: "/box/bin/skein-engine"}, nil, spec.ServiceRestart{}); err == nil {
 		t.Error("a unit with no state folder to log in")
 	}
 }
@@ -94,18 +98,22 @@ func movesState(t *testing.T) string {
 // started inside a job keeps its sockets in the temp folder that job removes.
 func TestAFleetsLoopRunsWithItsOwnSettings(t *testing.T) {
 	t.Parallel()
-	f := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml", Env: map[string]string{"PATH": "/opt/acme/bin", "SKEIN_TMUX": "/opt/tmux"}}
-	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
-	if want := []string{"HOME=/h", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
+	f := spec.Fleet{Name: "acme", File: "/w/acme/skein.toml", Env: map[string]string{"PATH": "/box/acme/bin", "SKEIN_TMUX": "/box/tmux"}}
+	env := WorkerEnv([]string{"PATH=/os/bin", "LANG=en", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
+	if want := []string{"LANG=en", "PATH=/box/acme/bin", "SKEIN_TMUX=/box/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
 		t.Errorf("WorkerEnv = %v, want %v", env, want)
 	}
-	unset := spec.Fleet{Name: "acme", Env: Unset(map[string]string{"HOME": "/c"}, "HOME", "CLAUDE_CONFIG_DIR")}
-	if env := WorkerEnv([]string{"HOME=/h", "CLAUDE_CONFIG_DIR=/engine"}, unset, "SKEIN_ENGINE_FLEET"); !slices.Equal(env, []string{"HOME=/c", "SKEIN_ENGINE_FLEET=acme"}) {
+	unset := spec.Fleet{Name: "acme", Env: Unset(map[string]string{"LANG": "nl"}, "LANG", "CLAUDE_CONFIG_DIR")}
+	if env := WorkerEnv([]string{"LANG=en", "CLAUDE_CONFIG_DIR=/engine"}, unset, "SKEIN_ENGINE_FLEET"); !slices.Equal(env, []string{"LANG=nl", "SKEIN_ENGINE_FLEET=acme"}) {
 		t.Errorf("WorkerEnv of a caller with no CLAUDE_CONFIG_DIR = %v, want the Engine's left out", env)
 	}
 	state := movesState(t)
-	got := Env("/h", []string{state + "=/s", "TMPDIR=/t", "TMP=/t", "TEMP=/t", "SKEIN_TMUX=/opt/tmux", "AWS_PROFILE=prod"}, "SKEIN_TMUX")
-	if want := map[string]string{appdirs.HomeVar: "/h", state: "/s", "SKEIN_TMUX": "/opt/tmux"}; !maps.Equal(got, want) {
+	temp, err := proc.TempEnv(proc.NeutralDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Env("/h", append(temp, state+"=/s", "SKEIN_TMUX=/box/tmux", "AWS_PROFILE=prod"), "SKEIN_TMUX")
+	if want := map[string]string{appdirs.HomeVar: "/h", state: "/s", "SKEIN_TMUX": "/box/tmux"}; !maps.Equal(got, want) {
 		t.Errorf("Env = %v, want %v", got, want)
 	}
 	if got := Env("/h", []string{state + "="}); !maps.Equal(got, map[string]string{appdirs.HomeVar: "/h"}) {
@@ -121,7 +129,7 @@ func TestAFleetsLoopRunsWithItsOwnSettings(t *testing.T) {
 // or doctor says a fleet's watch runs when nothing runs it.
 func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	t.Parallel()
-	l := list{fleets: []spec.Fleet{{Name: "acme", File: "/srv/acme/skein.toml"}}}
+	l := list{fleets: []spec.Fleet{{Name: "acme", File: "/w/acme/skein.toml"}}}
 	found, err := Find(t.Context(), l, "acme")
 	if err != nil || !found.Handed {
 		t.Errorf("Find = %+v, %v", found, err)
@@ -130,8 +138,8 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 		t.Errorf("Find with no list = %+v, %v", found, err)
 	}
 
-	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Folder: "/srv/acme", Start: "skein engine start",
-		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein-engine", From: "PATH"}
+	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Folder: "/w/acme", Start: "skein engine start",
+		Why: "watch.log says why", Login: "a login item", Installed: "/box/bin/skein-engine", From: "PATH"}
 	for _, c := range []struct {
 		job  spec.ServiceJob
 		want string
@@ -150,18 +158,18 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 		t.Errorf("Warnings with no unit installed = %q, want none", w)
 	}
 	d.EngineJob = spec.ServiceJob{Installed: true, PID: 7}
-	d.Program = "/tmp/candidate/skein-engine"
-	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /tmp/candidate/skein-engine, not /usr/local/bin/skein-engine beside the installed skein") {
+	d.Program = "/box/candidate/skein-engine"
+	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /box/candidate/skein-engine, not /box/bin/skein-engine beside the installed skein") {
 		t.Errorf("another skein: %q", w)
 	}
-	d.Program, d.Skein, d.Setup = "/usr/local/bin/skein", "/usr/local/bin/skein", "skein fleet init"
-	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /usr/local/bin/skein, the installed skein, as engine run did") ||
-		!strings.HasSuffix(w[len(w)-1], "skein fleet init moves it to /usr/local/bin/skein-engine") {
+	d.Program, d.Skein, d.Setup = "/box/bin/skein", "/box/bin/skein", "skein fleet init"
+	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /box/bin/skein, the installed skein, as engine run did") ||
+		!strings.HasSuffix(w[len(w)-1], "skein fleet init moves it to /box/bin/skein-engine") {
 		t.Errorf("the unit of engine run: %q", w)
 	}
-	d.Program = "/tmp/candidate/skein-engine"
+	d.Program = "/box/candidate/skein-engine"
 	d.Handed = false
-	if w := d.Warnings(); w[len(w)-1] != "the Engine isn't looking after acme, so nothing restarts its agents. In /srv/acme, run: skein fleet start" {
+	if w := d.Warnings(); w[len(w)-1] != "the Engine isn't looking after acme, so nothing restarts its agents. In /w/acme, run: skein fleet start" {
 		t.Errorf("not handed: %q", w)
 	}
 }
@@ -174,7 +182,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 // that is not there, and the Engine dies at every login with no line.
 func TestTheEnginesProgramIsThereOnlyWhenItRuns(t *testing.T) {
 	t.Parallel()
-	p := filepath.Join("/opt/b", "skein-engine")
+	p := filepath.Join("/box/b", "skein-engine")
 	if got, err := ProgramAt(p, func(q string) bool { return q == p }); got != p || err != nil {
 		t.Errorf("there: %s, %v", got, err)
 	}

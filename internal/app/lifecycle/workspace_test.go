@@ -251,7 +251,7 @@ func TestAMissingMainCloneIsClonedFirst(t *testing.T) {
 	if n := Decide(ctx, r, cl, now); n.Make != nil || n.Clone != nil || n.Blocked != "" {
 		t.Errorf("a folder there needs no main clone: %+v", n)
 	}
-	if c, err := CloneNeed(r, "acme/docs", "https://github.com/acme/docs", "/h/repos/acme/docs"); err != nil || c == nil || c.Dir != "/h/repos/acme/docs" {
+	if c, err := CloneNeed(r, "acme/docs", "https://github.com/acme/docs", "/h/repos/acme/docs"); err != nil || c == nil || filepath.ToSlash(c.Dir) != "/h/repos/acme/docs" {
 		t.Errorf("an add_dirs clone that is missing: %+v %v", c, err)
 	}
 	if c, err := CloneNeed(r, "acme/shop", "u", w.Dir); err != nil || c != nil {
