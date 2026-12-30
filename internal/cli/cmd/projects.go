@@ -3,12 +3,15 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -102,14 +105,18 @@ func dead(ps []projectscope.Project) int {
 }
 
 // ProjectsForget drops name from the registry. Its roster and its state are
-// left as they are.
-func ProjectsForget(d paths.Dirs, name string) int {
+// left as they are. It is refused while an agent of it runs or may.
+func ProjectsForget(ctx context.Context, d paths.Dirs, name string) int {
 	entries, err := registry.Read(d)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
-	if _, ok := registry.Find(entries, name); !ok {
+	e, ok := registry.Find(entries, name)
+	if !ok {
 		return ending.As(ending.Usage, ui.End(ui.Refused(name+" is not a registered fleet: "+names.Tool+" "+names.Fleets+" lists them")))
+	}
+	if code := forgetsNoneRunning(ctx, d, e); code != 0 {
+		return code
 	}
 	con.Change("forget %s  its roster, state and spool stay where they are", name)
 	if con.DryRun() {
@@ -119,4 +126,36 @@ func ProjectsForget(d paths.Dirs, name string) int {
 		return ending.As(ending.Failed, ui.Die("could not write the list of fleets: %v", err))
 	}
 	return ui.End(ui.Done("forgot " + name))
+}
+
+// forgetsNoneRunning refuses to drop e's fleet while an agent of it runs, or
+// may, naming each: off the list, nothing would look after it. A fleet whose
+// file is gone or names another fleet has no agents to read, and dropping it is
+// the way to be rid of it.
+func forgetsNoneRunning(ctx context.Context, d paths.Dirs, e registry.Entry) int {
+	ps, err := projectscope.Registered(d) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
+	}
+	if slices.ContainsFunc(ps, func(p projectscope.Project) bool {
+		return p.Name == e.Name && (p.Status == projectscope.Missing || p.Status == projectscope.Renamed)
+	}) {
+		return 0
+	}
+	f := spec.EngineFleet{Name: e.Name, File: e.File}
+	var owned []spec.EngineFleet
+	if EngineDoor != nil && d.State != "" {
+		if kept, err := EngineDoor(d.State).Fleets(ctx); err == nil {
+			owned = kept.Fleets // unread, f is read as one the Engine does not keep
+		}
+	}
+	busy, blind, code := agentsRunning(ctx, d, owned, []spec.EngineFleet{f}, e.Name+" was not dropped")
+	if code != 0 || len(busy)+len(blind) == 0 {
+		return code
+	}
+	why := blindWords(blind)
+	if len(busy) > 0 {
+		why = plural(sayRunning(busy), "agent runs", "agents run") + ". Stop what runs first: " + names.Expand(names.Tool+" {down} --fleet "+e.Name)
+	}
+	return ending.As(ending.Refused, ui.End(ui.Refused(e.Name+" was not dropped: "+why).Because(reasons.CauseAgentsRunning)))
 }
