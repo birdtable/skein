@@ -22,6 +22,21 @@ import (
 // own lines go to w.
 type JobHost func(ctx context.Context, w io.Writer, argv []string, record ...func(tree string) error) (int, error)
 
+type lettingLeaveKey struct{}
+
+// LettingLeave is ctx for a JobHost whose run lets a program of it leave the
+// run's Windows job by asking to, as a detached run does: what left is past
+// the run's end and its stop. It changes nothing on any other system.
+func LettingLeave(ctx context.Context) context.Context {
+	return context.WithValue(ctx, lettingLeaveKey{}, true)
+}
+
+// LetsLeave is whether ctx is LettingLeave's.
+func LetsLeave(ctx context.Context) bool {
+	lets, ok := ctx.Value(lettingLeaveKey{}).(bool)
+	return ok && lets
+}
+
 // ErrNotRegistered is a name, or the job host, nothing registered.
 var ErrNotRegistered = errors.New("not registered")
 

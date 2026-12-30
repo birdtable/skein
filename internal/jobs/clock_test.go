@@ -48,7 +48,7 @@ func TestASlotWaitPausesHatchsClock(t *testing.T) { //nolint:paralleltest // ser
 	dir := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
 		path, getenv := clockFile(t)
-		first, err := AcquireClocked(context.Background(), spec(dir, 1, "builder", 0), getenv, roomy, nil)
+		first, err := AcquireClocked(context.Background(), spec(dir, 1, "builder", 0), getenv, roomy, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +57,7 @@ func TestASlotWaitPausesHatchsClock(t *testing.T) { //nolint:paralleltest // ser
 		}
 		got := make(chan error, 1)
 		go func() {
-			h, err := AcquireClocked(context.Background(), spec(dir, 1, "builder-2", 0), getenv, roomy, nil)
+			h, err := AcquireClocked(context.Background(), spec(dir, 1, "builder-2", 0), getenv, roomy, nil, nil)
 			if err == nil && clockSaid(t, path) != "wait acme/builder\ngo\n" { // "go" lands before the command runs
 				err = os.ErrInvalid
 			}
@@ -85,7 +85,7 @@ func TestASlotWaitPausesHatchsClock(t *testing.T) { //nolint:paralleltest // ser
 		defer held.Release()
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		defer cancel()
-		if _, err := AcquireClocked(ctx, spec(dir, 1, "builder-2", 0), getenv, roomy, nil); err == nil {
+		if _, err := AcquireClocked(ctx, spec(dir, 1, "builder-2", 0), getenv, roomy, nil, nil); err == nil {
 			t.Fatal("a held slot was had")
 		}
 		if said := clockSaid(t, path); said != "wait acme/builder\ngo\n" {
@@ -105,7 +105,7 @@ func TestASlotWaitPausesHatchsClock(t *testing.T) { //nolint:paralleltest // ser
 			func(string) string { return missing },
 		} {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-			_, _ = AcquireClocked(ctx, spec(dir, 1, "builder-2", 0), env, roomy, nil)
+			_, _ = AcquireClocked(ctx, spec(dir, 1, "builder-2", 0), env, roomy, nil, nil)
 			cancel()
 		}
 		if _, err := os.Stat(missing); !os.IsNotExist(err) {
@@ -137,7 +137,7 @@ func TestAJobWaitsBelowTheDiskFloor(t *testing.T) { //nolint:paralleltest // ser
 			return short(int64(reads), 3, "/vol", "3B")
 		}
 		var told []string
-		h, err := AcquireClocked(context.Background(), spec(dir, 1, "builder", 0), getenv, below, func(s string) { told = append(told, s) })
+		h, err := AcquireClocked(context.Background(), spec(dir, 1, "builder", 0), getenv, below, nil, func(s string) { told = append(told, s) })
 		if st, rerr := Read(filepath.Join(filepath.Dir(dir), DiskQueue), DiskPlaces); rerr != nil || len(st.Holders) != 0 {
 			t.Errorf("a place in %s kept after the wait: %v %v", DiskQueue, st.Holders, rerr)
 		}
