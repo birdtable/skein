@@ -368,7 +368,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 	if !a.State.Running() || a.EventsUnread {
 		return nil // unread events are not silence (R5)
 	}
-	if len(mine) == 0 {
+	if mine.last() == nil {
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
 			Detail: "alive, and no hook event recorded: the session may sit at a trust dialog or run without skein's plugin"}}
 	}
@@ -387,31 +387,6 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 	return append(out, turnFindings(a, mine, now, th, lead)...)
 }
 
-// eventsOf is a's own of events: its session's where both name one, and
-// those since its start where it has none. Its own are most often a run at
-// the end of an agent's events, its session's or those since its start,
-// and that run is handed back as it is, cut to its length, with no copy.
-func eventsOf(a Agent, events []spec.SpoolEvent) []spec.SpoolEvent {
-	own := func(e spec.SpoolEvent) bool {
-		return e.Agent == a.Name && (a.Session == "" || e.Session == "" || e.Session == a.Session) &&
-			(a.Session != "" || a.Started.IsZero() || !e.TS.Before(a.Started))
-	}
-	run := len(events)
-	for run > 0 && own(events[run-1]) {
-		run--
-	}
-	if !slices.ContainsFunc(events[:run], own) {
-		return slices.Clip(events[run:])
-	}
-	mine := events[:0:0]
-	for _, e := range events {
-		if own(e) {
-			mine = append(mine, e)
-		}
-	}
-	return mine
-}
-
 // waitingIdle is an agent the runtime says is not busy, with no note of
 // skein's waiting for it: a hub or a lead at its prompt for the next
 // message is doing its job, and an instruction it answered without a tool
@@ -424,18 +399,13 @@ func waitingIdle(a Agent) bool {
 // stalled is an instruction from another session, then no tool step, no
 // message sent and no turn end for StallAfter, while not waiting.
 // Assess holds it to an agent that is busy, or idle with a note waiting.
-func stalled(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Finding, bool) {
-	at := -1
-	for i, e := range ev {
+func stalled(a Agent, mine *own, now time.Time, th Thresholds) (Finding, bool) {
+	var in *spec.SpoolEvent
+	for e := range mine.latest() {
 		if e.Kind == spec.SpoolTurnStart && e.Str("from") != "" {
-			at = i
+			in = e
+			break
 		}
-	}
-	if at < 0 {
-		return Finding{}, false
-	}
-	in := ev[at]
-	for _, e := range ev[at+1:] {
 		switch e.Kind {
 		// A turn that ended answered it, in text alone or by handing off
 		// to background tasks; one the API failed is a failed turn's
@@ -448,7 +418,7 @@ func stalled(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Findi
 			}
 		}
 	}
-	if now.Sub(in.TS) < th.StallAfter {
+	if in == nil || now.Sub(in.TS) < th.StallAfter {
 		return Finding{}, false
 	}
 	return Finding{Agent: a.Name, Kind: Stalled, Since: in.TS, Operator: true,
@@ -457,15 +427,15 @@ func stalled(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Findi
 
 // silent is a working agent with no event for StallAfter and no background
 // task listed at its last turn end: it names the step it is on.
-func silent(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Finding, bool) {
+func silent(a Agent, mine *own, now time.Time, th Thresholds) (Finding, bool) {
 	if a.State != contract.Working {
 		return Finding{}, false
 	}
-	last := ev[len(ev)-1]
+	last := mine.last()
 	if now.Sub(last.TS) < th.StallAfter {
 		return Finding{}, false
 	}
-	if end := lastOf(ev, spec.SpoolTurnEnd); end != nil {
+	if end := lastOf(mine, spec.SpoolTurnEnd); end != nil {
 		if n, ok := end.Data["background_tasks"].(float64); ok && n > 0 {
 			return Finding{}, false
 		}
@@ -487,7 +457,7 @@ func StallDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) t
 		return time.Time{}
 	}
 	mine := eventsOf(a, events)
-	if len(mine) == 0 {
+	if mine.last() == nil {
 		return time.Time{}
 	}
 	// with no threshold, each says whether its episode is open at all, and
@@ -511,7 +481,7 @@ func StallDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) t
 // wait skein read from the pane (contract.AtDialog) has none: the session's
 // events did not tell it, and dating it by them would give a new episode,
 // and a new note, with nothing changed.
-func waitSince(a Agent, mine []spec.SpoolEvent) *spec.SpoolEvent {
+func waitSince(a Agent, mine *own) *spec.SpoolEvent {
 	if a.Note == contract.AtDialog {
 		return nil
 	}
@@ -560,7 +530,7 @@ func continueDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		return time.Time{}, ""
 	}
 	mine := eventsOf(a, events)
-	if len(mine) == 0 {
+	if mine.last() == nil {
 		return time.Time{}, ""
 	}
 	if Limited(a) {
@@ -586,10 +556,10 @@ func continueDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 	return time.Time{}, ""
 }
 
-func lastOf(ev []spec.SpoolEvent, kind string) *spec.SpoolEvent {
-	for i := len(ev) - 1; i >= 0; i-- {
-		if ev[i].Kind == kind {
-			return &ev[i]
+func lastOf(mine *own, kind string) *spec.SpoolEvent {
+	for e := range mine.latest() {
+		if e.Kind == kind {
+			return e
 		}
 	}
 	return nil

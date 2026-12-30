@@ -20,15 +20,27 @@ import (
 // does not slide forward each read every row again. A read that fails is
 // unread, as Events says it, and leaves what was kept as it was (R5).
 //
+// Rows, where set, are the rows of the process that holds the databases, read
+// with no socket between, in place of what Reads gives.
+//
 // Pare, where set, is applied to each row as it is kept, so a reader that
 // reads only some of a row's data keeps only those: the window is most of a
 // busy fleet's live heap, and a row's data is most of the row.
 type KeptEvents struct {
 	Events
+	Rows  WindowRows
 	Pare  func(spec.SpoolEvent) spec.SpoolEvent
 	mu    sync.Mutex
 	held  map[string]kept // by project
 	keeps uint64          // the keeps so far, which numbers each
+}
+
+// WindowRows are a fleet's event rows as a kept window is read from them: a
+// first time in pages, and past its last row from then on. A fleet with no
+// database has none, which is no error.
+type WindowRows interface {
+	spec.EngineEventPages
+	spec.EngineEventIncrements
 }
 
 // kept is the rows of a window by agent, each agent's oldest first as the
@@ -89,17 +101,24 @@ func (k *KeptEvents) Split(project string, from, to time.Time) (Split, error) {
 	return Split{ByAgent: k.keep(project, w), Behind: got.Behind}, nil
 }
 
+// reads is what the window is read from, nil where nothing is.
+func (k *KeptEvents) reads() any {
+	switch {
+	case k.Rows != nil:
+		return k.Rows
+	case k.Reads != nil:
+		return k.Reads(k.State)
+	}
+	return nil
+}
+
 // first is the window from from to to read whole, by agent. Where the Engine's
 // reads hand it a page at a time each row goes into its agent's rows as its
 // page decodes, so the window is held once; where they do not, it is
 // OfKind's one slice split by agent, a second copy of every row.
 func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.SpoolRead, error) {
 	w := kept{from: from, to: to}
-	if k.Reads == nil {
-		got, err := k.OfKind(project, "", from, to)
-		return w, got, err
-	}
-	pages, ok := k.Reads(k.State).(spec.EngineEventPages)
+	pages, ok := k.reads().(spec.EngineEventPages)
 	if !ok {
 		got, err := k.OfKind(project, "", from, to)
 		if err == nil && len(got.Unread) == 0 {
@@ -117,7 +136,7 @@ func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.Spool
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; the EventSource port takes no context
 	defer cancel()
-	if !asked(ctx, k.List, k.State, project) {
+	if k.Rows == nil && !asked(ctx, k.List, k.State, project) {
 		return w, spec.SpoolRead{}, nil
 	}
 	// the read runs in its own goroutine, which may outlive a deadline: it
@@ -154,11 +173,8 @@ func (k *KeptEvents) after(project string, prev kept, from, to time.Time) (Split
 	for _, rows := range prev.by {
 		held += len(rows) - firstFrom(rows, from)
 	}
-	if held == 0 || k.Reads == nil {
-		return Split{}, false
-	}
-	inc, ok := k.Reads(k.State).(spec.EngineEventIncrements)
-	if !ok {
+	inc, ok := k.reads().(spec.EngineEventIncrements)
+	if held == 0 || !ok {
 		return Split{}, false
 	}
 	wait := k.Deadline
@@ -277,25 +293,56 @@ var kepts = struct { //nolint:gochecknoglobals // a long-lived reader's rows, ke
 
 // WiredSplit is project's events from from to to by agent, for a reader
 // that reads the window again each round: through a KeptEvents of d's
-// state folder where the build wired Events, and as Wired reads it,
-// split, otherwise. pare is the KeptEvents' Pare, taken where the folder's
-// is first made: one reader reads each state folder's window.
+// state folder where the build wired Events or, in the Engine's own process,
+// WindowRows, and as Wired reads it, split, otherwise. pare is the
+// KeptEvents' Pare, taken where the folder's is first made: one reader reads
+// each state folder's window. ForgetSplit lets a project's go.
 func WiredSplit(d paths.Dirs, project string, from, to time.Time, pare func(spec.SpoolEvent) spec.SpoolEvent) (Split, error) {
 	src, err := spec.WiredEvents(d.State)
 	if err != nil {
 		return Split{}, err
 	}
-	ev, ok := src.(Events)
-	if !ok {
-		got, err := src.Between(project, from, to)
-		return Split{ByAgent: SplitByAgent(got.Events), Unread: got.Unread, Behind: got.Behind}, err
+	if k := keptOf(d.State, src, pare); k != nil {
+		return k.Split(project, from, to)
 	}
+	got, err := src.Between(project, from, to)
+	return Split{ByAgent: SplitByAgent(got.Events), Unread: got.Unread, Behind: got.Behind}, err
+}
+
+// keptOf is state's KeptEvents over src, made where there is none, and nil
+// where src can't be kept. Rows kept from another WindowRows than src are
+// another Engine's, and are let go.
+func keptOf(state string, src spec.EventSource, pare func(spec.SpoolEvent) spec.SpoolEvent) *KeptEvents {
+	kepts.Lock()
+	defer kepts.Unlock()
+	k := kepts.by[state]
+	switch src := src.(type) {
+	case Events:
+		if k == nil {
+			k = &KeptEvents{Events: src, Pare: pare}
+		}
+	case WindowRows:
+		if k == nil || k.Rows != src {
+			k = &KeptEvents{State: state, Rows: src, Pare: pare}
+		}
+	default:
+		return nil
+	}
+	kepts.by[state] = k
+	return k
+}
+
+// ForgetSplit lets go of the rows WiredSplit kept of project under d, once
+// its loop has ended: a big fleet's day is tens of megabytes, and the next
+// loop reads it whole again.
+func ForgetSplit(d paths.Dirs, project string) {
 	kepts.Lock()
 	k := kepts.by[d.State]
-	if k == nil {
-		k = &KeptEvents{Events: ev, Pare: pare}
-		kepts.by[d.State] = k
-	}
 	kepts.Unlock()
-	return k.Split(project, from, to)
+	if k == nil {
+		return
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	delete(k.held, project)
 }
