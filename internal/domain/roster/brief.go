@@ -3,7 +3,7 @@ package roster
 import "github.com/birdtable/skein/internal/kernel/spec"
 
 // A Brief is the roster's [brief] table: how skein reads what a start puts
-// in an agent's context, which skein hook floor shows by part.
+// in an agent's context, which skein agent brief --size shows by part.
 type Brief struct {
 	// CharsPerToken is how many bytes of text skein counts as one token when
 	// it estimates a part of the start context: 0 for DefaultCharsPerToken.

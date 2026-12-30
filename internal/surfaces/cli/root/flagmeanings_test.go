@@ -85,6 +85,7 @@ func flagMeanings() map[string]flagMeaning {
 		"share":       {"float64", "a team's share of the cap", []string{names.Promote}},
 		"shell":       {"bool", "run it through the caller's shell", []string{names.Job}},
 		"since":       {"string", "from then on: 18:00, 12h, or a date and time", []string{names.Report, names.Job + " history"}},
+		"size":        {"bool", "the start context by part, in tokens", []string{names.Floor}},
 		"start":       {"string", "when an agent starts", []string{names.Add}},
 		"summary":     {"string", "what an agent is responsible for", []string{names.Add}},
 		"team":        {"string", "a team's name", []string{names.Agent, names.Agent + " list", names.Stop, names.Add, names.Adopt}},

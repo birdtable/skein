@@ -115,7 +115,7 @@ them reads these instead:
 
 | Was | Now |
 |---|---|
-| 2, drift: `plan` or `config diff` found a difference | 1, failed, with the difference printed |
+| 2, drift: `plan` or `config diff` found a difference | 0, with the difference printed; `agent diff --json` says `differs` |
 | 64, usage | 2, usage |
 | 69, a reading not taken | 1, failed |
 | 75, refused | 5, refused, or 3, busy, where another run holds what this one needs |

@@ -95,6 +95,13 @@ func ConfigShow(d paths.Dirs, o ConfigOptions) int {
 	if o.JSON {
 		return printJSON(e)
 	}
+	_, _ = io.WriteString(configOut(), showText(d, t, e)) //nolint:errcheck // a stdout that fails has no one to tell
+	return 0
+}
+
+// showText is Show of e as this machine has it: where a start of it runs, and
+// where its run logs are.
+func showText(d paths.Dirs, t *roster.Tree, e roster.Effective) string {
 	team := ""
 	if a, ok := t.Formation.Agent(e.Agent); ok {
 		team = a.Team
@@ -110,8 +117,7 @@ func ConfigShow(d paths.Dirs, o ConfigOptions) int {
 		pl := found.Place(e.Account)
 		at = &pl
 	}
-	_, _ = io.WriteString(configOut(), Show(e, runsRow(t.Formation, team), at))
-	return 0
+	return Show(e, runsRow(t.Formation, team), at)
 }
 
 // commandAccount is the home a command put agent on while its binding says
@@ -235,15 +241,17 @@ type DiffReport struct {
 	Started string          `json:"started"`
 	Now     string          `json:"now"`
 	Changes []roster.Change `json:"changes"`
-	// Unread is why there is nothing to compare against, ending failed:
-	// started is then "" and changes empty, never a diff against nothing.
+	// Differs is whether the two configs do, null where it was not read.
+	Differs *bool `json:"differs"`
+	// Unread is why there is nothing to compare against: started is then ""
+	// and changes empty, never a diff against nothing.
 	Unread string `json:"unread,omitempty"`
 }
 
 // ConfigDiff compares an agent's effective config with the one it was last
-// started with, by the hash the start recorded. It exits 0 when they are
-// the same, and ends failed when they differ or when no start recorded
-// one: unread, never "the same" (R5).
+// started with, by the hash the start recorded. It exits 0 whether or not
+// they differ, which it says. Where no start recorded one it ends not ready,
+// and where it could not be read, failed: never "the same" (R5).
 func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 	t, code := loadTree(d, o.File)
 	if t == nil {
@@ -262,7 +270,7 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 		ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []roster.Change{}, Unread: err.Error()}})
 	}
 	if errors.Is(err, startconfig.ErrNotStarted) {
-		return ending.As(ending.Failed, ui.Die("%s: config %s now, and %v", o.Agent, now.Hash, err))
+		return ending.As(ending.NotReady, ui.Die("%s: config %s now, and %v", o.Agent, now.Hash, err))
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the config %s started with: %v", o.Agent, err))
@@ -276,11 +284,12 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 			}
 		}
 	}
-	ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]roster.Change{}, changes...)}})
+	differs := len(changes) > 0
+	ui.Detailed.Store(&ui.Detail{Diff: DiffReport{Schema: 1, Agent: o.Agent, Differs: &differs, Started: was.Hash, Now: now.Hash, Changes: append([]roster.Change{}, changes...)}})
 	_, _ = io.WriteString(configOut(), diffText(o.Agent, was.Hash, now.Hash, changes)) //nolint:errcheck // a stdout that fails has no one to tell
-	if len(changes) > 0 {
+	if differs {
 		ui.AddOutcome(o.Agent, ui.ResultDiffers, "")
-		return ending.Code(ending.Failed)
+		return 0
 	}
 	ui.AddOutcome(o.Agent, ui.ResultSame, "")
 	return 0

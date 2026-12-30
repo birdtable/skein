@@ -81,10 +81,10 @@ var readsFlagRows = []flagRow{
 		stdout: []string{"builder  kind builder", "account"}},
 	{name: "config show --json is the machine-readable form", args: []string{"agent", "show", "builder", "--json"}, flags: []string{"--json"}, files: roster(),
 		stdout: []string{`"agent": "builder"`, `"hash"`}},
-	{name: "config diff of an agent never started ends failed", args: []string{"agent", "diff", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
-		code: ending.Code(ending.Failed), stderr: []string{"nothing started it through skein yet"}},
+	{name: "config diff of an agent never started ends not ready", args: []string{"agent", "diff", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		code: ending.Code(ending.NotReady), stderr: []string{"nothing started it through skein yet"}},
 	{name: "config diff --json says it is unread", args: []string{"agent", "diff", "builder", "--json"}, flags: []string{"--json"}, files: roster(),
-		code: ending.Code(ending.Failed), stdout: []string{`"result": "refused"`, `"diff": {`, `"unread"`, `"changes": []`}},
+		code: ending.Code(ending.NotReady), stdout: []string{`"result": "refused"`, `"diff": {`, `"unread"`, `"changes": []`}},
 
 	{name: "check counts what the roster holds", args: []string{"fleet", "check", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"ok  1 agent, 0 teams, 1 kind, depth 1"}},
@@ -130,10 +130,10 @@ func readsEnvRows() []flagRow {
 }
 
 // readsExit is the code a reading command exits with on a roster that started
-// nothing: config diff has no start to compare, and says so, failed.
+// nothing: agent diff has no start to compare, and says so, not ready.
 func readsExit(name string) int {
 	if name == "agent diff" {
-		return ending.Code(ending.Failed)
+		return ending.Code(ending.NotReady)
 	}
 	return 0
 }

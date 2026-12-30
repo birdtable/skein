@@ -348,11 +348,21 @@ func showCmd(kind bool) *cobra.Command {
 	if kind {
 		path, of, example = names.KindShow, "kind", "reviewer"
 	}
+	short, lead := "Its config, each value with its file and line", ""
+	if !kind {
+		short = "Its status, its config and the last its session did"
+		lead = `The agent as ` + names.Tool + ` ` + names.Status + ` has it, since when it is up, how full its context is and
+the account it runs on, each unread where it can't be read. Then its config, and
+the last 20 tool calls of its session, the newest last. Where its status can't be
+read it shows the rest and exits 1.
+
+`
+	}
 	o := cmd.ConfigOptions{Kind: kind}
 	c := &cobra.Command{
 		Use:   names.Last(path) + " <" + of + ">",
-		Short: "Its config, each value with its file and line",
-		Long: `An agent's settings come from machine.toml, skein.toml's [defaults], its
+		Short: short,
+		Long: lead + `An agent's settings come from machine.toml, skein.toml's [defaults], its
 kind's kinds/<kind>.toml and its own agents/<name>.toml, the most specific
 winning and the strictest limit holding. This is every value set for the ` + of + `,
 with the file and line it came from, then the keys no level set, which Claude's
@@ -365,7 +375,10 @@ config home a start runs in and its account now. It only reads.
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Agent = file(c), a[0]
 			d, _ := cmd.FoldersOrUnread() // unread, the roster's pin stands (R9): not withDirs
-			return exitErr(cmd.ConfigShow(d, o))
+			if !kind {
+				return exitErr(cmd.AgentShow(c.Context(), d, o))
+			}
+			return exitErr(cmd.ConfigShow(d, o)) //nolint:contextcheck // it reads files under no context
 		},
 	}
 	ownJSON(c, &o.JSON)
@@ -380,8 +393,8 @@ func diffCmd() *cobra.Command {
 		Long: names.Expand(`Each field that changed since the agent's last start, by the hash the start
 recorded, and what it takes: the next compaction, a restart and resume, or a
 fresh start, the next round, for idle_timeout, or the next
-start, for resume_max. Exits 0 when nothing changed, and 1 when something
-changed or no start recorded a config.
+start, for resume_max. Exits 0 whether or not something changed, which --json
+says as differs, and 4 when no start recorded a config.
 
   skein {diff} builder-2`),
 		Args: cobra.ExactArgs(1),
@@ -394,31 +407,42 @@ changed or no start recorded a config.
 	return c
 }
 
-// floorCmd is agent brief: an agent's start context, by part.
+// floorCmd is agent brief: the brief a start gives an agent, or with --size
+// its start context, by part.
 func floorCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, size bool
 	c := &cobra.Command{
 		Use:   names.Last(names.Floor) + " <agent>",
 		Short: "What a start tells it",
-		Long: names.Expand(`The agent's start context, part by part: skein's brief and skills, the
-plugins and the config home's skills the runtime lists, and the runtime's own
-tool definitions and system prompt, each in tokens, estimated as the bytes over
-skein.toml's [brief] chars_per_token (4 unset). Each part is read before the
-roster's cuts and after them, as the agent starts. A part that can't be read
-says unread, never 0, and the total says the start context is more than it
-counts. It names the keys that cut what is on: plugins_enabled and
+		Long: names.Expand(`The brief skein gives the agent as it starts: the phase, who it is and answers
+to, where it works, its run log and its last NOW line, then its instructions. It
+is made now, as a start would make it, and what a start can't read says unread.
+
+--size is the agent's whole start context instead, part by part: skein's brief
+and skills, the plugins and the config home's skills the runtime lists, and the
+runtime's own tool definitions and system prompt, each in tokens, estimated as
+the bytes over skein.toml's [brief] chars_per_token (4 unset). Each part is read
+before the roster's cuts and after them, as the agent starts. A part that can't
+be read says unread, never 0, and the total says the start context is more than
+it counts. It names the keys that cut what is on: plugins_enabled and
 skills_enabled in the runtime block of the agent's or its kind's file, and
-[brief] max_chars in skein.toml, which caps skein's brief. It only reads.
+[brief] max_chars in skein.toml, which caps skein's brief. Both only read.
 
   skein {floor} builder-2
-  skein {floor} builder-2 --json`),
+  skein {floor} builder-2 --size`),
 		Args: cobra.ExactArgs(1),
 	}
 	c.RunE = func(c *cobra.Command, a []string) error {
 		o := cmd.FloorOptions{File: file(c), Agent: a[0], JSON: asJSON}
-		return withDirs(func(d paths.Dirs) int { return cmd.Floor(d, o) })
+		return withDirs(func(d paths.Dirs) int {
+			if size {
+				return cmd.Floor(d, o) //nolint:contextcheck // as on main: its reads are the hook's own
+			}
+			return cmd.AgentBrief(c.Context(), d, o)
+		})
 	}
 	ownJSON(c, &asJSON)
+	c.Flags().BoolVar(&size, "size", false, "Its whole start context by part, in tokens, not the brief's text")
 	return c
 }
 

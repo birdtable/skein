@@ -135,7 +135,7 @@ func TestGoldenJSONForms(t *testing.T) {
 	detailForm(t, "start-builder-dispatch.json", 0, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }, dirs...)
 	jsonForm(t, "job.json", 0, func() int { return Job(envDirs(t), JobOptions{JSON: true}) }, dirs...)
 	jsonForm(t, "version.json", 0, func() int { return Version("v0.1.0", "6b0dd94", true) })
-	detailForm(t, "config-diff-unread.json", ending.Code(ending.Failed), func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder"}) }, dirs...)
+	detailForm(t, "config-diff-unread.json", ending.Code(ending.NotReady), func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder"}) }, dirs...)
 	tr, err := rostertree.Load(rostertree.Paths{Roster: p.file})
 	if err != nil {
 		t.Fatal(err)

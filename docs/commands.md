@@ -44,9 +44,9 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | `skein agent update NAME --lead AGENT` | change who an agent reports to, `--lead operator` for nobody but you; a lead that is under the agent already is refused, exit 2. Nothing restarts |
 | `skein agent rename OLD NEW` | call an agent something else once it stands down, and no other session works in its folder or below it: its roster lines, files, state, session and worktree move; its branch stays. Its next brief gives the NOW line it left off at under the old name, until it writes one under the new |
 | `skein agent remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work and while another session works in its folder or below it, and archive what its launcher made for it; the files git ignores in a worktree it deletes are named first |
-| `skein agent show NAME` | an agent's effective config, each value with its file and line |
-| `skein agent diff NAME` | that config against the one the agent last started with: exit 1 when it changed |
-| `skein agent brief NAME` | an agent's start context part by part, in tokens: skein's brief and skills, the plugins and skills Claude lists, its tool definitions and system prompt, and the keys that cut each |
+| `skein agent show NAME` | what an agent does now: its status, since when it is up, how full its context is and its account, each unread where it can't be read; its effective config, each value with its file and line; and the last 20 tool calls of its session. It exits 1 where its status is unread, with the rest shown |
+| `skein agent diff NAME` | its config against the one it last started with, exit 0 whether or not it changed (`differs` in `--json`), and 4 when no start recorded one |
+| `skein agent brief NAME` | the brief a start gives it, made now. `--size` is its whole start context instead, part by part, in tokens: skein's brief and skills, the plugins and skills Claude lists, its tool definitions and system prompt, and the keys that cut each |
 | `skein agent start NAME` | start one agent; one that must wait is queued, exit 0, with the guard that holds it and a `skein agent pause` line for each idle agent whose room it could take; in a fleet the Engine doesn't look after yet, the others stay off until `skein fleet start` |
 | `skein agent run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein agent stop NAME` | stand an agent down once its work is pushed; refused over unsaved work, exit 5, it says what the check answered and the two ways on: pause it with its work as it is, or have it save |
@@ -224,7 +224,7 @@ place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `s
 | `skein start`, `stop`, `run`, `send`, `add`, `remove`, `rename` | the same after `skein agent` |
 | `skein park`, `open`, `adopt` | `skein agent pause`, `attach`, `import` |
 | `skein release` | `skein agent send --held` |
-| `skein config show`, `config diff`, `hook floor` | `skein agent show`, `diff`, `brief`, and `skein kind show` of a kind |
+| `skein config show`, `config diff`, `hook floor` | `skein agent show`, `diff`, `brief --size`, and `skein kind show` of a kind |
 | `skein init`, `setup`, `projects add` | `skein fleet init`; what `setup` did for a machine, `skein fleet start` does too where it is still missing |
 | `skein projects`, `projects forget` | `skein fleet`, `skein fleet remove` |
 | `skein check`, `report`, `usage` | the same after `skein fleet` |
