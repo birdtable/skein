@@ -189,6 +189,10 @@ Each long check has a place:
   birdtable/ci's `ref-against-base.yml`. The tables, and their diff, are the job summary and one comment
   on the pull request, posted by ci's `sticky-comment.yml`; the fleet's databases are in actions/cache by
   size and by `internal/tooling/perf`'s files. Only its `comment` job writes, and it runs none of the ref.
+- **The update from the release before**, before the tag, on ubuntu and on macOS:
+  `gh workflow run flake-hunt.yml -f test=TestAnUpdateFromTheReleaseBeforeKeepsTheFleet -f package=./internal/tooling/acceptance -f count=2`,
+  and again with `-f os=macos-latest`. It updates a running fleet from the latest release to this tree and back.
+  The job's page shows what a person reads between the two programs.
 - **One test, many times:** `flake-hunt.yml`, started by hand, runs one test on one system at one
   commit. The week's flaky tests and the long fuzz are birdtable/ci's go-flake-hunt and go-nightly.
 

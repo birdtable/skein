@@ -5,10 +5,12 @@ package acceptance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,8 +27,9 @@ import (
 // hosts, read before TestMain takes the run's variables away.
 var hunted = os.Getenv("RUNNER_ENVIRONMENT") == "github-hosted" && os.Getenv("GITHUB_WORKFLOW") == "flake-hunt" //nolint:gochecknoglobals // read once, before any test
 
-// releasedBefore is the release a person updates from.
-const releasedBefore = "v0.6.4"
+// summary is the file a hosted job shows on its page, read before TestMain
+// takes the run's variables away: a passed hunt prints no test's log.
+var summary = os.Getenv("GITHUB_STEP_SUMMARY") //nolint:gochecknoglobals // read once, before any test
 
 // A person on the release before replaces both programs with this tree's and
 // restarts the Engine, with three agents running, one paused and a note held
@@ -43,7 +46,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
 
-	old, next := bothReleases(ctx, t)
+	release, old, next := bothReleases(ctx, t)
 	installed := testkit.ShortDir(t)
 	replace := func(from string) { replacePrograms(t, from, installed) }
 	replace(old)
@@ -144,7 +147,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		t.Logf("%s, the hook: exit %d\n%s", when, r.Code, r.Out())
 	}
 	before, was := starts(), shown()
-	hook("under " + releasedBefore)
+	hook("under " + release)
 
 	check := func(when string) {
 		t.Helper()
@@ -182,10 +185,11 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	}
 	between := func(when string) {
 		t.Helper()
-		person("version")
-		person("fleet", "show")
-		person("agent")
-		person("doctor")
+		read := "## " + when + "\n"
+		for _, args := range [][]string{{"version"}, {"fleet", "show"}, {"agent"}, {"doctor"}} {
+			read += "\n`skein " + strings.Join(args, " ") + "`\n\n```\n" + person(args...).Out() + "\n```\n"
+		}
+		show(t, read)
 		hook(when)
 	}
 
@@ -193,25 +197,59 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	between("this tree's programs, the Engine not yet restarted")
 	check("after the update")
 	replace(old)
-	between(releasedBefore + " put back, the Engine not yet restarted")
+	between(release + " put back, the Engine not yet restarted")
 	check("after going back")
 }
 
-// bothReleases is a folder with the programs of the release before, and one
-// with this tree's.
-func bothReleases(ctx context.Context, t *testing.T) (old, next string) {
+// show adds text to the job's page, where there is one.
+func show(t *testing.T, text string) {
+	t.Helper()
+	if summary == "" {
+		return
+	}
+	f, err := os.OpenFile(summary, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString(text + "\n")
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// bothReleases is the release a person updates from, the latest the module
+// proxy serves, with a folder of its programs, and one of this tree's,
+// stamped as the patch after it.
+func bothReleases(ctx context.Context, t *testing.T) (release, old, next string) {
 	t.Helper()
 	old = testkit.ShortDir(t)
-	install := exec.CommandContext(ctx, "go", "install", "github.com/birdtable/skein/cmd/...@"+releasedBefore)
-	install.Env = append(testkit.Clean(os.Environ()), "GOBIN="+old, "GOPROXY=https://proxy.golang.org", "GOSUMDB=sum.golang.org", "GONOPROXY=", "GOFLAGS=")
-	if out, err := install.CombinedOutput(); err != nil {
-		t.Fatalf("go install of %s: %v\n%s", releasedBefore, err, out)
+	proxied := func(args ...string) string {
+		t.Helper()
+		c := exec.CommandContext(ctx, "go", args...) //nolint:gosec // this test's own words and the proxy's version
+		c.Dir = old                                  // outside this tree's module
+		c.Env = append(testkit.Clean(os.Environ()), "GOBIN="+old, "GOPROXY=https://proxy.golang.org", "GOSUMDB=sum.golang.org", "GONOPROXY=", "GOFLAGS=")
+		out, err := c.Output()
+		if err != nil {
+			if said, ok := errors.AsType[*exec.ExitError](err); ok {
+				out = said.Stderr
+			}
+			t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+		return strings.TrimSpace(string(out))
 	}
+	release = proxied("list", "-m", "-f", "{{.Version}}", "github.com/birdtable/skein@latest")
+	proxied("install", "github.com/birdtable/skein/cmd/...@"+release)
+	stem, patch, _ := strings.CutLast(release, ".")
+	n, err := strconv.Atoi(patch)
+	if err != nil {
+		t.Fatalf("the latest release is %q, not vX.Y.Z", release)
+	}
+	stamp := stem + "." + strconv.Itoa(n+1)
 	next = testkit.ShortDir(t)
-	skeinProgram.X("main.version", "v0.6.5").Install(t, next, "skein")
-	enginetest.Program.X("main.version", "v0.6.5").Install(t, next, "skein-engine")
+	skeinProgram.X("main.version", stamp).Install(t, next, "skein")
+	enginetest.Program.X("main.version", stamp).Install(t, next, "skein-engine")
 	testkit.Build("cmd/skein-hook").Install(t, next, "skein-hook")
-	return old, next
+	return release, old, next
 }
 
 // replacePrograms puts from's three programs where a person has them installed.
