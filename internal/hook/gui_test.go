@@ -116,8 +116,8 @@ func TestTheGUIGuardFailsOpen(t *testing.T) { //nolint:paralleltest // serial: n
 	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "machine.toml could not be read") {
 		t.Errorf("broken machine.toml: %s %+v", x.out.String(), x.events)
 	}
-	x, _ = guiFixture(t, "[guards.gui]\n", spec.Screen{Unread: []string{"the lock: ioreg is not on PATH"}})
-	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "ioreg is not on PATH") {
+	x, _ = guiFixture(t, "[guards.gui]\n", spec.Screen{Unread: []string{"the lock: its reader is not on PATH"}})
+	if x.run("PreToolUse", "", click); denied(t, x) != "" || !guiReason(x, "its reader is not on PATH") {
 		t.Errorf("unread screen: %s %+v", x.out.String(), x.events)
 	}
 	x, _ = guiFixture(t, "[guards.gui]\n", spec.Screen{})

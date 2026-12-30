@@ -109,7 +109,7 @@ func TestTheBriefSaysTheLadderTheChainAndThePhase(t *testing.T) {
 func TestALongBriefIsCutAtTheInstructionsAndSaysWhere(t *testing.T) {
 	in := brief.Input{Agent: "builder-2", Kind: "builder", Chain: []string{"shop-lead", "hub", "operator"}, MayAsk: true, Lead: "shop-lead",
 		Instructions: []brief.Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: "short\n"},
+			{Level: "machine", Path: "machine.md", File: "/f/machine.md", Text: "short\n"},
 			{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: strings.Repeat("é long line of rules\n", 900)},
 			{Level: "agent", Path: "agents/builder-2.md", File: "/f/agents/builder-2.md", Text: "never shown"},
 		}}

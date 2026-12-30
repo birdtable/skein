@@ -21,6 +21,7 @@ import (
 func TestARosterThatDoesNotLoadIsRefusedAndItsRepairGoesThrough(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folder with t.Setenv
 	x := newFixture(t, "hub", "building")
 	x.d.Default = func(context.Context, string) (string, error) { return "main", nil }
+	fleet, shop := inShell("/work/fleet"), inShell("/work/shop")
 	broken := errors.New("skein.toml:174: summary is 221 characters")
 	x.d.PushedRoster = func(_ context.Context, _, dir, src string, _ bool) (bool, error) {
 		switch {
@@ -31,23 +32,23 @@ func TestARosterThatDoesNotLoadIsRefusedAndItsRepairGoesThrough(t *testing.T) { 
 		}
 		return true, nil
 	}
-	x.run("PreToolUse", GuardGate, bash("git -C /c/fleet push origin bad:main"))
+	x.run("PreToolUse", GuardGate, bash("git -C "+fleet+" push origin bad:main"))
 	if r := denied(t, x); !strings.Contains(r, broken.Error()) {
 		t.Errorf("a broken roster was not refused with the loader's words: %q", r)
 	}
-	if x.run("PreToolUse", GuardGate, bash("git -C /c/fleet push origin bad:wip")); denied(t, x) != "" {
+	if x.run("PreToolUse", GuardGate, bash("git -C "+fleet+" push origin bad:wip")); denied(t, x) != "" {
 		t.Errorf("a push to another branch was refused: %q", denied(t, x))
 	}
 
 	x.loadErr = errAny
-	if x.run("PreToolUse", GuardGate, bash("git -C /c/fleet push origin HEAD:main")); denied(t, x) != "" {
+	if x.run("PreToolUse", GuardGate, bash("git -C "+fleet+" push origin HEAD:main")); denied(t, x) != "" {
 		t.Errorf("the push that repairs the roster was held: %q", denied(t, x))
 	}
 	for _, c := range []string{
-		"git -C /c/shop push origin HEAD:main",
-		"git -C /c/fleet push origin HEAD:main && git -C /c/shop push",
+		"git -C " + shop + " push origin HEAD:main",
+		"git -C " + fleet + " push origin HEAD:main && git -C " + shop + " push",
 		`git -C "$F" push origin HEAD:main`,
-		"cd /c/fleet; git push origin HEAD:main",
+		"cd " + fleet + "; git push origin HEAD:main",
 	} {
 		if x.run("PreToolUse", GuardGate, bash(c)); !strings.Contains(denied(t, x), "the roster could not be read") {
 			t.Errorf("%q went through with the roster unread: %q", c, denied(t, x))
@@ -127,7 +128,7 @@ func TestAPushIsRefusedWhenTheRegistryIsUnread(t *testing.T) { //nolint:parallel
 	x := newFixture(t, "hub", "building")
 	x.d = FromRegistry(x.d, x.d.Dirs)
 	x.d.Default = func(context.Context, string) (string, error) { return "main", nil }
-	line := bash("git -C /c/fleet push origin HEAD:main")
+	line := bash("git -C " + inShell("/work/fleet") + " push origin HEAD:main")
 
 	x.run("PreToolUse", GuardGate, line)
 	if r := denied(t, x); strings.Contains(r, hooks.ErrRosterUnread.Error()) {
@@ -156,6 +157,7 @@ func TestAPushIsRefusedWhenTheRegistryIsUnread(t *testing.T) { //nolint:parallel
 // goes through unjudged (R9).
 func TestAPushFromTheRostersRepoThatIsNotPlacedIsRefused(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folder with t.Setenv
 	x := newFixture(t, "hub", "building")
+	fleet, shop := inShell("/work/fleet"), inShell("/work/shop")
 	fleetOnly := func(_ context.Context, _, dir, _ string, _ bool) (bool, error) {
 		return strings.HasSuffix(dir, "/fleet"), nil
 	}
@@ -172,14 +174,14 @@ func TestAPushFromTheRostersRepoThatIsNotPlacedIsRefused(t *testing.T) { //nolin
 	} {
 		x.d.Default = c.def
 		x.d.PushedRoster = fleetOnly
-		x.run("PreToolUse", GuardGate, bash("git -C /c/fleet "+c.line))
+		x.run("PreToolUse", GuardGate, bash("git -C "+fleet+" "+c.line))
 		if r := denied(t, x); !strings.Contains(r, c.want) {
 			t.Errorf("%s from the roster's repo: %q, want it refused naming %q", c.name, r, c.want)
 		}
-		x.run("PreToolUse", GuardGate, bash("git -C /c/shop "+c.line))
+		x.run("PreToolUse", GuardGate, bash("git -C "+shop+" "+c.line))
 		shop := denied(t, x)
 		x.d.PushedRoster = none
-		x.run("PreToolUse", GuardGate, bash("git -C /c/shop "+c.line))
+		x.run("PreToolUse", GuardGate, bash("git -C "+shop+" "+c.line))
 		if before := denied(t, x); shop != before {
 			t.Errorf("%s from another repo: %q; as another repo's it was %q", c.name, shop, before)
 		}

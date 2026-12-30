@@ -195,7 +195,7 @@ func TestAPatternKillIsDeniedWithTheJobStopAlternative(t *testing.T) {
 		agent, cmd, rule string // rule "" is no denial from the hook
 	}{
 		{"builder-2", `pkill -f "go test ./internal/cli/cmd"`, "Bash(pkill -f*)"},
-		{"builder-2", "cd /tmp && killall node", "Bash(killall:*)"},
+		{"builder-2", "cd /box && killall node", "Bash(killall:*)"},
 		{"builder-2", `PKILL -f "go test"`, "Bash(pkill -f*)"},
 		{"builder-2", "Killall node", "Bash(killall:*)"},
 		{"builder-2", "PKILL node", ""},              // as pkill node
@@ -249,7 +249,7 @@ func TestADenyOnARetiredCommandRefusesItsNewName(t *testing.T) { //nolint:parall
 	}
 	for _, c := range []struct{ cmd, rule string }{
 		{"skein agent stop web", "Bash(skein stop*), so Bash(skein agent stop*) too (kinds/builder.toml:1 deny)"},
-		{"cd /tmp && skein fleet stop", "Bash(skein stop*), so Bash(skein fleet stop*) too (kinds/builder.toml:1 deny)"},
+		{"cd /box && skein fleet stop", "Bash(skein stop*), so Bash(skein fleet stop*) too (kinds/builder.toml:1 deny)"},
 		{"skein agent send web --held", "Bash(skein release*), so Bash(skein agent send * --held*) too"},
 		{"skein agent send web hi", ""},
 		{"skein agent rename web api", "Bash(skein *rename* *), so Bash(skein agent rename *) too"},
