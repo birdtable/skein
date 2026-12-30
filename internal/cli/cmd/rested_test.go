@@ -80,7 +80,7 @@ func TestAFleetsLoopAfterTheEnginesOwnStopReadsOnlyWhatMoved(t *testing.T) {
 	if r := first(time.Now().Add(time.Minute)); r.Why != restedWhy || r.Waits+r.Failed != "" || started() {
 		t.Errorf("nothing moved: the first round was %+v and hub started %v, want none made", r, started())
 	}
-	if r := first(time.Now().Add(-time.Hour)); r.Why != "the watch started" || !started() {
+	if r := first(time.Now().Add(-time.Hour)); r.Why != "the rounds started" || !started() {
 		t.Errorf("the roster edited since: the first round was %+v and hub started %v, want hub's start; the ledger holds %q", r, started(), lines(t))
 	}
 }

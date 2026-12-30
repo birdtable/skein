@@ -26,8 +26,8 @@ func TestAFirstRoundThatRestsWaitsForAnEvent(t *testing.T) {
 	}{
 		"rests, then an event": {func(context.Context) bool { return true }, true, []string{"changed: hub started", "the safety round"}},
 		"rests, then none":     {func(context.Context) bool { return true }, false, []string{"the safety round"}},
-		"something moved":      {func(context.Context) bool { return false }, false, []string{"the watch started", "the safety round"}},
-		"asked nothing":        {nil, false, []string{"the watch started", "the safety round"}},
+		"something moved":      {func(context.Context) bool { return false }, false, []string{"the rounds started", "the safety round"}},
+		"asked nothing":        {nil, false, []string{"the rounds started", "the safety round"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

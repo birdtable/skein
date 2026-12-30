@@ -104,7 +104,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 	if floor <= 0 {
 		floor = Floor
 	}
-	wake := Wake{Why: "the watch started"}
+	wake := Wake{Why: "the rounds started"}
 	for rests := w.Rests != nil && w.Rests(ctx); ; rests = false {
 		began := time.Now()
 		if !rests {

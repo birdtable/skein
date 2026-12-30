@@ -80,7 +80,7 @@ func TestAFleetsLoopAppliesItsRounds(t *testing.T) { //nolint:paralleltest // se
 	if strings.TrimSpace(out) != "" {
 		t.Errorf("the loop printed on the process's streams:\n%s", out)
 	}
-	says(t, "the fleet's log", log.String(), "plan acme: 1 to start", "the watch stopped")
+	says(t, "the fleet's log", log.String(), "plan acme: 1 to start", "the rounds stopped")
 }
 
 // rowsEngine is skein-engine's socket as a loop's rows reach it: down

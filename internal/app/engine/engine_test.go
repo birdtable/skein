@@ -145,7 +145,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 		want string
 	}{
 		{spec.ServiceJob{Installed: true, Phase: spec.PhaseFailed, Reason: "exit 1"}, "dev.skein.engine is failed (exit 1): watch.log says why"},
-		{spec.ServiceJob{Installed: true, PID: 7}, "dev.skein.engine is running acme's watch; a login item"},
+		{spec.ServiceJob{Installed: true, PID: 7}, "dev.skein.engine is running acme's rounds; a login item"},
 	} {
 		d.EngineJob = c.job
 		w := d.Warnings()

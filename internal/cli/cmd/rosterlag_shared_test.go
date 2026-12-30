@@ -93,7 +93,7 @@ func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
 	gitAs(t, clone, "fetch", "-q", "origin")
 	for name, f := range map[string]*roster.Formation{"the top roster": ft, "the sub-folder roster": fs} {
 		line, unread := rosterBehind(ctx, d, f, f.Path(), false)
-		if unread != "" || !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: its checkout is clean, and the watch fast-forwards it at its next round") {
+		if unread != "" || !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: its checkout is clean, and the fleet's next round fast-forwards it") {
 			t.Errorf("%s's status, the clone clean and behind: %q %q", name, line, unread)
 		}
 	}

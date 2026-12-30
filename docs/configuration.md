@@ -872,7 +872,7 @@ The fleet's loop in the Engine runs a round of the plan whenever something it re
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
 - a line of the history the plan reads (a start, stop, pause, note or queue change,
-  but not the watch's own line, a guard's answer or a job's slot let go);
+  but not a round's own line, a guard's answer or a job's slot let go);
 - a session's start, end, turn's end or wait;
 - the end of an agent's process, by the system's own notice, so a crash or a
   kill no hook tells of is seen at once (an agent whose session recorded no

@@ -141,7 +141,7 @@ func Find(ctx context.Context, list spec.FleetList, project string) (Found, erro
 // whose skein is (the commands' stale watch), so neither is stale here.
 func Stale(job spec.ServiceJob) string {
 	if job.PID == 0 {
-		return "loaded, and its watch does not run"
+		return "loaded, and its program does not run"
 	}
 	return ""
 }

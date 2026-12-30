@@ -1312,7 +1312,7 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 		}
 		return 0
 	})
-	if !strings.Contains(out, "keeps the roster it last read") {
+	if !strings.Contains(out, "keep the roster they last read") {
 		t.Errorf("a roster that does not read is not said:\n%s", out)
 	}
 }

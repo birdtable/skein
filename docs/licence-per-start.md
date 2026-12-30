@@ -19,7 +19,7 @@ its own starts fresh with the brief.**
 The first one set decides:
 
 1. `--account` on the command: a person's, never an agent's. It covers the agents that
-   command starts, including its queued starts, until each is stopped. A watch restart keeps
+   command starts, including its queued starts, until each is stopped. An Engine restart keeps
    it, because the binding holds it (`account_by = command`). Both are built.
 2. `agents/<name>.toml`, then `kinds/<kind>.toml`, then `[defaults]` in `skein.toml`.
 3. Nothing, or `auto`: whichever account cswap has active.

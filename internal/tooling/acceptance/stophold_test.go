@@ -60,7 +60,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		}
 		t.Fatalf("%s did not happen:\n%s\n%s", what, log(), calls(t, env))
 	}
-	until("the watch's first round", func() bool { return strings.Contains(log(), "the watch started") })
+	until("the watch's first round", func() bool { return strings.Contains(log(), "the rounds started") })
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("fleet", "stop", "--wait", "20s")
@@ -94,7 +94,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		t.Fatalf("%d sessions started in all, not the three and the lead again:\n%s\n%s", n, log(), calls(t, env))
 	}
 	// a round never releases a hold, so it names a person's fleet start
-	if out := since(); !strings.Contains(out, "the watch leaves it down; skein fleet start starts it again") {
+	if out := since(); !strings.Contains(out, "the rounds leave it off; skein fleet start starts it again") {
 		t.Errorf("the watch's held lines:\n%s", out)
 	}
 	// a person releases the holds while the rounds go on: the fleet's one

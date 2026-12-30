@@ -242,7 +242,7 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 	}
 	again := names.Expand(names.Tool+" {up}") + " starts it again"
 	if c.Watching { // a round releases no hold, so it names what does
-		again = "the watch leaves it down; " + again
+		again = "the rounds leave it off; " + again
 	}
 	releases := c.Releases && !c.Watching && !c.Handed
 	for i, a := range c.Agents {

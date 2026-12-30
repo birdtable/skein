@@ -454,7 +454,7 @@ funny. The CLI can't.
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
                            kind's max, the phase, the machine cap, memory, the disk, the account
     internal/domain/words/ a missing access as one finding text, for doctor and the plan
-    internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
+    internal/plan/         the reconcile: the plan, Apply, the rounds and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
     internal/database/store/  the Store port on DuckDB (cgo), with the extensions' download and

@@ -64,7 +64,7 @@ func TestTheWatchRunsARoundOnEachTrigger(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		got := strings.Join(whys, "; ")
-		if !strings.HasPrefix(got, "the watch started; changed: runs.jsonl; the safety round;") ||
+		if !strings.HasPrefix(got, "the rounds started; changed: runs.jsonl; the safety round;") ||
 			strings.Contains(got, heldLifts) {
 			t.Errorf("%s", got)
 		}

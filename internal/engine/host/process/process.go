@@ -320,7 +320,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	left.beside("the notices told once", func() { fl.tellingOnce(wctx, c, now) })                            // toldonce.go
 	left.beside("the check of what needs the engine", func() { fl.restsWhenUnneeded(wctx, c, now, d, end) }) // rest.go
-	left.beside("the watch on processes' ends", func() { fl.watchExits(wctx, c, now) })                      // exits.go
+	left.beside("the wait for processes' ends", func() { fl.watchExits(wctx, c, now) })                      // exits.go
 	left.beside("the hooks' port", func() { serveHooks(wctx, fl) })
 	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	// a person's stop ends the run as a signal does, its workers with it: the

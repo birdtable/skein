@@ -50,7 +50,7 @@ func TestATimerRunsTheRoundOfItsAgentAtItsTime(t *testing.T) {
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
-		if want := []string{"round 0s the watch started []", "round 16m0s builder-2 stalls [builder-2]", "aside 1h0m0s upkeep []"}; !slices.Equal(got, want) {
+		if want := []string{"round 0s the rounds started []", "round 16m0s builder-2 stalls [builder-2]", "aside 1h0m0s upkeep []"}; !slices.Equal(got, want) {
 			t.Errorf("ran %q, want %q", got, want)
 		}
 	})
