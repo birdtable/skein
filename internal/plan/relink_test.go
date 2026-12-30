@@ -243,6 +243,7 @@ func TestTheLinkNoteSaysWhatASwitchLeft(t *testing.T) {
 		{"linked by its start", Runs{RanOn: "first"}, bareVersion, "session_x", ""},
 		{"tried", Runs{UnlinkedOn: "second", Unlinks: 1, UnlinkWhy: "why"}, bareVersion, "", "not on Remote Control since its account moved to second (why); skein tries again while it is idle"},
 		{"given up", Runs{UnlinkedOn: "second", Unlinks: MaxRelinks, UnlinkWhy: "why"}, bareVersion, "", "not on Remote Control since its account moved to second (why): type /remote-control in its session"},
+		{"given up at the account dialog", Runs{UnlinkedOn: "second", Unlinks: MaxRelinks, UnlinkWhy: atAccountDialog}, bareVersion, "", "not on Remote Control since its account moved to second (it waits at Claude Code's dialog on a session of another account, which a person answers): answer it in its session, then type /remote-control there"},
 		{"linked by a person since", Runs{UnlinkedOn: "second", Unlinks: MaxRelinks}, bareVersion, "session_x", `on Remote Control as "hub", not "acme · hub", since its account moved to second; a restart gives it its full name`},
 		{"the short name", Runs{Relinked: "second"}, bareVersion, "session_x", `on Remote Control as "hub", not "acme · hub", since its account moved to second; a restart gives it its full name`},
 		{"the line took its name", Runs{Relinked: "second"}, namedVersion, "session_x", ""},
@@ -322,6 +323,65 @@ func TestARelinkIsLoggedOnlyOnceTheLinkIsSeen(t *testing.T) {
 		}
 		if typed := slices.Contains(l.Calls, "send hub: /remote-control"); typed != c.typed || enters != c.enter {
 			t.Errorf("%s: calls %q, want typed %v and %d Enter", c.name, l.Calls, c.typed, c.enter)
+		}
+	}
+}
+
+// A session that stands at a dialog before the relink has nothing typed into
+// it. At the runtime's dialog on another account's session no key is pressed
+// either, however often the rounds try, and the log says a person answers it.
+// A dialog of Remote Control's own that was left open is answered as one the
+// line opened.
+//
+// What it costs when this fails: the line is lost in the dialog, or it
+// answers for a person whether another account may read the conversation.
+func TestNothingIsTypedIntoADialogAlreadyOpen(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, open, why string
+		enter           int
+	}{
+		{"another account's dialog", copyDialog, atAccountDialog, 0},
+		{"the same, its other choices alone in sight", "❯ 2. Change login\n  4. Continue, and don't ask again for second\n", atAccountDialog, 0},
+		{"the enable dialog", enableDialog, "", 1},
+	} {
+		l := fakelauncher.New()
+		h, err := l.Start(t.Context(), "acme", "hub", spec.Command{Argv: []string{"claude"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.OpenDialog(h, c.open)
+		x := &applied{l: l}
+		d := x.deps()
+		d.Link = func(_ context.Context, _ string, o Observed) string { return l.Link(o.Handle) }
+		act := Action{Do: Relink, Agent: "hub", Acct: spec.Account{Home: "work", Label: "second"}, Reason: "its home's account moved"}
+		tries := MaxRelinks
+		if c.why == "" {
+			tries = 1
+		}
+		for range tries {
+			Apply(t.Context(), Plan{Project: "acme", Actions: []Action{act}}, []Agent{agent("hub", "lead", "", "", 0, 0)},
+				map[string]Observed{"hub": {Held: true, Handle: h, Version: bareVersion}}, d)
+		}
+		if len(x.lines) != tries {
+			t.Fatalf("%s: logged %+v, want %d lines", c.name, x.lines, tries)
+		}
+		for _, line := range x.lines {
+			if linked := line.Action == spec.LedgerRelinked; linked != (c.why == "") || !strings.Contains(line.Reason, c.why) {
+				t.Errorf("%s: logged %+v, want it to say %q", c.name, line, c.why)
+			}
+		}
+		enters := 0
+		for _, call := range l.Calls {
+			if strings.HasPrefix(call, "send ") {
+				t.Errorf("%s: %q was typed into the open dialog", c.name, call)
+			}
+			if call == "enter hub" {
+				enters++
+			}
+		}
+		if enters != c.enter {
+			t.Errorf("%s: %d Enter, want %d", c.name, enters, c.enter)
 		}
 	}
 }

@@ -39,6 +39,10 @@ const MaxRelinks = 3
 // next round resumes it.
 const RelinkHold = "to link it to Remote Control again under its full name; the next round resumes it"
 
+// atAccountDialog is why a session at the runtime's dialog on another
+// account's session is not linked: what is typed there is lost.
+const atAccountDialog = "it waits at Claude Code's dialog on a session of another account, which a person answers"
+
 // approveKeys is what a person sets to let the resume go ahead.
 const approveKeys = `[accounts] approve_moves = true in machine.toml, or account_dialog = "resume" in the roster, allows it`
 
@@ -120,6 +124,8 @@ func LinkNote(project, agent string, r Runs, version, link string) string {
 	switch {
 	case r.Unlinks > 0 && link == "" && r.Unlinks < MaxRelinks:
 		return noLink(r.UnlinkedOn, r.UnlinkWhy) + "; skein tries again while it is idle"
+	case r.Unlinks > 0 && link == "" && r.UnlinkWhy == atAccountDialog:
+		return noLink(r.UnlinkedOn, r.UnlinkWhy) + ": answer it in its session, then type " + spec.RemoteControlCommand(project, agent, version) + " there"
 	case r.Unlinks > 0 && link == "":
 		return noLink(r.UnlinkedOn, r.UnlinkWhy) + ": type " + spec.RemoteControlCommand(project, agent, version) + " in its session"
 	case r.Unlinks > 0:
@@ -352,7 +358,7 @@ func (l *linking) id(ctx context.Context) string {
 func (l *linking) answer(ctx context.Context, now spec.RemoteScreen) (over bool, why string) {
 	switch now {
 	case spec.RemoteAccount:
-		return true, "it waits at Claude Code's dialog on a session of another account, which a person answers"
+		return true, atAccountDialog
 	case spec.RemoteElsewhere:
 		return true, "its Remote Control dialog is open with the cursor on another choice, which a person answers"
 	case spec.RemoteNothing:

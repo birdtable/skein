@@ -73,7 +73,7 @@ the start runs on is not the one the binding says wrote the session, Claude woul
 to resume another account's session before the brief reaches it. `account_dialog` decides:
 `fresh`, the default, starts it fresh with its brief; `resume` resumes the conversation past the
 dialog with Claude's own switch, `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` on the resume (Claude
-2.1.339 and later; an older Claude has no such dialog); and `skein fleet report` resumes into the dialog,
+2.1.339 and later; an older Claude has no such dialog); and `report` resumes into the dialog,
 and the agent's lead is told through its inbox as the session opens, naming the agent, its kind
 and both accounts. An agent with no lead has the line on the ledger instead. Both accounts are
 cswap's labels, the binding's from `SKEIN_ACCOUNT` at its start. An unread one is no change:
@@ -128,7 +128,7 @@ purpose.
 | R8, R10 | fit: only the runtime names the variable and the flag, and both are Claude's own |
 | R4 | changes: a person may lift the limit's hold for one command |
 | `account_resume` | a person's pinned move resumes, skein's own stays fresh unless it is set |
-| `account_dialog` | an account changed inside one home starts fresh with its brief, with `resume` resumes past Claude's dialog by its own switch, or with `skein fleet report` resumes into Claude's dialog and the lead is told |
+| `account_dialog` | an account changed inside one home starts fresh with its brief, with `resume` resumes past Claude's dialog by its own switch, or with `report` resumes into Claude's dialog and the lead is told |
 
 ## Decisions
 

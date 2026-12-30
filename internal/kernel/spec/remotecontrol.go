@@ -80,6 +80,8 @@ const (
 	remoteContinue   = "Continue"
 	remoteAccount    = "This session belongs to another account"
 	remoteCopyTo     = "Copy to "
+	remoteKeepOn     = "Continue, and don't ask again"
+	remoteLogin      = "Change login"
 )
 
 // choice is a line of a dialog's list: its cursor, where it has one, its
@@ -105,6 +107,8 @@ func RemoteScreenOf(screen string) RemoteScreen {
 		case words == remoteAccount: // a title alone: the answer a turn ends on goes on after these words
 			account = true
 		case strings.HasPrefix(words, remoteCopyTo) && strings.HasSuffix(words, " and continue"):
+			return RemoteAccount
+		case strings.HasPrefix(words, remoteKeepOn), words == remoteLogin: // its other choices, where a narrow pane broke the two above
 			return RemoteAccount
 		case words == remoteEnable || words == remoteNever || words == remoteDisconnect || words == remoteContinue:
 			seen[words] = true
