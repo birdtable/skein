@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -35,7 +36,7 @@ const (
 // running row.
 func TestTheExitNoticeTellsOfEachEnd(t *testing.T) {
 	t.Parallel()
-	if _, err := os.Stat("/bin/sleep"); os.Getenv("SKEIN_BENCH") != "1" || err != nil {
+	if _, err := exec.LookPath("sleep"); os.Getenv("SKEIN_BENCH") != "1" || err != nil {
 		t.Log("exit notice   not run: it measures only with SKEIN_BENCH=1, on Linux and macOS")
 		return
 	}
@@ -138,7 +139,11 @@ func exitStandIn(t *testing.T, file string) {
 // sleep of the system's, detached, and writes that pid to file.
 func orphanStandIn(t *testing.T, file string) {
 	t.Helper()
-	tree, err := proc.Start(proc.Detached{Path: "/bin/sleep", Args: []string{"120"}, Env: []string{}})
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := proc.Start(proc.Detached{Path: sleep, Args: []string{"120"}, Env: []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,11 +23,11 @@ func TestStopEndsAChildTheLeaderLeftAndNamesIt(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
 	fifo := filepath.Join(dir, "up")
-	filestest.Pipe(t, fifo, 0o600)
+	filestest.Pipe(t, fifo, os.FileMode(0o600))
 	prog := filepath.Join(dir, "leaky")
 	// A job started with & ignores SIGINT in a script, so only the leader
 	// ends on the interrupt.
-	isolate.WriteProgram(t, prog, []byte("#!/bin/sh\ntrap 'exit 0' INT\nsleep 60 &\necho up > "+fifo+"\nwhile :; do sleep 0.1; done\n"), 0o700)
+	isolate.Script(t, prog, "trap 'exit 0' INT\nsleep 60 &\necho up > "+fifo+"\nwhile :; do sleep 0.1; done\n")
 	out, err := os.Create(filepath.Join(dir, "out"))
 	if err != nil {
 		t.Fatal(err)

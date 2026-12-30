@@ -16,7 +16,7 @@ import (
 // the test sets: the home, whose .gitconfig is git's global file,
 // and the config and state folders, each in the temp folder.
 func confinedKeys() []string {
-	return []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"}
+	return []string{VarHome, VarConfig, VarState, VarData}
 }
 
 // envOf is env as a map, the last value of a key winning, as exec has it.
@@ -67,7 +67,7 @@ func TestARunsGitReadsNoHostConfig(t *testing.T) {
 			t.Errorf("a run's environment sets %s, which skein's git never reads", k)
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(env["HOME"], ".gitconfig"))
+	b, err := os.ReadFile(filepath.Join(env[VarHome], ".gitconfig"))
 	if err != nil || !strings.Contains(string(b), "insteadOf = https://github.com/") {
 		t.Errorf("the run's home holds no rewrite of github.com: %v\n%s", err, b)
 	}
@@ -105,7 +105,7 @@ func TestARunsGitDoesNotFollowTheHostsInsteadOf(t *testing.T) {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "")
 	// runEnv starts from testkit.Clean(os.Environ()), which leaves out every GIT_ variable
 	env := runEnv(t, nil)
-	home, err := gitenv.Home(envOf(env)["HOME"])
+	home, err := gitenv.Home(envOf(env)[VarHome])
 	if err != nil {
 		t.Fatal(err)
 	}

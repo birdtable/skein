@@ -71,7 +71,8 @@ func TestTheSystemctlStandInHoldsAUnitWhileItsFileIsThere(t *testing.T) {
 	t.Parallel()
 	argv := programs(t, "systemctl")["go"]
 	d, cfg := isolate.TempDir(t), isolate.TempDir(t)
-	file := filepath.Join(cfg, "systemd", "user", "u.service")
+	const unit = "u.service"
+	file := filepath.Join(cfg, "systemd", "user", unit)
 	env := []string{"SKEIN_FAKE_SYSTEMCTL_DIR=" + d, "XDG_CONFIG_HOME=" + cfg}
 	all := "LoadState,UnitFileState,ActiveState,SubState,Result,MainPID,FragmentPath"
 	steps := []struct {
@@ -84,22 +85,22 @@ func TestTheSystemctlStandInHoldsAUnitWhileItsFileIsThere(t *testing.T) {
 		{nil, []string{"status"}, 64, "", "fake systemctl: --user only: status\n"},
 		{nil, []string{"--user", "bogus"}, 64, "", "fake systemctl: no such call: bogus\n"},
 		{nil, []string{"--user", "show", "-p", "Version"}, 0, "Version=257\n", ""},
-		{nil, []string{"--user", "enable", "u.service"}, 1, "", "Failed to enable unit: Unit file u.service does not exist.\n"},
-		{nil, []string{"--user", "enable", "--now", "u.service"}, 1, "", "Failed to enable unit: Unit file u.service does not exist.\n"},
-		{nil, []string{"--user", "show", "-p", all, "u.service"}, 0, "LoadState=not-found\nUnitFileState=\nActiveState=inactive\nSubState=dead\nResult=success\nMainPID=0\nFragmentPath=\n", ""},
-		{nil, []string{"--user", "start", "u.service"}, 5, "", "Failed to start u.service: Unit u.service not found.\n"},
-		{nil, []string{"--user", "stop", "u.service"}, 1, "", ""},
-		{func() { write(t, file, "x") }, []string{"--user", "enable", "--now", "u.service"}, 0, "", ""},
-		{nil, []string{"--user", "show", "-p", all, "u.service"}, 0, "LoadState=loaded\nUnitFileState=enabled\nActiveState=active\nSubState=running\nResult=success\nMainPID=4242\nFragmentPath=" + file + "\n", ""},
-		{nil, []string{"--user", "restart", "u.service"}, 0, "", ""},
-		{nil, []string{"--user", "show", "-p", "MainPID,Nope,SubState", "u.service"}, 0, "MainPID=4243\nSubState=running\n", ""},
-		{nil, []string{"--user", "stop", "u.service"}, 0, "", ""},
-		{nil, []string{"--user", "disable", "u.service"}, 0, "", ""},
-		{nil, []string{"--user", "show", "-p", "UnitFileState,ActiveState,MainPID", "u.service"}, 0, "UnitFileState=disabled\nActiveState=inactive\nMainPID=0\n", ""},
-		{nil, []string{"--user", "enable", "u.service"}, 0, "", ""},
-		{nil, []string{"--user", "show", "-p", "UnitFileState,ActiveState,MainPID", "u.service"}, 0, "UnitFileState=enabled\nActiveState=inactive\nMainPID=0\n", ""},
+		{nil, []string{"--user", "enable", unit}, 1, "", "Failed to enable unit: Unit file " + unit + " does not exist.\n"},
+		{nil, []string{"--user", "enable", "--now", unit}, 1, "", "Failed to enable unit: Unit file " + unit + " does not exist.\n"},
+		{nil, []string{"--user", "show", "-p", all, unit}, 0, "LoadState=not-found\nUnitFileState=\nActiveState=inactive\nSubState=dead\nResult=success\nMainPID=0\nFragmentPath=\n", ""},
+		{nil, []string{"--user", "start", unit}, 5, "", "Failed to start " + unit + ": Unit " + unit + " not found.\n"},
+		{nil, []string{"--user", "stop", unit}, 1, "", ""},
+		{func() { write(t, file, "x") }, []string{"--user", "enable", "--now", unit}, 0, "", ""},
+		{nil, []string{"--user", "show", "-p", all, unit}, 0, "LoadState=loaded\nUnitFileState=enabled\nActiveState=active\nSubState=running\nResult=success\nMainPID=4242\nFragmentPath=" + file + "\n", ""},
+		{nil, []string{"--user", "restart", unit}, 0, "", ""},
+		{nil, []string{"--user", "show", "-p", "MainPID,Nope,SubState", unit}, 0, "MainPID=4243\nSubState=running\n", ""},
+		{nil, []string{"--user", "stop", unit}, 0, "", ""},
+		{nil, []string{"--user", "disable", unit}, 0, "", ""},
+		{nil, []string{"--user", "show", "-p", "UnitFileState,ActiveState,MainPID", unit}, 0, "UnitFileState=disabled\nActiveState=inactive\nMainPID=0\n", ""},
+		{nil, []string{"--user", "enable", unit}, 0, "", ""},
+		{nil, []string{"--user", "show", "-p", "UnitFileState,ActiveState,MainPID", unit}, 0, "UnitFileState=enabled\nActiveState=inactive\nMainPID=0\n", ""},
 		{func() { _ = os.Remove(file) }, []string{"--user", "daemon-reload"}, 0, "", ""},
-		{nil, []string{"--user", "show", "-p", "LoadState,UnitFileState", "u.service"}, 0, "LoadState=not-found\nUnitFileState=\n", ""},
+		{nil, []string{"--user", "show", "-p", "LoadState,UnitFileState", unit}, 0, "LoadState=not-found\nUnitFileState=\n", ""},
 	}
 	for i, s := range steps {
 		if s.does != nil {
@@ -110,7 +111,7 @@ func TestTheSystemctlStandInHoldsAUnitWhileItsFileIsThere(t *testing.T) {
 			t.Errorf("step %d, systemctl %v: exit %d, stdout %q, stderr %q; want %d, %q, %q", i, s.args, r.code, r.out, r.err, s.code, s.out, s.err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(d, "units", "u.service")); err == nil {
+	if _, err := os.Stat(filepath.Join(d, "units", unit)); err == nil {
 		t.Error("a reload kept a unit whose file is gone")
 	}
 	if b, _ := os.ReadFile(filepath.Join(d, "calls.log")); strings.Count(string(b), "\n") != len(steps) { // an unread log is no lines

@@ -3,6 +3,7 @@ package clitest
 import (
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -32,7 +33,7 @@ func TestAHungBinaryIsEndedAtItsDeadlineAndLeavesNoProcess(t *testing.T) {
 	// writer; Go's poller then parks each read until bytes come, and the
 	// read ends, at EOF, once no writer is left.
 	fifo := filepath.Join(dir, "child")
-	filestest.Pipe(t, fifo, 0o600)
+	filestest.Pipe(t, fifo, os.FileMode(0o600))
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +45,7 @@ func TestAHungBinaryIsEndedAtItsDeadlineAndLeavesNoProcess(t *testing.T) {
 	}
 	defer func() { _ = f.Close() }()
 	hung := filepath.Join(dir, "skein")
-	isolate.WriteProgram(t, hung, []byte("#!/bin/sh\n{ echo up >&3; exec sleep 60; } 3>"+fifo+" &\nwait\n"), 0o700)
+	isolate.Script(t, hung, "{ echo up >&3; exec sleep 60; } 3>"+fifo+" &\nwait\n")
 	var late <-chan time.Time // a second before the test's own deadline
 	end, bounded := t.Deadline()
 	if bounded {
@@ -91,14 +92,14 @@ func TestARunKeepsItsStreamsItsCodeAndNamesWhatItLeft(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "skein")
-	isolate.WriteProgram(t, bin, []byte("#!/bin/sh\necho out\necho err >&2\nsleep 60 &\nexit 3\n"), 0o700)
+	isolate.Script(t, bin, "echo out\necho err >&2\nsleep 60 &\nexit 3\n")
 	r, err := run(t.Context(), proc.Cmd{Path: bin, Dir: dir, Env: testkit.Clean(os.Environ()), Timeout: 10 * time.Second})
 	if err != nil || r.Stdout != "out\n" || r.Stderr != "err\n" || r.Code != 3 || !r.left {
 		t.Errorf("%+v %v", r, err)
 	}
 }
 
-// A program written by isolate.WriteProgram runs at once, however many
+// A program written by isolate.Script runs at once, however many
 // processes the test binary is starting beside it. ETXTBSY is Linux's, so
 // on macOS this passes either way; e2e runs it on the Linux box.
 //
@@ -106,6 +107,10 @@ func TestARunKeepsItsStreamsItsCodeAndNamesWhatItLeft(t *testing.T) {
 // "fork/exec ... text file busy", by which goroutine forked when.
 func TestAWrittenProgramRunsWhileOthersFork(t *testing.T) {
 	t.Parallel()
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
@@ -117,7 +122,7 @@ func TestAWrittenProgramRunsWhileOthersFork(t *testing.T) {
 					return
 				default:
 				}
-				_, _ = run(t.Context(), proc.Cmd{Path: "/bin/sh", Args: []string{"-c", ":"}, Dir: dir, Env: testkit.Clean(os.Environ()), Timeout: 10 * time.Second})
+				_, _ = run(t.Context(), proc.Cmd{Path: sh, Args: []string{"-c", ":"}, Dir: dir, Env: testkit.Clean(os.Environ()), Timeout: 10 * time.Second})
 			}
 		})
 	}
@@ -125,7 +130,7 @@ func TestAWrittenProgramRunsWhileOthersFork(t *testing.T) {
 	defer close(stop)
 	for i := range 40 {
 		bin := filepath.Join(dir, "skein-"+string(rune('a'+i%26))+string(rune('0'+i/26)))
-		isolate.WriteProgram(t, bin, []byte("#!/bin/sh\nexit 0\n"), 0o700)
+		isolate.Script(t, bin, "exit 0\n")
 		if r, err := run(t.Context(), proc.Cmd{Path: bin, Dir: dir, Env: testkit.Clean(os.Environ()), Timeout: 10 * time.Second}); err != nil || r.Code != 0 {
 			t.Fatalf("run %d of a program just written: %+v %v", i, r, err)
 		}
