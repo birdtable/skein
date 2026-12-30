@@ -78,13 +78,23 @@ A turn the switch cuts off ends on "This session belongs to another account, so 
 sent", and the session asks which account to use at its next message. `skein agent` shows such an
 agent as `waiting on you`, with what to do.
 
+`account_dialog` in the roster (`fresh`, `resume` or `report`) applies at a start only. It says what
+a start does with a conversation another account wrote, and changes nothing in a session that
+already runs when the login moves. Such a session stays as it is until a person answers its dialog,
+or until it is paused and started again, when `account_dialog` decides. `approve_moves` is written
+before a start too, never at the moment of a switch. What is typed into the dialog is lost, so skein
+types nothing into a session whose pane shows it: the relink is logged `unlinked`, and `skein agent`
+says the agent waits at the dialog. A note is handed over by the session's hook and never typed, and
+the session reads it once the dialog is answered.
+
 A switch also drops Remote Control from every session that runs with it (`remote_control`).
 After one, skein links each such agent again once it is idle at its prompt, in two steps:
 
 1. The `relink`. skein types `/remote-control` into the session, reads its pane, and presses
    Enter only on "Enable Remote Control" or on the linked panel's "Continue". It logs
    `relinked` once the session's own record holds a link, and `unlinked` with why when none
-   comes. It tries three times for one account, then leaves the agent to you. A link it
+   comes. Where an account is unread it types nothing, and `skein fleet start -n` says which one is.
+   It tries three times for one account, then leaves the agent to you. A link it
    made that is gone later is made again; one your start made, and you turned off, is left. Since Claude Code
    2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its fleet.
    Before that version skein types the full name after it.
