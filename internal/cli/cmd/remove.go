@@ -200,6 +200,20 @@ func removeRefusal(f *roster.Formation, a roster.Agent) (shrink, string) {
 	if !sh.collapse {
 		sh.stay = nil
 	}
+	if why := kidsRefusal(f, a, sh); why != "" {
+		return sh, why
+	}
+	for _, b := range sh.stay {
+		if !b.Entry() {
+			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: write it as an [agents] line first", b.Name, a.Team)
+		}
+	}
+	return sh, ""
+}
+
+// kidsRefusal is why a can't go while others report to it, "" where none
+// does once its team is as sh leaves it.
+func kidsRefusal(f *roster.Formation, a roster.Agent, sh shrink) string {
 	var kids []string
 	for _, b := range f.Agents {
 		if b.ReportsTo != a.Name {
@@ -210,19 +224,14 @@ func removeRefusal(f *roster.Formation, a roster.Agent) (shrink, string) {
 		}
 		kids = append(kids, b.Name)
 	}
-	if len(kids) > 0 {
-		verb, them := "report", "them"
-		if len(kids) == 1 {
-			verb, them = "reports", "it"
-		}
-		return sh, fmt.Sprintf("%s %s to %s: give %s another reports_to first", strings.Join(kids, ", "), verb, a.Name, them)
+	if len(kids) == 0 {
+		return ""
 	}
-	for _, b := range sh.stay {
-		if !b.Entry() {
-			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: write it as an [agents] line first", b.Name, a.Team)
-		}
+	verb, them := "report", "them"
+	if len(kids) == 1 {
+		verb, them = "reports", "it"
 	}
-	return sh, ""
+	return fmt.Sprintf("%s %s to %s: give %s another reports_to first", strings.Join(kids, ", "), verb, a.Name, them)
 }
 
 // shrunk is src without a, and with its team gone when it collapses.
