@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/forge/github/shim"
@@ -21,10 +22,10 @@ import (
 // command skein does not have.
 func TestTheShimsLinkIsKnownByAnySpellingOfItsSuffix(t *testing.T) {
 	t.Parallel()
-	suffixed := shim.Name() != shim.Program
+	suffix := strings.TrimPrefix(shim.Name(), shim.Program) // "" where a program's file name ends on none
 	for name, through := range map[string]bool{
-		"gh": true, "/x/bin/gh": true, "gh.exe": suffixed, "gh.EXE": suffixed, "/x/bin/gh.Exe": suffixed,
-		"skein": false, "skein.exe": false, "gh.bat": false, "ghx.exe": false,
+		"gh": true, "/x/bin/gh": true, "gh" + strings.ToLower(suffix): true, "gh" + strings.ToUpper(suffix): true, "/x/bin/gh" + strings.ToUpper(suffix): true,
+		"skein": false, "skein" + suffix: false, "gh.other": false, "ghx" + suffix: false,
 	} {
 		want := []string{name, "pr", "list"}
 		if through {

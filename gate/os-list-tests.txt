@@ -2,35 +2,7 @@
 # together: "<count> <test file>", in the order gate oswords -write gives. The count is exact and only
 # falls, as gate/os-list.txt's do, and a test file with no row is allowed none. Its words get reasons,
 # and rows of their own there, in the next step.
-2 cmd/internal/wire/wire_ledger_test.go
-6 cmd/internal/wire/wire_shim_test.go
-15 cmd/skein-engine/binary_test.go
-4 cmd/skein-engine/clock_test.go
-11 cmd/skein-engine/decide_env_test.go
-4 cmd/skein-engine/decide_test.go
-4 cmd/skein-engine/edgesums_test.go
-2 cmd/skein-engine/exits_test.go
-1 cmd/skein-engine/facts_test.go
-2 cmd/skein-engine/follow_test.go
-4 cmd/skein-engine/gap_test.go
-5 cmd/skein-engine/given_test.go
-5 cmd/skein-engine/inbox_test.go
-9 cmd/skein-engine/inprocess_test.go
-4 cmd/skein-engine/ledger_test.go
-4 cmd/skein-engine/letgo_test.go
-3 cmd/skein-engine/looprounds_test.go
-9 cmd/skein-engine/loops_test.go
-5 cmd/skein-engine/message_test.go
-4 cmd/skein-engine/orchestrator_test.go
-6 cmd/skein-engine/placed_test.go
-1 cmd/skein-engine/projects_test.go
-4 cmd/skein-engine/queue_test.go
-4 cmd/skein-engine/read_test.go
-4 cmd/skein-engine/rows_test.go
-4 cmd/skein-engine/run_test.go
-4 cmd/skein-engine/runs_test.go
-6 cmd/skein-engine/workers_test.go
-3 cmd/skein-hook/main_test.go
+1 cmd/skein-engine/binary_test.go
 3 internal/adapters/account/cswap/accounts_test.go
 1 internal/adapters/account/cswap/home_test.go
 1 internal/adapters/account/cswap/nowait_test.go
@@ -226,14 +198,7 @@
 2 internal/domain/roster/skills_test.go
 1 internal/domain/state/match_test.go
 3 internal/domain/words/reasons_test.go
-5 internal/engine/host/door/commands_test.go
-4 internal/engine/host/door/contexts_test.go
-5 internal/engine/host/door/door_test.go
-4 internal/engine/host/process/decide_test.go
-1 internal/engine/host/process/export_test.go
-6 internal/engine/host/process/fleets_test.go
-1 internal/engine/host/worker/worker_test.go
-1 internal/engine/orchestrator/loop/kept_rows_test.go
+1 internal/engine/host/door/door_test.go
 2 internal/facts/inbox/inbox_test.go
 2 internal/facts/ledger/withyou_test.go
 1 internal/facts/roster/read/companions_test.go

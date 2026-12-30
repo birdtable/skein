@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
@@ -34,7 +35,7 @@ func engineUp(t *testing.T) (string, func(string) string, func() int) {
 // and its hooks left there.
 func engineAt(t *testing.T, home string) (string, func(string) string, func() int) {
 	t.Helper()
-	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
+	env := envIn(t, home)
 	getenv := func(k string) string { return env[k] }
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -83,7 +84,7 @@ func engineAt(t *testing.T, home string) (string, func(string) string, func() in
 func TestTheEngineKeepsWhatAHostWasGivenInItsFleetsDatabase(t *testing.T) {
 	t.Parallel()
 	addr, getenv, stop := engineUp(t)
-	if code := ownAcme(t, addr, filepath.Join(getenv("HOME"), "skein.toml")); code != http.StatusOK {
+	if code := ownAcme(t, addr, filepath.Join(getenv(appdirs.HomeVar), "skein.toml")); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
 	c := engineclient.New(addr, engineclient.Dial{})

@@ -35,7 +35,7 @@ func TestTheEnginesLookupsReadTheRegistryInProcess(t *testing.T) { //nolint:para
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	t.Cleanup(held.letGo)
-	acme := spec.ProjectEntry{Name: "acme", File: "/srv/acme/skein.toml", Registered: time.Date(2026, 12, 9, 5, 0, 0, 0, time.UTC)}
+	acme := spec.ProjectEntry{Name: "acme", File: "/box/acme/skein.toml", Registered: time.Date(2026, 12, 9, 5, 0, 0, 0, time.UTC)}
 	if err := m.PutProject(t.Context(), acme); err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
@@ -98,11 +99,11 @@ func TestTheListeningLineIsFoundAfterANotice(t *testing.T) {
 	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
 	go func() {
 		_, _ = io.WriteString(w, "skein-engine: acme's writer was held 310ms by store.(*Writer).Append\n"+ // the pipe is the test's own, closed at its end
-			listenSaid+"/srv/acme/s/engine.sock\nskein-engine: acme's loop starts\n")
+			listenSaid+"/box/acme/engine.sock\nskein-engine: acme's loop starts\n")
 	}()
 	addr, before, ok := listenLine(bufio.NewScanner(r))
-	if !ok || addr != "/srv/acme/s/engine.sock" || len(before) != 1 || !strings.Contains(before[0], "writer was held") {
-		t.Errorf("a notice first: %q, said before %q, listened %t; want /srv/acme/s/engine.sock after the notice", addr, before, ok)
+	if !ok || addr != "/box/acme/engine.sock" || len(before) != 1 || !strings.Contains(before[0], "writer was held") {
+		t.Errorf("a notice first: %q, said before %q, listened %t; want /box/acme/engine.sock after the notice", addr, before, ok)
 	}
 	addr, before, ok = listenLine(bufio.NewScanner(strings.NewReader("skein-engine: acme's writer was held 310ms\nskein-engine: the store can't be opened\n")))
 	if ok || addr != "" || len(before) != 2 {
@@ -115,8 +116,7 @@ func TestTheListeningLineIsFoundAfterANotice(t *testing.T) {
 func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
-	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")).Env(placedPairs(t, home)...), home
+	return program.Env(placedPairs(t, home)...), home
 }
 
 // The Engine alone chooses its socket's folder, from its own environment,
@@ -135,8 +135,14 @@ func TestAClientWithAnotherTempFolderReachesTheEngine(t *testing.T) {
 	if err := os.Mkdir(tmp, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	b := program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp).Env(placedPairs(t, home)...)
+	temp, err := proc.TempEnv(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := program.Env(placedPairs(t, home)...).Env(temp...)
+	if vars := folderVars(t); vars.Run != vars.State { // where one variable places them all there is no run folder to take away
+		b = b.Env(vars.Run + "=")
+	}
 	p, addr := listening(t, b)
 	resolved, err := filepath.EvalSymlinks(tmp) // the door answers with its folder's real path
 	if err != nil {

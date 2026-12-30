@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"github.com/birdtable/go-testkit"
@@ -24,7 +23,8 @@ import (
 func TestTheProgramKeepsItsRun(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r"), spec.EngineServiceEnv: "1"})
+	env := envIn(t, home)
+	env[spec.EngineServiceEnv] = "1"
 	getenv := func(k string) string { return env[k] }
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

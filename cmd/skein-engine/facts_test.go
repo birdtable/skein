@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
+
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -26,7 +28,7 @@ func TestTheEngineKeepsAFleetsFacts(t *testing.T) {
 		// stopped and waited for before the case's folder goes: a cleanup
 		// runs before the ones registered ahead of it, ShortDir's removal
 		t.Cleanup(func() { stop() })
-		if code := ownAcme(t, addr, filepath.Join(getenv("HOME"), "skein.toml")); code != http.StatusOK {
+		if code := ownAcme(t, addr, filepath.Join(getenv(appdirs.HomeVar), "skein.toml")); code != http.StatusOK {
 			t.Fatalf("own acme: %d", code)
 		}
 		return engineclient.New(addr, engineclient.Dial{})

@@ -250,7 +250,7 @@ func TestAStopStartsNoWorkerAgain(t *testing.T) {
 	c := pool{Workers: looping(ran.stays, nil, s)}
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
-	acme := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}
+	acme := spec.Fleet{Name: "acme", File: "/box/acme/skein.toml"}
 	ended := make(chan struct{})
 	close(ended)
 	workers := map[string]*running{"acme": {fleet: acme, end: func() {}, done: ended}}

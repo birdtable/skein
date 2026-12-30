@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/cli/cmd"
@@ -98,8 +101,8 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 		"projects.toml":                                  "[acme]\nfile = \"/acme/skein.toml\"",
 		"engine/last-up":                                 "2026-01-02T03:04:05Z",
 	}
-	state := isolate.TempDir(t)
-	d := paths.Dirs{State: state}
+	d := ownFolders(t) // the hook's too: the old files are where it would look
+	state := d.State
 	for rel, line := range oldFiles {
 		p := filepath.Join(state, rel)
 		if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o700), os.WriteFile(p, []byte(line+"\n"), 0o600)); err != nil {
@@ -108,7 +111,6 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	}
 
 	// the hook, as Claude runs it for builder-2's session
-	t.Setenv("XDG_STATE_HOME", filepath.Dir(state))
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	t.Setenv("CLAUDE_PID", "")
@@ -186,6 +188,21 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// ownFolders is skein's folders in a home of the test's own, which the test's
+// process has as its environment until the test ends.
+func ownFolders(t *testing.T) paths.Dirs {
+	t.Helper()
+	for _, kv := range testkit.ChildEnv(t).Environ() {
+		name, value, _ := strings.Cut(kv, "=")
+		t.Setenv(name, value)
+	}
+	d, err := dirs.ReadHere(os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }
 
 // startsConfigWithNoEngine is a start's config kept with no skein-engine

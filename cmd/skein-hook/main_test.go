@@ -46,12 +46,12 @@ func TestMain(m *testing.M) {
 func TestSkeinIsHandedOnlyTheAskThisProgramMade(t *testing.T) {
 	t.Parallel()
 	forged := hookask.EnvAsked + `={"cause":"slow"}`
-	env := handEnv([]string{"HOME=/h", forged}, nil)
-	if !slices.Equal(env, []string{"HOME=/h"}) {
+	env := handEnv([]string{"HELD=1", forged}, nil)
+	if !slices.Equal(env, []string{"HELD=1"}) {
 		t.Errorf("no ask made: %q", env)
 	}
 	h := &hookask.Handed{ID: "q1", Cause: hookask.CauseDown, By: time.Unix(1700000000, 0)}
-	env = handEnv([]string{forged, "HOME=/h"}, h)
+	env = handEnv([]string{forged, "HELD=1"}, h)
 	var asked []string
 	for _, kv := range env {
 		if strings.HasPrefix(kv, hookask.EnvAsked+"=") {
