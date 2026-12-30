@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -97,5 +98,35 @@ func TestAJobInsideItsQueuesHolderRunsInItsSlot(t *testing.T) {
 	}
 	if st, err := jobs.Read(dir, 1); err != nil || len(st.Holders) != 1 || st.Holders[0].Command != "npm run verify" {
 		t.Errorf("the slot after it: %+v, %v", st, err)
+	}
+}
+
+// skein job runs nothing where its command can't be read, detached or not,
+// and says what to write instead; the same script in a file is run.
+//
+// What it costs when this fails: a heavy run in a script skein can't read
+// takes a slot of another job, and nobody is told.
+func TestAJobWhoseCommandCannotBeReadRunsNothing(t *testing.T) { //nolint:paralleltest // serial: jobHome sets the folders with t.Setenv
+	jobHome(t, twoJobs)
+	d := envDirs(t)
+	dir := isolate.TempDir(t)
+	ran := filepath.Join(dir, "ran")
+	script := `echo yes > "` + filepath.ToSlash(ran) + `"` + "\nalias a=ls\n"
+	for _, detach := range []bool{false, true} {
+		out, code := capture(t, func() int {
+			return Job(d, JobOptions{Name: "lint", Detach: detach, Argv: []string{"sh", "-c", script}})
+		})
+		if code != ending.Code(ending.Refused) || !strings.Contains(out, "can't be read") || !strings.Contains(out, "put the script in a file and run the file") {
+			t.Errorf("detached %v: exit %d:\n%s", detach, code, out)
+		}
+		if _, err := os.Stat(ran); !os.IsNotExist(err) {
+			t.Errorf("detached %v: the command ran: %v", detach, err)
+		}
+	}
+	file := filepath.Join(dir, "script.sh")
+	writeFile(t, file, script)
+	out, code := capture(t, func() int { return Job(d, JobOptions{Name: "lint", Argv: []string{"sh", file}}) })
+	if _, err := os.Stat(ran); code != 0 || err != nil {
+		t.Errorf("the script in a file: exit %d, %v:\n%s", code, err, out)
 	}
 }

@@ -64,7 +64,7 @@ func TestAShellLineThatCannotBeReadIsRefusedAndToldHowToWriteIt(t *testing.T) { 
 // write its line.
 func TestAnUnreadLineIsRefusedBeforeEveryGuard(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	for _, cmd := range []string{"git push origin main", "make deploy prod", "npm publish", "killall node", "cliclick c:1,1", "go test ./...", "ls"} {
-		for _, unread := range []string{"echo 'a", "echo $(# a\ndate)", "bash --nosuch -c 'ls'"} {
+		for _, unread := range []string{"echo 'a", "echo $(# a\ndate)", "bash --nosuch -c 'ls'", "alias a=ls", "compgen -W a", "!(ls)", "echo ${a@P}"} {
 			for _, phase := range []string{"paused", "building"} {
 				x := newFixture(t, "builder-2", phase)
 				asked := 0
@@ -88,10 +88,13 @@ func TestAnUnreadLineIsRefusedBeforeEveryGuard(t *testing.T) { //nolint:parallel
 func TestTheWayToWriteAnUnreadLineIsSaidWhole(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	for _, c := range []struct{ line, how string }{
 		{"git commit -m \"$(cat <<'EOF'\nmend #12 (one\ntwo)\nEOF\n)\"", "write the text to a file and pass the file, as git commit -F does. "},
-		{"test -v 'm[$k]'", "set it in a variable in a line before, a key too: then m[\"$k\"]. "},
+		{"test -v 'm[$k]'", "set it in a variable in a line before, a key too: then m[\"$k\"], and write a comparison with blanks, as in i < (n+1). "},
 		{"declare -a 'x=($y)'", "set it in a variable in a line before, or write the array without the quotes. "},
 		{"echo $(# a\ndate)", "put a blank or a line end after the $(. "},
 		{"{a,b}{c,d} e", "write the program out. "},
+		{"compgen -W a", "write the command out, a function for an alias, and -- before a word from a variable. "},
+		{"echo ${a@P}", "set or print the value without @P. "},
+		{"!(ls)", "put a blank behind the ! to negate a subshell. "},
 		{"bash --nosuch -c 'ls'", "a name after -o as a word of its own, as bash -e -o pipefail -c 'the script'"},
 		{"zsh -oerrexit -c 'ls'", "a name after -o as a word of its own, as bash -e -o pipefail -c 'the script'"},
 	} {

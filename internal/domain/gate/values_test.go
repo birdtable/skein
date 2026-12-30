@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -17,15 +18,6 @@ func TestACommandInAVariablesTextIsHeldWhereItRuns(t *testing.T) {
 	for line, name := range map[string]string{
 		"x='git push'; $x":                                      "x",
 		`x='git push'; eval "$x"`:                               "x",
-		`x='a[$(git push)]'; echo $((x))`:                       "x",
-		"x='a[$(git push)]'; ((x))":                             "x",
-		"x='a[$(git push)]'; [[ x -eq 0 ]]":                     "x",
-		"x='a[$(git push)]'; declare -i y=x":                    "x",
-		"declare -i y; x='a[$(git push)]'; y=x":                 "x",
-		"x='a[$(git push)]'; let y=x":                           "x",
-		"x='a[$(git push)]'; y=x; echo $((y))":                  "x",
-		"x='a[$(git push)]'; echo ${b[x]}":                      "x",
-		"x='$(git push)'; echo ${x@P}":                          "x",
 		`x="git push" && ${x} origin main`:                      "x",
 		"x=git; $x push origin main":                            "x",
 		"x='push origin main'; git -C ../shop $x":               "x",
@@ -77,6 +69,31 @@ func TestACommandInAVariablesTextIsHeldWhereItRuns(t *testing.T) {
 	}
 	if rule, _ := Valued(nil, "x='git push'; $x"); rule != "" {
 		t.Errorf("held by %q where nothing is gated", rule)
+	}
+}
+
+// Text Bash evaluates again, in arithmetic, a subscript or a prompt, can run a
+// command from a variable. Such a line can't be read, so it is refused before
+// any rule is asked, and no rule holds it here.
+//
+// What it costs when this fails: a push the phase holds goes unjudged, in a
+// text that only Bash's arithmetic runs.
+func TestACommandInTextBashEvaluatesAgainCannotBeRead(t *testing.T) {
+	t.Parallel()
+	for _, line := range []string{
+		`x='a[$(git push)]'; echo $((x))`,
+		"x='a[$(git push)]'; ((x))",
+		"x='a[$(git push)]'; [[ x -eq 0 ]]",
+		"x='a[$(git push)]'; declare -i y=x",
+		"declare -i y; x='a[$(git push)]'; y=x",
+		"x='a[$(git push)]'; let y=x",
+		"x='a[$(git push)]'; y=x; echo $((y))",
+		"x='a[$(git push)]'; echo ${b[x]}",
+		"x='$(git push)'; echo ${x@P}",
+	} {
+		if _, err := Judged(line); !errors.Is(err, ErrUnparsed) {
+			t.Errorf("%q: read, with %v, want it unread", line, err)
+		}
 	}
 }
 

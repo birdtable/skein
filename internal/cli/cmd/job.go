@@ -135,6 +135,9 @@ func jobAsked(all map[string]roster.Job, o JobOptions) (roster.Job, int) {
 	if err != nil {
 		return j, ending.As(ending.Usage, ui.Die("%v", err))
 	}
+	if err := jobs.Unread(o.Argv); err != nil {
+		return j, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("this command can't be read, so which job's slot it needs is not known, and nothing ran: %v. Close every quote and bracket, or put the script in a file and run the file", err))))
+	}
 	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
 		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
 		return j, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
