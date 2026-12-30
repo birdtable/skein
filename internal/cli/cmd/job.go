@@ -85,6 +85,9 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	}
 	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
 	defer stop()
+	if o.RunID != "" { // a detached run: a session host it starts may outlive it
+		ctx = spec.LettingLeave(ctx)
+	}
 	project, agent, kind := jobs.Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	// a slot file is read by every agent on the machine, so it holds the command masked
 	command, masked := jobs.MaskedCommand(o.Argv)
