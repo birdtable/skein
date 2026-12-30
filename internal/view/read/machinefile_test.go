@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
+
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -23,15 +26,33 @@ import (
 // where the Home strip reads the machine file fine.
 func TestAnAgentsConfigTakesItsMachineLevelFromTheReadersMachineFile(t *testing.T) {
 	cfg := readtest.Config(t)
+	src, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		t.Fatal(err)
+	}
 	home := t.TempDir()
-	ambient := filepath.Join(home, "skein", "machine.toml")
+	for _, name := range []string{appdirs.HomeVar, src.Config} { // a system with no variable for the config folder has it under the home
+		if name != "" {
+			t.Setenv(name, home)
+		}
+	}
+	d, err := dirs.ReadHere(os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ambient, err := d.MachineFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := filepath.Rel(home, ambient); err != nil || !filepath.IsLocal(rel) {
+		t.Fatalf("the machine file is %s, want it in the test's own %s", ambient, home)
+	}
 	if err := os.MkdirAll(filepath.Dir(ambient), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(ambient, []byte("cap = 1\n\n[guards]\nno_such_key = 98\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("XDG_CONFIG_HOME", home)
 
 	dir := t.TempDir()
 	for name, body := range map[string]string{

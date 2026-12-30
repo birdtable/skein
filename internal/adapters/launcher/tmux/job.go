@@ -14,6 +14,12 @@ package tmux
 // command's exit alone does not say when the box is free. An interrupt or
 // a terminate goes to the tree; processes the command left behind when it
 // exited are sent a terminate, and are killed after jobLeft.
+//
+// On Windows a detached run (spec.LettingLeave) lets a program leave that
+// tree by asking to, so a session host it starts can run on. What left is
+// past the run once the program that started it has exited: neither the run's
+// end nor a stop reaches it. Any program of the run may ask. A run in its
+// caller's own session lets none leave.
 
 import (
 	"context"
@@ -25,6 +31,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // jobLeft is how long processes a command left behind are given to end
@@ -59,7 +67,8 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 		Forward: nil,          // go-proc's set: an interrupt, a quit, a hangup and a terminate on Unix, the console's own on Windows
 		Left:    jobLeft,
 		// A heavy run yields to the Engine's answers and the agents' hooks: it and every process it starts run below this one.
-		Priority: proc.PriorityLow,
+		Priority:       proc.PriorityLow,
+		AllowBreakaway: spec.LetsLeave(ctx),
 		Started: func(id proc.TreeID) error {
 			for _, r := range record {
 				if err := r(string(id)); err != nil {

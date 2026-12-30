@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -23,7 +24,7 @@ import (
 // function that gives it the registry's token, and the registry answers 401;
 // or a word of the command is split or run by the shell.
 func TestARunThroughTheShellHandsTheHostTheShellAndArgvAsGiven(t *testing.T) {
-	t.Setenv("PATH", "/callers/bin:/usr/bin")
+	t.Setenv("PATH", "/callers/bin:/box/bin")
 	root := isolate.TempDir(t)
 	argv := []string{"npm", "view", "@acme/kit", "a b", "$(nope)"}
 	var got [][]string
@@ -31,13 +32,13 @@ func TestARunThroughTheShellHandsTheHostTheShellAndArgvAsGiven(t *testing.T) {
 		got = append(got, slices.Clone(a))
 		return 0, nil
 	}
-	for _, shell := range []string{"/bin/zsh", ""} {
+	for _, shell := range []string{"/box/bin/zsh", ""} {
 		if _, err := Hold(context.Background(), host, Run{Job: "build", Root: root, Argv: argv, Out: io.Discard, Shell: shell}); err != nil {
 			t.Fatalf("shell %q: %v", shell, err)
 		}
 	}
 	want := [][]string{
-		append([]string{"/bin/zsh", "-i", "+m", "-c", `PATH=$1; shift; "$@"`, "zsh", "/callers/bin:/usr/bin"}, argv...),
+		append([]string{"/box/bin/zsh", "-i", "+m", "-c", `PATH=$1; shift; "$@"`, "zsh", "/callers/bin:/box/bin"}, argv...),
 		argv,
 	}
 	if !slices.EqualFunc(got, want, slices.Equal) {
@@ -78,7 +79,8 @@ func TestAStartupFilesFunctionRunsThroughTheShellAndItsAliasDoesNot(t *testing.T
 }
 
 // The shell is $SHELL as given, and only a full path to a shell whose -c
-// runs "$@": unset, a bare name and fish are each refused, naming why.
+// runs "$@": unset, a bare name, fish and a Windows program are each
+// refused, naming why.
 //
 // What it costs when this fails: a run goes through a shell that reads the
 // line another way, or a relative name some folder's file answers to.
@@ -92,13 +94,13 @@ func TestOnlyAFullPathToAnShLikeShellIsTaken(t *testing.T) {
 		}
 		return abs
 	}
-	for _, path := range []string{"/bin/zsh", "/bin/bash", "/bin/sh", "/usr/local/bin/dash"} {
+	for _, path := range []string{"/box/bin/zsh", "/box/bin/bash", "/box/bin/sh", "/box/bin/dash"} {
 		ok := full(path)
 		if got, err := Shell(ok); err != nil || got != ok {
 			t.Errorf("Shell(%q) = %q, %v; want it taken", ok, got, err)
 		}
 	}
-	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", full("/usr/local/bin/fish"): "like sh"} {
+	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", full("/box/bin/fish"): "like sh", full("/tools/bash") + retired.ProgramEnd: "not offered on Windows; put the command in a script", full("/tools/BASH") + strings.ToUpper(retired.ProgramEnd): "not offered on Windows"} {
 		if _, err := Shell(shell); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("Shell(%q) = %v; want a refusal saying %q", shell, err, why)
 		}
@@ -116,7 +118,7 @@ func TestDoctorAndTheListingSayWhichRunsGoThroughTheShell(t *testing.T) {
 	if len(lines) != 2 || !strings.HasPrefix(lines[0], "build: shell = true") || !strings.HasPrefix(lines[1], "heavy-test: shell = true") || !strings.Contains(lines[0], "pays the shell's start") {
 		t.Errorf("doctor's lines: %q", lines)
 	}
-	if got := ShellMark(Holder{Shell: "/bin/zsh"}); got != " (through /bin/zsh -i +m)" {
+	if got := ShellMark(Holder{Shell: "/box/bin/zsh"}); got != " (through /box/bin/zsh -i +m)" {
 		t.Errorf("a shell run's mark: %q", got)
 	}
 	if got := ShellMark(Holder{}); got != "" {

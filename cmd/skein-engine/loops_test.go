@@ -84,9 +84,9 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 	logs := &loopLogs{state: state, errw: io.Discard}
 	t.Cleanup(func() { _ = logs.close() })
 
-	loopsWiring{commands: commands, getenv: func(string) string { return "" }, skein: "/opt/skein", state: state, machine: "box", rows: rows, logs: logs, rounds: rounds, say: t.Logf}.wire()
+	loopsWiring{commands: commands, getenv: func(string) string { return "" }, skein: "/box/skein", state: state, machine: "box", rows: rows, logs: logs, rounds: rounds, say: t.Logf}.wire()
 
-	if given.Hook() || given.Skein != "/opt/skein" {
+	if given.Hook() || given.Skein != "/box/skein" {
 		t.Errorf("the commands were wired for %+v, want a program that answers no hook and names the skein beside it", given)
 	}
 	if registry.Up != nil || cmd.RunEngine != nil {
@@ -133,7 +133,7 @@ func TestAFleetsWorkerIsItsLoop(t *testing.T) {
 		}
 		return ended
 	}
-	w := looped(workers(paths.Dirs{State: state}, []string{"HOME=/h"}, nil), fleetLoop{run: run, flush: func(ctx context.Context) {
+	w := looped(workers(paths.Dirs{State: state}, []string{"HELD=1"}, nil), fleetLoop{run: run, flush: func(ctx context.Context) {
 		if ctx.Err() != nil {
 			t.Error("the calls are sent under a context that has ended")
 		}
@@ -169,13 +169,13 @@ func TestAFleetsWorkerIsItsLoop(t *testing.T) {
 func TestAnAnswerBesideTheLoopsHasTheEnginesEnvironment(t *testing.T) {
 	t.Parallel()
 	var path string
-	answers := answersIn([]string{"PATH=/opt/acme/bin"}, func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ process.PutEvent, _ spec.BindingRows) (spec.HookAnswer, error) {
+	answers := answersIn([]string{"PATH=acme-bin"}, func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ process.PutEvent, _ spec.BindingRows) (spec.HookAnswer, error) {
 		e, err := environ.From(ctx)
 		path = e.Get("PATH")
 		return spec.HookAnswer{Exit: 2}, err
 	})
 	a, err := answers(context.Background(), spec.HookAsk{}, spec.Fleet{}, nil, nil) // a request's context, which carries nothing
-	if err != nil || a.Exit != 2 || path != "/opt/acme/bin" {
+	if err != nil || a.Exit != 2 || path != "acme-bin" {
 		t.Errorf("answered %+v, %v with PATH %q; want the answer, with the Engine's", a, err, path)
 	}
 }
@@ -374,7 +374,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range files {
-		path := filepath.Join(foldersIn(t, placed(map[string]string{"HOME": home, "XDG_DATA_HOME": filepath.Join(home, "d")})).Data, "plugins", "claude-"+hex.EncodeToString(sum[:])[:12], name)
+		path := filepath.Join(foldersIn(t, envIn(t, home)).Data, "plugins", "claude-"+hex.EncodeToString(sum[:])[:12], name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -388,7 +388,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[url \"file://"+filepath.ToSlash(isolate.TempDir(t))+"/\"]\n\tinsteadOf = https://github.com/\n\tinsteadOf = git@"+"github.com:\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := b.Env("CLAUDE_CONFIG_DIR="+clitest.SignedIn(t, isolate.TempDir(t)), "XDG_DATA_HOME="+filepath.Join(home, "d"),
+	p, err := b.Env("CLAUDE_CONFIG_DIR="+clitest.SignedIn(t, isolate.TempDir(t)),
 		"SKEIN_GH=/nonexistent/gh", "SKEIN_HATCH="+standin.Place(t, home, "hatch"), "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
 	if err != nil {
 		t.Fatal(err)

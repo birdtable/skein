@@ -71,7 +71,7 @@ func TestASessionAsksOverHTTPOnlyWhereItsClaudeAndSettingsAllow(t *testing.T) {
 	t.Parallel()
 	for v, ok := range map[string]bool{"2.1.295": true, "2.1.296-rc.1": true, "2.2.0": true, "3.0.0": true, "2.1.355": true,
 		"2.1.294": false, "2.1.295-rc.1": false, "2.0.999": false, "1.9.999": false, "": false, "2.1": false, "2.x.300": false} {
-		if err := (Plugin{}).AsksOverHTTP(v, "", isolate.TempDir(t), ""); (err == nil) != ok {
+		if err := (Plugin{}).AsksOverHTTP(v, isolate.TempDir(t), ""); (err == nil) != ok {
 			t.Errorf("version %q: %v, want allowed: %v", v, err, ok)
 		}
 	}
@@ -86,13 +86,13 @@ func TestASessionAsksOverHTTPOnlyWhereItsClaudeAndSettingsAllow(t *testing.T) {
 			if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			err := (Plugin{}).AsksOverHTTP("2.1.355", "", filepath.Join(root, "home"), filepath.Join(root, "dir"))
+			err := (Plugin{}).AsksOverHTTP("2.1.355", filepath.Join(root, "home"), filepath.Join(root, "dir"))
 			if (err == nil) != ok {
 				t.Errorf("%s in %s: %v, want allowed: %v", body, at, err, ok)
 			}
 		}
 	}
-	if err := (Plugin{}).AsksOverHTTP("2.1.355", "", "", ""); err == nil {
+	if err := (Plugin{}).AsksOverHTTP("2.1.355", "", ""); err == nil {
 		t.Error("an unread config home was taken as allowing it")
 	}
 }

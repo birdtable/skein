@@ -17,14 +17,14 @@ import (
 // declared, or an input with .. hashes a file outside the repo.
 func TestARepoDeclaresItsSetupStep(t *testing.T) {
 	t.Parallel()
-	const step = "\n[repos.\"acme/hq\".setup]\nrun = [\"make\", \"deps\"]\njob = \"build\"\nwhen = [\"create\", \"change\"]\ninputs = [\"deps.lock\"]\nenv = { DEPS_STORE = \"/srv/store\" }\n"
+	const step = "\n[repos.\"acme/hq\".setup]\nrun = [\"make\", \"deps\"]\njob = \"build\"\nwhen = [\"create\", \"change\"]\ninputs = [\"deps.lock\"]\nenv = { DEPS_STORE = \"/box/store\" }\n"
 	f, err := ParseRoster("skein.toml", []byte(top+step+hubOnly))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := f.RepoSetup("acme/hq")
 	if s == nil || !slices.Equal(s.Run, []string{"make", "deps"}) || s.Job != "build" || !slices.Equal(s.When, []string{"create", "change"}) ||
-		!slices.Equal(s.Inputs, []string{"deps.lock"}) || s.Env["DEPS_STORE"] != "/srv/store" {
+		!slices.Equal(s.Inputs, []string{"deps.lock"}) || s.Env["DEPS_STORE"] != "/box/store" {
 		t.Errorf("RepoSetup: %+v", s)
 	}
 	if f.RepoSetup("acme/other") != nil {

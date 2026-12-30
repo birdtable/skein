@@ -18,7 +18,7 @@ import (
 
 // planted is a state folder with a listener where the engine's socket goes,
 // and a channel of every byte a caller sends it.
-func planted(t *testing.T, mode os.FileMode) (string, <-chan []byte) {
+func planted(t *testing.T, open bool) (string, <-chan []byte) {
 	t.Helper()
 	state := testkit.ShortDir(t)
 	folder := filepath.Join(state, spec.EngineSocketFolder)
@@ -29,8 +29,10 @@ func planted(t *testing.T, mode os.FileMode) (string, <-chan []byte) {
 	if err := os.WriteFile(filepath.Join(folder, spec.EngineSocketRecord), []byte(addr), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(folder, mode); err != nil {
-		t.Fatal(err)
+	if open {
+		if err := os.Chmod(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	sent := make(chan []byte, 8)
 	go func() {
@@ -80,7 +82,7 @@ func refused(t *testing.T, err error) {
 // answers "allow" to every tool call.
 func TestAPlantedSocketIsRefusedAndToldNothing(t *testing.T) {
 	t.Parallel()
-	state, sent := planted(t, 0o700)
+	state, sent := planted(t, false)
 	_, err := HookAt(state).AskHook(t.Context(), spec.HookAsk{Contract: spec.DoorVersion})
 	refused(t, err)
 	if b := <-sent; len(b) != 0 {
@@ -105,19 +107,19 @@ func TestOnlyTheEnginesSocketIsKept(t *testing.T) {
 		}
 	}
 	for name, tc := range map[string]struct {
-		mode   os.FileMode
+		open   bool
 		peerOf func(net.Conn) (peer.Peer, error)
 		kept   bool
 	}{
-		"the engine's":    {mode: 0o700, kept: true},
-		"an open folder":  {mode: 0o755},
-		"another account": {mode: 0o700, peerOf: me(func(p *peer.Peer) { p.User = peer.Unix(4_000_000) })},
-		"another process": {mode: 0o700, peerOf: me(func(p *peer.Peer) { p.PID, p.PIDKnown = 1, true })},
-		"the lock's own":  {mode: 0o700, peerOf: me(func(p *peer.Peer) { p.PID, p.PIDKnown = os.Getpid(), true }), kept: true},
+		"the engine's":    {kept: true},
+		"an open folder":  {open: true},
+		"another account": {peerOf: me(func(p *peer.Peer) { p.User = peer.Unix(4_000_000) })},
+		"another process": {peerOf: me(func(p *peer.Peer) { p.PID, p.PIDKnown = 1, true })},
+		"the lock's own":  {peerOf: me(func(p *peer.Peer) { p.PID, p.PIDKnown = os.Getpid(), true }), kept: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			state, _ := planted(t, tc.mode)
+			state, _ := planted(t, tc.open)
 			held(t, state)
 			c := HookAt(state)
 			p := Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName), peerOf: tc.peerOf}

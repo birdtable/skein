@@ -1,6 +1,7 @@
 package cswap
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ import (
 func TestASwitchersFileThatIsAPipeIsRefusedAndNeverWaitedOn(t *testing.T) {
 	t.Parallel()
 	p := filepath.Join(t.TempDir(), "sequence.json")
-	filestest.Pipe(t, p, 0o600)
+	filestest.Pipe(t, p, os.FileMode(0o600))
 	done := make(chan error, 1)
 	go func() { var v any; done <- readJSON(p, &v) }()
 	select {

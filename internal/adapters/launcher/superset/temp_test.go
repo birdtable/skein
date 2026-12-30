@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
+
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -26,7 +28,11 @@ func TestAnAgentsTempFolderReachesTheLaunch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"TMPDIR=" + tmp, "TMP=" + tmp, "TEMP=" + tmp} {
+	vars, err := proc.TempEnv(tmp)
+	if err != nil || len(vars) == 0 {
+		t.Fatalf("the names a program reads its temp folder by: %q, %v", vars, err)
+	}
+	for _, want := range vars {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %s in:\n%s", want, got)
 		}

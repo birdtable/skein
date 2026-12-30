@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -112,11 +113,12 @@ func TestAPanicInTheWaitForTheClientIsHandedOn(t *testing.T) {
 func TestTheServerLeavesItsCallersJobAndLetsARunLeaveIts(t *testing.T) {
 	t.Parallel()
 	args, env := []string{"new-session", "-d"}, []string{"A=1"}
-	d := serverTree("/opt/tmux", args, "/w", env, nil)
+	program := filepath.FromSlash("/box/tmux")
+	d := serverTree(program, args, "/w", env, nil)
 	if !d.Breakaway || !d.AllowBreakaway || d.Priority != proc.PriorityReset {
 		t.Errorf("started as %+v", d)
 	}
-	if d.Path != "/opt/tmux" || d.Dir != "/w" || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
+	if d.Path != program || d.Dir != "/w" || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
 		t.Errorf("started as %+v", d)
 	}
 }

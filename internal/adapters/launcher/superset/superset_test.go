@@ -138,7 +138,7 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 	dir := fakeSuperset(t)
 	ctx := context.Background()
 	s := &Launcher{Run: Exec, Records: t.TempDir(), Env: func(k string) string {
-		return map[string]string{"PATH": "/opt/bin:/usr/bin", moved: "/s"}[k]
+		return map[string]string{"PATH": "/box/bin:/box/more", moved: "/s"}[k]
 	}}
 	h, err := s.Start(ctx, "acme", "builder-2", cmd)
 	if err != nil {
@@ -151,7 +151,7 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 	for _, want := range []string{
 		"projects list --local --json",
 		"workspaces create --local --project a0000000-0000-4000-8000-000000000001 --name acme-builder-2 --tag skein:acme --checkout local --json",
-		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env " + envWords(t, map[string]string{"PATH": "/opt/bin:/usr/bin", "SKEIN_AGENT": "builder-2", "SKEIN_FLEET": "acme", moved: "/s"}, "CLAUDE_CONFIG_DIR") + " sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
+		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env " + envWords(t, map[string]string{"PATH": "/box/bin:/box/more", "SKEIN_AGENT": "builder-2", "SKEIN_FLEET": "acme", moved: "/s"}, "CLAUDE_CONFIG_DIR") + " sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
 	} {
 		if !strings.Contains(c, want) {
 			t.Errorf("no %q in:\n%s", want, c)
@@ -485,8 +485,8 @@ func TestSupersetsLineCarriesSkeinsEnvironment(t *testing.T) {
 	if got != want {
 		t.Errorf("line:\n%s\nwant:\n%s", got, want)
 	}
-	home, _ := s.line(t.Context(), spec.Command{Argv: []string{"claude"}, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/c"}}, "/s/agent.sh")
-	if strings.Contains(home, "-u CLAUDE_CONFIG_DIR") || !strings.Contains(home, "CLAUDE_CONFIG_DIR=/c") {
+	home, _ := s.line(t.Context(), spec.Command{Argv: []string{"claude"}, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/box/c"}}, "/s/agent.sh")
+	if strings.Contains(home, "-u CLAUDE_CONFIG_DIR") || !strings.Contains(home, "CLAUDE_CONFIG_DIR=/box/c") {
 		t.Errorf("a pinned home: %s", home)
 	}
 	if !strings.HasSuffix(home, " sh /s/agent.sh claude") || strings.Contains(home, "SUPERSET_") {

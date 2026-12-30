@@ -1,9 +1,9 @@
 package orca
 
 // The tabs skein made for an agent. A restart ends every terminal, and Orca
-// brings each tab back with a new shell under a new handle: of all its marks
-// only the tab and the leaf stay. A start closes such a tab first, so a click
-// on it later finds nothing.
+// brings each tab back under a new handle, on a desktop with a new shell and on
+// a Linux server with none: of all its marks only the tab and the leaf stay. A
+// start closes such a tab first, so a click on it later finds nothing.
 
 import (
 	"cmp"
@@ -142,12 +142,17 @@ func (l *Launcher) tidy(ctx context.Context, project, agent string, argv []strin
 	}
 	var left []string
 	for _, t := range ts {
-		sh, why, err := l.inside(t, pids[t.pane()], argv)
-		if err != nil {
-			return fmt.Errorf("%s may still run in its old tab in Orca, terminal %s, so nothing was started: %w. Close that tab yourself, then start %s again", name, t.Handle, err, agent)
-		}
-		if why == "" {
-			why = l.shut(ctx, project, agent, t, sh)
+		var why string
+		if pid := pids[t.pane()]; pid <= 0 && !t.Connected && t.Verdict == hostExited {
+			why = l.sweep(ctx, project, agent, t)
+		} else {
+			sh, used, err := l.inside(t, pid, argv)
+			if err != nil {
+				return fmt.Errorf("%s may still run in its old tab in Orca, terminal %s, so nothing was started: %w. Close that tab yourself, then start %s again", name, t.Handle, err, agent)
+			}
+			if why = used; why == "" {
+				why = l.shut(ctx, project, agent, t, sh)
+			}
 		}
 		if why != "" {
 			left = append(left, "terminal "+t.Handle+" in Orca: "+why)
@@ -173,6 +178,18 @@ func (l *Launcher) shut(ctx context.Context, project, agent string, t terminal, 
 	}
 	if err := l.ended(ctx, marks{Handle: t.Handle, Incarnation: t.Incarnation, PID: sh.PID, Started: sh.Start}, l.wait(0)); err != nil {
 		return "it was closed, and its shell has not ended: " + err.Error()
+	}
+	if err := l.closed(project, agent, t.pane()); err != nil {
+		return "it was closed, and is still on record: " + err.Error()
+	}
+	return ""
+}
+
+// sweep closes t, a tab Orca brought back with no shell in it, or is why it is
+// still open. There is no process to ask about or to wait for.
+func (l *Launcher) sweep(ctx context.Context, project, agent string, t terminal) string {
+	if err := l.ask(ctx, &struct{}{}, "terminal", "close", "--terminal", t.Handle); err != nil && !is(err, codeStale) {
+		return "it could not be closed: " + err.Error()
 	}
 	if err := l.closed(project, agent, t.pane()); err != nil {
 		return "it was closed, and is still on record: " + err.Error()

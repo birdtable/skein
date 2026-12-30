@@ -123,19 +123,20 @@ func TestAPostedNoteIsOneLineAndItsCount(t *testing.T) {
 // What it costs when this fails: a build that wires no ledger loses every
 // note's line without a word, so no watch round wakes for it.
 func TestPostedUsesTheWiredLedger(t *testing.T) { //nolint:paralleltest // serial: the wired ledger is the build's one
+	const folder = "/box/state"
 	f, l := load(t), &kept{}
 	n := spec.InboxNote{ID: "n1", From: "hub", Text: "look"}
 	var w string
 	warn := func(format string, a ...any) { w = fmt.Sprintf(format, a...) }
 	t.Cleanup(spec.RegisterLedger(nil))
-	Posted(t.Context(), "/var/lib/skein", f, "builder-2", n, warn)
+	Posted(t.Context(), folder, f, "builder-2", n, warn)
 	if !strings.Contains(w, "not counted") {
 		t.Errorf("with no ledger wired the warning is %q, want that the note went uncounted", w)
 	}
 	var at string
 	spec.RegisterLedger(func(state string) spec.LedgerAppender { at = state; return l })
-	Posted(t.Context(), "/var/lib/skein", f, "builder-2", n, warn)
-	if at != "/var/lib/skein" || len(l.lines) != 1 || l.lines[0].Action != spec.LedgerSent {
-		t.Errorf("the wired ledger under %q holds %+v, want the sent line under /var/lib/skein", at, l.lines)
+	Posted(t.Context(), folder, f, "builder-2", n, warn)
+	if at != folder || len(l.lines) != 1 || l.lines[0].Action != spec.LedgerSent {
+		t.Errorf("the wired ledger under %q holds %+v, want the sent line under %s", at, l.lines, folder)
 	}
 }

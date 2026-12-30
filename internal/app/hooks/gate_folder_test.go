@@ -53,7 +53,7 @@ func TestAHeldPushIsJudgedInTheFolderItRunsIn(t *testing.T) {
 		{"a deploy in a held repo", "/work/hq", "cd /work/shop && make deploy prod", true},
 		{"a deploy in an allowed repo", "/work/shop", "cd /work/hq && make deploy prod", false},
 		{"a line no shell reads", "/work/hq", "cd /work/shop && git push 'unclosed", true},
-		{"git by its path", "/work/hq", "/usr/bin/git -C /work/shop push", true},
+		{"git by its path", "/work/hq", "/box/bin/git -C /work/shop push", true},
 		{"git in capitals", "/work/hq", "GIT -C /work/shop push", true},
 		{"git in capitals in an allowed repo", "/work/shop", "GIT -C /work/hq push", false},
 		{"cd back to the session's folder", "/work/hq", "cd /work/hq && git push", false},
@@ -357,9 +357,9 @@ func TestALandingIsReadInTheFolderThePushRunsIn(t *testing.T) {
 // its folder read under a name the system does not know.
 func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 	t.Parallel()
-	want := "/c/other"
-	if filepath.Separator == '\\' {
-		want = "C:/other"
+	want := whole("/other")
+	if !drives() {
+		want = gitBashC + "/other"
 	}
 	var asked []string
 	w := newGuardWorld(t, "builder-2", pausedFile)
@@ -370,13 +370,13 @@ func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 		}
 		return "", errors.New("no such folder")
 	}
-	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: "cd /c/other && git push", Cwd: whole("/work/shop")}, nil, w.d)
+	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: "cd " + gitBashC + "/other && git push", Cwd: whole("/work/shop")}, nil, w.d)
 	if r.Deny != "" {
 		t.Errorf("a push of an allowed repo was refused, its repo asked in %q: %q", asked, r.Deny)
 	}
 }
 
-// A cd to a folder with no drive, Git Bash's /tmp/other, is one the system
+// A cd to a folder with no drive, Git Bash's /box/other, is one the system
 // would read as another folder on its own drive, so a push from it is refused
 // where the phase holds a repo, whatever that other folder's repo is. A
 // system with no drives reads it as written, and the push goes through.
@@ -385,13 +385,13 @@ func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 // the repo of a folder that only has the same name.
 func TestAPushFromAFolderOnlyGitBashKnowsIsHeld(t *testing.T) {
 	t.Parallel()
-	drives := filepath.Separator == '\\'
-	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd " + whole("/other") + "; git push", "cd ../../../tmp/other && git push"} {
+	const other = "/box/other"
+	for _, line := range []string{"cd " + other + " && git push", "git -C " + other + " push", "cd " + other + "; cd " + whole("/other") + "; git push", "cd ../../.." + other + " && git push"} {
 		w := newGuardWorld(t, "builder-2", pausedFile)
 		w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil } // the repo the phase lets through
 		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/me")}, nil, w.d)
-		if held := strings.Contains(r.Deny, "/tmp/other, a folder only Git Bash knows"); held != drives || (r.Deny != "") != drives {
-			t.Errorf("%q: %q, want it held, naming the folder: %v", line, r.Deny, drives)
+		if held := strings.Contains(r.Deny, other+", a folder only Git Bash knows"); held != drives() || (r.Deny != "") != drives() {
+			t.Errorf("%q: %q, want it held, naming the folder: %v", line, r.Deny, drives())
 		}
 	}
 }
@@ -426,19 +426,25 @@ func TestAPushFromAFolderThatIsNoRepoIsHeld(t *testing.T) {
 	}
 }
 
+// gitBashC is drive C: as Git Bash writes it.
+const gitBashC = "/c"
+
+// drives is whether a whole path of this system names a drive.
+func drives() bool { return filepath.IsAbs("C:/") }
+
 // driven is line with its /work folders on a drive where the system has
 // drives: with none they are Git Bash's own there. undriven takes it off.
 func driven(line string) string {
-	if filepath.Separator != '\\' {
+	if !drives() {
 		return line
 	}
-	return strings.ReplaceAll(line, "/work/", "/c/work/")
+	return strings.ReplaceAll(line, "/work/", gitBashC+"/work/")
 }
 
 // whole is dir as a whole path of this system: on C: where it has drives, and
 // as written where it has none, since C:/work is a relative path there.
 func whole(dir string) string {
-	if filepath.Separator != '\\' {
+	if !drives() {
 		return dir
 	}
 	return "C:" + dir

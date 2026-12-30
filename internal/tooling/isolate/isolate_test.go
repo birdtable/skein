@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-testkit"
 )
 
@@ -73,7 +74,7 @@ func plant(t *testing.T, vars map[string]string) {
 // live agent, reads its brief from the machine's state, and fails the
 // agent's pre-push check while a person's passes.
 func TestAnAgentsVariablesReachNoTest(t *testing.T) { //nolint:paralleltest // serial: it sets the agent's variables
-	plant(t, map[string]string{"SKEIN_AGENT": "builder-2", "SKEIN_FLEET": "acme", "SKEIN_BIN": "/bin/false",
+	plant(t, map[string]string{"SKEIN_AGENT": "builder-2", "SKEIN_FLEET": "acme", "SKEIN_BIN": "/elsewhere/skein",
 		"CLAUDE_CODE_SESSION_ID": "00000000-0000-0000-0000-000000000000"})
 }
 
@@ -121,14 +122,14 @@ func TestIsolateKeepsMakesSwitches(t *testing.T) {
 // test's folders as "~/…" and a golden that wants the absolute path fails.
 func TestIsolateGivesAHomeOfItsOwn(t *testing.T) {
 	t.Parallel()
-	home := os.Getenv("HOME")
+	home := os.Getenv(appdirs.HomeVar)
 	if home == "" {
 		t.Fatal("the tests have no HOME")
 	}
 	if rel, err := filepath.Rel(home, t.TempDir()); err == nil && !strings.HasPrefix(rel, "..") {
 		t.Errorf("a temp folder %s is under HOME %s", t.TempDir(), home)
 	}
-	if got := child(t)["HOME"]; got != home {
+	if got := child(t)[appdirs.HomeVar]; got != home {
 		t.Errorf("a child's HOME is %q, the tests' %q", got, home)
 	}
 }

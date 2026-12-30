@@ -90,6 +90,27 @@ type MemoryReading struct {
 	Pressure Pressure
 }
 
+// Reclaims is whether r's Available leaves out memory the system takes
+// back before its pressure rises, and the pressure reads normal: macOS
+// gives its inactive pages apart from Available and raises its pressure
+// level once it can't take them back. Where the system gives no inactive
+// figure, Linux's MemAvailable among them, Available already counts what
+// it takes back.
+func (r MemoryReading) Reclaims() bool {
+	return r.Inactive != nil && r.Pressure.Word != "" && r.Pressure.Level == PressureLevel(PressureNormal)
+}
+
+// Free is what a program may take before the pressure rises: Available, and
+// Inactive with it where the system takes that back (Reclaims). nil where
+// Available was not read.
+func (r MemoryReading) Free() *int64 {
+	if r.Available == nil || !r.Reclaims() {
+		return r.Available
+	}
+	n := *r.Available + *r.Inactive
+	return &n
+}
+
 // DiskLimits is machine.toml's [disk] as the disk guard is handed it:
 // the floor the free space must stay above, and whether it is
 // skein's default, which machine.toml did not set.

@@ -55,7 +55,7 @@ func deafDue(a Agent, events []spec.SpoolEvent, now time.Time) (start, due time.
 		return time.Time{}, time.Time{}
 	}
 	heard := false
-	for _, e := range eventsOf(a, events) {
+	for e := range eventsOf(a, events).all() {
 		switch {
 		case e.Session != a.Session:
 			continue

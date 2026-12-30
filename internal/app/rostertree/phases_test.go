@@ -71,7 +71,7 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 		"irreversible no phase":   {top + "[rules.irreversible]\ntags = [\"bash:git push*\"]\n" + hubOnly, "[rules.irreversible] holds pushes"},
 		"tag with no prefix":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"git push\"]\n" + hubOnly, "none of the prefixes"},
 		"tag the gate can't see":  {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"tool:Write\"]\n" + hubOnly, "only bash: tags"},
-		"irreversible path":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\nallow_paths = [\"/etc/**\"]\n" + hubOnly, "not a path pattern"},
+		"irreversible path":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\nallow_paths = [\"/box/**\"]\n" + hubOnly, "not a path pattern"},
 		"max_age":                 {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\nmax_age = \"never\"\n" + hubOnly, "max_age"},
 	} {
 		_, err := ParseRoster("skein.toml", []byte(c.toml))
@@ -171,7 +171,7 @@ func TestCheckRefusesABadTeamRuns(t *testing.T) {
 		"repo with ..":        {shop + "runs = { repo = \"acme/..\" }\n" + member, "is not owner/name"},
 		"no repo":             {shop + "runs = { dir = \"logs\" }\n" + member, "is not owner/name"},
 		"dir with ..":         {shop + "runs = { repo = \"acme/shop\", dir = \"docs/../../x\" }\n" + member, "team shop: runs dir \"docs/../../x\" is not a folder inside the repo"},
-		"dir absolute":        {shop + "runs = { repo = \"acme/shop\", dir = \"/var/runs\" }\n" + member, "is not a folder inside the repo"},
+		"dir absolute":        {shop + "runs = { repo = \"acme/shop\", dir = \"/box/runs\" }\n" + member, "is not a folder inside the repo"},
 		"tiers":               {shop + "runs = { repo = \"acme/shop\", tiers = [\"go\"] }\n" + member, "team shop: runs tiers is not read"},
 		"a sub-table":         {shop + "[teams.shop.runs]\nrepo = \"acme/shop\"\n" + member, "write its run logs in [teams.shop] as runs = { repo = \"acme/shop\", dir = \"docs/runs\" }"},
 	} {

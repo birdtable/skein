@@ -152,7 +152,7 @@ func TestAnUnreadLedgerSendsNothing(t *testing.T) { //nolint:paralleltest // ser
 
 // starting is agent's start on acme/shop, reporting to lead, at now.
 func starting(agent, lead string, now time.Time) Starting {
-	return Starting{Project: "acme", Agent: agent, Repo: "acme/shop", Lead: lead, Dir: "/agents/" + agent, Path: "/usr/bin", Now: now}
+	return Starting{Project: "acme", Agent: agent, Repo: "acme/shop", Lead: lead, Dir: "/agents/" + agent, Path: "/box/bin", Now: now}
 }
 
 // fakeHooks is a spec.HookReader that finds finds in every folder.
@@ -202,7 +202,7 @@ func TestStarterTellsTheLead(t *testing.T) { //nolint:paralleltest // serial: it
 	t.Cleanup(spec.RegisterInbox(in))
 	t.Cleanup(spec.RegisterHooks(fakeHooks{finds()[:1]}))
 	tell := Starter(paths.Dirs{State: isolate.TempDir(t)})
-	s := spec.HookStart{Project: "acme", Agent: "builder-2", Lead: "lead-a", Dir: "/agents/builder-2", Path: "/usr/bin", Now: at()}
+	s := spec.HookStart{Project: "acme", Agent: "builder-2", Lead: "lead-a", Dir: "/agents/builder-2", Path: "/box/bin", Now: at()}
 	for range 2 {
 		if err := tell(t.Context(), s); err != nil {
 			t.Fatal(err)

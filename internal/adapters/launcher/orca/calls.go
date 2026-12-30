@@ -82,6 +82,7 @@ type terminal struct {
 	Leaf        string `json:"leafId"`
 	Printed     *int64 `json:"lastOutputAt"` // in ms, nil where Orca says none
 	PaneKey     string `json:"paneKey"`      // create's alone, for the two above
+	Verdict     string `json:"verdict"`      // the terminal host's on it, as list gives it
 }
 
 // pane is t's tab and leaf as one key, "" where Orca named no tab.

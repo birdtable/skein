@@ -21,7 +21,7 @@ func (writer) PluginFiles(s spec.PluginSpec) (map[string][]byte, error) {
 func (writer) WritePlugin(string, spec.PluginSpec) error { return nil }
 func (writer) HooksFile(dir string) string               { return filepath.Join(dir, "hooks.json") }
 func (writer) BinaryIn([]byte) (string, error)           { return "", nil }
-func (w writer) AsksOverHTTP(string, string, string, string) error {
+func (w writer) AsksOverHTTP(string, string, string) error {
 	return w.no
 }
 

@@ -33,7 +33,7 @@ func TestARecordWithAFiletimeStartBindsToItsAgent(t *testing.T) {
 	if n, ticks := born.Ticks(); ticks {
 		wrote = strconv.FormatUint(n, 10)
 	}
-	b, err := json.Marshal(map[string]any{"pid": pid, "sessionId": "after-a-clear", "cwd": `C:\acme\elsewhere`,
+	b, err := json.Marshal(map[string]any{"pid": pid, "sessionId": "after-a-clear", "cwd": "/acme/elsewhere",
 		"procStart": wrote, "status": "idle"})
 	if err != nil {
 		t.Fatal(err)

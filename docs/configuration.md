@@ -201,10 +201,17 @@ What it can't do:
 We have run two agents in it for four minutes, which is not a long time. That was on Windows, with
 Orca 1.4.259 and its server without the window: they started, took notes, were paused and resumed
 their conversations, and no second copy ran when we ended Orca's server, or its terminal host,
-under them. On macOS and Linux the start file is one for `sh`, tested by itself and never yet
-inside Orca. A stop after a stand-down, an update of Orca, and what closing its window does to a
-running agent we have not seen. Reading a pane and pressing Enter in it, which a relink does, we
-have not tried against a real Orca either.
+under them.
+
+On Linux we ran three agents once under Orca 1.4.328's server on a hosted runner, with a stand-in
+in Claude's place: they started, a note was posted, one stopped after its stand-down and resumed
+its conversation, and a restart of the server, or of everything Orca ran, left one copy of each.
+There the server's own process holds each shell under the terminal host, and a tab comes back from
+a restart with no shell, which the next start closes.
+
+On macOS the start file is one for `sh`, tested by itself and never yet inside Orca. An update of
+Orca, and what closing its window does to a running agent, we have not seen. Reading a pane and
+pressing Enter in it, which a relink does, we have not tried against a real Orca either.
 
 **After a restart**, Orca brings its tabs back. We ended its window and its terminal host together,
 twice. An agent someone had typed into a tab by hand was running again within seconds, and later
@@ -257,8 +264,10 @@ scrub the hooks' environment, which git runs from a copy it does not wrap, and a
 read, `skein agent` and `doctor` name the clone, `skein fleet start -n` shows the repair, and each round sets the key
 back to false, never while another git holds the clone's `config.lock`.
 
-A push's pre-push gate runs in the pushing process, so the Bash hook sees only `git push`, and
-the gate takes no slot of its own. A machine that wants pushes held to its cores names them in a
+A push's pre-push gate runs in the pushing process, so the Bash hook sees only `git push`. A
+repo's gate may take a slot itself, as skein's does: where machine.toml declares a job named
+`push`, its push hook waits for a slot of it, from any shell, and a push already inside
+`skein job push` takes no second one. For a gate that takes none, a machine that wants pushes held to its cores names them in a
 job of machine.toml:
 
 ```
@@ -281,7 +290,7 @@ set it. `TMPDIR`, `TMP` and `TEMP` in it, and any of skein job's names in small 
 values skein job gives it, and `skein doctor` and `skein fleet check` name the line. The gate inherits them all, so a gate that sizes its workers from `SKEIN_CORES` runs at
 most `slots` x `cores` workers across every push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
 skein's full push takes `check`, holds the push's slot while it waits for its own. The run is also told the slot it holds, as `SKEIN_JOB`, which the table cannot set either. A push from a
-person's shell passes no Bash hook and takes no slot.
+person's shell passes no Bash hook, and takes a slot only where the repo's gate does.
 
 How much the push hook runs is the machine's too, for a repo whose gate reads it (skein's own
 does). A machine that carries the load keeps every branch member; one that can't runs only the
@@ -342,6 +351,31 @@ Where a wrapped command turns out to take its slot itself, the `skein job` insid
 its wrapper holds. Where no `own` names the command, that run says which line to add, and `doctor` says it for
 30 days after, or until the line is there; before such a run nothing can tell. `quick_packages`, the count of packages a `go test` might name, is still read in v0.6
 where `quick` is unset, with a warning from `check` and `doctor`, and is refused from v0.7.
+
+## A job's memory, and its caller
+
+A free slot does not mean there is room in memory. A run also waits while less memory is free than
+it needs, and says so in one line: `waits for memory: 3.1 GB free, needs 5.0`. What a run needs is the most
+memory the job's last five runs of the past week used on this machine, or the size you give:
+
+```
+# ~/.config/skein/machine.toml
+[jobs.heavy-test]
+slots  = 2
+memory = "5G"   # what a run needs free before it starts; unset, what its last runs used
+```
+
+A job with no size and no runs kept does not wait on memory. Nor does a run started inside another
+job's run, a `quick` run, or any run while no other holds a slot of any job, so one always goes. A run
+that took its slot in the last 2 minutes counts at its whole need, since it has not used it yet. Runs
+that wait for memory go in turn, so small ones do not keep a big one waiting. Free memory is what the
+system says is available, and on macOS, while its memory pressure is normal, the inactive memory it
+takes back first. Where it can't be read, the run goes and `skein job` says so.
+
+A run ends with the process that started it. When a shell or an agent's background task that started
+`skein job` is gone, the command and everything it started are ended within a few seconds, and
+the slot is free. `skein job NAME --detach -- CMD` starts a run that goes on without its caller. A
+`skein job` that is itself killed outright (`kill -9`) can't end its command, which then runs on.
 
 ## A job's signals
 

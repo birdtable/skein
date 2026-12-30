@@ -122,7 +122,7 @@ func TestARemoteURLNamesItsRepo(t *testing.T) {
 			t.Errorf("%s: %q %v", url, got, err)
 		}
 	}
-	for _, bad := range []string{"", "shop", "https://example.com", "/tmp/x"} {
+	for _, bad := range []string{"", "shop", "https://example.com", "/box/x"} {
 		if got, err := RepoOf(bad); err == nil {
 			t.Errorf("%q read as %q", bad, got)
 		}

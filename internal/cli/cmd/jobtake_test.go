@@ -41,8 +41,13 @@ func TestAJobRunWritesOneTakeLine(t *testing.T) {
 	if l.Action != ledger.JobTaken || l.By != "builder-2" || l.Agent != "" || l.Take == nil {
 		t.Fatalf("line = %+v", l)
 	}
-	if k := *l.Take; k.Job != "check" || strings.Contains(k.Command, fakeToken) || !strings.HasSuffix(k.Command, " true") || k.Start.IsZero() || k.End.Before(k.Start) || k.WaitedS != 0 || k.Unconfined == "" || !strings.Contains(out, k.Unconfined) {
+	if k := *l.Take; k.Job != "check" || strings.Contains(k.Command, fakeToken) || !strings.HasSuffix(k.Command, " true") || k.Start.IsZero() || k.End.Before(k.Start) || k.Unconfined == "" || !strings.Contains(out, k.Unconfined) {
 		t.Errorf("take = %+v", k)
+	}
+	// how long is jobtake's to count, and its test sets both times: here it is
+	// the machine's own speed
+	if w := l.Take.WaitedS; w < 0 {
+		t.Errorf("the line says a wait of %d s", w)
 	}
 }
 

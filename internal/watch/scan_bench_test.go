@@ -29,7 +29,15 @@ func dayOfEvents(n int, agents []Agent, to time.Time) []spec.SpoolEvent {
 // 30 rows landed and 30 past the window's edge, each agent's own kept from
 // the round before as statusread's kept split holds them, then each agent's
 // own read.
-func BenchmarkAFleetsAssessRound(b *testing.B) {
+func BenchmarkAFleetsAssessRound(b *testing.B) { benchAssessRound(b, false) }
+
+// BenchmarkARestartedFleetsAssessRound is the same round where another
+// session's rows stand among each agent's own, as in a day with a restart in
+// it: its own are no longer one run.
+func BenchmarkARestartedFleetsAssessRound(b *testing.B) { benchAssessRound(b, true) }
+
+func benchAssessRound(b *testing.B, restarted bool) {
+	b.Helper()
 	now := time.Date(2026, 12, 14, 1, 0, 0, 0, time.UTC)
 	var agents []Agent
 	for i := range 17 {
@@ -38,7 +46,14 @@ func BenchmarkAFleetsAssessRound(b *testing.B) {
 	events := dayOfEvents(100000, agents, now)
 	th := Thresholds{StallAfter: 20 * time.Minute, WaitAfter: 10 * time.Minute}
 	by := map[string][]spec.SpoolEvent{}
-	for _, e := range events {
+	session := func(a Agent, n int) string {
+		if restarted && n/len(agents)%1000 < 100 {
+			return "s-before"
+		}
+		return a.Session
+	}
+	for i, e := range events {
+		e.Session = session(agents[i%len(agents)], i)
 		by[e.Agent] = append(by[e.Agent], e)
 	}
 	b.ReportAllocs()
@@ -47,7 +62,7 @@ func BenchmarkAFleetsAssessRound(b *testing.B) {
 		for range 30 {
 			now = now.Add(time.Second)
 			a := agents[n%len(agents)]
-			by[a.Name] = append(by[a.Name][1:], spec.SpoolEvent{ID: fmt.Sprintf("r%06d", n), TS: now, Agent: a.Name, Session: a.Session, Kind: "tool.post"})
+			by[a.Name] = append(by[a.Name][1:], spec.SpoolEvent{ID: fmt.Sprintf("r%06d", n), TS: now, Agent: a.Name, Session: session(a, n), Kind: "tool.post"})
 			n++
 		}
 		for _, a := range agents {

@@ -18,7 +18,7 @@ func TestTheLedgerCountsWhatTheWindowHeldPerAgent(t *testing.T) {
 		WithYouLine(at, "acme", "designer", HeldNote+" msg-1", "with you", "lead"),
 		ReleasedLine(at, "acme", "designer", "msg-1", 22*time.Minute),
 		WithYouLine(at, "acme", "builder-2", WithYouPark, "with you", "hub"),
-		WithYouLine(at, "acme", "builder-2", ReachedNote+" from uds:/tmp/9.sock", "with you", "uds:/tmp/9.sock"),
+		WithYouLine(at, "acme", "builder-2", ReachedNote+" from uds:/box/9.sock", "with you", "uds:/box/9.sock"),
 		{Agent: "builder-2", Action: Sent},
 	}
 	got := WithYouCounts(lines)

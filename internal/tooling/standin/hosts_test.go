@@ -259,7 +259,7 @@ func lines(s string) []string {
 func TestTheSupersetStandInListsAnyPathAndNameAsJSON(t *testing.T) {
 	t.Parallel()
 	const ws = "00000000-0000-4000-8000-000000000001"
-	const folder, name, tag = `C:\Users\someone\acme "one"`, `acme\"hub"`, `skein-"acme"\n`
+	const folder, name, tag = `work\someone\acme "one"`, `acme\"hub"`, `skein-"acme"\n`
 	ran := 0
 	for impl, argv := range programs(t, "superset") {
 		ran++

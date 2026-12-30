@@ -21,12 +21,19 @@ func Pare(e spec.SpoolEvent) spec.SpoolEvent {
 	if len(e.Data) == 0 {
 		return e
 	}
-	var kept map[string]any
+	n := 0
+	for _, k := range DataKeys {
+		if _, ok := e.Data[k]; ok {
+			n++
+		}
+	}
+	if n == 0 {
+		e.Data = nil
+		return e
+	}
+	kept := make(map[string]any, n) // room for these alone: a kept window holds a map a row
 	for _, k := range DataKeys {
 		if v, ok := e.Data[k]; ok {
-			if kept == nil {
-				kept = make(map[string]any, len(DataKeys))
-			}
 			kept[k] = v
 		}
 	}

@@ -24,14 +24,14 @@ require (
 	code.cloudfoundry.org/bytefmt v0.100.0
 	github.com/DeRuina/timberjack v1.4.10
 	github.com/birdtable/go-console v0.26.1
-	github.com/birdtable/go-files v0.34.0
+	github.com/birdtable/go-files v0.39.0
 	github.com/birdtable/go-gitrun v0.11.0
-	github.com/birdtable/go-proc v0.54.1
+	github.com/birdtable/go-proc v0.57.0
 	github.com/birdtable/go-run v0.12.2
 	github.com/birdtable/go-shell v0.8.2
 	github.com/birdtable/go-socket v0.10.0
 	github.com/birdtable/go-sql v0.4.1
-	github.com/birdtable/go-testkit v0.17.0
+	github.com/birdtable/go-testkit v0.20.0
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/x/ansi v0.11.9
 	github.com/charmbracelet/x/term v0.2.2

@@ -18,6 +18,7 @@ import (
 	"io/fs"
 	"path/filepath"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/floor"
@@ -64,19 +65,24 @@ func ManagedSettings(v floor.Values) []byte {
 	return append(b, '\n')
 }
 
-// ManagedPath is where Claude reads the managed file on goos (a GOOS name),
-// "" on a system Claude names no admin location for.
-func ManagedPath(goos string) string {
-	switch goos {
-	case "darwin":
-		return "/Library/Application Support/ClaudeCode/managed-settings.json"
-	case "linux":
-		return "/etc/claude-code/managed-settings.json"
-	case "windows":
-		return `C:\Program Files\ClaudeCode\managed-settings.json`
-	}
-	return ""
+// managed is where Claude reads the managed file, on each system it names an
+// admin location for.
+var managed = appdirs.PerSystem{ //nolint:gochecknoglobals // three fixed paths
+	Darwin:  "/Library/Application Support/ClaudeCode/managed-settings.json",
+	Linux:   "/etc/claude-code/managed-settings.json",
+	Windows: `C:\Program Files\ClaudeCode\managed-settings.json`,
 }
+
+// ManagedPath is where Claude reads the managed file on the system skein runs
+// on, "" on one Claude names no admin location for.
+func ManagedPath() string {
+	path, _ := managed.Here()
+	return path
+}
+
+// managedHere is ManagedPath, which this package's tests swap so none reads
+// the machine's own file.
+var managedHere = ManagedPath //nolint:gochecknoglobals // a test's seam
 
 // WriteManaged writes b at path, an absolute one, in one step (the old file
 // or the new, never half of one), 0644 as Claude's managed file is: every
@@ -103,7 +109,7 @@ type floorCaps struct{}
 func (floorCaps) ManagedFile(v floor.Values) []byte { return ManagedSettings(v) }
 
 // ManagedAt is ManagedPath.
-func (floorCaps) ManagedAt(goos string) string { return ManagedPath(goos) }
+func (floorCaps) ManagedAt() string { return ManagedPath() }
 
 // WriteManaged is WriteManaged.
 func (floorCaps) WriteManaged(path string, b []byte) error { return WriteManaged(path, b) }

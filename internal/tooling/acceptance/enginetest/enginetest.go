@@ -534,3 +534,19 @@ func Registered(t *testing.T, env map[string]string) []spec.ProjectEntry {
 	}
 	return es
 }
+
+// Ended is how the last Engine on env ended, once none holds its lock; false
+// while one runs, or where none has ended.
+func Ended(ctx context.Context, t *testing.T, env map[string]string) (spec.EngineStop, bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if _, err := client(env).Fleets(ctx); !errors.Is(err, spec.ErrEngineDown) {
+		return spec.EngineStop{}, false
+	}
+	stop, ran, err := engineclient.TracesAt(stateOf(env)).LastStop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stop, ran
+}

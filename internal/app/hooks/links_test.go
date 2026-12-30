@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ func answered(t *testing.T, answer string, bind bool) LinkDeps {
 		}
 	}
 	return LinkDeps{Dirs: d, LastText: func(path string) string {
-		if path != "/sessions/s1.jsonl" {
+		if filepath.ToSlash(path) != "/sessions/s1.jsonl" {
 			t.Errorf("read the transcript at %s, want the binding's", path)
 		}
 		return answer

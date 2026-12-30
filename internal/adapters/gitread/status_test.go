@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // filtered is a repository with one commit of a.txt, which .gitattributes
@@ -24,9 +26,7 @@ func filtered(t *testing.T) (dir, program, mark string) {
 	// path, and a config file reads a backslash as an escape
 	mark = filepath.ToSlash(filepath.Join(root, "mark"))
 	program = filepath.ToSlash(filepath.Join(root, "clean.sh"))
-	if err := os.WriteFile(program, []byte("#!/bin/sh\necho ran >>"+mark+"\ncat\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, program, "echo ran >>"+mark+"\ncat\n")
 	gitIn(t, root, "init", "-q", "-b", "main", dir)
 	_ = os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("*.txt filter=x\n"), 0o600)
 	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o600)

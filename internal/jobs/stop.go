@@ -5,7 +5,9 @@ package jobs
 // agents' gates with 143 and 144. A run is found by who holds its slot,
 // never by its command line, and ended by the tree skein job made for it
 // (launcher.HoldJob), across process groups and sessions, through go-proc's
-// EndTreeID, never by a pid or a pattern. A slot an older skein job
+// EndTreeID, never by a pid or a pattern. What left a detached run on Windows
+// is not in that tree once the program that started it has exited, and is not
+// ended. A slot an older skein job
 // wrote names a process group and no tree: it is refused, since skein ends
 // no group, and it frees when its run exits. Another's run is refused by
 // name, and one whose holder can't be read is refused too.

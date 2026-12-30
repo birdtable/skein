@@ -37,6 +37,9 @@ func ran(system, account spec.Tri, why string) spec.ManagerReading {
 	return spec.ManagerReading{System: system, Account: account, Why: why}
 }
 
+// mountedDrive is a folder on a Windows drive where WSL mounts it by default.
+const mountedDrive = "/mnt/c/state"
+
 // TestWSL holds what decides each finding: what holds a folder and never its
 // path, so a drive mounted anywhere is found and a disk mounted under /mnt is
 // not; and what the service manager answers, never what wsl.conf says, since an edit
@@ -48,21 +51,21 @@ func ran(system, account spec.Tri, why string) spec.ManagerReading {
 func TestWSL(t *testing.T) {
 	t.Parallel()
 	on, off, notMine := ran(spec.Yes, spec.Yes, ""), ran(spec.No, spec.Unread, "no folder"), ran(spec.Yes, spec.No, "no socket")
-	home := own("/home/someone/.local/state/skein")
+	home := own("/h/state/skein")
 	const state, systemd, account = "state folder is not on the distro's own disk but on 9p (", "systemd is off", "this account has no systemd running"
 	cases := []struct {
 		name string
 		in   WSLInput
 		want []string
 	}{
-		{"own disk, systemd on", WSLInput{State: home, Clones: []HeldFolder{own("/home/someone/acme")}, Manager: on}, nil},
-		{"state on a drive", WSLInput{State: drive("/mnt/c/state"), Manager: on}, []string{state + "/mnt/c/state)"}},
+		{"own disk, the manager on", WSLInput{State: home, Clones: []HeldFolder{own("/h/acme")}, Manager: on}, nil},
+		{"state on a drive", WSLInput{State: drive(mountedDrive), Manager: on}, []string{state + mountedDrive + ")"}},
 		{"a drive mounted elsewhere", WSLInput{State: drive("/win/c/state"), Manager: on}, []string{state + "/win/c/state)"}},
-		{"a disk mounted under /mnt", WSLInput{State: own("/mnt/d/state"), Manager: on}, nil},
-		{"one clone on a drive", WSLInput{State: home, Clones: []HeldFolder{own("/home/someone/ok"), drive("/mnt/c/acme")}, Manager: on}, []string{"clone is not on the distro's own disk but on 9p (/mnt/c/acme)"}},
-		{"systemd off", WSLInput{State: home, Manager: off}, []string{systemd}},
-		{"systemd on, not for this account", WSLInput{State: home, Manager: notMine}, []string{account}},
-		{"both", WSLInput{State: drive("/mnt/c/state"), Manager: off}, []string{state, systemd}},
+		{"a disk mounted where drives are", WSLInput{State: own("/mnt/d/state"), Manager: on}, nil},
+		{"one clone on a drive", WSLInput{State: home, Clones: []HeldFolder{own("/h/ok"), drive("/win/c/acme")}, Manager: on}, []string{"clone is not on the distro's own disk but on 9p (/win/c/acme)"}},
+		{"the manager off", WSLInput{State: home, Manager: off}, []string{systemd}},
+		{"the manager on, not for this account", WSLInput{State: home, Manager: notMine}, []string{account}},
+		{"both", WSLInput{State: drive(mountedDrive), Manager: off}, []string{state, systemd}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -98,8 +101,8 @@ func TestWSLUnreadIsNoFinding(t *testing.T) {
 		"whether systemd runs could not be read: permission denied":   ran(spec.Unread, spec.Unread, "permission denied"),
 		"whether systemd runs could not be read: its socket is there": ran(spec.Yes, spec.Unread, "its socket is there"),
 	} {
-		got, unread := WSL(WSLInput{State: drive("/mnt/c/state"), Clones: []HeldFolder{dim("/srv/acme")}, Manager: m})
-		if want := []string{"clone /srv/acme: what holds it was not read: permission denied", says}; !slices.Equal(unread, want) {
+		got, unread := WSL(WSLInput{State: drive(mountedDrive), Clones: []HeldFolder{dim("/w/acme")}, Manager: m})
+		if want := []string{"clone /w/acme: what holds it was not read: permission denied", says}; !slices.Equal(unread, want) {
 			t.Errorf("unread %q, want %q", unread, want)
 		}
 		if len(got) != 1 || !strings.HasPrefix(got[0].Text, "state folder is not on") {
@@ -112,7 +115,7 @@ func TestWSLUnreadIsNoFinding(t *testing.T) {
 // systemd that is off sends a person to wsl.conf.
 func TestWSLFixesAreTheShells(t *testing.T) {
 	t.Parallel()
-	got, _ := WSL(WSLInput{State: drive("/mnt/c/state"), Clones: []HeldFolder{drive("/mnt/c/acme")}, Manager: ran(spec.No, spec.Unread, "no folder")})
+	got, _ := WSL(WSLInput{State: drive(mountedDrive), Clones: []HeldFolder{drive("/win/c/acme")}, Manager: ran(spec.No, spec.Unread, "no folder")})
 	if len(got) != 3 {
 		t.Fatalf("findings %q, want three", texts(got))
 	}
@@ -121,8 +124,8 @@ func TestWSLFixesAreTheShells(t *testing.T) {
 			t.Errorf("fix %q names no command", f.Fix)
 		}
 	}
-	mine, _ := WSL(WSLInput{State: own("/home/someone"), Manager: ran(spec.Yes, spec.No, "no socket")})
+	mine, _ := WSL(WSLInput{State: own("/h"), Manager: ran(spec.Yes, spec.No, "no socket")})
 	if len(mine) != 1 || !strings.Contains(mine[0].Fix, "wsl.exe -u") || strings.Contains(mine[0].Fix, "wsl.conf") {
-		t.Errorf("systemd on and not for this account: %+v, want the account's own shell and nothing of wsl.conf", mine)
+		t.Errorf("the manager on and not for this account: %+v, want the account's own shell and nothing of wsl.conf", mine)
 	}
 }

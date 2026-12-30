@@ -19,7 +19,7 @@ import (
 // brief and events they were not built for, and nothing says why the agents there misbehave.
 func TestManifestContract(t *testing.T) {
 	t.Parallel()
-	files, err := claude.Plugin{}.PluginFiles(hook.Plugin("/usr/local/bin/skein"))
+	files, err := claude.Plugin{}.PluginFiles(hook.Plugin("/box/skein"))
 	if err != nil {
 		t.Fatal(err)
 	}

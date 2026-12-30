@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/trust/trusttest"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -51,10 +53,7 @@ func TestAReceiptIsWrittenOnceAndNeverOverwritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(a.Dir, "box-41.receipt.json")
-	st, err := os.Stat(path)
-	if err != nil || st.Mode().Perm() != 0o444 {
-		t.Fatalf("the receipt file: %v, %v: want mode 0444", st, err)
-	}
+	trusttest.Perm(t, path, 0o444)
 	before, _ := os.ReadFile(path)
 	if !r.At.Equal(at) || string(before) != string(r.Proof) {
 		t.Errorf("the receipt %+v and the file %q differ", r, before)

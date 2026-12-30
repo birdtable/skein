@@ -91,7 +91,7 @@ func (st starting) Plugin(ctx context.Context, a plan.Agent, c spec.HookCaller, 
 	}
 	c.LaunchContract = strconv.Itoa(brief.Contract)
 	folder, env, err := httphook.Session(httphook.Start{Port: httpHookPort(st.fl.Dirs), State: st.fl.Dirs.State, Engine: startsEngine(ctx, st.fl.Dirs), Caller: c,
-		Remote: lifecycle.Remote(st.fl.Launcher, a.Name), Home: home, Dir: dir, System: floorSystem(),
+		Remote: lifecycle.Remote(st.fl.Launcher, a.Name), Home: home, Dir: dir,
 		Plugin: pd, Spec: hook.Plugin(skeinPath()), Writer: spec.Wired.Runtime(a.Effective.Runtime).Plugin, Version: runtimeVersion(ctx, a.Effective.Runtime)})
 	switch {
 	case err == nil:

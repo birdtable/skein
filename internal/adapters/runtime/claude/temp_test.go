@@ -2,11 +2,13 @@ package claude
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A temp folder TempEnv refuses stops the start, and no folder means
@@ -25,7 +27,12 @@ func TestATempFolderThatCannotBeSetIsSaid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+	vars, err := proc.TempEnv(isolate.TempDir(t))
+	if err != nil || len(vars) == 0 {
+		t.Fatalf("the names a program reads its temp folder by: %q, %v", vars, err)
+	}
+	for _, kv := range vars {
+		k, _, _ := strings.Cut(kv, "=")
 		if v, ok := c.Env[k]; ok {
 			t.Errorf("no temp folder, yet %s=%q", k, v)
 		}

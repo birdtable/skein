@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
@@ -376,8 +377,9 @@ func TestAnAbsentFileIsMadeOnceAndARacerWhoMadeItFirstKeepsItsKeys(t *testing.T)
 	if err := Trust(h, "/a"); err != nil {
 		t.Fatal(err)
 	}
-	if !asKept(t, path, 0o600) || trusted(t, h, "/a") != spec.Yes {
-		t.Error("an absent file made: not there, not kept as 0600, or the folder is not trusted")
+	trusttest.Perm(t, path, 0o600)
+	if trusted(t, h, "/a") != spec.Yes {
+		t.Error("an absent file made: the folder is not trusted")
 	}
 }
 
@@ -390,14 +392,13 @@ func TestAnAbsentFileIsMadeOnceAndARacerWhoMadeItFirstKeepsItsKeys(t *testing.T)
 func TestALinkToNothingIsRefusedByName(t *testing.T) {
 	t.Parallel()
 	h, path := homeWith(t, "")
-	if err := os.Symlink(filepath.Join(h.Dir, "gone", ".claude.json"), path); err != nil {
-		t.Fatal(err)
-	}
+	gone := filepath.Join(h.Dir, "gone", ".claude.json")
+	testkit.Link(t, gone, path)
 	err := Trust(h, "/a")
 	if err == nil || !strings.Contains(err.Error(), "a link to nothing") || !strings.Contains(err.Error(), path) {
 		t.Fatalf("a link to nothing: %v", err)
 	}
-	if fi, lerr := os.Lstat(path); lerr != nil || fi.Mode()&os.ModeSymlink == 0 {
-		t.Errorf("the link was replaced: %v %v", fi, lerr)
+	if at, lerr := os.Readlink(path); lerr != nil || at != gone {
+		t.Errorf("the link was replaced: %q %v", at, lerr)
 	}
 }

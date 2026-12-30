@@ -5,7 +5,6 @@ package jobs
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -24,9 +23,6 @@ import (
 // What it costs when this fails: an agent ends a neighbour's gate, or a
 // person's stop runs without its plan.
 func TestStopRunsAnAgentsOwnAndAPersonsAnyAfterThePlan(t *testing.T) {
-	if _, err := os.Stat("/proc/self/stat"); err != nil {
-		t.Skip("reads /proc")
-	}
 	dirs := paths.Dirs{State: t.TempDir()}
 	ctx := context.Background()
 	all := map[string]roster.Job{"heavy-test": {Slots: 1}}

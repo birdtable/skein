@@ -1,5 +1,5 @@
 // Package dir says which directory each simple command of a Bash line runs in: git's -C and the cd
-// before a command move it off the hook's cwd, and go-shell's shell.SystemPath places each step.
+// before a command move it off the hook's cwd, and go-shell's shell.StepPath places each step.
 // The gate judges a command by the repo it runs in, which need not be the cwd's.
 //
 // The line is read as the gate reads it (gate.Read), and not through gate.Commands, which takes
@@ -57,7 +57,8 @@ type Place struct {
 	// two Dirs that differ may be one folder. "" where Unplaced says why.
 	Dir string
 	// Unplaced is the folder as the line names it and why the text does not place it, "" when it
-	// does: one only Git Bash's mounts place (shell.ErrUnplaced), or one with no cwd to start from.
+	// does: one only Git Bash's mounts place (shell.ErrUnplaced), one above where a link leads, an
+	// entry of the shell's stack as pushd +1 names it, or one with no cwd to start from.
 	Unplaced string
 }
 
@@ -178,7 +179,7 @@ func (at spot) walk(cds, own []step, taken int) Place {
 	return at.Place
 }
 
-// move is the spot after s. The text places it (shell.SystemPath), and where it does not, no
+// move is the spot after s. The text places it (shell.StepPath), and where it does not, no
 // relative step after it is placed either.
 func (at spot) move(s step) spot {
 	if s.to == "" {
@@ -186,23 +187,39 @@ func (at spot) move(s step) spot {
 	}
 	relative := shell.Relative(at.sys, s.to)
 	at.linked = s.physical || relative && at.linked
-	windows := at.sys == shell.SystemWindows
-	switch dir, err := shell.SystemPath(at.sys, at.from, s.to); {
+	kind, from := shell.StepCD, at.from
+	switch {
+	case at.linked: // what stands before a .. may be a link the line has gone through
+		kind = shell.StepCDPhysical
+	case s.git:
+		kind = shell.StepGitC
+	}
+	if !relative { // it starts from no folder, so one not placed before it is no matter
+		from = s.to
+	}
+	switch dir, err := shell.StepPath(at.sys, kind, from, s.to); {
 	case relative && at.Unplaced != "":
 		name, why, _ := strings.Cut(at.Unplaced, ", ")
 		return at.unplaced(name+"/"+s.to, why)
 	case relative && at.from == "":
 		return at.unplaced(s.to, "which has no folder to start from")
 	case err != nil:
-		return at.unplaced(s.to, "a folder only Git Bash knows")
-	case windows && at.linked && slices.Contains(strings.FieldsFunc(s.to, slash), ".."):
-		return at.unplaced(s.to, "a folder above where a link leads") // Windows goes up the path as written
-	case !windows && !s.git && !at.linked:
-		at.Place, at.from = Place{Dir: path.Clean(dir)}, path.Clean(dir)
+		return at.unplaced(s.to, at.why(s.to))
 	default:
 		at.Place, at.from = Place{Dir: dir}, dir
 	}
 	return at
+}
+
+// why is why the text does not place to, a step's word from at.
+func (at spot) why(to string) string {
+	if _, err := shell.SystemPath(at.sys, at.from, to); err != nil {
+		return "a folder only Git Bash knows"
+	}
+	if at.linked && slices.Contains(strings.FieldsFunc(to, slash), "..") {
+		return "a folder above where a link leads"
+	}
+	return "a folder its text alone does not give"
 }
 
 func (at spot) unplaced(name, why string) spot {

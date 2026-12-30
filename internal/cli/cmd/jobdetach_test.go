@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -170,5 +172,36 @@ func TestADetachedRunIsNotInsideItsCallersSlot(t *testing.T) {
 	got := detachedEnv([]string{"A=1", spec.EnvJob + "=check/0/7", spec.EnvJob + "S=2", "B=3"})
 	if want := []string{"A=1", spec.EnvJob + "S=2", "B=3"}; !slices.Equal(got, want) {
 		t.Errorf("the run's environment is %q, want %q", got, want)
+	}
+}
+
+// The run --detach started lets a program of it leave its job, and a run in
+// its caller's own session does not.
+//
+// What it costs when this fails: on Windows a session host started in a
+// detached run is refused; or any run's programs may outlive its stop.
+func TestOnlyADetachedRunLetsAProgramLeave(t *testing.T) { //nolint:paralleltest // serial: it swaps the binary's wiring
+	jobHome(t, twoJobs)
+	var lets []bool
+	wired := new(spec.Launchers)
+	if err := wired.SetJobHost(func(ctx context.Context, _ io.Writer, _ []string, _ ...func(string) error) (int, error) {
+		lets = append(lets, spec.LetsLeave(ctx))
+		return 0, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	swap(t, &spec.Wired, wired)
+	d := envDirs(t)
+	id, err := jobs.NewDetached(d, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range []JobOptions{{Name: "lint", Argv: []string{"true"}}, {Name: "lint", Argv: []string{"true"}, RunID: id}} {
+		if out, code := capture(t, func() int { return Job(d, o) }); code != 0 {
+			t.Fatalf("%+v: exit %d:\n%s", o, code, out)
+		}
+	}
+	if !slices.Equal(lets, []bool{false, true}) {
+		t.Errorf("a run and a detached one let a program leave: %v, want false and true", lets)
 	}
 }

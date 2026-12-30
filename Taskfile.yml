@@ -272,7 +272,7 @@ tasks:
     desc: >-
       The push tier, as the pre-push hook runs it: a branch push's members; on a push to main or a
       v* tag every member, in the machine's check slot, unless E2E proved the tree
-    cmds: [{task: held, vars: {RUN: '{{if .DRAIN}}tier-drain{{else}}tier-pre-push{{end}}', TAKE: '{{if and .FULL (not .PROVEN)}}check{{end}}'}}]
+    cmds: [{task: held, vars: {RUN: '{{if .DRAIN}}tier-drain{{else}}tier-pre-push{{end}}', TAKE: '{{if not .PROVEN}}push{{if .FULL}} check{{end}}{{end}}'}}]
   check:
     desc: The push tier in full, as a push to main runs it, in the machine's check slot
     cmds: [{task: held, vars: {RUN: tier-pre-push, TAKE: check, EXTRA: FULL=1}}]
@@ -322,8 +322,9 @@ tasks:
     vars:
       SKEIN: '{{default "skein" .SKEIN_BIN}}'
       JOBS: {sh: '{{if .TAKE}}s=$(command -v {{shellQuote (default "skein" .SKEIN_BIN)}}) && "$s" job --json </dev/null 2>/dev/null || true{{end}}'}
+      # A push slot held by the caller (git push run under skein job push) is told by SKEIN_JOB.
       WRAP: >-
-        {{if and (has "check" (splitArgs .TAKE)) (not .SKEIN_CHECK_HELD) (contains "\"check\": {" .JOBS)}}{{shellQuote .SKEIN}} job check -- {{end}}{{if
+        {{if and (has "push" (splitArgs .TAKE)) (not (hasPrefix "push/" (default "" .SKEIN_JOB))) (contains "\"push\": {" .JOBS)}}{{shellQuote .SKEIN}} job push -- {{end}}{{if and (has "check" (splitArgs .TAKE)) (not .SKEIN_CHECK_HELD) (contains "\"check\": {" .JOBS)}}{{shellQuote .SKEIN}} job check -- {{end}}{{if
         and (has "heavy" (splitArgs .TAKE)) (not .SKEIN_HEAVY_HELD) (contains "\"heavy-test\"" .JOBS)}}{{shellQuote .SKEIN}} job heavy-test -- {{end}}
       HELD: '{{if has "check" (splitArgs .TAKE)}}SKEIN_CHECK_HELD=1 {{end}}{{if has "heavy" (splitArgs .TAKE)}}SKEIN_HEAVY_HELD=1{{end}}'
     cmds: ['{{.WRAP}}{{.CHILD}} {{.RUN}} {{.PASS}} {{.EXTRA}} {{.HELD}}']

@@ -53,7 +53,7 @@ func TestARuleHoldsAProgramInAnyCaseAndFreesItAsWritten(t *testing.T) {
 		{"Bash(go test *)", "GO test ./...", true, false},
 		{"Bash(go test *)", "Go.EXE test ./...", true, false},
 		{"Bash(Hub:*)", "hub clone x", true, false},
-		{"Bash(*go test*-race*)", "C:/Go/bin/GO test -race ./x", true, false},
+		{"Bash(*go test*-race*)", "/go/bin/GO test -race ./x", true, false},
 		{"Bash(make Race*)", "MAKE Race", true, false},
 		{"Bash(make Race*)", "make race", false, false},
 		{"Bash(go test *)", "GO vet ./...", false, false},

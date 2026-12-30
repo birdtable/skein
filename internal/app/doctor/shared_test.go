@@ -31,9 +31,9 @@ func (m modes) SharedWrite(dir string) (byMode bool, byList []string, err error)
 // every account of the group, and nobody is told.
 func TestDoctorNamesAFolderOthersCanWrite(t *testing.T) {
 	t.Parallel()
-	disk := modes{"/w/hub": true, "/w/builder 2": true, "/w/own": false, "/c/web": errors.New("permission denied")}
+	disk := modes{"/w/hub": true, "/w/builder 2": true, "/w/own": false, "/w/web": errors.New("permission denied")}
 	warn, unread := SharedFolders(disk, []Named{{"hub's worktree", "/w/hub"}, {"builder-2's worktree", "/w/builder 2"}, {"own's worktree", "/w/own"},
-		{"new's worktree", "/w/new"}, {"a main clone", "/c/web"}, {"a main clone", "/w/hub"}, {"skein's state folder", ""}})
+		{"new's worktree", "/w/new"}, {"a main clone", "/w/web"}, {"a main clone", "/w/hub"}, {"skein's state folder", ""}})
 	if want := []string{"writable by their group or by others: hub's worktree /w/hub, builder-2's worktree /w/builder 2; to mend it, run chmod -R go-w /w/hub '/w/builder 2'"}; !slices.Equal(warn, want) {
 		t.Errorf("warned %q\nwant   %q", warn, want)
 	}

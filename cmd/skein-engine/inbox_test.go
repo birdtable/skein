@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -45,12 +44,7 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	if _, err := c.Send(ctx, spec.HostMessage{ID: "send-1", Project: "acme", From: "hub", To: "builder-2", Text: "take #7", At: at}); err != nil {
 		t.Fatalf("a message for builder-2: %v", err)
 	}
-	d, err := dirs.ReadHere(func(k string) string {
-		return placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})[k]
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := foldersIn(t, envIn(t, home))
 	wake, err := tableInbox().Watched(d, "acme", "builder-2")
 	if err != nil {
 		t.Fatal(err)

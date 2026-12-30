@@ -151,7 +151,7 @@ func TestAFleetLetGoIsNoLongerListedAsALoop(t *testing.T) {
 func TestTheEngineWithItsLoopsInsideStopsByItself(t *testing.T) {
 	t.Parallel()
 	b, home := built(t)
-	folders := foldersIn(t, placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c")}))
+	folders := foldersIn(t, envIn(t, home))
 	conf, err := folders.MachineFile()
 	if err != nil {
 		t.Fatal(err)

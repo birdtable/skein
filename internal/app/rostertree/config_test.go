@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -294,7 +295,7 @@ func TestStartIsAKindsOrAnAgentsOwn(t *testing.T) {
 		}
 	}
 	e := resolve(t, tr, "builder-2")
-	if e.Start != "on-demand" || len(e.Sources["start"]) == 0 || e.Sources["start"][0].File != "kinds/builder.toml" {
+	if e.Start != "on-demand" || len(e.Sources["start"]) == 0 || e.Sources["start"][0].File != path.Join("kinds", "builder.toml") {
 		t.Errorf("builder-2's start is %q from %v, want on-demand from kinds/builder.toml", e.Start, e.Sources["start"])
 	}
 	if e := resolve(t, tr, "builder-4"); e.Start != "auto" || e.Sources["start"][0].File != "skein.toml" {
@@ -327,7 +328,7 @@ func TestChromeIsAKindsSettingInTheHash(t *testing.T) {
 	tr := mustTree(t, files)
 	plain := mustTree(t, map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": ""})
 	e2, e3, hub := resolve(t, tr, "builder-2"), resolve(t, tr, "builder-3"), resolve(t, tr, "hub")
-	if e2.Chrome == nil || !*e2.Chrome || e2.Sources["chrome"][0].File != "kinds/builder.toml" {
+	if e2.Chrome == nil || !*e2.Chrome || e2.Sources["chrome"][0].File != path.Join("kinds", "builder.toml") {
 		t.Errorf("builder-2's chrome: %v from %v", e2.Chrome, e2.Sources["chrome"])
 	}
 	if e3.Chrome == nil || *e3.Chrome {
@@ -365,7 +366,7 @@ func TestAKindTakesItsServersBesideClaudesOwn(t *testing.T) {
 	if !hub.Strict() {
 		t.Error("hub, under the project's mcp = [], is not strict")
 	}
-	if b.Strict() || b.MCP == nil || b.Sources["mcp_strict"][0].File != "kinds/builder.toml" {
+	if b.Strict() || b.MCP == nil || b.Sources["mcp_strict"][0].File != path.Join("kinds", "builder.toml") {
 		t.Errorf("builder-2: strict %v, mcp %v, from %v", b.Strict(), b.MCP, b.Sources["mcp_strict"])
 	}
 	strict := mustTree(t, map[string]string{"skein.toml": r, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": "[runtime.claude]\nchrome = true\n"})

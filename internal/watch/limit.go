@@ -28,7 +28,7 @@ const (
 // itself. The continue's episode is the limit, so the notice rows post it
 // once however many rounds read it. A reset never read gets none: the
 // agent stays limited, its reset unread (R5), until its next turn.
-func limitFindings(a Agent, mine []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
+func limitFindings(a Agent, mine *own, now time.Time, th Thresholds) []Finding {
 	limit, ok := lastLimit(mine)
 	if !ok {
 		return nil
@@ -52,13 +52,13 @@ func limitFindings(a Agent, mine []spec.SpoolEvent, now time.Time, th Thresholds
 
 // lastLimit is the last of mine's turns when the account's limit ended it,
 // false where another turn began, ended or a session started after it.
-func lastLimit(mine []spec.SpoolEvent) (spec.SpoolEvent, bool) {
+func lastLimit(mine *own) (spec.SpoolEvent, bool) {
 	var limit spec.SpoolEvent
 	found := false
-	for _, e := range mine {
+	for e := range mine.all() {
 		switch e.Kind {
 		case spec.SpoolTurnError:
-			limit, found = e, e.Str("why") == contract.TurnLimit
+			limit, found = *e, e.Str("why") == contract.TurnLimit
 		case spec.SpoolTurnStart, spec.SpoolTurnEnd, spec.SpoolSessionStart:
 			found = false
 		}
@@ -68,9 +68,9 @@ func lastLimit(mine []spec.SpoolEvent) (spec.SpoolEvent, bool) {
 
 // keptUntil is the latest reset the records of mine keep for the limit that
 // ended the turn at since, zero for none.
-func keptUntil(mine []spec.SpoolEvent, since time.Time) time.Time {
+func keptUntil(mine *own, since time.Time) time.Time {
 	var until time.Time
-	for _, e := range mine {
+	for e := range mine.all() {
 		if e.Kind != spec.SpoolNotified || e.Str("finding") != TurnLimited {
 			continue
 		}

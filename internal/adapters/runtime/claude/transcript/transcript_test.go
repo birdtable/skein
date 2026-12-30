@@ -274,8 +274,8 @@ func TestMCPNamesSplitIntoServerAndTool(t *testing.T) {
 // in a deep folder, calls its conversation gone, and starts an adopted or
 // crashed agent fresh, its conversation lost (third live trial).
 func TestALongFoldersTranscriptsAreWhereClaudeKeepsThem(t *testing.T) {
-	long := "/home/someone/" + strings.Repeat("work/", 40) + "acme/agents/builder-1"
-	want := "-home-someone-" + strings.Repeat("work-", 37) + "w-ai0ai3" // Java hashCode, base 36
+	long := "/box/someone/" + strings.Repeat("work/", 40) + "acme/agents/builder-1"
+	want := "-box-someone-" + strings.Repeat("work-", 37) + "wo-rjquil" // Java hashCode, base 36
 	if got := filepath.Base(Dir("/h", long)); got != want {
 		t.Errorf("long:\n%s\nwant:\n%s", got, want)
 	}
@@ -365,11 +365,11 @@ func TestACommandIsReadPastItsEnv(t *testing.T) {
 	long := "make verify " + strings.Repeat("x", 200)
 	cases := map[string]string{
 		"env -u XDG_STATE_HOME -u TMPDIR -uSKEIN_AGENT FOO=1 make check\nmore": "make check",
-		"env -i PATH=/bin go test ./...":                                       "go test ./...",
+		"env -i PATH=/box/bin go test ./...":                                   "go test ./...",
 		"env":                                                                  "env",
 		"env -u HOME":                                                          "env -u HOME",
 		"npm test":                                                             "npm test",
-		"S=/private/tmp/x; node $S/run.mjs":                                    "node $S/run.mjs",
+		"S=/box/x; node $S/run.mjs":                                            "node $S/run.mjs",
 		"G=1 R=~/w go test ./...":                                              "go test ./...",
 		"R=~/a; S=/b && make check":                                            "make check",
 		`S="a b" make`:                                                         `S="a b" make`,
