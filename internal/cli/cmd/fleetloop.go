@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -57,6 +58,7 @@ func FleetLoop(ctx context.Context, f spec.Fleet) error {
 		cost = LoopRounds(fl.Roster.Project, loopCost(fl))
 	}
 	fl.Rows = loopRows(fl)
+	defer statusread.ForgetSplit(fl.Dirs, fl.Roster.Project) // the day of events its rounds kept
 	code := withCommands(ctx, fl, f.File, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
 	if ctx.Err() == nil {
 		return fmt.Errorf("its loop ended by itself: exit %d", code)
