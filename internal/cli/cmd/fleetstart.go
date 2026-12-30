@@ -21,6 +21,10 @@ import (
 // StartOptions are start's argument and flags.
 type StartOptions struct {
 	File, Name, Branch string
+	// Names are the agents to start where more than one is named, and Team
+	// has every agent of one team started, in place of Name.
+	Names []string
+	Team  string
 	// Fresh starts a new session though one could be resumed.
 	Fresh bool
 	// PastLimit lifts the account limit's hold on this start.
@@ -28,11 +32,19 @@ type StartOptions struct {
 	// Account puts this start on an account, a label or auto, in place of
 	// the roster's pin.
 	Account string
+	// run is every agent of the run this start is one of, nil for a start by
+	// itself (startSeveral).
+	run []string
 }
 
-// Start starts one declared agent, inside the checks on a start (R4), from a
-// person's or an agent's own shell.
-func Start(o StartOptions) int { return startIn(rootCtx(), o) }
+// Start starts one declared agent, or several, each inside the checks on a
+// start (R4), from a person's or an agent's own shell.
+func Start(o StartOptions) int {
+	if o.Team != "" || len(o.Names) > 0 {
+		return startSeveral(rootCtx(), o)
+	}
+	return startIn(rootCtx(), o)
+}
 
 // startIn is Start for the caller, and in the environment, ctx carries.
 func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as on main; the signature only takes the run's context
@@ -46,18 +58,14 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	if fl == nil {
 		return code
 	}
-	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	if _, ok := fl.Roster.Agent(o.Name); !ok {
-		msg := fmt.Sprintf("%s declares no agent called %s", fl.Roster.Project, o.Name)
-		if slices.Contains(fl.Tree.Kinds(), o.Name) {
-			msg += "; " + o.Name + " is a kind: " + names.Expand(names.Tool+" {run} "+o.Name)
-		}
-		return ending.As(ending.Usage, ui.Die("%s", msg))
+	fl.PastLimit, fl.Account, fl.tree.run = o.PastLimit, o.Account, o.run
+	if code := startable(fl, o.Name); code != 0 {
+		return code
 	}
 	if code := mayAct(ctx, fl, names.VerbStart, o.Name); code != 0 {
 		return code
 	}
-	parked := parkedHold(fl, o.Name)
+	parked := parkedHold(ctx, fl, o.Name)
 	if !con.DryRun() {
 		if code := liftHolds(ctx, fl, []string{o.Name}, false); code != 0 {
 			return code
@@ -83,7 +91,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	}
 	var own owning
 	if !heldBack(a) {
-		if own, code = ownsWith(ctx, fl, oneAsked(o.Name)); code != 0 {
+		if own, code = ownsWith(ctx, fl, fl.asked(o.Name)); code != 0 {
 			return code
 		}
 	}
@@ -91,6 +99,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
 	if con.DryRun() {
 		toldPlan(saidPlan(fl, keep))
+		sayReadings(a)
 	}
 	switch {
 	case a.Do == plan.Leave:
@@ -253,7 +262,7 @@ type idleAgent struct{ name, says string }
 // idleRoom is the idle agents of fl whose pause makes room for a's start, the
 // one idle the shortest first, as the page lists them: any at the cap or the machine's limits, its team's at a
 // share and its kind's at a kind's max; never its own lead, which it waits
-// for. None where its guard frees nothing.
+// for, nor another agent of the same run. None where its guard frees nothing.
 func idleRoom(fl *crew, a plan.Action) []idleAgent {
 	if !frees(a.Guard) {
 		return nil
@@ -261,7 +270,7 @@ func idleRoom(fl *crew, a plan.Action) []idleAgent {
 	who := plan.Named(fl.Agents, a.Agent)
 	var found []plan.Agent
 	for _, x := range fl.Agents {
-		if x.Name == who.Name || x.Name == who.Parent || !fl.World.Observed[x.Name].HeldIdle() ||
+		if x.Name == who.Name || x.Name == who.Parent || slices.Contains(fl.tree.run, x.Name) || !fl.World.Observed[x.Name].HeldIdle() ||
 			a.Guard == guard.NameShare && x.Team != who.Team || a.Guard == guard.NameKind && x.Kind != who.Kind {
 			continue
 		}

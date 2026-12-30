@@ -1,0 +1,16 @@
+checks on a start of a1
+  cap          passes     2 of cap 4 running
+  share        passes     team core: 0 of 4 running
+  kind         passes     no max for kind builder
+  phase        passes     no [phase] in skein.toml, so always building
+  machine      passes     no cap in machine.toml
+  memory       passes     no [memory] in machine.toml, so no memory guard
+  disk         passes     disk: 500 GiB free on /state, above skein's default floor of 20G
+  account      not asked  not applicable: no reader declared (no account switcher on this machine)
+  holder       passes     no session to resume
+  setup        passes     no failed setup step
+
+plan acme: 1 to start, 0 queued, 0 left as they are
+  would start      a1  declared, not running; fresh: it has no session yet  · home default (account unread)
+
+  done       dry run, nothing started

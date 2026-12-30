@@ -1,0 +1,6 @@
+plan acme: 2 to start, 1 queued, 0 left as they are
+  would start      lead-a  declared, not running; fresh: it has no session yet  · home default (account unread)
+  would start      a1  declared, not running; fresh: it has no session yet  · home default (account unread)
+  queued 1st   a2                  acme's share of this computer is 4 agents, and 4 are running  · home default (account unread)
+
+  done       dry run, nothing started

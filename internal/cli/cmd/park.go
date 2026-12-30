@@ -32,8 +32,12 @@ func (standing) ListUnread(agent, why string) string {
 	return fmt.Sprintf("%s is left running: claude's session list is unread, so whether it is at its prompt is not known: %s", agent, why)
 }
 
-// Park closes o.Name at its prompt, and holds it parked.
+// Park closes o.Name at its prompt, and holds it parked, or does so for each
+// of several.
 func Park(ctx context.Context, o ParkOptions) int {
+	if o.Team != "" || len(o.Names) > 0 {
+		return parkSeveral(ctx, o)
+	}
 	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code

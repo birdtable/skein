@@ -1,0 +1,11 @@
+plan acme: 1 to start, 0 queued, 0 left as they are
+  start      lead-a  declared, not running; fresh: it has no session yet  · home default (account unread)
+  lead-a              done       running
+  d1   already running, working.  talk to it: skein agent attach d1
+plan acme: 1 to start, 0 queued, 0 left as they are
+  start      a1  declared, not running; fresh: it has no session yet  · home default (account unread)
+  a1                  done       running
+  a2   queued: acme's share of this computer is 4 agents, and 4 are running. It starts by itself when room frees.
+
+  stopped at 4 agents: 3 running, 1 queued
+    What is queued starts by itself.
