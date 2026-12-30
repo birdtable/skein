@@ -13,7 +13,7 @@ import (
 // program, not a shell script, so a Task recipe finds and runs it on Windows.
 func skeinJob(s sys, log string, args []string) (int, bool) {
 	if strings.Join(args, " ") == "job --json" {
-		return say(s.out, 0, `{"check": {"slots": 2}, "heavy-test": {"slots": 1}}`)
+		return say(s.out, 0, `{"check": {"slots": 2}, "heavy-test": {"slots": 1}, "push": {"slots": 2}}`)
 	}
 	if len(args) < 4 || args[0] != "job" || args[2] != "--" {
 		return say(s.errOut, 2, "fake skein: %s", join(args))
