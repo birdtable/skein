@@ -132,7 +132,7 @@ func TestEngineStopParkFirstNamesASessionItWouldLeaveOpen(t *testing.T) { //noli
 	} {
 		for _, dry := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, dry %v", c.name, dry), func(t *testing.T) {
-				p := newProject(t, `project = "acme"
+				p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 5
@@ -310,7 +310,7 @@ func (p *project) shop(t *testing.T) string {
 	t.Helper()
 	dir := isolate.TempDir(t)
 	home, file := filepath.Join(dir, "home"), filepath.Join(dir, "skein.toml")
-	if err := os.WriteFile(file, []byte("project = \"shop\"\nskein = \"0.1\"\nhome = '"+home+"'\nlauncher = \"tmux\"\ncap = 5\n\n[agents]\nclerk = { kind = \"builder\", repo = \"me/shop\" }\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("fleet = \"shop\"\nskein = \"0.1\"\nhome = '"+home+"'\nlauncher = \"tmux\"\ncap = 5\n\n[agents]\nclerk = { kind = \"builder\", repo = \"me/shop\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	folder := filepath.Join(home, "agents", "clerk")

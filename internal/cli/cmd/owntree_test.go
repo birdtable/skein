@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/fixtures"
 )
 
 // ownTreeOf is the note a fleet's start or stop, verb, by who ends its plan on.
@@ -27,7 +29,7 @@ func asAgent(t *testing.T, who string) {
 		project = "acme"
 	}
 	t.Setenv("SKEIN_AGENT", who)
-	t.Setenv("SKEIN_PROJECT", project)
+	t.Setenv("SKEIN_FLEET", project)
 }
 
 // An agent's fleet start plans itself and the agents under it, and says so,
@@ -242,8 +244,19 @@ func TestAnAgentsFleetStopAsksItsOwnTree(t *testing.T) {
 		}
 	}
 	t.Setenv("SKEIN_AGENT", "lead-a")
-	t.Setenv("SKEIN_PROJECT", "shop")
+	t.Setenv("SKEIN_FLEET", "shop")
 	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "lead-a is shop's agent, not acme's") {
 		t.Errorf("another fleet's agent: exit %d\n%s", code, out)
+	}
+	// its launch names tidy's roster, and it types SKEIN_FLEET=acme
+	theirs := filepath.Join(fixtures.Project("tidy"), "skein.toml")
+	t.Setenv("SKEIN_ROSTER", theirs)
+	t.Setenv("SKEIN_FLEET", "acme")
+	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "lead-a is tidy's agent, not acme's") {
+		t.Errorf("another fleet's agent that names this one: exit %d\n%s", code, out)
+	}
+	t.Setenv("SKEIN_ROSTER", theirs+".gone")
+	if out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "skein can't tell whose agent lead-a is") {
+		t.Errorf("an agent whose roster is unread: exit %d\n%s", code, out)
 	}
 }

@@ -55,7 +55,7 @@ func TestTheScanCatchesAnEnvironmentPassedOn(t *testing.T) {
 // variables. A child is given testkit.Clean(os.Environ()), the environment
 // its package's Main lets through.
 //
-// What it costs when this fails: a lander's SKEIN_BIN, SKEIN_PROJECT or git
+// What it costs when this fails: a lander's SKEIN_BIN, SKEIN_FLEET or git
 // -c reaches a test through a new helper, and the push hook fails a tree
 // that passes from a shell.
 func TestNoTestPassesItsEnvironmentOn(t *testing.T) {

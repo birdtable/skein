@@ -68,11 +68,11 @@ type RosterAsk struct {
 
 // ResolveRoster is the skein.toml a command runs on, first match wins
 // (#184): --file, --fleet, SKEIN_FILE, SKEIN_FLEET,
-// SKEIN_PROJECT, the folder's skein.toml or the first in the folders above it
+// the folder's skein.toml or the first in the folders above it
 // (RosterHere), the one project the registry holds. None of them is a file
 // the load then says is missing, with the lines that would have named one.
-// The registry is read once. Where it can't be, a SKEIN_FLEET or, with none,
-// a SKEIN_PROJECT that is not the folder's own fleet ends the command.
+// The registry is read once. Where it can't be, a SKEIN_FLEET that
+// is not the folder's own fleet ends the command.
 func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	switch {
 	case a.FileSet:
@@ -86,15 +86,13 @@ func ResolveRoster(d paths.Dirs, a RosterAsk) (string, int) {
 	here := RosterHere(d, a.File)
 	entries, err := registry.Read(d)
 	if err != nil {
-		if v := fleetVarSet(); v.value != "" && !a.Spare && !isFleets(d, cmp.Or(here, a.File), v.value) {
-			return "", unreadRegistry(v.name+"="+v.value, err)
+		if v := fleetVar(); v != "" && !a.Spare && !isFleets(d, cmp.Or(here, a.File), v) {
+			return "", unreadRegistry(fleetVarName+"="+v, err)
 		}
 		entries = nil
 	}
-	for _, v := range fleetVars() {
-		if e, ok := registry.Find(entries, v.value); ok {
-			return e.File, 0
-		}
+	if e, ok := registry.Find(entries, fleetVar()); ok {
+		return e.File, 0
 	}
 	if here != "" {
 		if here != a.File && !a.Spare {
@@ -128,34 +126,19 @@ func RosterHere(d paths.Dirs, file string) string {
 	return projectscope.WalkUp(filepath.Dir(cwd), d.Home)
 }
 
-// A fleetVar is a variable that names a fleet, and what it is set to.
-type fleetVar struct{ name, value string }
+// fleetVarName is the variable that names the fleet a command runs on, which
+// skein sets in every session it starts.
+const fleetVarName = "SKEIN_FLEET"
 
-// fleetVars are the variables that name the fleet a command runs on, set or
-// not, the one that wins first: SKEIN_FLEET, a person's, then SKEIN_PROJECT,
-// which skein sets in every session it starts.
-func fleetVars() []fleetVar {
-	return []fleetVar{
-		{"SKEIN_FLEET", os.Getenv("SKEIN_FLEET")},     //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
-		{"SKEIN_PROJECT", os.Getenv("SKEIN_PROJECT")}, //nolint:forbidigo // as above
-	}
-}
-
-// fleetVarSet is the variable of fleetVars that is set and wins, with no
-// value where none is.
-func fleetVarSet() fleetVar {
-	for _, v := range fleetVars() {
-		if v.value != "" {
-			return v
-		}
-	}
-	return fleetVar{}
+// fleetVar is what fleetVarName is set to, "" for not set.
+func fleetVar() string {
+	return os.Getenv(fleetVarName) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 }
 
 // RosterFromVariable is whether a variable names the roster a command runs on,
 // ahead of this folder's.
 func RosterFromVariable() bool {
-	return os.Getenv("SKEIN_FILE") != "" || fleetVarSet().value != "" //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+	return os.Getenv("SKEIN_FILE") != "" || fleetVar() != "" //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 }
 
 // pickProject offers the registered projects on a terminal and returns the

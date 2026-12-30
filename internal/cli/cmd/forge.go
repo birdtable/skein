@@ -20,7 +20,7 @@ type ForgeOptions struct{ Args []string }
 // runs (R9).
 func Forge(o ForgeOptions) int {
 	out, errOut := Console().Passthrough()
-	who := forgecalls.Caller{Project: os.Getenv("SKEIN_PROJECT"), Agent: os.Getenv("SKEIN_AGENT")} //nolint:forbidigo // cli.config.3: nothing hands the surface its environment; the session's identity, as skein job reads it
+	who := forgecalls.Caller{Project: os.Getenv("SKEIN_FLEET"), Agent: os.Getenv("SKEIN_AGENT")} //nolint:forbidigo // cli.config.3: nothing hands the surface its environment; the session's identity, as skein job reads it
 	d, unread := FoldersOrUnread()
 	if unread != "" && who.Agent != "" {
 		_, _ = fmt.Fprintf(errOut, "skein: this call of the forge is not counted: %s unread\n", unread) //nolint:errcheck // a stderr that fails has no one to tell

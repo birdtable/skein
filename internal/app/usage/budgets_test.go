@@ -15,7 +15,7 @@ import (
 )
 
 // roster is acme's: a hub and a builder.
-const roster = `project  = "acme"
+const roster = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 4

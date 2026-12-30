@@ -17,7 +17,7 @@ import (
 // What it costs when this fails: a reader opens the roster that is fine, and
 // the stale key in machine.toml stays.
 func TestDoctorNamesTheFileThatDoesNotLoad(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -47,7 +47,7 @@ hub = { kind = "lead", repo = "me/acme" }
 	if err := os.WriteFile(machineFile, []byte("cap = 4\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(p.file, []byte("project = \"acme\"\nthis is not toml\n"), 0o600); err != nil {
+	if err := os.WriteFile(p.file, []byte("fleet = \"acme\"\nthis is not toml\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if w = warned(); !strings.Contains(w, "the roster's homes: "+p.file+" does not load: ") || strings.Contains(w, machineFile) {

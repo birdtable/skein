@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 )
 
-const wokenRoster = `project  = "tidy"
+const wokenRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 3

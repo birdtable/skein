@@ -72,8 +72,8 @@ func stand(command, placeholder string) string {
 // thatAct walks the command tree through its help and returns every command
 // path that acts, each with the arguments its usage requires (optional ones,
 // in [], are left out). No help says which act, since --dry-run is every
-// command's: one that acts alone knows --apply until v0.7, and refuses
-// --apply=false before it does anything.
+// command's: one that acts alone answers --apply with its own refusal,
+// before it does anything.
 func thatAct(t *testing.T, env map[string]string, dir string, path, tokens []string) [][]string {
 	t.Helper()
 	r := clitest.RunIn(t, dir, env, append(slices.Clone(path), "--help")...)
@@ -98,8 +98,8 @@ func thatAct(t *testing.T, env map[string]string, dir string, path, tokens []str
 		if strings.Join(path, " ") == "agent stop" {
 			args = append(args, "builder-2")
 		}
-		probe := clitest.RunIn(t, dir, env, append(slices.Clone(args), "--apply=false")...)
-		if strings.Contains(probe.Out(), "--apply=false is no dry run") {
+		probe := clitest.RunIn(t, dir, env, append(slices.Clone(args), "--apply")...)
+		if strings.Contains(probe.Out(), "--apply is gone") {
 			out = append(out, args)
 		}
 	}
@@ -168,8 +168,8 @@ func TestEveryCommandThatActsWritesNothingInADryRun(t *testing.T) {
 	run := func(args ...string) clitest.Result { return clitest.RunIn(t, dir, env, args...) }
 	writtenFleet(t, dir, "acme", "me/acme") // fleet init starts an Engine, whose own writes the sweep would take for a dry run's
 	for _, args := range [][]string{
-		{"agent", "add", "builder-2", "--kind", "builder", "--apply"},
-		{"agent", "add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},
+		{"agent", "add", "builder-2", "--kind", "builder"},
+		{"agent", "add", "e2e", "--kind", "e2e", "--reports-to", "builder-2"},
 	} {
 		if r := run(args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())

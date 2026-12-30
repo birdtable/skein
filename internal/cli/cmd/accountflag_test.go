@@ -37,7 +37,7 @@ func withWorkHome(t *testing.T, floor bool) string {
 // What it costs when this fails: a person's one-off account choice lands on
 // the roster's account, or a typo starts an agent somewhere nobody chose.
 func TestStartAccountPutsTheStartOnThatHome(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -114,7 +114,7 @@ func TestAQueuedAccountStartKeepsItsAccount(t *testing.T) {
 // What it costs when this fails: up --account moves a live agent, or a
 // roster edit quietly moves an agent a person put somewhere on purpose.
 func TestUpAccountPlansEveryStartOnIt(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 3

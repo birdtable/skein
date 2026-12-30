@@ -1,5 +1,5 @@
 # model misspelt: nothing is guarded by it, so check warns and goes on.
-project  = "tidy"
+fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1

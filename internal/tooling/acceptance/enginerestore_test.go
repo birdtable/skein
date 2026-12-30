@@ -20,7 +20,7 @@ import (
 // A person backs up and restores through the built programs, the running
 // skein-engine holding the databases: with a folder and no interval in the
 // machine file the Engine writes no backup of its own, and a dry run none;
-// backup --apply writes one file for the machine's database and one for the
+// backup writes one file for the machine's database and one for the
 // fleet's; doctor names both; restore plans, then puts the fleet's back, with
 // one gap line on its ledger's chain, which verify holds whole; data says
 // each database and its backup; data restore --yes takes an older backup only
@@ -36,17 +36,17 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	folder := filepath.Join(isolate.TempDir(t), "backups")
 	backupFolder(t, env["XDG_CONFIG_HOME"], folder) // before the Engine starts, which reads it then
 	enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
@@ -75,9 +75,9 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		t.Errorf("backup's plan: exit %d:\n%s", r.Code, r.Out())
 	}
 	if found, err := os.ReadDir(folder); len(found) != 0 {
-		t.Fatalf("with no interval and no --apply the backups' folder holds %v, %v", found, err)
+		t.Fatalf("with no interval and no the backups' folder holds %v, %v", found, err)
 	}
-	says("backup --apply", run("data", "backup", "--apply"), "backed up 2 databases")
+	says("backup", run("data", "backup"), "backed up 2 databases")
 	machine, fleet := oneBackup(t, folder, "machine"), oneBackup(t, folder, "fleet-tidy")
 	doctor := run("doctor") // its exit is the whole machine's, not the backups'
 	for _, want := range []string{"backup of machine: ", machine, "backup of fleet-tidy: ", fleet} {
@@ -119,7 +119,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	}
 	says("a second restore by name", run("data", "restore", "--backup", name, "--yes"), "the chain whole", "restored tidy's database")
 	out := filepath.Join(isolate.TempDir(t), "exports")
-	says("data export --to", run("data", "export", "--fleet", "tidy", "--to", out, "--apply"), "rows, checked")
+	says("data export --to", run("data", "export", "--fleet", "tidy", "--to", out), "rows, checked")
 	if made, err := filepath.Glob(filepath.Join(out, "tidy-*Z", "data", "manifest.json")); err != nil || len(made) != 1 {
 		t.Errorf("the export's manifest in %s: %v, %v; want one", out, made, err)
 	}

@@ -107,7 +107,7 @@ func TestAWayRoundTheEngineIsFound(t *testing.T) {
 		"a hand-over":          {head + "var _, _ = client.Own(ctx,\n\tspec.Fleet{})", []string{"a_test.go:2 calls Own"}},
 		"a hand-back":          {head + `var _ = engineclient.AtSocket(state).LetGo`, []string{"a_test.go:2 calls LetGo"}},
 		"another's Own":        {head + `var _ = Own() + owned.Owner`, nil},
-		"skein's commands":     {head + `var _ = run("fleet", "start", "--apply") + run("engine", "start", "--apply")`, nil},
+		"skein's commands":     {head + `var _ = run("fleet", "start") + run("engine", "start")`, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

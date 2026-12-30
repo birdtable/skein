@@ -16,7 +16,7 @@ import (
 // is up and oriented, which on the night run was 160 holds against 10 for
 // the cap.
 func TestANoteToAWorkerStartsItWhileItsLeadStaysDown(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 4
@@ -45,7 +45,7 @@ builder = { kind = "builder", start = "on-demand", reports_to = "hub", repo = "m
 	}
 }
 
-const dispatchRoster = `project = "acme"
+const dispatchRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 4

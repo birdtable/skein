@@ -1,6 +1,6 @@
 # A hub in bypassPermissions over a builder that prompts, with no
 # cross_session_inbound: both warnings are due.
-project  = "tidy"
+fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2

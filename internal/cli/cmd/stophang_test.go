@@ -29,7 +29,7 @@ const (
 // in a clean, pushed worktree.
 func soloBuilder(t *testing.T) (*project, string) {
 	t.Helper()
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -117,7 +117,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 	}
 
 	// B's own hook reads the request (its FileChanged), and B is idle
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	path, _ := marks.Path(envDirs(t), "acme", "builder")
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+liveB+`", "file_path": `+js(path)+`}`))
@@ -127,7 +127,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 		t.Fatalf("B's wake: %d %q", code, errb.String())
 	}
 	t.Setenv("SKEIN_AGENT", "")
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
 	if code != 0 || !strings.Contains(out, "builder stood down clean, pushed, and is closed") || p.closes() != 1 {
 		t.Fatalf("the stop once B stood down: exit %d, %d closes\n%s", code, p.closes(), out)

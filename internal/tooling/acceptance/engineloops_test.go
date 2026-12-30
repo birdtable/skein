@@ -65,7 +65,7 @@ func loopsInside(t *testing.T, more map[string]string) loopFleets {
 	for _, name := range []string{"acme", "tidy"} {
 		dir := isolate.TempDir(t)
 		in := func(args ...string) clitest.Result { t.Helper(); return clitest.RunIn(t, dir, env, args...) }
-		for _, args := range [][]string{{"fleet", "init", "--name", name, "--repo", "me/" + name, "--apply"}, {"fleet", "init", "--apply"}} {
+		for _, args := range [][]string{{"fleet", "init", "--name", name, "--repo", "me/" + name}, {"fleet", "init"}} {
 			if r := in(args...); r.Code != 0 {
 				t.Fatalf("%s: %v: exit %d:\n%s", name, args, r.Code, r.Out())
 			}

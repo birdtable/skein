@@ -24,7 +24,7 @@ func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	t.Setenv("SKEIN_AGENT", "")
 	t.Chdir(isolate.TempDir(t))
 	for _, n := range []string{"acme", "zeta"} {
@@ -53,8 +53,8 @@ func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 	}
 }
 
-// SKEIN_FLEET names the fleet a command runs on, over SKEIN_PROJECT, which
-// a session skein started carries, and under SKEIN_FILE.
+// SKEIN_FLEET names the fleet a command runs on, under SKEIN_FILE, and its
+// name of before 0.6 names none.
 //
 // What it costs when this fails: a person who names a fleet in an agent's
 // session starts or stops another fleet's agents.
@@ -70,8 +70,8 @@ func TestTheFleetIsNamedByTheEnvironment(t *testing.T) {
 	}
 	for _, c := range []struct{ fleet, project, file, want string }{
 		{"zeta", "acme", "", filepath.Join(state, "zeta", "skein.toml")},
-		{"", "acme", "", filepath.Join(state, "acme", "skein.toml")},
-		{"ghost", "acme", "", filepath.Join(state, "acme", "skein.toml")},
+		{"", "acme", "", "skein.toml"},
+		{"ghost", "acme", "", "skein.toml"},
 		{"zeta", "", "other.toml", "other.toml"},
 	} {
 		t.Setenv("SKEIN_FLEET", c.fleet)
@@ -131,7 +131,7 @@ func TestAnAgentsSessionIsNeverAskedWhichProject(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	t.Chdir(isolate.TempDir(t))
 	for _, n := range []string{"acme", "zeta"} {
@@ -156,7 +156,6 @@ func TestAnAgentsSessionIsNeverAskedWhichProject(t *testing.T) {
 func TestTheRosterIsFoundFromASubfolder(t *testing.T) { // serial: it changes the folder and the environment
 	state, root := isolate.TempDir(t), isolate.TempDir(t)
 	t.Setenv("SKEIN_FILE", "")
-	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_FLEET", "")
 	home := filepath.Join(root, "me")
 	outer := filepath.Join(home, "acme")
@@ -167,7 +166,7 @@ func TestTheRosterIsFoundFromASubfolder(t *testing.T) { // serial: it changes th
 		}
 	}
 	for dir, name := range map[string]string{root: "above", outer: "acme", inner: "shop"} {
-		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte("project = \""+name+"\"\n"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte("fleet = \""+name+"\"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -146,7 +146,7 @@ func TestARoundMakesNoForgeCallForCI(t *testing.T) { //nolint:paralleltest // se
 }
 
 // onDemandSolo is a roster of a lead and an on-demand builder, on me/acme.
-const onDemandSolo = `project = "acme"
+const onDemandSolo = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 10

@@ -38,7 +38,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-const twoAgents = `project = "acme"
+const twoAgents = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = %d
@@ -125,7 +125,7 @@ func TestGoldenPlanChangesNothing(t *testing.T) { //nolint:paralleltest // seria
 //
 // What it costs when this fails: a start goes ahead above the cap, an unreadable launcher plans as if it were fine, or a missing folder starts and is not logged (R4).
 func TestTheGuardsHoldStartsBackAndSayWhy(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 1
@@ -237,7 +237,7 @@ func TestTheMachineHoldsAStart(t *testing.T) {
 //
 // What it costs when this fails: a throwaway with no room starts, waits forever, or expires with no reason in the log.
 func TestRunQueuesAThrowawayAndExpires(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 1
@@ -329,7 +329,7 @@ func tellNextRequest(project, agent string) {
 // What it costs when this fails: a session closed over unsaved work, which
 // is the eight commits stranded at the last stand-down (F10).
 func TestAStopIsRefusedOverUnsavedWork(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -368,7 +368,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if err != nil || r.Session != "11111111-1111-4111-8111-111111111110" {
 		t.Fatalf("%+v %v", r, err)
 	}
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	req, _ := marks.Path(envDirs(t), "acme", "builder")
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": `+js(req)+`}`))
@@ -378,7 +378,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Fatalf("wake: %d %q", code, errb.String())
 	}
 	t.Setenv("SKEIN_AGENT", "")
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	// G-624: a command chose its home; a refused stop leaves that as it is
 	commandBinding(t, r.Session)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
@@ -714,7 +714,7 @@ func TestAWatchRunsUntilInterrupted(t *testing.T) { //nolint:paralleltest // ser
 func TestTheLifecycleResumesOnlyAConversationThatExists(t *testing.T) {
 	const id = "5ccf4a28-1111-4111-8111-111111111111"
 	for _, had := range []bool{false, true} {
-		p := newProject(t, `project = "acme"
+		p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -769,7 +769,7 @@ builder = { kind = "builder", repo = "me/acme" }
 //
 // What it costs when this fails: team or remove starts an agent past the guards or while it runs, or closes a session whose hook was never told.
 func TestTheMachinesLifecycleStartsAndStandsDown(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -827,7 +827,7 @@ builder = { kind = "builder", repo = "me/acme" }
 func TestTheStopHookBlocksOnce(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
 	r, _ := marks.Ask(t.Context(), envDirs(t), "acme", "builder", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	var b strings.Builder
 	swap[io.Writer](t, &briefOut, &b)
@@ -851,7 +851,7 @@ type hidden struct{ spec.Launcher }
 //
 // What it costs when this fails: an agent sees MCP servers the roster did not name, a start goes ahead on a phase it cannot read (R4), or a crashed pane loses its conversation.
 func TestTheLaunchCarriesTheMCPSetAndACrashResumes(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -966,7 +966,7 @@ builder = { kind = "builder", repo = "me/acme" }
 //
 // What it costs when this fails: a fleet command accepts an unknown launcher, a worktree kind skein cannot make, or a stop of a session nothing names, with the wrong exit code.
 func TestTheFleetCommandsRefuseWhatTheyCannotDo(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 3
@@ -1238,7 +1238,7 @@ func TestAQueuedStartIsNoNeed(t *testing.T) {
 	}
 }
 
-const twoTops = `project = "acme"
+const twoTops = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = %d
@@ -1504,14 +1504,14 @@ func TestStopAllLeavesOutTheCaller(t *testing.T) {
 	}
 
 	t.Setenv("SKEIN_AGENT", "hub")
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	out, code := dry()
 	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "hub would stay") || !strings.Contains(out, "builder would stay stopped") {
 		t.Errorf("SKEIN_AGENT: exit %d\n%s", code, out)
 	}
 
 	t.Setenv("SKEIN_AGENT", "")
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", sid["hub"])
 	out, code = dry()
 	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "hub would stay") {
@@ -1550,7 +1550,7 @@ func endsOnWait(end func()) func(time.Duration) <-chan time.Time {
 // failed: 's handle for  was given to superset` with both names blank, and
 // the agent stays held by the stop.
 func TestAStopWhoseSessionEndsWhileItWaitsStillCloses(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

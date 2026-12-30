@@ -20,7 +20,7 @@ func cmdFor(agent string) spec.Command {
 	c.Argv = append([]string{}, cmd.Argv...)
 	c.Argv[2] = c.Argv[2][:len(c.Argv[2])-len(agent)] + strings.Repeat("a", len(agent))
 	c.Dir = "/w/" + agent
-	c.Env = map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": agent}
+	c.Env = map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": agent}
 	return c
 }
 

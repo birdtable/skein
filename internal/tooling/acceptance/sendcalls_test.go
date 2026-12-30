@@ -26,7 +26,7 @@ import (
 func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -36,7 +36,7 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	gh := standin.Place(t, t.TempDir(), "gh")
@@ -91,7 +91,7 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), []byte("disk.available = \"900000G\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	posted(t, run("agent", "send", "builder-1", "the first", "--apply"))
+	posted(t, run("agent", "send", "builder-1", "the first"))
 	const kept = "as the Engine read it"
 	each := time.NewTicker(200 * time.Millisecond)
 	defer each.Stop()
@@ -110,7 +110,7 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 		t.Errorf("one posted send and dry runs after it left %d lines of a note left held, want the posted one's", n)
 	}
 	env["SKEIN_STATUS_TRACE"] = "1"
-	r := run("agent", "send", "builder-1", "the second", "--apply")
+	r := run("agent", "send", "builder-1", "the second")
 	posted(t, r)
 	if r.Code != 0 || !strings.Contains(r.Out(), "waits in builder-1's inbox; builder-1 is queued: ") {
 		t.Errorf("a send to an agent with no room: exit %d, want it posted with what it waits on:\n%s", r.Code, r.Out())

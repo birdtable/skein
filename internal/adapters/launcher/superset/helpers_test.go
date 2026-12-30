@@ -35,4 +35,4 @@ func (r *recorder) run(_ context.Context, argv []string) ([]byte, error) {
 }
 
 var cmd = spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."},
-	Dir: "/w/builder-2", Env: map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}}
+	Dir: "/w/builder-2", Env: map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2"}}

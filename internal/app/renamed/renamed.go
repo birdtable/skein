@@ -76,19 +76,31 @@ var (
 	// call is skein and the words after it, up to what ends a command in a
 	// shell, a rule or a quote.
 	call = regexp.MustCompile("(?:^|[^\\w./-])skein((?:[ \\t]+[^\\s`\"'()|;&,]+)+)")
-	env  = regexp.MustCompile(`\bSKEIN_[A-Z_]+\b`)
-	span = regexp.MustCompile("`+([^`]+)`+")
+	// more is the rest of a call past an argument in quotes, whose own words
+	// are no part of the command.
+	more   = regexp.MustCompile("^(?:[ \\t]+(?:\\\\?\"[^\"]*\"|'[^']*'|[^\\s`\"'()|;&,]+))+")
+	quoted = regexp.MustCompile(`'[^']*'|\\?"[^"]*"`)
+	env    = regexp.MustCompile(`\bSKEIN_[A-Z_]+\b`)
+	span   = regexp.MustCompile("`+([^`]+)`+")
 )
 
 // all is every retired name text types.
 func all(text string) []retired.Name {
 	var out []retired.Name
-	for _, m := range call.FindAllStringSubmatch(text, -1) {
-		words := strings.Fields(m[1])
+	for _, m := range call.FindAllStringSubmatchIndex(text, -1) {
+		plain := strings.TrimRight(text[m[2]:m[3]], " \t\\") // a quote in a TOML string has its backslash before it
+		words := strings.Fields(plain + quoted.ReplaceAllString(more.FindString(text[m[2]+len(plain):]), "x"))
 		for i, w := range words {
 			words[i] = strings.TrimRight(w, ".:*\\") // a rule's send:*, a sentence's end
 		}
-		if n, ok := inLine(slices.DeleteFunc(words, func(w string) bool { return w == "" })); ok {
+		words = slices.DeleteFunc(words, func(w string) bool { return w == "" })
+		if i := slices.Index(words, "--"); i >= 0 {
+			words = words[:i] // what follows is a job's own command
+		}
+		if n, ok := inLine(words); ok {
+			out = append(out, n)
+		}
+		if n, ok := retired.Find(retired.Flag, retired.Apply); ok && has(words, retired.Apply) {
 			out = append(out, n)
 		}
 	}
@@ -104,9 +116,6 @@ func all(text string) []retired.Name {
 // keeps its own flags, a noun's list (skein team list) among them; only one
 // that names a noun alone, or none, can be an old form.
 func inLine(words []string) (retired.Name, bool) {
-	if i := slices.Index(words, "--"); i >= 0 {
-		words = words[:i]
-	}
 	lists := len(words) > 1 && words[1] == names.List && slices.Contains([]string{names.Fleet, names.Team, names.Agent, names.Kind}, words[0])
 	if !lists && !strings.Contains(names.Typed(words), " ") {
 		if n, ok := retired.TypedFlag(words); ok {
@@ -116,10 +125,15 @@ func inLine(words []string) (retired.Name, bool) {
 			return n, true
 		}
 	}
-	if slices.ContainsFunc(words, func(w string) bool { return w == "--project" || strings.HasPrefix(w, "--project=") }) {
+	if has(words, "--project") {
 		return retired.Find(retired.Flag, "--project")
 	}
 	return retired.Name{}, false
+}
+
+// has is whether words hold flag, alone or with its value after "=".
+func has(words []string, flag string) bool {
+	return slices.ContainsFunc(words, func(w string) bool { return w == flag || strings.HasPrefix(w, flag+"=") })
 }
 
 // markdownCode gives a Markdown file's code, line by line: a fence's lines,

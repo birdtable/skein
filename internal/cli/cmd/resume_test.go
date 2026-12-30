@@ -71,7 +71,7 @@ func TestAStartAfterAStopResumesOrStartsFreshByOneRule(t *testing.T) { //nolint:
 // returns the plan's action for the second start.
 func secondStart(t *testing.T, ending []ledger.Line, cleared, fresh bool, transcriptText string) struct{ Do, Reason string } {
 	t.Helper()
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -128,7 +128,7 @@ func TestAClosedDeadPaneResumesAfterACrashAndStartsFreshAfterExitZero(t *testing
 		exit int
 		want string
 	}{{1, "resume: its conversation"}, {0, "fresh: it ended without a stand-down skein asked"}} {
-		p := newProject(t, `project = "acme"
+		p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

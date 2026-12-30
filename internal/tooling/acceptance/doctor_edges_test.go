@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Through the binary: after a start under --apply,
+// Through the binary: after a start,
 // doctor --edges lists every adapter the binary links. tmux, the roster's
 // launcher, is linked and named with the calls the start made; Superset,
 // linked and never called, is a row with no calls, not named by the
@@ -20,15 +20,15 @@ import (
 func TestDoctorEdgesListsEveryLinkedAdapterWithItsCalls(t *testing.T) {
 	t.Parallel()
 	_, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the start's calls reach the record as the Engine takes them in, a moment
 	// after the start returns: read until tmux shows them

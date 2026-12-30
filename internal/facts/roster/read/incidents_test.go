@@ -7,7 +7,7 @@ import (
 )
 
 // example is 11.6's [incidents], a line apart from the roster's other keys.
-const example = `project = "acme"
+const example = `fleet = "acme"
 
 [incidents]
 types = { guard_gap = "high", repeated_denial = "low", secret_leak = "critical", cost_runaway = "high", broken_main = "high" }
@@ -61,7 +61,7 @@ func TestIncidentsCfg(t *testing.T) {
 		t.Errorf("findings:\n%v\nwant\n%v", finds, wantFinds)
 	}
 
-	if _, ok, finds, err := Incidents("skein.toml", []byte("project = \"acme\"\n")); ok || err != nil || finds != nil {
+	if _, ok, finds, err := Incidents("skein.toml", []byte("fleet = \"acme\"\n")); ok || err != nil || finds != nil {
 		t.Errorf("no [incidents]: %v %v %v", ok, err, finds)
 	}
 	if _, _, _, err := Incidents("skein.toml", []byte("[incidents]\ntypes = {\n")); err == nil || !strings.HasPrefix(err.Error(), "skein.toml:") {

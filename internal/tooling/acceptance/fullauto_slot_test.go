@@ -22,7 +22,7 @@ func fullAutoSlot(t *testing.T) {
 	t.Parallel()
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -45,13 +45,13 @@ func fullAutoSlot(t *testing.T) {
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	pushed(t, filepath.Join(agents, "lead"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	// builder's run holds the slot and sleeps: a tree that uses no CPU time
 	ready := filepath.Join(isolate.TempDir(t), "ready")
-	as := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
+	as := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1"}
 	maps.Copy(as, env)
 	held := clitest.Start(t, isolate.TempDir(t), as, "job", "heavy-test", "--", "sh", "-c", "echo up > "+ready+"; exec sleep 300")
 	defer held.Stop()

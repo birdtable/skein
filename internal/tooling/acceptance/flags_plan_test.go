@@ -55,11 +55,11 @@ func TestPlansFlagsAreRowsThatExitAsTheySay(t *testing.T) {
 func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	for _, args := range [][]string{{"fleet", "init", "--apply"}, {"fleet", "start", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "init"}, {"fleet", "start"}} {
 		if r := run(args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}

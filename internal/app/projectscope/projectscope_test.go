@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-const roster = `project  = "%s"
+const roster = `fleet    = "%s"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1
@@ -68,7 +68,7 @@ func TestEveryProjectStaysInTheOverview(t *testing.T) {
 	tidy := write(t, filepath.Join(root, "tidy"), "shop")
 	broken := filepath.Join(root, "broken", "skein.toml")
 	_ = os.MkdirAll(filepath.Dir(broken), 0o700)
-	_ = os.WriteFile(broken, []byte("project = "), 0o600)
+	_ = os.WriteFile(broken, []byte("fleet = "), 0o600)
 	register(t, d, "acme", acme, "tidy", tidy, "gone", filepath.Join(root, "gone", "skein.toml"), "broken", broken)
 	spool := filepath.Join(d.State, "loose", "events")
 	if err := os.MkdirAll(spool, 0o700); err != nil {
@@ -121,7 +121,7 @@ func TestAnUnreadRegistryIsAnErrorNeverEmpty(t *testing.T) {
 	}
 }
 
-// T-39, the scope rule: --project, --file, SKEIN_PROJECT, the walk up, then
+// T-39, the scope rule: --project, --file, SKEIN_FLEET, the walk up, then
 // every project, first match winning.
 //
 // What it costs when this fails: a command in an agent's worktree reads
@@ -149,8 +149,8 @@ func TestTheScopeIsD19sOrder(t *testing.T) {
 		{"--all wins", Ask{All: true, Project: "acme", Cwd: deep}, ByAll, ""},
 		{"--project", Ask{Project: "tidy", File: acme, Cwd: deep}, ByProject, "tidy"},
 		{"--file", Ask{File: tidy, Env: "acme", Cwd: deep}, ByFile, "tidy"},
-		{"SKEIN_PROJECT", Ask{Env: "tidy", Cwd: deep}, ByEnv, "tidy"},
-		{"an unregistered SKEIN_PROJECT walks", Ask{Env: "shop", Cwd: deep}, ByWalk, "acme"},
+		{"SKEIN_FLEET", Ask{Env: "tidy", Cwd: deep}, ByEnv, "tidy"},
+		{"an unregistered SKEIN_FLEET walks", Ask{Env: "shop", Cwd: deep}, ByWalk, "acme"},
 		{"two levels up", Ask{Cwd: deep, Home: root}, ByWalk, "acme"},
 		{"nothing above", Ask{Cwd: empty, Home: root}, ByAll, ""},
 	}

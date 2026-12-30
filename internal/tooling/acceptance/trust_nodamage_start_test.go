@@ -17,7 +17,7 @@ import (
 // tmux and the fake claude: the two edges a person meets first. A start
 // past the cap is refused and says why, with "cap" as start --json's guard
 // and "cap N reached" leading the reason, the code the run log reads, and
-// the plain start --apply logs it queued in the ledger with the reason it
+// the plain start logs it queued in the ledger with the reason it
 // printed, as up's round does, while its dry run logs nothing (R1). A stop
 // of an agent whose tree holds a commit no remote has is refused, the
 // session left running, and says what is unsaved, the count and the
@@ -29,10 +29,10 @@ import (
 func TestTrustNoDamageStartStop(t *testing.T) {
 	t.Parallel()
 	env, run, agents := startMachine(t)
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "hub", "--kind", "builder"); r.Code != 0 {
 		t.Fatalf("add hub: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(agents, "hub"))
@@ -56,16 +56,16 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	if l, ok := lineBy(t, env, "operator", "hub", "queued"); ok {
 		t.Errorf("start hub's dry run logged %+v: a dry run writes nothing (R1)", l)
 	}
-	r := run("agent", "start", "hub", "--apply")
+	r := run("agent", "start", "hub")
 	if r.Code != 0 || !strings.Contains(r.Out(), "hub   queued: "+capSaid) {
-		t.Errorf("start hub --apply: exit %d, want 0 with %q:\n%s", r.Code, capSaid, r.Out())
+		t.Errorf("start hub: exit %d, want 0 with %q:\n%s", r.Code, capSaid, r.Out())
 	}
 	if l, ok := lineBy(t, env, "operator", "hub", "queued"); !ok || l.Reason != capReason {
 		t.Errorf("the ledger's queued line for the plain start of hub: %+v (found %v), want the cap as its reason, %q", l, ok, capReason)
 	}
-	r = run("fleet", "start", "--apply")
+	r = run("fleet", "start")
 	if !strings.Contains(r.Out(), "0 started, 1 queued") {
-		t.Errorf("up --apply: exit %d, want hub counted as queued:\n%s", r.Code, r.Out())
+		t.Errorf("up: exit %d, want hub counted as queued:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
 		t.Fatalf("%d sessions started, want builder-1's alone: the cap let hub through:\n%s", n, calls(t, env))
@@ -80,10 +80,10 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	gittest.Commit(t, builder, "work no remote has")
 	const unsaved = "1 commit isn't pushed"
 	done := clitest.ClaudeHooks(t, env, "tidy")
-	r = run("agent", "stop", "builder-1", "--apply", "--wait", "20s")
+	r = run("agent", "stop", "builder-1", "--wait", "20s")
 	done()
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder-1   not stopped: "+unsaved+". Nothing was touched.\n") {
-		t.Errorf("stop builder-1 --apply: exit %d, want refused naming %q:\n%s", r.Code, unsaved, r.Out())
+		t.Errorf("stop builder-1: exit %d, want refused naming %q:\n%s", r.Code, unsaved, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {
 		t.Errorf("a refused stop closed the session:\n%s", calls(t, env))

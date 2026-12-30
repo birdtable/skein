@@ -57,12 +57,12 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | not_set_up | no | skein's Engine keeps no database for the fleet on this machine |
 | queued | no | a guard holds the start, and it waits its turn: the lines above say what for |
 | refused | no | exit 5, refused, where no step named the cause |
-| renamed | no | what was typed has a new name, which the line above gives |
+| renamed | no | what was typed is gone, and the line above says what to type |
 | start_failed | safe | a start was tried and did not take |
 | unsaved_work | no | the agent's work is not committed or not pushed, or could not be read, so it was not stopped or removed (R3) |
 | usage | no | exit 2, usage, where no step named the cause |
 
-A name 0.6 retired ends on `renamed`, exit 2, and its line names today's. A command that
+`--apply`, which is gone, ends on `renamed`, exit 2, and its line says what to type. A command that
 asks before it acts ends on `needs_yes`, exit 2, where nobody can answer, and names the line with
 `--yes`.
 

@@ -1,0 +1,5 @@
+body: |-
+    - **`--apply` is gone.** A command acts when you type it, and `--dry-run` (or `-n`) shows what it would do. A line that still has `--apply` is refused with exit 2, for a person and an agent alike, and runs nothing: `--apply is gone: the command acts without it, and --dry-run previews`. An agent's line no longer needs it.
+    - **`skein fleet check` finds `--apply` in your own files.** It names each line of your roster, your cards and your skills that still writes it, so you can take it out before an agent types it. skein's own briefs and skills no longer write it.
+    - **A deny rule that names `--apply` still holds.** One written to stop `skein agent stop` where it carries `--apply` now stops the command typed without it too. One on any `skein` command that carries `--apply` now holds every `skein` command, so narrow it if you meant less.
+time: 2026-12-30T21:00:00Z

@@ -308,7 +308,7 @@ func contextFindings(a Agent, now time.Time) []Finding {
 		why = "past its limit"
 	}
 	return append(out, Finding{Agent: a.Name, Kind: ContextStuck, Since: a.ContextPast, Spell: oneEpisode, Lead: lead,
-		Detail: fmt.Sprintf("%s, %s: ask it to write its queue state to the run log and end its turn (%s %s %s \"...\" --apply), or stand it down (%s agent stop %s --apply)",
+		Detail: fmt.Sprintf("%s, %s: ask it to write its queue state to the run log and end its turn (%s %s %s \"...\"), or stand it down (%s agent stop %s)",
 			a.ContextWords, why, names.Tool, names.Send, a.Name, names.Tool, a.Name)})
 }
 

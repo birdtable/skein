@@ -17,7 +17,7 @@ import (
 // parkFlagRows are the rows that need no fleet: assign is declared and not built, so it refuses
 // whatever it is given, with no roster read, exit 1 (cmd.NotBuilt).
 var parkFlagRows = []flagRow{
-	{name: "assign is not built", args: []string{"assign", "builder", "41", "--apply"}, flags: []string{"--apply"},
+	{name: "assign is not built", args: []string{"assign", "builder", "41"}, acts: true,
 		code: 1, stdout: []string{"skein assign is not built"}},
 	{name: "park refuses a wait that is no duration", args: []string{"agent", "pause", "builder", "--wait", "soon", "--dry-run"}, flags: []string{"--wait"},
 		code: 2, stderr: []string{"soon"}},
@@ -29,7 +29,7 @@ var parkFlagRows = []flagRow{
 
 // assign's refusal holds through the binary.
 //
-// What it costs when this fails: a lead's skein assign --apply looks recorded, and nothing is.
+// What it costs when this fails: a lead's skein assign looks recorded, and nothing is.
 func TestAssignIsRefusedAsItsRowSays(t *testing.T) {
 	t.Parallel()
 	runFlagRows(t, parkFlagRows)
@@ -97,7 +97,7 @@ func TestParkReleaseAndOpenAreRows(t *testing.T) {
 }
 
 func parkIdle(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
-	r := run("agent", "pause", "builder-1", "--apply")
+	r := run("agent", "pause", "builder-1")
 	if r.Code != 0 || !strings.Contains(r.Out(), "builder-1 is paused") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -112,7 +112,7 @@ func parkIdle(t *testing.T, env map[string]string, run func(args ...string) clit
 
 func parkWorking(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	busy(t, env)
-	r := run("agent", "pause", "builder-1", "--apply")
+	r := run("agent", "pause", "builder-1")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder-1 is left running: it is working, not idle at its prompt") {
 		t.Fatalf("exit %d, want refused leaving it running:\n%s", r.Code, r.Out())
 	}
@@ -144,11 +144,11 @@ func parkDry(t *testing.T, env map[string]string, run func(args ...string) clite
 }
 
 func releaseOldestFirst(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
-	if r := run("agent", "pause", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "pause", "builder-1"); r.Code != 0 {
 		t.Fatalf("park: exit %d:\n%s", r.Code, r.Out())
 	}
 	holdNotes(t, env, "builder-1", "the older note", "the newer note")
-	r := run("agent", "send", "--held", "builder-1", "--apply")
+	r := run("agent", "send", "--held", "builder-1")
 	if r.Code != 0 || !strings.Contains(r.Out(), "woken: 2 notes are held in its inbox") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -161,13 +161,13 @@ func releaseOldestFirst(t *testing.T, env map[string]string, run func(args ...st
 }
 
 func releaseNone(t *testing.T, _ map[string]string, run func(args ...string) clitest.Result) {
-	if r := run("agent", "send", "--held", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder-1") {
+	if r := run("agent", "send", "--held", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder-1") {
 		t.Errorf("exit %d:\n%s", r.Code, r.Out())
 	}
 }
 
 func releaseUnknown(t *testing.T, _ map[string]string, run func(args ...string) clitest.Result) {
-	if r := run("agent", "send", "--held", "ghost", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no agent called ghost") {
+	if r := run("agent", "send", "--held", "ghost"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no agent called ghost") {
 		t.Errorf("exit %d, want usage:\n%s", r.Code, r.Out())
 	}
 }

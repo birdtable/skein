@@ -52,9 +52,6 @@ func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
 		if strings.Join(line, " ") == names.EngineProfile {
 			continue // open to an agent: TestAnAgentGetsTheEnginesProfile holds it
 		}
-		if one, _, err := newRoot("", "").Find(line); err == nil && one.Flags().Lookup(flagApply) != nil {
-			line = append(line, "--apply") // a bare one is refused as unsaid first
-		}
 		tree := newRoot("", "")
 		tree.SetArgs(line)
 		tree.SetOut(new(strings.Builder))
@@ -80,7 +77,7 @@ func TestAnAgentGetsTheEnginesProfile(t *testing.T) {
 		Wait: func(context.Context, string, string, time.Duration) error { return nil },
 	}
 	tree := newRoot("", "")
-	tree.SetArgs([]string{names.Engine, names.Last(names.EngineProfile), "--apply"})
+	tree.SetArgs([]string{names.Engine, names.Last(names.EngineProfile)})
 	tree.SetOut(new(strings.Builder))
 	if err := tree.ExecuteContext(t.Context()); err != nil || asked != 1 {
 		t.Errorf("an agent's engine profile ended %v and asked the Engine %d times, want once", err, asked)

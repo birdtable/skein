@@ -149,7 +149,7 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 // 100,000 when nothing read it, and a lead parks or wakes on that.
 func TestStatusReadsTheContextAsTheViewDoes(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

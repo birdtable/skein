@@ -11,7 +11,7 @@ const (
 	CauseQueued        = Token("queued")         // a guard holds the start, which waits its turn
 	CauseUnsavedWork   = Token("unsaved_work")   // a stop hook found work not saved (R3)
 	CauseNoName        = Token("no_name")        // the command needs a name and was given none
-	CauseRenamed       = Token("renamed")        // what was typed is a retired name
+	CauseRenamed       = Token("renamed")        // what was typed is gone, and the line says what to type
 	CauseNeedsYes      = Token("needs_yes")      // it asks first, and nobody was there to say yes
 	CauseAgentsRunning = Token("agents_running") // it needs an agent down first, and one runs
 	CauseNotIdle       = Token("not_idle")       // it needs an agent idle at its prompt, and it is not

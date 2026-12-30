@@ -47,7 +47,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) { //nolint:paralleltest // it 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"SKEIN_PROJECT", "SKEIN_AGENT"} {
+	for _, k := range []string{"SKEIN_FLEET", "SKEIN_AGENT"} {
 		if err := os.Setenv(k, "acme"); err != nil { //nolint:usetesting // the child runs this test alone
 			t.Fatal(err)
 		}

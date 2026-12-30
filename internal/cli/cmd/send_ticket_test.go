@@ -26,7 +26,7 @@ func sentTickets(t *testing.T, agent string) []string {
 // none, then a note naming no ticket at all; a send that fails ends the test.
 func sendTwice(t *testing.T) {
 	t.Helper()
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 4

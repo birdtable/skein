@@ -199,8 +199,7 @@ type Formation struct {
 }
 
 // Unknown are the keys the file holds that skein does not know, outside
-// the security class: read past, and told as warnings by check (#1780), as is
-// a key read by its old name.
+// the security class: read past, and told as warnings by check (#1780).
 func (f *Formation) Unknown() []keyclass.Unknown { return f.unknown }
 
 // Superset is [superset]: Project, the launcher's project the workspaces

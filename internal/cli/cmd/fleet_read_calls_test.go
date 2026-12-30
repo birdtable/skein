@@ -39,7 +39,7 @@ func (c callsOf) Bindings(ctx context.Context, project string) ([]spec.Binding, 
 func TestAFleetReadAsksForTheBindingsInOneCall(t *testing.T) { //nolint:paralleltest // serial: it wires the bindings of the program
 	for _, agents := range []int{2, 8} {
 		var b strings.Builder
-		b.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 20\n\n[agents]\n")
+		b.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 20\n\n[agents]\n")
 		for i := range agents {
 			fmt.Fprintf(&b, "a%d = { kind = \"builder\", repo = \"me/acme\" }\n", i)
 		}

@@ -53,7 +53,7 @@ func begin(t *testing.T, e *engine, argv []string) spec.RunRecord {
 func TestARunIsRowsSentAsTheyHappen(t *testing.T) {
 	t.Parallel()
 	e := &engine{up: true, ids: map[string]bool{}}
-	rec := begin(t, e, []string{"skein", "up", "--apply", strings.Repeat("a", 3*maxData)})
+	rec := begin(t, e, []string{"skein", "up", strings.Repeat("a", 3*maxData)})
 	if len(e.rows) != 1 {
 		t.Fatalf("%d rows once begun, want the start", len(e.rows))
 	}
@@ -97,7 +97,7 @@ func TestARunIsRowsSentAsTheyHappen(t *testing.T) {
 func TestRowsNotTakenAreSentAgainAtTheEnd(t *testing.T) {
 	t.Parallel()
 	e := &engine{ids: map[string]bool{}}
-	rec := begin(t, e, []string{"skein", "engine", "start", "--apply"})
+	rec := begin(t, e, []string{"skein", "engine", "start"})
 	rec.Change("start skein-engine")
 	rec.Change("own acme")
 	if e.calls != 1 {
@@ -109,7 +109,7 @@ func TestRowsNotTakenAreSentAgainAtTheEnd(t *testing.T) {
 	}
 
 	down := &engine{ids: map[string]bool{}}
-	rec = begin(t, down, []string{"skein", "park", "builder-2", "--apply"})
+	rec = begin(t, down, []string{"skein", "park", "builder-2"})
 	rec.Change("park builder-2")
 	if err := rec.Finish(0, "done", "parked"); err == nil || down.calls != 2 {
 		t.Errorf("with no engine, Finish gave %v after %d calls", err, down.calls)
@@ -126,7 +126,7 @@ func TestARunTheEngineWentDownOnIsKeptAndSentByTheNext(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
 	e := &engine{up: true, ids: map[string]bool{}}
-	stop, err := records{to: e, state: state}.Begin([]string{"skein", "engine", "stop", "--apply"})
+	stop, err := records{to: e, state: state}.Begin([]string{"skein", "engine", "stop"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestARunTheEngineWentDownOnIsKeptAndSentByTheNext(t *testing.T) {
 		t.Fatalf("%d rows while the Engine was up, want the start and the change", len(e.rows))
 	}
 	e.up = true
-	next, err := records{to: e, state: state}.Begin([]string{"skein", "engine", "start", "--apply"})
+	next, err := records{to: e, state: state}.Begin([]string{"skein", "engine", "start"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestARunWithNoEngineKeepsItsRecordAndSaysSo(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
 	e := &engine{ids: map[string]bool{}}
-	rec, err := records{to: e, state: state}.Begin([]string{"skein", "park", "builder-2", "--apply"})
+	rec, err := records{to: e, state: state}.Begin([]string{"skein", "park", "builder-2"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 
 // Through the binary: in an agent's worktree, skein warm's dry run says
 // it would run the repo's setup step under its job and runs nothing;
-// --apply runs it there, with its env, in the build job's slot, which the
+// warm runs it there, with its env, in the build job's slot, which the
 // ledger's job taken line names as the agent's, and records the run; warm
 // then reads it not due, --again reads a run due all the same, and a change
 // to an input reads a run again.
@@ -30,7 +30,7 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, enginetest.Machine("[jobs.build]\nslots = 1\n"), 0o600)
 	fleet := isolate.TempDir(t)
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[agents]\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\" }\n" +
 		"[repos.\"acme/shop\".setup]\nrun = [\"sh\", \"-c\", \"mkdir \\\"$DEPS_DIR\\\"\"]\njob = \"build\"\nwhen = [\"create\", \"change\"]\ninputs = [\"deps.lock\"]\nenv = { DEPS_DIR = \"vendor\" }\n"
 	if err := os.WriteFile(filepath.Join(fleet, "skein.toml"), []byte(roster), 0o600); err != nil {
@@ -52,12 +52,12 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(wt, "vendor")); err == nil {
 		t.Fatal("the dry run made vendor")
 	}
-	made := clitest.RunIn(t, wt, caller, "warm", "--apply")
+	made := clitest.RunIn(t, wt, caller, "warm")
 	if made.Code != 0 || !strings.Contains(made.Out(), "it has not run in this worktree") {
-		t.Errorf("warm --apply: exit %d\n%s", made.Code, made.Out())
+		t.Errorf("warm: exit %d\n%s", made.Code, made.Out())
 	}
 	if info, err := os.Stat(filepath.Join(wt, "vendor")); err != nil || !info.IsDir() {
-		t.Fatalf("warm --apply made no vendor: %v", err)
+		t.Fatalf("warm made no vendor: %v", err)
 	}
 	taken := 0
 	for raw := range strings.SplitSeq(strings.TrimSpace(enginetest.Ledger(t, env, "acme")), "\n") {

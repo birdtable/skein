@@ -4,7 +4,7 @@
   "disableRemoteControl": true,
   "env": {
     "SKEIN_AGENT": "builder-2",
-    "SKEIN_PROJECT": "acme"
+    "SKEIN_FLEET": "acme"
   },
   "permissions": {
     "allow": [

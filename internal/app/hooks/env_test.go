@@ -12,7 +12,7 @@ import (
 // names unchanged.
 func TestEnvFromReadsTheLaunchsVariables(t *testing.T) {
 	vars := map[string]string{
-		"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_START_ID": "01J", "SKEIN_INSTANCE_OF": "builder",
+		"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_START_ID": "01J", "SKEIN_INSTANCE_OF": "builder",
 		"SKEIN_CONFIG": "3f2a", "SKEIN_HOME": "/h", "SKEIN_ACCOUNT": "work", "SKEIN_ACCOUNT_BY": "cswap",
 		"SKEIN_CONTRACT": "1", "SKEIN_RUN": "r1", "CLAUDE_PID": "42", "SKEIN_INBOX_CARRIED": "3",
 	}

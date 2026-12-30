@@ -81,7 +81,7 @@ func newProofBench(t *testing.T) *proofBench {
 
 	// the project: a roster that names the run logs and an e2e, and the real Taskfile
 	b.git(tmp, "init", "-q", "-b", "main", b.repo)
-	b.write(filepath.Join(b.repo, "skein.toml"), "project = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[runs]\nrepo = \"me/fleet\"\n\n[agents]\ne2e = { kind = \"e2e\", repo = \"me/tidy\" }\n", 0o600)
+	b.write(filepath.Join(b.repo, "skein.toml"), "fleet = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[runs]\nrepo = \"me/fleet\"\n\n[agents]\ne2e = { kind = \"e2e\", repo = \"me/tidy\" }\n", 0o600)
 	for _, f := range []string{"Taskfile.yml"} {
 		body, err := os.ReadFile(filepath.Join(b.root, f))
 		if err != nil {

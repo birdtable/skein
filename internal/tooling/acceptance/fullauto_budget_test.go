@@ -58,7 +58,7 @@ func fullAutoBudget(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(body+fmt.Sprintf("\n[budgets]\nper_item = { tokens = %d }\n", item)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	// 40%, then 50% more of the item's budget: 90% in all, past the warning

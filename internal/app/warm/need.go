@@ -24,7 +24,7 @@ func Need(s Seat, root string, step Step) string {
 	case !p.Since.IsZero():
 		return fmt.Sprintf("the repo's setup step (%s) is running in this worktree since %s, under skein job %s; skein warm says when it has ended. Wait for it before your first gate", p.Step.Run[0], p.Since.Format(time.RFC3339), step.Job)
 	}
-	return fmt.Sprintf("the repo's setup step is due. Before your first gate, run skein warm --apply: it will %s", p.Line())
+	return fmt.Sprintf("the repo's setup step is due. Before your first gate, run skein warm: it will %s", p.Line())
 }
 
 // Marker marks a start's setup run under way in the agent's record, as of

@@ -23,7 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-const parkRoster = `project = "acme"
+const parkRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -201,7 +201,7 @@ func TestAParkNeedsADeclaredAgentThatRuns(t *testing.T) {
 	}
 }
 
-const twoTeams = `project = "acme"
+const twoTeams = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 6
@@ -228,7 +228,7 @@ func TestALeadActsOnlyOnTheAgentsUnderIt(t *testing.T) {
 	}
 	p.session(t, map[string]string{"a1": "idle", "b1": "idle"})
 	dryRun(t, false)
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 
 	t.Setenv("SKEIN_AGENT", "lead-a")
 	if out, code := capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "a1"}) }); code != 0 || p.closes() != 1 {

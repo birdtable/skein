@@ -37,7 +37,7 @@ func (r restarts) Await(context.Context, time.Time) error {
 }
 
 // A send made while the Engine restarts waits for it before it looks for its
-// fleet, which the Engine's registry names: by SKEIN_PROJECT, as an agent's
+// fleet, which the Engine's registry names: by SKEIN_FLEET, as an agent's
 // session has it, and by --project. Where the Engine stays away the send is
 // refused as not ready, safe to try again, and never runs.
 //
@@ -80,7 +80,7 @@ func TestASendWaitsForARestartBeforeItLooksForItsFleet(t *testing.T) {
 		}
 		got := "" // the roster the send is handed
 		send.RunE = func(c *cobra.Command, _ []string) error { got = file(c); return nil }
-		r.SetArgs(append(append(names.Argv(names.Send), "builder", "the review is yours", "--apply"), c.args...))
+		r.SetArgs(append(append(names.Argv(names.Send), "builder", "the review is yours"), c.args...))
 		if code := exitFor(r.Execute()); code != c.code {
 			t.Errorf("%s: exit %d, want %d", c.name, code, c.code)
 		}

@@ -24,7 +24,7 @@ import (
 func TestAHubInBypassIsToldItsTeamHoldsItsMessages(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply")
+	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	roster := filepath.Join(dir, "skein.toml")
 	b, err := os.ReadFile(roster)
 	if err != nil {
@@ -42,7 +42,7 @@ func TestAHubInBypassIsToldItsTeamHoldsItsMessages(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"), []byte(list), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "import", "ops", "--as", "hub", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "hub", "--dir"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "warning: builder: hub's mode unread (no transcript of session "+sid+")") {

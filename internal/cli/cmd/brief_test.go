@@ -69,7 +69,7 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("SKEIN_ROSTER", roster)
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	t.Setenv("CLAUDE_PID", "")
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id":"s","source":"compact"}`))

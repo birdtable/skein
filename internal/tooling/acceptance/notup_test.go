@@ -28,7 +28,7 @@ func notUp(t *testing.T) (env, agent map[string]string, state string, hook func(
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	agent = map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
+	agent = map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	return env, agent, state, func(env map[string]string, event, stdin string) clitest.Result {
 		t.Helper()

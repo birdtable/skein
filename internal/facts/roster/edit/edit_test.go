@@ -8,7 +8,7 @@ import (
 )
 
 const editRoster = `# acme's roster
-project  = "acme"
+fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2 # two at once
@@ -104,8 +104,8 @@ func TestATeamGoesInAndComesOutWhole(t *testing.T) {
 		t.Error("a team that is not there was removed")
 	}
 	// A share that is not whole as it is, after a last line with no newline.
-	got, _ = AddTeam([]byte(`project = "acme"`), "shop", 0.5, "")
-	if string(got) != "project = \"acme\"\n\n[teams.shop]\nshare = 0.5\n" {
+	got, _ = AddTeam([]byte(`fleet = "acme"`), "shop", 0.5, "")
+	if string(got) != "fleet = \"acme\"\n\n[teams.shop]\nshare = 0.5\n" {
 		t.Errorf("at the end:\n%q", got)
 	}
 	if _, err := AddTeam([]byte(want), "core", 1, ""); err == nil {
@@ -178,7 +178,7 @@ share = 1
 // inside its tables, keys aligned by hand, odd spacing, inline tables and a
 // summary that holds a key's words.
 const goldenRoster = `# acme's roster: every byte here is the person's
-project   =   "acme"   # the project
+fleet     =   "acme"   # the project
 skein = "0.1"
 
 # How many run at once.

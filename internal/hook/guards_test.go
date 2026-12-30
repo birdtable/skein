@@ -248,9 +248,9 @@ func TestADenyOnARetiredCommandRefusesItsNewName(t *testing.T) { //nolint:parall
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ cmd, rule string }{
-		{"skein agent stop web --apply", "Bash(skein stop*), so Bash(skein agent stop*) too (kinds/builder.toml:1 deny)"},
+		{"skein agent stop web", "Bash(skein stop*), so Bash(skein agent stop*) too (kinds/builder.toml:1 deny)"},
 		{"cd /tmp && skein fleet stop", "Bash(skein stop*), so Bash(skein fleet stop*) too (kinds/builder.toml:1 deny)"},
-		{"skein agent send web --held --apply", "Bash(skein release*), so Bash(skein agent send * --held*) too"},
+		{"skein agent send web --held", "Bash(skein release*), so Bash(skein agent send * --held*) too"},
 		{"skein agent send web hi", ""},
 		{"skein agent rename web api", "Bash(skein *rename* *), so Bash(skein agent rename *) too"},
 		{"skein agent pause web", ""},

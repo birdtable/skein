@@ -47,7 +47,7 @@ func (armWords) ArmLine(a workspace.Arm) string { return a.Repo }
 // on armed after a bump, until a person arms the clone by hand.
 func TestARoundArmsARunningRepoAgainOnAPinChange(t *testing.T) {
 	t.Parallel()
-	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
+	f, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
 		"[repos.\"acme/off\"]\nrearm = false\n"+
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-1 = { kind = \"builder\", repo = \"acme/hq\" }\n"+
 		"builder-2 = { kind = \"builder\", repo = \"acme/shop\" }\nbuilder-3 = { kind = \"builder\", repo = \"acme/off\" }\n"+
@@ -88,7 +88,7 @@ func TestARoundArmsARunningRepoAgainOnAPinChange(t *testing.T) {
 // second on a fleet of 58 agents.
 func TestACommandsPlanReadsOnlyTheClonesItStartsIn(t *testing.T) {
 	t.Parallel()
-	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
+	f, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-1 = { kind = \"builder\", repo = \"acme/shop\" }\n"+
 		"builder-2 = { kind = \"builder\", repo = \"acme/new\" }\n"))
 	if err != nil {
@@ -118,7 +118,7 @@ func TestACommandsPlanReadsOnlyTheClonesItStartsIn(t *testing.T) {
 // folder that is not there, and a person reads that the agent didn't start.
 func TestACloneNeverMadeIsNotArmed(t *testing.T) {
 	t.Parallel()
-	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
+	f, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
 		"[agents]\nbuilder-1 = { kind = \"builder\", repo = \"acme/shop\" }\n"))
 	if err != nil {
 		t.Fatal(err)

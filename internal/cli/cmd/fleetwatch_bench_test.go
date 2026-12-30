@@ -30,7 +30,7 @@ func (onTheSocket) PutGiven(_ context.Context, project, _ string, g spec.Given) 
 // it between starts.
 func heldFleet(n int) string {
 	var b strings.Builder
-	b.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 30\n\n[agents]\n")
+	b.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 30\n\n[agents]\n")
 	for i := range n {
 		fmt.Fprintf(&b, "builder-%d = { kind = \"builder\", repo = \"me/acme\", start = \"on-demand\" }\n", i)
 	}

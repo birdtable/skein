@@ -170,7 +170,7 @@ func (b *Book) Refusal(f *roster.Formation, name, caller string) string {
 			s += ", whose lead is unread: " + o.Unread
 		} else {
 			s += ", whose lead is " + o.Lead + " (" + o.Roster + ")"
-			forms = append(forms, "skein agent send --fleet "+o.Project+" "+o.Agent+" \"<text>\" --apply")
+			forms = append(forms, "skein agent send --fleet "+o.Project+" "+o.Agent+" \"<text>\"")
 		}
 		their = append(their, s)
 	}

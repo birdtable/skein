@@ -35,7 +35,7 @@ func TestAStartKeepsItsHookTokenInItsSettingsFile(t *testing.T) {
 		over := x.served != 0 && x.engine == nil
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows keeps skein's folders: each case its own, as newProject's XDG ones
-			p := newProject(t, `project = "acme"
+			p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 1

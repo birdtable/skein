@@ -98,7 +98,7 @@ func TestSettings(t *testing.T) {
 	s := SettingsSpec{
 		Allow:   []string{"Bash(make check)", "Bash(git push:*)"},
 		Deny:    []string{"Bash(git push --force:*)", "Bash(rm -rf:*)"},
-		Env:     map[string]string{"SKEIN_AGENT": "builder-2", "SKEIN_PROJECT": "acme"},
+		Env:     map[string]string{"SKEIN_AGENT": "builder-2", "SKEIN_FLEET": "acme"},
 		Inbound: "accept", StrictMCP: true,
 	}
 	got, err := SettingsFile(s)

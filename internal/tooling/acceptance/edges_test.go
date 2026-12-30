@@ -41,7 +41,7 @@ var tmuxOps = map[string]struct {
 
 // Hard rule 10, through the binary: every call a fake adapter makes
 // while the binary starts an agent, runs a watch round that tells the
-// operator, and stops the agent, each under --apply, is in skein-engine's
+// operator, and stops the agent, and each is in skein-engine's
 // machine events as a skein.edge event of the same adapter and op. The fakes log
 // their own calls: tmux each argv, claude each argv (FAKE_CLAUDE_LOG), and
 // the operator channel, an ntfy server here, each POST. A tmux subcommand
@@ -64,18 +64,18 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	env["FAKE_CLAUDE_LOG"] = filepath.Join(t.TempDir(), "claude.log")
 	env["SKEIN_EDGE_SUM_EVERY"] = "2s" // sums are appended each two seconds, so the wait below sees them
 	enginetest.Start(t, dir, env)      // after the log, so its worker's claude calls are logged too
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	notifyAt(t, env, posts.url)
 	routeToOperator(t, filepath.Join(dir, "skein.toml"))
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	// The started agent has no hook event, which the watch's
 	// first round tells the operator (watch.HookSilent).
@@ -94,10 +94,10 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
-	r := run("fleet", "stop", "--apply", "--wait", "20s")
+	r := run("fleet", "stop", "--wait", "20s")
 	done()
 	if r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
-		t.Fatalf("stop --apply: exit %d:\n%s", r.Code, r.Out())
+		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	logged := func() fakeCalls {

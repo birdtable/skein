@@ -45,7 +45,7 @@ func (c askedOf) MoveBinding(ctx context.Context, project, from, to string) erro
 func bindingAsks(t *testing.T, agents int, run func(d paths.Dirs, file string) int) (one, list int64) {
 	t.Helper()
 	var b strings.Builder
-	b.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 60\n\n[agents]\n")
+	b.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 60\n\n[agents]\n")
 	for i := range agents {
 		fmt.Fprintf(&b, "a%d = { kind = \"builder\", repo = \"me/acme\", start = \"on-demand\" }\n", i)
 	}

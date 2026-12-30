@@ -40,7 +40,7 @@ func commitTrees(trees map[string]string) func(context.Context, string) (string,
 // What it costs when this fails: a mistyped or stale line, its tree copied from another run,
 // proves a tree make verify never ran on, and the push to main skips make check.
 func TestProvenRefusesALineWhoseCommitIsNotItsTree(t *testing.T) {
-	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
+	f, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

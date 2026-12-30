@@ -174,7 +174,7 @@ func TestMain(m *testing.M) {
 //
 // What it costs when this fails: a test reads the variables of the agent running the suite, and passes or fails with who ran it.
 func TestNoAgentsVariableReachesTheCommands(t *testing.T) {
-	for _, k := range []string{"SKEIN_AGENT", "SKEIN_PROJECT", "SKEIN_KIND", "SKEIN_CONFIG", "SKEIN_START_ID"} {
+	for _, k := range []string{"SKEIN_AGENT", "SKEIN_FLEET", "SKEIN_KIND", "SKEIN_CONFIG", "SKEIN_START_ID"} {
 		if v, ok := os.LookupEnv(k); ok {
 			t.Errorf("%s=%s reaches the commands", k, v)
 		}

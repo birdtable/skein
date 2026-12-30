@@ -26,12 +26,12 @@ var parityActions = []string{"plan", "apply", "start", "stop", "park", "release"
 // adds its own test against its row's golden, and never edits this table.
 var parityRows = map[string][]string{
 	"plan":    {"fleet", "start", "-n"},
-	"apply":   {"fleet", "start", "--apply"},
-	"start":   {"agent", "start", "builder-1", "--apply"},
-	"stop":    {"agent", "stop", "builder-1", "--apply"},
-	"park":    {"agent", "pause", "builder-1", "--apply"},
-	"release": {"agent", "send", "--held", "builder-1", "--apply"},
-	"send":    {"agent", "send", "builder-1", "a note", "--apply"},
+	"apply":   {"fleet", "start"},
+	"start":   {"agent", "start", "builder-1"},
+	"stop":    {"agent", "stop", "builder-1"},
+	"park":    {"agent", "pause", "builder-1"},
+	"release": {"agent", "send", "--held", "builder-1"},
+	"send":    {"agent", "send", "builder-1", "a note"},
 	"phase":   {"phase", "paused"},
 	"job":     {"job", "heavy-test", "--", "true"},
 	"answer":  {"answer", "d-1", "yes"},

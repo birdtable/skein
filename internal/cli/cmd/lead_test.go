@@ -12,7 +12,7 @@ import (
 
 // ledRoster is acme: hub over a team of three under shop-lead, and helper on
 // no team.
-const ledRoster = `project  = "acme"
+const ledRoster = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 4

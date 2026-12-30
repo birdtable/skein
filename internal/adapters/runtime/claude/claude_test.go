@@ -46,7 +46,7 @@ func TestTheCommandLineCarriesEachAgentsFlags(t *testing.T) {
 		if line := argvLine(got.Argv); line != tc.want {
 			t.Errorf("%s:\n%s\nwant\n%s", tc.s.Agent, line, tc.want)
 		}
-		if got.Env["SKEIN_AGENT"] != tc.s.Agent || got.Env["SKEIN_PROJECT"] != "acme" {
+		if got.Env["SKEIN_AGENT"] != tc.s.Agent || got.Env["SKEIN_FLEET"] != "acme" {
 			t.Errorf("%s: env %v", tc.s.Agent, got.Env)
 		}
 	}

@@ -8,10 +8,10 @@ package acceptance
 //
 // code is one of the codes skein's table holds (internal/kernel/ending). stdout and
 // stderr are words each must contain. wrote is every file the run leaves in
-// its folder that the row did not lay out, by path under it: a dry run, any
-// row without --apply (R1), names none, and fails if it writes one. flags
-// names the flags the row exercises, each of which must be in args; a row
-// that exercises none holds nothing and fails.
+// its folder that the row did not lay out, by path under it: a dry run
+// (R1) names none, and fails if it writes one. flags names the flags the row
+// exercises, each of which must be in args; a row that exercises none holds
+// nothing and fails, unless acts says what it holds is the command run bare.
 type flagRow struct {
 	name   string
 	args   []string
@@ -23,6 +23,7 @@ type flagRow struct {
 	stderr []string
 	wrote  []string
 	flags  []string
+	acts   bool // the row holds that the command acts as typed, with no flag for it
 	engine bool // an Engine of the row's own, for a command that reads the ledger
 	alone  bool // a skein with no skein-engine beside it, so none can start
 }

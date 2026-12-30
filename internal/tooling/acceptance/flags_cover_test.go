@@ -114,7 +114,7 @@ func TestThePendingListIsTheSecondHalf(t *testing.T) {
 // one more line here. readsFlagRows is the reads: status and report, pending
 // commands, and the lists of agent, team and kind, which are not.
 func allFlagRows() []flagRow {
-	return slices.Concat(flagRows, globalFlagRows, runJSONFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, updateFlagRows, tuiFlagRows, verifyFlagRows)
+	return slices.Concat(flagRows, globalFlagRows, runJSONFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, updateFlagRows, verifyFlagRows)
 }
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are
@@ -129,21 +129,20 @@ var rootFlags = []string{"--file", "--fleet", "--dry-run", "--quiet", "--json", 
 var heldBy = map[string]map[string]string{
 	"": {"--file": "TestTheRosterIsChosenInTheOrderTheCodeSays", "--fleet": "TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69"},
 	"agent start": {
-		"--account": "TestAccountFlagPutsAStartOnThatHome", "--apply": "TestAStartIsListedWithItsHomeThenStartedByApply",
-		"--fresh": "TestFreshStartsANewSessionThoughAConversationExists",
-		"--json":  "TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt", "--past-limit": "TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo",
+		"--account": "TestAccountFlagPutsAStartOnThatHome",
+		"--fresh":   "TestFreshStartsANewSessionThoughAConversationExists",
+		"--json":    "TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt", "--past-limit": "TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo",
 	},
 	"agent run": {
-		"--account": "TestAnAgentMayNotGivePastLimitOrAccount", "--apply": "TestRunStartsAnInstanceOfAKindToldItsTask",
+		"--account":    "TestAnAgentMayNotGivePastLimitOrAccount",
 		"--past-limit": "TestAnAgentMayNotGivePastLimitOrAccount", "--wait": "TestRunWithNoRoomIsRefusedAtOnceOrExpires",
 	},
-	"agent pause": {"--apply": "TestASupersetFleetStartsAndStops"},
-	"fleet stop":  {"--apply": "stopAllLeavesFirst", "--wait": "stopAllLeavesFirst"},
-	"agent stop":  {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
-	"prune":       {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply"},
-	"data":        {"--json": "TestABackupIsRestoredByTheCommands"},
-	"warm":        {"--apply": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply", "--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
-	"agent send":  {"--held": "TestANoteSentToASleepingAgentWakesIt", "--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
+	"fleet stop": {"--wait": "stopAllLeavesFirst"},
+	"agent stop": {"--wait": "TestADryStopHoldsNothing"},
+	"prune":      {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply"},
+	"data":       {"--json": "TestABackupIsRestoredByTheCommands"},
+	"warm":       {"--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
+	"agent send": {"--held": "TestANoteSentToASleepingAgentWakesIt", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
 }
 
 // knownUnheld are the first-half flags no row and no test holds, each with why. The list

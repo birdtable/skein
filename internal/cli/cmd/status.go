@@ -271,7 +271,7 @@ func restingFleet(project string, agents []AgentStatus) string {
 	if len(teams) > 0 {
 		in = " in " + plural(len(teams), "team", "teams")
 	}
-	return plural(len(agents), "agent", "agents") + in + ". Start them: " + con.Action(nextLine(names.Tool+" "+names.Up+" "+project))
+	return plural(len(agents), "agent", "agents") + in + ". Start them: " + con.Action(names.Tool+" "+names.Up+" "+project)
 }
 
 // runtimeWithin is how long status waits for the runtime to say its version,

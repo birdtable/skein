@@ -30,7 +30,7 @@ func TestAPauseFirstStopOfARealEngineNamesASessionItWouldLeaveOpen(t *testing.T)
 	engine := engineclient.AtSocket(filepath.Join(f.env["XDG_STATE_HOME"], "skein"))
 	helper := filepath.Join(f.agents, "helper")
 	startedByHand(t, f.env, helper)
-	for _, last := range []string{"--dry-run", "--apply"} {
+	for _, last := range []string{"--dry-run"} {
 		r := f.run("engine", "stop", "--pause-first", last)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "the Engine was not stopped, and no agent was paused: helper runs outside skein's launcher") {
 			t.Errorf("engine stop --pause-first %s: exit %d, want it refused, naming helper:\n%s", last, r.Code, r.Out())
@@ -44,7 +44,7 @@ func TestAPauseFirstStopOfARealEngineNamesASessionItWouldLeaveOpen(t *testing.T)
 	}
 
 	editList(t, f.env, func(e map[string]any) bool { return e["cwd"] != helper })
-	r := f.run("engine", "stop", "--pause-first", "--apply")
+	r := f.run("engine", "stop", "--pause-first")
 	if r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped until") {
 		t.Errorf("engine stop --pause-first once helper's session ended: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(f.env))
 	}
@@ -91,15 +91,15 @@ func TestAStopOfARealEngineWaitsOutALoopStillEnding(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	env[loopFaultEnv] = "tidy=hang:30s"
 	enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	handedOver(t, env, run)
-	r := run("engine", "stop", "--pause-first", "--apply")
+	r := run("engine", "stop", "--pause-first")
 	if r.Code != 0 || !strings.Contains(r.Out(), "waiting for tidy's loop to end, which the Engine gives up to 35s") || !strings.Contains(r.Out(), "the Engine is stopped until") {
 		t.Errorf("engine stop --pause-first with a loop still ending: exit %d, want 0, saying whose loop it waits for:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}

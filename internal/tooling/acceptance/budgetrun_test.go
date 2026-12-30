@@ -137,7 +137,7 @@ func budgetFleet(t *testing.T, cache string, s perf.FleetDB) (context.Context, e
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	t.Cleanup(cancel)
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := client.Own(ctx, spec.Fleet{Name: perf.Project, File: roster}); err != nil {
@@ -206,7 +206,7 @@ const budgetRepos = 5
 func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...string) clitest.Result, agents int) string {
 	t.Helper()
 	repo := "me/" + perf.Project
-	if r := run("fleet", "init", "--name", perf.Project, "--repo", repo, "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", perf.Project, "--repo", repo); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -307,7 +307,7 @@ func logRan(t *testing.T, what, stderr string) {
 }
 
 // servedPark is what a park the Engine's worker serves cost, the mean of
-// budgetRuns: each handed to the Engine as park --apply hands it, for an
+// budgetRuns: each handed to the Engine as park hands it, for an
 // agent that is not running, so the worker reads the fleet as every park
 // does, in the fleet's turn, and refuses it, changing nothing. Its ledger
 // counts are the worker's, as it measured each Command it served
@@ -317,7 +317,7 @@ func logRan(t *testing.T, what, stderr string) {
 // it hands anything on, so the run hands the Command itself.
 func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, env map[string]string, roster string) perf.Cost {
 	t.Helper()
-	digest := plan.Plan{Project: perf.Project, Actions: []plan.Action{{Agent: "agent-001", Do: plan.Park}}}.Digest() // as park --apply's plan reads it
+	digest := plan.Plan{Project: perf.Project, Actions: []plan.Action{{Agent: "agent-001", Do: plan.Park}}}.Digest() // as park's plan reads it
 	park := spec.EngineCommand{Command: names.Park, Fleet: perf.Project, File: roster, Plan: digest,
 		Args: map[string]string{"agent": "agent-001", "config": parkConfig(t, env), "runtime-home": parkRuntimeHome(t, env)}}
 	reading := costDelta(t, engineCost(ctx, t, client), engineCost(ctx, t, client))
@@ -341,7 +341,7 @@ func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, e
 }
 
 // parkConfig is the config folder the binary's runs read under env, as a
-// park --apply names it to the worker: skein's folder in the case's
+// park names it to the worker: skein's folder in the case's
 // XDG_CONFIG_HOME, which every case's environment sets absolute.
 func parkConfig(t *testing.T, env map[string]string) string {
 	t.Helper()
@@ -353,7 +353,7 @@ func parkConfig(t *testing.T, env map[string]string) string {
 }
 
 // parkRuntimeHome is the runtime's home the binary's runs read under env,
-// as a park --apply names it to the worker: CLAUDE_CONFIG_DIR where the
+// as a park names it to the worker: CLAUDE_CONFIG_DIR where the
 // case sets it, else .claude in the case's HOME, which clitest makes the
 // case's own where env leaves it unset.
 func parkRuntimeHome(t *testing.T, env map[string]string) string {
