@@ -96,7 +96,8 @@ func startsAway(out string) int {
 
 // On Windows a program a detached run starts out of its jobs is let go, and
 // runs on once the run has ended; the same start in a run that is not detached
-// is refused, with nothing started.
+// is refused, with nothing started. A system that holds no program in a job
+// lets it go from either run.
 //
 // What it costs when this fails: a session host started in a detached run is
 // refused, so tests that start a real one are red there; or any run's programs
@@ -153,10 +154,22 @@ func TestADetachedRunAloneLetsAProgramLeaveIt(t *testing.T) { //nolint:parallelt
 		t.Fatal(plain)
 	}
 	if plain != refusedToLeave {
+		// This system holds no program in a job, so there is none to leave: a run lets a
+		// program go, detached or not.
 		if err := end(plain); err != nil {
 			t.Logf("the plain run's program, which may have ended with its run: %v", err)
 		}
-		t.Skip("this system holds no program in a job, so there is none to leave") //nolint:forbidigo // tests.admission.5: only Windows holds a run in a job; elsewhere both runs let a program go
+		for name, ctx := range map[string]context.Context{"attached": t.Context(), "detached": spec.LettingLeave(t.Context())} {
+			tree := held(ctx, name)
+			if tree == refusedToLeave || strings.HasPrefix(tree, "error: ") {
+				t.Errorf("a program asked to leave a run that is %s: %q, want it let go", name, tree)
+				continue
+			}
+			if err := end(tree); err != nil {
+				t.Logf("the %s run's program, which may have ended with its run: %v", name, err)
+			}
+		}
+		return
 	}
 	if tree := held(t.Context(), "attached"); tree != refusedToLeave {
 		t.Errorf("a program asked to leave a run that is not detached: %q, want it refused (ending it: %v)", tree, end(tree))
