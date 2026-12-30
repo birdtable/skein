@@ -17,6 +17,8 @@ import (
 
 	"github.com/birdtable/go-proc/load"
 	"github.com/birdtable/go-proc/memory"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // platformMemory is go-proc's reading of this machine's memory.
@@ -48,6 +50,13 @@ func darwinLevel(level int) string {
 func readMemory(i *Info) {
 	r, err := platformMemory()
 	fill(i, r, err)
+}
+
+// Memory is the machine's memory now, with nothing else of Info read.
+func Memory() spec.MemoryReading {
+	var i Info
+	readMemory(&i)
+	return i.Reading()
 }
 
 // fill puts the reading r, or the error that stopped it, into i, in skein's

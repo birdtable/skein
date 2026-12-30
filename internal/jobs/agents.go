@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -21,7 +22,12 @@ func AgentsHolding(d paths.Dirs, project string, slots map[string]int) (map[stri
 	for agent := range onDisk {
 		n[agent]++
 	}
-	for name, k := range slots {
+	queues := maps.Clone(slots)
+	if queues == nil {
+		queues = map[string]int{}
+	}
+	queues[MemoryQueue] = 1 // a run waiting on memory is in hand too
+	for name, k := range queues {
 		dir, err := Dir(d, name)
 		if err == nil {
 			var st Status

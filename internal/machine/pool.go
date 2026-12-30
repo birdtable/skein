@@ -12,6 +12,9 @@ type jobMachine struct{ osmachine.JobPool }
 // Disk is the OS reader's Disk.
 func (jobMachine) Disk(state string) spec.DiskReading { return osmachine.Disk(state) }
 
+// Memory is the OS reader's Memory.
+func (jobMachine) Memory() spec.MemoryReading { return osmachine.Memory() }
+
 // Program is Program.
 func (jobMachine) Program(name string) (string, error) { return Program(name) }
 
