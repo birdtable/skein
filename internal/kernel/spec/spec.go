@@ -73,14 +73,6 @@ type Git interface {
 	LastCommit(ctx context.Context, dir string, paths []string) (LastCommit, error)
 }
 
-// A HeldReader is a Git that remembers which repositories hold commits no
-// remote has. HeldStatus answers for one of those as Status last did, until
-// the repository moves; for any other it is Status. Its answer may keep a
-// folder and never have it deleted.
-type HeldReader interface {
-	HeldStatus(ctx context.Context, dir string) (Worktree, error)
-}
-
 // A LastCommit is the commit a read found by its full object name, and
 // whether what a person would read at its paths is what it holds: Clean is
 // No when one of them is changed, staged or new since HEAD, and the commit

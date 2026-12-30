@@ -226,6 +226,14 @@ func (o Options) decide(ctx context.Context, it Item) Item {
 	return it
 }
 
+// A heldReader is a Git that remembers which repositories hold commits no
+// remote has: HeldStatus answers for one of those as Status last did, until
+// the repository moves, and is Status for any other. Its answer may keep a
+// folder and never have it deleted.
+type heldReader interface {
+	HeldStatus(ctx context.Context, dir string) (spec.Worktree, error)
+}
+
 // unsaved is what of the repositories in it is not committed or not
 // pushed, or could not be read, "" for nothing; held is how many of them
 // hold commits no remote has.
@@ -239,7 +247,7 @@ func (o Options) unsaved(ctx context.Context, it Item) (string, int) {
 			continue
 		}
 		status := o.Git.Status
-		if h, ok := o.Git.(spec.HeldReader); ok {
+		if h, ok := o.Git.(heldReader); ok {
 			status = h.HeldStatus
 		}
 		w, err := status(ctx, r)

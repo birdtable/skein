@@ -83,10 +83,12 @@ func (w *gitEdge) Status(ctx context.Context, dir string) (out spec.Worktree, er
 	return out, err
 }
 
-// HeldStatus is spec.HeldReader's, recorded as a status; a Git that
+// HeldStatus is the git reader's, recorded as a status; a Git that
 // remembers nothing is asked for its Status.
 func (w *gitEdge) HeldStatus(ctx context.Context, dir string) (out spec.Worktree, err error) {
-	h, ok := w.g.(spec.HeldReader)
+	h, ok := w.g.(interface {
+		HeldStatus(context.Context, string) (spec.Worktree, error)
+	})
 	if !ok {
 		return w.Status(ctx, dir)
 	}

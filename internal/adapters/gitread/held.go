@@ -21,7 +21,7 @@ var holds fingerprint.Kept[string, spec.Worktree]
 // errNotHeld is a read that found no commit to hold dir for, so it is not kept.
 var errNotHeld = errors.New("no commit held")
 
-// HeldStatus is spec.HeldReader's: Status, but a tree with nothing to commit
+// HeldStatus is Status, but a tree with nothing to commit
 // and commits no remote holds is read once, until its git files or a
 // remote's refs move.
 func (DefaultBranch) HeldStatus(ctx context.Context, dir string) (spec.Worktree, error) {
