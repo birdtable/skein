@@ -34,7 +34,11 @@ func fromOutside(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script, err := filepath.Abs(filepath.Join("testdata", "outside.bat"))
+	scripts, err := filepath.Glob(filepath.Join("testdata", "outside.*"))
+	if err != nil || len(scripts) != 1 {
+		t.Fatalf("testdata holds %q, want the one script that starts a run outside: %v", scripts, err)
+	}
+	script, err := filepath.Abs(scripts[0])
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,1 +1,1 @@
-@powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0outside.ps1" %*
+@powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0wmi.ps1" %*
