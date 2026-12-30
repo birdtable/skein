@@ -1,0 +1,121 @@
+package tmux
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// leavesEnv makes this test binary a program that starts another out of every
+// job it is in, as a session host is started, writes to the file it names what
+// came of it, and exits.
+const leavesEnv = "TMUX_TEST_LEAVES"
+
+// refusedToLeave is what startsAway writes where a job let nothing leave.
+const refusedToLeave = "refused"
+
+// startAway starts this test binary, which then only waits, out of every job
+// this process is in.
+func startAway() (proc.Tree, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return proc.Tree{}, err
+	}
+	return proc.Start(proc.Detached{Path: exe, Env: append(testkit.Clean(os.Environ()), hangEnv+"=1"), Breakaway: true})
+}
+
+// startsAway is the program leavesEnv makes, and its exit status.
+func startsAway(out string) int {
+	tree, err := startAway()
+	said := string(tree.ID)
+	switch {
+	case errors.Is(err, proc.ErrNoBreakaway):
+		said = refusedToLeave
+	case err != nil:
+		said = "error: " + err.Error()
+	}
+	if err := os.WriteFile(out, []byte(said), 0o600); err != nil {
+		return 1
+	}
+	return 0
+}
+
+// On Windows a program a detached run starts out of its jobs is let go, and
+// runs on once the run has ended; the same start in a run that is not detached
+// is refused, with nothing started.
+//
+// What it costs when this fails: a session host started in a detached run is
+// refused, so tests that start a real one are red there; or any run's programs
+// may leave it, and a stop leaves them behind.
+func TestADetachedRunAloneLetsAProgramLeaveIt(t *testing.T) { //nolint:paralleltest // serial: HoldJob hands on this process's environment, and forwards its interrupt
+	probe, err := startAway()
+	if errors.Is(err, proc.ErrNoBreakaway) {
+		t.Skip("these tests run in a Windows job that lets nothing leave, as a skein job that is not detached is") //nolint:forbidigo // tests.admission.5: a job that lets nothing leave refuses the start in a detached run too, so the run proves nothing
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := proc.EndTreeID(probe.ID, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := isolate.TempDir(t)
+	said := func(name string, run func(out string) (int, error)) string {
+		t.Helper()
+		out := filepath.Join(dir, name)
+		if code, err := run(out); err != nil || code != 0 {
+			t.Fatalf("%s: exit %d, %v", name, code, err)
+		}
+		b, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	held := func(ctx context.Context, name string) string {
+		t.Helper()
+		return said(name, func(out string) (int, error) {
+			t.Setenv(leavesEnv, out)
+			return HoldJob(ctx, io.Discard, []string{exe})
+		})
+	}
+	end := func(tree string) error {
+		_, err := proc.EndTreeID(proc.TreeID(tree), time.Second)
+		return err
+	}
+	// go-proc's own run, asked for nothing, tells a system that holds a run's programs from one that can't.
+	plain := said("plain", func(out string) (int, error) {
+		res, err := proc.Foreground(t.Context(), proc.Fore{Path: exe, Env: append(testkit.Clean(os.Environ()), leavesEnv+"="+out)})
+		return res.ShellStatus(), err
+	})
+	if strings.HasPrefix(plain, "error: ") {
+		t.Fatal(plain)
+	}
+	if plain != refusedToLeave {
+		if err := end(plain); err != nil {
+			t.Logf("the plain run's program, which may have ended with its run: %v", err)
+		}
+		t.Skip("this system holds no program in a job, so there is none to leave") //nolint:forbidigo // tests.admission.5: only Windows holds a run in a job; elsewhere both runs let a program go
+	}
+	if tree := held(t.Context(), "attached"); tree != refusedToLeave {
+		t.Errorf("a program asked to leave a run that is not detached: %q, want it refused (ending it: %v)", tree, end(tree))
+	}
+	tree := held(spec.LettingLeave(t.Context()), "detached")
+	if err := end(tree); err != nil {
+		t.Errorf("the program that left a detached run: %q, and ending it after the run: %v; want it running until then", tree, err)
+	}
+}

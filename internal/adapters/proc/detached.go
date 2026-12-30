@@ -46,7 +46,10 @@ func startDetached(program string, args []string, dir string, env []string, log 
 
 // brokenAway is how StartDetached starts a run: Breakaway takes it out of
 // every Windows job the caller sits in, one of which ends the run with the
-// tool call that started it. It changes nothing on any other system.
+// tool call that started it. AllowBreakaway lets a program of the run leave
+// the run's own job in turn, as the Engine's start does for a session host; the
+// job its command sits in lets it too (tmux.HoldJob, spec.LettingLeave).
+// Neither changes anything on any other system.
 func brokenAway(program string, args []string, dir string, env []string, out *os.File) gp.Detached {
-	return gp.Detached{Path: program, Args: args, Dir: dir, Env: env, Output: out, Breakaway: true}
+	return gp.Detached{Path: program, Args: args, Dir: dir, Env: env, Output: out, Breakaway: true, AllowBreakaway: true}
 }
