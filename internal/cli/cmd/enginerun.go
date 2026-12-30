@@ -42,7 +42,7 @@ func runName(ctx context.Context, kind string) string {
 func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.Plan) (bool, string, bool, error) {
 	if a := commandOf(ctx); a != nil {
 		if one.Digest() != a.digest {
-			a.moved = true
+			a.hasMoved()
 			return false, "the fleet moved since this plan, so nothing was applied", true, nil
 		}
 		return false, "", false, ensurePlugin(fl.Dirs)
@@ -110,9 +110,7 @@ func notStarted(name string, err error) int {
 func toldOrWritten[D, L any](ctx context.Context, write func(D, L) error) func(D, L) error {
 	return func(d D, l L) error {
 		if a := commandOf(ctx); a != nil {
-			a.mu.Lock()
-			a.told = append(a.told, l)
-			a.mu.Unlock()
+			a.say(l)
 			return nil
 		}
 		return write(d, l)

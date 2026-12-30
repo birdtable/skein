@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -17,6 +18,45 @@ type actingKey struct{}
 func commandOf(ctx context.Context) *acting {
 	a, _ := ctx.Value(actingKey{}).(*acting) //nolint:errcheck // no Command is nil
 	return a
+}
+
+// say keeps line among what a's Command did, until it is answered: a Command
+// left behind says nothing more.
+func (a *acting) say(line any) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.answered {
+		a.told = append(a.told, line)
+	}
+}
+
+// land is say, and tells who waits on a's Command all it did so far.
+func (a *acting) land(line any) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.answered {
+		return
+	}
+	a.told = append(a.told, line)
+	if a.landed != nil {
+		a.landed(enginecmd.Outcome(a.told, 0).Actions)
+	}
+}
+
+// hasMoved marks that the fleet moved since the plan a's Command was asked on.
+func (a *acting) hasMoved() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.moved = true
+}
+
+// answer is what a's Command did, as its answer says it, and whether the
+// fleet had moved: nothing is said of it from here on.
+func (a *acting) answer() (told []any, moved bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.answered = true
+	return a.told, a.moved
 }
 
 // errNoCaller is a command, in a process of several fleets, whose context
@@ -51,9 +91,7 @@ func logNowCaller(ctx context.Context) (string, *acting) {
 // round's while one runs beside the line.
 func closedTo(w *acting, e ui.Ending) int {
 	if w != nil {
-		w.mu.Lock()
-		w.told = append(w.told, spec.EngineAction{Action: closingMark + e.Word(), Outcome: spec.EngineActionDone, Reason: closingReason(e)})
-		w.mu.Unlock()
+		w.say(spec.EngineAction{Action: closingMark + e.Word(), Outcome: spec.EngineActionDone, Reason: closingReason(e)})
 	}
 	return ui.End(e)
 }

@@ -36,7 +36,7 @@ func parkHanded(ctx context.Context, fl *crew, o ParkOptions) (int, bool) {
 		if keep.Digest() == a.digest {
 			return 0, false
 		}
-		a.moved = true
+		a.hasMoved()
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved))), true
 	}
 	door, ctx := commandDoor(ctx, fl), handWaiting(ctx, fl, wait)

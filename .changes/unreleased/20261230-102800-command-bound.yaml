@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: a start, stop or pause that hung in the Engine no longer keeps the fleet's next commands from being taken. It ends after 14 minutes where it may start an agent, 5 where not (plus its own `--wait`), and the answer says what it did and that nothing more of it is applied.
+time: 2026-12-30T10:28:00Z

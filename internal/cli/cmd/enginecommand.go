@@ -43,6 +43,7 @@ type acting struct {
 	mu                     sync.Mutex
 	told                   []any
 	moved                  bool
+	answered               bool // told is its answer's, and takes no more
 	args                   map[string]string
 	landed                 func([]spec.EngineAction) // told all it did so far, nil where nobody waits on it
 }
@@ -63,12 +64,7 @@ func projectEnv() string {
 func tee[L any](ctx context.Context, log func(L) error) func(L) error {
 	return func(l L) error {
 		if a := commandOf(ctx); a != nil {
-			a.mu.Lock()
-			a.told = append(a.told, l)
-			if a.landed != nil {
-				a.landed(enginecmd.Outcome(a.told, 0).Actions)
-			}
-			a.mu.Unlock()
+			a.land(l)
 		}
 		return log(l)
 	}
@@ -116,7 +112,7 @@ func handPlan(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Pla
 		if keep.Digest() == a.digest {
 			return apply(), nil
 		}
-		a.moved = true
+		a.hasMoved()
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved))), nil
 	}
 	door := sayingLanded(commandDoor(ctx, fl), fl.starting)
@@ -284,10 +280,15 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	// and the last name whose they are
 	whose := fmt.Sprintf("%s's %s, asked by %s", c.Fleet, c.Command, cmp.Or(c.Caller, formation.Operator))
 	con.Info("%s", con.Note(whose+": begins"))
-	code := run(context.WithValue(ctx, actingKey{}, a), file, c.Args)
+	code, cut := inHand(context.WithValue(ctx, actingKey{}, a), c, whose, func(ctx context.Context) int { return run(ctx, file, c.Args) })
 	con.Info("%s", con.Note(whose+": ended "+cmp.Or(ending.KindOf(code), strconv.Itoa(code))))
-	out := enginecmd.Outcome(a.told, code)
-	if a.moved {
+	did, moved := a.answer()
+	out := enginecmd.Outcome(did, code)
+	if cut != nil {
+		out.Actions = append(out.Actions, cut.said(c.Command, len(out.Actions) > 0))
+		return out
+	}
+	if moved {
 		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}
 	}
 	if len(out.Actions) == 0 && code != 0 {
