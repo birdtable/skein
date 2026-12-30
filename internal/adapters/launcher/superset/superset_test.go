@@ -151,7 +151,7 @@ func TestSupersetStartsListsClosesAndRetires(t *testing.T) {
 	for _, want := range []string{
 		"projects list --local --json",
 		"workspaces create --local --project a0000000-0000-4000-8000-000000000001 --name acme-builder-2 --tag skein:acme --checkout local --json",
-		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env " + envWords(t, map[string]string{"PATH": "/opt/bin:/usr/bin", "SKEIN_AGENT": "builder-2", "SKEIN_PROJECT": "acme", moved: "/s"}, "CLAUDE_CONFIG_DIR") + " sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
+		"terminals create --local --workspace " + h.Key + " --cwd /w/builder-2 --command exec env " + envWords(t, map[string]string{"PATH": "/opt/bin:/usr/bin", "SKEIN_AGENT": "builder-2", "SKEIN_FLEET": "acme", moved: "/s"}, "CLAUDE_CONFIG_DIR") + " sh -c 'umask g-w,o-w; exec \"$@\"' sh sh ",
 	} {
 		if !strings.Contains(c, want) {
 			t.Errorf("no %q in:\n%s", want, c)

@@ -30,7 +30,7 @@ func TestCliCause(t *testing.T) {
 		{"skein park hub", "engine:cli:agent pause", false},
 		{"skein engine stop", "engine:cli:engine stop", false},
 		{"skein tui", "engine:cli:tui", false},
-		{"SKEIN_PROJECT=acme timeout 30 /usr/local/bin/skein doctor", "engine:cli:doctor", false},
+		{"SKEIN_FLEET=acme timeout 30 /usr/local/bin/skein doctor", "engine:cli:doctor", false},
 		{"skein ps", "engine:cli:agent", false},
 		{"skein --help", "engine:cli:skein", false},
 		{"skein status; skein plan", "engine:cli:agent", false},

@@ -70,7 +70,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 
-	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
+	hook := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1"}
 	for k, v := range env {
 		hook[k] = v
 	}

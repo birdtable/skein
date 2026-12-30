@@ -29,7 +29,7 @@ func TestJobStopRefusesASessionID(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	for _, agent := range []string{"builder-2", ""} {
-		t.Setenv("SKEIN_PROJECT", "acme")
+		t.Setenv("SKEIN_FLEET", "acme")
 		t.Setenv("SKEIN_AGENT", agent)
 		out, code := capture(t, func() int { return JobStop(envDirs(t), "0f1e2d3c-4b5a-4968-8776-655443322110", true) })
 		if code != ending.Code(ending.Usage) || !strings.Contains(out, "0f1e2d3c-4b5a-4968-8776-655443322110: a job is not a session") || strings.Count(strings.TrimSpace(out), "\n") > 1 {

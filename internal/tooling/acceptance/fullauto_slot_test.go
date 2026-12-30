@@ -51,7 +51,7 @@ func fullAutoSlot(t *testing.T) {
 
 	// builder's run holds the slot and sleeps: a tree that uses no CPU time
 	ready := filepath.Join(isolate.TempDir(t), "ready")
-	as := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
+	as := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1"}
 	maps.Copy(as, env)
 	held := clitest.Start(t, isolate.TempDir(t), as, "job", "heavy-test", "--", "sh", "-c", "echo up > "+ready+"; exec sleep 300")
 	defer held.Stop()

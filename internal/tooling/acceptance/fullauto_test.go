@@ -96,7 +96,7 @@ func fullAutoQuestions(t *testing.T) {
 	asked := time.Now()
 	for _, agent := range []string{"builder-2", "lead-1", "hub"} {
 		env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": agent}
+			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_FLEET": "acme", "SKEIN_AGENT": agent}
 		r := clitest.RunStdin(t, isolate.TempDir(t), env, ask, "hook", "claude", "PreToolUse", "ask")
 		says, want := brief.Unattended, "refused and sent up the chain"
 		if agent == "hub" {

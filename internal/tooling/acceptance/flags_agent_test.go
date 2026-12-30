@@ -35,7 +35,7 @@ func asAgent(t *testing.T, who string, args ...string) clitest.Result {
 		t.Fatal(err)
 	}
 	if who != "" {
-		env["SKEIN_AGENT"], env["SKEIN_PROJECT"] = who, "tidy"
+		env["SKEIN_AGENT"], env["SKEIN_FLEET"] = who, "tidy"
 	}
 	return run(args...)
 }

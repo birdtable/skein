@@ -73,7 +73,7 @@ func plant(t *testing.T, vars map[string]string) {
 // live agent, reads its brief from the machine's state, and fails the
 // agent's pre-push check while a person's passes.
 func TestAnAgentsVariablesReachNoTest(t *testing.T) { //nolint:paralleltest // serial: it sets the agent's variables
-	plant(t, map[string]string{"SKEIN_AGENT": "builder-2", "SKEIN_PROJECT": "acme", "SKEIN_BIN": "/bin/false",
+	plant(t, map[string]string{"SKEIN_AGENT": "builder-2", "SKEIN_FLEET": "acme", "SKEIN_BIN": "/bin/false",
 		"CLAUDE_CODE_SESSION_ID": "00000000-0000-0000-0000-000000000000"})
 }
 

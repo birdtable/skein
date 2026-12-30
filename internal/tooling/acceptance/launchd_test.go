@@ -103,7 +103,7 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 	if err := os.WriteFile(job, []byte(unit+"\n0\n"), 0o600); err != nil { // stopped again
 		t.Fatal(err)
 	}
-	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
+	agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	before = readFile(launchctl)
 	const session = `"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110"`

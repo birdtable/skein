@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -113,6 +114,9 @@ func TestNoRetiredWordInWhatPeopleRead(t *testing.T) {
 // today's.
 const renames = "## Names 0.6 changed"
 
+// retiredTable is where the old names are written down.
+const retiredTable = "internal/kernel/retired/retired.go"
+
 // oldNames is each line of p that types a command or a flag kernel/retired
 // holds, as "path:line: what to type". A page's own list of the renames is
 // left out, and so is a change note's old name beside today's.
@@ -129,13 +133,16 @@ func oldNames(p passage) []string {
 			to = from + 1 + n
 		}
 	}
+	if filepath.ToSlash(p.path) == retiredTable {
+		return nil
+	}
 	var out []string
 	for _, f := range renamed.In(as, []byte(p.text)) {
 		if from >= 0 && f.Line > from && f.Line <= to {
 			continue
 		}
 		f.Names = slices.DeleteFunc(f.Names, func(n retired.Name) bool {
-			return stillSaid(n) || strings.HasPrefix(p.path, ".changes/") && saysTodays(lines[f.Line-1], n)
+			return strings.HasPrefix(p.path, ".changes/") && saysTodays(lines[f.Line-1], n)
 		})
 		if len(f.Names) > 0 {
 			out = append(out, p.path+":"+strconv.Itoa(p.line+f.Line-1)+": "+f.Says())
@@ -144,16 +151,14 @@ func oldNames(p passage) []string {
 	return out
 }
 
-// stillSaid is whether n is the one old name the program and its docs still
-// say: every session of this release carries SKEIN_PROJECT.
-func stillSaid(n retired.Name) bool {
-	return n.Kind == retired.Env && n.Old == "SKEIN_PROJECT"
-}
-
 // saysTodays is whether line types what replaced n, or the line n is refused
 // with.
 func saysTodays(line string, n retired.Name) bool {
-	return n.New != "" && strings.Contains(line, "`"+names.Tool+" "+n.New+"`") || strings.Contains(line, n.Line())
+	today := names.Tool + " " + n.New
+	if n.Kind == retired.Env {
+		today = n.New
+	}
+	return n.New != "" && strings.Contains(line, "`"+today+"`") || strings.Contains(line, n.Line())
 }
 
 // No command or flag that kernel/retired holds is typed in what people read.
@@ -187,15 +192,15 @@ func TestARetiredCommandIsFound(t *testing.T) {
 		{note, "`skein park` is `skein agent pause`", ""},
 		{note, "`skein status` is not `skein agent send`", note + ":7: skein status: now skein agent, or skein fleet show for the overview"},
 		{str, "`skein park` is `skein agent pause`", str + ":7: skein park: now skein agent pause"},
-		{str, "SKEIN_PROJECT", ""},
+		{str, "SKEIN_PROJECT", str + ":7: SKEIN_PROJECT: now SKEIN_FLEET"},
+		{retiredTable, "SKEIN_PROJECT", ""},
+		{note, "`SKEIN_PROJECT` is read", note + ":7: SKEIN_PROJECT: now SKEIN_FLEET"},
+		{note, "`SKEIN_PROJECT` is `SKEIN_FLEET`", ""},
 		{"docs/a.md", "`skein agent pause hub`", ""},
 	} {
 		if got := strings.Join(oldNames(passage{c.path, 7, c.text}), "|"); got != c.want {
 			t.Errorf("%s %q: %q, want %q", c.path, c.text, got, c.want)
 		}
-	}
-	if next := (retired.Name{Kind: retired.Env, Old: "SKEIN_FILE", New: "SKEIN_ROSTER"}); stillSaid(next) {
-		t.Errorf("%s would pass unsaid: SKEIN_PROJECT alone is still carried", next.Old)
 	}
 }
 

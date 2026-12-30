@@ -22,10 +22,10 @@ func asCaller(env map[string]string, agent string) map[string]string {
 	for k, v := range env {
 		out[k] = v
 	}
-	delete(out, "SKEIN_PROJECT")
+	delete(out, "SKEIN_FLEET")
 	delete(out, "SKEIN_AGENT")
 	if agent != "" {
-		out["SKEIN_PROJECT"], out["SKEIN_AGENT"] = "acme", agent
+		out["SKEIN_FLEET"], out["SKEIN_AGENT"] = "acme", agent
 	}
 	return out
 }

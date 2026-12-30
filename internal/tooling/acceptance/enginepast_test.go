@@ -65,7 +65,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 		}
 	}
 	agents := maps.Clone(env)
-	agents["SKEIN_AGENT"], agents["SKEIN_PROJECT"] = "builder-1", "tidy"
+	agents["SKEIN_AGENT"], agents["SKEIN_FLEET"] = "builder-1", "tidy"
 	past := []string{"job", "history"}
 	if r := clitest.RunIn(t, isolate.TempDir(t), agents, past...); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "unread: the Engine isn't running; a person's command starts it") {
 		t.Errorf("an agent's job history: exit %d, want 4 and unread:\n%s", r.Code, r.Out())

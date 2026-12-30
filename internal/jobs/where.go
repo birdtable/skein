@@ -39,11 +39,11 @@ func resolved(p string) string {
 	return filepath.Clean(p)
 }
 
-// Identity is who runs skein job: SKEIN_PROJECT, SKEIN_AGENT and SKEIN_KIND
+// Identity is who runs skein job: SKEIN_FLEET, SKEIN_AGENT and SKEIN_KIND
 // from the environment, and with no SKEIN_AGENT the agent whose worktree
 // getwd is in, under d's data folder, when it is in one.
 func Identity(d paths.Dirs, get func(string) string, getwd func() (string, error)) (project, agent, kind string) {
-	project, agent, kind = get("SKEIN_PROJECT"), get("SKEIN_AGENT"), get("SKEIN_KIND")
+	project, agent, kind = get("SKEIN_FLEET"), get("SKEIN_AGENT"), get("SKEIN_KIND")
 	if agent == "" {
 		if cwd, err := getwd(); err == nil {
 			if p, a, ok := Where(d, cwd); ok {

@@ -45,7 +45,7 @@ type Env struct {
 }
 
 // Skein is whether the session is one skein started: a session without
-// SKEIN_PROJECT and SKEIN_AGENT is left alone.
+// SKEIN_FLEET and SKEIN_AGENT is left alone.
 func (e Env) Skein() bool { return e.Project != "" && e.Agent != "" }
 
 // Mismatch is the line a hook of another contract version than its launch
@@ -67,7 +67,7 @@ func (e Env) Caller() spec.HookCaller {
 
 // EnvFrom reads Env through get, os.Getenv in the binary.
 func EnvFrom(get func(string) string) Env {
-	return Env{Carried: number(get(spec.EnvCarried)), Project: get("SKEIN_PROJECT"), Agent: get("SKEIN_AGENT"), StartID: get("SKEIN_START_ID"), Roster: get("SKEIN_ROSTER"),
+	return Env{Carried: number(get(spec.EnvCarried)), Project: get("SKEIN_FLEET"), Agent: get("SKEIN_AGENT"), StartID: get("SKEIN_START_ID"), Roster: get("SKEIN_ROSTER"),
 		InstanceOf: get("SKEIN_INSTANCE_OF"), Config: get(EnvConfig), Home: get("SKEIN_HOME"), Account: get("SKEIN_ACCOUNT"), AccountBy: get("SKEIN_ACCOUNT_BY"), Contract: get(EnvContract), Run: get(EnvRun), PID: number(get("CLAUDE_PID")), Asked: get(EnvAsked)}
 }
 

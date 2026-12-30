@@ -87,7 +87,7 @@ func newProject(t testing.TB, roster string) *project {
 	// a session the tests read is this process (alive): a park does not wait for it
 	swap(t, &goneWithin, 0)
 	swap(t, &deliveredWithin, 0)
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	// launchd only ever the fake, loading nothing, into a folder of the
 	// test's own
 	fake := standin.Place(t, t.TempDir(), "launchctl")

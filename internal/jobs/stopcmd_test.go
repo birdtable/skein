@@ -86,7 +86,7 @@ func TestStopRunsAnAgentsOwnAndAPersonsAnyAfterThePlan(t *testing.T) {
 		t.Errorf("no job at all: %v", err)
 	}
 	if who := Caller(func(k string) string {
-		return map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}[k]
+		return map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2"}[k]
 	}); who != (Owner{Project: "acme", Agent: "builder-2"}) {
 		t.Errorf("an agent's session: %+v", who)
 	}

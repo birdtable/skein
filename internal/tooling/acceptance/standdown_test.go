@@ -63,7 +63,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 		t.Fatalf("up did not resume the crashed run: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
 
-	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
+	hook := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1"}
 	for k, v := range env {
 		hook[k] = v
 	}

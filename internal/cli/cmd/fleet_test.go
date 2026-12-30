@@ -368,7 +368,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if err != nil || r.Session != "11111111-1111-4111-8111-111111111110" {
 		t.Fatalf("%+v %v", r, err)
 	}
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	req, _ := marks.Path(envDirs(t), "acme", "builder")
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": `+js(req)+`}`))
@@ -378,7 +378,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Fatalf("wake: %d %q", code, errb.String())
 	}
 	t.Setenv("SKEIN_AGENT", "")
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	// G-624: a command chose its home; a refused stop leaves that as it is
 	commandBinding(t, r.Session)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
@@ -827,7 +827,7 @@ builder = { kind = "builder", repo = "me/acme" }
 func TestTheStopHookBlocksOnce(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
 	r, _ := marks.Ask(t.Context(), envDirs(t), "acme", "builder", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	var b strings.Builder
 	swap[io.Writer](t, &briefOut, &b)
@@ -1504,14 +1504,14 @@ func TestStopAllLeavesOutTheCaller(t *testing.T) {
 	}
 
 	t.Setenv("SKEIN_AGENT", "hub")
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	out, code := dry()
 	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "hub would stay") || !strings.Contains(out, "builder would stay stopped") {
 		t.Errorf("SKEIN_AGENT: exit %d\n%s", code, out)
 	}
 
 	t.Setenv("SKEIN_AGENT", "")
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", sid["hub"])
 	out, code = dry()
 	if code != 0 || !strings.Contains(out, "left out: hub") || strings.Contains(out, "hub would stay") {

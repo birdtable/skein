@@ -190,7 +190,7 @@ func TestALongNoteIsRefusedOrKeptWholeNeverCutAndCalledDelivered(t *testing.T) {
 func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) {
 	p := landed(t)
 	t.Setenv("SKEIN_AGENT", "hub") // the caller: an agent's session, not the operator
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	kept := &contract.Kept{}
 	swap(t, &EngineKept, func(string) spec.EngineKept { return kept })
 	count := func(n int) {

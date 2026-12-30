@@ -139,7 +139,7 @@ func TestAFleetAtRestSaysHowToStartIt(t *testing.T) { //nolint:paralleltest // s
 // What it costs when this fails: a person in one fleet's folder acts on
 // another, named by a variable they forgot, and is not told.
 func TestTheCountLineSaysWhatPickedAnotherFleet(t *testing.T) {
-	for _, v := range []string{"SKEIN_FILE", "SKEIN_FLEET", "SKEIN_PROJECT"} {
+	for _, v := range []string{"SKEIN_FILE", "SKEIN_FLEET"} {
 		t.Setenv(v, "")
 	}
 	roster := func(name string) string {

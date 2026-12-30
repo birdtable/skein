@@ -2,6 +2,7 @@ package acceptance
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -113,5 +114,32 @@ func TestTheProjectKeyIsRefused(t *testing.T) {
 	}
 	if c := calls(t, env); strings.Contains(c, "new-session") {
 		t.Errorf("a refused roster started a session:\n%s", c)
+	}
+}
+
+// Through the binary: SKEIN_PROJECT, the fleet's variable until 0.6, is
+// refused for a person and an agent alike, naming SKEIN_FLEET, and starts
+// nothing.
+//
+// What it costs when this fails: skein reads past the fleet it was given and
+// acts on the folder's.
+func TestTheProjectVariableIsRefused(t *testing.T) {
+	t.Parallel()
+	dir, env, run := fleetMachine(t)
+	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	for _, who := range []string{"", "hub"} {
+		as := maps.Clone(env)
+		as["SKEIN_PROJECT"], as["SKEIN_AGENT"] = "acme", who
+		for _, line := range []string{"agent", "agent start builder-1", "fleet start"} {
+			r := clitest.RunIn(t, dir, as, strings.Fields(line)...)
+			if r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "SKEIN_PROJECT: now SKEIN_FLEET") {
+				t.Errorf("skein %s as %q: exit %d, want 2 and SKEIN_FLEET named:\n%s", line, who, r.Code, r.Out())
+			}
+		}
+	}
+	if c := calls(t, env); strings.Contains(c, "new-session") {
+		t.Errorf("a refused variable started a session:\n%s", c)
 	}
 }

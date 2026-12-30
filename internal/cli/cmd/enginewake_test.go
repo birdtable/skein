@@ -164,7 +164,7 @@ func TestTheHookNeverStartsTheEngine(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	for _, agent := range []string{"", "hub"} {
-		t.Setenv("SKEIN_PROJECT", "acme")
+		t.Setenv("SKEIN_FLEET", "acme")
 		t.Setenv("SKEIN_AGENT", agent)
 		for _, event := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "FileChanged", "SessionEnd"} {
 			swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","cwd":"/w/acme/hub"}`))

@@ -72,10 +72,14 @@ func asksJSON(c *cobra.Command) bool {
 	return f != nil && f.Value.String() == given
 }
 
-// personsProject is whether SKEIN_PROJECT names the fleet here, set by a
-// person, which is refused: in no agent's session, and with no SKEIN_FLEET to
-// win over it. A session skein started before 0.6 carries it with its
-// SKEIN_AGENT, and it is read there for this release.
-func personsProject() bool {
-	return os.Getenv("SKEIN_PROJECT") != "" && os.Getenv("SKEIN_FLEET") == "" && os.Getenv("SKEIN_AGENT") == "" //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+// oldVariable is the retired variable set here with its new name unset, which
+// is refused: skein reads the new name alone, and would act on the folder's
+// fleet in place of the one named.
+func oldVariable() (retired.Name, bool) {
+	for _, n := range retired.All() {
+		if n.Kind == retired.Env && os.Getenv(n.Old) != "" && os.Getenv(n.New) == "" { //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+			return n, true
+		}
+	}
+	return retired.Name{}, false
 }

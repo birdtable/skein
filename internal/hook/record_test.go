@@ -49,7 +49,7 @@ func TestARecordingHookFailsOpen(t *testing.T) {
 		t.Error("another runtime")
 	}
 	if e := EnvFrom(func(k string) string {
-		return map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub", "CLAUDE_PID": "-3", "SKEIN_CONFIG": "abc"}[k]
+		return map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "hub", "CLAUDE_PID": "-3", "SKEIN_CONFIG": "abc"}[k]
 	}); !e.Skein() || e.PID != 0 || e.Config != "abc" {
 		t.Errorf("%+v", e)
 	}

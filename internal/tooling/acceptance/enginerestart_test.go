@@ -35,7 +35,7 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "SKEIN_ROSTER": rosterOf(t, env, "tidy"), "SKEIN_SEND_WAIT": "0", "CLAUDE_PID": ""}
+	agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1", "SKEIN_ROSTER": rosterOf(t, env, "tidy"), "SKEIN_SEND_WAIT": "0", "CLAUDE_PID": ""}
 	maps.Copy(agent, env)
 	const ls = `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`
 	calls := func() (bash, send clitest.Result) {

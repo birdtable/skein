@@ -41,7 +41,7 @@ func fullAutoLimit(t *testing.T) {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder-1")}
-	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
+	hook := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1"}
 	maps.Copy(hook, env)
 	failed := func(why string) {
 		t.Helper()

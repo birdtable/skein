@@ -261,7 +261,7 @@ type Info struct {
 // StartSpec is what a runtime needs to build a start: one roster entry, its
 // folder resolved and its session id minted.
 type StartSpec struct {
-	Project, Agent, StartID string // SKEIN_PROJECT, SKEIN_AGENT, SKEIN_START_ID
+	Project, Agent, StartID string // SKEIN_FLEET, SKEIN_AGENT, SKEIN_START_ID
 	SessionID               string // minted by skein where the runtime takes one
 	Dir, Name, Prompt       string
 	Model, Effort           string
@@ -350,10 +350,9 @@ const EnvCarried = "SKEIN_INBOX_CARRIED"
 const EnvCache = "SKEIN_CACHE_DIR"
 
 // Env is the environment every session skein starts carries, so its hooks
-// and its binding name it. SKEIN_PROJECT is SKEIN_FLEET's old name, which a
-// hook or a script of 0.5 still reads.
+// and its binding name it.
 func Env(s StartSpec) map[string]string {
-	env := map[string]string{"SKEIN_FLEET": s.Project, "SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
+	env := map[string]string{"SKEIN_FLEET": s.Project, "SKEIN_AGENT": s.Agent}
 	if s.StartID != "" {
 		env["SKEIN_START_ID"] = s.StartID
 	}

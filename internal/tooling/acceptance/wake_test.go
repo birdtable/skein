@@ -143,7 +143,7 @@ func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) 
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	lead := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "hub"}
+	lead := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "hub"}
 	for k, v := range env {
 		if _, ok := lead[k]; !ok {
 			lead[k] = v

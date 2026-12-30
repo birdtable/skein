@@ -53,7 +53,7 @@ func wokenMachine(t *testing.T, roster string) (map[string]string, func(as strin
 		t.Helper()
 		e := maps.Clone(env)
 		if who != "" {
-			e["SKEIN_PROJECT"], e["SKEIN_AGENT"] = "tidy", who
+			e["SKEIN_FLEET"], e["SKEIN_AGENT"] = "tidy", who
 		}
 		return clitest.RunIn(t, dir, e, args...)
 	}

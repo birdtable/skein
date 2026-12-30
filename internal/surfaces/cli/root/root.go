@@ -545,8 +545,8 @@ func resolveRoster(c *cobra.Command) error {
 		file = rosterName
 	}
 	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: fleetNamed(c), Spare: rosterless(c)}
-	if !rosterAsk.FileSet && rosterAsk.Project == "" && !rosterAsk.Spare && personsProject() {
-		if n, ok := retired.Find(retired.Env, "SKEIN_PROJECT"); ok {
+	if !rosterAsk.FileSet && rosterAsk.Project == "" && !rosterAsk.Spare {
+		if n, ok := oldVariable(); ok {
 			return refuseName(n.Line(), pathOf(c), asksJSON(c))
 		}
 	}

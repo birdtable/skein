@@ -11,7 +11,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/renamed"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // invocation is `skein` and what follows it on a line of code: inside
@@ -170,8 +169,7 @@ func TestTheDocsTypeNoRetiredName(t *testing.T) {
 		}
 		from, to := section(string(b), "## Names 0.6 changed")
 		for _, f := range renamed.In(p, b) {
-			// SKEIN_PROJECT is still in every session, and the docs say so
-			if only := len(f.Names) == 1 && f.Names[0].Kind == retired.Env; !only && (f.Line < from || f.Line >= to) {
+			if f.Line < from || f.Line >= to {
 				t.Errorf("%s:%d: %s", p, f.Line, f.Says())
 			}
 		}

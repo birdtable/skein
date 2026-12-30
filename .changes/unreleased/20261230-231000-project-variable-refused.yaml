@@ -1,0 +1,3 @@
+body: |-
+    - **`SKEIN_PROJECT` is refused, and no session carries it.** It has been `SKEIN_FLEET` since 0.6. Set `SKEIN_FLEET=acme` where a script or a hook of yours sets or reads `SKEIN_PROJECT`. A session started by 0.5 or earlier carries only the old name: stop it and start it again before you update, or its hooks don't know whose it is. An agent that names another fleet with `SKEIN_FLEET` still counts as its own fleet's agent.
+time: 2026-12-30T23:10:00Z

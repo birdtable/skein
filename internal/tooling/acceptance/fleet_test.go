@@ -234,7 +234,7 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	t.Parallel()
 	env := heavyTestMachine(t)
-	env["SKEIN_PROJECT"], env["SKEIN_AGENT"] = "acme", "builder-3"
+	env["SKEIN_FLEET"], env["SKEIN_AGENT"] = "acme", "builder-3"
 	first := clitest.Start(t, t.TempDir(), env, "job", "heavy-test", "--", "sh", "-c", "echo $$ > "+filepath.Join(env["XDG_STATE_HOME"], "pid")+"; exec sleep 30")
 	pidFile := filepath.Join(env["XDG_STATE_HOME"], "pid")
 	for i := 0; i < 200 && !fileHas(pidFile); i++ {

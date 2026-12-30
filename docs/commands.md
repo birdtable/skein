@@ -178,8 +178,8 @@ skein agent --fleet acme
 SKEIN_FLEET=acme skein agent pause builder-2
 ```
 
-Every session skein starts carries `SKEIN_FLEET`, and its old name `SKEIN_PROJECT` for one release. A
-person's `SKEIN_PROJECT` is refused, naming the new one.
+Every session skein starts carries `SKEIN_FLEET`. An agent that names another fleet with it still counts as its own
+fleet's agent. The name the variable had before 0.6 is refused where `SKEIN_FLEET` is not set.
 
 The Engine keeps the list of fleets. While it can't be read, a command that `--fleet`
 names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a fleet for, unless the

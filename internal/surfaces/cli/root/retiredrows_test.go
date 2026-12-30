@@ -1,7 +1,6 @@
 package root
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -80,23 +79,23 @@ func TestAnUnknownCommandIsNamedBeforeItsFlag(t *testing.T) { //nolint:parallelt
 	}
 }
 
-// A person's SKEIN_PROJECT is refused with the table's line, and one in an
-// agent's session is read: skein put it there.
+// SKEIN_PROJECT with no SKEIN_FLEET is refused with the table's line, a
+// person's and an agent's alike, and beside a SKEIN_FLEET it is nothing.
 //
-// What it costs when this fails: a person's old setting picks a fleet in
-// silence, or every agent of 0.5 is refused at its next command.
-func TestAPersonsOldVariableIsRefused(t *testing.T) {
+// What it costs when this fails: a person's old setting is read past, and the
+// command acts on the folder's fleet and not on the one they named.
+func TestTheOldVariableIsRefused(t *testing.T) {
 	t.Setenv("SKEIN_PROJECT", "acme")
-	t.Setenv("SKEIN_FLEET", "")
-	t.Setenv("SKEIN_AGENT", "")
 	want, _ := retired.Find(retired.Env, "SKEIN_PROJECT")
-	if out, _, code := runStreams(t, []string{"agent"}); code != 2 || !strings.Contains(out, want.Line()) {
-		t.Errorf("a person's: exit %d\n%s", code, out)
-	}
-	if err := os.Setenv("SKEIN_AGENT", "hub"); err != nil { //nolint:usetesting // set again: t.Setenv above puts it back
-		t.Fatal(err)
-	}
-	if out, _, _ := runStreams(t, []string{"agent"}); strings.Contains(out, want.Line()) {
-		t.Errorf("an agent's is refused:\n%s", out)
+	for _, c := range []struct {
+		agent, fleet string
+		refused      bool
+	}{{"", "", true}, {"hub", "", true}, {"hub", "acme", false}, {"", "acme", false}} {
+		t.Setenv("SKEIN_FLEET", c.fleet)
+		t.Setenv("SKEIN_AGENT", c.agent)
+		out, _, code := runStreams(t, []string{"agent"})
+		if got := code == 2 && strings.Contains(out, want.Line()); got != c.refused {
+			t.Errorf("agent %q, SKEIN_FLEET %q: refused %v, want %v: exit %d\n%s", c.agent, c.fleet, got, c.refused, code, out)
+		}
 	}
 }

@@ -109,7 +109,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 
 	// the hook, as Claude runs it for builder-2's session
 	t.Setenv("XDG_STATE_HOME", filepath.Dir(state))
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	t.Setenv("CLAUDE_PID", "")
 	hook := func(event, payload string) (int, string) {

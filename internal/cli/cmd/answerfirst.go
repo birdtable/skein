@@ -272,14 +272,11 @@ func pickedLine(d paths.Dirs, ask RosterAsk, file, project string) string {
 		by = "--file"
 	case ask.Project != "":
 		by = "--fleet"
-	case os.Getenv("SKEIN_FILE") != "": //nolint:forbidigo // as fleetVars reads it
+	case os.Getenv("SKEIN_FILE") != "": //nolint:forbidigo // as fleetVar reads it
 		by = "SKEIN_FILE"
 	default:
-		for _, v := range fleetVars() {
-			if v.value == project && file != ask.File {
-				by = v.name
-				break
-			}
+		if fleetVar() == project && file != ask.File {
+			by = fleetVarName
 		}
 	}
 	if by == "" {

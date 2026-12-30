@@ -297,7 +297,7 @@ func TestTheHookNeverStopsASession(t *testing.T) {
 // Claude's SessionStart records what binds the agent, which the Engine keeps
 // as it takes the start in (takeIn here): the session id, the transcript,
 // the cwd and $CLAUDE_PID, for a session skein started. One without
-// SKEIN_PROJECT and SKEIN_AGENT is not skein's and is left alone, and a
+// SKEIN_FLEET and SKEIN_AGENT is not skein's and is left alone, and a
 // payload that cannot be read still exits 0 and prints nothing (R9).
 //
 // What it costs when this fails: a /clear's new session id is missed and
@@ -308,7 +308,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	swap(t, &hookNow, func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) })
 	payload := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","transcript_path":"/h/.claude/projects/x/0f1e.jsonl","cwd":"/w/acme/hub","source":"clear"}`
 
-	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_FLEET", "")
 	t.Setenv("SKEIN_AGENT", "")
 	swap[io.Reader](t, &hookIn, strings.NewReader(payload))
 	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || out != "" {
@@ -319,7 +319,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 		t.Fatalf("a session skein did not start was bound: %v", err)
 	}
 
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "hub")
 	t.Setenv("CLAUDE_PID", strconv.Itoa(os.Getpid()))
 	hookIn = strings.NewReader(payload)
@@ -370,7 +370,7 @@ func takeIn(t *testing.T) {
 // gate, or a root session's hook breaks a turn it only records.
 func TestTheHookUnderRoot(t *testing.T) {
 	swap(t, &Root, func() bool { return true })
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	out, code := capture(t, func() int { return Hook("claude", "PreToolUse", "gate") })
 	if code != 0 || !strings.Contains(out, `"permissionDecision":"deny"`) || !strings.Contains(out, "never runs as root (R6)") {

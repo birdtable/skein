@@ -37,7 +37,7 @@ func (r restarts) Await(context.Context, time.Time) error {
 }
 
 // A send made while the Engine restarts waits for it before it looks for its
-// fleet, which the Engine's registry names: by SKEIN_PROJECT, as an agent's
+// fleet, which the Engine's registry names: by SKEIN_FLEET, as an agent's
 // session has it, and by --project. Where the Engine stays away the send is
 // refused as not ready, safe to try again, and never runs.
 //

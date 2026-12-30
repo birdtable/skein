@@ -410,7 +410,7 @@ func TestABriefSaysAPhaseCloneCannotFetch(t *testing.T) {
 func TestSessionStartBindsTheAccountAndAClearKeepsIt(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Env = EnvFrom(func(k string) string {
-		return map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_HOME": "work", "SKEIN_ACCOUNT": "work", "SKEIN_ACCOUNT_BY": "command"}[k]
+		return map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_HOME": "work", "SKEIN_ACCOUNT": "work", "SKEIN_ACCOUNT_BY": "command"}[k]
 	})
 	x.run("SessionStart", "", `{"session_id":"s1","cwd":"/w","source":"startup"}`)
 	x.run("SessionStart", "", `{"session_id":"s2","cwd":"/w","source":"clear"}`)
