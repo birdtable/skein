@@ -56,11 +56,15 @@ const approveKeys = `[accounts] approve_moves = true in machine.toml, or account
 func relink(w World, a Agent, o Observed, act Action, now time.Time) Action {
 	ran := cmp.Or(o.RanOn, o.Account)
 	linked := cmp.Or(o.Relinked, ran)
-	if act.Do != Leave || !a.Effective.RemoteControl || !o.HeldIdle() || linked == "" || w.Pick == nil || w.NoRelink || a.Relinking || a.Stopped != "" {
+	if act.Do != Leave || !a.Effective.RemoteControl || !o.HeldIdle() || w.Pick == nil || w.NoRelink || a.Relinking || a.Stopped != "" {
 		return act
 	}
 	at, err := w.Pick(a.Pin())
-	if err != nil || at.Label == "" {
+	if unread := accountUnread(linked, at, err); unread != "" {
+		// Said only where the record was read and holds no link (R5).
+		if o.Version != "" && o.RemoteLink == "" {
+			act.Reason += "; not on Remote Control, and not linked again: " + unread
+		}
 		return act
 	}
 	moved := fmt.Sprintf("its home's account moved from %s to %s, which drops Remote Control", linked, at.Label)
@@ -82,6 +86,20 @@ func relink(w World, a Agent, o Observed, act Action, now time.Time) Action {
 		why = noLink(at.Label, o.UnlinkWhy)
 	}
 	return named(w, a, o, act, unnamed{at: at, why: why, now: now})
+}
+
+// accountUnread is which side of a switch was not read, "" for neither:
+// linked is the account its run was linked on, at and err the pick's now.
+func accountUnread(linked string, at spec.Account, err error) string {
+	switch {
+	case linked == "":
+		return "the account its run is on is unread"
+	case err != nil:
+		return "the account a start would use now is unread: " + err.Error()
+	case at.Label == "":
+		return "the account a start would use now is unread"
+	}
+	return ""
 }
 
 // shortName and noLink are what plan and status say of an agent a move to

@@ -94,6 +94,36 @@ func TestARunWhoseAccountMovedIsRelinked(t *testing.T) {
 	}
 }
 
+// An idle agent whose record holds no link and whose account is unread on
+// either side is left with a line that says so; one with a link, or whose
+// record was not read, gets none (R5).
+//
+// What it costs when this fails: seats stay off Remote Control after a switch
+// with nothing saying so, until a person finds them by hand.
+func TestAnUnlinkedAgentWithAnAccountUnreadIsSaid(t *testing.T) {
+	t.Parallel()
+	a := agent("hub", "lead", "", "", 0, 0)
+	a.Effective.RemoteControl = true
+	for _, c := range []struct {
+		name, ran, link, version, now string
+		err                           error
+		want                          string
+	}{
+		{"the run's unread", "", "", bareVersion, "second", nil, "the account its run is on is unread"},
+		{"the pick failed", "first", "", bareVersion, "", errors.New("cswap's list is unread"), "now is unread: cswap's list is unread"},
+		{"no label now", "first", "", bareVersion, "", nil, "a start would use now is unread"},
+		{"it holds a link", "", "session_x", bareVersion, "second", nil, ""},
+		{"its record unread", "", "", "", "second", nil, ""},
+	} {
+		o := Observed{Held: true, State: statecontract.Idle, Account: c.ran, RemoteLink: c.link, Version: c.version}
+		act, _, _ := classify(World{Project: "acme", Pick: onAccount(c.now, c.err)}, a, o, time.Now())
+		said := strings.Contains(act.Reason, "not linked again")
+		if act.Do != Leave || said != (c.want != "") || !strings.Contains(act.Reason, c.want) {
+			t.Errorf("%s: %s (%s), want a leave saying %q", c.name, act.Do, act.Reason, c.want)
+		}
+	}
+}
+
 // An agent pinned to an account other than its home's keeps its link when
 // the home's account moves, and is left: the account it starts on is read
 // through its pin.
