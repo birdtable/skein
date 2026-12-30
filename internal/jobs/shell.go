@@ -13,10 +13,12 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // shellLine is what the interactive shell runs: the caller's PATH set
@@ -27,13 +29,16 @@ const shellLine = `PATH=$1; shift; "$@"`
 
 // Shell is the shell a run goes through: shell, $SHELL's value, checked,
 // and an error saying why it can't be where it is unset, not a full path,
-// or not a shell whose -c runs "$@", as each of gate.Shells does.
+// a Windows program (--shell is not offered there), or not a shell whose -c
+// runs "$@", as each of gate.Shells does.
 func Shell(shell string) (string, error) {
 	switch {
 	case shell == "":
 		return "", fmt.Errorf("SHELL is not set, so there is no shell to run the command through; run it without --shell, or set SHELL")
 	case !filepath.IsAbs(shell):
 		return "", fmt.Errorf("SHELL is %q, not a full path, so it is not run", shell)
+	case strings.EqualFold(filepath.Ext(shell), retired.ProgramEnd):
+		return "", fmt.Errorf("SHELL is %s, and --shell, or shell = true on a job, is not offered on Windows; put the command in a script, and give skein job that", shell)
 	case !slices.Contains(gate.Shells(), filepath.Base(shell)):
 		return "", fmt.Errorf("SHELL is %s, and skein runs a command only through a shell like sh (%v), whose -c runs \"$@\"", shell, gate.Shells())
 	}
