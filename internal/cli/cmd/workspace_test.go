@@ -156,7 +156,7 @@ func TestUpMakesEachAgentsWorktreeOnceAndRefusesAFolderItDoesNotOwn(t *testing.T
 	_ = os.WriteFile(filepath.Join(theirs, "notes.txt"), []byte("mine\n"), 0o600)
 	o.incl = []string{".env"}
 	_ = os.WriteFile(filepath.Join(o.main, ".env"), []byte("A=1\n"), 0o600)
-	roots := []string{filepath.Dir(p.file), os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA")}
+	roots := []string{filepath.Dir(p.file), p.at.State, p.at.Data, p.at.Config}
 	before := files(t, roots...)
 
 	dryRun(t, true)
@@ -224,7 +224,7 @@ func TestUpClonesAMissingRepoOnceThenAddsEachWorktree(t *testing.T) {
 	o := p.origin(t)
 	_ = os.MkdirAll(filepath.Join(filepath.Dir(p.file), "agents"), 0o700)
 	_ = os.WriteFile(filepath.Join(filepath.Dir(p.file), "agents", "builder-1.toml"), []byte("add_dirs = [\"repos/me/docs\"]\n"), 0o600)
-	roots := []string{filepath.Dir(p.file), os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA")}
+	roots := []string{filepath.Dir(p.file), p.at.State, p.at.Data, p.at.Config}
 	before := files(t, roots...)
 
 	dryRun(t, true)

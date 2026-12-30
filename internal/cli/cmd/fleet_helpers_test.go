@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-testkit"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
@@ -33,6 +34,7 @@ import (
 // a fake launcher.
 type project struct {
 	file, home, claude string
+	at                 appdirs.Folders // the folders skein's own are in
 	fake               *fakelauncher.Launcher
 }
 
@@ -77,10 +79,7 @@ func newProject(t testing.TB, roster string) *project {
 	if err := os.WriteFile(p.file, []byte(roster), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// LOCALAPPDATA is where skein's folders are in no XDG layout (Windows)
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "LOCALAPPDATA"} {
-		t.Setenv(k, t.TempDir())
-	}
+	p.at = isolate.Folders(t)
 	t.Setenv("CLAUDE_CONFIG_DIR", p.claude)
 	trustHome(t, p.claude, dir, p.home)
 	t.Setenv("SKEIN_AGENT", "")

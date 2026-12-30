@@ -44,8 +44,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/tidy" }
 // hours, only a line in status says so, and the day's roster changes never
 // reach the fleets that read the clone.
 func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	d := envDirs(t)

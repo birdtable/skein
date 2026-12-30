@@ -161,8 +161,7 @@ func TestTheHookNeverStartsTheEngine(t *testing.T) {
 	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
 	door := &fakeDoor{}
 	engineHere(t, door, unit)
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	for _, agent := range []string{"", "hub"} {
 		t.Setenv("SKEIN_FLEET", "acme")
 		t.Setenv("SKEIN_AGENT", agent)

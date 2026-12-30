@@ -75,7 +75,7 @@ func TestATimerReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest 
 			if err := ensurePlugin(d); err != nil {
 				t.Fatal(err)
 			}
-			aged(t, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA"))
+			aged(t, filepath.Dir(p.file), p.at.Config)
 			fl, code := openFleet(d, p.file)
 			if fl == nil {
 				t.Fatal(code)
@@ -193,7 +193,7 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 			if err := ensurePlugin(envDirs(t)); err != nil {
 				t.Fatal(err)
 			}
-			aged(t, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA"))
+			aged(t, filepath.Dir(p.file), p.at.Config)
 			fl, code := openFleet(envDirs(t), p.file)
 			if fl == nil {
 				t.Fatal(code)

@@ -30,10 +30,9 @@ import (
 // What it costs when this fails: a person on a new Claude finds out from an
 // agent that reads as unknown, not from doctor.
 func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
-	def, cfg := t.TempDir(), t.TempDir()
+	def := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", def)
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	settings := filepath.Join(def, "settings.json")
 	if err := os.WriteFile(settings, []byte(`{"autoContinueAtUsageLimit": false, "cleanupPeriodDays": 14}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -395,7 +394,7 @@ func TestDoctorNamesAnAgentWhoseHomeHasNotAcceptedBypassMode(t *testing.T) {
 func TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses(t *testing.T) {
 	p := newProject(t, bypassRoster())
 	p.worktree(t, "hub")
-	swap(t, &untrustedIn, func(context.Context, spec.Git, []claude.Home, string, string) string { return "/srv/acme" })
+	swap(t, &untrustedIn, func(context.Context, spec.Git, []claude.Home, string, string) string { return "/box/acme" })
 	global := filepath.Join(p.claude, ".claude.json")
 	if err := os.WriteFile(global, []byte("null"), 0o600); err != nil {
 		t.Fatal(err)
@@ -403,7 +402,7 @@ func TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses(t *testing.T) {
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.312")
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	says(t, "dry up", out, "has not trusted /srv/acme", "this start is refused, since", "holds null", "has not accepted bypassPermissions")
+	says(t, "dry up", out, "has not trusted /box/acme", "this start is refused, since", "holds null", "has not accepted bypassPermissions")
 	if strings.Contains(out, "trusts it first") || strings.Contains(out, "records it first") {
 		t.Errorf("the plan promised a write over a null file:\n%s", out)
 	}
