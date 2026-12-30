@@ -118,8 +118,8 @@ that no backup is set.
 
 **Folders others can write.** A session takes its umask from the tmux server or the shell that hosts it, and
 0002, common on Debian, would leave each file an agent makes writable by its group. So an agent's command starts through
-`umask g-w,o-w`, which only takes rights away: a stricter umask stays. A clone or a worktree skein makes itself
-still takes the umask skein runs under. `skein doctor` names each worktree, main clone and state folder its
+`umask g-w,o-w`, which only takes rights away: a stricter umask stays. skein's own programs take those rights away as
+they start, so a clone, a worktree or a folder skein makes itself is narrowed too. `skein doctor` names each worktree, main clone and state folder its
 group or others can write, with one `chmod` line that mends them all. On macOS and Windows it reads each folder's
 access list too, and names who a list lets write, with no command, since `chmod` leaves a list as it is.
 

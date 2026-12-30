@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/skein/cmd/internal/wire"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/kernel/redact"
@@ -23,6 +24,7 @@ func wired() {
 }
 
 func main() {
+	proc.NarrowUmask() // first: it covers every file and folder skein, and what it starts, makes
 	wired()
 	// The secrets' shapes every caller takes out, built once:
 	// go-run's redact/shape rules and skein's own beside them, the kernel's
