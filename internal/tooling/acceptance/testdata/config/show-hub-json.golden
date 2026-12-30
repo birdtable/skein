@@ -82,6 +82,20 @@ exit 0
         "line": 13
       }
     ],
+    "context_warn": [
+      {
+        "level": "default",
+        "file": "skein's default",
+        "line": 0
+      }
+    ],
+    "context_window": [
+      {
+        "level": "default",
+        "file": "skein's default",
+        "line": 0
+      }
+    ],
     "effort": [
       {
         "level": "kind",

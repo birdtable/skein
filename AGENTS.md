@@ -457,7 +457,7 @@ funny. The CLI can't.
     internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
-    internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
+    internal/database/store/  the Store port on DuckDB (cgo), with the extensions' download and
                            autoload off; the only importer of database/sql;
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes

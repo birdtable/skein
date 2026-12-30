@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"

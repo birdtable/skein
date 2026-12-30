@@ -23,7 +23,7 @@ var ErrNewer = migrate.ErrNewer
 
 // stepsBuilt is empty in every build skein ships. A test that plays a newer
 // skein links one of its programs with
-// -X github.com/birdtable/skein/internal/engine/store.stepsBuilt=<n>, and its
+// -X github.com/birdtable/skein/internal/database/store.stepsBuilt=<n>, and its
 // databases step to version n, each step past the record's making nothing:
 // what a newer skein's database is to this one, a version past its last.
 var stepsBuilt string //nolint:gochecknoglobals // set only at link time, by a test's build

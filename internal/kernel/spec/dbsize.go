@@ -44,7 +44,7 @@ func (s DatabaseSize) Check() error {
 // database and day, so a measure taken again the same day keeps the last;
 // DatabaseSizes is the machine's rows from since's day on, by database, the
 // oldest day first.
-type DatabaseSizes interface { //nolint:iface // a port: engine/store fills it and the Engine's measure calls it, outside spec
+type DatabaseSizes interface { //nolint:iface // a port: database/store fills it and the Engine's measure calls it, outside spec
 	PutDatabaseSize(ctx context.Context, s DatabaseSize) error
 	DatabaseSizeReader
 }

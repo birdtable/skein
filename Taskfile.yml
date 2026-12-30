@@ -415,13 +415,16 @@ tasks:
     vars: *tools
     cmds:
       - '{{.G}} start {{.ID}}'
-      # The member's output goes on to the screen and into <id>.log, which the summary reads its first failing line from.
-      - 'set -o pipefail; rc=0; ( {{.CMD}} ) 2>&1 | tee {{.OUT}}/{{.ID}}.log || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
+      # The member's output goes on to the screen and into <id>.log, which the summary reads its first failing line from;
+      # on Windows gate log also reads how busy the CPUs are until it ends, into <id>.busy.
+      - 'set -o pipefail; rc=0; ( {{.CMD}} ) 2>&1 | {{.G}} log {{.ID}} || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
       - >-
         rc=0; {{.HATCH}} budget --budgets {{default .BUDGETS .JUDGE}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} started {{.ID}})
         --window 1 --limit {{.LOAD}} --loaded-when either {{if .BUSY}}--busy-share {{.BUSY}}{{end}} --noun {{.ID}}
         --excused {{shellQuote .EXCUSED}}
         > {{.OUT}}/{{.ID}}.budget 2>&1 || rc=$?; echo "exit $rc" >> {{.OUT}}/{{.ID}}.budget
+      # hatch samples the CPUs after the command; a scan or a format on a PC that was full while it ran is forgiven too.
+      - '{{if .BUSY}}{{.G}} busy {{.ID}} {{.BUSY}}{{end}}'
       - cmd: '{{if .JSON}}{{.G}} slow {{.ID}} && {{.GOTESTSUM}} tool slowest --jsonfile {{.OUT}}/{{.ID}}.json --threshold 1s{{end}}'
         ignore_error: true
       # The last line: a red member says so and names task run as its judge.
@@ -1468,7 +1471,7 @@ tasks:
       # go test exits 0 when -run matches nothing and when the test skips, so the log is held to the
       # test's own PASS line.
       - >-
-        log=$(mktemp) && go test ./internal/engine/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log" &&
+        log=$(mktemp) && go test ./internal/database/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log" &&
         grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun ' "$log" ||
         { echo "ci-store-long-run: the log shows no PASS of TestTheWriterHoldsOverALongRun"; exit 1; }
   ci-secrets-history:

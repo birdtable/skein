@@ -47,14 +47,17 @@ func TestTheTreeLeavesTheCountLineOnTheScreen(t *testing.T) { //nolint:parallelt
 		return strings.Count(out, "\n"), out
 	}
 	whole, out := at(0)
+	// printed beside a later reading that differs from it: on a hosted runner the
+	// first run of a process has had a row the later ones lack
+	first := out
 	if !strings.HasPrefix(out, "acme ") || !strings.Contains(out, "picked by --file") {
 		t.Fatalf("no count line over the tree, so the test proves nothing:\n%s", out)
 	}
 	if rows, out := at(whole + typed); rows != whole || strings.Contains(out, "agent --team") {
-		t.Errorf("%d rows in a terminal that holds %d, want no team folded:\n%s", rows, whole, out)
+		t.Errorf("%d rows in a terminal that holds %d, want no team folded:\n%s\nthe first reading, %d rows:\n%s", rows, whole, out, whole, first)
 	}
 	if rows, out := at(whole + typed - 1); rows >= whole || !strings.Contains(out, "agent --team shop") {
-		t.Errorf("%d rows in a terminal that holds %d, want shop folded:\n%s", rows, whole-1, out)
+		t.Errorf("%d rows in a terminal that holds %d, want shop folded:\n%s\nthe first reading, %d rows:\n%s", rows, whole-1, out, whole, first)
 	}
 }
 

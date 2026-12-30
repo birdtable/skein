@@ -130,11 +130,11 @@ func TestTheBuildIsStaticAndPlainBuilds(t *testing.T) {
 
 	planted := isolate.TempDir(t)
 	for file, src := range map[string]string{
-		"cmd/skein/main.go":           "package main\nimport _ \"example.com/acme/internal/kernel/clock\"\nfunc main() {}\n",
-		"internal/kernel/clock/c.go":  "package clock\n// #include <stdlib.h>\nimport \"C\"\n",
-		"internal/kernel/clock/go.go": "package clock\nimport \"fmt\"\nvar _ = fmt.Sprint\n",
-		"internal/engine/store/db.go": "package store\nimport \"C\"\n",
-		"cmd/skein-engine/main.go":    "package main\nimport _ \"example.com/acme/internal/engine/store\"\nfunc main() {}\n",
+		"cmd/skein/main.go":             "package main\nimport _ \"example.com/acme/internal/kernel/clock\"\nfunc main() {}\n",
+		"internal/kernel/clock/c.go":    "package clock\n// #include <stdlib.h>\nimport \"C\"\n",
+		"internal/kernel/clock/go.go":   "package clock\nimport \"fmt\"\nvar _ = fmt.Sprint\n",
+		"internal/database/store/db.go": "package store\nimport \"C\"\n",
+		"cmd/skein-engine/main.go":      "package main\nimport _ \"example.com/acme/internal/database/store\"\nfunc main() {}\n",
 	} {
 		p := filepath.Join(planted, filepath.FromSlash(file))
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {

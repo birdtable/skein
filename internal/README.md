@@ -54,7 +54,7 @@ If you're looking for something, start here.
                  account once, as a value (kernel/spec.Account), and imports no machine.toml
     facts/registry/  the projects on this machine (rows of the machine's database); which one a
                  command means is app/projectscope's
-    engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
+    database/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone, and
                  the only importer of database/sql. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
@@ -252,7 +252,7 @@ same session.
                  user's one engine lock (lock.go, go-files' lock), open the
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
-                 database open (Databases, which the program hands in from engine/store) and
+                 database open (Databases, which the program hands in from database/store) and
                  a loop of its own in this process (worker/'s Run), kept in the machine's database's
                  engine_fleets, which a new process owns again before it listens
     view/read/   fills every shape from the readers above, over tooling/readtest's
