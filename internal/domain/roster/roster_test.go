@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
 )
@@ -38,7 +38,7 @@ func TestTheDesignsExamplesParse(t *testing.T) {
 	if got := f.Agents[2].Parent(); got != "shop-lead" {
 		t.Errorf("builder-2 reports to %q", got)
 	}
-	if got := f.Agents[0].Parent(); got != formation.Operator {
+	if got := f.Agents[0].Parent(); got != roster.Operator {
 		t.Errorf("hub, with no reports_to, reports to %q", got)
 	}
 	if f.Agents[0].Summary == "" || f.Agents[1].Summary != "" {
@@ -127,7 +127,7 @@ func TestABrokenFormationIsRefusedWithWhatIsWrong(t *testing.T) {
 		{"kind with a ttl", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nttl = \"20m\"\n", "ttl was removed in v0.4.0"},
 		{"kind named like an agent", base + builder + "\n[[kind]]\nname = \"builder\"\nmax = 1\n", "kind builder has the name of another kind or agent"},
 		{"summary of two lines", base + builder + "summary = \"one\\ntwo\"\n", "summary is one line"},
-		{"summary too long", base + builder + "summary = \"" + strings.Repeat("a", formation.MaxSummary+1) + "\"\n", "is 201 characters"},
+		{"summary too long", base + builder + "summary = \"" + strings.Repeat("a", roster.MaxSummary+1) + "\"\n", "is 201 characters"},
 		{"summary padded", base + builder + "summary = \" ships \"\n", "summary starts or ends with a space"},
 		{"summary with a bell", base + builder + "summary = \"ring\\u0007\"\n", "summary holds a control character"},
 		{"kind summary", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nsummary = \"a\\nb\"\n", "kind scout: summary is one line"},
@@ -196,14 +196,14 @@ func TestEveryProblemIsReportedAtOnce(t *testing.T) {
 
 // What init writes is a formation skein reads back without a complaint.
 func TestTheStarterIsAValidFormation(t *testing.T) {
-	f, err := rostertree.ParseRoster("skein.toml", formation.Starter("tidy", "0.1", "me/tidy"))
+	f, err := rostertree.ParseRoster("skein.toml", roster.Starter("tidy", "0.1", "me/tidy"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.Cap != 1 || len(f.Agents) != 1 || f.Agents[0].Name != "builder-1" || f.Launcher != "tmux" {
 		t.Errorf("%+v", f)
 	}
-	if kids := f.Children(formation.Operator); len(kids) != 1 {
+	if kids := f.Children(roster.Operator); len(kids) != 1 {
 		t.Errorf("the builder should report to the operator: %v", kids)
 	}
 }
@@ -215,16 +215,16 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 	t.Parallel()
 	const home = "/home/someone"
 	d := paths.Dirs{Home: home, Data: home + "/.local/share/skein"}
-	f := &formation.Formation{Project: "acme"}
+	f := &roster.Formation{Project: "acme"}
 	for _, c := range []struct {
 		home string
-		a    formation.Agent
+		a    roster.Agent
 		want string
 	}{
-		{"", formation.Agent{Name: "hub"}, home + "/.local/share/skein/acme/agents/hub"},
-		{"~/skein/acme", formation.Agent{Name: "hub"}, home + "/skein/acme/agents/hub"},
-		{"/srv/acme/", formation.Agent{Name: "builder-2"}, "/srv/acme/agents/builder-2"},
-		{"~/skein/acme", formation.Agent{Name: "old", Dir: "~/old/place"}, home + "/old/place"},
+		{"", roster.Agent{Name: "hub"}, home + "/.local/share/skein/acme/agents/hub"},
+		{"~/skein/acme", roster.Agent{Name: "hub"}, home + "/skein/acme/agents/hub"},
+		{"/srv/acme/", roster.Agent{Name: "builder-2"}, "/srv/acme/agents/builder-2"},
+		{"~/skein/acme", roster.Agent{Name: "old", Dir: "~/old/place"}, home + "/old/place"},
 	} {
 		f.Home = c.home
 		if got, err := f.AgentDir(d, c.a); err != nil || got != filepath.FromSlash(c.want) {
@@ -300,7 +300,7 @@ func TestAMissingRosterSaysWhatIsMissing(t *testing.T) {
 	if !errors.As(err, &nr) || !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "nope.toml does not exist") {
 		t.Errorf("%v", err)
 	}
-	if _, err := rostertree.LoadRoster(paths.Dirs{}, formation.FileName); err == nil || !strings.HasPrefix(err.Error(), "no skein.toml in ") {
+	if _, err := rostertree.LoadRoster(paths.Dirs{}, roster.FileName); err == nil || !strings.HasPrefix(err.Error(), "no skein.toml in ") {
 		t.Errorf("%v", err)
 	}
 }
@@ -338,7 +338,7 @@ func TestTrustFoldersDefaultsToOn(t *testing.T) {
 	for _, c := range []struct {
 		line string
 		want bool
-	}{{"", formation.DefaultTrustFolders}, {"trust_folders = false\n", false}, {"trust_folders = true\n", true}} {
+	}{{"", roster.DefaultTrustFolders}, {"trust_folders = false\n", false}, {"trust_folders = true\n", true}} {
 		f, err := rostertree.ParseRoster("skein.toml", []byte(base+c.line+builder))
 		if err != nil {
 			t.Fatalf("%q: %v", c.line, err)
@@ -347,7 +347,7 @@ func TestTrustFoldersDefaultsToOn(t *testing.T) {
 			t.Errorf("%q: trusts %v, want %v", c.line, f.Trusts(), c.want)
 		}
 	}
-	if !formation.DefaultTrustFolders {
+	if !roster.DefaultTrustFolders {
 		t.Error("skein's default is to trust the folders it hands the runtime")
 	}
 	if _, err := rostertree.ParseRoster("skein.toml", []byte(base+"trust_folders = \"yes\"\n"+builder)); err == nil || !strings.Contains(err.Error(), "trust_folders") {
@@ -419,9 +419,9 @@ func TestStandDownUnreadAfterDefaultsToTenMinutes(t *testing.T) {
 // What it costs when this fails: "would add helper to skein.toml" while the
 // plan writes other.toml, and a person opens the wrong file to check it.
 func TestARosterIsNamedByItsFile(t *testing.T) {
-	for path, want := range map[string]string{"": formation.FileName, "skein.toml": formation.FileName, "other.toml": "other.toml",
-		"../fleet/other.toml": "other.toml", "/srv/acme/skein.toml": formation.FileName} {
-		if got := formation.Named(path); got != want {
+	for path, want := range map[string]string{"": roster.FileName, "skein.toml": roster.FileName, "other.toml": "other.toml",
+		"../fleet/other.toml": "other.toml", "/srv/acme/skein.toml": roster.FileName} {
+		if got := roster.Named(path); got != want {
 			t.Errorf("Named(%q) = %q, want %q", path, got, want)
 		}
 	}

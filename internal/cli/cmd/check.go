@@ -16,7 +16,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/renamed"
 	"github.com/birdtable/skein/internal/app/usage"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -40,7 +40,7 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 	t = t.Once()
 	f := t.Formation
 	con.Log("%s  %s, %s, %s, depth %d", con.Good("ok"), plural(len(f.Agents), "agent", "agents"),
-		plural(len(f.Teams), "team", "teams"), plural(len(t.Declared()), "kind", "kinds"), f.Depth(formation.Operator))
+		plural(len(f.Teams), "team", "teams"), plural(len(t.Declared()), "kind", "kinds"), f.Depth(domainroster.Operator))
 	for _, p := range f.RunLogs() {
 		con.Log("run logs  %s:%s  %s", p.Repo, p.Folder(), readBy(p))
 	}
@@ -105,7 +105,7 @@ func checkRenamed(d paths.Dirs, roster string) int {
 
 // readBy is who reads a place's run logs: [runs] for the project, and
 // the teams that name it.
-func readBy(p formation.RunLog) string {
+func readBy(p domainroster.RunLog) string {
 	var who []string
 	if p.Project {
 		who = append(who, "[runs]")

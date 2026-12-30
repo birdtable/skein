@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -42,7 +41,7 @@ func Init(ctx context.Context, o InitOptions) int {
 		case initfleet.FailRead:
 			return ui.Die("could not read %s: %v", ui.Name(fail.Path), fail.Cause)
 		case initfleet.FailTeam:
-			return ending.As(ending.Usage, ui.Die("--agents %d: a team here is 1 to %d agents, a lead and the rest under it", fail.Team, formation.MaxTeam))
+			return ending.As(ending.Usage, ui.Die("--agents %d: a team here is 1 to %d agents, a lead and the rest under it", fail.Team, roster.MaxTeam))
 		case initfleet.FailCheck:
 			return ending.As(ending.Usage, ui.Die("init writes no skein.toml that fails its own check: %v", fail.Cause))
 		}
@@ -59,7 +58,7 @@ func Init(ctx context.Context, o InitOptions) int {
 	if err := nameFree(d, t.Formation.Project, rosterPath(t.Formation)); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
 		return ui.End(ui.Refused(err.Error()))
 	}
-	con.Change("write %s  %s", formation.FileName, p.What)
+	con.Change("write %s  %s", roster.FileName, p.What)
 	con.Change("write %s", filepath.FromSlash(p.Runlog))
 	if !con.DryRun() {
 		if err := p.Apply(); err != nil {
@@ -69,7 +68,7 @@ func Init(ctx context.Context, o InitOptions) int {
 	steps, code := readied(ctx, d, t)
 	if code != 0 {
 		if !con.DryRun() {
-			con.Info("%s", con.Attn(formation.FileName+" is written, and this machine is not ready for it: "+names.Expand(names.Tool+" {init}")+" there goes on from here"))
+			con.Info("%s", con.Attn(roster.FileName+" is written, and this machine is not ready for it: "+names.Expand(names.Tool+" {init}")+" there goes on from here"))
 		}
 		return code
 	}
@@ -77,7 +76,7 @@ func Init(ctx context.Context, o InitOptions) int {
 	if con.DryRun() {
 		return dryRan("nothing written")
 	}
-	wrote := "wrote " + formation.FileName + " and " + p.Runlog
+	wrote := "wrote " + roster.FileName + " and " + p.Runlog
 	if len(steps) > 0 {
 		return ui.End(ui.NeedsYou(wrote+"; "+plural(len(steps), "step is", "steps are")+" yours", steps[0]))
 	}
@@ -119,7 +118,7 @@ func AskInit(a InitAsker, o InitOptions, given func(flag string) bool) ([][2]str
 	if err != nil {
 		return nil, true
 	}
-	if _, err := os.Stat(filepath.Join(dir, formation.FileName)); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(dir, roster.FileName)); !errors.Is(err, fs.ErrNotExist) {
 		return nil, true
 	}
 	var set [][2]string

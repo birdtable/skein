@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -130,17 +130,17 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 // fleet only the environment or the registry names is not one: init is of
 // the folder it runs in.
 func initAt(c *cobra.Command, a []string) (roster string, there bool, err error) {
-	roster = formation.FileName
+	roster = domainroster.FileName
 	named := c.Flags().Changed("file") || c.Flags().Changed(flagFleet)
 	switch {
 	case len(a) == 1 && named:
 		return "", false, errors.New("give the folder, or --file or --fleet, and not both")
 	case named:
 		roster = rosterFile
-	case len(a) == 1 && filepath.Base(a[0]) == formation.FileName:
+	case len(a) == 1 && filepath.Base(a[0]) == domainroster.FileName:
 		roster = a[0]
 	case len(a) == 1:
-		roster = filepath.Join(a[0], formation.FileName)
+		roster = filepath.Join(a[0], domainroster.FileName)
 	}
 	switch _, err := os.Stat(roster); {
 	case err == nil:

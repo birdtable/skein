@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/roster/read"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -29,7 +28,7 @@ type Redaction struct {
 // roster.DefaultRedact's tools where it is not there, with the project's
 // patterns beside skein's. A table that cannot be read whole, or a pattern
 // that does not compile, is an error, so the output passes as it was given.
-func RedactionOf(f *formation.Formation) (Redaction, error) {
+func RedactionOf(f *roster.Formation) (Redaction, error) {
 	t, finds, err := read.Redact(read.Project, f.Path(), f.Source())
 	if err != nil {
 		return Redaction{}, err

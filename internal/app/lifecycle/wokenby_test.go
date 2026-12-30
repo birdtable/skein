@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 const wokenRoster = `project  = "tidy"
@@ -42,7 +42,7 @@ func TestWokenByRefusal(t *testing.T) {
 		from string
 	}{
 		"a listed agent":              {listed, "lead"},
-		"a person":                    {listed, formation.Operator},
+		"a person":                    {listed, roster.Operator},
 		"an unset list":               {[]byte(strings.Replace(string(listed), `, woken_by = ["lead"]`, "", 1)), "builder"},
 		"a roster that does not read": {[]byte("= ="), "builder"},
 	} {

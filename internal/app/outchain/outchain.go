@@ -9,14 +9,14 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A Fleet is what a note between two of its agents is held to: its roster,
 // the ledger it counts in, and where its warnings go.
 type Fleet struct {
-	Roster *formation.Formation
+	Roster *domainroster.Formation
 	Ledger spec.LedgerAppender
 	Warn   func(format string, a ...any)
 }
@@ -44,7 +44,7 @@ func (fl Fleet) Note(ctx context.Context, from, to string, dry bool) {
 
 // Posted is Fleet.Posted on the ledger the build wired under the state
 // folder state; where none is wired, warn says the note went uncounted.
-func Posted(ctx context.Context, state string, f *formation.Formation, to string, n spec.InboxNote, warn func(format string, a ...any)) {
+func Posted(ctx context.Context, state string, f *domainroster.Formation, to string, n spec.InboxNote, warn func(format string, a ...any)) {
 	l, err := spec.WiredLedger(state)
 	if err != nil {
 		warn("the note is posted and not counted in the ledger: %v", err)

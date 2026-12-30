@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -103,8 +103,8 @@ func chained(line string, cmds []dir.Command) bool {
 func limits(p guard.HookPhase) bool { return p.Configured && !p.RepoAllowed("") }
 
 // strict is whether a landing with no verdict is refused.
-func strict(f *formation.Formation) bool {
-	return f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict
+func strict(f *roster.Formation) bool {
+	return f.Gate != nil && f.Gate.LandRequires == roster.LandVerdict
 }
 
 // unreadLine refuses a line that can't be read. The reader's own reason is left out: it may quote
@@ -131,7 +131,7 @@ func commandInValue(rule, name string) verdict {
 // rule's, each read in the command's folder. A folder that can't be read
 // refuses wherever the answer hangs on which repo it is (R9): where the
 // phase lets every repo through and no landing needs a verdict, it does not.
-func judge(c heldCommand, g guard.GateInput, in spec.Event, f *formation.Formation, allow []string, d Deps) verdict {
+func judge(c heldCommand, g guard.GateInput, in spec.Event, f *roster.Formation, allow []string, d Deps) verdict {
 	g.Rule, g.Words = c.rule, c.words
 	limits, strict := g.Phase.Err == nil && limits(g.Phase), strict(f)
 	switch {

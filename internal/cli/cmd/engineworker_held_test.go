@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 	"github.com/birdtable/skein/internal/plan"
@@ -34,7 +34,7 @@ func TestTheWorkersRoundHandsItsStartsToTheHost(t *testing.T) { //nolint:paralle
 		return nil
 	}
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	c := &crew{Roster: &formation.Formation{Project: "acme"}, Rows: &noRows{}, Now: func() time.Time { return at }}
+	c := &crew{Roster: &roster.Formation{Project: "acme"}, Rows: &noRows{}, Now: func() time.Time { return at }}
 	after := rowsAfter(t.Context(), &c, anchorsWith(t.Context(), nil))
 	p := plan.Plan{Project: "acme", Actions: []plan.Action{{Agent: "hub", Do: plan.Queued, Guard: "memory"}}}
 	after("timer", p, errors.New("not applied"))

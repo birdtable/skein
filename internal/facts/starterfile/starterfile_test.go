@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -28,8 +28,8 @@ func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 		limit  int
 		agents []string
 	}{
-		{"one builder", formation.Starter("acme", "0.1", "me/acme"), 1, []string{"builder-1"}},
-		{"a team of three", formation.TeamStarter("acme", "0.1", "me/acme", 3), 3, []string{"lead", "builder-1", "e2e"}},
+		{"one builder", roster.Starter("acme", "0.1", "me/acme"), 1, []string{"builder-1"}},
+		{"a team of three", roster.TeamStarter("acme", "0.1", "me/acme", 3), 3, []string{"lead", "builder-1", "e2e"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -37,7 +37,7 @@ func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 			if err := MakeDir(dir); err != nil {
 				t.Fatal(err)
 			}
-			path := filepath.Join(dir, formation.FileName)
+			path := filepath.Join(dir, roster.FileName)
 			if err := WriteNew(path, c.body); err != nil {
 				t.Fatal(err)
 			}
@@ -67,12 +67,12 @@ func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 // the roster a person wrote.
 func TestAFileThatIsThereIsNeverWrittenOver(t *testing.T) {
 	t.Parallel()
-	path := filepath.Join(isolate.TempDir(t), formation.FileName)
+	path := filepath.Join(isolate.TempDir(t), roster.FileName)
 	mine := []byte("project = \"mine\"\n")
 	if err := WriteNew(path, mine); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteNew(path, formation.Starter("acme", "0.1", "me/acme")); !errors.Is(err, fs.ErrExist) {
+	if err := WriteNew(path, roster.Starter("acme", "0.1", "me/acme")); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("a second write: %v, want that the file exists", err)
 	}
 	if got, err := os.ReadFile(path); err != nil || !slices.Equal(got, mine) {
@@ -88,7 +88,7 @@ func TestAFileThatIsThereIsNeverWrittenOver(t *testing.T) {
 func TestWhatIsThereIsToldFromWhatCantBeRead(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	file := filepath.Join(dir, formation.FileName)
+	file := filepath.Join(dir, roster.FileName)
 	if there, err := Exists(file); there || err != nil {
 		t.Errorf("before it is written: there %v, %v", there, err)
 	}

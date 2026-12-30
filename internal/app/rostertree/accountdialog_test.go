@@ -33,7 +33,7 @@ func TestAccountDialogsDefaultIsReadFromItsOnePlace(t *testing.T) {
 }
 
 // ask_mode is a kind's or an agent's, the agent's file winning, unset for
-// one no level sets (the state's own then decides, formation.AskModeOf), and
+// one no level sets (the state's own then decides, roster.AskModeOf), and
 // shown by config show.
 //
 // What it costs when this fails: a lead that must wait for a person at

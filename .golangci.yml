@@ -832,13 +832,12 @@ linters:
             - github.com/birdtable/skein/schema
         layer-domain:
           list-mode: lax
-          files: ["**/internal/domain/**", "**/internal/formation/*.go", "**/internal/standdown/*.go", "!$test"]
+          files: ["**/internal/domain/**", "**/internal/standdown/*.go", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L3 domain: it imports the kernel, the record schema and itself; a fact comes in as a value"
           allow:
             - github.com/birdtable/skein/internal/domain
-            - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/internal/standdown$
             - github.com/birdtable/skein/schema
@@ -864,7 +863,6 @@ linters:
             - github.com/birdtable/skein/internal/engine/orchestrator/anchoring$
             - github.com/birdtable/skein/internal/engine/orchestrator/loop$
             - github.com/birdtable/skein/internal/facts
-            - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/jobs$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/internal/plan$
@@ -886,7 +884,6 @@ linters:
             - github.com/birdtable/skein/internal/domain
             - github.com/birdtable/skein/internal/engine/orchestrator/anchoring$
             - github.com/birdtable/skein/internal/engine/orchestrator/loop$
-            - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/hook$
             - github.com/birdtable/skein/internal/jobs$
             - github.com/birdtable/skein/internal/kernel
@@ -1434,7 +1431,7 @@ linters:
       - path: (^|/)internal/tooling/clitest/[^/]+\.go$
         linters: [forbidigo]
         text: "cli\\.(config\\.3|errors\\.3):"
-      # formation's checks and their tests, moved whole into domain/roster: the lint
+      # the roster's checks and their tests, moved whole into domain/roster: the lint
       # held their lines as older than its revision, and a move makes every line new.
       # The findings are the old code's, not the move's; each row goes as its function
       # is split or its test made parallel.

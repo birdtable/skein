@@ -10,8 +10,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
@@ -39,7 +39,7 @@ const rosterFetchAge = 5 * time.Minute
 // which fetches the clone first, at most once in rosterFetchAge; the
 // commands that only read compare with the last fetch. It changes nothing,
 // and blocks nothing: a start and check go on whatever it says (R9).
-func rosterBehind(ctx context.Context, d paths.Dirs, f *formation.Formation, file string, fetch bool) (line, unread string) {
+func rosterBehind(ctx context.Context, d paths.Dirs, f *roster.Formation, file string, fetch bool) (line, unread string) {
 	clone, l, unread := rosterLag(ctx, d, f, file, fetch)
 	if clone == "" || l.Behind == 0 {
 		return "", unread
@@ -52,7 +52,7 @@ func rosterBehind(ctx context.Context, d paths.Dirs, f *formation.Formation, fil
 // where it is, and what skein runs then differs from what was pushed. check
 // and doctor do not say it, since a person runs them on the roster they are
 // writing.
-func rosterStated(ctx context.Context, d paths.Dirs, f *formation.Formation) (line, unread string) {
+func rosterStated(ctx context.Context, d paths.Dirs, f *roster.Formation) (line, unread string) {
 	clone, l, unread := rosterLag(ctx, d, f, f.Path(), false)
 	switch {
 	case clone == "":
@@ -67,7 +67,7 @@ func rosterStated(ctx context.Context, d paths.Dirs, f *formation.Formation) (li
 
 // behindOrRefused is the line for the clone behind at l: the round's own refusal of
 // one it could fast-forward, else behindLine's.
-func behindOrRefused(ctx context.Context, d paths.Dirs, f *formation.Formation, clone string, l gitread.Lag) string {
+func behindOrRefused(ctx context.Context, d paths.Dirs, f *roster.Formation, clone string, l gitread.Lag) string {
 	if f != nil && l.FastForward() {
 		if why := ffRefusal(ctx, d, f, clone); why != "" {
 			return refusedLine(clone, l, why)
@@ -85,7 +85,7 @@ func behindOrRefused(ctx context.Context, d paths.Dirs, f *formation.Formation, 
 // folder of its own. Any other roster further down is a file in a
 // repo that holds more than the roster, such as a project's own or
 // skein's testdata, and is not skein's to read so.
-func rosterLag(ctx context.Context, d paths.Dirs, f *formation.Formation, file string, fetch bool) (clone string, l gitread.Lag, unread string) {
+func rosterLag(ctx context.Context, d paths.Dirs, f *roster.Formation, file string, fetch bool) (clone string, l gitread.Lag, unread string) {
 	dir, err := filepath.Abs(filepath.Dir(file))
 	if err != nil {
 		return "", gitread.Lag{}, err.Error()
@@ -203,7 +203,7 @@ type rosterStep struct {
 // is. A diverged clone, one with something in the way, one ffRefusal
 // refuses, or one whose fast-forward fails, is left as it is and named, as
 // rosterBehind names it.
-func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by string) rosterStep {
+func rosterStepOf(ctx context.Context, d paths.Dirs, f *roster.Formation, by string) rosterStep {
 	clone, l, unread := rosterLag(ctx, d, f, f.Path(), true)
 	if clone == "" || l.Behind == 0 {
 		return rosterStep{Unread: unread}
@@ -264,7 +264,7 @@ func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by 
 // is refused as a fetch refuses its programs (#237; #663's proof ran a
 // filter.<name>.smudge). "" when the round moves it. The round and every
 // reader of the lag ask it, so they say the same.
-func ffRefusal(ctx context.Context, d paths.Dirs, f *formation.Formation, clone string) string {
+func ffRefusal(ctx context.Context, d paths.Dirs, f *roster.Formation, clone string) string {
 	if agentsClone(d, f, clone) {
 		return "it is also the main clone of a repo the roster's agents work in, or holds an agent's folder, which skein does not move"
 	}
@@ -277,7 +277,7 @@ func ffRefusal(ctx context.Context, d paths.Dirs, f *formation.Formation, clone 
 // ownsClone is whether f names clone's repo as where its phase or its run
 // logs are: the roster's own clone, then, wherever in it the roster sits.
 // A clone that can't be resolved is not f's.
-func ownsClone(folders paths.Dirs, f *formation.Formation, clone string) bool {
+func ownsClone(folders paths.Dirs, f *roster.Formation, clone string) bool {
 	repos := make([]string, 0, 2)
 	if f.Phase != nil {
 		repos = append(repos, f.Phase.Repo)
@@ -302,7 +302,7 @@ func ownsClone(folders paths.Dirs, f *formation.Formation, clone string) bool {
 // fast-forward of its checkout never touches: several projects share it,
 // and some of their agents work in its repo. An agent's folder in
 // it still is.
-func agentsClone(folders paths.Dirs, f *formation.Formation, clone string) bool {
+func agentsClone(folders paths.Dirs, f *roster.Formation, clone string) bool {
 	own := ownsClone(folders, f, clone)
 	for _, a := range f.Agents {
 		if d, err := f.CloneDir(folders, a.Repo); !own && a.Repo != "" && err == nil && lifecycle.MaybeSame(d, clone) { // one that can't be told is not moved: an agent's clone is never the roster's to move

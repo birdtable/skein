@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -20,7 +20,7 @@ func handFleet(t *testing.T) (*crew, plan.Plan) {
 	t.Helper()
 	fl := &crew{}
 	fl.Dirs = paths.Dirs{State: isolate.TempDir(t)}
-	fl.Roster = &formation.Formation{Project: "acme"}
+	fl.Roster = &roster.Formation{Project: "acme"}
 	return fl, plan.Plan{Project: "acme", Actions: []plan.Action{{Agent: "hub", Do: plan.Start}}}
 }
 

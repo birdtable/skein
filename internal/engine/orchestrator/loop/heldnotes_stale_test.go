@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -69,7 +69,7 @@ func (m *droppedBy) Dropped(_ context.Context, _, _ string, _ Note, out Out) {
 func TestAHeldNoteDroppedForItsRuleNamesSkein(t *testing.T) {
 	t.Parallel()
 	m := &droppedBy{}
-	c := &Crew{Roster: &formation.Formation{Project: "acme"}, Mail: m, By: formation.Operator,
+	c := &Crew{Roster: &roster.Formation{Project: "acme"}, Mail: m, By: roster.Operator,
 		Say: func(string, ...any) {}, Dry: func() bool { return false }, Now: time.Now}
 	if !c.dropHeld(t.Context(), "builder-2", Note{ID: "send-1", From: "builder-2"}, "held 13h, past held_note_ttl (12h)") {
 		t.Fatal("the note was not dropped")

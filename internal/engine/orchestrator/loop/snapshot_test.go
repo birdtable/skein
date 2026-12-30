@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -81,7 +81,7 @@ func TestAKeptWorldIsTheWorldTheRoundRead(t *testing.T) {
 	r.Err = errors.New("the record is torn")
 	at := time.Unix(1_800_000_000, 0).UTC()
 	c := &Crew{World: plan.World{Observed: map[string]plan.Observed{"builder-2": o}, Fleet: fleet, Boot: at}, Reads: []spec.SessionRead{r}}
-	c.Roster, c.Now, c.Mark = &formation.Formation{Project: "acme"}, func() time.Time { return at }, plan.MarkNow(ledgerOf(3))
+	c.Roster, c.Now, c.Mark = &roster.Formation{Project: "acme"}, func() time.Time { return at }, plan.MarkNow(ledgerOf(3))
 	c.ReadAt = at // as Read leaves it
 	c.Dirs = paths.Dirs{State: isolate.TempDir(t), Cache: isolate.TempDir(t)}
 	c.listed = Listing{Agents: []Seen{{Name: "builder-2", Session: "0f1e2d3c"}}}
@@ -135,7 +135,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 		"fleet unread":   {Fleet: contract.Fleet{Unread: "x"}},
 		"machine unread": {Fleet: contract.Fleet{MachineUnread: "x"}},
 	} {
-		c := &Crew{World: w, Roster: &formation.Formation{}}
+		c := &Crew{World: w, Roster: &roster.Formation{}}
 		if _, ok := c.Snapshot(at, plan.MarkNow(ledgerOf(1))); ok {
 			t.Errorf("a world read with %s was kept", name)
 		}
@@ -143,7 +143,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 			t.Errorf("a world read with %s says nothing was left unread", name)
 		}
 	}
-	part := &Crew{Roster: &formation.Formation{}, listed: Listing{Partial: "the agents' contexts: request body too large"}}
+	part := &Crew{Roster: &roster.Formation{}, listed: Listing{Partial: "the agents' contexts: request body too large"}}
 	if _, ok := part.Snapshot(at, plan.MarkNow(ledgerOf(1))); ok || !strings.Contains(part.NotWhole(plan.MarkNow(ledgerOf(1))), "the agents' contexts") {
 		t.Errorf("a listing read in part: kept %v, said %q; want it not kept and what was unread said", ok, part.NotWhole(plan.MarkNow(ledgerOf(1))))
 	}
@@ -153,13 +153,13 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 	if got := PartOf("", nil); got != "" {
 		t.Errorf("a whole listing says %q was read in part", got)
 	}
-	if why := (&Crew{Roster: &formation.Formation{}}).NotWhole(plan.MarkNow(ledgerOf(1))); why != "" {
+	if why := (&Crew{Roster: &roster.Formation{}}).NotWhole(plan.MarkNow(ledgerOf(1))); why != "" {
 		t.Errorf("a whole read says %q was left unread", why)
 	}
-	if _, ok := (&Crew{Roster: &formation.Formation{}}).Snapshot(at, plan.MarkNow(func(int) ([]spec.LedgerLine, int, int, error) { return nil, 0, 0, errors.New("down") })); ok {
+	if _, ok := (&Crew{Roster: &roster.Formation{}}).Snapshot(at, plan.MarkNow(func(int) ([]spec.LedgerLine, int, int, error) { return nil, 0, 0, errors.New("down") })); ok {
 		t.Error("a world kept by a ledger that was not read was kept")
 	}
-	c := &Crew{Roster: &formation.Formation{Project: "acme"}, Now: func() time.Time { return at }, Mark: plan.MarkNow(ledgerOf(1))}
+	c := &Crew{Roster: &roster.Formation{Project: "acme"}, Now: func() time.Time { return at }, Mark: plan.MarkNow(ledgerOf(1))}
 	c.Dirs = paths.Dirs{State: isolate.TempDir(t), Cache: isolate.TempDir(t)}
 	c.keepWorld()
 	c.listed.Partial = "the hook events" // the next round read them only in part

@@ -20,9 +20,9 @@ import (
 	"github.com/birdtable/skein/internal/app/initfleet"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/guard"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/registry"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -337,7 +337,7 @@ func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
 		return out
 	}
 	f, agents, err := h.fleet(ctx, fleet)
-	var want formation.Agent
+	var want domainroster.Agent
 	if f != nil {
 		want, _ = f.Agent(agent)
 	}
@@ -371,7 +371,7 @@ func planIn(stdout, errs string) (plan.Plan, error) {
 }
 
 // fleet is fleet's roster and its agents as read now.
-func (h appHand) fleet(ctx context.Context, fleet string) (*formation.Formation, []api.Agent, error) {
+func (h appHand) fleet(ctx context.Context, fleet string) (*domainroster.Formation, []api.Agent, error) {
 	rd, err := h.s.reader()
 	if err != nil {
 		return nil, nil, err
@@ -395,7 +395,7 @@ func (h appHand) fleet(ctx context.Context, fleet string) (*formation.Formation,
 // holdOf puts what a says of its start in out: that it starts, or what holds
 // it, the full limit first, then the other of the fleet's cap and this
 // computer's. want is the agent as the roster declares it.
-func holdOf(out *tui.Hold, fleet string, want formation.Agent, a plan.Action) {
+func holdOf(out *tui.Hold, fleet string, want domainroster.Agent, a plan.Action) {
 	switch {
 	case a.Starts():
 		out.Starts, out.Resumes = true, a.Do != plan.Start
@@ -440,7 +440,7 @@ func holdOf(out *tui.Hold, fleet string, want formation.Agent, a plan.Action) {
 // agent, held by the guard named by, the shortest idle first. Left out, as a
 // round's own pauses leave them out, are an agent at the top and a lead with
 // an agent up or queued under it.
-func idleFor(by, agent string, f *formation.Formation, agents []api.Agent) []tui.Idle {
+func idleFor(by, agent string, f *domainroster.Formation, agents []api.Agent) []tui.Idle {
 	want, _ := f.Agent(agent)
 	leads := leadsOver(agents)
 	var out []tui.Idle
@@ -484,7 +484,7 @@ func leadsOver(agents []api.Agent) map[string]bool {
 // named by: any agent's for the cap and the machine, its team's for a share,
 // its kind's for a kind's max. No pause is sure to free enough memory, and
 // none frees another guard.
-func freesRoom(by string, has, want formation.Agent) bool {
+func freesRoom(by string, has, want domainroster.Agent) bool {
 	switch by {
 	case guard.NameCap, guard.NameMachine:
 		return true

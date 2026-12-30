@@ -12,7 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -57,7 +57,7 @@ func SetupBeside(l spec.Launcher, skein string, mark func(workspace.Setup) (undo
 // registry: an agent of f whose worktree's last run of its repo's setup step
 // failed, as failed reads it, is held until a person runs skein warm --apply
 // and it ends 0.
-func SetupGuard(f *formation.Formation, failed func(project, agent, repo string, run []string) (string, error)) (string, contract.Guard) {
+func SetupGuard(f *roster.Formation, failed func(project, agent, repo string, run []string) (string, error)) (string, contract.Guard) {
 	return guard.NameSetup, guard.Setup{Failed: func(project, agent string) (string, error) {
 		a, ok := f.Agent(agent)
 		if !ok || a.Repo == "" {

@@ -22,7 +22,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/governance/contract"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -68,7 +68,7 @@ type Sender func(ctx context.Context, rows []spec.Notice, text string) error
 // message to an agent, a lead among them, is never held so.
 type Round struct {
 	Project    string
-	Notify     *formation.Notify
+	Notify     *roster.Notify
 	Now        time.Time
 	Asks       []Ask
 	Store      spec.Notices
@@ -229,7 +229,7 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 	type to struct{ who, channel string }
 	var tos []to
 	for _, ag := range a.Agents {
-		tos = append(tos, to{ag, formation.ChannelInbox})
+		tos = append(tos, to{ag, roster.ChannelInbox})
 	}
 	if a.Record {
 		tos = append(tos, to{ChannelRecord, ChannelRecord})
@@ -237,7 +237,7 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 	var added []spec.Notice
 	var errs []error
 	text := a.Text
-	if r.Unattended && a.Kind == formation.NoticeAsk {
+	if r.Unattended && a.Kind == roster.NoticeAsk {
 		text += " " + DecideLine(a.Agent, a.Key)
 	}
 	for _, t := range tos {
@@ -264,11 +264,11 @@ func DecideLine(agent, key string) string {
 }
 
 // routes are the routes that carry kind, in the roster's order: its steps.
-func (r Round) routes(kind string) []formation.NotifyRoute {
+func (r Round) routes(kind string) []roster.NotifyRoute {
 	if r.Notify == nil {
 		return nil
 	}
-	var out []formation.NotifyRoute
+	var out []roster.NotifyRoute
 	for _, rt := range r.Notify.Routes {
 		if slices.Contains(rt.Kinds, kind) {
 			out = append(out, rt)
@@ -289,7 +289,7 @@ func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notic
 	routes := r.routes(a.Kind)
 	// the top of a chain has no lead: a step to its lead is passed over,
 	// at once, to the route after it
-	leadless := func(i int) bool { return routes[i].To == formation.ToLead && a.Lead == "" }
+	leadless := func(i int) bool { return routes[i].To == roster.ToLead && a.Lead == "" }
 	step, since, have := latest(a, rows)
 	for step < len(routes) {
 		if step > 0 && !leadless(step-1) && !r.escalated(routes[step-1], since) {
@@ -333,8 +333,8 @@ func latest(a Ask, rows []spec.Notice) (int, time.Time, map[noticeKey]spec.Notic
 }
 
 // escalated is whether rt's escalate has passed since its step was made.
-func (r Round) escalated(rt formation.NotifyRoute, since time.Time) bool {
-	esc, ok := formation.ParseDuration(rt.Escalate)
+func (r Round) escalated(rt roster.NotifyRoute, since time.Time) bool {
+	esc, ok := roster.ParseDuration(rt.Escalate)
 	return ok && !r.Now.Before(since.Add(esc))
 }
 
@@ -355,9 +355,9 @@ func (r Round) putAll(ctx context.Context, rows []spec.Notice) ([]spec.Notice, [
 
 // step is a's rows for routes' step (from 0) through rt that have holds
 // none of, and, where it holds them all, when the latest was made.
-func (r Round) step(a Ask, step int, rt formation.NotifyRoute, have map[noticeKey]spec.Notice) ([]spec.Notice, time.Time, error) {
+func (r Round) step(a Ask, step int, rt roster.NotifyRoute, have map[noticeKey]spec.Notice) ([]spec.Notice, time.Time, error) {
 	to := rt.To
-	if to == formation.ToLead {
+	if to == roster.ToLead {
 		to = a.Lead
 	}
 	if to == "" {
@@ -397,7 +397,7 @@ func (r Round) put(ctx context.Context, n spec.Notice) error {
 func (r Round) due(kind string) time.Time {
 	n := r.Notify
 	at := r.Now
-	if d, ok := formation.ParseDuration(n.Digest); ok && kind == formation.NoticeInfo {
+	if d, ok := roster.ParseDuration(n.Digest); ok && kind == roster.NoticeInfo {
 		at = r.Now.Truncate(d).Add(d)
 	}
 	if end, quiet := quietEnd(n.Quiet, r.Now); quiet && !slices.Contains(n.UrgentKinds(), kind) && end.After(at) {
@@ -409,7 +409,7 @@ func (r Round) due(kind string) time.Time {
 // quietEnd is when the quiet span now is inside ends, and whether now is
 // inside it.
 func quietEnd(span string, now time.Time) (time.Time, bool) {
-	from, to, ok := formation.ParseQuiet(span)
+	from, to, ok := roster.ParseQuiet(span)
 	if !ok {
 		return time.Time{}, false
 	}
@@ -528,7 +528,7 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 	for _, n := range rows {
 		switch {
 		case n.State != spec.NoticeHeld && n.State != spec.NoticeFailed || n.Due.After(r.Now):
-		case n.Kind == formation.NoticeInfo && n.Step > 0:
+		case n.Kind == roster.NoticeInfo && n.Step > 0:
 			g := group{n.To, n.Channel}
 			digests[g] = append(digests[g], n)
 		default:
@@ -549,7 +549,7 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 // message at step 0, always go.
 func (r Round) cut(n spec.Notice) bool {
 	held := n.State == spec.NoticeHeld || n.State == spec.NoticeFailed || n.State == spec.NoticeCut
-	return held && r.Unattended && n.Step > 0 && n.To == formation.ToOperator && !slices.Contains(r.Tell, n.Kind)
+	return held && r.Unattended && n.Step > 0 && n.To == roster.ToOperator && !slices.Contains(r.Tell, n.Kind)
 }
 
 // text is what b's channel carries of b's lines, one per line, as its
@@ -591,7 +591,7 @@ func keyOf(n spec.Notice) noticeKey { return noticeKey{n.Ask, n.Channel, n.To, n
 
 // Check is what is wrong with [notify] that only the notice package reads:
 // each channel's content, a content class.
-func Check(n *formation.Notify) []error {
+func Check(n *roster.Notify) []error {
 	if n == nil {
 		return nil
 	}
@@ -607,9 +607,9 @@ func Check(n *formation.Notify) []error {
 }
 
 // channel is [notify.channel.<name>], and whether the roster sets it.
-func (r Round) channel(name string) (formation.NotifyChannel, bool) {
+func (r Round) channel(name string) (roster.NotifyChannel, bool) {
 	if r.Notify == nil {
-		return formation.NotifyChannel{}, false
+		return roster.NotifyChannel{}, false
 	}
 	c, ok := r.Notify.Channels[name]
 	return c, ok

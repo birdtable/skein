@@ -10,7 +10,7 @@ import (
 )
 
 // NoticeToOperator is a notice row's To for the operator, the one person
-// a route names: formation.ToOperator, which domain/notice's test
+// a route names: roster.ToOperator, which domain/notice's test
 // holds it to.
 const NoticeToOperator = "operator"
 

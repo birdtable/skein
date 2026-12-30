@@ -19,7 +19,6 @@ import (
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -39,7 +38,7 @@ type shrink struct {
 	// collapse is a team left with fewer than two agents: its table goes,
 	// and stay leaves it.
 	collapse bool
-	stay     []formation.Agent
+	stay     []roster.Agent
 }
 
 // Remove takes o.Name out of the roster once it has stood down.
@@ -181,7 +180,7 @@ func settledOrRefuse(name string, s Settle) int {
 }
 
 // removeRefusal is what taking a out does to its team, or why it can't go.
-func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
+func removeRefusal(f *roster.Formation, a roster.Agent) (shrink, string) {
 	var sh shrink
 	if !a.Entry() {
 		return sh, fmt.Sprintf("%s is an [[agent]] block, and remove edits [agents] lines: write it as an [agents] line first", a.Name)
@@ -227,7 +226,7 @@ func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 }
 
 // shrunk is src without a, and with its team gone when it collapses.
-func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([]byte, error) {
+func shrunk(src []byte, f *roster.Formation, a roster.Agent, sh shrink) ([]byte, error) {
 	next, err := edit.RemoveEntry(src, a.Name)
 	if err != nil || !sh.collapse {
 		return next, err
@@ -252,16 +251,16 @@ func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([
 func leftBehind(tree *roster.Tree, t Target) []string {
 	var out []string
 	for _, ext := range []string{".toml", ".md"} {
-		p := filepath.Join(tree.Dir(), formation.AgentsDir, t.Agent.Name+ext)
+		p := filepath.Join(tree.Dir(), roster.AgentsDir, t.Agent.Name+ext)
 		if _, err := os.Stat(p); err == nil {
-			out = append(out, formation.AgentsDir+"/"+t.Agent.Name+ext)
+			out = append(out, roster.AgentsDir+"/"+t.Agent.Name+ext)
 		}
 	}
-	kind := filepath.Join(tree.Dir(), formation.KindsDir, t.Agent.Role+".toml")
-	if _, err := os.Stat(kind); err == nil && len(tree.Formation.Agents) > 0 && !slices.ContainsFunc(tree.Formation.Agents, func(b formation.Agent) bool {
+	kind := filepath.Join(tree.Dir(), roster.KindsDir, t.Agent.Role+".toml")
+	if _, err := os.Stat(kind); err == nil && len(tree.Formation.Agents) > 0 && !slices.ContainsFunc(tree.Formation.Agents, func(b roster.Agent) bool {
 		return b.Name != t.Agent.Name && b.Role == t.Agent.Role
 	}) {
-		out = append(out, formation.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
+		out = append(out, roster.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
 	}
 	return out
 }

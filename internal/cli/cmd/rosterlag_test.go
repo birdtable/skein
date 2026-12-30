@@ -19,8 +19,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/rostertree"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -351,7 +351,7 @@ func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing
 		t.Errorf("a clone in step: %q %q", applied, behind)
 	}
 
-	left := func(name, clone string, f *formation.Formation, want string) {
+	left := func(name, clone string, f *domainroster.Formation, want string) {
 		t.Helper()
 		head := gitAs(t, clone, "rev-parse", "HEAD")
 		applied, behind, _ := rosterCurrent(ctx, envDirs(t), f)
@@ -424,14 +424,14 @@ func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing
 
 // rosterCurrent is the round's step on f's roster clone, as its three
 // lines: rosterStepOf's, taken by skein.
-func rosterCurrent(ctx context.Context, d paths.Dirs, f *formation.Formation) (applied, line, unread string) {
+func rosterCurrent(ctx context.Context, d paths.Dirs, f *domainroster.Formation) (applied, line, unread string) {
 	s := rosterStepOf(ctx, d, f, plan.BySkein)
 	return s.Applied, s.Line, s.Unread
 }
 
 // rosterOf is a formation at roster, which rosterCurrent takes: its project
 // acme and its file roster, with no agents in a repo of its own.
-func rosterOf(t *testing.T, roster string) *formation.Formation {
+func rosterOf(t *testing.T, roster string) *domainroster.Formation {
 	t.Helper()
 	f, err := rostertree.ParseRoster(roster, []byte(soloRoster))
 	if err != nil {

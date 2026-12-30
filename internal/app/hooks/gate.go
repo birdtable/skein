@@ -24,7 +24,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/phase"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -199,7 +198,7 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 // the repo its remote names and the roster's, and, only when the phase holds
 // that repo and the gate names allow_paths, the paths a push carries. It
 // returns why the folder's remote was not read, nil when it was.
-func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow []string, d Deps) (unread error) {
+func readPush(g *guard.GateInput, in spec.Event, f *roster.Formation, allow []string, d Deps) (unread error) {
 	if d.Remote != nil {
 		g.Remote, unread = d.Remote(d.ctx(), in.Cwd) // unread, the roster's repo stands for the session's own folder
 	}
@@ -218,7 +217,7 @@ func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow [
 
 // readPhase is the phase now, fetched when the cache is stale: a guard
 // never takes a stale read.
-func (d Deps) readPhase(f *formation.Formation) phase.Reading {
+func (d Deps) readPhase(f *roster.Formation) phase.Reading {
 	src, err := d.Phase(f)
 	if err != nil {
 		return phase.Reading{Configured: f.Phase != nil, Err: err}
@@ -449,7 +448,7 @@ const landWindow = 3 * 24 * time.Hour
 // nothing on the default branch or its tree has a verdict. Without
 // land_requires a landing with none is held only to be recorded; with it,
 // it is denied.
-func landVerdict(in spec.Event, words []string, f *formation.Formation, allow []string, d Deps) verdict {
+func landVerdict(in spec.Event, words []string, f *roster.Formation, allow []string, d Deps) verdict {
 	if d.Default == nil || d.Recent == nil || d.Runs == nil {
 		return verdict{}
 	}
@@ -460,8 +459,8 @@ func landVerdict(in spec.Event, words []string, f *formation.Formation, allow []
 // default branch, the commits of each push to it, and, once any were read,
 // the run logs' proofs of their trees. It stops at what the rule cannot
 // pass: a push it cannot parse, or a default branch it cannot read.
-func readLand(in spec.Event, words []string, f *formation.Formation, allow []string, d Deps) guard.LandInput {
-	l := guard.LandInput{Strict: f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict}
+func readLand(in spec.Event, words []string, f *roster.Formation, allow []string, d Deps) guard.LandInput {
+	l := guard.LandInput{Strict: f.Gate != nil && f.Gate.LandRequires == roster.LandVerdict}
 	pushes, ok := gate.Pushes(words)
 	if !ok {
 		l.Unparsed = true
@@ -498,7 +497,7 @@ func readLand(in spec.Event, words []string, f *formation.Formation, allow []str
 }
 
 // proven is which of trees the run logs prove, and what could not be read.
-func (d Deps) proven(f *formation.Formation, trees []string) (map[string]bool, []string) {
+func (d Deps) proven(f *roster.Formation, trees []string) (map[string]bool, []string) {
 	if d.Proofs == nil {
 		return nil, []string{"the run logs were not handed in"}
 	}

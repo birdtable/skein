@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/go-files/appdirs"
 
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -156,7 +156,7 @@ func TestACommandInItsCallersEnvironmentIsStillItsFleetsWorkers(t *testing.T) {
 	swap(t, &ReadDirsIn, func(func(string) string) (paths.Dirs, error) { return d, nil })
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return &fakeDoor{} })
 	fleet := func(name string) *crew {
-		return &crew{Dirs: d, Roster: &formation.Formation{Project: name}}
+		return &crew{Dirs: d, Roster: &roster.Formation{Project: name}}
 	}
 	ran := 0
 	swapRun(t, names.VerbPark, func(ctx context.Context, _ string, _ map[string]string) int {

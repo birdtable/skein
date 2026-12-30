@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // A person's command typed in an agent's session carries that agent's
@@ -16,7 +16,7 @@ import (
 func TestAnotherProjectsRefusalSaysWhyAndWhereAPersonRunsIt(t *testing.T) {
 	t.Parallel()
 	fl := &crew{}
-	fl.Roster = &formation.Formation{Project: "acme"}
+	fl.Roster = &roster.Formation{Project: "acme"}
 	got := authority(fl, "shop", "hub", "start", []string{"builder-3"})
 	for _, want := range []string{"hub is shop's agent, not acme's. Here only acme's top agent", "This ran in hub's session (SKEIN_AGENT=hub)", "run it from a terminal outside any agent session."} {
 		if !strings.Contains(got, want) {

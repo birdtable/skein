@@ -9,7 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
@@ -101,7 +100,7 @@ func notCounted(t *testing.T) {
 	w := newMsgWorld(t)
 	for range roster.DefaultMessageCeiling + 1 {
 		person, dry := rateOf(t, w, "nobody"), rateOf(t, w, "nobody")
-		person.From, dry.DryRun = formation.Operator, true
+		person.From, dry.DryRun = roster.Operator, true
 		if v := person.Count(t.Context()); v != (hooks.RateVerdict{}) {
 			t.Fatalf("a person's note: %+v", v)
 		}

@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/nearest"
@@ -61,7 +61,7 @@ func (a AgentStatus) downSince() string {
 }
 
 // noTeam is why team is none of f's, "" where it is one.
-func noTeam(f *formation.Formation, team string) string {
+func noTeam(f *roster.Formation, team string) string {
 	if _, ok := f.Teams[team]; ok {
 		return ""
 	}
@@ -214,7 +214,7 @@ func printedRows(say func()) int {
 // is needed in first, the largest first.
 func printTree(r StatusReport, beside int) {
 	if len(r.Agents) == 0 {
-		con.Log("%s", formation.Operator)
+		con.Log("%s", roster.Operator)
 		return
 	}
 	t := treeOf(r.Agents, nil)

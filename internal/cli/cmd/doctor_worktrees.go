@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/doctor/location"
 	"github.com/birdtable/skein/internal/app/doctor/worktrees"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -57,7 +57,7 @@ func readWorktrees(ctx context.Context, d paths.Dirs, file string, r *DoctorRepo
 
 // sharedFolders are the folders of f no other account should write: each
 // agent's worktree, each main clone and skein's own state folder.
-func sharedFolders(d paths.Dirs, f *formation.Formation) []doctor.Named {
+func sharedFolders(d paths.Dirs, f *roster.Formation) []doctor.Named {
 	var out []doctor.Named
 	for _, a := range worktrees.Agents(f, d) {
 		out = append(out, doctor.Named{Name: a.Name + "'s worktree", Path: a.Worktree})

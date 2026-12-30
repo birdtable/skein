@@ -7,7 +7,6 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -27,7 +26,7 @@ func TestTheFleetsAccountGuardHoldsTheScopedMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &formation.Formation{Project: "acme", Cap: 2}
+	f := &roster.Formation{Project: "acme", Cap: 2}
 	dir := isolate.TempDir(t)
 	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &roster.Tree{Formation: f, Machine: &m}, Roster: f, Now: time.Now}
 	g, ok := fl.guards().Get(guard.NameAccount)

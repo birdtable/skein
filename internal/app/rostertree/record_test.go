@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // [record] is part of each agent's configuration, so a change of it is a
@@ -14,7 +13,7 @@ func TestTheRecordKeysAreInTheConfiguration(t *testing.T) {
 	t.Parallel()
 	e := domainroster.Effective{Schema: domainroster.EffectiveSchema, Project: "acme"}
 	unset := e.Digested()
-	e.Record = &formation.Record{Anchor: &formation.Anchoring{To: "https://tsa.example.com", Every: "1h"}}
+	e.Record = &domainroster.Record{Anchor: &domainroster.Anchoring{To: "https://tsa.example.com", Every: "1h"}}
 	set := e.Digested()
 	e.Record.Anchor.Every = "24h"
 	if set == unset || e.Digested() == set {

@@ -8,7 +8,7 @@ import (
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
@@ -68,9 +68,9 @@ func TestASetupStepRunsBesideTheSessionMarkedUnderWay(t *testing.T) {
 // install, or every start reads a record no step writes.
 func TestTheSetupCheckReadsTheAgentsOwnRepo(t *testing.T) {
 	t.Parallel()
-	f := &formation.Formation{
-		Agents: []formation.Agent{{Name: "builder-2", Repo: "acme/shop"}, {Name: "scout", Repo: "acme/docs"}},
-		Repos:  map[string]formation.RepoSettings{"acme/shop": {Setup: &formation.Setup{Run: []string{"make", "deps"}, Job: "build", When: []string{"create"}}}},
+	f := &roster.Formation{
+		Agents: []roster.Agent{{Name: "builder-2", Repo: "acme/shop"}, {Name: "scout", Repo: "acme/docs"}},
+		Repos:  map[string]roster.RepoSettings{"acme/shop": {Setup: &roster.Setup{Run: []string{"make", "deps"}, Job: "build", When: []string{"create"}}}},
 	}
 	var asked []string
 	name, g := lifecycle.SetupGuard(f, func(project, agent, repo string, run []string) (string, error) {

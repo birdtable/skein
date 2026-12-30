@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/tooling/leftstep"
 )
@@ -44,7 +44,7 @@ func (m *steppedMail) Dropped(ctx context.Context, _, _ string, _ Note, _ Out) {
 func TestADropIsNotPartedFromItsLine(t *testing.T) {
 	t.Parallel()
 	crew := func(m Mail) *Crew {
-		return &Crew{Roster: &formation.Formation{Project: "acme"}, Mail: m, By: formation.Operator,
+		return &Crew{Roster: &roster.Formation{Project: "acme"}, Mail: m, By: roster.Operator,
 			Say: func(string, ...any) {}, Dry: func() bool { return false }, Now: time.Now}
 	}
 	n := Note{ID: "send-1", From: "builder-2"}

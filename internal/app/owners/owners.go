@@ -15,7 +15,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -75,7 +75,7 @@ type Book struct {
 }
 
 type loaded struct {
-	f   *formation.Formation
+	f   *roster.Formation
 	err error
 }
 
@@ -97,14 +97,14 @@ func (b *Book) Of(project, agent string) Owner {
 		return o
 	}
 	o.Lead = a.Parent()
-	if o.Lead != formation.Operator {
+	if o.Lead != roster.Operator {
 		o.Lead = project + "/" + o.Lead
 	}
 	return o
 }
 
 // roster is project's roster, as the registry places it.
-func (b *Book) roster(project string) (*formation.Formation, error) {
+func (b *Book) roster(project string) (*roster.Formation, error) {
 	if project == "" {
 		return nil, errors.New("it names no fleet")
 	}
@@ -153,7 +153,7 @@ func (b *Book) registered() error {
 // declares. It names that agent's lead where it is read, and the lead to
 // ask instead: the caller's own, or the agent's for a person. "" where name
 // is neither, and the refusal is f's own "no agent called".
-func (b *Book) Refusal(f *formation.Formation, name, caller string) string {
+func (b *Book) Refusal(f *roster.Formation, name, caller string) string {
 	var found []Owner
 	if project, agent, ok := strings.Cut(name, "/"); ok && project != f.Project {
 		found = []Owner{b.Of(project, agent)}
@@ -202,7 +202,7 @@ func (b *Book) declaring(mine, name string) []Owner {
 		if project == mine {
 			continue
 		}
-		if f, err := b.roster(project); err == nil && slices.ContainsFunc(f.Agents, func(a formation.Agent) bool { return a.Name == name }) {
+		if f, err := b.roster(project); err == nil && slices.ContainsFunc(f.Agents, func(a roster.Agent) bool { return a.Name == name }) {
 			out = append(out, b.Of(project, name))
 		}
 	}

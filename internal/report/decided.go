@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/notice"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -101,7 +101,7 @@ func openQuestions(rows []spec.Notice, answered []answer) []Item {
 	}
 	first := map[string]spec.Notice{}
 	for _, n := range rows {
-		if (n.State != spec.NoticeCut && n.Channel != notice.ChannelRecord) || n.Kind != formation.NoticeAsk || done[n.Ask] {
+		if (n.State != spec.NoticeCut && n.Channel != notice.ChannelRecord) || n.Kind != roster.NoticeAsk || done[n.Ask] {
 			continue
 		}
 		if was, ok := first[n.Ask]; !ok || n.Created.Before(was.Created) {

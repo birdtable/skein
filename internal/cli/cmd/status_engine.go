@@ -13,8 +13,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -40,7 +40,7 @@ type EngineAgent struct {
 // on the notices to the operator not delivered and on a channel (channel).
 // A fleet not on the list reads nothing and has nothing unread; r says it
 // is not kept, and why.
-func (sr statusRead) markEngine(ctx context.Context, f *formation.Formation, channel func(bool) string, r *StatusReport) []string {
+func (sr statusRead) markEngine(ctx context.Context, f *roster.Formation, channel func(bool) string, r *StatusReport) []string {
 	project := f.Project
 	lines, lerr := nowline.Overdue(sr.dirs.State, project, fleetNow())
 	if r.RunLog = nowline.OverdueSaid(lines); lerr != nil {
@@ -69,7 +69,7 @@ func (sr statusRead) markEngine(ctx context.Context, f *formation.Formation, cha
 // notKept is status's line on a fleet the Engine does not own, "" while
 // none of agents runs or is queued: with nothing up, there is nothing to
 // keep.
-func (sr statusRead) notKept(ctx context.Context, f *formation.Formation, agents []AgentStatus) string {
+func (sr statusRead) notKept(ctx context.Context, f *roster.Formation, agents []AgentStatus) string {
 	if !slices.ContainsFunc(agents, func(a AgentStatus) bool {
 		s := contract.State(a.State)
 		return s.Running() || s == contract.Queued

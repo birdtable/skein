@@ -12,8 +12,8 @@ import (
 	"regexp"
 	"slices"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/agentdir"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -58,7 +58,7 @@ type Registered struct {
 	// whole, and Unreadable that whose its agents are is not known.
 	Status           string
 	Read, Unreadable bool
-	Formation        *formation.Formation
+	Formation        *domainroster.Formation
 	// Err is why the file could not be used, where it was not read whole.
 	Err error
 }
@@ -197,7 +197,7 @@ func home(d paths.Dirs, project, configured string, unread *[]string) string {
 }
 
 // declared is whether f names agent, or an instance of one of its kinds.
-func declared(f *formation.Formation) func(agent string) bool {
+func declared(f *domainroster.Formation) func(agent string) bool {
 	return func(agent string) bool {
 		if f == nil {
 			return false
@@ -206,6 +206,6 @@ func declared(f *formation.Formation) func(agent string) bool {
 			return true
 		}
 		m := instance.FindStringSubmatch(agent)
-		return m != nil && slices.ContainsFunc(f.Kinds, func(k formation.Kind) bool { return k.Name == m[1] })
+		return m != nil && slices.ContainsFunc(f.Kinds, func(k domainroster.Kind) bool { return k.Name == m[1] })
 	}
 }

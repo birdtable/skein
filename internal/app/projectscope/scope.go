@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/registry"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -114,7 +114,7 @@ func WalkUp(dir, home string) string {
 		if stop != "" && d == stop {
 			return ""
 		}
-		p := filepath.Join(d, formation.FileName)
+		p := filepath.Join(d, domainroster.FileName)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p
 		}

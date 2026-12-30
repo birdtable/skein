@@ -11,7 +11,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -63,7 +62,7 @@ func Teams(d paths.Dirs, file string, asJSON bool) int {
 }
 
 // teamRows is f's teams by name, and how many agents are on none.
-func teamRows(f *formation.Formation) (rows []TeamRow, none int) {
+func teamRows(f *roster.Formation) (rows []TeamRow, none int) {
 	on := map[string][]string{}
 	for _, a := range f.Agents {
 		on[a.Team] = append(on[a.Team], a.Name)
@@ -103,7 +102,7 @@ func kindRows(t *roster.Tree) []KindRow {
 		if _, starter := rostertree.Starter(name); !filed && starter {
 			from = names.Tool + "'s starter"
 		}
-		rows = append(rows, KindRow{Kind: name, From: cmp.Or(from, formation.FileName), Agents: named(of[name])})
+		rows = append(rows, KindRow{Kind: name, From: cmp.Or(from, roster.FileName), Agents: named(of[name])})
 	}
 	return rows
 }

@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -73,7 +72,7 @@ func Team(o TeamOptions) int {
 	next = insertEntry(next, entryLine(AddOptions{Name: o.Lead, Kind: leadKind, Team: o.Team}, "", members[0].Repo))
 	for _, m := range members {
 		set := map[string]string{"team": o.Team}
-		if m.Parent() == formation.Operator {
+		if m.Parent() == roster.Operator {
 			set["reports_to"] = o.Lead
 		}
 		if next, err = edit.SetEntry(next, m.Name, set); err != nil {
@@ -124,7 +123,7 @@ func Team(o TeamOptions) int {
 }
 
 // teamRefusal is the agents that become the team, or why there are none.
-func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
+func teamRefusal(t *roster.Tree, o TeamOptions) ([]roster.Agent, string) {
 	f := t.Formation
 	switch {
 	case !agentName.MatchString(o.Team):
@@ -144,7 +143,7 @@ func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
 		}
 		return nil, why
 	}
-	var members []formation.Agent
+	var members []roster.Agent
 	for _, a := range f.Agents {
 		if a.Team != "" {
 			continue
@@ -157,8 +156,8 @@ func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
 	if len(members) == 0 {
 		return nil, "every agent is on a team already, so there is nobody to promote"
 	}
-	if len(members)+1 > formation.MaxTeam {
-		return nil, fmt.Sprintf("%d agents and a lead is a team of %d, and past %d a team wants a second lead", len(members), len(members)+1, formation.MaxTeam)
+	if len(members)+1 > roster.MaxTeam {
+		return nil, fmt.Sprintf("%d agents and a lead is a team of %d, and past %d a team wants a second lead", len(members), len(members)+1, roster.MaxTeam)
 	}
 	return members, ""
 }
@@ -194,13 +193,13 @@ func loadNext(d paths.Dirs, file string, next []byte) (*roster.Tree, int) {
 
 // A move is one agent whose config changes, and what that takes: a restart, or a resume.
 type move struct {
-	agent   formation.Agent
+	agent   roster.Agent
 	applies string
 }
 
 // keeps says, for each member and each agent whose config changes, what it
 // keeps and what its change takes, and returns the agents that restart.
-func keeps(d paths.Dirs, before, after *roster.Tree, members []formation.Agent) []move {
+func keeps(d paths.Dirs, before, after *roster.Tree, members []roster.Agent) []move {
 	var out []move
 	for _, a := range before.Formation.Agents {
 		member := false
@@ -257,7 +256,7 @@ type restarter struct{ dirs paths.Dirs }
 // restart stands down and starts again each running agent of moves, after
 // the roster is written, and says what it could not do, "" for nothing. One
 // that does not run takes its new config at its next start.
-func (r restarter) restart(ctx context.Context, f *formation.Formation, moves []move) string {
+func (r restarter) restart(ctx context.Context, f *roster.Formation, moves []move) string {
 	var refused []string
 	for _, m := range moves {
 		a, _ := f.Agent(m.agent.Name)

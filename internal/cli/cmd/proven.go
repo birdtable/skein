@@ -12,8 +12,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/proofline"
 	"github.com/birdtable/skein/internal/app/runlogs"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -58,7 +58,7 @@ func provenOut() io.Writer {
 }
 
 // proven is Proven on the roster f, its run logs opened by open, a commit's tree by commitTree.
-func proven(f *formation.Formation, tree string, open func(*formation.Formation, formation.Runs) (runlog.Source, error), commitTree func(context.Context, string) (string, error)) int {
+func proven(f *roster.Formation, tree string, open func(*roster.Formation, roster.Runs) (runlog.Source, error), commitTree func(context.Context, string) (string, error)) int {
 	v, ok, refused, errs := runlogs.ProofOf(context.Background(), f, tree, reportNow().Add(-provenWindow), open, commitTree) //nolint:forbidigo // the command's own context, as hosted's above
 	return proofline.Logs(provenOut(), tree, v, ok, refused, errs)
 }

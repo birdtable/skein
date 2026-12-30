@@ -16,7 +16,7 @@ import (
 
 	"github.com/dustin/go-humanize/english"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -148,7 +148,7 @@ func (r *Report) dialogs(in Inputs) {
 
 func (r *Report) notes(in Inputs) {
 	r.Notes = Notes{Held: []HeldNotes{}, Unsent: []UnsentEvents{}}
-	after := cmp.Or(in.NoteHeldAfter, formation.DefaultNoteHeldAfter)
+	after := cmp.Or(in.NoteHeldAfter, roster.DefaultNoteHeldAfter)
 	for _, h := range in.Held {
 		if h.Unread != "" {
 			r.Notes.Unread = append(r.Notes.Unread, h.Agent+"'s held notes: "+h.Unread)

@@ -5,9 +5,9 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -38,7 +38,7 @@ func (sr statusRead) hooks(d paths.Dirs, project string, found map[string][]spec
 }
 
 // report is f's agents as the Host reads them (statusread), as status prints them.
-func (sr statusRead) report(ctx context.Context, f *formation.Formation, reads []spec.SessionRead) StatusReport {
+func (sr statusRead) report(ctx context.Context, f *roster.Formation, reads []spec.SessionRead) StatusReport {
 	cands, unbound := candidates(ctx, sr.dirs, f)
 	in := statusread.Input{Ledger: sr.ledger, Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
 		Held: stopHolds(ctx, sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),

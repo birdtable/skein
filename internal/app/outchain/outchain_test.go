@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -40,7 +40,7 @@ checker = { kind = "builder", repo = "me/acme", reports_to = "other-lead" }
 review = ["builder-2", "checker"]
 `
 
-func load(t *testing.T) *formation.Formation {
+func load(t *testing.T) *domainroster.Formation {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "skein.toml")
 	if err := os.WriteFile(p, []byte(roster), 0o600); err != nil {

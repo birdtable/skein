@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/domain/phase"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // Brief is agent's brief, from its effective config and what the
@@ -60,7 +60,7 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 		in.AddDirs = dirs
 	}
 	in.Lead = in.Chain[0]
-	if in.Lead == formation.Operator {
+	if in.Lead == roster.Operator {
 		in.Lead = "the operator"
 	}
 	for _, k := range f.Children(a.Name) {
@@ -93,7 +93,7 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 // readPhase fills the phase line, what it allows and whether a may ask a
 // person, or has its question recorded under its own ask mode, mode, from
 // d.Phase: none leaves them as they are.
-func readPhase(ctx context.Context, f *formation.Formation, a formation.Agent, mode string, d Deps, in *brief.Input) {
+func readPhase(ctx context.Context, f *roster.Formation, a roster.Agent, mode string, d Deps, in *brief.Input) {
 	if d.Phase == nil {
 		return
 	}
@@ -120,21 +120,21 @@ func readPhase(ctx context.Context, f *formation.Formation, a formation.Agent, m
 // mode, rather than letting it wait or refusing it: in an unattended
 // state, a question its ask list lets a ask, unless a's ask mode is block,
 // or one from an agent with no lead (guard.Ask).
-func recordsAsk(r phase.Reading, a formation.Agent, mode string) bool {
+func recordsAsk(r phase.Reading, a roster.Agent, mode string) bool {
 	if !r.Unattended() {
 		return false
 	}
 	if r.MayAsk(a.Name, a.Role) {
-		return formation.AskModeOf(r.Rules.AskMode, mode) == formation.AskRecord
+		return roster.AskModeOf(r.Rules.AskMode, mode) == roster.AskRecord
 	}
 	return noLead(a)
 }
 
 // noLead is whether a reports to no agent: the top of its chain, whose
 // question has no lead to go to.
-func noLead(a formation.Agent) bool {
+func noLead(a roster.Agent) bool {
 	p := a.Parent()
-	return p == "" || p == formation.Operator
+	return p == "" || p == roster.Operator
 }
 
 // roleCard is the file the roster's card names, under the roster's folder:
@@ -167,12 +167,12 @@ func readInstruction(d Deps, in brief.Instruction) brief.Instruction {
 
 // chain is a's parents up to the operator, guarded against a loop check
 // already refuses.
-func chain(f *formation.Formation, a formation.Agent) []string {
+func chain(f *roster.Formation, a roster.Agent) []string {
 	var out []string
 	for cur := a; len(out) <= len(f.Agents); {
 		p := cur.Parent()
 		out = append(out, p)
-		if p == formation.Operator {
+		if p == roster.Operator {
 			break
 		}
 		next, ok := f.Agent(p)
@@ -193,7 +193,7 @@ type RunLog struct {
 
 // runLog fills the log and NOW lines from the run logs of a's team, read
 // through d.RunLog: none reads nothing.
-func runLog(ctx context.Context, f *formation.Formation, a formation.Agent, d Deps, in *brief.Input) {
+func runLog(ctx context.Context, f *roster.Formation, a roster.Agent, d Deps, in *brief.Input) {
 	r, _, ok := f.RunsFor(a.Team)
 	if !ok || d.RunLog == nil {
 		return
@@ -204,7 +204,7 @@ func runLog(ctx context.Context, f *formation.Formation, a formation.Agent, d De
 
 // fetchFailures are the phase's and the run logs' clones whose last fetch
 // failed, as the brief says them, through d.FetchFailed (none says none).
-func fetchFailures(d Deps, f *formation.Formation) []string {
+func fetchFailures(d Deps, f *roster.Formation) []string {
 	if d.FetchFailed == nil {
 		return nil
 	}

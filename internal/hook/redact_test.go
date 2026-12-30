@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -66,7 +66,7 @@ func TestPostToolUseFailsOpenWhenTheSetCannotBeRead(t *testing.T) { //nolint:par
 	for name, set := range map[string]func(*fixture){ //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 		"roster": func(x *fixture) { x.loadErr = errors.New("skein.toml: line 3") },
 		"set": func(x *fixture) {
-			x.d.Redaction = func(*formation.Formation) (hooks.Redaction, error) {
+			x.d.Redaction = func(*roster.Formation) (hooks.Redaction, error) {
 				return hooks.Redaction{}, errors.New("a pattern does not compile")
 			}
 		},
