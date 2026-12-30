@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,8 +13,8 @@ import (
 )
 
 // A person goes into the agent's own session, at their own terminal: tmux
-// attaches, or in a tmux client switches it, and they are told the keys that
-// bring them back by their own prefix. A session that is gone, and another
+// attaches, or in a tmux client switches it, and they are shown the keys that
+// bring them back by their own prefix, inside the session. A session that is gone, and another
 // launcher's handle, are errors.
 //
 // What it costs when this fails: a person is taken into a session with no way
@@ -21,7 +22,13 @@ import (
 // see nothing.
 func TestAttachTakesAPersonIntoTheSession(t *testing.T) {
 	dir := fakeTmux(t)
-	l := &Launcher{Run: Exec}
+	var shown []string
+	l := &Launcher{Run: func(ctx context.Context, argv []string) ([]byte, error) {
+		if argv[1] == "display-message" {
+			shown = append(shown, argv[len(argv)-1])
+		}
+		return Exec(ctx, argv)
+	}}
 	h := spec.NewHandle("tmux", "builder-2", "acme_builder-2", nil)
 	if err := os.MkdirAll(filepath.Join(dir, "sessions", h.Key), 0o700); err != nil { // held, by no start, which a job that lets nothing leave it refuses
 		t.Fatal(err)
@@ -38,8 +45,19 @@ func TestAttachTakesAPersonIntoTheSession(t *testing.T) {
 			t.Errorf("%s: Back is %q, want %q", c.name, got, c.back)
 		}
 		var out, errOut bytes.Buffer
+		shown = nil
 		err := l.Attach(t.Context(), h, spec.Terminal{In: strings.NewReader("hi"), Out: &out, Err: &errOut})
-		if want := c.verb + " " + h.Key + `, typed "hi"`; err != nil || strings.TrimSpace(out.String()) != want {
+		want := c.verb + " " + h.Key + `, typed "hi"`
+		var switched []string
+		if c.verb == "switch-client" {
+			switched = []string{c.back + " goes back"}
+		} else {
+			want += "\nshown: " + c.back + " goes back"
+		}
+		if !slices.Equal(shown, switched) {
+			t.Errorf("%s: shown after the switch: %q, want %q", c.name, shown, switched)
+		}
+		if err != nil || strings.TrimSpace(out.String()) != want {
 			t.Errorf("%s: %v, %q, want %q\n%s", c.name, err, out.String(), want, errOut.String())
 		}
 	}
@@ -55,6 +73,25 @@ func TestAttachTakesAPersonIntoTheSession(t *testing.T) {
 	other.Launcher = "superset"
 	if err := l.Attach(t.Context(), other, term); err == nil {
 		t.Error("another launcher's handle was attached to")
+	}
+}
+
+// psmux is given the attach alone: whether it takes a second command in the
+// same call is not known.
+//
+// What it costs when this fails: on a Windows PC no one gets into a session.
+func TestAPsmuxAttachIsOneCommand(t *testing.T) {
+	dir := fakeTmux(t)
+	t.Setenv("TMUX", "")
+	h := spec.NewHandle("tmux", "builder-2", "acme_builder-2", nil)
+	if err := os.MkdirAll(filepath.Join(dir, "sessions", h.Key), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	l := &Launcher{Run: func(context.Context, []string) ([]byte, error) { return []byte("tmux v3.4.0\n"), nil }}
+	var out bytes.Buffer
+	err := l.Attach(t.Context(), h, spec.Terminal{In: strings.NewReader(""), Out: &out, Err: &bytes.Buffer{}})
+	if want := "attach-session " + h.Key + `, typed ""`; err != nil || strings.TrimSpace(out.String()) != want {
+		t.Errorf("Attach: %v, %q, want %q", err, out.String(), want)
 	}
 }
 
