@@ -22,15 +22,18 @@ import (
 )
 
 // askedReader is a transcript reader whose ContextOf answers each agent by
-// its folder's length, and keeps what it was asked.
+// its folder's length, and keeps what it was asked, several at once.
 type askedReader struct {
 	spec.TranscriptReader
+	mu    sync.Mutex
 	homes []string
 	at    time.Time
 }
 
 func (r *askedReader) ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.ContextReading {
+	r.mu.Lock()
 	r.homes, r.at = homes, at
+	r.mu.Unlock()
 	if q.Session == "" {
 		return spec.ContextReading{Agent: q.Agent, Unread: "no transcript in its folders"}
 	}
