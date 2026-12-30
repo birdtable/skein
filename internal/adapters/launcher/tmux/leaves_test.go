@@ -3,7 +3,6 @@ package tmux
 import (
 	"context"
 	"errors"
-	"flag"
 	"io"
 	"os"
 	"path/filepath"
@@ -23,8 +22,9 @@ import (
 // came of it, and exits.
 const leavesEnv = "TMUX_TEST_LEAVES"
 
-// outside says this run is the one fromOutside started.
-var outside = flag.Bool("outside", false, "this run sits outside the job the tests were started in")
+// outsideEnv says this run is the one fromOutside started: its script sets it,
+// since a process WMI makes has none of this one's environment.
+const outsideEnv = "TMUX_TEST_OUTSIDE"
 
 // fromOutside runs the calling test again in a process outside every job this one is in, and takes
 // its verdict: a hosted runner's own job lets nothing leave, so no run under it can show a program leaving.
@@ -104,7 +104,7 @@ func startsAway(out string) int {
 func TestADetachedRunAloneLetsAProgramLeaveIt(t *testing.T) { //nolint:paralleltest // serial: HoldJob hands on this process's environment, and forwards its interrupt
 	probe, err := startAway()
 	if errors.Is(err, proc.ErrNoBreakaway) {
-		if !*outside {
+		if os.Getenv(outsideEnv) == "" {
 			fromOutside(t)
 			return
 		}
