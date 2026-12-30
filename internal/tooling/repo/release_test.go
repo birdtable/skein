@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/birdtable/go-testkit"
@@ -180,12 +181,19 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	}
 }
 
+// licencesTurn has the two tests that run the licences member take turns: with a cold build
+// cache, side by side, each compiles go-task and the gate's tools itself, and on a Windows runner
+// the two together pass the package's time limit.
+var licencesTurn sync.Mutex //nolint:gochecknoglobals // one turn a test binary, the two tests'
+
 // A licence off the list stops the release, naming the module: the licences member, with a list
 // that leaves BSD-3-Clause out, is red and names a module the binary links under it.
 //
 // What it costs when this fails: a release ships a module whose licence nobody allowed.
 func TestALicenceOffTheListStopsTheRelease(t *testing.T) {
 	t.Parallel()
+	licencesTurn.Lock()
+	defer licencesTurn.Unlock()
 	// it stops at the first target's check, before THIRD_PARTY_NOTICES is written, so the test
 	// beside it that writes the file is not raced
 	out, code := isolate.Exec(t, filepath.Join("..", "..", ".."), append(hostFreeEnv(), "LICENCES_ALLOWED=MIT,Apache-2.0"), "", "go", "tool", "-modfile=tools/task.mod", "task", "run", "IDS=licences", "OUT="+filepath.ToSlash(t.TempDir()))
@@ -203,6 +211,8 @@ func TestALicenceOffTheListStopsTheRelease(t *testing.T) {
 // What it costs when this fails: an archive ships a module without its licence text.
 func TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds(t *testing.T) {
 	t.Parallel()
+	licencesTurn.Lock()
+	defer licencesTurn.Unlock()
 	root := filepath.Join("..", "..", "..")
 	g, err := os.ReadFile(filepath.Join(root, ".goreleaser.yaml"))
 	if err != nil {
