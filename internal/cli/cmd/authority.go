@@ -128,7 +128,7 @@ func keepToTree(ctx context.Context, fl *crew, verb string) (note string, code i
 		return "", 0
 	}
 	// the parents are read as it is asked: an instance's is known once fl is read
-	fl.tree = askedFor{who: who + " and the agents under it", was: "were", of: func(name string) bool {
+	fl.tree = askedFor{who: who + " and the agents under it", was: wereWord, of: func(name string) bool {
 		return name == who || under(parents(fl), name, who)
 	}}
 	return "only " + fl.tree.who + ": an agent's fleet " + verb + " acts on its own tree", 0

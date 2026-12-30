@@ -224,7 +224,7 @@ stand-down, on the session it had.
 
 func adoptCmd() *cobra.Command {
 	var o cmd.AdoptOptions
-	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Adopt) + " <session-id|name> --as <agent>",
 		Short: "Take over a Claude session started by hand",
 		Long: names.Expand(`Finds the session in claude agents --json, in every config home, by its id,
@@ -502,27 +502,47 @@ const pastLimitHelp = "Start though the account is at its limit reserve (a perso
 
 func startCmd() *cobra.Command {
 	var o cmd.StartOptions
-	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
-		Use:   names.Last(names.Start) + " <name>",
-		Short: "Start an agent; a paused one resumes",
+	c := acts(&cobra.Command{ //nolint:dupl // a command of several names, as another is: its words and flags are its own
+		Use:   names.Last(names.Start) + " [<name>...]",
+		Short: "Start agents; a paused one resumes",
 		Long: names.Expand(`Starts the agent the roster declares under that name, through the fleet's
 launcher, with Remote Control on unless the roster says otherwise. The Engine
 looks after the fleet from then on. In a fleet it did not look after yet, the
 other agents that don't run stay off until skein {up} starts them.
 
+Several names start each one on its own, a lead before the agents under it: one
+that is queued or refused does not hold the others, and the last line counts
+them. --team does so for every agent the roster declares in that team. No agent
+of the line is paused to free a place for another.
+
+--dry-run for one agent says each guard's reading, in the order a start asks
+them, then whether it would start, be queued or be refused.
+
   skein {start} builder
-  skein {start} reviewer
+  skein {start} builder --dry-run
+  skein {start} builder reviewer
+  skein {start} --team core
   skein {start} --fleet acme -- builder`),
-		Args: cobra.ExactArgs(1),
+		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o.File, o.Name = file(c), a[0]
+			o.File = file(c)
+			o.Name, o.Names = oneOrSeveral(a)
 			return exitErr(cmd.Start(o))
 		},
 	})
 	c.Flags().BoolVar(&o.Fresh, "fresh", false, "Start a new session though its conversation could be resumed")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
+	c.Flags().StringVar(&o.Team, "team", "", "Every agent of this team, leads first")
 	return c
+}
+
+// oneOrSeveral is the agents a names: the one, or all of several.
+func oneOrSeveral(a []string) (one string, several []string) {
+	if len(a) == 1 {
+		return a[0], nil
+	}
+	return "", a
 }
 
 func runCmd() *cobra.Command {
@@ -556,7 +576,7 @@ and 30s more ends not ready, exit 4.
 
 func stopCmd() *cobra.Command {
 	var o cmd.StopOptions
-	c := acts(&cobra.Command{
+	c := acts(&cobra.Command{ //nolint:dupl // a command of several names, as another is: its words and flags are its own
 		Use:   names.Last(names.Stop) + " [<name>...]",
 		Short: "Close agents once their work is saved and pushed",
 		Long: names.Expand(`Asks the session to stand down through its runtime, waits until it is settled,
@@ -594,12 +614,7 @@ starts it again. The next {up} clears every mark, and
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File = file(c)
-			o.Name, o.Names = "", nil
-			if len(a) == 1 {
-				o.Name = a[0]
-			} else if len(a) > 1 {
-				o.Names = a
-			}
+			o.Name, o.Names = oneOrSeveral(a)
 			return exitErr(cmd.Stop(o))
 		},
 	})
@@ -611,8 +626,8 @@ starts it again. The next {up} clears every mark, and
 func parkCmd() *cobra.Command {
 	var o cmd.ParkOptions
 	c := acts(&cobra.Command{
-		Use:   names.Last(names.Park) + " <name>",
-		Short: "Close an idle agent, keeping its conversation to resume",
+		Use:   names.Last(names.Park) + " [<name>...]",
+		Short: "Close idle agents, keeping their conversations to resume",
 		Long: names.Expand(`Puts an agent away in seconds, where {stop} takes minutes. An agent idle at
 its prompt is closed through its launcher with no stand-down: no NOW line, no
 commit, no push, so none of the repo's gates run. Its worktree is left exactly
@@ -624,6 +639,10 @@ working, mid tool call, waiting on a person, or whose state could not be read
 is refused, exit 5, and left running. {stop} is still the way to put away an
 agent whose ticket is done.
 
+Several names pause each one on its own, an agent before its lead: one that is
+refused does not hold the others, and the last line counts them. --team does so
+for every running agent of that team. --wait is then each agent's own.
+
 On a loaded machine a pause can take longer than its 20s: --wait bounds the whole
 command, as {stop}'s does, for the fleet's turn, for reading what runs and for the
 Engine's answer. Where the Engine took the pause and has not answered by then, it
@@ -632,14 +651,18 @@ says so, and the fleet's loop goes on and pauses the agent once it is idle at it
   skein {park} builder-2 --dry-run
   skein {park} builder-2
   skein {park} builder-2 --wait 3m
+  skein {park} builder-1 builder-2
+  skein {park} --team core
   skein {park} --fleet acme -- builder-2`),
-		Args: cobra.ExactArgs(1),
+		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o.File, o.Name = file(c), a[0]
+			o.File = file(c)
+			o.Name, o.Names = oneOrSeveral(a)
 			return exitErr(cmd.Park(c.Context(), o))
 		},
 	})
 	c.Flags().DurationVar(&o.Wait, "wait", 0, "How long to wait for the fleet's turn, for what runs to be read and for the Engine's answer (default 20s)")
+	c.Flags().StringVar(&o.Team, "team", "", "Every running agent of this team, leaves first")
 	return c
 }
 

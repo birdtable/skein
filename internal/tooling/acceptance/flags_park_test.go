@@ -21,6 +21,10 @@ var parkFlagRows = []flagRow{
 		code: 1, stdout: []string{"skein assign is not built"}},
 	{name: "park refuses a wait that is no duration", args: []string{"agent", "pause", "builder", "--wait", "soon", "--dry-run"}, flags: []string{"--wait"},
 		code: 2, stderr: []string{"soon"}},
+	{name: "pause takes names or a team", args: []string{"agent", "pause", "builder", "--team", "core", "--dry-run"}, flags: []string{"--team"},
+		code: 2, stderr: []string{"pause takes agents' names or --team, not both"}},
+	{name: "start takes names or a team", args: []string{"agent", "start", "builder", "--team", "core", "--dry-run"}, flags: []string{"--team"},
+		code: 2, stderr: []string{"start takes agents' names or --team, not both"}},
 }
 
 // assign's refusal holds through the binary.

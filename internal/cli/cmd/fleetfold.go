@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -23,19 +24,20 @@ func pastLimitFor(ctx context.Context, asked bool) int {
 	return refuseFlagForAgent(ctx, "--past-limit")
 }
 
-// only is fl's world with every agent but name left as it is: start
-// starts one agent, and the others' turns are theirs. Starting an adopted
-// agent by its name is the one way it starts.
-func only(fl *crew, name string) {
+// only is fl's world with every agent but those named left as it is: start
+// starts the agents it names, and the others' turns are theirs. Starting an
+// adopted agent by its name is the one way it starts.
+func only(fl *crew, named ...string) {
 	for i := range fl.Agents {
-		if fl.Agents[i].Name != name {
+		is := slices.Contains(named, fl.Agents[i].Name)
+		if !is {
 			// left as it is: a note held for another wakes it in the watch's
 			// round, not in this command's
 			fl.Agents[i].OnDemand, fl.Agents[i].Held = true, 0
 		} else {
 			fl.Agents[i].OnDemand = false
 		}
-		fl.Agents[i].Adopted = fl.Agents[i].Adopted && fl.Agents[i].Name != name
+		fl.Agents[i].Adopted = fl.Agents[i].Adopted && !is
 	}
 	fl.World.Agents = fl.Agents
 }
@@ -97,12 +99,12 @@ func (f *fold) count() string {
 // change: a guard's refusal, or a folder skein may not make or use.
 func heldBack(a plan.Action) bool { return a.Do == plan.Refused || a.Do == plan.Blocked }
 
-// stepsFor is the plan of name's actions alone: its start, and the steps
-// ahead of it that make what it needs.
-func stepsFor(p plan.Plan, name string) plan.Plan {
+// stepsFor is the plan of the named agents' actions alone: each one's start,
+// and the steps ahead of it that make what it needs.
+func stepsFor(p plan.Plan, named ...string) plan.Plan {
 	keep := plan.Plan{Schema: p.Schema, Project: p.Project}
 	for _, a := range p.Actions {
-		if a.Agent == name {
+		if slices.Contains(named, a.Agent) {
 			keep.Actions = append(keep.Actions, a)
 		}
 	}

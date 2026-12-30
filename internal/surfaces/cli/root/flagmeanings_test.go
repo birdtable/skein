@@ -88,7 +88,7 @@ func flagMeanings() map[string]flagMeaning {
 		"size":        {"bool", "the start context by part, in tokens", []string{names.Floor}},
 		"start":       {"string", "when an agent starts", []string{names.Add}},
 		"summary":     {"string", "what an agent is responsible for", []string{names.Add}},
-		"team":        {"string", "a team's name", []string{names.Agent, names.Agent + " list", names.Stop, names.Add, names.Adopt}},
+		"team":        {"string", "a team's name", []string{names.Agent, names.Agent + " list", names.Start, names.Stop, names.Park, names.Add, names.Adopt}},
 		"ticket":      {"string", "the ticket a note is about", []string{names.Send}},
 		"tier":        {"string", "a tier of the gate", []string{names.Proven}},
 		"timeout":     {"duration", "give up watching after this long; what is watched goes on", []string{names.Job + " wait", names.CIWait}},

@@ -258,11 +258,30 @@ func (t *fleetTally) end(gone int, again, project string) int {
 // deepest first, the roster's order among equals, so a lead is closed after
 // the agents that report to it.
 func leavesFirst(agents []plan.Agent) []plan.Agent {
+	return byDepth(agents, func(x, y int) int { return y - x })
+}
+
+// leadsFirst is agents in the reporting tree's order from the top, the
+// roster's order among equals.
+func leadsFirst(agents []plan.Agent) []plan.Agent {
+	return byDepth(agents, func(x, y int) int { return x - y })
+}
+
+// byDepth is agents sorted by how deep each stands in the reporting tree.
+func byDepth(agents []plan.Agent, order func(x, y int) int) []plan.Agent {
+	depth := depthIn(agents)
+	out := slices.Clone(agents)
+	slices.SortStableFunc(out, func(x, y plan.Agent) int { return order(depth(x.Name), depth(y.Name)) })
+	return out
+}
+
+// depthIn is how many of agents an agent of them reports to, one above another.
+func depthIn(agents []plan.Agent) func(name string) int {
 	parent := map[string]string{}
 	for _, a := range agents {
 		parent[a.Name] = a.Parent
 	}
-	depth := func(name string) int {
+	return func(name string) int {
 		d := 0
 		for seen := map[string]bool{}; parent[name] != "" && !seen[name]; d++ {
 			seen[name] = true
@@ -270,9 +289,6 @@ func leavesFirst(agents []plan.Agent) []plan.Agent {
 		}
 		return d
 	}
-	out := slices.Clone(agents)
-	slices.SortStableFunc(out, func(x, y plan.Agent) int { return depth(y.Name) - depth(x.Name) })
-	return out
 }
 
 // reportsPending is whether anything that reports to name, at any depth, is
@@ -443,8 +459,8 @@ func heldWhom(holds map[string]plan.Stop, agents []string) string {
 
 // parkedHold is whether a park holds name: start reads it before it
 // releases the hold, so the start it makes is the resume the park promised.
-func parkedHold(fl *crew, name string) bool {
-	holds, err := holdsOf(fl.Dirs, fl.Roster.Project).ReadStopped()
+func parkedHold(ctx context.Context, fl *crew, name string) bool {
+	holds, err := holdsOf(fl.Dirs, fl.Roster.Project).ReadStoppedIn(ctx)
 	return err == nil && holds[name].Reason == plan.Parked
 }
 
