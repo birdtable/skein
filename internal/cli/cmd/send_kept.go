@@ -45,8 +45,8 @@ func leftToLoop(ctx context.Context, fl *crew, name string) (code int, ok bool) 
 	read := statusread.ReadEngine(ctx, true, statusread.AgentStatesOf(EngineReads, fl.Dirs.State, fl.Roster.Project))
 	row := read.Of(name)
 	runs := row != nil && row.State == spec.AgentRunning
-	b, err := fl.reading().Bound(name)
-	if !runs && err == nil && b.Adopted {
+	b, err := fl.reading().at.Bindings.Read(ctx, name)
+	if !runs && err == nil && b.Source == SourceAdopt {
 		return 0, false // a round leaves an imported agent that is down to its person
 	}
 	// a session the Engine's row does not have yet is nudged too
@@ -54,7 +54,7 @@ func leftToLoop(ctx context.Context, fl *crew, name string) (code int, ok bool) 
 		con.Info("could not nudge %s's inbox (%v): the fleet's next round does", name, err)
 	}
 	if runs {
-		return ui.End(fl.whileRuns(ctx, name, b.Session)), true
+		return ui.End(fl.whileRuns(ctx, name, b.SessionID)), true
 	}
 	if read.Unread != "" {
 		return ui.End(ui.Done(fmt.Sprintf("%s; whether %s runs could not be read: %s", waitsIn(name), name, read.Unread))), true
