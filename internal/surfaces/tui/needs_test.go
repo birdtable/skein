@@ -266,3 +266,16 @@ func TestANeedOfNoFleetOpensThisComputer(t *testing.T) {
 		t.Errorf("enter opened screen %d, not This computer", m.Screen())
 	}
 }
+
+// An age is "just now" under a minute and no longer from a minute on.
+//
+// What it costs when this fails: an agent idle for minutes reads as one that
+// stopped working this moment.
+func TestAnAgeIsJustNowOnlyUnderAMinute(t *testing.T) {
+	t.Parallel()
+	for d, want := range map[time.Duration]string{0: "just now", time.Minute - time.Second: "just now", time.Minute: "1 min"} {
+		if got := age(d); got != want {
+			t.Errorf("age(%v) = %q, want %q", d, got, want)
+		}
+	}
+}

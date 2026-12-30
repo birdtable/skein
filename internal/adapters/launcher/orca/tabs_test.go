@@ -131,6 +131,38 @@ func TestAClosedTabIsNotNamed(t *testing.T) { //nolint:paralleltest // serial: i
 	}
 }
 
+// Orca on a Linux server brings a tab back with no shell: list says it exited,
+// and nothing names a process for it. The start closes it and goes on.
+//
+// What it costs when this fails: after a restart of the machine no agent
+// starts until a person closes its tab.
+func TestATabBackWithNoShellIsClosed(t *testing.T) {
+	t.Setenv("SKEIN_FAKE_ORCA_BARE", "exited")
+	l, dir := restarted(t)
+	if _, err := l.Start(t.Context(), "acme", "builder-2", command()); err != nil {
+		t.Fatal(err)
+	}
+	if n, left := calls(t, dir, "terminal close"), l.Left("acme", "builder-2"); n != 1 || len(left) != 0 || len(tabsIn(t, dir)) != 1 {
+		t.Errorf("%d closes, left %q, %d tabs; want 1, none and 1", n, left, len(tabsIn(t, dir)))
+	}
+}
+
+// A tab with no process that Orca does not call exited may still run: the
+// start ends, and the tab is left open.
+//
+// What it costs when this fails: skein closes a live terminal, which is a kill.
+func TestATabWithNoProcessNotSaidExitedIsLeft(t *testing.T) {
+	t.Setenv("SKEIN_FAKE_ORCA_BARE", "unverifiable")
+	l, dir := restarted(t)
+	_, err := l.Start(t.Context(), "acme", "builder-2", command())
+	if err == nil || !strings.Contains(err.Error(), "unread") {
+		t.Errorf("Start: %v, want it refused as unread", err)
+	}
+	if n := calls(t, dir, "terminal close"); n != 0 {
+		t.Errorf("terminal close ran %d times, want 0", n)
+	}
+}
+
 // A tab nobody opened since the restart is not in Orca's list and can't be
 // closed: the start goes on, and the next one closes it once it was opened.
 func TestATabNobodyOpenedIsClosedLater(t *testing.T) { //nolint:paralleltest // serial: it sets the fake's folder in the environment

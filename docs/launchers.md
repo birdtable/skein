@@ -37,8 +37,9 @@ when every row passes or is skipped with a reason.
 What Orca needs before its first start, and where we have seen it run, is in
 [configuration.md](configuration.md#the-orca-launcher).
 
-After a restart Orca brings an agent's old tab back as an empty shell. A start closes it first,
-when Orca lists it and nobody has used it since. Orca lists no tab that nobody has opened since the
+After a restart Orca brings an agent's old tab back: an empty shell, or on a Linux server a tab
+with no shell, listed as exited. A start closes it first, an empty shell only where nobody has used
+it since. Orca lists no tab that nobody has opened since the
 restart, so such a tab stays, an empty shell, until the agent's next start after someone opened it.
 
 Superset (Paradev, by its new name) marks each tab with what its agent does: working, needs you,
