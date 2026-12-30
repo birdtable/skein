@@ -14,6 +14,8 @@
 //	slow <id>                     exit 0 when <id> is red or over its limit
 //	start <id>                    note the second <id>'s command starts
 //	started <id>                  print it, for hatch budget's --since
+//	log <id>                      copy <id>'s output from stdin to stdout and <id>.log, reading how busy the CPUs are beside it
+//	busy <id> <share>             forgive <id>'s overrun where more than <share> of the CPUs were busy while it ran
 //	budget-rise <base> <head> <changes>  a limit that rose without its reason
 //	golden-ticket <changes> <path>...    a command_parity golden that names no ticket
 //	tempdirs <baseline> <path>...        a test file with more bare temp folder calls than its row, or fewer
@@ -61,6 +63,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-proc/load"
+
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -93,7 +97,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|engine-image|engine-table|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|oswords|new-tests|windows-tests ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|log|busy|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|engine-image|engine-table|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|oswords|new-tests|windows-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -152,9 +156,13 @@ func commands() map[string]command {
 			}
 			return code
 		}},
-		"slow":          {n(1), func(c cfg, r []string, _, _ *lines) int { return slow(c.out, r[0]) }},
-		"start":         {n(1), func(c cfg, r []string, _, e *lines) int { return start(c.out, r[0], e) }},
-		"started":       {n(1), func(c cfg, r []string, o, e *lines) int { return started(c.out, r[0], o, e) }},
+		"slow":    {n(1), func(c cfg, r []string, _, _ *lines) int { return slow(c.out, r[0]) }},
+		"start":   {n(1), func(c cfg, r []string, _, e *lines) int { return start(c.out, r[0], e) }},
+		"started": {n(1), func(c cfg, r []string, o, e *lines) int { return started(c.out, r[0], o, e) }},
+		"log": {n(1), func(c cfg, r []string, o, e *lines) int {
+			return logged(context.Background(), c.out, r[0], os.Stdin, load.Busy, o, e) //nolint:forbidigo // the command's own root, as more's
+		}},
+		"busy":          {n(2), func(c cfg, r []string, _, e *lines) int { return forgive(c, r[0], r[1], e) }},
 		"budget-rise":   {n(3), func(_ cfg, r []string, o, e *lines) int { return budgetRise(r[0], r[1], r[2], o, e) }},
 		"golden-ticket": {atLeast(1), func(_ cfg, r []string, o, _ *lines) int { return goldenTicket(r[0], r[1:], o) }},
 		"tempdirs": {atLeast(1), func(_ cfg, r []string, o, e *lines) int {
