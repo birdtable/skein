@@ -65,7 +65,7 @@ func r7Args(t *testing.T) []string {
 	t.Helper()
 	// a copy the run writes: hatch refuses an exceptions file another account owns, as the checkout
 	// is on a hosted Windows runner
-	exceptions := filepath.Join(t.TempDir(), "names-exceptions")
+	exceptions := filepath.Join(isolate.TempDir(t), "names-exceptions")
 	if err := os.WriteFile(exceptions, []byte(readRepoFile(t, "names-exceptions")), 0o600); err != nil {
 		t.Fatal(err)
 	}
