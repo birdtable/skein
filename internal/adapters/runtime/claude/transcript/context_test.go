@@ -200,3 +200,25 @@ func TestATranscriptThatStandsStillIsReadOnce(t *testing.T) {
 	write("120406", "120407", now)
 	want("the same file, its time the same, once more", 120407)
 }
+
+// A session just started has no reply yet, and an earlier one's transcript
+// stands beside its own.
+//
+// What it costs when this fails: a fresh agent is warned, and its lead told,
+// that it is over its limit by the figure of the session before it.
+func TestASessionIsNeverReadByTheOneBeforeIt(t *testing.T) {
+	t.Parallel()
+	dir := "/acme/agents/builder"
+	home := homeWith(t, dir, "parked-s", 358555, 0)
+	own := filepath.Join(Dir(home, dir), "fresh-s.jsonl")
+	if err := os.WriteFile(own, []byte(`{"type":"user"}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := os.Chtimes(own, now, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := ContextOf([]string{home}, spec.ContextAsk{Agent: "builder", Dir: dir, Session: "fresh-s"}, now); got.Context != nil || got.Rise != nil {
+		t.Errorf("a session with no reply reads %+v, want unread", got)
+	}
+}

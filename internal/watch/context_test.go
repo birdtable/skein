@@ -20,7 +20,7 @@ import (
 // What it costs when this fails: a lead holding its lane's calls compacts
 // before it writes its queue down, or every round costs it a turn near
 // its limit.
-func TestAContextPastItsShareIsToldToTheAgentAndItsLeadOnceAClimb(t *testing.T) {
+func TestAContextPastItsShareIsToldToTheAgentOnceAClimb(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	climb := now.Add(-4 * time.Minute)
@@ -30,7 +30,7 @@ func TestAContextPastItsShareIsToldToTheAgentAndItsLeadOnceAClimb(t *testing.T) 
 		return slices.DeleteFunc(fs, func(f Finding) bool { return f.Kind != ContextNear })
 	}
 	fs := near(Assess(a, nil, now, Defaults))
-	if len(fs) != 1 || fs[0].Kind != ContextNear || !slices.Equal(fs[0].told(), []string{"hub", "builder-2"}) || fs[0].Operator ||
+	if len(fs) != 1 || fs[0].Kind != ContextNear || !slices.Equal(fs[0].told(), []string{"builder-2"}) || fs[0].Operator ||
 		!strings.Contains(fs[0].Detail, "past its 80% warning: write the queue state to the run log now") {
 		t.Fatalf("found %+v", fs)
 	}
