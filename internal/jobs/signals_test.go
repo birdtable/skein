@@ -99,7 +99,7 @@ func TestHoldRunsACommandBehindTheBlockOrSaysItIsOpen(t *testing.T) { //nolint:p
 				runs++
 				ran = slices.Clone(argv)
 				if len(ran) > 1 && ran[0] == "step" {
-					if dir := filepath.Dir(ran[1]); dir != os.Getenv("TMPDIR") {
+					if dir := filepath.Dir(ran[1]); dir != tempNow(t) {
 						t.Errorf("the step reports to %s, outside the run's own temp folder", ran[1])
 					}
 					if c.fails != "" {
