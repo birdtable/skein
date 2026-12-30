@@ -34,6 +34,9 @@ frame       hash             -                        yes
 frame       sources          -                        yes
 frame       notes            -                        no
 frame       unread           -                        no
+frame       status           -                        yes
+frame       upSince          -                        yes
+frame       log              -                        yes
 unplaced    addDirs          add_dirs                 yes
 unplaced    accountResume    account_resume           no
 unplaced    accountDialog    account_dialog           no

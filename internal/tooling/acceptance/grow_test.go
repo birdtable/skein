@@ -120,8 +120,8 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 	if r := run("fleet", "check"); r.Code != 0 || !strings.Contains(r.Stdout, "ok  1 agent, 0 teams") {
 		t.Errorf("solo again: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "diff", "builder-1"); r.Code != ending.Code(ending.Failed) {
-		t.Errorf("config diff with no start recorded: exit %d", r.Code)
+	if r := run("agent", "diff", "builder-1"); r.Code != ending.Code(ending.NotReady) {
+		t.Errorf("agent diff with no start recorded: exit %d, want not ready", r.Code)
 	}
 }
 
