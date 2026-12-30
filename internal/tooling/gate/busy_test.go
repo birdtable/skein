@@ -65,7 +65,7 @@ func TestAnOverrunIsJudgedByTheRunAndNotItsEnd(t *testing.T) {
 				return load.BusyReading{}, ctx.Err()
 			}
 			var screen, errs, said bytes.Buffer
-			if code := logged(t.Context(), dir, "secrets-staged", in, read, &lines{w: &screen}, &lines{w: &errs}); code != 0 {
+			if code := logged(t.Context(), filepath.Join(dir, "secrets-staged"), in, read, &lines{w: &screen}, &lines{w: &errs}); code != 0 {
 				t.Fatalf("gate log exited %d: %s", code, errs.String())
 			}
 			if got, _ := readIn(dir, "secrets-staged.log"); got != "no leaks found\n" || screen.String() != got {

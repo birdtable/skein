@@ -60,6 +60,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -160,7 +161,7 @@ func commands() map[string]command {
 		"start":   {n(1), func(c cfg, r []string, _, e *lines) int { return start(c.out, r[0], e) }},
 		"started": {n(1), func(c cfg, r []string, o, e *lines) int { return started(c.out, r[0], o, e) }},
 		"log": {n(1), func(c cfg, r []string, o, e *lines) int {
-			return logged(context.Background(), c.out, r[0], os.Stdin, load.Busy, o, e) //nolint:forbidigo // the command's own root, as more's
+			return logged(context.Background(), filepath.Join(c.out, r[0]), os.Stdin, load.Busy, o, e) //nolint:forbidigo // the command's own root, as more's
 		}},
 		"busy":          {n(2), func(c cfg, r []string, _, e *lines) int { return forgive(c, r[0], r[1], e) }},
 		"budget-rise":   {n(3), func(_ cfg, r []string, o, e *lines) int { return budgetRise(r[0], r[1], r[2], o, e) }},

@@ -22,13 +22,14 @@ const busyWindow = 200 * time.Millisecond
 // busyRead reads how many CPUs were busy over window: go-proc's load.Busy, or a test's.
 type busyRead func(ctx context.Context, window time.Duration) (load.BusyReading, error)
 
-// logged copies member id's output from in to o and to <id>.log, as tee would, and beside it
+// logged copies a member's output from in to o and to <to>.log, to being its id in the results
+// folder, as tee would, and beside it
 // reads how busy the CPUs are until that output ends, which is when the member's command does.
-// The mean goes to <id>.busy as busy/CPUs. hatch budget's own sample is taken after the
+// The mean goes to <to>.busy as busy/CPUs. hatch budget's own sample is taken after the
 // command, and a machine that was full while it ran may have a CPU free by then. A system
-// that keeps a load average has no such read, and gets no <id>.busy: the average remembers.
-func logged(ctx context.Context, out, id string, in io.Reader, read busyRead, o, e *lines) int {
-	f, err := os.Create(filepath.Join(out, id+".log")) //nolint:gosec // a file of the gate's own results folder
+// that keeps a load average has no such read, and gets no <to>.busy: the average remembers.
+func logged(ctx context.Context, to string, in io.Reader, read busyRead, o, e *lines) int {
+	f, err := os.Create(to + ".log") //nolint:gosec // a file of the gate's own results folder
 	if err != nil {
 		e.f("gate log: %v\n", err)
 		return 1
@@ -39,7 +40,7 @@ func logged(ctx context.Context, out, id string, in io.Reader, read busyRead, o,
 	_, err = io.Copy(io.MultiWriter(f, o.w), in)
 	stop()
 	if m := <-mean; m != "" && err == nil {
-		err = writeIn(out, id+".busy", m+"\n")
+		err = writeIn(filepath.Dir(to), filepath.Base(to)+".busy", m+"\n")
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -72,7 +73,7 @@ func meanBusy(ctx context.Context, read busyRead) string {
 // ownWorkSmall is the kinds of member whose own run leaves most CPUs free, so that a full
 // machine while one ran was full of other work. A test, a lint or a build fills the CPUs
 // itself and would excuse its own time: hatch's sample after it judges those alone.
-var ownWorkSmall = []string{"scan", "format", "other"}
+func ownWorkSmall() []string { return []string{"scan", "format", "other"} }
 
 // forgive takes back member id's overrun where more than share of the CPUs were busy while it
 // ran. It changes the time's verdict alone: the command's own exit stays, so a finding is red
@@ -92,7 +93,7 @@ func forgive(c cfg, id, share string, e *lines) int {
 		e.f("gate busy: %v\n", err)
 		return 1
 	}
-	if !slices.ContainsFunc(ms, func(m gatefile.Member) bool { return m.ID == id && slices.Contains(ownWorkSmall, m.Kind) }) {
+	if !slices.ContainsFunc(ms, func(m gatefile.Member) bool { return m.ID == id && slices.Contains(ownWorkSmall(), m.Kind) }) {
 		return 0
 	}
 	b, n, _ := strings.Cut(strings.TrimSpace(text), "/")
