@@ -13,7 +13,8 @@ import (
 // Whatever file it is handed, an edit never panics, an unedited document
 // gives its bytes back, and an edit changes the span it names and no byte
 // outside it: a removal takes the comments and blank lines above what it
-// removes, and nothing else. The names come from the file, so an edit finds
+// removes, and nothing else, but that a comment above a team's header and set
+// apart from it by an empty line is not the team's, and stays. The names come from the file, so an edit finds
 // something to do. The seeds run in every `go test`.
 //
 // What it costs when this fails: team, adopt, remove or rename loses a
@@ -22,6 +23,7 @@ func FuzzEdit(f *testing.F) {
 	for _, src := range []string{
 		editRoster, goldenRoster, strings.ReplaceAll(goldenRoster, "\n", "\r\n"),
 		"cap = [ # why\n 1, # one\n]\nteams.a.share = 1\n[teams.b]\n# in b\n[teams.b.x]\n# in x\ny = 1\n# after b\n[agents]\n# the last\nz = {}",
+		"# apart\n\n# the team's\n[teams.a]\n[agents]\n", "cap = 1\n\n# apart\n\n[teams.a]\n\n# next\n[agents]\n",
 	} {
 		for op := range uint8(7) {
 			f.Add([]byte(src), op, uint8(0))
@@ -79,6 +81,7 @@ type span struct {
 	path              []string
 	after, start, end int
 	inline            bool // the value is an inline table
+	header            bool // a [table] header
 }
 
 // spans are src's expressions, in order.
@@ -90,7 +93,7 @@ func spans(src []byte) []span {
 	after := 0
 	for p.NextExpression() {
 		e := p.Expression()
-		s := span{path: keyNames(e), after: after}
+		s := span{path: keyNames(e), after: after, header: e.Kind == unstable.Table}
 		raw := e.Raw
 		if e.Kind == unstable.KeyValue {
 			s.path = slices.Concat(table, s.path)
@@ -138,26 +141,52 @@ func outside(t *testing.T, src, got []byte, err error, path ...string) {
 }
 
 // removed fails unless got is src without path's lines and the comments and
-// blank lines above each.
+// blank lines above each, keeping what is set apart above a team's header.
 func removed(t *testing.T, src, got []byte, err error, path ...string) {
 	t.Helper()
 	if err != nil {
 		return
 	}
-	var want []byte
-	at := 0
-	for _, s := range spans(src) {
+	var want, apart []byte
+	at, to := 0, 0 // to is where apart goes in want
+	all := spans(src)
+	// Only a team with a header of its own keeps what is set apart, above the
+	// first of its tables, which may be a sub-table's.
+	keeps := path[0] == teamsTable && slices.ContainsFunc(all, func(s span) bool { return s.header && slices.Equal(s.path, path) })
+	for _, s := range all {
 		if s.inline && len(s.path) < len(path) && under(path, s.path) {
 			return // inside an inline table, with no line of its own
 		}
 		if under(s.path, path) {
 			want = append(want, src[at:s.after]...)
 			at = s.end
+			if keeps {
+				apart, to, keeps = setApart(src[s.after:s.start]), len(want), false
+			}
 		}
 	}
-	if want = append(want, src[at:]...); !bytes.Equal(got, want) {
+	want = append(want, src[at:]...)
+	if next, _, _ := bytes.Cut(want[to:], []byte("\n")); len(bytes.TrimSpace(next)) == 0 && len(apart) > 0 {
+		last := bytes.LastIndexByte(apart, '#') // the blank line that follows parts it already
+		apart = apart[:last+bytes.IndexByte(apart[last:], '\n')+1]
+	}
+	if want = slices.Insert(want, to, apart...); !bytes.Equal(got, want) {
 		t.Fatalf("removing %v gave:\n%q\nwant:\n%q\nbefore:\n%q", path, got, want, src)
 	}
+}
+
+// setApart is what of gap, the comments and blank lines above a header, an
+// empty line parts from it: nothing where that holds no comment.
+func setApart(gap []byte) []byte {
+	lines := bytes.SplitAfter(gap, []byte("\n"))
+	n := len(lines) - 1 // the last is the header's own indentation
+	for n > 0 && bytes.HasPrefix(bytes.TrimSpace(lines[n-1]), []byte("#")) {
+		n--
+	}
+	if above := bytes.Join(lines[:n], nil); bytes.ContainsRune(above, '#') {
+		return above
+	}
+	return nil
 }
 
 // comments fails unless each line of src that starts with # is in got as
