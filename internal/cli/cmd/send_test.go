@@ -10,9 +10,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 

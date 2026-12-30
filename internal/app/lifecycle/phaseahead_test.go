@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -59,7 +59,7 @@ func TestPlansFirstPhaseCheckTakesTheReadBegunBeforeIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := &heldSource{body: []byte(`{"phase":"paused","decision":"ruling 12"}`), started: make(chan struct{}), release: make(chan struct{})}
-	source := func(paths.Dirs, *formation.Formation) (phase.Source, error) { return src, nil }
+	source := func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) { return src, nil }
 	dirs := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)}
 	now := func() time.Time { return time.Date(2026, 12, 16, 14, 0, 0, 0, time.UTC) }
 

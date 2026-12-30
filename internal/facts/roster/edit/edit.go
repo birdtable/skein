@@ -25,6 +25,7 @@ import (
 const (
 	agentsTable = "agents"
 	teamsTable  = "teams"
+	leadKey     = "lead" // a team's lead, in its table
 )
 
 // put sets path to v, adding the key where it is not there yet.

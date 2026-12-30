@@ -3,8 +3,8 @@ package doctor
 import (
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // Registry is the project registry as prune reads it.

@@ -59,7 +59,7 @@ func reportsIn(t *testing.T, file string) string {
 //
 // What it costs when this fails: a person reads a share that is not what a
 // start is held to.
-func TestGoldenTeamShow(t *testing.T) {
+func TestGoldenTeamShow(t *testing.T) { //nolint:paralleltest // serial: grow sets the environment and swaps the package's seams
 	roster, d := led(t), envDirs(t)
 	out, code := capture(t, func() int { return ShowTeam(d, roster, "shop", false) })
 	if code != 0 {
@@ -83,8 +83,8 @@ func TestGoldenTeamShow(t *testing.T) {
 //
 // What it costs when this fails: a change of lead leaves the team under the
 // one that was relieved, or two agents each under the other.
-func TestATeamTakesAnotherLead(t *testing.T) {
-	for _, c := range []struct{ name, lead, want string }{
+func TestATeamTakesAnotherLead(t *testing.T) { //nolint:paralleltest // serial: grow sets the environment and swaps the package's seams
+	for _, c := range []struct{ name, lead, want string }{ //nolint:paralleltest // serial, as the test is
 		{"one of its own", "builder-2", "shop:builder-2 hub>operator shop-lead>builder-2 builder-2>hub web>builder-2 helper>hub"},
 		{"one under another of its own", "web", "shop:web hub>operator shop-lead>web builder-2>web web>hub helper>hub"},
 		{"one on no team", "helper", "shop:helper hub>operator shop-lead>helper builder-2>helper web>builder-2 helper>hub"},
@@ -93,12 +93,12 @@ func TestATeamTakesAnotherLead(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			roster := led(t)
 			dryRun(t, true)
-			out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "shop", Lead: c.lead}) })
+			out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "shop", Lead: c.lead}) })
 			if b, err := os.ReadFile(roster); err != nil || code != 0 || string(b) != ledRoster || !strings.Contains(out, "shop-lead → "+c.lead) {
 				t.Fatalf("a dry run wrote, or failed (exit %d, %v):\n%s", code, err, out)
 			}
 			con.SetDryRun(false)
-			if out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "shop", Lead: c.lead}) }); code != 0 {
+			if out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "shop", Lead: c.lead}) }); code != 0 {
 				t.Fatalf("exit %d:\n%s", code, out)
 			}
 			if got := reportsIn(t, roster); got != c.want {
@@ -114,14 +114,14 @@ func TestATeamTakesAnotherLead(t *testing.T) {
 //
 // What it costs when this fails: a change of lead is planned as a loop, and is
 // refused as a bug of skein's.
-func TestATeamsTopStaysAboveItsNewLead(t *testing.T) {
+func TestATeamsTopStaysAboveItsNewLead(t *testing.T) { //nolint:paralleltest // serial: grow sets the environment and swaps the package's seams
 	roster := led(t)
 	src := strings.Replace(ledRoster, `hub       = { kind = "builder", repo = "me/acme" }`, `hub       = { kind = "builder", repo = "me/acme", team = "shop" }`, 1)
 	if err := os.WriteFile(roster, []byte(src), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	dryRun(t, false)
-	if out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "shop", Lead: "builder-2"}) }); code != 0 {
+	if out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "shop", Lead: "builder-2"}) }); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	if got, want := reportsIn(t, roster), "shop:builder-2 hub>operator shop-lead>builder-2 builder-2>hub web>builder-2 helper>hub"; got != want {
@@ -134,12 +134,15 @@ func TestATeamsTopStaysAboveItsNewLead(t *testing.T) {
 //
 // What it costs when this fails: a loop in who reports to whom is written, and
 // every command on the fleet then refuses its roster.
-func TestALeadThatCannotBeIsRefused(t *testing.T) {
+func TestALeadThatCannotBeIsRefused(t *testing.T) { //nolint:paralleltest // serial: grow sets the environment and swaps the package's seams
 	roster, d := led(t), envDirs(t)
 	dryRun(t, false)
-	team := func(o TeamOptions) func() int { o.File, o.Team = roster, "shop"; return func() int { return Team(o) } }
+	team := func(o TeamOptions) func() int {
+		o.File, o.Team = roster, "shop"
+		return func() int { return Team(t.Context(), o) }
+	}
 	update := func(name, lead string) func() int {
-		return func() int { return Update(d, UpdateOptions{File: roster, Name: name, Lead: lead}) }
+		return func() int { return Update(t.Context(), d, UpdateOptions{File: roster, Name: name, Lead: lead}) }
 	}
 	for _, c := range []struct {
 		name string
@@ -174,7 +177,7 @@ func TestALeadThatCannotBeIsRefused(t *testing.T) {
 //
 // What it costs when this fails: an agent's questions and its stand-down go to
 // the lead it was taken from.
-func TestAnAgentReportsToAnother(t *testing.T) {
+func TestAnAgentReportsToAnother(t *testing.T) { //nolint:paralleltest // serial: grow sets the environment and swaps the package's seams
 	roster, d := led(t), envDirs(t)
 	was := `web       = { kind = "builder", repo = "me/acme", team = "shop", reports_to = "builder-2" }`
 	for _, c := range []struct{ lead, line string }{
@@ -186,7 +189,7 @@ func TestAnAgentReportsToAnother(t *testing.T) {
 		}
 		for _, dry := range []bool{true, false} {
 			dryRun(t, dry)
-			out, code := capture(t, func() int { return Update(d, UpdateOptions{File: roster, Name: "web", Lead: c.lead}) })
+			out, code := capture(t, func() int { return Update(t.Context(), d, UpdateOptions{File: roster, Name: "web", Lead: c.lead}) })
 			want := ledRoster
 			if !dry {
 				want = strings.Replace(ledRoster, was, c.line, 1)

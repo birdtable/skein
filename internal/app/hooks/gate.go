@@ -17,14 +17,15 @@ import (
 
 	"github.com/birdtable/go-shell/shell"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/phase"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 // The words a guard's entry is called by, after PreToolUse on its line.
@@ -222,7 +223,7 @@ func (d Deps) readPhase(f *formation.Formation) phase.Reading {
 	if err != nil {
 		return phase.Reading{Configured: f.Phase != nil, Err: err}
 	}
-	return phase.Read(d.ctx(), f, src, phase.Options{Fetch: true, Now: d.now, Dirs: d.Dirs})
+	return observe.Phase(d.ctx(), f, src, observe.PhaseOptions{Fetch: true, Now: d.now, Dirs: d.Dirs})
 }
 
 // guardPhase is r as the guards read it.

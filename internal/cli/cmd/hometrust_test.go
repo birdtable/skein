@@ -55,7 +55,7 @@ maker = { kind = "builder", repo = "me/acme" }
 			return Release(ReleaseOptions{File: p.file, Name: "maker"})
 		}},
 		{"send", "maker", func() int { return Send(SendOptions{File: p.file, Name: "maker", Text: "B-2 is yours"}) }},
-		{"team (the restart of what runs)", "maker", func() int { return Team(TeamOptions{File: p.file, Team: "core", Cap: 4}) }},
+		{"team (the restart of what runs)", "maker", func() int { return Team(t.Context(), TeamOptions{File: p.file, Team: "core", Cap: 4}) }},
 	} {
 		out, _ := capture(t, c.run)
 		says(t, c.name, out, c.agent, "has not trusted /box/acme", `the start trusts it first, setting projects[`, `/box/acme`, `].hasTrustDialogAccepted in the .claude.json of home default (once per clone)`)

@@ -63,8 +63,8 @@ import (
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // name is the program's name, as a person types it.

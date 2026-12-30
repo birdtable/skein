@@ -13,18 +13,17 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/runlogs"
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
-	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // Env is app/hooks's: the session's identity.
@@ -182,10 +181,12 @@ func Machine(d paths.Dirs) Deps {
 		Engine:    engineOf(d),
 		Traces:    tracesOf(d),
 		Redaction: hooks.RedactionOf,
-		Phase:     func(f *formation.Formation) (phase.Source, error) { return phase.SourceOf(d, f) },
-		Runs:      runlogs.SourceWith(d, gitread.DefaultBranch{}),
-		Proofs:    proofsOf,
-		Outgoing:  gitread.Outgoing, Remote: gitread.Remote, Default: gitread.DefaultName, Recent: gitread.Recent, Changed: gitread.Changed,
+		Phase: func(f *formation.Formation) (observe.PhaseSource, error) {
+			return observe.PhaseSourceOf(gitread.DefaultBranch{}, d, f)
+		},
+		Runs:     runlogs.SourceWith(d, gitread.DefaultBranch{}),
+		Proofs:   proofsOf,
+		Outgoing: gitread.Outgoing, Remote: gitread.Remote, Default: gitread.DefaultName, Recent: gitread.Recent, Changed: gitread.Changed,
 		Branch: func(ctx context.Context, dir string) string {
 			ctx, cancel := context.WithTimeout(ctx, gitread.Quick)
 			defer cancel()
@@ -289,7 +290,7 @@ func loadGiven(d paths.Dirs, name, file string) (*Project, error) {
 }
 
 func loadAt(d paths.Dirs, name, file string) (*Project, error) {
-	mf, err := machine.ConfigPath(d)
+	mf, err := d.MachineFile()
 	if err != nil {
 		return nil, err
 	}

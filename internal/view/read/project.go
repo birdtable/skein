@@ -19,7 +19,6 @@ import (
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,7 +27,7 @@ import (
 
 type project struct {
 	w      *world
-	f      *formation.Formation
+	f      *domainroster.Formation
 	agents []*agent
 	byName map[string]*agent
 	// bySession is every bound session id and every record's, to its agent,
@@ -70,7 +69,7 @@ type project struct {
 }
 
 type agent struct {
-	a       formation.Agent
+	a       domainroster.Agent
 	dir     string
 	dirErr  error
 	binding *spec.Binding
@@ -96,7 +95,7 @@ type agent struct {
 // shows, and on a machine that checks every file opened, opening a month of
 // them is most of a request. With git, it reads each agent's worktree too:
 // the home and capacity show none of it, and leave it out.
-func (w *world) gather(f *formation.Formation, since time.Time, git bool) *project {
+func (w *world) gather(f *domainroster.Formation, since time.Time, git bool) *project {
 	p := &project{w: w, f: f, byName: map[string]*agent{}, bySession: map[string]string{}, since: since.Add(-joinWindow)}
 	p.rows = w.r.cfg.LastHooks != nil
 	p.ledger, _, p.ledgerErr = readLedger(w.r.dirs(), f.Project)
@@ -127,6 +126,22 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 	}
 	p.matched = w.r.cfg.Observe.Match(w.records, cands).Living(w.alive)
 	p.hooks, p.hooksErr = w.hooks(f.Project, p.matched.Found)
+	p.bindRecords()
+	end := span(w.ctx, "transcripts")
+	p.readAll()
+	end()
+	if git {
+		end = span(w.ctx, "git")
+		p.readGit()
+		end()
+	}
+	p.msgs = p.join()
+	return p
+}
+
+// bindRecords gives each agent the session records matched to it, and its one
+// record where there is one, and keeps the sessions no agent has as others.
+func (p *project) bindRecords() {
 	for _, ag := range p.agents {
 		ag.records = p.matched.Found[ag.a.Name]
 		for _, rd := range ag.records {
@@ -144,19 +159,9 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 	for _, ag := range p.agents {
 		if len(ag.records) == 1 {
 			ag.rec = &ag.records[0]
-			ag.alive = w.alive(*ag.rec)
+			ag.alive = p.w.alive(*ag.rec)
 		}
 	}
-	end := span(w.ctx, "transcripts")
-	p.readAll()
-	end()
-	if git {
-		end = span(w.ctx, "git")
-		p.readGit()
-		end()
-	}
-	p.msgs = p.join()
-	return p
 }
 
 // gitReaders is how many worktrees one request reads at once: each is a git

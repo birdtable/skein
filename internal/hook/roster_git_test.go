@@ -9,8 +9,8 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 

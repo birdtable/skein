@@ -8,19 +8,18 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // backupSchedule is the standing backup as the machine file under d says it
 // now: none without a file or an every.
 func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 	return func() (spec.BackupSchedule, error) {
-		path, err := machine.ConfigPath(d)
+		path, err := d.MachineFile()
 		if err != nil {
 			return spec.BackupSchedule{}, err
 		}
 		c, err := rostertree.ReadMachine(path)
-		if errors.Is(err, machine.ErrNoConfig) {
+		if errors.Is(err, spec.ErrNoMachineFile) {
 			return spec.BackupSchedule{}, nil
 		}
 		if err != nil {
@@ -47,7 +46,7 @@ func jobHistoryKeep(d paths.Dirs) func() time.Duration {
 func engineTime(d paths.Dirs, of func(roster.Engine) time.Duration) func() time.Duration {
 	return func() time.Duration {
 		var e roster.Engine
-		if path, err := machine.ConfigPath(d); err == nil {
+		if path, err := d.MachineFile(); err == nil {
 			if c, err := rostertree.ReadMachine(path); err == nil {
 				e = c.Engine
 			}
@@ -61,7 +60,7 @@ func engineTime(d paths.Dirs, of func(roster.Engine) time.Duration) func() time.
 // not read, which the Engine's other reads of it say.
 func doorBounds(d paths.Dirs) (limit, every time.Duration) {
 	var e roster.Engine
-	if path, err := machine.ConfigPath(d); err == nil {
+	if path, err := d.MachineFile(); err == nil {
 		if c, err := rostertree.ReadMachine(path); err == nil {
 			e = c.Engine
 		}
@@ -74,12 +73,12 @@ func doorBounds(d paths.Dirs) (limit, every time.Duration) {
 // read keeps the defaults, which the start says.
 func bounded(d paths.Dirs, w spec.Workers, say func(string, ...any)) spec.Workers {
 	var e roster.Engine
-	if path, err := machine.ConfigPath(d); err == nil {
+	if path, err := d.MachineFile(); err == nil {
 		c, err := rostertree.ReadMachine(path)
 		switch {
 		case err == nil:
 			e = c.Engine
-		case !errors.Is(err, machine.ErrNoConfig) && say != nil:
+		case !errors.Is(err, spec.ErrNoMachineFile) && say != nil:
 			say("could not read the machine file for the bound on a loop's ends: %v; the defaults hold", err)
 		}
 	}

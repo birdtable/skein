@@ -27,7 +27,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // StandDown is app/hooks's stand-down request, as a Watcher.
@@ -102,7 +101,7 @@ func JobsAs(d paths.Dirs, skein string) func(command string) ([]byte, bool) {
 }
 
 func machineJobs(d paths.Dirs, exe, command string) ([]byte, bool) {
-	p, err := machine.ConfigPath(d)
+	p, err := d.MachineFile()
 	if err != nil {
 		return nil, false
 	}

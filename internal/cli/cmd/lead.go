@@ -40,11 +40,11 @@ func (e rosterEdit) moves(members []formation.Agent) []move {
 }
 
 // write writes the roster, restarts moves and ends on done.
-func (e rosterEdit) write(moves []move, done string) int {
+func (e rosterEdit) write(ctx context.Context, moves []move, done string) int {
 	if err := edit.Save(e.file, e.next); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(e.file), err)
 	}
-	if why := (restarter{dirs: e.dirs}).restart(context.Background(), e.after.Formation, moves); why != "" {
+	if why := (restarter{dirs: e.dirs}).restart(ctx, e.after.Formation, moves); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused("wrote "+e.before.Formation.Name()+", and "+why)))
 	}
 	return ui.End(ui.Done(done))
@@ -52,7 +52,7 @@ func (e rosterEdit) write(moves []move, done string) int {
 
 // changeTeam gives a team that is there what o names: another lead, another
 // share, the fleet another cap.
-func changeTeam(d paths.Dirs, t *roster.Tree, was formation.Team, o TeamOptions) int {
+func changeTeam(ctx context.Context, d paths.Dirs, t *roster.Tree, was formation.Team, o TeamOptions) int {
 	f := t.Formation
 	table := "[teams." + o.Team + "]"
 	switch {
@@ -102,7 +102,7 @@ func changeTeam(d paths.Dirs, t *roster.Tree, was formation.Team, o TeamOptions)
 	if after.Formation.Cap != f.Cap {
 		con.Change("set cap in %s  %d → %d", f.Name(), f.Cap, after.Formation.Cap)
 	}
-	return applyReports(rosterEdit{dirs: d, file: o.File, before: t, after: after, next: next}, under, o.Team+" is changed in "+f.Name())
+	return applyReports(ctx, rosterEdit{dirs: d, file: o.File, before: t, after: after, next: next}, under, o.Team+" is changed in "+f.Name())
 }
 
 func orNone(name string) string {
@@ -200,7 +200,7 @@ func setReports(src []byte, team string, rs []reporting) ([]byte, error) {
 }
 
 // applyReports says each line e changes of rs, then writes it.
-func applyReports(e rosterEdit, rs []reporting, done string) int {
+func applyReports(ctx context.Context, e rosterEdit, rs []reporting, done string) int {
 	f := e.before.Formation
 	var members []formation.Agent
 	for _, r := range rs {
@@ -216,11 +216,11 @@ func applyReports(e rosterEdit, rs []reporting, done string) int {
 			members = append(members, r.agent)
 		}
 	}
-	moves := e.moves(members)
+	moves := e.moves(members) //nolint:contextcheck // the read of each session bounds its own wait
 	if con.DryRun() {
 		return dryRan("nothing written")
 	}
-	return e.write(moves, done)
+	return e.write(ctx, moves, done)
 }
 
 // UpdateOptions are agent update's argument and flags.
@@ -229,8 +229,8 @@ type UpdateOptions struct{ File, Name, Lead string }
 // Update has the agent o.Name report to o.Lead, or to nobody where that is
 // the operator. A lead that is under the agent is refused: each would then
 // report to the other.
-func Update(d paths.Dirs, o UpdateOptions) int {
-	t, code := loadTree(d, o.File)
+func Update(ctx context.Context, d paths.Dirs, o UpdateOptions) int {
+	t, code := loadTree(d, o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if t == nil {
 		return code
 	}
@@ -256,7 +256,7 @@ func Update(d paths.Dirs, o UpdateOptions) int {
 	if after == nil {
 		return code
 	}
-	return applyReports(rosterEdit{dirs: d, file: o.File, before: t, after: after, next: next}, rs, a.Name+" reports to "+o.Lead)
+	return applyReports(ctx, rosterEdit{dirs: d, file: o.File, before: t, after: after, next: next}, rs, a.Name+" reports to "+o.Lead)
 }
 
 // updateRefusal is the agent o names, or why it can't report to o.Lead.

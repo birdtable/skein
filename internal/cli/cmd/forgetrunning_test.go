@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/reasons"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // fleet remove is refused while an agent of the fleet runs, naming it, in a

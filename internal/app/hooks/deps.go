@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -69,7 +69,7 @@ type Deps struct {
 	PushedRoster func(ctx context.Context, project, dir, src string, commits bool) (bool, error)
 	// Phase is the project's phase file, and Runs the run logs at r, the
 	// agent's team's or the project's (formation.RunsFor).
-	Phase func(f *formation.Formation) (phase.Source, error)
+	Phase func(f *formation.Formation) (observe.PhaseSource, error)
 	Runs  func(f *formation.Formation, r formation.Runs) (spec.RunSource, error)
 	// Proofs reads the run logs Runs opens since once and answers whether a tree has an
 	// e2e verdict that proved it; errs are the places it could not read.

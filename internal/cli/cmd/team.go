@@ -41,7 +41,7 @@ type TeamOptions struct {
 const leadKind = "lead"
 
 // Team makes the agents on no team a team called o.Team under a new lead.
-func Team(o TeamOptions) int {
+func Team(ctx context.Context, o TeamOptions) int {
 	d, code := ReadFolders()
 	if code != 0 {
 		return code
@@ -52,7 +52,7 @@ func Team(o TeamOptions) int {
 	}
 	f := t.Formation
 	if was, ok := f.Teams[o.Team]; ok {
-		return changeTeam(d, t, was, o)
+		return changeTeam(ctx, d, t, was, o)
 	}
 	if o.Lead == "" {
 		o.Lead = leadKind
@@ -68,24 +68,9 @@ func Team(o TeamOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s: %v", ui.Name(o.File), err))
 	}
-	next, err := edit.AddTeam(src, o.Team, o.Share, o.Lead)
+	next, err := withTeam(src, f, o, members)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err))
-	}
-	next = insertEntry(next, entryLine(AddOptions{Name: o.Lead, Kind: leadKind, Team: o.Team}, "", members[0].Repo))
-	for _, m := range members {
-		set := map[string]string{"team": o.Team}
-		if m.Parent() == formation.Operator {
-			set["reports_to"] = o.Lead
-		}
-		if next, err = edit.SetEntry(next, m.Name, set); err != nil {
-			return ending.As(ending.Usage, ui.Die("%s", err))
-		}
-	}
-	if o.Cap > 0 && o.Cap != f.Cap {
-		if next, err = edit.SetTop(next, "cap", strconv.Itoa(o.Cap)); err != nil {
-			return ending.As(ending.Usage, ui.Die("%s", err))
-		}
 	}
 	after, code := loadNext(d, o.File, next)
 	if after == nil {
@@ -103,7 +88,7 @@ func Team(o TeamOptions) int {
 		con.Change("set cap in %s  %d → %d", t.Formation.Name(), f.Cap, after.Formation.Cap)
 	}
 	change := rosterEdit{dirs: d, file: o.File, before: t, after: after, next: next}
-	moves := change.moves(members)
+	moves := change.moves(members) //nolint:contextcheck // the read of each session bounds its own wait
 	if n := len(after.Formation.Agents); n > after.Formation.Cap {
 		ui.Warn("%d agents and cap %d in %s: the rest wait their turn, or raise the cap with --cap %d", n, after.Formation.Cap, t.Formation.Name(), n)
 	}
@@ -113,8 +98,31 @@ func Team(o TeamOptions) int {
 	if code := writeKindFile(kindFile, leadKind); code != 0 {
 		return code
 	}
-	return change.write(moves, fmt.Sprintf("%s is a team of %d under %s; %s grows it", o.Team, len(members)+1, o.Lead,
+	return change.write(ctx, moves, fmt.Sprintf("%s is a team of %d under %s; %s grows it", o.Team, len(members)+1, o.Lead,
 		names.Expand(names.Tool+" {add} <name> --kind builder --team "+o.Team+"")))
+}
+
+// withTeam is src with the team o names in it, its new lead, members under
+// that lead, and the cap o asks for.
+func withTeam(src []byte, f *formation.Formation, o TeamOptions, members []formation.Agent) ([]byte, error) {
+	next, err := edit.AddTeam(src, o.Team, o.Share, o.Lead)
+	if err != nil {
+		return nil, err
+	}
+	next = insertEntry(next, entryLine(AddOptions{Name: o.Lead, Kind: leadKind, Team: o.Team}, "", members[0].Repo))
+	for _, m := range members {
+		set := map[string]string{"team": o.Team}
+		if m.Parent() == formation.Operator {
+			set["reports_to"] = o.Lead
+		}
+		if next, err = edit.SetEntry(next, m.Name, set); err != nil {
+			return nil, err
+		}
+	}
+	if o.Cap > 0 && o.Cap != f.Cap {
+		return edit.SetTop(next, "cap", strconv.Itoa(o.Cap))
+	}
+	return next, nil
 }
 
 // teamRefusal is the agents that become the team, or why there are none.

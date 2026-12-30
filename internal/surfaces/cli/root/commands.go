@@ -185,7 +185,7 @@ skein {up} does.
 
 func promoteCmd() *cobra.Command {
 	var o cmd.TeamOptions
-	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Promote) + " <team>",
 		Short: "Make a team, or change its lead, share or cap",
 		Long: names.Expand(`For a new team it promotes a small fleet: writes [teams.<team>] in skein.toml,
@@ -213,7 +213,7 @@ stand-down, on the session it had.
 			if !c.Flags().Changed("share") {
 				o.Share = 0
 			}
-			return exitErr(cmd.Team(o))
+			return exitErr(cmd.Team(c.Context(), o))
 		},
 	})
 	c.Flags().StringVar(&o.Lead, "lead", "lead", "Who leads the team")
@@ -340,11 +340,11 @@ session, and nothing restarts: it reads who it reports to at its next start.
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Name = file(c), a[0]
-			return withDirs(func(d paths.Dirs) int { return cmd.Update(d, o) })
+			return withDirs(func(d paths.Dirs) int { return cmd.Update(c.Context(), d, o) })
 		},
 	})
 	c.Flags().StringVar(&o.Lead, "lead", "", "Who the agent reports to")
-	_ = c.MarkFlagRequired("lead")
+	_ = c.MarkFlagRequired("lead") //nolint:errcheck // it fails for a flag the command lacks, and the line above adds it
 	return c
 }
 
