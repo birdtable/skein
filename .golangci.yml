@@ -392,6 +392,19 @@ linters:
           deny:
             - pkg: github.com/BurntSushi/toml
               desc: "go-toml/v2 is skein's one TOML library"
+        # A config file is parsed in one place (#283): the roster's reader and
+        # editor, and the walk they read with.
+        toml-owner:
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/internal/facts/roster/**"
+            - "!**/internal/kernel/tomllines/*.go"
+            # codex's own [runtime.codex] table
+            - "!**/internal/adapters/runtime/codex/config.go"
+          deny:
+            - pkg: github.com/pelletier/go-toml
+              desc: "a TOML file is parsed by internal/facts/roster; call read.Tree or read.File"
         # layer rows begin
         layer-kernel:
           list-mode: lax
